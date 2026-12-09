@@ -156,6 +156,7 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   // steal viewport from a renderer that was handed the whole area.
   project: null,
   layout: null,
+  chats: null,
   // #2062: a Board renders through the SAME layout renderer as a project
   // Layout, so it takes the same answer for the same reason — the renderer is
   // handed the whole area. A different answer here would mean the identical

@@ -165,6 +165,8 @@ export interface StationAgentPluginExtensionV1
   workspacePanes?: unknown[];
   workspacePaneHost?: WorkspacePaneHostContributionV1;
   operationalEventSubscriptions?: unknown[];
+  chatChannels?: unknown[];
+  automationTriggers?: unknown[];
   providers?: unknown[];
   integrations?: unknown;
   tools?: unknown;

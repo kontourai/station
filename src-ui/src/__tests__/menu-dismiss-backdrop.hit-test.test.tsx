@@ -254,11 +254,6 @@ vi.mock('../components/header/useHeaderViewModel', () => ({
     closeNotifications: () => {},
     closeOverflow: () => {},
     goHome: () => {},
-    handleHelpPrompt: () => {},
-    helpPrompts: [
-      { label: 'What can I do here?', prompt: 'help' },
-      { label: 'Explain this page', prompt: 'explain' },
-    ],
     openConnectionModal: () => {},
     openProfile: () => {},
     openHelp: () => {},

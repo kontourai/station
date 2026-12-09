@@ -100,6 +100,14 @@ import './chat.css';
 import '../control-surfaces.css';
 import { SkeletonBlock, SkeletonList } from '../state';
 
+import '../session/ChatModelPopover.css';
+
+const ChatModelPopover = React.lazy(() =>
+  import('../session/ChatModelPopover').then((module) => ({
+    default: module.ChatModelPopover,
+  })),
+);
+
 const SessionModelPicker = React.lazy(() =>
   import('../session/SessionModelPicker').then((module) => ({
     default: module.SessionModelPicker,
@@ -177,6 +185,12 @@ interface ChatInputAreaProps {
    * chat's identity and the dock's own controls.
    */
   contextMeter?: React.ReactNode;
+  /**
+   * This chat's autopilot control, a compact chip beside the context meter.
+   * It shows whether autopilot is on and opens its own small menu, so the
+   * state no longer takes a strip and a full-width button above the composer.
+   */
+  autopilot?: React.ReactNode;
   // Session info
   /**
    * The active chat session's stable identity (thread id) — used only to
@@ -385,7 +399,11 @@ interface ChatInputAreaProps {
   onReplaceAttachmentFile?: (id: string, files: File[]) => void | Promise<void>;
   onRemoveAttachment: (id: string) => void;
   onClearAttachments: () => void;
-  onModelSelect: (model: SelectableModel) => void;
+  modelAgentControl?: React.ReactNode;
+  newChatDefaultModel?: string;
+  onModelNewChat?: () => void;
+  onModelOpenEngines?: () => void;
+  onModelSelect: (model: SelectableModel, keepPickerOpen?: boolean) => void;
   onModelReset: () => void;
   /**
    * Why the model/engine reset is refused right now. Set, the picker's reset
@@ -656,6 +674,7 @@ export function ChatInputArea({
   activityRef,
   layoutReservationRef,
   contextMeter,
+  autopilot,
   sessionId,
   activeConversationId,
   input,
@@ -748,6 +767,10 @@ export function ChatInputArea({
   onReplaceAttachmentFile,
   onRemoveAttachment,
   onClearAttachments,
+  modelAgentControl,
+  newChatDefaultModel,
+  onModelNewChat,
+  onModelOpenEngines,
   onModelSelect,
   onModelReset,
   modelResetDisabledReason,
@@ -790,6 +813,7 @@ export function ChatInputArea({
     return () => onEnabledChange?.(null);
   }, [textareaDisabled, textareaRef, onEnabledChange]);
   const isMobile = useIsMobile();
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   // On a phone an engine switch opens the handoff picker, which replaces Run
   // setup rather than stacking over it (as choosing another Agent does).
   const runSetupClose = useRef<(() => void) | null>(null);
@@ -803,10 +827,13 @@ export function ChatInputArea({
     onModelClose?.();
   };
   const selectModel = (model: SelectableModel) => {
-    if (isMobile && model.executionAgentId !== currentExecutionAgentId)
-      runSetupClose.current?.();
-    restoreModelDraft();
-    onModelSelect?.(model);
+    if (!chatWorkspace) {
+      if (isMobile && model.executionAgentId !== currentExecutionAgentId)
+        runSetupClose.current?.();
+      restoreModelDraft();
+    }
+    if (chatWorkspace) onModelSelect?.(model, true);
+    else onModelSelect?.(model);
   };
   const resetModel = () => {
     if (isMobile && currentExecutionAgentId) runSetupClose.current?.();
@@ -816,7 +843,6 @@ export function ChatInputArea({
   const hasSendableDraft = Boolean(
     input.trim() || hasQuotedContext || attachments.length,
   );
-  const chatWorkspace = useChatWorkspacePreview().enabled;
   const showQueue = Boolean(
     chatWorkspace && turnInFlight && onQueueFollowUp && !workspaceRefused,
   );
@@ -1001,6 +1027,7 @@ export function ChatInputArea({
   const isComposing = useRef(false);
   // Anchors the model picker popover to its trigger on desktop (archive#999).
   const modelButtonRef = useRef<HTMLButtonElement>(null);
+  const modelSearchRef = useRef<HTMLInputElement>(null);
   const visualViewport = useMobileVisualViewport();
   const sessionReferenceOwnerKey = JSON.stringify([
     sessionId ?? '',
@@ -1550,7 +1577,69 @@ export function ChatInputArea({
       onMouseDown={keepDraftFocus}
       onPointerDown={keepDraftFocus}
     >
-      {!childReply && modelPickerOpen && (
+      {!childReply && modelPickerOpen && chatWorkspace && (
+        <ResponsiveDialogSurface
+          layer="popover"
+          ariaLabel="Engine & model"
+          ariaLabelledBy={modelPickerTitleId}
+          onClose={closeModel}
+          historyMode="entry"
+          returnFocusTarget={modelReturnDraft.current ?? modelButtonRef.current}
+          anchorRef={modelButtonRef}
+          overlayClassName="composer-popover-overlay composer-popover-overlay--start"
+          panelClassName="composer-popover-panel chat-model-popover"
+          initialFocusRef={modelSearchRef}
+          initialFocusPolicy="desktop"
+        >
+          <React.Suspense
+            fallback={<SkeletonList count={3} label="Loading models" />}
+          >
+            <ChatModelPopover
+              titleId={modelPickerTitleId}
+              searchRef={modelSearchRef}
+              newChatDefaultModel={newChatDefaultModel}
+              agents={modelAgentControl}
+              models={pickerModels ?? availableModels}
+              currentModel={currentModel}
+              currentProviderId={currentProviderId}
+              currentExecutionAgentId={currentExecutionAgentId}
+              engineLabel={executionEngineLabel}
+              defaultModel={agentDefaultModel}
+              runtimeOptions={modelRuntimeOptions ?? {}}
+              loading={modelsLoading}
+              stale={modelsStale}
+              selectionReason={
+                canModelSelect ? undefined : modelSelectionReason
+              }
+              onSelect={selectModel}
+              onRuntimeOptionChange={onModelRuntimeOptionChange}
+              onReset={
+                isOverride &&
+                !currentExecutionAgentId &&
+                !modelResetDisabledReason
+                  ? resetModel
+                  : undefined
+              }
+              onNewChat={
+                onModelNewChat &&
+                (() => {
+                  onModelNewChat();
+                  closeModel();
+                })
+              }
+              onOpenEngines={
+                onModelOpenEngines &&
+                (() => {
+                  closeModel();
+                  onModelOpenEngines();
+                })
+              }
+              onClose={closeModel}
+            />
+          </React.Suspense>
+        </ResponsiveDialogSurface>
+      )}
+      {!childReply && modelPickerOpen && !chatWorkspace && (
         <ResponsiveDialogSurface
           layer="popover"
           ariaLabel="Model"
@@ -1822,10 +1911,16 @@ export function ChatInputArea({
               <React.Suspense fallback={null}>
                 <ModelSelectorAutocomplete
                   query={modelQuery}
-                  models={(pickerModels ?? availableModels).map((m) => ({
-                    ...m,
-                    originalId: m.originalId || m.id,
-                  }))}
+                  models={(pickerModels ?? availableModels)
+                    .filter(
+                      (model) =>
+                        !chatWorkspace ||
+                        model.executionAgentId === currentExecutionAgentId,
+                    )
+                    .map((m) => ({
+                      ...m,
+                      originalId: m.originalId || m.id,
+                    }))}
                   currentModel={currentModel}
                   agentDefaultModel={agentDefaultModel}
                   anchorRef={textareaRef}
@@ -2270,16 +2365,42 @@ export function ChatInputArea({
           )}
           <span className="chat-controls-row__spacer" />
           {contextMeter}
+          {autopilot}
           <div className="composer-choices chat-input__settings">
+            {chatWorkspace && !childReply && (
+              <ComposerChoice
+                ref={modelButtonRef}
+                className="chat-input__model-btn chat-input__model-btn--workspace"
+                icon={
+                  effectiveModelInfo ? (
+                    <ModelIcon model={effectiveModelInfo} />
+                  ) : (
+                    <EngineGlyph />
+                  )
+                }
+                onClick={() => onModelOpen()}
+                aria-haspopup="dialog"
+                aria-expanded={modelPickerOpen}
+                aria-label={modelAccessibleLabel}
+                title={modelAccessibleLabel}
+                caption={null}
+                value={modelLabel}
+                valueClassName="chat-input__model-name"
+              />
+            )}
             <ComposerRunControl
               closeHandle={runSetupClose}
               textareaRef={textareaRef}
-              label={[
-                agentLabel ?? 'Current Agent',
-                modelLabel !== 'Model' ? modelLabel : undefined,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              label={
+                chatWorkspace
+                  ? 'Run setup'
+                  : [
+                      agentLabel ?? 'Current Agent',
+                      modelLabel !== 'Model' ? modelLabel : undefined,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+              }
               effort={effortLabel}
               icon={agentIcon}
               engineId={engineId}
@@ -2400,68 +2521,70 @@ export function ChatInputArea({
                   )}
                 </div>
               )}
-              <ComposerChoice
-                ref={modelButtonRef}
-                icon={
-                  effectiveModelInfo ? (
-                    <ModelIcon model={effectiveModelInfo} />
-                  ) : (
-                    <BrandIcon
-                      name="Model"
-                      engineId={sessionEngineId ?? undefined}
-                      fallback={<EngineGlyph />}
-                    />
-                  )
-                }
-                changedForConversation={Boolean(
-                  currentExecutionAgentId || isOverride,
-                )}
-                onClick={
-                  canModelSelect
-                    ? (event) => {
-                        const textarea = textareaRef.current;
-                        modelReturnDraft.current =
-                          event.detail > 0 &&
-                          textarea === document.activeElement
-                            ? textarea
-                            : null;
-                        onModelOpen();
-                      }
-                    : undefined
-                }
-                aria-disabled={!canModelSelect}
-                className={`chat-input__model-btn ${isOverride ? 'chat-input__model-btn--override' : 'chat-input__model-btn--default'}`}
-                aria-haspopup="dialog"
-                aria-expanded={
-                  modelQuery !== null && !input.startsWith('/model ')
-                }
-                aria-label={modelAccessibleLabel}
-                title={modelAccessibleLabel}
-                caption={
-                  <>
-                    Model
-                    {!agentEngineMove && executionEngineLabel && (
-                      <>
-                        {' · '}
-                        <span className="chat-input__chip-caption-engine">
-                          {executionEngineLabel}
-                        </span>
-                      </>
-                    )}
-                  </>
-                }
-                value={
-                  <>
-                    <span className="composer-run-panel__identity-name">
-                      {modelLabel}
-                    </span>
-                    {effortLabel && (
-                      <span className="composer-run-panel__effort">{` · ${effortLabel}`}</span>
-                    )}
-                  </>
-                }
-                valueClassName="chat-input__model-name"
-              />
+              {!chatWorkspace && (
+                <ComposerChoice
+                  ref={modelButtonRef}
+                  icon={
+                    effectiveModelInfo ? (
+                      <ModelIcon model={effectiveModelInfo} />
+                    ) : (
+                      <BrandIcon
+                        name="Model"
+                        engineId={sessionEngineId ?? undefined}
+                        fallback={<EngineGlyph />}
+                      />
+                    )
+                  }
+                  changedForConversation={Boolean(
+                    currentExecutionAgentId || isOverride,
+                  )}
+                  onClick={
+                    canModelSelect
+                      ? (event) => {
+                          const textarea = textareaRef.current;
+                          modelReturnDraft.current =
+                            event.detail > 0 &&
+                            textarea === document.activeElement
+                              ? textarea
+                              : null;
+                          onModelOpen();
+                        }
+                      : undefined
+                  }
+                  aria-disabled={!canModelSelect}
+                  className={`chat-input__model-btn ${isOverride ? 'chat-input__model-btn--override' : 'chat-input__model-btn--default'}`}
+                  aria-haspopup="dialog"
+                  aria-expanded={
+                    modelQuery !== null && !input.startsWith('/model ')
+                  }
+                  aria-label={modelAccessibleLabel}
+                  title={modelAccessibleLabel}
+                  caption={
+                    <>
+                      Model
+                      {!agentEngineMove && executionEngineLabel && (
+                        <>
+                          {' · '}
+                          <span className="chat-input__chip-caption-engine">
+                            {executionEngineLabel}
+                          </span>
+                        </>
+                      )}
+                    </>
+                  }
+                  value={
+                    <>
+                      <span className="composer-run-panel__identity-name">
+                        {modelLabel}
+                      </span>
+                      {effortLabel && (
+                        <span className="composer-run-panel__effort">{` · ${effortLabel}`}</span>
+                      )}
+                    </>
+                  }
+                  valueClassName="chat-input__model-name"
+                />
+              )}
               {/* A reset the conversation cannot take at all is not offered. While
               the reset is only temporarily blocked (any shared handoff reason:
               a turn running, queued or offline messages unresolved, or their
@@ -2469,7 +2592,7 @@ export function ChatInputArea({
               disabled, so the row does not shift every turn, and carries the
               reason as its description: the composer row has no room for the
               sentence, and the picker states the same reason as text. */}
-              {isOverride && modelResetOffered && (
+              {!chatWorkspace && isOverride && modelResetOffered && (
                 <>
                   <button
                     type="button"

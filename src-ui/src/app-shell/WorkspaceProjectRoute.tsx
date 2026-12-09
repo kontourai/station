@@ -2,6 +2,7 @@ import { lazy } from 'react';
 import type { NavigationView } from '../types';
 import { WorkspacePaneHostActionsFrame } from '../workspace-panes/WorkspacePaneHostActions';
 
+const ChatsRoute = lazy(() => import('./ChatsRoute'));
 const ProjectLayoutRenderer = lazy(() =>
   import('./ProjectLayoutRenderer').then((module) => ({
     default: module.ProjectLayoutRenderer,
@@ -16,8 +17,14 @@ const WorkspacePaneRouteView = lazy(() =>
 export function WorkspaceProjectRoute({
   route,
 }: {
-  route: Extract<NavigationView, { type: 'layout' | 'workspace-pane' }>;
+  route: Extract<
+    NavigationView,
+    { type: 'chats' | 'layout' | 'workspace-pane' }
+  >;
 }) {
+  if (route.type === 'chats')
+    return <ChatsRoute chatId={route.chatId ?? null} />;
+
   const { projectSlug, layoutSlug } = route;
   return (
     <WorkspacePaneHostActionsFrame projectSlug={projectSlug}>

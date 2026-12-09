@@ -2,9 +2,12 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import { AGENT_PLUGIN_MANIFEST_SCHEMA_1_0 } from '@kontourai/station-contracts/agent-plugin';
+import { CHAT_CHANNEL_ADAPTER_VERSION } from '@kontourai/station-contracts/chat-app';
 import { validateOperationalEventScopes } from '@kontourai/station-contracts/operational-event';
 import {
   isCanonicalPluginId,
+  type PluginAutomationTriggerEntry,
+  type PluginChatChannelEntry,
   type PluginManifest,
 } from '@kontourai/station-contracts/plugin';
 import { RESERVED_EVENT_SENTINEL_PLUGIN_NAMES } from '@kontourai/station-contracts/plugin-visibility';
@@ -25,6 +28,7 @@ const SUBSCRIPTION_VERSION = /^[0-9]+\.[0-9]+\.[0-9]+(?:-[a-z0-9.-]+)?$/;
 const OPERATIONAL_EVENT_TYPE =
   /^(?:station|(?:plugin|kit)\.[a-z][a-z0-9-]*)\.[a-z][a-z0-9.-]*\/v[1-9][0-9]*$/;
 const MAX_PLUGIN_EVENT_SUBSCRIPTIONS = 16;
+const MAX_PLUGIN_OPERATIONAL_SOURCES = 16;
 
 type PluginManifestValidationFailureCode =
   | 'invalid-plugin-name'
@@ -272,6 +276,8 @@ function readAgentPluginManifest(
       'workspacePanes',
       'workspacePaneHost',
       'operationalEventSubscriptions',
+      'chatChannels',
+      'automationTriggers',
       'providers',
       'integrations',
       'tools',
@@ -304,6 +310,46 @@ function readAgentPluginManifest(
       },
     };
   }
+}
+
+function parseOperationalSources<Version extends number>(
+  value: unknown,
+  field: 'chatChannels' | 'automationTriggers',
+  version: Version,
+): Array<{ id: string; version: Version }> {
+  if (!Array.isArray(value) || value.length > MAX_PLUGIN_OPERATIONAL_SOURCES) {
+    invalidManifest(
+      'invalid-manifest',
+      `Plugin ${field} must be an array with at most ${MAX_PLUGIN_OPERATIONAL_SOURCES} entries`,
+    );
+  }
+  const ids = new Set<string>();
+  return value.map((entry: unknown, index) => {
+    if (
+      !entry ||
+      typeof entry !== 'object' ||
+      Array.isArray(entry) ||
+      Object.keys(entry).some((key) => key !== 'id' && key !== 'version') ||
+      !('id' in entry) ||
+      !isCanonicalPluginId(entry.id) ||
+      isReservedObjectKey(entry.id) ||
+      !('version' in entry) ||
+      entry.version !== version
+    ) {
+      invalidManifest(
+        'invalid-manifest',
+        `Plugin ${field}[${index}] requires a local id and version ${version}`,
+      );
+    }
+    if (ids.has(entry.id)) {
+      invalidManifest(
+        'invalid-manifest',
+        `Plugin ${field}[${index}] duplicates a local id`,
+      );
+    }
+    ids.add(entry.id);
+    return { id: entry.id, version };
+  });
 }
 
 function parsePluginManifest(
@@ -508,6 +554,22 @@ function parsePluginManifest(
       ids.add(parsed.id);
       return parsed;
     });
+  }
+  if (candidate.chatChannels !== undefined) {
+    const channels: PluginChatChannelEntry[] = parseOperationalSources(
+      candidate.chatChannels,
+      'chatChannels',
+      CHAT_CHANNEL_ADAPTER_VERSION,
+    );
+    candidate.chatChannels = channels;
+  }
+  if (candidate.automationTriggers !== undefined) {
+    const triggers: PluginAutomationTriggerEntry[] = parseOperationalSources(
+      candidate.automationTriggers,
+      'automationTriggers',
+      1,
+    );
+    candidate.automationTriggers = triggers;
   }
   if (candidate.operationalEventSubscriptions !== undefined) {
     if (!Array.isArray(candidate.operationalEventSubscriptions)) {

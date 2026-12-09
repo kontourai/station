@@ -1,0 +1,7 @@
+{
+  "revision": "6f5e10c487959c222c1cc067f0ca5f241462d15e",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"ChatInputArea only gained an optional autopilot slot rendered beside the context meter; composer and picker claims here are unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

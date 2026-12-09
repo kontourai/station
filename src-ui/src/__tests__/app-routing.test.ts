@@ -138,6 +138,7 @@ const LEGACY_PATH_CASES = [
 
 const CANONICAL_VIEWS = [
   { type: 'home' },
+  { type: 'chats', chatId: 'conv/one' },
   { type: 'agents' },
   { type: 'agent-new' },
   { type: 'agent-edit', slug: 'planner' },

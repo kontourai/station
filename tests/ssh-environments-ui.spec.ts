@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { installVisualViewportFixture } from './helpers/visual-viewport';
 
@@ -327,6 +328,7 @@ async function seedRoutes(page: Page, initial: Environment[] = []) {
 
     await route.fulfill(json({ success: true, data: [] }));
   });
+  await mockShellRecoveryStatus(page);
 
   await page.route('**/config/app', async (route) => {
     await route.fulfill(

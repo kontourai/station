@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { hasCameraApi } from '../core/cameraSupport';
-import { decodeDevicePairingPayload } from '../core/devicePairing';
+import {
+  PAIRING_CODE_UNRECOGNIZED_MESSAGE,
+  readPairingCode,
+} from '../core/pairingDeepLink';
 
 export interface QRScannerProps {
   onScan: (payload: string) => void;
@@ -35,7 +38,11 @@ const NO_CAMERA_ERRORS = new Set([
 
 /**
  * Opens the device camera and scans QR codes using jsqr.
- * Calls onScan(payload) only for a valid, unexpired Station pairing offer.
+ * Calls onScan(payload) with the raw `station-pairing:v1:` payload, only for a
+ * valid, unexpired Station pairing offer. It reads every form a Station host
+ * shows (see `readPairingCode`): the raw payload, the app link the host's QR
+ * carries by default, and the browser pairing link. Any other code is named
+ * on screen while scanning continues, so a fresh code can replace it.
  */
 export function QRScanner(props: QRScannerProps) {
   const [attempt, setAttempt] = useState(0);
@@ -64,6 +71,8 @@ function CameraScanner({
   const onCancelRef = useRef(onCancel);
   const onUnavailableRef = useRef(onUnavailable);
   const [error, setError] = useState<string | null>(null);
+  // Why the last code seen was not used; scanning goes on regardless.
+  const [notice, setNotice] = useState<string | null>(null);
   const [scanning, setScanning] = useState(true);
   // `scanning` flips true before getUserMedia resolves and the first frame
   // decodes. A <video> with no frames paints the platform's default poster —
@@ -173,15 +182,20 @@ function CameraScanner({
         if (cancelled || completedRef.current) return;
         const result = jsQR(imageData.data, imageData.width, imageData.height);
         if (result?.data) {
-          const text = result.data.trim();
-          if (decodeDevicePairingPayload(text)) {
+          const reading = readPairingCode(result.data);
+          if (reading.status === 'ok') {
             completedRef.current = true;
             setScanning(false);
             setVideoReady(false);
             stopStream();
-            onScanRef.current(text);
+            onScanRef.current(reading.payload);
             return;
           }
+          setNotice(
+            reading.status === 'unusable'
+              ? reading.message
+              : PAIRING_CODE_UNRECOGNIZED_MESSAGE,
+          );
         }
         if (!cancelled && !completedRef.current) {
           rafRef.current = requestAnimationFrame(scan);
@@ -302,14 +316,18 @@ function CameraScanner({
           </div>
           {scanning && (
             <p
+              role="status"
+              aria-live="polite"
               style={{
                 margin: 0,
                 fontSize: 13,
-                color: 'var(--text-secondary, #999)',
+                color: notice
+                  ? 'var(--warning-text, #f59e0b)'
+                  : 'var(--text-secondary, #999)',
                 textAlign: 'center',
               }}
             >
-              Point the camera at a Station pairing code
+              {notice ?? 'Point the camera at a Station pairing code'}
             </p>
           )}
         </>

@@ -21,6 +21,7 @@ export const CUSTOMIZE_NAV_GROUP_ORDER = [
 export type CustomizeNavGroupId = (typeof CUSTOMIZE_NAV_GROUP_ORDER)[number];
 
 export type DestinationIconId =
+  | 'chats'
   | 'agents'
   | 'appearance'
   | 'customize'
@@ -390,6 +391,16 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     palette: { order: 5, goTo: { order: 10 } },
     managementViewTypes: ['home'],
     view: { type: 'home' },
+  },
+  {
+    id: 'chats',
+    route: '/chats',
+    label: () => 'Chats',
+    icon: 'chats',
+    previewFlag: 'chat-workspace',
+    sidebar: { order: 10 },
+    managementViewTypes: ['chats'],
+    view: { type: 'chats' },
   },
   {
     id: 'agents',
