@@ -105,7 +105,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--k-space-3);
-  padding: var(--k-space-3) var(--k-space-2) var(--k-space-3) var(--k-space-4);
+  padding: var(--k-space-3) var(--k-space-4);
   font-size: var(--k-text-sm);
 }
 
@@ -135,12 +135,9 @@
 
 .notification-history__corner {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: var(--k-space-1);
-}
-
-.notification-history__corner .row-menu__trigger {
-  margin-inline-end: 0;
 }
 
 .notification-history__eyebrow,
@@ -169,7 +166,8 @@
   -webkit-line-clamp: 2;
   line-clamp: 2;
   color: var(--k-text);
-  font-weight: 600;
+  font-size: var(--k-text-md);
+  font-weight: 500;
   line-height: var(--k-leading-tight);
 }
 
@@ -239,15 +237,6 @@
 .notification-history__actions:empty,
 .notification-history__footer-row:has(> .notification-history__actions:empty) {
   display: none;
-}
-
-/* The meta line's right edge on every row: the time, then the row's ⋯. */
-.notification-history__corner {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: var(--k-space-1);
-  margin-right: calc(var(--k-space-1) * -1);
 }
 
 /* In the tray the context line is one line; the page shows it in full. */

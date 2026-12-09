@@ -981,7 +981,24 @@ for (const width of [1440, 390]) {
       const label = (await update
         .getByText('Failed', { exact: true })
         .boundingBox())!;
-      const title = (await update.getByText('Weekly summary').boundingBox())!;
+      const updateTitle = update.getByText('Weekly summary', { exact: true });
+      const title = (await updateTitle.boundingBox())!;
+      const approvalMenu = (await approval
+        .getByRole('button', { name: 'More actions' })
+        .boundingBox())!;
+      const approvalTitle = approval.getByText('Check the report changes', {
+        exact: true,
+      });
+      const font = (node: Element) => {
+        const { fontSize, fontWeight } = getComputedStyle(node);
+        return { fontSize, fontWeight };
+      };
+      expect
+        .soft(
+          await updateTitle.evaluate(font),
+          'update and approval titles share size and weight',
+        )
+        .toEqual(await approvalTitle.evaluate(font));
       const menu = (await update
         .getByRole('button', { name: 'More actions' })
         .boundingBox())!;
@@ -991,6 +1008,14 @@ for (const width of [1440, 390]) {
       expect
         .soft(menu.y, 'menu appears above the update title')
         .toBeLessThan(title.y);
+      expect
+        .soft(
+          Math.abs(
+            menu.x + menu.width / 2 - approvalMenu.x - approvalMenu.width / 2,
+          ),
+          'update and approval menus share their right inset',
+        )
+        .toBeLessThanOrEqual(2);
     }
     const openInbox = bell.getByRole('link', { name: 'Open inbox' });
     expect
