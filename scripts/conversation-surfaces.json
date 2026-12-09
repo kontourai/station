@@ -819,10 +819,6 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
-      "file": "src-ui/src/components/registry/RegistryCatalogItems.tsx",
-      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
-    },
-    {
       "file": "src-ui/src/components/session-detail/OwnedWorkCleanup.tsx",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
