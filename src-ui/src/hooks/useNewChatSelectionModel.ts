@@ -275,7 +275,6 @@ export function useNewChatSelectionModel({
       defaultProviderId?: string;
       defaultModel?: string;
       defaultAgent?: AgentId;
-      defaultWorkspaceIsolation?: ProjectMetadata['defaultWorkspaceIsolation'];
     };
   };
 

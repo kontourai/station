@@ -21,22 +21,35 @@ type StartAdmission = {
   workspaceMode?: WorkspaceIsolationMode;
 };
 
+type StartResult = { message: string; started: boolean; warning?: boolean };
+
+function unconfirmedStart(label: string): StartResult {
+  return {
+    message: `${label} was not confirmed. Open it to check.`,
+    started: false,
+  };
+}
+
 function lateStartResult(
   admission: StartAdmission,
   admitted: boolean,
   label: string,
-) {
+): StartResult {
   if (admission.stationRefused || admission.status === 'not-invoked')
     return { message: `${label} did not start.`, started: false };
   if (admission.status !== 'accepted' || (!admitted && !admission.receipt))
-    return;
+    return unconfirmedStart(label);
   const message =
     admission.workspaceMode === 'shared'
-      ? `${label} started in the shared folder.`
+      ? `${label} started in the shared Project folder. Review it before other chats edit.`
       : admission.workspaceMode === 'worktree'
         ? `${label} started in its own worktree.`
         : `${label} started. Station could not confirm its folder.`;
-  return { message, started: true };
+  return {
+    message,
+    started: true,
+    warning: admission.workspaceMode === 'shared',
+  };
 }
 
 type OpenedStart = {
@@ -105,6 +118,7 @@ export async function runSeveralModelStart(
       note: string,
       summary: string,
       resultChat: string,
+      warning?: boolean,
     ) => void;
     lifetime: AbortSignal;
   },
@@ -124,6 +138,9 @@ export async function runSeveralModelStart(
   const refused: string[] = [];
   let checking: string | undefined;
   let skipped = '';
+  let settledUnconfirmed:
+    | { result: StartResult; sessionId: string }
+    | undefined;
   const checkingNotice = () => (checking ? `Still checking ${checking}.` : '');
   const summary = (lateResult?: string) =>
     [
@@ -136,6 +153,17 @@ export async function runSeveralModelStart(
     ]
       .filter(Boolean)
       .join(' ');
+  const reportResult = (result: StartResult, sessionId: string) => {
+    checking = undefined;
+    if (result.started) started += 1;
+    onLateResult(
+      opened[0],
+      [result.message, skipped].filter(Boolean).join(' '),
+      summary(result.message),
+      sessionId,
+      result.warning,
+    );
+  };
   const followLateReply = (
     sent: Promise<boolean>,
     admission: StartAdmission,
@@ -147,29 +175,33 @@ export async function runSeveralModelStart(
         (admitted) => admitted,
         () => false,
       )
-      .then((admitted) => {
-        const result = lateStartResult(admission, admitted, label);
-        if (!result) return;
-        checking = undefined;
-        if (result.started) started += 1;
-        onLateResult(
-          opened[0],
-          [result.message, skipped].filter(Boolean).join(' '),
-          summary(result.message),
-          sessionId,
-        );
-      });
+      .then((admitted) =>
+        reportResult(lateStartResult(admission, admitted, label), sessionId),
+      );
   };
-  const stop = (from: number, reason: string) => {
+  const stop = (from: number, reason?: string) => {
     const remaining = starts.slice(from);
-    skipped = remaining.length
-      ? `${remaining.map(({ label }) => label).join(', ')} did not start. ${reason}`
-      : reason;
-    if (opened[0] && (remaining.length || checking))
+    skipped = [
+      remaining.length &&
+        `${remaining.map(({ label }) => label).join(', ')} did not start.`,
+      reason,
+    ]
+      .filter(Boolean)
+      .join(' ');
+    if (opened[0] && (remaining.length || checking || settledUnconfirmed))
       onStopped(
         opened[0],
-        [checkingNotice(), skipped].filter(Boolean).join(' '),
+        [settledUnconfirmed?.result.message, checkingNotice(), skipped]
+          .filter(Boolean)
+          .join(' '),
       );
+  };
+  const stopUnconfirmed = (index: number, sessionId: string) => {
+    settledUnconfirmed = {
+      result: unconfirmedStart(starts[index].label),
+      sessionId,
+    };
+    stop(index + 1);
   };
 
   try {
@@ -233,7 +265,10 @@ export async function runSeveralModelStart(
             !admission.sending
           )
             refused.push(start.label);
-          else checking = start.label;
+          else {
+            stopUnconfirmed(index, chat.sessionId);
+            break;
+          }
           stop(index + 1, 'Station could not finish the start.');
           break;
         }
@@ -281,7 +316,7 @@ export async function runSeveralModelStart(
           index + 1,
           admission.workspaceMode === 'shared'
             ? 'This Project shares one folder.'
-            : 'Station could not confirm its own folder.',
+            : `Station could not confirm ${start.label}’s folder.`,
         );
         break;
       }
@@ -299,8 +334,7 @@ export async function runSeveralModelStart(
         break;
       }
 
-      checking = start.label;
-      stop(index + 1, 'Station is still checking this start.');
+      stopUnconfirmed(index, chat.sessionId);
       break;
     }
   } finally {
@@ -309,5 +343,7 @@ export async function runSeveralModelStart(
     unsubscribe();
   }
 
-  onSummary(summary());
+  onSummary(summary(settledUnconfirmed?.result.message));
+  if (settledUnconfirmed)
+    reportResult(settledUnconfirmed.result, settledUnconfirmed.sessionId);
 }

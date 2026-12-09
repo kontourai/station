@@ -99,10 +99,12 @@ import {
   CwdBreadcrumb,
   contextGlyph,
 } from '../chat-start/ContextPickerOptions';
+import { SeveralModelApprovalSummary } from '../chat-start/SeveralModelApprovalSummary';
 import {
-  SeveralModelApprovalSummary,
-  startApprovalControl,
-} from '../chat-start/StartApprovalSummary';
+  ExtraModelChip,
+  SeveralModelRow,
+} from '../chat-start/SeveralModelStartControls';
+import { startApprovalControl } from '../chat-start/StartApprovalSummary';
 import {
   type StartAgentChip,
   StartComposer,
@@ -260,7 +262,10 @@ interface NewChatModalProps {
   projects: ProjectMetadata[];
   activeProjectSlug?: string | null;
   onSelect: (...args: StartChatArguments) => void | Promise<void>;
-  onSelectSeveral?: (starts: SeveralModelStart[]) => void | Promise<void>;
+  onSelectSeveral?: (
+    starts: SeveralModelStart[],
+    draftText: string,
+  ) => void | Promise<void>;
   onClose: () => void;
   /** The person navigated away mid-setup: the draft is left, not dismissed. */
   onLeave?: () => void;
@@ -1204,45 +1209,51 @@ export function NewChatModal({
         );
         void Promise.resolve(
           onSelectSeveral && selected.length
-            ? onSelectSeveral([
-                {
-                  selection: readStartChatSelection(args),
-                  label: draftModelLabel ?? defaultEffectiveModel.label,
-                },
-                ...selected.map((model) => {
-                  const modelChoice = {
-                    modelId: model.id,
-                    providerId: model.providerId,
-                    providerType: model.providerType,
-                    providerOptions: sanitizeRuntimeOptionsForModel(model, {}),
-                    executionAgentId: model.executionAgentId,
-                    expectedDefinitionFingerprint:
-                      model.expectedDefinitionFingerprint,
-                    environmentId: 'current',
-                  };
-                  const engine = agents.find(
-                    ({ slug }) => slug === model.executionAgentId,
-                  );
-                  return {
-                    selection: readStartChatSelection(
-                      argsFor(
-                        model.id,
-                        'session override',
-                        modelChoice,
-                        startTailFor(modelChoice, {
-                          send: true,
-                          ambientContext,
-                          approval: approvalPick,
-                        }),
-                        engine
-                          ? defaultEffectiveModelForAgent(engine)
-                          : defaultEffectiveModel,
+            ? onSelectSeveral(
+                [
+                  {
+                    selection: readStartChatSelection(args),
+                    label: draftModelLabel ?? defaultEffectiveModel.label,
+                  },
+                  ...selected.map((model) => {
+                    const modelChoice = {
+                      modelId: model.id,
+                      providerId: model.providerId,
+                      providerType: model.providerType,
+                      providerOptions: sanitizeRuntimeOptionsForModel(
+                        model,
+                        {},
                       ),
-                    ),
-                    label: startModelLabel(model),
-                  };
-                }),
-              ])
+                      executionAgentId: model.executionAgentId,
+                      expectedDefinitionFingerprint:
+                        model.expectedDefinitionFingerprint,
+                      environmentId: choice?.environmentId,
+                    };
+                    const engine = agents.find(
+                      ({ slug }) => slug === model.executionAgentId,
+                    );
+                    return {
+                      selection: readStartChatSelection(
+                        argsFor(
+                          model.id,
+                          'session override',
+                          modelChoice,
+                          startTailFor(modelChoice, {
+                            send: true,
+                            ambientContext,
+                            approval: approvalPick,
+                          }),
+                          engine
+                            ? defaultEffectiveModelForAgent(engine)
+                            : defaultEffectiveModel,
+                        ),
+                      ),
+                      label: startModelLabel(model),
+                    };
+                  }),
+                ],
+                prompt,
+              )
             : onSelect(...args),
         )
           .then(() => {
@@ -2387,28 +2398,39 @@ export function NewChatModal({
                 agentSlug: draftAgent?.slug,
               })
             }
-            severalModels={
+            modelRow={
               severalModelsOffered
-                ? {
-                    maxModels: MAX_START_MODELS,
-                    onAdd: (trigger) =>
-                      setChipMenu({
-                        kind: 'add-model',
-                        trigger,
-                        agentSlug: draftAgent?.slug,
-                      }),
-                    models: addedModels.map((model) => ({
-                      key: startModelKey(model),
-                      label: startModelLabel(model),
-                      onRemove: () =>
+                ? (control) => (
+                    <SeveralModelRow
+                      control={control}
+                      count={modelCount}
+                      onAdd={(trigger) =>
+                        setChipMenu({
+                          kind: 'add-model',
+                          trigger,
+                          agentSlug: draftAgent?.slug,
+                        })
+                      }
+                    />
+                  )
+                : undefined
+            }
+            modelChips={
+              addedModels.length > 0
+                ? addedModels.map((model) => (
+                    <ExtraModelChip
+                      key={startModelKey(model)}
+                      label={startModelLabel(model)}
+                      onRemove={() =>
                         setExtraModels((models) =>
                           models.filter(
                             (entry) =>
                               startModelKey(entry) !== startModelKey(model),
                           ),
-                        ),
-                    })),
-                  }
+                        )
+                      }
+                    />
+                  ))
                 : undefined
             }
             startLabel={startSeveral ? `Start ${modelCount} chats` : undefined}

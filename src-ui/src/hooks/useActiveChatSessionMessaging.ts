@@ -434,6 +434,8 @@ export function useSendMessage(
          * and a refusal puts nothing back in it.
          */
         preserveComposer?: boolean;
+        /** The person's original text when this caller already prepared the send. */
+        restoreDraft?: string;
         /** Form ownership observes admission without inferring delivery from the legacy return value. */
         onAdmission?: (status: SendAdmission) => void;
         onAccepted?: (receipt: ForegroundMessageReceipt) => void;
@@ -613,7 +615,9 @@ export function useSendMessage(
       const leaveComposer = preserveComposer || options?.dispatch !== undefined;
       // What a refusal restores to an empty composer: nothing, for a message
       // the composer does not hold.
-      const submittedDraft = leaveComposer ? '' : content;
+      const submittedDraft = leaveComposer
+        ? ''
+        : (options?.restoreDraft ?? content);
       const experienceDraft =
         options?.dispatch || preserveComposer
           ? undefined

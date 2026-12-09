@@ -5,6 +5,7 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 const fixture = `
   import {createRoot} from 'react-dom/client';
+  import {ExtraModelChip, SeveralModelRow} from './src-ui/src/components/chat-start/SeveralModelStartControls';
   import {StartComposer} from './src-ui/src/components/chat-start/StartComposer';
   const noop = () => {};
   createRoot(document.getElementById('root')).render(
@@ -29,12 +30,9 @@ const fixture = `
 const severalModelsFixture = fixture.replace(
   '      canStart',
   `      startLabel="Start 4 chats"
-      severalModels={{
-        maxModels: 4,
-        onAdd: noop,
-        models: ['Model B with a long name', 'Model C with a long name', 'Model D with a long name']
-          .map((label) => ({ key: label, label, onRemove: noop })),
-      }}
+      modelRow={(control) => <SeveralModelRow control={control} count={4} onAdd={noop} />}
+      modelChips={['Model B with a long name', 'Model C with a long name', 'Model D with a long name']
+        .map((label) => <ExtraModelChip key={label} label={label} onRemove={noop} />)}
       canStart`,
 );
 

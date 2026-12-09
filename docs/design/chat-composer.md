@@ -210,8 +210,9 @@ checked. Each accepted start must return a worktree receipt before Station
 sends the next. Station
 waits up to 30 seconds for a start. An unanswered start, Stop, or unmounting
 the chat pane ends the sequence. Collapsing the dock keeps the sequence running.
-If an in-flight request later settles, Station updates the notice and links to
-its chat. A definite refusal after the first worktree leaves its draft open
+Station links to a chat when its request has no confirmed result. The notice
+reports a late receipt if it arrives before the request settles. The linked chat
+shows later delivery updates. A definite refusal after the first worktree leaves its draft open
 and lets the remaining starts continue. Added models must support any explicit
 permissions pick. First-run Home uses
 **Start your first conversation**. Station's one-sentence

@@ -5138,7 +5138,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setNewChatProjectOverride(null);
     setHandoffSource(null);
   };
-  const startSeveralModels = (starts: SeveralModelStart[]) => {
+  const startSeveralModels = (
+    starts: SeveralModelStart[],
+    draftText: string,
+  ) => {
     const lifetime = severalStartLifetime.current;
     if (!lifetime) return;
     let noteId: string | undefined;
@@ -5204,6 +5207,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               onForegroundRequest,
               onAuthError: requestAuth,
               connection: prepared.connection,
+              restoreDraft: draftText,
             },
           );
           return finish(admitted);
@@ -5260,7 +5264,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             : 'The Station connection changed. Check your chats.',
         );
       },
-      onLateResult: (firstChat, note, summary, resultChat) => {
+      onLateResult: (firstChat, note, summary, resultChat, warning) => {
         if (!requestAuthority?.isCurrent()) return;
         const openResult = () => {
           if (!requestAuthority.isCurrent()) return;
@@ -5286,6 +5290,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           id: toastId || undefined,
           sessionId: resultChat,
           message: summary,
+          tone: warning ? 'warning' : 'info',
           actions: [{ label: action.label, onClick: action.handler }],
         });
       },

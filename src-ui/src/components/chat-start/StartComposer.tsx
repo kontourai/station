@@ -29,36 +29,29 @@ import { ComposerChoice } from '../ComposerChoice';
 import { ComposerRunControl } from '../ComposerRunControl';
 import { InfoTip } from '../InfoTip';
 import { AgentIcon } from '../icons/AgentIcon';
-import {
-  ArrowDownGlyph,
-  CloseGlyph,
-  LockGlyph,
-  PlusGlyph,
-} from '../icons/Glyph';
+import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { Skeleton } from '../state';
 import { VoiceOrb } from '../voice/VoiceOrb';
 import { StartApprovalSummary } from './StartApprovalSummary';
 import './StartComposer.css';
 
-function RemovableStartChip({
+export function RemovableStartChip({
   label,
   removeLabel,
   onRemove,
-  extraModel,
+  className,
 }: {
   label: string;
   removeLabel: string;
   onRemove: () => void;
-  extraModel?: boolean;
+  className?: string;
 }) {
   return (
     <span
-      className={`start-composer__chip start-composer__chip--removable${extraModel ? ' start-composer__chip--extra-model' : ''}`}
+      className={`start-composer__chip start-composer__chip--removable${className ? ` ${className}` : ''}`}
     >
-      <span className="start-composer__chip-text">
-        {extraModel ? `Also on ${label}` : label}
-      </span>
+      <span className="start-composer__chip-text">{label}</span>
       <button
         type="button"
         className="start-composer__chip-remove"
@@ -316,7 +309,8 @@ export function StartComposer({
   agent,
   onOpenAgents,
   onOpenModel,
-  severalModels,
+  modelRow,
+  modelChips,
   project,
   onOpenProject,
   onClearProject,
@@ -365,11 +359,8 @@ export function StartComposer({
   agent: StartAgentChip;
   onOpenAgents: (trigger: HTMLElement) => void;
   onOpenModel?: (trigger: HTMLElement) => void;
-  severalModels?: {
-    maxModels: number;
-    onAdd: (trigger: HTMLElement) => void;
-    models: readonly { key: string; label: string; onRemove: () => void }[];
-  };
+  modelRow?: (control: ReactNode) => ReactNode;
+  modelChips?: ReactNode;
   project: StartProjectChip;
   onOpenProject: (trigger: HTMLElement) => void;
   onClearProject?: () => void;
@@ -482,9 +473,6 @@ export function StartComposer({
   const draft = layout === 'draft';
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
-  const modelLimitId = useId();
-  const canAddModel =
-    severalModels && severalModels.models.length + 1 < severalModels.maxModels;
   const projectControl = (
     <>
       {project.status === 'ready' && (
@@ -719,9 +707,7 @@ export function StartComposer({
             {!startBlockedReason && (
               <fieldset
                 className="composer-choices start-composer__chips"
-                data-several-models={
-                  Boolean(severalModels?.models.length) || undefined
-                }
+                data-several-models={Boolean(modelChips) || undefined}
                 aria-label="Chat setup"
               >
                 <ComposerRunControl
@@ -788,40 +774,9 @@ export function StartComposer({
                       }
                     />
                   )}
-                  {severalModels && modelControl ? (
-                    <>
-                      <div className="start-composer__model-row">
-                        {modelControl}
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          className="start-composer__add-model"
-                          aria-label="Add model"
-                          aria-haspopup="dialog"
-                          disabled={!canAddModel}
-                          title="Add model"
-                          aria-describedby={
-                            canAddModel ? undefined : modelLimitId
-                          }
-                          onClick={(event) =>
-                            severalModels.onAdd(event.currentTarget)
-                          }
-                        >
-                          <PlusGlyph />
-                        </Button>
-                      </div>
-                      {!canAddModel && (
-                        <span
-                          id={modelLimitId}
-                          className="start-composer__start-reason"
-                        >
-                          Up to {severalModels.maxModels} models.
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    modelControl
-                  )}
+                  {modelControl && modelRow
+                    ? modelRow(modelControl)
+                    : modelControl}
                   {agent.status === 'ready' &&
                     (!agent.environmentId ||
                       agent.environmentId === 'current') &&
@@ -839,15 +794,7 @@ export function StartComposer({
                       />
                     )}
                 </ComposerRunControl>
-                {severalModels?.models.map((model) => (
-                  <RemovableStartChip
-                    key={model.key}
-                    label={model.label}
-                    removeLabel={`Remove model ${model.label}`}
-                    onRemove={model.onRemove}
-                    extraModel
-                  />
-                ))}
+                {modelChips}
                 {skill && (
                   <RemovableStartChip
                     label={skill.title}
