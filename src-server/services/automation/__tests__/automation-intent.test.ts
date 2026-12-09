@@ -2,15 +2,21 @@ import type {
   AutomationActionIntent,
   AutomationSource,
 } from '@kontourai/station-contracts/automation';
+import { normalizeGitHubIssue } from '@kontourai/telltale';
 import { expect, test } from 'vitest';
 import {
   automationAuthorityFingerprint,
   automationIntentId,
+  automationMandate,
   automationPolicyFingerprint,
   classifyAutomationPolicy,
   decodeAutomationActionIntent,
 } from '../automation-intent.js';
-import { normalizeGitHubWorkflowRun } from '../github-workflow-run.js';
+import {
+  githubAutomationEvent,
+  normalizeGitHubWorkflowRun,
+} from '../github-workflow-run.js';
+import { githubIssue, ISSUE_RULE } from './fixtures/github-created-fixture.js';
 import {
   QUALIFICATION_RULE,
   workflowRun,
@@ -103,6 +109,61 @@ test('stored intents accept valid or absent provenance and refuse malformed or u
     expect(() => decodeAutomationActionIntent(encode(fields))).toThrow(
       'Invalid retained Automation provenance',
     );
+});
+
+test('a retained issue and its mandate round-trip and a tampered URL or semantic key is refused', () => {
+  const receivedAt = Date.parse('2026-10-06T08:00:00Z');
+  const observation = normalizeGitHubIssue(
+    githubIssue(11, '2026-10-06T07:59:59Z'),
+    {
+      repository: SOURCE.repository,
+      receivedAt,
+    },
+  );
+  if (observation.kind !== 'event') throw new Error(observation.reason);
+  const event = githubAutomationEvent('github.issue.opened', observation, {
+    source: SOURCE,
+    receivedAt,
+    occurredAt: observation.createdAtMs,
+  });
+  const episodeId = 'issue:910011:opened';
+  const episodeKey = JSON.stringify([ISSUE_RULE.id, episodeId]);
+  if (ISSUE_RULE.action.kind !== 'dispatch-task')
+    throw new Error('Fixture requires dispatch-task');
+  const intent: AutomationActionIntent = {
+    intentId: automationIntentId(ISSUE_RULE.id, episodeKey, episodeId),
+    sourceId: SOURCE.id,
+    ruleId: ISSUE_RULE.id,
+    episodeId,
+    episodeKey,
+    deliveryKey: 'a'.repeat(64),
+    policyFingerprint: automationPolicyFingerprint(SOURCE, ISSUE_RULE),
+    action: ISSUE_RULE.action,
+    createdAt: receivedAt,
+    updatedAt: receivedAt,
+    state: 'pending',
+    event,
+  };
+  const mandate = automationMandate(intent, ISSUE_RULE.name);
+  expect(
+    decodeAutomationActionIntent(JSON.stringify({ ...intent, mandate })),
+  ).toEqual({ ...intent, mandate });
+  for (const tampered of [
+    { ...event, semanticKey: 'issue:910012:opened' },
+    {
+      ...event,
+      fields: {
+        ...event.fields,
+        'issue.html_url': 'https://github.com/another/repo/issues/11',
+      },
+    },
+  ]) {
+    expect(() =>
+      decodeAutomationActionIntent(
+        JSON.stringify({ ...intent, event: tampered }),
+      ),
+    ).toThrow('Invalid retained Automation source identity');
+  }
 });
 
 test('cosmetic and scheduling edits keep the policy fingerprint (#4511)', () => {

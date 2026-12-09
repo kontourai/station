@@ -121,13 +121,35 @@ export const GITHUB_AUTOMATION_EVENT_ALLOWLIST = {
   workflow_run: ['completed'],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 
-/**
- * Normalized event types, `github.<event>.<action>`, derived from
- * {@link GITHUB_AUTOMATION_EVENT_ALLOWLIST}.
- */
-export type AutomationEventType = {
-  [Event in keyof typeof GITHUB_AUTOMATION_EVENT_ALLOWLIST]: `github.${Event}.${(typeof GITHUB_AUTOMATION_EVENT_ALLOWLIST)[Event][number]}`;
-}[keyof typeof GITHUB_AUTOMATION_EVENT_ALLOWLIST];
+/** Normalized events accepted by Station, including poll-only events. */
+export const AUTOMATION_EVENT_TYPES = [
+  'github.workflow_run.completed',
+  'github.issue.opened',
+  'github.pull_request.opened',
+] as const;
+
+export type AutomationEventType = (typeof AUTOMATION_EVENT_TYPES)[number];
+
+export function isAutomationEventType(
+  value: unknown,
+): value is AutomationEventType {
+  return (
+    typeof value === 'string' && Object.hasOwn(AUTOMATION_EVENT_FIELDS, value)
+  );
+}
+
+export type GitHubNewItemEventType = Exclude<
+  AutomationEventType,
+  'github.workflow_run.completed'
+>;
+
+export function isGitHubNewItemEventType(
+  value: unknown,
+): value is GitHubNewItemEventType {
+  return (
+    value === 'github.issue.opened' || value === 'github.pull_request.opened'
+  );
+}
 
 /**
  * The only fields a normalized event may carry, per event type. Matchers
@@ -148,6 +170,27 @@ export const AUTOMATION_EVENT_FIELDS = {
     'run.cross_repository',
     'run.head_sha',
     'run.html_url',
+  ],
+  'github.issue.opened': [
+    'repository',
+    'issue.id',
+    'issue.number',
+    'issue.html_url',
+    'issue.author_association',
+    'issue.created_at',
+  ],
+  'github.pull_request.opened': [
+    'repository',
+    'pull_request.id',
+    'pull_request.number',
+    'pull_request.html_url',
+    'pull_request.author_association',
+    'pull_request.created_at',
+    'pull_request.draft',
+    'pull_request.base_ref',
+    'pull_request.head_sha',
+    'pull_request.head_repository_id',
+    'pull_request.cross_repository',
   ],
 } as const satisfies Readonly<Record<AutomationEventType, readonly string[]>>;
 

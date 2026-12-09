@@ -21,6 +21,9 @@ import {
   type AutomationEventType,
   type AutomationRule,
   type AutomationSource,
+  type GitHubNewItemEventType,
+  isAutomationEventType,
+  isGitHubNewItemEventType,
 } from '@kontourai/station-contracts/automation';
 import { isRecord } from '../../utils/is-record.js';
 
@@ -118,9 +121,26 @@ function unknownKeys(
   }
 }
 
-function isEventType(value: unknown): value is AutomationEventType {
-  return (
-    typeof value === 'string' && Object.hasOwn(AUTOMATION_EVENT_FIELDS, value)
+const NEW_ITEM_ASSOCIATION_FIELDS = {
+  'github.issue.opened': 'issue.author_association',
+  'github.pull_request.opened': 'pull_request.author_association',
+} as const satisfies Record<GitHubNewItemEventType, string>;
+
+const TRUSTED_GITHUB_ASSOCIATIONS = new Set([
+  'OWNER',
+  'MEMBER',
+  'COLLABORATOR',
+]);
+
+export function admitsOutsideGitHubAuthors(
+  type: unknown,
+  where: Readonly<Record<string, unknown>>,
+): boolean {
+  if (!isGitHubNewItemEventType(type)) return false;
+  const associations = where[NEW_ITEM_ASSOCIATION_FIELDS[type]];
+  return (Array.isArray(associations) ? associations : [associations]).some(
+    (value) =>
+      typeof value !== 'string' || !TRUSTED_GITHUB_ASSOCIATIONS.has(value),
   );
 }
 
@@ -241,7 +261,7 @@ function validateMatcher(
     return undefined;
   }
   unknownKeys(value, MATCHER_KEYS, where, problems);
-  if (!isEventType(value.type)) {
+  if (!isAutomationEventType(value.type)) {
     problems.push(`${where}: unknown event type`);
     return undefined;
   }
@@ -555,7 +575,31 @@ function validateRule(
     problems.push(`${where}: mode must be one of off, observe, live`);
   }
   const type = validateMatcher(value.match, `${where}.match`, problems);
-  if (value.episode !== undefined) {
+  if (isGitHubNewItemEventType(type)) {
+    if (value.episode !== undefined)
+      problems.push(
+        `${where}: new GitHub item rules cannot have an episode policy`,
+      );
+    if (
+      !isRecord(value.match) ||
+      !isRecord(value.match.where) ||
+      !Object.hasOwn(value.match.where, NEW_ITEM_ASSOCIATION_FIELDS[type])
+    )
+      problems.push(
+        `${where}.match.where: ${NEW_ITEM_ASSOCIATION_FIELDS[type]} is required`,
+      );
+    if (
+      isRecord(value.match) &&
+      isRecord(value.match.where) &&
+      admitsOutsideGitHubAuthors(type, value.match.where) &&
+      isRecord(value.action) &&
+      value.action.approvalMode !== undefined &&
+      value.action.approvalMode !== 'ask'
+    )
+      problems.push(
+        `${where}: rules that admit outside GitHub authors require approvalMode ask`,
+      );
+  } else if (value.episode !== undefined) {
     validateEpisode(value.episode, type, `${where}.episode`, problems);
   }
   validateAction(value.action, `${where}.action`, problems);
@@ -612,6 +656,10 @@ function validateRule(
     problems.push(`${where}: sourceId does not name a source`);
     return;
   }
+  if (isGitHubNewItemEventType(type) && source.kind !== 'github-poll')
+    problems.push(
+      `${where}: new GitHub item rules require a github-poll source`,
+    );
   // Only a shape-valid rule is checked against its source's grants.
   if (
     problems.length === before &&

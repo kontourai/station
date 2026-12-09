@@ -25,7 +25,10 @@ import type {
   AutomationLedger,
   RuleDecisionCandidate,
 } from './automation-ledger.js';
-import { sameGitHubRepository } from './github-workflow-run.js';
+import {
+  sameGitHubRepository,
+  WORKFLOW_RUN_COMPLETED,
+} from './github-workflow-run.js';
 
 /** Every `where` entry holds; an array matches any member; empty never matches. */
 export function automationMatcherMatches(
@@ -38,7 +41,7 @@ export function automationMatcherMatches(
   return entries.every(([field, expected]) => {
     if (!Object.hasOwn(event.fields, field)) return false;
     const actual = event.fields[field];
-    if (field === 'repository')
+    if (field === 'repository' && event.type === WORKFLOW_RUN_COMPLETED)
       return typeof expected === 'string'
         ? sameGitHubRepository(actual, expected)
         : expected.some((name) => sameGitHubRepository(actual, name));

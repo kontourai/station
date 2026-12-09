@@ -70,6 +70,7 @@ import {
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import {
+  AUTOMATION_EVENT_TYPES,
   AUTOMATION_EXECUTION_LIMITS,
   AUTOMATION_REFUSAL_REASONS,
   AUTOMATION_SEMANTIC_DEDUPE_OUTCOMES,
@@ -95,6 +96,11 @@ import {
   probeExactProcessIdentity,
 } from '@kontourai/station-shared/process-identity';
 import { checkSqliteIntegrity } from '@kontourai/station-shared/sqlite-integrity';
+import type {
+  GitHubCreatedPollCursor,
+  GitHubCreatedPollStep,
+  GitHubCreatedResource,
+} from '@kontourai/telltale';
 import { resolveHomeDir } from '../../utils/paths.js';
 import { applyWalJournalMode } from '../../utils/sqlite-wal.js';
 import {
@@ -230,6 +236,14 @@ CREATE TABLE IF NOT EXISTS automation_poll_state (
   last_polled_ms INTEGER NOT NULL,
   cursor_ms INTEGER,
   last_outcome TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS automation_created_poll_cursors (
+  source_id TEXT NOT NULL,
+  resource TEXT NOT NULL CHECK (resource IN ('issue', 'pull_request')),
+  cursor TEXT NOT NULL,
+  last_polled_ms INTEGER NOT NULL,
+  last_outcome TEXT NOT NULL,
+  PRIMARY KEY(source_id, resource)
 );
 `;
 
@@ -469,6 +483,17 @@ type TaskObservation = {
   label: string;
 };
 
+type CreatedPollState = Readonly<{
+  cursor: GitHubCreatedPollCursor | undefined;
+  lastPolledAt: number;
+  lastOutcome: GitHubCreatedPollStep['outcome'];
+}>;
+
+type CreatedPollStream = Readonly<{
+  sourceId: string;
+  resource: GitHubCreatedResource;
+}>;
+
 export interface AutomationLedger {
   listTaskObservations(): (TaskObservation & { deliveryKey: string })[];
   listPriorEpisodeTasks(
@@ -517,6 +542,7 @@ export interface AutomationLedger {
     scope?: Readonly<{
       actionKind?: AutomationActionIntent['action']['kind'];
       steppedPending?: boolean;
+      newItemPending?: boolean;
     }>,
   ): AutomationActionIntent[];
   /**
@@ -678,6 +704,13 @@ export interface AutomationLedger {
   }): ClaimActionOutcome;
   listPolls(): AutomationPollRecord[];
   pollState(sourceId: string): AutomationPollState | undefined;
+  createdPollState(stream: CreatedPollStream): CreatedPollState | undefined;
+  retainCreatedPollStreams(armed: readonly CreatedPollStream[]): void;
+  commitCreatedPoll<T>(
+    stream: CreatedPollStream,
+    state: CreatedPollState,
+    work: () => T,
+  ): T;
   /**
    * Records one poll attempt. Complete and partial looks can move the cursor
    * forward.
@@ -1377,6 +1410,7 @@ class SqliteAutomationLedger implements AutomationLedger {
     scope: Readonly<{
       actionKind?: AutomationActionIntent['action']['kind'];
       steppedPending?: boolean;
+      newItemPending?: boolean;
     }> = {},
   ): AutomationActionIntent[] {
     return this.transaction(() => {
@@ -1394,6 +1428,11 @@ class SqliteAutomationLedger implements AutomationLedger {
             `SELECT intent_id, state, body FROM automation_action_intents WHERE ${where}${kind} ORDER BY created_ms, intent_id LIMIT ${ACTION_SCAN_LIMIT}`,
           )
           .all(...args) as Row[];
+      const heldTypes =
+        scope.newItemPending === false ? AUTOMATION_EVENT_TYPES.slice(1) : [];
+      const newItemFilter = heldTypes.length
+        ? " AND json_extract(body, '$.event.type') NOT IN (?, ?)"
+        : '';
       const pending = this.db
         .prepare(
           `SELECT intent_id, state, body FROM (
@@ -1406,12 +1445,12 @@ class SqliteAutomationLedger implements AutomationLedger {
                 scope.steppedPending === false
                   ? " AND json_extract(body, '$.action.steps') IS NULL"
                   : ''
-              }
+              }${newItemFilter}
            )
            ORDER BY rule_rank, created_ms, intent_id
            LIMIT ${AUTOMATION_EXECUTION_LIMITS.maxRules}`,
         )
-        .all(...args) as Row[];
+        .all(...args, ...heldTypes) as Row[];
       const rows = [
         ...scan(`(state = 'invoking' OR ${HOLDS_SLOT_SQL})`),
         ...scan("state = 'waiting'"),
@@ -2712,7 +2751,23 @@ class SqliteAutomationLedger implements AutomationLedger {
       (
         this.db
           .prepare(
-            'SELECT * FROM automation_poll_state ORDER BY last_polled_ms DESC LIMIT 200',
+            `WITH looks AS (
+              SELECT source_id, last_polled_ms, last_outcome, 0 AS priority FROM automation_poll_state
+              UNION ALL
+              SELECT source_id, last_polled_ms,
+                CASE WHEN last_outcome IN ('invalid_cursor', 'repository_changed')
+                  THEN 'unavailable' ELSE last_outcome END,
+                CASE WHEN last_outcome IN ('invalid_cursor', 'repository_changed', 'unavailable', 'unauthorized')
+                  THEN 2 ELSE 1 END
+              FROM automation_created_poll_cursors
+            ), ranked AS (
+              SELECT *, ROW_NUMBER() OVER (
+                PARTITION BY source_id ORDER BY last_polled_ms DESC, priority DESC, last_outcome
+              ) AS rank FROM looks
+            )
+            SELECT ranked.source_id, ranked.last_polled_ms, ranked.last_outcome, workflow.cursor_ms
+              FROM ranked LEFT JOIN automation_poll_state AS workflow USING (source_id)
+              WHERE rank = 1 ORDER BY ranked.last_polled_ms DESC LIMIT 200`,
           )
           .all() as PollStateRow[]
       ).map((row) => ({
@@ -2766,6 +2821,73 @@ class SqliteAutomationLedger implements AutomationLedger {
              END`,
         )
         .run(input.sourceId, input.polledAt, cursor, input.outcome);
+    });
+  }
+
+  createdPollState(stream: CreatedPollStream): CreatedPollState | undefined {
+    return this.read(() => {
+      const row = this.db
+        .prepare(
+          'SELECT cursor, last_polled_ms, last_outcome FROM automation_created_poll_cursors WHERE source_id = ? AND resource = ?',
+        )
+        .get(stream.sourceId, stream.resource) as
+        | {
+            cursor: string;
+            last_polled_ms: number;
+            last_outcome: CreatedPollState['lastOutcome'];
+          }
+        | undefined;
+      if (!row) return undefined;
+      return {
+        cursor: (JSON.parse(row.cursor) ?? undefined) as
+          | GitHubCreatedPollCursor
+          | undefined,
+        lastPolledAt: row.last_polled_ms,
+        lastOutcome: row.last_outcome,
+      };
+    });
+  }
+
+  retainCreatedPollStreams(armed: readonly CreatedPollStream[]): void {
+    this.transaction(() => {
+      this.db
+        .prepare(`
+        DELETE FROM automation_created_poll_cursors AS stored
+          WHERE NOT EXISTS (
+            SELECT 1 FROM json_each(?) AS armed
+              WHERE json_extract(armed.value, '$.sourceId') = stored.source_id
+                AND json_extract(armed.value, '$.resource') = stored.resource
+          )
+      `)
+        .run(JSON.stringify(armed));
+    });
+  }
+
+  commitCreatedPoll<T>(
+    stream: CreatedPollStream,
+    state: CreatedPollState,
+    work: () => T,
+  ): T {
+    return this.transaction(() => {
+      const result = work();
+      this.db
+        .prepare(`
+        INSERT INTO automation_created_poll_cursors
+          (source_id, resource, cursor, last_polled_ms, last_outcome)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(source_id, resource) DO UPDATE SET
+          cursor = excluded.cursor,
+          last_polled_ms = excluded.last_polled_ms,
+          last_outcome = excluded.last_outcome
+      `)
+        .run(
+          stream.sourceId,
+          stream.resource,
+          JSON.stringify(state.cursor ?? null),
+          state.lastPolledAt,
+          state.lastOutcome,
+        );
+      return result;
     });
   }
 

@@ -79,6 +79,56 @@ completion. The separate `github-automation-actions` preview consumes retained
 normalized action intents through the real Task dispatcher and durable inbox.
 Signed push ingress and automatic publication remain separate.
 
+### New issues and pull requests
+
+Enable **GitHub new issue and pull request triggers** alongside **GitHub
+automation observations**. Rule creation, edits and proposals for these types
+return `feature_preview_disabled` while the new preview is off. **GitHub
+automation Tasks** is also required to start a Task. Pending item intents are
+held while the new preview is off and are subject to the usual authority and
+freshness checks when it returns.
+
+Each enabled source polls the event types used by its `observe` or `live`
+rules. Workflow rules still use their pinned workflow run endpoints when
+possible. The new streams both read issues. The pull request stream also
+reads pull request details. The source credential stays with Station and needs
+read access to issues and, for the pull request stream, pull requests. Without
+a credential, each new stream polls at most once per 15 minutes. Telltale's
+documented per-stream request counts are 11 with a token and 2 without on a
+quiet poll, typically 13 for issues and 14 for pull requests with a token when
+new items fit on the newest page (4 and 5 without), and at most 35 with a token
+or 7 without.
+
+The first poll of an armed stream establishes a baseline without recording
+existing items. Each later poll classifies numbers in ascending order. The
+creation timestamp determines staleness (72 hours), and items opened in the
+same second retain separate identities. Each committed delivery and its
+episode, intent and decisions share a transaction with the Telltale cursor
+covering the item. The final stream record also covers trailing non-items
+after all deliveries commit. A failed intake resumes from the last committed
+item. Repository replacement or an invalid cursor stalls that stream and
+shows as an unavailable poll. A scheduler tick that sees a source, stream or
+preview disarmed drops the stream's cursor. Re-enabling takes a new baseline.
+Restarting with the stream armed resumes the stored cursor.
+
+Use an exact repository match when needed and always state the accepted author
+associations. Pull request rules can also match draft state, base branch and
+fork status. Item identity, URL and creation fields are also available as
+specified in the [contract](../reference/contracts.md).
+GitHub issue templates can attach labels when an outside contributor opens an
+issue, so labels stay outside the event contract with title, body and author
+login. These fields never enter a Station event, intent or prompt. Opening
+a draft is a single event. Later edits, ready-for-review, closes and merges
+cause no additional delivery. Station asks the Agent to check the item's
+current state before acting.
+
+Each matching live rule retains one intent per item using the item's GitHub
+global ID. A rule that admits anyone beyond an owner, member or collaborator
+requires ask approval (the default). Station durably marks its Task's
+conversation as untrusted before the Agent starts, so later tool calls take
+the untrusted-content permission path. Source grants and execution limits still
+apply.
+
 ### Bounded Task actions
 
 Enable **GitHub automation Tasks** separately from observation. An accepted

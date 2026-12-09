@@ -1937,6 +1937,14 @@ export function configureRuntimeRoutes(
     description:
       'Group a Project’s Tasks by what they need next, and choose per Project when Station notifies you. Checks each open pull request’s merge queue on GitHub.',
   });
+  const automationNewItemsPreview = isHostedTenantExecutionRequired()
+    ? undefined
+    : context.featurePreviews.bind({
+        id: 'github-automation-new-items',
+        label: 'GitHub new issue and pull request triggers',
+        description:
+          'Watch for new GitHub issues and pull requests using GitHub API requests. With GitHub automation Tasks enabled, rules can let outside contributors start Tasks that require approval.',
+      });
   const connectedClientPresence = new ClientConnectionPresence({
     record: (op) => connectedClientPresenceOps.add(1, { op }),
   });
@@ -8120,6 +8128,7 @@ export function configureRuntimeRoutes(
               context.projectService,
             ),
             // #5869: read at each proposal and each confirmation.
+            newItemsPreview: automationNewItemsPreview,
             stepsEnabled: () =>
               bindAutomationStepsPreview(context.featurePreviews).select({
                 enabled: () => true,
@@ -14406,6 +14415,7 @@ export function configureRuntimeRoutes(
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,
     projectOverviewPreview,
+    automationNewItemsPreview,
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }
       : {}),
@@ -14849,6 +14859,7 @@ export function configureRuntimeRoutes(
               },
               actionsUnavailable: () => automationActions?.unavailable(),
               stepsPreview: bindAutomationStepsPreview(context.featurePreviews),
+              newItemsPreview: automationNewItemsPreview,
               steppedEngine: composeSteppedEngine(context).check,
               // No action runtime (no event store): steps are unavailable.
               answerStep: async (input) =>

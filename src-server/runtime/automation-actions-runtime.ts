@@ -6,6 +6,7 @@ import {
   type AutomationRevocationCause,
   type AutomationRule,
   type AutomationStepEngine,
+  isGitHubNewItemEventType,
 } from '@kontourai/station-contracts/automation';
 import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
 import {
@@ -19,6 +20,7 @@ import {
   SteppedEngineRefusedError,
   type SteppedModelProvider,
 } from '../providers/stepped-automation.js';
+import { admitsOutsideGitHubAuthors } from '../services/automation/automation-config-validation.js';
 import {
   automationAmendmentMessage,
   automationIntentMessage,
@@ -37,6 +39,7 @@ import type {
 } from '../services/automation/automation-ledger.js';
 import { boundedText } from '../services/automation/automation-operator.js';
 import type { AutomationStore } from '../services/automation/automation-store.js';
+import { githubNewItemsPreviewEnabled } from '../services/automation/github-poll.js';
 import {
   type SteppedEngine,
   sameStepEngine,
@@ -61,6 +64,7 @@ import type {
   ThreadInboxDelivery,
   ThreadInboxPayload,
 } from '../services/orchestration/thread-inbox.js';
+import type { UntrustedConversationMarks } from '../services/plugins/untrusted-conversation-marks.js';
 import {
   localProjectIdFor,
   type ProjectIdentityLookup,
@@ -75,6 +79,8 @@ import { runWithUnattendedPrincipal } from './agents/unattended-principal-contex
 interface AutomationActionsOptions {
   hosted: boolean;
   featurePreviews: FeaturePreviewRegistry;
+  newItemsPreview?: FeaturePreviewSelector | undefined;
+  untrustedMarks?: () => Pick<UntrustedConversationMarks, 'mark'> | undefined;
   store: Pick<AutomationStore, 'read'>;
   /**
    * The current Projects. An intent's Project must be the exact id of one
@@ -465,6 +471,13 @@ class AutomationActionsRuntime implements AutomationActions {
       !this.closed &&
       this.preview?.select({ enabled: () => true, disabled: () => false }) ===
         true
+    );
+  }
+
+  private newItemStartEnabled(intent: AutomationActionIntent): boolean {
+    return (
+      !isGitHubNewItemEventType(intent.event.type) ||
+      githubNewItemsPreviewEnabled(this.options.newItemsPreview)
     );
   }
 
@@ -1011,6 +1024,9 @@ class AutomationActionsRuntime implements AutomationActions {
       const intents = ledger.listActionIntents({
         actionKind: 'dispatch-task',
         steppedPending: this.stepsEnabled(),
+        newItemPending: githubNewItemsPreviewEnabled(
+          this.options.newItemsPreview,
+        ),
       });
       this.journalObserved = true;
       this.recoveryUnavailable = false;
@@ -1036,7 +1052,12 @@ class AutomationActionsRuntime implements AutomationActions {
           this.releaseQuietSlot(intent.intentId);
           continue;
         }
-        if (intent.state !== 'pending' || !this.enabled()) continue;
+        if (
+          intent.state !== 'pending' ||
+          !this.enabled() ||
+          !this.newItemStartEnabled(intent)
+        )
+          continue;
         // #5869: with the steps preview off a stored stepped rule loads but
         // does not start; its intent is held, as the actions preview holds
         // one, and is not refused.
@@ -1367,9 +1388,10 @@ class AutomationActionsRuntime implements AutomationActions {
   ): Promise<void> {
     const ledger = this.options.ledger();
     let invoked = false;
+    let heldByNewItemsPreview = false;
     try {
       const rule = this.currentRule(intent);
-      if (!rule || !this.options.inbox()) {
+      if (!rule || !this.options.inbox() || !this.newItemStartEnabled(intent)) {
         claim.release();
         return;
       }
@@ -1384,7 +1406,7 @@ class AutomationActionsRuntime implements AutomationActions {
       // Before any Task exists: an Agent that cannot take the rule's
       // approval mode is refused here, with the explicit reason, once.
       const start = await this.startOptions(intent, project.slug);
-      if (start.kind === 'deferred') {
+      if (start.kind === 'deferred' || !this.newItemStartEnabled(intent)) {
         claim.release();
         return;
       }
@@ -1509,6 +1531,10 @@ class AutomationActionsRuntime implements AutomationActions {
           (!automationRunIsStepped(candidate) || this.stepsEnabled())
         );
       };
+      if (!this.newItemStartEnabled(intent)) {
+        claim.release();
+        return;
+      }
       if (!bindingCurrent(intent)) {
         // Authority changed while the Task was being created: nothing ran,
         // so the Task is canceled rather than left for a person to start.
@@ -1587,7 +1613,9 @@ class AutomationActionsRuntime implements AutomationActions {
               maxCompletedTurns: intent.action.budget.maxTurns,
               maxTokens: intent.action.budget.maxTokens,
               beforeProviderStart: (sessionId) => {
+                heldByNewItemsPreview = !this.newItemStartEnabled(intent);
                 if (
+                  heldByNewItemsPreview ||
                   !bindingCurrent(
                     ledger.readIntent(intent.intentId) ?? intent,
                   ) ||
@@ -1603,6 +1631,17 @@ class AutomationActionsRuntime implements AutomationActions {
                 invoked = true;
               },
               onSessionReserved: ({ sessionId }) => {
+                if (
+                  admitsOutsideGitHubAuthors(rule.match.type, rule.match.where)
+                ) {
+                  const marks = this.options.untrustedMarks?.();
+                  if (!marks)
+                    throw new Error(
+                      'Untrusted conversation marks are unavailable.',
+                    );
+                  // A newly dispatched Task uses its reserved Session as its conversation root.
+                  marks.mark(sessionId);
+                }
                 ledger.updateIntent(intent.intentId, { sessionId }, Date.now());
                 const retained = ledger.readIntent(intent.intentId);
                 if (retained) this.arm(retained);
@@ -1623,7 +1662,8 @@ class AutomationActionsRuntime implements AutomationActions {
         const uncertain = outcome.kind === 'indeterminate';
         const deferred =
           !invoked &&
-          (outcome.kind === 'unavailable' ||
+          (heldByNewItemsPreview ||
+            outcome.kind === 'unavailable' ||
             outcome.kind === 'aborted' ||
             outcome.kind === 'contended');
         if (!invoked) claim.release();

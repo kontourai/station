@@ -22,6 +22,7 @@
 
 import {
   AUTOMATION_ACTION_KINDS,
+  AUTOMATION_EVENT_TYPES,
   type AutomationActionsUnavailable,
   type AutomationDeliveryRecord,
   type AutomationEpisodeRecord,
@@ -50,6 +51,11 @@ import {
   AutomationValidationError,
   projectAutomationSource,
 } from '../../services/automation/automation-store.js';
+import {
+  assertGitHubNewItemsPreview,
+  GITHUB_NEW_ITEMS_PREVIEW_REFUSAL,
+  GitHubNewItemsPreviewDisabled,
+} from '../../services/automation/github-poll.js';
 import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { Logger } from '../../utils/logger.js';
@@ -86,6 +92,7 @@ export interface AutomationRouteDependencies {
   retryEpisode?(ruleId: string, episodeId: string): RetryEpisodeOutcome;
   /** #5869: the `automation-steps` preview; absent means off. */
   stepsPreview?: FeaturePreviewSelector;
+  newItemsPreview?: FeaturePreviewSelector | undefined;
   /**
    * #5869: whether a rule's Agent runs on an engine that may run a rule in
    * steps. Absent, no stepped rule is written.
@@ -114,7 +121,7 @@ const id = z.string().min(1).max(128);
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const matcher = z
   .object({
-    type: z.literal('github.workflow_run.completed'),
+    type: z.enum(AUTOMATION_EVENT_TYPES),
     where: z.record(
       z.string().max(64),
       z.union([z.string().max(256), z.array(z.string().max(256)).max(16)]),
@@ -422,6 +429,8 @@ export function createAutomationRoutes(
       }
       return await work(operator);
     } catch (error) {
+      if (error instanceof GitHubNewItemsPreviewDisabled)
+        return c.json(GITHUB_NEW_ITEMS_PREVIEW_REFUSAL, 404);
       if (error instanceof RouteRefusal)
         return c.json(
           {
@@ -466,11 +475,16 @@ export function createAutomationRoutes(
   };
   /** The operator's write lock re-proves the operator and the preview. */
   const current =
-    (operator: AutomationOperator | undefined, needsPreview: boolean) =>
+    (
+      operator: AutomationOperator | undefined,
+      needsPreview: boolean,
+      eventType?: AutomationRule['match']['type'],
+    ) =>
     async () => {
       await operator?.assertCurrent();
       if (needsPreview && !previewOn())
         throw new RouteRefusal(404, 'Automation observations are off.');
+      assertGitHubNewItemsPreview(eventType, deps.newItemsPreview);
     };
   const ruleOf = (rules: readonly AutomationRule[], ruleId: string) =>
     rules.find((rule) => rule.id === ruleId);
@@ -641,10 +655,11 @@ export function createAutomationRoutes(
       ).sourceId;
       const { sourceId: _sourceId, ...rest } = raw as Record<string, unknown>;
       const rule = parseRule(rest);
+      assertGitHubNewItemsPreview(rule.match.type, deps.newItemsPreview);
       await assertSteppedEngine(rule);
       const created = await store().createRule(
         { ...rule, sourceId },
-        current(operator, true),
+        current(operator, true, rule.match.type),
       );
       return c.json({ success: true, data: created }, 201);
     }),
@@ -662,6 +677,7 @@ export function createAutomationRoutes(
         unknown
       >;
       const rule = parseRule(rest);
+      assertGitHubNewItemsPreview(rule.match.type, deps.newItemsPreview);
       await assertSteppedEngine(rule);
       const updated = await store().updateRule(
         {
@@ -670,7 +686,7 @@ export function createAutomationRoutes(
           kinds: ['dispatch-task'],
           rule,
         },
-        current(operator, true),
+        current(operator, true, rule.match.type),
       );
       return c.json({ success: true, data: updated });
     }),
@@ -692,6 +708,7 @@ export function createAutomationRoutes(
           'Enable an isolated repair rule from the isolated repair surface.',
           'repair_surface_required',
         );
+      assertGitHubNewItemsPreview(rule.match.type, deps.newItemsPreview);
       await store().setEnabled(
         {
           kind: 'rule',
@@ -699,7 +716,7 @@ export function createAutomationRoutes(
           expectedFingerprint: input.expectedFingerprint,
           mode: 'live',
         },
-        current(operator, true),
+        current(operator, true, rule.match.type),
       );
       return c.json({ success: true });
     }),

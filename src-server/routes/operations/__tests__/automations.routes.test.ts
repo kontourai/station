@@ -330,6 +330,7 @@ async function operatorSurface(
   );
   const ledger = createAutomationLedger({ directory: join(home, 'ledger') });
   let previewOn = options.preview ?? true;
+  let newItemsOn = false;
   const app = createAutomationRoutes(
     {
       listPolls: () => [],
@@ -337,6 +338,10 @@ async function operatorSurface(
       preview: {
         select: (branches) =>
           previewOn ? branches.enabled() : branches.disabled(),
+      },
+      newItemsPreview: {
+        select: ({ enabled, disabled }) =>
+          newItemsOn ? enabled() : disabled(),
       },
       store,
       listOpenEpisodes: (limit) =>
@@ -391,6 +396,9 @@ async function operatorSurface(
     ledger,
     sourceId: source.source.id,
     fingerprint,
+    setNewItemsPreview: (on: boolean) => {
+      newItemsOn = on;
+    },
     setPreview: (on: boolean) => {
       previewOn = on;
     },
@@ -398,6 +406,49 @@ async function operatorSurface(
 }
 
 describe('Automation operator surface (#4513)', () => {
+  test('item rule creation and update require the new items preview', async () => {
+    const s = await operatorSurface();
+    const { episode: _episode, ...dispatch } = DISPATCH_RULE;
+    const item = {
+      ...dispatch,
+      match: {
+        type: 'github.pull_request.opened',
+        where: { 'pull_request.author_association': 'OWNER' },
+      },
+    };
+    const expectDisabled = async (response: Response) => {
+      expect(response.status).toBe(404);
+      expect(await json(response)).toMatchObject({
+        code: 'feature_preview_disabled',
+        previewId: 'github-automation-new-items',
+      });
+    };
+
+    await expectDisabled(
+      await s.send('POST', '/rules', { ...item, sourceId: s.sourceId }),
+    );
+    expect(s.store.read().rules).toEqual([]);
+    s.setNewItemsPreview(true);
+    const created = await s.send('POST', '/rules', {
+      ...item,
+      sourceId: s.sourceId,
+    });
+    expect(created.status).toBe(201);
+    const { data } = (await json(created)) as { data: { id: string } };
+
+    s.setNewItemsPreview(false);
+    const edit = {
+      ...item,
+      name: 'Updated pull request rule',
+      expectedFingerprint: await s.fingerprint(),
+    };
+    await expectDisabled(await s.send('PUT', `/rules/${data.id}`, edit));
+    expect(s.store.read().rules[0].name).toBe(item.name);
+    s.setNewItemsPreview(true);
+    expect((await s.send('PUT', `/rules/${data.id}`, edit)).status).toBe(200);
+    expect(s.store.read().rules[0].name).toBe(edit.name);
+  });
+
   test('creates, edits, enables, disables and deletes a dispatch-task rule end to end', async () => {
     const s = await operatorSurface();
     const created = await s.send('POST', '/rules', {

@@ -130,6 +130,7 @@ const facts = {
   onOperatorCheck: undefined as (() => void) | undefined,
   /** The `automation-steps` preview (#5869). */
   stepsEnabled: false,
+  newItemsEnabled: false,
   /** #5869: what the stepped-engine check answers for a rule's Agent. */
   steppedEngine: {
     supported: true,
@@ -256,6 +257,10 @@ function compose() {
       projectSlugForId: (id) => PROJECTS.get(id),
       projectName: (id) => (id === 'local-project-a' ? 'Project A' : undefined),
       stepsEnabled: () => facts.stepsEnabled,
+      newItemsPreview: {
+        select: ({ enabled, disabled }) =>
+          facts.newItemsEnabled ? enabled() : disabled(),
+      },
       steppedEngine: async () => facts.steppedEngine,
       agentDefinition: async (slug) => {
         const agent = AGENTS.get(slug);
@@ -385,6 +390,7 @@ beforeEach(() => {
   facts.mayNotSend.clear();
   facts.onOperatorCheck = undefined;
   facts.stepsEnabled = false;
+  facts.newItemsEnabled = false;
   facts.steppedEngine = {
     supported: true,
     ground: 'text-only',
@@ -1686,6 +1692,44 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
       sourceId: confirmed.body.data.createdId as string,
     };
   }
+
+  test('item rule proposal and confirmation both require the new items preview', async () => {
+    const { sessionId, sourceId, conversationId } = await confirmedSource();
+    const input = rule(
+      { sourceId },
+      {
+        match: {
+          type: 'github.issue.opened',
+          where: { 'issue.author_association': ['OWNER', 'NONE'] },
+        },
+      },
+    );
+    const refused = await agent('bound', sessionId, 'POST', RULES, input);
+    expect(refused.status).toBe(404);
+    expect(refused.body).toMatchObject({
+      code: 'feature_preview_disabled',
+      previewId: 'github-automation-new-items',
+    });
+    expect(
+      (await agent('bound', sessionId, 'GET', LIST)).body.data,
+    ).not.toContainEqual(expect.objectContaining({ kind: 'rule' }));
+
+    facts.newItemsEnabled = true;
+    const proposed = await agent('bound', sessionId, 'POST', RULES, input);
+    expect(proposed.status).toBe(200);
+    const confirm = answer(conversationId, proposed.body.data.id, 'confirm');
+    facts.newItemsEnabled = false;
+    const held = await person('POST', confirm);
+    expect(held.status).toBe(404);
+    expect(held.body).toMatchObject({ code: 'feature_preview_disabled' });
+    expect(configured().rules).toEqual([]);
+
+    facts.newItemsEnabled = true;
+    expect((await person('POST', confirm)).status).toBe(200);
+    expect(configured().rules).toEqual([
+      expect.objectContaining({ match: input.match }),
+    ]);
+  });
 
   test('with the preview off, steps are refused exactly as an unknown action field is, and the same rule without them is proposed', async () => {
     const { sessionId, sourceId } = await confirmedSource();
