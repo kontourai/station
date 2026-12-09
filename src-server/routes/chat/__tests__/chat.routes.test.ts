@@ -487,7 +487,15 @@ describe('Chat Routes', () => {
       agentSpecs: new Map(),
       memoryAdapters: new Map(),
       loadProjectTools: async () => loadLspTools(preview, pool),
-      storageAdapter: { getProject: () => undefined },
+      storageAdapter: {
+        getProject: (id: string) => ({
+          id,
+          slug: id,
+          name: 'Example',
+          createdAt: '2026-10-03T00:00:00Z',
+          updatedAt: '2026-10-03T00:00:00Z',
+        }),
+      },
       providerService: {
         getLaunchabilityRevision: () => 0,
         listProviderConnections: () => [],
