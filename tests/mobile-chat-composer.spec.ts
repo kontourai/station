@@ -262,16 +262,15 @@ async function openComposer(
   const textarea = page.locator('textarea[placeholder*="Type a message"]');
   await expect(textarea).toBeVisible({ timeout: 15_000 });
   if (agentSlug === 'claude') {
+    const composer = page.locator('.chat-input').filter({ has: textarea });
+    await expect(await composerModelTrigger(composer)).toContainText(
+      'Selected Test Model',
+    );
     await expect(
-      await runSetupControl(page, (panel) =>
+      await runSetupControl(composer, (panel) =>
         panel.getByRole('button', { name: /^Approval mode:/ }),
       ),
     ).toBeVisible();
-    await expect(
-      await runSetupControl(page, (panel) =>
-        panel.locator('.chat-input__model-btn'),
-      ),
-    ).toContainText('Selected Test Model');
   }
   // The dock settles its height before geometry is compared; compare boxes
   // from one frame, not from a transition.

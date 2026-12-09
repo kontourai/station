@@ -10,7 +10,9 @@ export const MODEL_PICKER_NAME = /^(Model|Engine & model)$/;
 export async function composerModelTrigger(
   composer: Locator,
 ): Promise<Locator> {
-  const previewChip = composer.locator('.chat-input__model-btn--workspace');
+  const previewChip = composer.locator(
+    '.composer-choices > .chat-input__model-btn',
+  );
   if (await previewChip.count()) return previewChip;
   return runSetupControl(composer, (panel) =>
     panel.locator('.chat-input__model-btn'),
