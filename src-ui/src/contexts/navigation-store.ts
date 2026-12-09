@@ -1171,8 +1171,10 @@ class NavigationStore {
     } catch {}
   }
 
-  setProject(slug: string) {
-    this.navigate(`/projects/${slug}`);
+  setProject(slug: string, options?: { page?: 'files' }) {
+    this.navigate(
+      `/projects/${encodeURIComponent(slug)}${options?.page === 'files' ? '/files' : ''}`,
+    );
   }
 
   /** See `NavigationState.openFilePreviewIntentFrom`; null outside `setLayout`. */

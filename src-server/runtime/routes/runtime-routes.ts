@@ -11297,6 +11297,8 @@ export function configureRuntimeRoutes(
   // #3276: `GET /api/projects` and `/api/boot`'s `projects` section answer
   // from one catalogue decision (`createProjectCatalogueReader`).
   const projectCatalogueDeps = {
+    projectSharingEnabled: (slug) =>
+      context.projectMembership?.isSharedForCatalogue(slug) === true,
     memberProjectAdmissions: async (c) => {
       roomRequestPrincipals.set(
         c.req.raw,

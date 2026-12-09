@@ -92,15 +92,15 @@ On a phone: No separate phone layout is specified. It is the same sheet as New p
 
 ### `projects-06` Brand new project
 
-On a phone: The project bar drops the duplicate name and becomes a scrolling tab strip with Settings as a tab. The aside cards stack under the main column.
+On a phone: The project bar becomes a scrolling tab strip with Settings as a tab. The Add view control is desktop-only. The aside cards stack under the main column.
 
-1. **A project bar: identity and branch, then view tabs Overview, Chats, Tasks, Files, a plus, and Settings.** One home instead of the project page versus layouts. The toolbar's "Acme Web / Coding ▾" switcher becomes visible tabs. _(layout; slice 3.3)_
+1. **A project bar: identity and branch, then view tabs Overview, Tasks, app views, Files, a plus, and Settings. Chats lives under the project in the sidebar and at `/chats` (owner ruling #5954).** One home instead of the project page versus layouts. The toolbar's "Acme Web / Coding ▾" switcher becomes visible tabs. _(layout; slice 3.3)_
 2. **The composer is scoped to the project and focused ("What should we do in Docs Site?"), with a Chat or Task switch.** Fixes today's composer asking about another project. Task routes to the existing task-shaping flow. UI only. _(new screen state; slice 3.4)_
 3. **"Docs Site is ready": three real next steps. The list goes away after the first chat or task.** Replaces "Add repository" (already added), the unopened Room and the "Open workspace" disclosure. _(layout; slice 3.4)_
 4. **The Folder card shows where, the branch, changes, and how chats use the folder.** _(layout; slice 3.4)_
 5. **The "New chats start on" card shows engine and model, provider and account, and approvals, with Change.** It makes the default visible, which Home lacks. The default drifts today. _(layout; slice 3.4)_
 6. **A "Project created" toast.** It replaces a silent landing. UI only. Not shown on phone, where it would cover the cards. _(new screen state; slice 3.4)_
-7. **In the sidebar, the new project is expanded to its views. #general is gone.** The Room is hidden for v1 unless the project is shared. _(layout; slice 3.3)_
+7. **In the sidebar, the new project is expanded to its views.** Channels appear after the Room exists, when the project is shared, or when this Station serves the enabled Room coordinator preview. _(layout; slice 3.3)_
 
 ### `projects-07` Project overview
 
@@ -119,14 +119,14 @@ On a phone: The drawer is open and the menu is a bottom sheet with 48px rows. Lo
 
 1. **A hovered row shows a ⋯ button, and right-click opens the same menu.** Every action already exists elsewhere. UI only. _(new screen state; slice 3.5)_
 2. **The menu has New chat in project, New task, Rename, Change icon, Project settings, Copy folder path, Move up and down, Archive, and Delete.** Today there is no menu at all, and the reorder handle did nothing by keyboard. _(new screen state; slice 3.5)_
-3. **The open project expands to Overview, Chats 4 and Tasks 1. Layout chips and #channels are gone.** Rows carry views, not channels. _(layout; slice 3.3)_
-4. **Docs Site is collapsed: name only, with the expand chevron on hover.** When no project is open, every row is collapsed. Only the project you are in expands. _(layout; slice 3.3)_
+3. **The open project expands to Overview and Tasks, followed by its channels and chats.** The Tasks row carries its attention count. Task rooms open from their Tasks. _(layout; slice 3.3)_
+4. **Docs Site is collapsed: name only, with the expand chevron on hover.** When no project is open, every row is collapsed. The current project expands automatically. A chevron click expands another row until navigation. _(layout; slice 3.3)_
 
-### `projects-09` Chats view, adding a pane
+### `projects-09` Chat workspace, adding a pane
 
 On a phone: Chat is full width. Panes become a chip strip (Chat, Files, Changes, Terminal, +), each opening full screen. The chooser is a bottom sheet (Browser, File preview).
 
-1. **"Chats" is a tab of the project.** It is the old Coding layout, renamed for what it holds. _(copy; slice 3.3)_
+1. **The old Coding layout opens the project-filtered Chats workspace.** The chat workspace keeps the rail (owner ruling #5954). _(copy; slice 3.3)_
 2. **The pane rail keeps Files, Changes and Terminal. The plus opens the chooser.** The chooser works well today. _(layout; slice 3.6)_
 3. **The Add a pane chooser is a compact list with state on the right (Showing, In rail, Add).** Replaces a two-column grid of colour blocks where every item said "Available". _(layout; slice 3.6)_
 4. **The phone and emulator pane is hidden for v1. Basis and Plugin preview are dropped from the default list.** The phone pane needs a preview turned on and a connected device host, which most first users lack. "Devices with access" on the Station page means something that signs in to Station, so a link there would mislead. Basis is internal, and Plugin preview applies only in a project that is itself a plugin being developed. _(unclassified; slice 3.6)_

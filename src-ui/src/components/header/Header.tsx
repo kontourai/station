@@ -9,7 +9,6 @@ import { activatable } from '../../utils/activatable';
 import { MenuGlyph, SidebarGlyph } from '../icons/Glyph';
 import { CommandPaletteEntry } from './CommandPaletteEntry';
 import { HeaderActions } from './HeaderActions';
-import { LayoutSwitcher } from './LayoutSwitcher';
 import { RegionToolbarControls } from './RegionToolbarControls';
 import { useHeaderViewModel } from './useHeaderViewModel';
 import '../control-surfaces.css';
@@ -162,15 +161,6 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
                   (project) => project.slug === breadcrumb.projectSlug,
                 )?.name ?? breadcrumb.projectSlug}
               </span>
-              {breadcrumb.layoutSlug && (
-                <>
-                  <span className="app-toolbar__breadcrumb-sep">/</span>
-                  <LayoutSwitcher
-                    projectSlug={breadcrumb.projectSlug}
-                    layoutSlug={breadcrumb.layoutSlug}
-                  />
-                </>
-              )}
               {breadcrumb.paneDescriptorId && (
                 <PaneCrumb
                   projectSlug={breadcrumb.projectSlug}

@@ -1,0 +1,179 @@
+import { projectViewLabel } from '@kontourai/station-contracts/layout';
+import type { ProjectConfig } from '@kontourai/station-contracts/project';
+import {
+  useApplyProjectLayoutMutation,
+  useAvailableProjectLayoutsQuery,
+  useBoardAvailabilityQuery,
+  useProjectLayoutsQuery,
+} from '@kontourai/station-sdk';
+import { createContext, type ReactNode, useContext, useState } from 'react';
+import { Button } from '../../components/Button';
+import { PlusGlyph } from '../../components/icons/Glyph';
+import { ProjectIcon } from '../../components/icons/ProjectIcon';
+import { ReadFailure } from '../../components/state/ReadFailure';
+import { useRetainedReadFailure } from '../../components/state/useRetainedReadFailure';
+import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
+import { Tag } from '../../components/Tag';
+import { useNavigationActions } from '../../contexts/NavigationContext';
+import { useIsMobile } from '../../hooks/useIsMobile';
+import { visibleProjectViews } from '../../lib/project-views';
+import { ProjectAddLayoutModal } from './ProjectLayoutsSection';
+import { ProjectSearch } from './ProjectSearch';
+import { useProjectSearch } from './project-room-navigation';
+import './ProjectFrame.css';
+
+const AddViewContext = createContext<(() => void) | undefined>(undefined);
+
+export function useAddProjectView() {
+  return useContext(AddViewContext);
+}
+
+export function ProjectFrame({
+  project,
+  selected,
+  branch,
+  member,
+  canManageMembers = false,
+  children,
+}: {
+  project: Pick<ProjectConfig, 'id' | 'slug' | 'name' | 'icon'> &
+    Partial<ProjectConfig>;
+  selected?: string;
+  branch?: string;
+  member?: boolean;
+  canManageMembers?: boolean;
+  children: ReactNode;
+}) {
+  const { slug } = project;
+  const phone = useIsMobile();
+  const room =
+    new URLSearchParams(useProjectSearch()).get('section') === 'room';
+  const { navigate, setProject, setLayout } = useNavigationActions();
+  const [addingView, setAddingView] = useState(false);
+  const layouts = useProjectLayoutsQuery(slug, { enabled: !member });
+  const failure = useRetainedReadFailure(layouts);
+  const board = useBoardAvailabilityQuery(slug, { enabled: !member });
+  const catalog = useAvailableProjectLayoutsQuery({ enabled: addingView });
+  const apply = useApplyProjectLayoutMutation(slug);
+  const preferences =
+    'views' in project
+      ? (project.views as Parameters<typeof visibleProjectViews>[1])
+      : undefined;
+  const views = visibleProjectViews(layouts.data ?? [], preferences);
+  const items = [
+    { key: '@overview', label: 'Overview' },
+    ...(member
+      ? [{ key: 'tasks', label: 'Tasks' }]
+      : views.map((view) => ({
+          key: view.slug,
+          label: projectViewLabel(view),
+        }))),
+  ];
+  if (!member && board.data?.hasBuilderRun)
+    items.splice(2, 0, { key: '@session-board', label: 'Session board' });
+  if (!member) items.push({ key: '@files', label: 'Files' });
+  if (!member || canManageMembers)
+    items.push({ key: '@settings', label: 'Settings' });
+
+  const activeKey =
+    selected && items.some(({ key }) => key === selected) ? selected : '';
+  const id = `project-${slug}`;
+  function select(key: string) {
+    if (key === '@overview') setProject(slug);
+    else if (key === '@files') setProject(slug, { page: 'files' });
+    else if (key === '@settings')
+      navigate(`/projects/${encodeURIComponent(slug)}/settings`);
+    else if (key === '@session-board')
+      navigate(`/projects/${encodeURIComponent(slug)}/session-board`);
+    else setLayout(slug, key);
+  }
+
+  return (
+    <AddViewContext.Provider
+      value={
+        member
+          ? undefined
+          : () => {
+              apply.reset();
+              setAddingView(true);
+            }
+      }
+    >
+      <div className="project-frame">
+        {!(phone && room) && (
+          <div className="project-frame__bar">
+            {!phone && (
+              <div className="project-frame__identity">
+                <ProjectIcon project={project} size={20} fallback="initials" />
+                <strong>{project.name}</strong>
+                {branch && <Tag>{branch}</Tag>}
+              </div>
+            )}
+            <Tabs
+              id={id}
+              aria-label={`${project.name} views`}
+              items={items}
+              activeKey={activeKey}
+              onSelect={select}
+              activation="manual"
+              className={
+                phone
+                  ? 'project-frame__tabs project-frame__tabs--phone'
+                  : 'project-frame__tabs'
+              }
+            />
+            {!phone && !member && <ProjectSearch slug={slug} />}
+            {!phone && !member && (
+              <Button
+                className="project-frame__add"
+                aria-label="Add a view"
+                onClick={() => {
+                  apply.reset();
+                  setAddingView(true);
+                }}
+              >
+                <PlusGlyph />
+              </Button>
+            )}
+          </div>
+        )}
+        {!member && failure && (
+          <ReadFailure
+            thing="views"
+            failure={failure}
+            onRetry={() => void layouts.refetch()}
+          />
+        )}
+        <div
+          className="project-frame__body"
+          {...(activeKey
+            ? {
+                role: 'tabpanel',
+                id: tabPanelElementId(id, activeKey),
+                'aria-labelledby': tabElementId(id, activeKey),
+              }
+            : {})}
+        >
+          {children}
+        </div>
+        {addingView && (
+          <ProjectAddLayoutModal
+            show
+            slug={slug}
+            available={catalog.data ?? []}
+            appliedLayouts={layouts.data ?? []}
+            adding={apply.isPending ? (apply.variables ?? null) : null}
+            applyError={apply.error}
+            loading={catalog.isLoading}
+            catalogError={catalog.error}
+            onClose={() => setAddingView(false)}
+            onRetry={() => void catalog.refetch()}
+            onAddLayout={(item) =>
+              apply.mutate(item.id, { onSuccess: () => setAddingView(false) })
+            }
+          />
+        )}
+      </div>
+    </AddViewContext.Provider>
+  );
+}

@@ -131,6 +131,8 @@ export const PROJECT_BRIEF_RECORD_FIELDS = [
 ] as const;
 
 export interface ProjectConfig {
+  /** Project sharing status for a caller already authorized to read this Project. */
+  sharingEnabled?: boolean;
   personalLayouts?: 'off' | 'project-panes' | 'allowed-plugins';
   personalLayoutAllowedPlugins?: string[];
   id: string;
@@ -258,6 +260,8 @@ export interface ProjectCreationRequest {
 }
 
 export interface ProjectMetadata {
+  /** Project sharing status for a caller already authorized to read this Project. */
+  sharingEnabled?: boolean;
   /** Verified repository acquisition, when this Project has one. */
   repositorySource?: ProjectRepositorySource;
   id: string;

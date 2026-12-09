@@ -1,0 +1,53 @@
+.project-frame,
+.project-frame__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+.project-frame__body {
+  overflow: auto;
+}
+
+.project-frame__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-block-size: calc(var(--k-space-6) * 2);
+  border-block-end: 1px solid var(--st-line);
+}
+
+.project-frame__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding-inline: var(--k-space-3);
+  white-space: nowrap;
+}
+
+.project-frame__tabs {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+
+.project-frame__tabs .page__tab {
+  flex: none;
+  min-block-size: 44px;
+  scroll-snap-align: nearest;
+}
+
+.project-frame__tabs:not(.project-frame__tabs--phone) .page__tab:last-child {
+  margin-inline-start: auto;
+}
+
+.project-frame__add {
+  order: 1;
+  margin-inline: var(--k-space-2);
+}

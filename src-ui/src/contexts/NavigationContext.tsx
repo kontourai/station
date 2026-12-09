@@ -31,7 +31,7 @@ export type NavigationActions = {
   updateParams: (params: Record<string, string | null>) => void;
   setAgent: (slug: string | null) => void;
   setLayoutTab: (layoutSlug: string, tabId: string | null) => void;
-  setProject: (slug: string) => void;
+  setProject: (slug: string, options?: { page?: 'files' }) => void;
   setLayout: (
     projectSlug: string,
     layoutSlug: string,
@@ -94,9 +94,12 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const setProject = useCallback((slug: string) => {
-    navigationStore.setProject(slug);
-  }, []);
+  const setProject = useCallback(
+    (slug: string, options?: { page?: 'files' }) => {
+      navigationStore.setProject(slug, options);
+    },
+    [],
+  );
 
   const setLayout = useCallback(
     (

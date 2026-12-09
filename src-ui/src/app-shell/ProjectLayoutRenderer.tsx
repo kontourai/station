@@ -3,10 +3,6 @@ import {
   WORKSPACE_BASIS_PANE_DESCRIPTOR,
   WORKSPACE_BASIS_PANE_DESCRIPTOR_ID,
 } from '@kontourai/station-basis-pane/workspace-basis-pane';
-import {
-  BUILTIN_CODING_LAYOUT,
-  BUILTIN_REVIEW_LAYOUT,
-} from '@kontourai/station-contracts/layout';
 import { WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-browser-preview';
 import { WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
 import type { WorkspacePaneInstance } from '@kontourai/station-contracts/workspace-pane';
@@ -40,13 +36,9 @@ import {
 } from '../components/coding-layout/codingStackPage';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { StationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
-import {
-  Empty,
-  ErrorState,
-  SkeletonList,
-  useRetainedReadFailure,
-} from '../components/state';
+import { Empty, ErrorState, SkeletonList } from '../components/state';
 import { TroubleshootAction } from '../components/troubleshoot/TroubleshootAction';
+import { useNavigationActions } from '../contexts/NavigationContext';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { LayoutRenderer } from '../layouts';
@@ -110,11 +102,9 @@ import { createWorkspacePaneOperationalEventContext } from '../workspace-panes/w
 import { resolveClientTrustedPluginLayout } from '../workspace-panes/workspacePaneRendererSelection';
 import {
   type BuiltinCodingStackControls,
-  builtinCodingStackControls,
   resolveBuiltinCodingStack,
 } from './builtinCodingStack';
 import { reconcileCodingWorkspaceDocument } from './codingWorkspaceDocument';
-import { isUnplacedLayoutRecord } from './layout-record-absent';
 import { layoutTypeRegistry } from './layoutRegistry';
 import {
   type LayoutStackDrillInOutcome,
@@ -1346,63 +1336,14 @@ export function ProjectLayoutRenderer({
   layoutSlug: string;
 }) {
   const layoutQuery = useProjectLayoutQuery(projectSlug, layoutSlug);
-  const persistedLayout = layoutQuery.data;
-  // Re-checking the 404 resets the query to loading; reading the retained
-  // failure keeps the substituted workbench mounted instead of swapping it
-  // out and back on every refetch.
-  const layoutFailure = useRetainedReadFailure(layoutQuery);
+  const layoutConfig = layoutQuery.data;
+  const { navigate } = useNavigationActions();
+  const builtinCoding = layoutConfig && isBuiltinCodingLayout(layoutConfig);
+  useEffect(() => {
+    if (builtinCoding) navigate('/chats', { project: projectSlug });
+  }, [builtinCoding, navigate, projectSlug]);
 
-  /**
-   * #2065: a builtin layout kind whose configuration is empty needs no
-   * persisted record to render.
-   *
-   * Nothing materializes the builtins — a project only gains
-   * `layouts/review.json` after someone runs Add layout — so a fresh project
-   * has `coding.json` and nothing else. Without this, every link the inbox,
-   * Starter work and the retired `/review-queue` redirect mint into Review
-   * would land on `LayoutView`'s "Layout not found", for a route the global
-   * queue served on every project. Resolving the definition here is what
-   * keeps that promise WITHOUT writing a file: nothing is placed, so the
-   * project's layout chips still list only what someone actually added.
-   *
-   * Deliberately `review` alone rather than every builtin. `coding` and
-   * `tasks` read persisted configuration (composition controls, filters), so
-   * for them an absent record is not the same thing as an empty one and
-   * substituting a default would answer a question the project never
-   * answered; `session-board` is reached by its own route. Review reads no
-   * persisted configuration at all and takes its owner from the route, so
-   * there is no question an absent record leaves unanswered.
-   *
-   * Gated on `isUnplacedLayoutRecord` and not merely on `!persistedLayout`:
-   * before the first answer, or when it failed for any other reason, this
-   * must not run (a re-check of an already-answered 404 keeps it, above) — a
-   * placed plugin layout that happens to be called
-   * `review` still owns its own rendering, and flashing the builtin over it
-   * is exactly the hijack `project-layout-kind.ts` exists to prevent. That
-   * predicate also excludes the 404 that means the PROJECT is missing, which
-   * would otherwise render an empty Review workbench for a Project that does
-   * not exist.
-   *
-   * The empty `config` is not read off `BUILTIN_REVIEW_LAYOUT` — that
-   * descriptor declares no `config` field. `{}` is what the apply path
-   * persists for a non-plugin builtin (`projects.ts`, the
-   * `resolved.pluginName ? {...} : {}` branch), so the `config` this
-   * synthesizes is the value that path would have written, without writing
-   * it. Only `config` matches: the apply path persists eleven fields and
-   * this record carries two, which is enough because the only readers are
-   * the dispatch (`type`, `config`, `catalogContribution`) and the review
-   * renderer (`projectSlug`, `layoutSlug`, `config`). A consumer that starts
-   * reading `id` or `name` off a layout record needs more than this.
-   */
-  const unplacedBuiltinReview =
-    layoutSlug === BUILTIN_REVIEW_LAYOUT.slug &&
-    isUnplacedLayoutRecord(layoutFailure?.error, false);
-  const layoutConfig =
-    persistedLayout ??
-    (unplacedBuiltinReview
-      ? ({ type: BUILTIN_REVIEW_LAYOUT.type, config: {} } as const)
-      : undefined);
-
+  if (builtinCoding) return null;
   if (!layoutConfig) {
     return <LayoutView projectSlug={projectSlug} layoutSlug={layoutSlug} />;
   }
@@ -1424,23 +1365,13 @@ export function ProjectLayoutRenderer({
   if (rendererKind === 'stack') {
     // The host is chosen by the declaration (`presentation: 'stack'`); only
     // the built-in record also brings Coding's own composition.
-    const builtinCoding = isBuiltinCodingLayout(layoutConfig);
     return (
       <LayoutStackHost
         projectSlug={projectSlug}
         layoutSlug={layoutSlug}
         layout={layoutConfig}
         drillIns={resolveLayoutDeclaration(layoutConfig).drillIns ?? []}
-        stackName={
-          builtinCoding
-            ? BUILTIN_CODING_LAYOUT.name
-            : typeof layoutConfig.name === 'string' && layoutConfig.name.trim()
-              ? layoutConfig.name.trim()
-              : 'Layout'
-        }
-        {...(builtinCoding
-          ? { builtinCoding: builtinCodingStackControls(config) }
-          : {})}
+        stackName={layoutConfig.name.trim() || 'Layout'}
       />
     );
   }

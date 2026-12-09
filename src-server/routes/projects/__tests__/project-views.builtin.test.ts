@@ -1,0 +1,128 @@
+import { join } from 'node:path';
+import { expect, test } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { ProjectManifestStore } from '../../../services/projects/project-manifest-store.js';
+import { ProjectService } from '../../../services/projects/project-service.js';
+import { createProjectRoutes } from '../projects.js';
+
+const makeTempDir = trackTempDirs();
+
+async function setup() {
+  const home = makeTempDir('project-views-');
+  const storage = new FileStorageAdapter(home);
+  const projects = new ProjectService(
+    storage,
+    new ProjectManifestStore(home, storage),
+  );
+  await projects.createProject({
+    name: 'Docs Site',
+    slug: 'docs-site',
+    workingDirectory: join(home, 'checkout'),
+  });
+  return { routes: createProjectRoutes(projects, storage, home), storage };
+}
+
+const listing = '/docs-site/layouts';
+const tasks = `${listing}/tasks`;
+const request = (method: string, body?: object) => ({
+  method,
+  ...(body
+    ? {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }
+    : {}),
+});
+
+test('an existing project lists the synthesized Tasks view without creating a record', async () => {
+  const { routes, storage } = await setup();
+  const list = await routes.request(listing);
+  const detail = await routes.request(tasks);
+  expect(list.status).toBe(200);
+  expect(detail.status).toBe(200);
+  const { data } = await detail.json();
+  expect(data).toMatchObject({
+    slug: 'tasks',
+    name: 'Tasks',
+    origin: 'builtin',
+    config: {},
+  });
+  expect((await list.json()).data).toMatchObject([
+    { id: data.id, origin: 'builtin', slug: 'tasks' },
+  ]);
+  expect(storage.listLayouts('docs-site')).toEqual([]);
+});
+
+test('saving Tasks persists the first configuration and deletion restores the built-in view', async () => {
+  const { routes, storage } = await setup();
+  const original = await (await routes.request(tasks)).json();
+  const save = await routes.request(
+    tasks,
+    request('PUT', { ...original.data, name: 'Task board' }),
+  );
+  expect(save.status, await save.clone().text()).toBe(200);
+  const detail = await (await routes.request(tasks)).json();
+  expect(detail.data).toMatchObject({
+    id: original.data.id,
+    name: 'Task board',
+  });
+  expect(detail.data).not.toHaveProperty('origin');
+  expect(storage.listLayouts('docs-site')).toHaveLength(1);
+  expect((await routes.request(tasks, request('DELETE'))).status).toBe(200);
+  expect((await (await routes.request(tasks)).json()).data).toEqual(
+    original.data,
+  );
+  const removeDefault = await routes.request(tasks, request('DELETE'));
+  expect(removeDefault.status).toBe(409);
+  expect(await removeDefault.json()).toEqual({
+    success: false,
+    error: 'Tasks is built in. Hide it in Settings › Views.',
+  });
+});
+
+test('applying built-in Tasks again returns the existing view and never creates tasks-2', async () => {
+  const { routes, storage } = await setup();
+  const apply = () =>
+    routes.request(
+      `${listing}/apply`,
+      request('POST', { layoutId: 'builtin:tasks' }),
+    );
+  const first = await apply();
+  expect(first.status).toBe(200);
+  const { data } = await first.json();
+  expect(data).toMatchObject({ slug: 'tasks', origin: 'builtin' });
+  expect(storage.listLayouts('docs-site')).toEqual([]);
+  expect(
+    (await routes.request(tasks, request('PUT', { name: 'Existing board' })))
+      .status,
+  ).toBe(200);
+  expect((await (await apply()).json()).data).toMatchObject({
+    id: data.id,
+    name: 'Existing board',
+  });
+  expect(storage.listLayouts('docs-site').map((layout) => layout.slug)).toEqual(
+    ['tasks'],
+  );
+});
+
+test('an unknown project cannot read or persist its synthesized Tasks view', async () => {
+  const { routes, storage } = await setup();
+  for (const [path, method] of [
+    ['/missing/layouts', 'GET'],
+    ['/missing/layouts/tasks', 'GET'],
+    ['/missing/layouts/tasks', 'PUT'],
+    ['/missing/layouts/tasks', 'DELETE'],
+  ] as const) {
+    const response = await routes.request(
+      path,
+      request(method, method === 'PUT' ? { name: 'Tasks' } : undefined),
+    );
+    expect(response.status, `${method} ${path}`).toBe(404);
+    expect(await response.json()).toEqual({
+      success: false,
+      error: 'Project not found',
+    });
+  }
+  expect(storage.listLayouts('missing')).toEqual([]);
+});

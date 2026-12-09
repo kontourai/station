@@ -1,7 +1,5 @@
-import { SectionNavigation } from '../../components/SectionNavigation';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { navigationStore } from '../../contexts/navigation-store';
-import { ProjectSearch } from './ProjectSearch';
 import {
   type ProjectDestination,
   projectDestination,
@@ -14,9 +12,11 @@ import {
 } from './project-room-navigation';
 
 export function useProjectDestination(slug: string) {
-  const { navigate } = useNavigation();
+  const { navigate, setProject, setLayout, selectedProjectLayout } =
+    useNavigation();
   const search = useProjectSearch();
-  const destination = projectDestination(search);
+  const destination =
+    selectedProjectLayout === 'tasks' ? 'tasks' : projectDestination(search);
   const room = projectRoomAddress(search);
   /**
    * Open a thread, or leave it for its channel (#4795). Each is a pushed
@@ -38,21 +38,14 @@ export function useProjectDestination(slug: string) {
   }
   function selectDestination(next: ProjectDestination) {
     if (next === destination) return;
+    if (next === 'tasks') return setLayout(slug, 'tasks');
+    if (next === 'sources') return setProject(slug, { page: 'files' });
+    if (next === 'overview') return setProject(slug);
     const open = () =>
       navigate(projectPath(slug), {
         section: next,
         // The room's address belongs to the room destination.
-        ...(next === 'room' ? {} : { channel: null, thread: null }),
       });
-    // Overview and Room share one mounted editor; keep its draft on expansion.
-    if (
-      (destination === 'overview' || destination === 'room') &&
-      (next === 'overview' || next === 'room')
-    ) {
-      open();
-      return;
-    }
-    // Same-path query navigation otherwise leaves an editor's visible surface.
     navigationStore.runNavigationGuards(open);
   }
   return {
@@ -64,51 +57,4 @@ export function useProjectDestination(slug: string) {
     openThread,
     leaveRoom,
   };
-}
-
-/** Project settings is its own page; the rail links to it beside the sections. */
-const SETTINGS_KEY = 'settings';
-
-export function ProjectNavigation({
-  slug,
-  member = false,
-}: {
-  slug: string;
-  member?: boolean;
-}) {
-  const { destination, selectDestination } = useProjectDestination(slug);
-  const { navigate } = useNavigation();
-  const path = projectPath(slug);
-  const section = (key: ProjectDestination, label: string) => ({
-    key,
-    label,
-    href: `${path}?section=${key}`,
-  });
-  // The same section navigation Settings and Project settings use: a rail
-  // beside the page on desktop, a picker on a phone.
-  const items = [
-    section('overview', 'Overview'),
-    section('room', 'Room'),
-    section('tasks', 'Tasks'),
-    ...(member
-      ? []
-      : [
-          section('sources', 'Files & connections'),
-          { key: SETTINGS_KEY, label: 'Settings', href: `${path}/edit` },
-        ]),
-  ];
-  return (
-    <SectionNavigation
-      label="Project"
-      pickerLabel="Project section"
-      items={items}
-      activeKey={destination}
-      onNavigate={(key) => {
-        if (key === SETTINGS_KEY) navigate(`${path}/edit`);
-        else selectDestination(key as ProjectDestination);
-      }}
-    >
-      {!member && <ProjectSearch key={slug} slug={slug} />}
-    </SectionNavigation>
-  );
 }

@@ -1,3 +1,4 @@
+import { projectViewLabel } from '@kontourai/station-contracts/layout';
 import {
   useBoardAvailabilityQuery,
   useProjectLayoutsQuery,
@@ -9,12 +10,14 @@ import {
   useNavigationActions,
 } from '../../contexts/NavigationContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
+import { visibleProjectViews } from '../../lib/project-views';
 import { getInitials } from '../../utils/layout';
+import { Count } from '../Count';
 import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { ErrorState, SkeletonList } from '../state';
-import type { ProjectLayoutChip } from './ProjectLayoutChips';
+import type { ProjectSidebarView } from './ProjectSidebarViewRows';
 import { sidebarLayoutPaneId } from './pill-region-placement';
 import { SidebarPopover } from './SidebarPopover';
 import type { ProjectRowReorderProps } from './useProjectListReorder';
@@ -27,9 +30,9 @@ import type { ProjectRowReorderProps } from './useProjectListReorder';
  */
 const BOARD_SHORTCUT_KEY = 'shortcut:board';
 
-const loadProjectLayoutChips = () =>
-  import('./ProjectLayoutChips').then((module) => ({
-    default: module.ProjectLayoutChips,
+const loadProjectSidebarViewRows = () =>
+  import('./ProjectSidebarViewRows').then((module) => ({
+    default: module.ProjectSidebarViewRows,
   }));
 
 /** The Project's channels and Task rooms load on demand. */
@@ -93,93 +96,91 @@ export function ProjectSidebarRow({
     routeView.type === 'project-session-board' &&
     routeView.slug === project.slug;
   // Layout and sidecar reads are demand-driven, including rail popups.
-  const [folded, setFolded] = useState(false);
+  const [expanded, setExpanded] = useState<boolean>();
   const [menuOpen, setMenuOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Navigation and presentation changes dismiss transient row state.
   useEffect(() => {
     setMenuOpen(false);
-    setFolded(false);
+    setExpanded(undefined);
   }, [collapsed, pathname]);
-  const showChips =
-    (isActive && !collapsed && !folded) || (collapsed && menuOpen);
+  const showChips = collapsed ? menuOpen : (expanded ?? isActive);
+  const member = 'kind' in project && project.kind === 'member-project';
   const {
     data: layouts,
     isPending,
     isError,
     refetch,
   } = useProjectLayoutsQuery(project.slug, {
-    enabled: showChips,
+    enabled: showChips && !member,
   });
   // Same gate, same reason: the server answers this by scanning the project's
   // workflow sidecar directory, and the entry it decides only exists inside
   // the chip row.
   const { data: boardAvailability } = useBoardAvailabilityQuery(project.slug, {
-    enabled: showChips,
+    enabled: showChips && !member,
   });
-  const layoutList = Array.isArray(layouts) ? layouts : [];
-  const hasSessionBoardLayout = layoutList.some(
-    (layout: { type?: string }) => layout.type === 'session-board',
+  const preferences =
+    'views' in project
+      ? (project.views as Parameters<typeof visibleProjectViews>[1])
+      : undefined;
+  const layoutList = visibleProjectViews(
+    Array.isArray(layouts) ? layouts : [],
+    preferences,
   );
-
-  const chips: ProjectLayoutChip[] = [];
-  if (layoutList.length > 0) {
-    if (!hasSessionBoardLayout && boardAvailability?.hasBuilderRun) {
-      chips.push({
-        key: BOARD_SHORTCUT_KEY,
-        name: 'Board',
-        type: 'session-board',
-        current: isActive && onSessionBoard,
-        activate: () => {
-          closeMenu();
-          navigate(`/projects/${project.slug}/session-board`);
-          onNavigate?.();
-        },
-      });
-    }
-    for (const layout of layoutList as Array<{
-      id: string;
-      slug: string;
-      name: string;
-      type?: string;
-      icon?: string;
-    }>) {
-      chips.push({
-        key: layout.slug,
-        name: layout.name,
-        type: layout.type,
-        icon: layout.icon,
-        current: isActive && activeLayout === layout.slug,
-        /**
-         * #2158: this Layout as a dock pane. The project id comes from the
-         * row's own `project` — `ProjectMetadata.id` is already here, so the
-         * `layout:<projectId>/<layoutId>` grammar needs no second query — and
-         * `sidebarLayoutPaneId` answers null for a record whose ids are not
-         * the lowercase UUIDs the server mints, which leaves the chip with no
-         * placement rows rather than rows that would refuse.
-         *
-         * The synthesized Board chip above deliberately gets none: it is the
-         * project's SESSION board, which is a route, and #2157 declares panes
-         * for Boards and project Layouts only.
-         */
-        dockSurfaceId: sidebarLayoutPaneId({
-          kind: 'project',
-          projectId: project.id,
-          layoutId: layout.id,
-        }),
-        // The same call the nested layout row made. A layout of kind `chat`
-        // is one chip like any other, and this is why: it routes to the same
-        // `/projects/<slug>/layouts/<layout>` the tree routed to, so App's
-        // `rendersChatWorkspaceLayout` derivation — the only thing that
-        // suspends the ambient regions — sees exactly what it saw before.
-        activate: () => {
-          closeMenu();
-          setLayout(project.slug, layout.slug);
-          onNavigate?.();
-        },
-      });
-    }
+  const activate = (open: () => void) => () => {
+    closeMenu();
+    open();
+    onNavigate?.();
+  };
+  const chips: ProjectSidebarView[] = [
+    {
+      key: 'shortcut:overview',
+      name: 'Overview',
+      current:
+        isActive &&
+        routeView.type === 'project' &&
+        !window.location.search.includes('section=room'),
+      activate: activate(() => setProject(project.slug)),
+    },
+    ...(member
+      ? [
+          {
+            key: 'tasks',
+            name: 'Tasks',
+            current: isActive && activeLayout === 'tasks',
+            activate: activate(() => setLayout(project.slug, 'tasks')),
+          },
+        ]
+      : layoutList.map((layout) => ({
+          key: layout.slug,
+          name: projectViewLabel(layout),
+          type: layout.type,
+          icon: layout.icon,
+          count:
+            layout.slug === 'tasks' && waitingOnYou > 0
+              ? waitingOnYou
+              : undefined,
+          current: isActive && activeLayout === layout.slug,
+          dockSurfaceId: sidebarLayoutPaneId({
+            kind: 'project',
+            projectId: project.id,
+            layoutId: layout.id,
+          }),
+          activate: activate(() => setLayout(project.slug, layout.slug)),
+        }))),
+  ];
+  if (!member && boardAvailability?.hasBuilderRun) {
+    chips.splice(layoutList[0]?.slug === 'tasks' ? 2 : 1, 0, {
+      key: BOARD_SHORTCUT_KEY,
+      name: 'Session board',
+      type: 'session-board',
+      current: isActive && onSessionBoard,
+      activate: activate(() =>
+        navigate(`/projects/${encodeURIComponent(project.slug)}/session-board`),
+      ),
+    });
   }
 
   const handleClick = () => {
@@ -219,7 +220,7 @@ export function ProjectSidebarRow({
       load={loadProjectSidebarConversations}
       pending={null}
       componentProps={{
-        project: { slug: project.slug, id: project.id, name: project.name },
+        project,
         onNavigate: collapsed
           ? () => {
               closeMenu();
@@ -244,18 +245,21 @@ export function ProjectSidebarRow({
           <span className="sidebar__project-live-label">{liveLabel}</span>
         </>
       )}
-      {attentionCount > 0 && (
-        <>
-          <span
-            className="sidebar__project-live-count sidebar__project-attention-count"
-            aria-hidden="true"
-            title={attentionLabel}
-          >
-            {attentionCount}
-          </span>
-          <span className="sidebar__project-live-label">{attentionLabel}</span>
-        </>
-      )}
+      {attentionCount > 0 &&
+        (!showChips || !chips.some(({ key }) => key === 'tasks')) && (
+          <>
+            <span
+              className="sidebar__project-live-count sidebar__project-attention-count"
+              aria-hidden="true"
+              title={attentionLabel}
+            >
+              <Count quiet value={attentionCount} />
+            </span>
+            <span className="sidebar__project-live-label">
+              {attentionLabel}
+            </span>
+          </>
+        )}
     </>
   );
   const showReorderHandle = !collapsed && reorder && reorder.count > 1;
@@ -343,15 +347,15 @@ export function ProjectSidebarRow({
             {badges}
           </span>
         )}
-        {isActive && !collapsed && (
+        {!collapsed && (
           <button
             type="button"
             className="sidebar__project-disclosure"
-            aria-label={`${folded ? 'Expand' : 'Collapse'} ${project.name} views`}
-            aria-expanded={!folded}
-            onClick={() => setFolded((value) => !value)}
+            aria-label={`${showChips ? 'Hide' : 'Show'} ${project.name} views`}
+            aria-expanded={showChips}
+            onClick={() => setExpanded(!showChips)}
           >
-            {folded ? (
+            {!showChips ? (
               <ArrowRightGlyph className="sidebar__project-disclosure-icon" />
             ) : (
               <ArrowDownGlyph className="sidebar__project-disclosure-icon" />
@@ -390,8 +394,8 @@ export function ProjectSidebarRow({
           <ProjectSidebarViews
             projectName={project.name}
             chips={chips}
-            isPending={isPending}
-            isError={isError}
+            isPending={isPending && !member}
+            isError={isError && !member}
             retry={() => void refetch()}
           />
           {conversations}
@@ -407,8 +411,8 @@ export function ProjectSidebarRow({
         <ProjectSidebarViews
           projectName={project.name}
           chips={chips}
-          isPending={isPending}
-          isError={isError}
+          isPending={isPending && !member}
+          isError={isError && !member}
           retry={() => void refetch()}
         />
         {conversations}
@@ -436,7 +440,7 @@ function ProjectSidebarViews({
   retry,
 }: {
   projectName: string;
-  chips: ProjectLayoutChip[];
+  chips: ProjectSidebarView[];
   isPending: boolean;
   isError: boolean;
   retry: () => void;
@@ -454,7 +458,7 @@ function ProjectSidebarViews({
   if (chips.length === 0) return null;
   return (
     <LazyBoundary
-      load={loadProjectLayoutChips}
+      load={loadProjectSidebarViewRows}
       componentProps={{ projectName, chips }}
       pending={
         <SkeletonList count={2} withIcon={false} label="Loading views" />

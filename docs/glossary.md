@@ -332,7 +332,9 @@ retired names.
   always written with its product name. The navigable places the
   palette and sidebar send you to are **destinations**
   (`APP_DESTINATION_REGISTRY`).
-- **Layout** — a named view the sidebar navigates between: Coding, Tasks,
+- **View** — a named project destination in the project bar and sidebar.
+  Tasks is built in. App views come from stored layouts.
+- **Layout** — the developer and storage term for a named view: Tasks,
   Session board, or a plugin's (`LayoutConfig`, a server record whose `type`
   selects the renderer). A Layout is owned by a project, a principal, or the
   Station instance (`LayoutOwner`; derive it with `layoutOwner`, never by

@@ -74,6 +74,10 @@ export class ProjectMembershipService {
     private readonly members: ProjectMembershipStore,
   ) {}
 
+  isSharedForCatalogue(slug: string): boolean {
+    return this.members.isSharedSlug(slug);
+  }
+
   subscribe(listener: (change: ProjectMembershipChange) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

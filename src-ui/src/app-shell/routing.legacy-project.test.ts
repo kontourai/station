@@ -1,0 +1,39 @@
+import { expect, test } from 'vitest';
+import { getLegacyPathRedirect, resolveViewFromPath } from './routing';
+
+test.each([
+  ['/projects/demo?section=overview', '/projects/demo'],
+  ['/projects/demo?section=sources', '/projects/demo/files'],
+  [
+    '/projects/demo?section=tasks&tasksView=list',
+    '/projects/demo/layouts/tasks?view=list',
+  ],
+  [
+    '/projects/demo/edit?section=access',
+    '/projects/demo/settings?section=access',
+  ],
+  [
+    '/projects/demo/layouts/review',
+    '/projects/demo/layouts/tasks?lane=in-review',
+  ],
+  ['/projects/demo/layouts/review?receipt=receipt-1', null],
+  ['/projects/demo?section=room&channel=general', null],
+])('%s has its canonical Project address', (previous, next) => {
+  expect(getLegacyPathRedirect(previous)).toBe(next);
+  if (next) expect(resolveViewFromPath(next).type).not.toBe('not-found');
+});
+
+test.each(['%2f%2fexample.test', '%2e%2e', 'one%2ftwo'])(
+  'a redirect with the encoded slug %s stays under /projects/',
+  (slug) => {
+    const destination = getLegacyPathRedirect(
+      `/projects/${slug}?section=sources`,
+    );
+    if (!destination) throw new Error('Expected a local redirect');
+    expect(
+      new URL(destination, 'https://station.example.test').pathname.startsWith(
+        '/projects/',
+      ),
+    ).toBe(true);
+  },
+);

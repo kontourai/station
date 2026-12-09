@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { NavigationProvider } from '../../contexts/NavigationContext';
 import { navigationStore } from '../../contexts/navigation-store';
-import { ProjectNavigation } from './ProjectNavigation';
+import { ProjectSearch } from './ProjectSearch';
 
 const scope = {
   apiBase: 'https://station.test',
@@ -68,7 +68,7 @@ test('the Project rail Search scopes to the Project slug and stays out of the co
     render(
       <QueryClientProvider client={client}>
         <NavigationProvider>
-          <ProjectNavigation slug="alpha-site" />
+          <ProjectSearch slug="alpha-site" />
         </NavigationProvider>
       </QueryClientProvider>,
     );

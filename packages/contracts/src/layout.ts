@@ -513,6 +513,8 @@ export function builtinLayoutPresentationDeclaration(
 }
 
 export interface LayoutConfig {
+  /** Response-only marker for a built-in view that has no saved record. */
+  origin?: 'builtin';
   subject?: LayoutSubject;
   /** Derive the workspace from the owning Project; this grants no file access. */
   workspaceBinding?: LayoutWorkspaceBinding;
@@ -605,6 +607,7 @@ export interface LayoutPresentationReadFields {
 }
 
 export interface LayoutMetadata {
+  origin?: LayoutConfig['origin'];
   subject?: LayoutSubject;
   id: string;
   slug: string;
@@ -676,6 +679,16 @@ export const BUILTIN_TASKS_LAYOUT: AvailableProjectLayout = Object.freeze({
   description: 'Project tasks and workflow status',
   type: 'tasks',
 });
+
+export const BUILTIN_PROJECT_VIEW_SLUGS = ['tasks'] as const;
+
+export function projectViewLabel(
+  layout: Pick<LayoutMetadata, 'slug' | 'name'>,
+): string {
+  return layout.slug === BUILTIN_PROJECT_VIEW_SLUGS[0]
+    ? BUILTIN_TASKS_LAYOUT.name
+    : layout.name;
+}
 
 /**
  * Dependency-free session board starter. Backed by the existing session

@@ -143,6 +143,7 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   // names its subject. It stays on `DetailHeader` deliberately; see
   // docs/design/shell-skeletons.md §2.2.
   'project-edit': null,
+  'project-files': null,
 
   // Tasks use the shared compact workspace header above their room.
   task: { ...SPLIT_PANE, className: 'page-frame--workspace' },

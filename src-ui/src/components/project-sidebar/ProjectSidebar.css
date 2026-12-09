@@ -495,7 +495,7 @@
 }
 
 /* Project views are a vertical composite: one tab stop, with Up/Down inside. */
-.sidebar__layout-chips {
+.sidebar__project-views {
   display: flex;
   flex-direction: column;
   gap: var(--k-space-1);
@@ -503,36 +503,6 @@
     calc(var(--k-space-4) + var(--k-space-1));
   padding-left: var(--k-space-2);
   border-left: 1px solid var(--k-line);
-}
-
-.sidebar__layout-chip {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-2);
-  min-height: var(--k-space-6);
-  width: 100%;
-  padding: var(--k-space-1) var(--k-space-2);
-  border: 0;
-  border-radius: var(--k-radius-control);
-  background: transparent;
-  color: var(--k-text-muted);
-  font: inherit;
-  font-size: var(--k-text-sm);
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-.sidebar__layout-chip:hover {
-  background: var(--st-hover);
-  color: var(--st-text);
-}
-
-.sidebar__layout-chip--current,
-.sidebar__layout-chip--current:hover {
-  background: var(--st-selected);
-  color: var(--st-text);
-  font-weight: var(--st-w-medium);
 }
 
 .sidebar__layout-icon {
@@ -612,7 +582,7 @@
   border-radius: 0;
 }
 
-.sidebar__popover .sidebar__layout-chips {
+.sidebar__popover .sidebar__project-views {
   margin: var(--k-space-2) 0 0;
   padding: 0;
   border-left: 0;
@@ -806,7 +776,7 @@
      width, so `min-height` alone would leave a 44px-tall pill with a tap
      target narrower than a fingertip on a short name. The row stays one line
      (#2150), so the larger chips scroll sideways instead of growing the band. */
-  .sidebar__layout-chip {
+  .sidebar__project-view {
     min-height: 44px;
     min-width: 44px;
     padding: 3px 12px;
@@ -825,4 +795,9 @@
   margin: var(--k-space-1) var(--k-space-2) 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+
+.sidebar__project-row:not(:hover):not(:focus-within)
+  .sidebar__project-disclosure[aria-expanded="false"] {
+  opacity: 0;
 }

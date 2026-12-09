@@ -180,6 +180,7 @@ const CANONICAL_VIEWS = [
     reference: { kind: 'task', projectId: 'project/one', id: 'task/two' },
   },
   { type: 'project', slug: 'project' },
+  { type: 'project-files', slug: 'project' },
   { type: 'project-session-board', slug: 'project' },
   { type: 'project-flow-console', slug: 'project', runId: 'run/one' },
   {

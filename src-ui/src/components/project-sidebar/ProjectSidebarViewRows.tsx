@@ -9,6 +9,7 @@ import {
   ShieldGlyph,
 } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
+import { NavRow } from '../NavRow';
 
 /**
  * Module-level so `LazyBoundary` sees ONE identity: it memoizes the lazy
@@ -26,11 +27,12 @@ const loadProjectLayoutChipMenu = () =>
  * list from the layouts query and the Board-availability predicate, so the
  * chip row has no opinion about routing and can be driven directly by a test.
  */
-export interface ProjectLayoutChip {
+export interface ProjectSidebarView {
   /** Stable identity: a layout slug, or the synthesized Board entry's key. */
   key: string;
   /** The chip's visible text, which is also its accessible name. */
   name: string;
+  count?: number;
   type?: string;
   icon?: string;
   /**
@@ -56,12 +58,12 @@ export interface ProjectLayoutChip {
 }
 
 /** Project views share one tab stop; Up/Down move within the vertical list. */
-export function ProjectLayoutChips({
+export function ProjectSidebarViewRows({
   projectName,
   chips,
 }: {
   projectName: string;
-  chips: readonly ProjectLayoutChip[];
+  chips: readonly ProjectSidebarView[];
 }) {
   // Where the reader moved the tab stop, and which chip was current when they
   // moved it. Null means "nobody has moved it", and the derivation below
@@ -72,7 +74,7 @@ export function ProjectLayoutChips({
     key: string;
     forCurrent: string | undefined;
   } | null>(null);
-  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const list = useRef<HTMLDivElement>(null);
   /**
    * The chip whose "Open in <region>" menu is open, by key — one at a time,
    * the shape `ProjectSidebarBoards`' `RowMode` already uses for the rail's
@@ -127,7 +129,10 @@ export function ProjectLayoutChips({
     const next = chips[((index % chips.length) + chips.length) % chips.length];
     if (!next) return;
     setMoved({ key: next.key, forCurrent: currentKey });
-    buttons.current.get(next.key)?.focus();
+    const focusIndex = chips.indexOf(next);
+    list.current
+      ?.querySelectorAll<HTMLButtonElement>('button')
+      [focusIndex]?.focus();
   };
 
   /**
@@ -202,9 +207,10 @@ export function ProjectLayoutChips({
   return (
     <>
       <div
-        className="sidebar__layout-chips"
+        ref={list}
+        className="sidebar__project-views"
         role="toolbar"
-        aria-label={`${projectName} layouts`}
+        aria-label={`${projectName} views`}
         aria-orientation="vertical"
         // Advertised, not just implemented: a chord nothing announces is a
         // chord only its author knows. The reorder handle beside this row
@@ -213,17 +219,12 @@ export function ProjectLayoutChips({
         onKeyDown={onKeyDown}
       >
         {chips.map((chip, index) => (
-          <button
+          <NavRow
             key={chip.key}
-            type="button"
-            ref={(element) => {
-              if (element) buttons.current.set(chip.key, element);
-              else buttons.current.delete(chip.key);
-            }}
-            className={`sidebar__layout-chip${
-              chip.current ? ' sidebar__layout-chip--current' : ''
-            }`}
-            aria-current={chip.current ? 'page' : undefined}
+            label={chip.name}
+            count={chip.count}
+            current={chip.current}
+            className="sidebar__project-view"
             tabIndex={index === rovingIndex ? 0 : -1}
             onClick={() => {
               // Recorded against the chip this click is about to make current,
@@ -266,29 +267,29 @@ export function ProjectLayoutChips({
               if (!openMenuFor(index)) return;
               event.preventDefault();
             }}
-          >
-            <span className="sidebar__layout-icon" aria-hidden="true">
-              {chip.type === 'coding' ? (
-                <CodeGlyph />
-              ) : chip.type === 'tasks' ? (
-                <CheckGlyph />
-              ) : chip.type === 'review' ? (
-                <ShieldGlyph />
-              ) : chip.icon ? (
-                <BrandIcon
-                  name={chip.name}
-                  icon={chip.icon}
-                  allowSafeImageIcon
-                  size={16}
-                />
-              ) : chip.type === 'session-board' ? (
-                <BoardGlyph />
-              ) : (
-                <DashboardGlyph />
-              )}
-            </span>
-            <span>{chip.name}</span>
-          </button>
+            icon={
+              <span className="sidebar__layout-icon" aria-hidden="true">
+                {chip.type === 'coding' ? (
+                  <CodeGlyph />
+                ) : chip.type === 'tasks' ? (
+                  <CheckGlyph />
+                ) : chip.type === 'review' ? (
+                  <ShieldGlyph />
+                ) : chip.icon ? (
+                  <BrandIcon
+                    name={chip.name}
+                    icon={chip.icon}
+                    allowSafeImageIcon
+                    size={16}
+                  />
+                ) : chip.type === 'session-board' ? (
+                  <BoardGlyph />
+                ) : (
+                  <DashboardGlyph />
+                )}
+              </span>
+            }
+          />
         ))}
       </div>
       {/* Both halves, not just the id — the same pair `openMenuFor` requires,

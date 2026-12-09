@@ -2,6 +2,8 @@ import { PROJECT_ROOM_DEFAULT_CHANNEL_NAME } from '@kontourai/station-contracts/
 import type { ApiRequestScope } from '@kontourai/station-sdk/project-rooms';
 import { type KeyboardEvent, useRef, useState } from 'react';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { isProjectShared } from '../../lib/project-sharing';
+import { useRoomCoordinatorEnabled } from '../../views/project-page/ProjectRoomCoordinator';
 import { Button } from '../Button';
 import { PlusGlyph } from '../icons/Glyph';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
@@ -25,7 +27,13 @@ export type CurrentConversation =
   | { kind: 'task'; taskId: string };
 
 export interface ProjectConversationListProps {
-  project: { slug: string; id: string; name: string };
+  project: {
+    slug: string;
+    id: string;
+    name: string;
+    kind?: unknown;
+    sharingEnabled?: boolean;
+  };
   requestScope: ApiRequestScope | undefined;
   /** Reads run only while the list is shown. */
   enabled?: boolean;
@@ -34,11 +42,13 @@ export interface ProjectConversationListProps {
   current?: CurrentConversation;
   /** `undefined` opens the default channel. */
   onOpenChannel(channelId: string | undefined): void;
-  onOpenTask(taskId: string): void;
-  onMoreTasks(): void;
+  onOpenTask?(taskId: string): void;
+  onMoreTasks?(): void;
   onNewChannel?(): void;
   member?: MemberConversationIndexSource;
 }
+
+const noTaskOpen = () => {};
 
 interface Row {
   key: string;
@@ -79,7 +89,7 @@ export function ProjectConversationList({
   variant,
   current,
   onOpenChannel,
-  onOpenTask,
+  onOpenTask = noTaskOpen,
   onMoreTasks,
   onNewChannel,
   member,
@@ -91,6 +101,7 @@ export function ProjectConversationList({
     member,
   );
   const touch = useIsMobile();
+  const coordinator = useRoomCoordinatorEnabled(true);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const [focusKey, setFocusKey] = useState<string>();
 
@@ -100,7 +111,7 @@ export function ProjectConversationList({
   // Before a room is opened, or on a host without channels, the Project has
   // one channel: its default room, reached the same way.
   const placeholder =
-    !member &&
+    (isProjectShared(project) || coordinator) &&
     !index.channels.isPending &&
     !index.channels.isError &&
     !index.channels.projectMissing &&
@@ -114,10 +125,11 @@ export function ProjectConversationList({
       current: current?.kind === 'channel' && current.channelId === null,
       open: () => onOpenChannel(undefined),
     });
-  const taskRows = index.tasks.entries
+  const taskRows = (variant === 'page' ? index.tasks.entries : [])
     .slice(0, TASK_ROOMS_SHOWN)
     .map((entry) => rowFor(entry, current, onOpenChannel, onOpenTask));
-  const moreTasks = index.tasks.entries.length > TASK_ROOMS_SHOWN;
+  const moreTasks =
+    variant === 'page' && index.tasks.entries.length > TASK_ROOMS_SHOWN;
   const rows = [...channelRows, ...taskRows];
   const moreKey = 'more-tasks';
   const order = [
@@ -197,6 +209,8 @@ export function ProjectConversationList({
     </li>
   );
 
+  if (variant === 'sidebar' && !channelRows.length && !index.channels.isError)
+    return null;
   // A page section is a real heading; inside the sidebar's navigation the
   // labels name their groups without adding to the page outline.
   const Heading = variant === 'page' ? 'h2' : 'span';
@@ -249,12 +263,7 @@ export function ProjectConversationList({
               >
                 {channelRows.map(renderRow)}
               </ul>
-            ) : (
-              <Empty
-                variant="compact"
-                label="This Project has no channels available to you."
-              />
-            )}
+            ) : null}
             {index.channels.unreadError && (
               <ErrorState
                 variant="compact"
@@ -276,10 +285,7 @@ export function ProjectConversationList({
           </>
         )}
       </div>
-      {(index.tasks.isPending ||
-        index.tasks.isError ||
-        taskRows.length > 0 ||
-        variant === 'page') && (
+      {variant === 'page' && (
         <div className="conversation-list__section">
           <div className="conversation-list__heading">
             <Heading id={headingId('tasks')}>Tasks</Heading>

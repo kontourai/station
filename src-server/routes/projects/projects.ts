@@ -18,6 +18,7 @@ import {
 import {
   assertNoRetiredLayoutKeys,
   BUILTIN_SESSION_BOARD_LAYOUT,
+  BUILTIN_TASKS_LAYOUT,
   type LayoutConfig,
   type LayoutMetadataReadView,
   type LayoutReadView,
@@ -297,6 +298,7 @@ async function registerPluginNamespaces(
 }
 
 interface ProjectRouteDeps {
+  projectSharingEnabled?: (slug: string) => boolean;
   repositoryDiscoveryCurrent?: (request: Request) => boolean;
   identityMutationCurrent?: (
     request: Request,
@@ -560,7 +562,9 @@ export function createProjectCatalogueReader(
   projectService: Pick<ProjectService, 'listProjects'>,
   deps: Pick<
     ProjectRouteDeps,
-    'memberProjectAdmissions' | 'projectCatalogueCurrent'
+    | 'memberProjectAdmissions'
+    | 'projectCatalogueCurrent'
+    | 'projectSharingEnabled'
   >,
 ): (c: Context) => Promise<Response> {
   return async (c) => {
@@ -608,7 +612,11 @@ export function createProjectCatalogueReader(
                   )!;
                   return memberProjectView(project, admission.actions);
                 })
-            : displayProjects,
+            : displayProjects.map((project) =>
+                deps.projectSharingEnabled?.(project.slug)
+                  ? { ...project, sharingEnabled: true }
+                  : project,
+              ),
       });
       if (!allowed || !currentReadable || !readable || !currentScopes)
         return response;
@@ -1435,6 +1443,8 @@ export function createProjectRoutes(
         });
       }
       const displayProject = await withDiscoveredProjectIcon(project);
+      if (deps.projectSharingEnabled?.(slug))
+        displayProject.sharingEnabled = true;
       const knownAgents = await readKnownAgents();
       const diagnostics = knownAgents
         ? validateProjectAgentScope(project, {
@@ -1914,6 +1924,48 @@ export function createProjectRoutes(
     }
   });
 
+  function defaultTasksLayout(project: ProjectConfig): LayoutConfig {
+    const { slug, name, type, icon, description } = BUILTIN_TASKS_LAYOUT;
+    return {
+      id: `${project.id}:${slug}`,
+      projectSlug: project.slug,
+      slug,
+      name,
+      type,
+      icon,
+      description,
+      config: {},
+      createdAt: project.createdAt,
+      updatedAt: project.createdAt,
+    };
+  }
+
+  function readProjectLayout(
+    project: ProjectConfig,
+    layoutSlug: string,
+  ): LayoutConfig {
+    try {
+      return storageAdapter.getLayout(project.slug, layoutSlug);
+    } catch (error) {
+      if (
+        layoutSlug !== BUILTIN_TASKS_LAYOUT.slug ||
+        !(error instanceof FileStorageNotFoundError)
+      )
+        throw error;
+      return { ...defaultTasksLayout(project), origin: 'builtin' };
+    }
+  }
+
+  async function layoutResponseDirectory(
+    c: Context,
+    slug: string,
+    layout: LayoutConfig,
+  ) {
+    if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
+      return undefined;
+    return derivedLayoutWorkingDirectory(slug, layout);
+  }
+
   // List layouts
   app.get('/:slug/layouts', async (c) => {
     try {
@@ -1923,7 +1975,22 @@ export function createProjectRoutes(
       // `LayoutMetadata`, which carries no `config` at all, so the list has
       // never exposed a working directory (stale or derived) and adding one
       // would change the response shape rather than correct it.
+      const project = storageAdapter.getProject(slug);
       const layouts = storageAdapter.listLayouts(slug);
+      const tasks = layouts.some(
+        (layout) => layout.slug === BUILTIN_TASKS_LAYOUT.slug,
+      )
+        ? undefined
+        : defaultTasksLayout(project);
+      if (tasks) {
+        const {
+          config: _config,
+          createdAt: _createdAt,
+          updatedAt: _updatedAt,
+          ...metadata
+        } = tasks;
+        layouts.unshift({ ...metadata, origin: 'builtin' });
+      }
       // #2103 — each row carries the stored `config.plugin`. Withholding that
       // name on the DETAIL read while handing it over here in one request
       // would make the detail route's withholding theatre, so the same
@@ -1947,7 +2014,10 @@ export function createProjectRoutes(
         // its row is withheld and states `tabs`.
         let record: LayoutDeclarationRecord | undefined;
         try {
-          record = storageAdapter.getLayout(slug, layout.slug);
+          record =
+            layout.origin === 'builtin'
+              ? tasks
+              : storageAdapter.getLayout(slug, layout.slug);
         } catch {
           record = undefined;
         }
@@ -1965,8 +2035,18 @@ export function createProjectRoutes(
     } catch (error: unknown) {
       const message = errorMessage(error);
       return c.json(
-        { success: false, error: message },
-        message.startsWith('Invalid ') ? 400 : 500,
+        {
+          success: false,
+          error:
+            error instanceof FileStorageNotFoundError
+              ? 'Project not found'
+              : message,
+        },
+        error instanceof FileStorageNotFoundError
+          ? 404
+          : message.startsWith('Invalid ')
+            ? 400
+            : 500,
       );
     }
   });
@@ -2262,7 +2342,7 @@ export function createProjectRoutes(
       const persisted = withoutPersistedWorkingDirectory({
         ...withoutClientLayoutOwner(
           withoutClientCatalogContribution(
-            withoutClientLayoutDeclaration(body),
+            withoutClientLayoutDeclaration(withoutPaneReferences(body)),
           ),
         ),
         id: randomUUID(),
@@ -2306,7 +2386,8 @@ export function createProjectRoutes(
       const layoutSlug = param(c, 'layoutSlug');
       assertSafeLayoutPathSegment('project slug', slug);
       assertSafeLayoutPathSegment('layout slug', layoutSlug);
-      let layout = storageAdapter.getLayout(slug, layoutSlug);
+      const project = storageAdapter.getProject(slug);
+      let layout = readProjectLayout(project, layoutSlug);
       const storedForDeclaration = layout;
 
       // #2103 — this route was an enumeration oracle: `config` is
@@ -2370,19 +2451,15 @@ export function createProjectRoutes(
       // without any rewrite of existing installs.
       const derived = withDerivedWorkingDirectory(
         layout,
-        await derivedLayoutWorkingDirectory(slug, layout),
+        await layoutResponseDirectory(c, slug, layout),
       );
 
       const knownAgents = await readKnownAgents();
       const diagnostics = knownAgents
-        ? validateLayoutAgentReferences(
-            storageAdapter.getProject(slug),
-            derived,
-            {
-              knownAgents,
-              severity: 'warning',
-            },
-          )
+        ? validateLayoutAgentReferences(project, derived, {
+            knownAgents,
+            severity: 'warning',
+          })
         : [];
       // Typed against the contract, and ASSIGNED rather than spread, so the
       // wire key is really checked (#2090 review). Naming the extra member
@@ -2431,8 +2508,19 @@ export function createProjectRoutes(
         const body = getBody(c);
         assertSafeLayoutPathSegment('project slug', slug);
         assertSafeLayoutPathSegment('layout slug', layoutSlug);
-        const revision = storageAdapter.layoutRevision(slug, layoutSlug);
-        const stored = revision.value;
+        const projectRevision = storageAdapter.projectRevision(slug);
+        let revision: ReturnType<IStorageAdapter['layoutRevision']> | undefined;
+        try {
+          revision = storageAdapter.layoutRevision(slug, layoutSlug);
+        } catch (error) {
+          if (
+            layoutSlug !== BUILTIN_TASKS_LAYOUT.slug ||
+            !(error instanceof FileStorageNotFoundError)
+          )
+            throw error;
+        }
+        const stored =
+          revision?.value ?? defaultTasksLayout(projectRevision.value);
         const existing = layoutUsesRepositoryWorkspace(stored)
           ? { ...stored, workspaceBinding: 'repository' as const }
           : stored;
@@ -2534,7 +2622,8 @@ export function createProjectRoutes(
         const persisted = withoutPersistedWorkingDirectory(
           withheld ? withPluginBindingRestored(merged, existing) : merged,
         );
-        await revision.replace(persisted);
+        if (revision) await revision.replace(persisted);
+        else await projectRevision.createLayout(layoutSlug, persisted);
         // The write's own answer is projected exactly as the read is: a
         // response that handed back the plugin name the GET withheld would
         // reopen the same oracle one verb over.
@@ -2548,7 +2637,12 @@ export function createProjectRoutes(
           ? withoutPluginBinding(persisted)
           : persisted;
         const data: LayoutReadView = {
-          ...withDerivedWorkingDirectory(answered, derived),
+          ...withDerivedWorkingDirectory(
+            answered,
+            (await deps.memberProjectAdmission?.(c, slug)) === undefined
+              ? derived
+              : undefined,
+          ),
           ...layoutReadDeclaration(
             persisted,
             layoutPluginBindingWithheld(persisted, { canSeePlugin: canSee }),
@@ -2576,6 +2670,18 @@ export function createProjectRoutes(
       const layoutSlug = param(c, 'layoutSlug');
       assertSafeLayoutPathSegment('project slug', slug);
       assertSafeLayoutPathSegment('layout slug', layoutSlug);
+      if (layoutSlug === BUILTIN_TASKS_LAYOUT.slug) {
+        const project = storageAdapter.getProject(slug);
+        if (readProjectLayout(project, layoutSlug).origin === 'builtin') {
+          return c.json(
+            {
+              success: false,
+              error: 'Tasks is built in. Hide it in Settings › Views.',
+            },
+            409,
+          );
+        }
+      }
       await storageAdapter.deleteLayout(slug, layoutSlug);
       projectOps.add(1, { op: 'remove_layout' });
       return c.json({ success: true }, 200);
@@ -2598,7 +2704,12 @@ export function createProjectRoutes(
       return c.json({
         success: true,
         data: projectLayoutCatalogItems(
-          layoutCatalog.listLayouts(),
+          layoutCatalog
+            .listLayouts()
+            .filter(
+              (item) =>
+                item.id !== 'builtin:coding' && item.id !== 'builtin:review',
+            ),
           deps.canSeePlugin
             ? (pluginId: string) => deps.canSeePlugin!(c, pluginId)
             : undefined,
@@ -2760,6 +2871,29 @@ export function createProjectRoutes(
             403,
           );
         const slug = param(c, 'slug');
+        if (layoutId === 'builtin:tasks' && !creationRequestId) {
+          const layout = readProjectLayout(
+            storageAdapter.getProject(slug),
+            BUILTIN_TASKS_LAYOUT.slug,
+          );
+          const withheld = layoutPluginBindingWithheld(layout, {
+            canSeePlugin: viewerPluginSight(c),
+          });
+          const visible = withheld ? withoutPluginBinding(layout) : layout;
+          return c.json(
+            {
+              success: true,
+              data: {
+                ...withDerivedWorkingDirectory(
+                  visible,
+                  await layoutResponseDirectory(c, slug, visible),
+                ),
+                ...layoutReadDeclaration(layout, withheld),
+              },
+            },
+            200,
+          );
+        }
         const layout = creationRequestId
           ? await creationRequests.applyStarter(
               creationRequestId,
@@ -2900,8 +3034,8 @@ function withoutClientLayoutOwner<T extends Record<string, unknown>>(
  */
 function withoutPaneReferences<T extends Record<string, unknown>>(
   value: T,
-): Omit<T, 'paneReferences'> {
-  const { paneReferences: _paneReferences, ...rest } = value;
+): Omit<T, 'paneReferences' | 'origin'> {
+  const { paneReferences: _paneReferences, origin: _origin, ...rest } = value;
   return rest;
 }
 

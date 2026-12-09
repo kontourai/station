@@ -10,12 +10,10 @@ import {
   useKnowledgeStatusQuery,
   useProjectLayoutsQuery,
 } from '@kontourai/station-sdk';
-import { useReducer, useRef, useState } from 'react';
+import { useReducer, useState } from 'react';
 import { Button } from '../components/Button';
 import { BranchGlyph } from '../components/icons/Glyph';
 import { LazyBoundary } from '../components/LazyBoundary';
-import { requestNewChannel } from '../components/project-conversations/new-channel-request';
-import { ProjectConversationList } from '../components/project-conversations/ProjectConversationList';
 import { useStationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
 import { ErrorState, SkeletonBlock } from '../components/state';
 import { useNavigation } from '../contexts/NavigationContext';
@@ -38,6 +36,7 @@ import {
 } from '../workspace-panes/workspacePaneDirectRoute';
 import { COMPUTERS_PATH } from './connections-hub/connection-sections';
 import { MemberProjectPage } from './project-page/MemberProjectPage';
+import { ProjectFrame } from './project-page/ProjectFrame';
 import { ProjectHeldBanner } from './project-page/ProjectHeldBanner';
 import { ProjectKnowledgeSection } from './project-page/ProjectKnowledgeSection';
 import {
@@ -46,25 +45,14 @@ import {
 } from './project-page/ProjectLayoutsSection';
 import { ProjectLibrarySection } from './project-page/ProjectLibrarySection';
 import { ProjectLiveWorkSection } from './project-page/ProjectLiveWorkSection';
-import {
-  ProjectNavigation,
-  useProjectDestination,
-} from './project-page/ProjectNavigation';
+import { useProjectDestination } from './project-page/ProjectNavigation';
 import { ProjectOverviewSection } from './project-page/ProjectOverviewSection';
-import { ProjectPageHeader } from './project-page/ProjectPageHeader';
 import { ProjectPluginPublishSection } from './project-page/ProjectPluginPublishSection';
 import { ProjectRoom } from './project-page/ProjectRoom';
-import { ProjectTasksSection } from './project-page/ProjectTasksSection';
 import { ProjectWebMcpShare } from './project-page/ProjectWebMcp';
-import { useProjectSearch } from './project-page/project-room-navigation';
 import { SetupRecommendationsCard } from './project-page/SetupRecommendationsCard';
 import type { AvailableLayout } from './project-page/types';
-import { useListScrollMemory } from './project-page/useListScrollMemory';
-import {
-  ProjectRepositoriesSection,
-  ProjectSourcesSection,
-} from './project-settings/ProjectSourcesSection';
-import { useProjectCoordinationPreview } from './project-settings/projectCoordinationPreview';
+import { ProjectSourcesSection } from './project-settings/ProjectSourcesSection';
 import './project-page-frame.css';
 import './ProjectPage.css';
 
@@ -75,7 +63,13 @@ const loadProjectPluginStartGate = () =>
     default: module.ProjectPluginStartGate,
   }));
 
-export function ProjectPage({ slug }: { slug: string }) {
+export function ProjectPage({
+  slug,
+  page = 'overview',
+}: {
+  slug: string;
+  page?: 'overview' | 'files';
+}) {
   const projectQuery = useScopedProjectPageViewQuery(slug);
   const { captureCredentialEvidence, isCredentialEvidenceCurrent } =
     useConnections();
@@ -204,6 +198,7 @@ export function ProjectPage({ slug }: { slug: string }) {
 
   return (
     <ProjectOperatorPage
+      page={page}
       slug={slug}
       project={projectQuery.data as ProjectConfig}
       requestScope={requestScope}
@@ -212,45 +207,24 @@ export function ProjectPage({ slug }: { slug: string }) {
 }
 
 function ProjectOperatorPage({
+  page,
   slug,
   project,
   requestScope,
 }: {
+  page: 'overview' | 'files';
   slug: string;
   project: ProjectConfig;
   requestScope: NonNullable<
     ReturnType<typeof useScopedProjectPageViewQuery>['requestScope']
   >;
 }) {
-  const { setLayout, navigate, updateParams } = useNavigation();
-  // #5072: this Project's own alerts are not sent here while it is shown.
+  const { setLayout, navigate, setProject } = useNavigation();
   useForegroundProject(project.id);
-  // The Tasks section's presentation: the board unless the address asks
-  // for the list (`?tasksView=list`).
-  const tasksView =
-    new URLSearchParams(useProjectSearch()).get('tasksView') === 'list'
-      ? 'list'
-      : 'board';
-  const {
-    destination,
-    selectDestination,
-    room,
-    openRoom,
-    openThread,
-    leaveRoom,
-  } = useProjectDestination(slug);
-  // #4795: on a phone the Project page is its channel list, and a channel
-  // is its own full screen; one breakpoint, `MOBILE_MEDIA_QUERY`.
-  const phone = useIsMobile();
-  const projectCoordination = useProjectCoordinationPreview();
-  const roomScreen = phone && destination === 'room';
-  const pageRef = useRef<HTMLDivElement>(null);
-  const { openFromList } = useListScrollMemory(
-    slug,
-    pageRef,
-    phone && destination === 'overview',
-    roomScreen,
-  );
+  const { destination, room, openRoom, openThread, leaveRoom } =
+    useProjectDestination(slug);
+  const roomScreen = useIsMobile() && destination === 'room';
+  const overview = page === 'overview' && destination !== 'room';
   const extensionAccess = useStationExtensionsAccess();
   // #801: the page renders as soon as the *project* query settles, so a
   // layouts fetch still in flight used to reach the section as an empty array
@@ -378,125 +352,71 @@ function ProjectOperatorPage({
   }
 
   return (
-    <div
-      ref={pageRef}
-      className={`project-page project-page--space${roomScreen ? ' project-page--room-screen' : ''}`}
+    <ProjectFrame
+      project={project}
+      selected={
+        destination === 'room'
+          ? undefined
+          : page === 'files'
+            ? '@files'
+            : '@overview'
+      }
+      branch={gitStatus?.isRepo ? gitStatus.branch : undefined}
     >
-      <div className="project-page__inner project-page__space">
-        {!roomScreen && (
-          <ProjectPageHeader
-            project={project}
-            {...(projectCoordination && project.goal
-              ? { goal: project.goal }
-              : {})}
-            gitStatus={gitStatus}
-            invitePeople={() =>
-              navigate(`/projects/${slug}/edit`, { section: 'access' })
-            }
-            navigateToSettings={() => navigate(`/projects/${slug}/edit`)}
-          />
-        )}
-        {!roomScreen && (
-          <ProjectHeldBanner slug={slug} lifecycle={project.lifecycle} />
-        )}
-
-        <div className="section-nav-rail project-page__layout">
-          {!roomScreen && <ProjectNavigation slug={slug} />}
-          <section className="section-nav-rail__body project-page__content">
-            <section
-              hidden={destination !== 'overview'}
-              aria-label="Project overview"
-            >
-              {/* #4795: on a phone the Project page leads with its channels. */}
-              {phone && (
-                <ProjectConversationList
-                  variant="page"
-                  project={{
-                    slug,
-                    id: project.id,
-                    name: project.name || slug,
-                  }}
+      <div
+        className={`project-page project-page--space${roomScreen ? ' project-page--room-screen' : ''}`}
+      >
+        <div className="project-page__inner project-page__space">
+          {!roomScreen && (
+            <ProjectHeldBanner slug={slug} lifecycle={project.lifecycle} />
+          )}
+          <section className="project-page__content">
+            {overview && (
+              <section aria-label="Project overview">
+                <SetupRecommendationsCard
                   requestScope={requestScope}
-                  onOpenChannel={(channelId) =>
-                    openFromList(() => openRoom(channelId))
-                  }
-                  onOpenTask={(taskId) =>
-                    openFromList(() =>
-                      navigate(`/tasks/${encodeURIComponent(taskId)}`, {
-                        taskView: 'conversation',
-                      }),
-                    )
-                  }
-                  onMoreTasks={() => selectDestination('tasks')}
-                  onNewChannel={() => {
-                    requestNewChannel(slug);
-                    openFromList(() => openRoom(undefined));
+                  project={{
+                    id: project.id,
+                    slug,
+                    name: project.name || slug,
+                    ...(project.description
+                      ? { description: project.description }
+                      : {}),
                   }}
+                  hasRepository={Boolean(
+                    gitStatus?.isRepo || project.repositorySource,
+                  )}
                 />
-              )}
-              <SetupRecommendationsCard
-                requestScope={requestScope}
-                project={{
-                  id: project.id,
-                  slug,
-                  name: project.name || slug,
-                  ...(project.description
-                    ? { description: project.description }
-                    : {}),
-                }}
-                hasRepository={Boolean(
-                  gitStatus?.isRepo || project.repositorySource,
-                )}
-              />
-              <div className="project-page__operator-actions">
-                <Button
-                  variant="primary"
-                  onClick={() => requestTaskShaping({ projectSlug: slug })}
-                >
-                  New Task
-                </Button>
-                <Button onClick={() => selectDestination('sources')}>
-                  Add files
-                </Button>
-              </div>
-              {destination === 'overview' && (
-                <>
-                  <ProjectWebMcpShare project={project} scope={requestScope} />
-                  <ProjectRepositoriesSection
-                    slug={slug}
-                    projectId={project.id}
-                    onManageSources={() => selectDestination('sources')}
-                  />
-                </>
-              )}
-              <ProjectOverviewSection
-                slug={slug}
-                projectId={project.id}
-                autoResolveDays={project.overviewAutoResolveDays}
-              />
-              <ProjectLiveWorkSection slug={slug} />
-            </section>
-
-            <div
-              hidden={
-                phone
-                  ? destination !== 'room'
-                  : destination !== 'overview' && destination !== 'room'
-              }
-            >
+                <div className="project-page__operator-actions">
+                  <Button
+                    variant="primary"
+                    onClick={() => requestTaskShaping({ projectSlug: slug })}
+                  >
+                    New Task
+                  </Button>
+                  <Button onClick={() => setProject(slug, { page: 'files' })}>
+                    Add files
+                  </Button>
+                </div>
+                <ProjectWebMcpShare project={project} scope={requestScope} />
+                <ProjectOverviewSection
+                  slug={slug}
+                  projectId={project.id}
+                  autoResolveDays={project.overviewAutoResolveDays}
+                />
+                <ProjectLiveWorkSection slug={slug} />
+              </section>
+            )}
+            {destination === 'room' && (
               <ProjectRoom
                 slug={slug}
                 projectId={project.id}
                 requestScope={requestScope}
-                variant={destination === 'room' ? 'full' : 'preview'}
+                variant="full"
                 onOpenRoom={openRoom}
-                {...(destination === 'room'
-                  ? {
-                      routeChannel: { id: room.channelId },
-                      onRouteChannel: openRoom,
-                      thread: { rootId: room.threadId, open: openThread },
-                    }
-                  : {})}
+                routeChannel={{ id: room.channelId }}
+                onRouteChannel={openRoom}
+                thread={{ rootId: room.threadId, open: openThread }}
                 {...(roomScreen
                   ? {
                       screen: {
@@ -506,12 +426,9 @@ function ProjectOperatorPage({
                     }
                   : {})}
               />
-            </div>
+            )}
 
-            <details
-              className="project-page__workspace"
-              hidden={destination !== 'overview'}
-            >
+            <details className="project-page__workspace" hidden={!overview}>
               <summary>Open workspace</summary>
               {/* Epic #2323 S2: renders only when the server says this Project's
             folder is empty and could take a starter plugin. */}
@@ -625,104 +542,87 @@ function ProjectOperatorPage({
               </section>
             </details>
 
-            <section
-              hidden={destination !== 'tasks'}
-              aria-label="Project tasks"
-            >
-              <ProjectTasksSection
-                slug={slug}
-                active={destination === 'tasks'}
-                projectId={project.id}
-                projectWorkingDirectory={project.workingDirectory}
-                gitStatus={gitStatus}
-                agents={project.agents}
-                presentation={tasksView}
-                onPresentationChange={(view) =>
-                  updateParams({ tasksView: view === 'board' ? null : view })
-                }
-              />
-            </section>
-
-            <section
-              hidden={destination !== 'sources'}
-              aria-label="Files and connections"
-            >
-              <ProjectLibrarySection slug={slug} />
-              <ProjectSourcesSection
-                slug={slug}
-                projectId={project.id}
-                showRepositories={destination === 'sources'}
-              />
-              {namespacesQuery.isError && (
-                <ErrorState
-                  title="Couldn't load document categories"
-                  description={errorText(namespacesQuery.error)}
-                  action={
-                    <Button onClick={() => void namespacesQuery.refetch()}>
-                      Retry categories
-                    </Button>
-                  }
-                />
-              )}
-              {knowledgeStatusQuery.isError && (
-                <ErrorState
-                  title="Couldn't load indexing status"
-                  description={errorText(knowledgeStatusQuery.error)}
-                  action={
-                    <Button onClick={() => void knowledgeStatusQuery.refetch()}>
-                      Retry indexing status
-                    </Button>
-                  }
-                />
-              )}
-              {docsPending ? (
-                <SkeletonBlock count={2} label="Loading project documents" />
-              ) : (
-                <ProjectKnowledgeSection
+            {page === 'files' && (
+              <section aria-label="Files">
+                <ProjectLibrarySection slug={slug} />
+                <ProjectSourcesSection
                   slug={slug}
                   projectId={project.id}
-                  projectWorkingDirectory={project.workingDirectory}
-                  docs={docs}
-                  docsError={docsError}
-                  docsFailure={docsFailure}
-                  onRetryDocs={() => void refetchDocs()}
-                  namespaces={namespaces}
-                  knowledgeStatus={knowledgeStatus}
+                  showRepositories
                 />
-              )}
-            </section>
+                {namespacesQuery.isError && (
+                  <ErrorState
+                    title="Couldn't load document categories"
+                    description={errorText(namespacesQuery.error)}
+                    action={
+                      <Button onClick={() => void namespacesQuery.refetch()}>
+                        Retry categories
+                      </Button>
+                    }
+                  />
+                )}
+                {knowledgeStatusQuery.isError && (
+                  <ErrorState
+                    title="Couldn't load indexing status"
+                    description={errorText(knowledgeStatusQuery.error)}
+                    action={
+                      <Button
+                        onClick={() => void knowledgeStatusQuery.refetch()}
+                      >
+                        Retry indexing status
+                      </Button>
+                    }
+                  />
+                )}
+                {docsPending ? (
+                  <SkeletonBlock count={2} label="Loading project documents" />
+                ) : (
+                  <ProjectKnowledgeSection
+                    slug={slug}
+                    projectId={project.id}
+                    projectWorkingDirectory={project.workingDirectory}
+                    docs={docs}
+                    docsError={docsError}
+                    docsFailure={docsFailure}
+                    onRetryDocs={() => void refetchDocs()}
+                    namespaces={namespaces}
+                    knowledgeStatus={knowledgeStatus}
+                  />
+                )}
+              </section>
+            )}
           </section>
+          <ProjectAddLayoutModal
+            show={showAddLayout}
+            slug={slug}
+            available={available}
+            appliedLayouts={layouts}
+            adding={adding}
+            applyError={applyError}
+            loading={layoutCatalog.isLoading}
+            catalogError={layoutCatalog.error}
+            onClose={() => setShowAddLayout(false)}
+            onRetry={() => void layoutCatalog.refetch()}
+            onAddLayout={addLayout}
+          />
+          {extensionAccess.dialog}
+          <ProjectWorkspacePaneModal
+            show={showAddPane}
+            notice={layoutOpenBlocked ? layoutOpenNotice : undefined}
+            entries={paneCatalog.entries}
+            loading={paneCatalog.isLoading}
+            error={paneCatalog.isError}
+            hasData={paneCatalog.data !== undefined}
+            retrying={paneCatalog.isFetching}
+            onRetry={() => void paneCatalog.refetch()}
+            onSelect={openPane}
+            onAction={handlePaneAction}
+            canExecuteAction={canExecutePaneAction}
+            onReviewExtensions={extensionAccess.review}
+            onClose={() => setShowAddPane(false)}
+          />
         </div>
-        <ProjectAddLayoutModal
-          show={showAddLayout}
-          slug={slug}
-          available={available}
-          appliedLayouts={layouts}
-          adding={adding}
-          applyError={applyError}
-          loading={layoutCatalog.isLoading}
-          catalogError={layoutCatalog.error}
-          onClose={() => setShowAddLayout(false)}
-          onRetry={() => void layoutCatalog.refetch()}
-          onAddLayout={addLayout}
-        />
-        {extensionAccess.dialog}
-        <ProjectWorkspacePaneModal
-          show={showAddPane}
-          notice={layoutOpenBlocked ? layoutOpenNotice : undefined}
-          entries={paneCatalog.entries}
-          loading={paneCatalog.isLoading}
-          error={paneCatalog.isError}
-          hasData={paneCatalog.data !== undefined}
-          retrying={paneCatalog.isFetching}
-          onRetry={() => void paneCatalog.refetch()}
-          onSelect={openPane}
-          onAction={handlePaneAction}
-          canExecuteAction={canExecutePaneAction}
-          onReviewExtensions={extensionAccess.review}
-          onClose={() => setShowAddPane(false)}
-        />
       </div>
-    </div>
+    </ProjectFrame>
   );
 }

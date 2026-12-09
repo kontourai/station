@@ -2401,3 +2401,13 @@ a pop-out creates another viewer rather than moving the pane or stopping its
 session. Closing that viewer leaves the main window intact. Native window
 identity comes from the existing adapter, rather than guessing from a URL that
 the main window can also open.
+
+
+## Project frame
+
+Overview, Tasks, app views, Files and Settings share one project frame.
+The sidebar expands the open project to its views, then channels and chats.
+The project bar uses the View label. The layout route and stored Layout
+record retain their existing names. Tasks is built in and saves a record
+only when customized. Item-specific Review links and the Flow console open
+inside the frame as deep links from the work that needs them.

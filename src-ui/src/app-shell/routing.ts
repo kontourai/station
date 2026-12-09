@@ -57,6 +57,46 @@ export function getLegacyPathRedirect(path: string): string | null {
   const search = queryIndex >= 0 ? path.slice(queryIndex + 1) : '';
   const preserveSearch = (canonicalPath: string) =>
     `${canonicalPath}${search ? `?${search}` : ''}`;
+  const legacyProject = pathname.match(
+    /^\/projects\/([^/]+)(?:\/(edit|layouts\/review)(?:\/([^/]+))?)?\/?$/,
+  );
+  if (legacyProject) {
+    const [, encodedSlug, destination] = legacyProject;
+    const params = new URLSearchParams(search);
+    const section = params.get('section');
+    const projectSlug = decodeUrlSelection(encodedSlug);
+    const base =
+      projectSlug && projectSlug !== '.' && projectSlug !== '..'
+        ? `/projects/${encodeURIComponent(projectSlug)}`
+        : '/projects/';
+    let target: string | undefined;
+    if (destination === 'edit') {
+      target = `${base}/settings`;
+    } else if (destination === 'layouts/review') {
+      if (!['change', 'review', 'receipt'].some((key) => params.get(key))) {
+        target = `${base}/layouts/tasks`;
+        params.set('lane', 'in-review');
+      }
+    } else if (
+      section === 'overview' ||
+      section === 'sources' ||
+      section === 'tasks'
+    ) {
+      params.delete('section');
+      if (section === 'overview') target = base;
+      if (section === 'sources') target = `${base}/files`;
+      if (section === 'tasks') {
+        target = `${base}/layouts/tasks`;
+        if (params.get('tasksView') === 'list') params.set('view', 'list');
+        params.delete('tasksView');
+      }
+    }
+    if (target) {
+      if (base === '/projects/') return base;
+      const rest = params.toString();
+      return rest ? `${target}?${rest}` : target;
+    }
+  }
   const canonicalConnection = canonicalConnectionPath(pathname);
   if (canonicalConnection && canonicalConnection !== pathname) {
     return preserveSearch(canonicalConnection);
@@ -524,9 +564,17 @@ export function resolveViewFromPath(
       return { type: 'not-found', path };
     }
   }
-  if (path.startsWith('/projects/') && path.endsWith('/edit')) {
-    const slug = path.split('/')[2];
-    return { type: 'project-edit', slug };
+  const projectPage = path.match(
+    /^\/projects\/([^/]+)\/(edit|settings|files)\/?$/,
+  );
+  if (projectPage) {
+    const slug = decodeUrlSelection(projectPage[1]);
+    return slug
+      ? {
+          type: projectPage[2] === 'files' ? 'project-files' : 'project-edit',
+          slug,
+        }
+      : { type: 'not-found', path };
   }
   if (path.match(/^\/projects\/[^/]+\/session-board/)) {
     const slug = path.split('/')[2];
@@ -703,7 +751,9 @@ export function getPathForView(view: NavigationView): string | null {
         ? `/board/task/${encodeURIComponent(view.reference.projectId)}/${encodeURIComponent(view.reference.id)}`
         : `/board/session/${encodeURIComponent(view.reference.id)}`;
     case 'project-edit':
-      return `/projects/${view.slug}/edit`;
+      return `/projects/${encodeURIComponent(view.slug)}/settings`;
+    case 'project-files':
+      return `/projects/${encodeURIComponent(view.slug)}/files`;
     case 'project':
       return `/projects/${view.slug}`;
     case 'project-session-board':
@@ -782,6 +832,7 @@ export function getParentView(view: NavigationView): NavigationView | null {
     case 'connections-knowledge':
       return { type: 'customize' };
     case 'project-edit':
+    case 'project-files':
     case 'project-session-board':
     case 'project-flow-console':
       return { type: 'project', slug: view.slug };

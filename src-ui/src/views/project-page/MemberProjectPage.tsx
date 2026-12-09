@@ -11,11 +11,13 @@ import { displayableProjectIcon } from '../../components/icons/ProjectIcon';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useNavigation } from '../../contexts/NavigationContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { ToolLibraryClientContext } from '../agent-editor/ToolLibraryContext';
 import { AccessSection } from '../project-settings/AccessSection';
 import { ProjectAgentsPanel } from '../project-settings/ProjectAgentsPanel';
-import { ProjectNavigation, useProjectDestination } from './ProjectNavigation';
+import { ProjectFrame } from './ProjectFrame';
+import { useProjectDestination } from './ProjectNavigation';
 import { ProjectRoom } from './ProjectRoom';
 import { useListScrollMemory } from './useListScrollMemory';
 import {
@@ -63,7 +65,10 @@ export function MemberProjectPage({
     listShown,
     roomScreen,
   );
-  const overview = destination === 'overview' || destination === 'sources';
+  const pathname = useNavigation((state) => state.pathname);
+  const canManageMembers = project.actions.includes('manage-members');
+  const settings = canManageMembers && pathname.endsWith('/settings');
+  const overview = destination === 'overview' && !settings;
   const [selectedShareId, setSelectedShareId] = useState<string | null>(null);
   const [toolsProjectId, setToolsProjectId] = useState<string>();
   const sharedWork = useScopedMemberProjectSharedTasksQuery(
@@ -75,179 +80,198 @@ export function MemberProjectPage({
   );
 
   return (
-    <div
-      ref={pageRef}
-      className={`project-page project-page--space${roomScreen ? ' project-page--room-screen' : ''}`}
+    <ProjectFrame
+      project={project}
+      member
+      canManageMembers={canManageMembers}
+      selected={
+        settings
+          ? '@settings'
+          : overview
+            ? '@overview'
+            : destination === 'tasks'
+              ? 'tasks'
+              : undefined
+      }
     >
-      <div className="project-page__inner project-page__space">
-        {/* The one icon rule every surface uses. It refuses a URL or a path,
+      <div
+        ref={pageRef}
+        className={`project-page project-page--space${roomScreen ? ' project-page--room-screen' : ''}`}
+      >
+        <div className="project-page__inner project-page__space">
+          {/* The one icon rule every surface uses. It refuses a URL or a path,
             so the native relay view never issues a raw image request outside
             the broker; a validated data: image is inline bytes and draws.
             `ProjectIcon` applies the same rule; it is stated again here
             because this is the broker boundary, so a header that stopped
             using `ProjectIcon` could not start loading remote images. */}
-        {!roomScreen && (
-          <MemberProjectHeader
-            project={{ ...project, icon: displayableProjectIcon(project.icon) }}
-            onRefresh={() => void sharedWork.refetch()}
-            refreshDisabled={!requestScope.isCurrent() || sharedWork.isFetching}
-          />
-        )}
-        <div className="section-nav-rail project-page__layout">
-          {!roomScreen && <ProjectNavigation slug={project.slug} member />}
-          <section className="section-nav-rail__body project-page__content">
-            {listShown && (
-              <LazyBoundary
-                load={loadMemberConversations}
-                pending={
-                  <SkeletonBlock label="Loading project conversations" />
-                }
-                shareAcrossMounts
-                componentProps={{
-                  variant: 'page',
-                  project,
-                  requestScope,
-                  member: {
-                    tasks: sharedWork,
-                    isCurrent: requestScope.isCurrent,
-                  },
-                  onOpenChannel: (id) => openFromList(() => openRoom(id)),
-                  onOpenTask: (id) => {
-                    if (!requestScope.isCurrent() || sharedWork.isError) return;
-                    const publication = sharedWork.data?.find(
-                      (item) => item.task.id === id,
-                    );
-                    if (!publication) return;
-                    openFromList(() => {
-                      setSelectedShareId(publication.shareId);
-                      selectDestination('tasks');
-                    });
-                  },
-                  onMoreTasks: () => selectDestination('tasks'),
-                }}
-              />
-            )}
-            <div hidden={(!overview || listShown) && destination !== 'room'}>
-              <ProjectRoom
-                slug={project.slug}
-                projectId={project.id}
-                requestScope={requestScope}
-                variant={destination === 'room' ? 'full' : 'preview'}
-                onOpenRoom={openRoom}
-                {...(destination === 'room'
-                  ? {
-                      routeChannel: { id: room.channelId },
-                      onRouteChannel: openRoom,
-                      thread: { rootId: room.threadId, open: openThread },
-                    }
-                  : {})}
-                {...(roomScreen
-                  ? {
-                      screen: {
-                        backLabel: `Back to ${project.name}`,
-                        onBack: leaveRoom,
-                      },
-                    }
-                  : {})}
-              />
-            </div>
-            {!roomScreen && project.actions.includes('manage-members') && (
-              <details>
-                <summary>Project access</summary>
-                <AccessSection
+          {!roomScreen && (
+            <MemberProjectHeader
+              project={{
+                ...project,
+                icon: displayableProjectIcon(project.icon),
+              }}
+              onRefresh={() => void sharedWork.refetch()}
+              refreshDisabled={
+                !requestScope.isCurrent() || sharedWork.isFetching
+              }
+            />
+          )}
+          <div className="project-page__layout">
+            <section className="project-page__content">
+              {listShown && (
+                <LazyBoundary
+                  load={loadMemberConversations}
+                  pending={
+                    <SkeletonBlock label="Loading project conversations" />
+                  }
+                  shareAcrossMounts
+                  componentProps={{
+                    variant: 'page',
+                    project,
+                    requestScope,
+                    member: {
+                      tasks: sharedWork,
+                      isCurrent: requestScope.isCurrent,
+                    },
+                    onOpenChannel: (id) => openFromList(() => openRoom(id)),
+                    onOpenTask: (id) => {
+                      if (!requestScope.isCurrent() || sharedWork.isError)
+                        return;
+                      const publication = sharedWork.data?.find(
+                        (item) => item.task.id === id,
+                      );
+                      if (!publication) return;
+                      openFromList(() => {
+                        setSelectedShareId(publication.shareId);
+                        selectDestination('tasks');
+                      });
+                    },
+                    onMoreTasks: () => selectDestination('tasks'),
+                  }}
+                />
+              )}
+              <div hidden={(!overview || listShown) && destination !== 'room'}>
+                <ProjectRoom
                   slug={project.slug}
                   projectId={project.id}
-                  allowEnableSharing={false}
-                  writeDisabledReason={accessWriteDisabledReason}
-                />
-              </details>
-            )}
-            {!roomScreen &&
-              project.actions.includes('manage-members') &&
-              (toolsProjectId === project.id ? (
-                <ToolLibraryClientContext.Provider
-                  value={{
-                    apiBase: requestScope.apiBase,
-                    options: { requestScope },
-                  }}
-                >
-                  <ProjectAgentsPanel project={project} />
-                </ToolLibraryClientContext.Provider>
-              ) : (
-                <Button onClick={() => setToolsProjectId(project.id)}>
-                  Agents and tools
-                </Button>
-              ))}
-            <section
-              hidden={!overview && destination !== 'tasks'}
-              className="member-project-shared-work"
-              aria-labelledby="member-project-shared-work-title"
-            >
-              <h2 id="member-project-shared-work-title">Shared work</h2>
-              {sharedWork.isPending ? (
-                <SkeletonBlock count={2} label="Loading shared work" />
-              ) : sharedWork.isError ? (
-                <ErrorState
-                  title="Shared work is unavailable"
-                  description={
-                    sharedWork.error instanceof Error &&
-                    'status' in sharedWork.error &&
-                    [401, 403, 404].includes(Number(sharedWork.error.status))
-                      ? 'Your access may have changed. Refresh the Project to check again.'
-                      : "Couldn't load the work shared with this account."
-                  }
-                  action={
-                    <Button
-                      onClick={() => void sharedWork.refetch()}
-                      disabled={
-                        !requestScope.isCurrent() || sharedWork.isFetching
+                  requestScope={requestScope}
+                  variant={destination === 'room' ? 'full' : 'preview'}
+                  onOpenRoom={openRoom}
+                  {...(destination === 'room'
+                    ? {
+                        routeChannel: { id: room.channelId },
+                        onRouteChannel: openRoom,
+                        thread: { rootId: room.threadId, open: openThread },
                       }
-                    >
-                      Retry
-                    </Button>
-                  }
+                    : {})}
+                  {...(roomScreen
+                    ? {
+                        screen: {
+                          backLabel: `Back to ${project.name}`,
+                          onBack: leaveRoom,
+                        },
+                      }
+                    : {})}
                 />
-              ) : sharedWork.data.length === 0 ? (
-                <Empty
-                  variant="compact"
-                  label="There is no shared work in this Project yet."
-                />
-              ) : (
-                <ul aria-label="Shared work items">
-                  {sharedWork.data.map((item) => (
-                    <li key={`${item.shareId}:${item.task.id}`}>
-                      <strong>{item.task.title}</strong>
-                      <StatusChip tone="neutral">
-                        {taskStatusLabel(item.task.status)}
-                      </StatusChip>
+              </div>
+              {settings && (
+                <details>
+                  <summary>Project access</summary>
+                  <AccessSection
+                    slug={project.slug}
+                    projectId={project.id}
+                    allowEnableSharing={false}
+                    writeDisabledReason={accessWriteDisabledReason}
+                  />
+                </details>
+              )}
+              {settings &&
+                (toolsProjectId === project.id ? (
+                  <ToolLibraryClientContext.Provider
+                    value={{
+                      apiBase: requestScope.apiBase,
+                      options: { requestScope },
+                    }}
+                  >
+                    <ProjectAgentsPanel project={project} />
+                  </ToolLibraryClientContext.Provider>
+                ) : (
+                  <Button onClick={() => setToolsProjectId(project.id)}>
+                    Agents and tools
+                  </Button>
+                ))}
+              <section
+                hidden={destination !== 'tasks' || settings}
+                className="member-project-shared-work"
+                aria-labelledby="member-project-shared-work-title"
+              >
+                <h2 id="member-project-shared-work-title">Shared work</h2>
+                {sharedWork.isPending ? (
+                  <SkeletonBlock count={2} label="Loading shared work" />
+                ) : sharedWork.isError ? (
+                  <ErrorState
+                    title="Shared work is unavailable"
+                    description={
+                      sharedWork.error instanceof Error &&
+                      'status' in sharedWork.error &&
+                      [401, 403, 404].includes(Number(sharedWork.error.status))
+                        ? 'Your access may have changed. Refresh the Project to check again.'
+                        : "Couldn't load the work shared with this account."
+                    }
+                    action={
                       <Button
-                        aria-expanded={selectedShareId === item.shareId}
-                        onClick={() =>
-                          setSelectedShareId((current) =>
-                            current === item.shareId ? null : item.shareId,
-                          )
+                        onClick={() => void sharedWork.refetch()}
+                        disabled={
+                          !requestScope.isCurrent() || sharedWork.isFetching
                         }
                       >
-                        {selectedShareId === item.shareId
-                          ? 'Hide shared item details'
-                          : `Read shared item: ${item.task.title}`}
+                        Retry
                       </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {selectedWork ? (
-                <SharedWorkDetails
-                  project={project}
-                  sharedTask={selectedWork}
-                  requestScope={requestScope}
-                />
-              ) : null}
+                    }
+                  />
+                ) : sharedWork.data.length === 0 ? (
+                  <Empty
+                    variant="compact"
+                    label="There is no shared work in this Project yet."
+                  />
+                ) : (
+                  <ul aria-label="Shared work items">
+                    {sharedWork.data.map((item) => (
+                      <li key={`${item.shareId}:${item.task.id}`}>
+                        <strong>{item.task.title}</strong>
+                        <StatusChip tone="neutral">
+                          {taskStatusLabel(item.task.status)}
+                        </StatusChip>
+                        <Button
+                          aria-expanded={selectedShareId === item.shareId}
+                          onClick={() =>
+                            setSelectedShareId((current) =>
+                              current === item.shareId ? null : item.shareId,
+                            )
+                          }
+                        >
+                          {selectedShareId === item.shareId
+                            ? 'Hide shared item details'
+                            : `Read shared item: ${item.task.title}`}
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {selectedWork ? (
+                  <SharedWorkDetails
+                    project={project}
+                    sharedTask={selectedWork}
+                    requestScope={requestScope}
+                  />
+                ) : null}
+              </section>
             </section>
-          </section>
+          </div>
         </div>
       </div>
-    </div>
+    </ProjectFrame>
   );
 }
 

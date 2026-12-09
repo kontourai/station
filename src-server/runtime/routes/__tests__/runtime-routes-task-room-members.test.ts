@@ -348,6 +348,73 @@ async function fixture(
   };
 }
 
+test('member layout reads expose a synthesized Tasks view without a host path', async () => {
+  const f = await fixture();
+  const visible = `/api/projects/${f.project.slug}/layouts`;
+  const member = f.people[0]!;
+  const privateProject = await f.projects.createProject({
+    name: 'Private Site',
+    slug: 'private-site',
+  });
+  for (const leaf of ['', '/tasks']) {
+    const refused = await f.request(
+      member,
+      `/api/projects/${privateProject.slug}/layouts${leaf}`,
+    );
+    expect(refused.status).toBe(404);
+  }
+
+  const listed = await f.request(member, visible);
+  expect(listed.status).toBe(200);
+  expect((await listed.json()).data).toMatchObject([
+    { slug: 'tasks', origin: 'builtin' },
+  ]);
+
+  const tasks = await f.request(member, `${visible}/tasks`);
+  expect(tasks.status).toBe(200);
+  const tasksBody = await tasks.json();
+  expect(tasksBody.data).toMatchObject({
+    slug: 'tasks',
+    origin: 'builtin',
+    config: {},
+  });
+  expect(tasksBody.data.config).not.toHaveProperty('workingDirectory');
+
+  const denied = await f.request(member, `${visible}/tasks`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Other name' }),
+  });
+  expect(denied.status).toBe(403);
+});
+
+test('an admitted member cannot read a stored coding layout working directory', async () => {
+  const f = await fixture();
+  const path = `/api/projects/${f.project.slug}/layouts`;
+  const headers = {
+    Authorization: `Bearer ${f.operatorCredential}`,
+    Origin: origin,
+  };
+  const created = await f.app.request(`${origin}${path}`, {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ slug: 'coding', name: 'Coding', type: 'coding' }),
+  });
+  expect(created.status, await created.clone().text()).toBe(201);
+  const operatorRead = await f.app.request(`${origin}${path}/coding`, {
+    headers,
+  });
+  expect(operatorRead.status).toBe(200);
+  expect((await operatorRead.json()).data.config.workingDirectory).toBe(
+    f.checkout,
+  );
+  const memberRead = await f.request(f.people[0]!, `${path}/coding`);
+  expect(memberRead.status).toBe(200);
+  expect((await memberRead.json()).data.config).not.toHaveProperty(
+    'workingDirectory',
+  );
+});
+
 test('Project coding reads refuse an account session uniformly and preserve operator access', async () => {
   const f = await fixture({ codeReviewCheckout: true });
   const unrelated = await f.projects.createProject({

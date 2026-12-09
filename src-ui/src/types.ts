@@ -677,6 +677,7 @@ export type NavigationView =
    */
   | { type: 'personal-board'; boardSlug: string }
   | { type: 'project'; slug: string }
+  | { type: 'project-files'; slug: string }
   | { type: 'project-session-board'; slug: string }
   | { type: 'project-flow-console'; slug: string; runId?: string }
   | {

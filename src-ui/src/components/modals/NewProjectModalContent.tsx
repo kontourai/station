@@ -406,7 +406,7 @@ function NewProjectForm({
     // its Overview. Picking a project for a draft opens nothing, so says so
     // nowhere.
     else if (!selectForDraft)
-      hint = { text: "Opens the project's Overview", plain: false };
+      hint = { text: 'Opens ready to chat, with a Tasks board', plain: false };
   }
   const label = submission.canOpenCreatedProject
     ? selectForDraft
