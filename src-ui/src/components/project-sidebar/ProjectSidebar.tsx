@@ -46,7 +46,6 @@ import {
   projectLiveLabel,
   projectLiveLanesBySlug,
 } from '../../views/project-page/project-live-work-model';
-import { useProjectOverviewPreview } from '../../views/project-page/projectOverviewPreview';
 import { useWaitingOnYouCounts } from '../../views/project-page/waitingOnYouStore';
 import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
@@ -246,7 +245,6 @@ function ProjectSidebarImpl() {
   // list it sends the reader to cannot disagree. The badge previously folded
   // the conversation inventory here inline; see that module for what changed
   // and why.
-  const projectOverviewOn = useProjectOverviewPreview();
   const hasPins = useCustomizePins().pinned.length > 0;
   // Once a person has had pins the announcer stays, so the words for removing
   // the last one are said. A sidebar that never had pins draws nothing extra.
@@ -646,15 +644,13 @@ function ProjectSidebarImpl() {
             {/* A keyboard reorder is otherwise silent: the rows swap with no
               announcement and no visible change a screen reader can report.
               Keyboard-only — a pointer drag already shows what it did. */}
-            {projectOverviewOn && (
-              <LazyBoundary
-                key={`waiting-on-you:${durableAuthorityNamespace ?? ''}`}
-                load={loadWaitingOnYouSource}
-                pending={null}
-                unavailable={() => null}
-                componentProps={{}}
-              />
-            )}
+            <LazyBoundary
+              key={`waiting-on-you:${durableAuthorityNamespace ?? ''}`}
+              load={loadWaitingOnYouSource}
+              pending={null}
+              unavailable={() => null}
+              componentProps={{}}
+            />
             <LazyBoundary
               key={durableAuthorityNamespace ?? ''}
               load={loadQuietSidebar}

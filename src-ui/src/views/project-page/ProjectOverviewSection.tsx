@@ -1,342 +1,215 @@
-import type { TaskPullRequestFact } from '@kontourai/station-contracts/task-lane';
+import type { LayoutMetadataReadView } from '@kontourai/station-contracts/layout';
+import type { ProjectConfig } from '@kontourai/station-contracts/project';
+import { taskOverviewAutoResolveDays } from '@kontourai/station-contracts/task-overview';
 import {
-  type TaskOverviewGroup,
-  type TaskOverviewPlacement,
-  taskOverviewAutoResolveDays,
-} from '@kontourai/station-contracts/task-overview';
-import {
-  type TaskListRecord,
-  TaskOverviewReopenUnsupportedError,
-  useReopenTaskOnOverviewMutation,
+  type OrchestrationSessionSummary,
+  useOrchestrationSessionsQuery,
   useTasksQuery,
 } from '@kontourai/station-sdk';
-import { useMemo, useState } from 'react';
-import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
+import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { Count } from '../../components/Count';
-import { DisclosureToggle } from '../../components/DisclosureToggle';
+import { PageSection } from '../../components/PageSection';
+import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonList } from '../../components/state';
 import { useAgents } from '../../contexts/AgentsContext';
-import { useNavigation } from '../../contexts/NavigationContext';
-import { toastStore } from '../../contexts/ToastContext';
-import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
-import { errorText } from '../../utils/errorText';
-import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
+import { useNavigationActions } from '../../contexts/NavigationContext';
+import { useShowSurface } from '../../contexts/useShowSurface';
+import type { useGitStatus } from '../../hooks/useGitStatus';
+import { openSessionFromSummary } from '../../utils/openSession';
+import { sessionRecency, sessionTitle } from '../../utils/sessionDisplay';
+import { sessionWorkStatuses } from '../sessions/sessions-lane-model';
+import { ProjectFolderCard } from './ProjectFolderCard';
+import { ProjectOverviewComposer } from './ProjectOverviewComposer';
+import { ProjectViewsCard } from './ProjectViewsCard';
 import { projectOverviewGroups } from './project-overview-model';
-import { useProjectOverviewPreview } from './projectOverviewPreview';
-import { ProjectPullRequestRollup } from './TaskPullRequestRollup';
 import { TASK_TONE } from './taskStatusPresentation';
 import { useTaskBoardModel } from './useTaskBoardModel';
 import './ProjectOverviewSection.css';
-import { StatusChip } from '../../components/StatusChip';
 
-/**
- * The checks line a pull request link carries, from the readiness the forge
- * reported. Nothing is printed for a readiness that says nothing about checks.
- */
-function checksWord(fact: TaskPullRequestFact): string | undefined {
-  if (fact.status.state !== 'current') return 'Status unavailable';
-  if (fact.status.pullRequestState === 'MERGED') return 'Merged';
-  if (fact.status.pullRequestState === 'CLOSED') return 'Closed';
-  switch (fact.status.readiness) {
-    case 'clean':
-      return 'Checks passed';
-    case 'checks-not-passing':
-      return 'Checks not passing';
-    case 'conflicting':
-      return 'Conflicts with base';
-    case 'behind':
-      return 'Behind base';
-    case 'blocked':
-      return 'Blocked by rules';
-    default:
-      return undefined;
-  }
-}
-
-/**
- * The Project Overview (#5064): every Task under what it needs next —
- * Waiting on you, Ready for review, Working, Landing, Idle, Resolved. The
- * groups are the contract's projection (`task-overview`) over the Tasks
- * board's own read model, so a Task's group and its board lane come from
- * the same facts. Resolved is folded by default.
- */
-export function ProjectOverviewSection(props: ProjectOverviewSectionProps) {
-  // The `project-overview` Feature Preview: off renders nothing and reads
-  // nothing.
-  return useProjectOverviewPreview() ? (
-    <ProjectOverviewGroups {...props} />
-  ) : null;
-}
-
-interface ProjectOverviewSectionProps {
-  slug: string;
-  projectId?: string;
-  autoResolveDays?: number;
-}
-
-function ProjectOverviewGroups({
-  slug,
-  projectId,
-  autoResolveDays: storedAutoResolveDays,
-}: ProjectOverviewSectionProps) {
-  const { navigate } = useNavigation();
+export function ProjectOverviewSection({
+  project,
+  gitStatus,
+  layouts,
+}: {
+  project: ProjectConfig;
+  gitStatus?: ReturnType<typeof useGitStatus>['data'];
+  layouts: readonly LayoutMetadataReadView[];
+}) {
+  const { slug } = project;
+  const { navigate } = useNavigationActions();
+  const show = useShowSurface();
   const agents = useAgents();
-  const openPullRequest = useOpenPullRequestInRegion();
-  const reopen = useReopenTaskOnOverviewMutation();
-  const [resolvedOpen, setResolvedOpen] = useState(false);
-  const {
-    data: tasks = [],
-    error: tasksError,
-    refetch: refetchTasks,
-    isSuccess: tasksLoaded,
-  } = useTasksQuery(slug);
+  const tasksRead = useTasksQuery(slug);
+  const sessionsRead = useOrchestrationSessionsQuery();
+  const [defaultsOutlet, setDefaultsOutlet] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const tasks = tasksRead.data ?? [];
+  const sessions = (sessionsRead.data ?? [])
+    .filter((session) => session.projectSlug === slug)
+    .sort((a, b) => sessionRecency(b) - sessionRecency(a));
   const board = useTaskBoardModel({
     projectSlug: slug,
     tasks,
-    tasksSettled: tasksLoaded,
+    tasksSettled: tasksRead.isSuccess,
     agents,
     readPullRequests: true,
   });
-  const autoResolveDays = taskOverviewAutoResolveDays(storedAutoResolveDays);
   const now = Date.now();
-  // `now` moves a Task only across the quiet period, measured in days.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: see above.
-  const { groups, placements } = useMemo(
-    () =>
-      projectOverviewGroups({
-        tasks,
-        derivations: board.derivations,
-        autoResolveDays,
-        now,
-      }),
-    [tasks, board.derivations, autoResolveDays],
-  );
-  const tasksById = useMemo(
-    () => new Map(tasks.map((task) => [task.id, task])),
-    [tasks],
-  );
-
-  if (tasksError && !tasksLoaded)
+  const { groups, placements } = projectOverviewGroups({
+    tasks,
+    derivations: board.derivations,
+    autoResolveDays: taskOverviewAutoResolveDays(
+      project.overviewAutoResolveDays,
+    ),
+    now,
+  });
+  const waiting =
+    groups.find(({ id }) => id === 'waiting_on_you')?.taskIds ?? [];
+  const progressing = groups
+    .filter(({ id }) => id === 'working' || id === 'landing')
+    .flatMap(({ taskIds }) => taskIds);
+  const byTask = new Map(tasks.map((task) => [task.id, task]));
+  const chatStatuses = sessionWorkStatuses(sessions, agents, now);
+  const taskThreadIds = new Set(tasks.map((task) => task.sessionId));
+  const runningChats = sessions.filter((session) => {
+    const status = chatStatuses.get(session.threadId);
     return (
-      <section className="project-overview" aria-label="Tasks by next step">
-        <ErrorState
-          variant="compact"
-          title="Couldn't load Tasks"
-          description={errorText(tasksError)}
-          action={
-            <Button onClick={() => void refetchTasks()}>Retry Tasks</Button>
-          }
-        />
-      </section>
+      !taskThreadIds.has(session.threadId) &&
+      (status?.rung === 'running' || status?.rung === 'quiet')
     );
-  if (board.status === 'loading')
+  });
+  const ready =
+    tasksRead.isSuccess &&
+    sessionsRead.isSuccess &&
+    tasks.length === 0 &&
+    sessions.length === 0;
+  const settings = `/projects/${encodeURIComponent(slug)}/settings`;
+  const preferences =
+    'views' in project
+      ? (project.views as React.ComponentProps<
+          typeof ProjectViewsCard
+        >['preferences'])
+      : undefined;
+  const openChat = (chat: OrchestrationSessionSummary) =>
+    openSessionFromSummary(chat, show);
+
+  function taskRow(id: string, review = false) {
+    const task = byTask.get(id);
+    const placement = placements.get(id);
+    const tone =
+      board.presentations.get(id)?.tone ?? board.derivations.get(id)?.tone;
+    if (!task || !placement || !tone) return null;
+    const open = () => navigate(`/tasks/${encodeURIComponent(task.id)}`);
     return (
-      <section className="project-overview" aria-label="Tasks by next step">
-        <SkeletonList count={3} label="Loading Tasks" />
-      </section>
-    );
-  if (!groups.some((group) => group.total > 0)) return null;
-
-  async function reopenTask(task: TaskListRecord) {
-    try {
-      await reopen.mutateAsync({ taskId: task.id });
-      toastStore.show(`Reopened ${task.title}`);
-    } catch (error) {
-      toastStore.show(
-        error instanceof TaskOverviewReopenUnsupportedError
-          ? 'Update this Station to reopen Tasks here.'
-          : `Could not reopen: ${errorText(error)}`,
-      );
-    }
-  }
-
-  function openPull(fact: TaskPullRequestFact) {
-    const opened = openPullRequest?.(
-      {
-        host: fact.host,
-        owner: fact.repository.owner,
-        repository: fact.repository.name,
-        ref: fact.ref,
-      },
-      projectId ?? null,
-    );
-    if (opened?.ok) return;
-    if (fact.url) window.open(fact.url, '_blank', 'noopener,noreferrer');
-    else toastStore.show('This pull request can’t be opened here.');
-  }
-
-  function renderRow(taskId: string) {
-    const task = tasksById.get(taskId);
-    const placement = placements.get(taskId);
-    const derivation = board.derivations.get(taskId);
-    if (!task || !placement || !derivation) return null;
-    return (
-      <ProjectOverviewRow
-        key={taskId}
-        task={task}
-        placement={placement}
-        tone={board.presentations.get(taskId)?.tone ?? derivation.tone}
-        agentName={
-          task.agentId
-            ? (agents.find((agent) => agent.slug === task.agentId)?.name ??
-              task.agentId)
-            : undefined
-        }
-        pullRequest={derivation.evidence.pullRequests[0]}
-        now={now}
-        onOpen={() => navigate(`/tasks/${encodeURIComponent(task.id)}`)}
-        onOpenPullRequest={openPull}
-        onReopen={() => void reopenTask(task)}
-        reopening={reopen.isPending && reopen.variables?.taskId === taskId}
-      />
-    );
-  }
-
-  function renderGroup(group: TaskOverviewGroup) {
-    if (group.total === 0) return null;
-    const headingId = `project-overview-${group.id}`;
-    if (group.id === 'resolved') {
-      const listId = `${headingId}-list`;
-      return (
-        <div
-          key={group.id}
-          className="project-overview__group project-overview__group--resolved"
-        >
-          <DisclosureToggle
-            id={headingId}
-            className="project-overview__resolved-toggle"
-            expanded={resolvedOpen}
-            onToggle={() => setResolvedOpen((open) => !open)}
-            controls={listId}
-          >
-            {group.label} · {group.total}
-          </DisclosureToggle>
-          {resolvedOpen && (
-            <ul
-              id={listId}
-              className="project-overview__rows"
-              aria-labelledby={headingId}
-            >
-              {group.taskIds.map(renderRow)}
-            </ul>
-          )}
-        </div>
-      );
-    }
-    return (
-      <div
-        key={group.id}
-        className={`project-overview__group project-overview__group--${group.id}`}
-      >
-        <h3 id={headingId} className="project-overview__heading">
-          {group.label}
-          <Count value={group.total} className="project-overview__count" />
-        </h3>
-        <ul className="project-overview__rows" aria-labelledby={headingId}>
-          {group.taskIds.map(renderRow)}
-        </ul>
-      </div>
-    );
-  }
-
-  return (
-    <section
-      className="project-overview"
-      aria-labelledby="project-overview-title"
-    >
-      <div className="project-page__section-header">
-        <span
-          id="project-overview-title"
-          className="project-page__section-label"
-        >
-          Tasks
-        </span>
-        <ProjectPullRequestRollup entries={board.pullRequests.entries} />
-        {board.pullRequests.failed && (
-          <Button onClick={() => board.pullRequests.refetch()}>
-            Retry PR status
+      <li key={task.id} className="project-overview__row">
+        <button type="button" className="project-overview__open" onClick={open}>
+          {task.title}
+        </button>
+        {review ? (
+          <Button variant="ghost" onClick={open}>
+            Review
           </Button>
+        ) : (
+          <StatusChip tone={TASK_TONE[tone].badge}>{placement.word}</StatusChip>
         )}
-      </div>
-      {groups.map(renderGroup)}
-    </section>
-  );
-}
+      </li>
+    );
+  }
 
-function ProjectOverviewRow({
-  task,
-  placement,
-  tone,
-  agentName,
-  pullRequest,
-  now,
-  onOpen,
-  onOpenPullRequest,
-  onReopen,
-  reopening,
-}: {
-  task: TaskListRecord;
-  placement: TaskOverviewPlacement;
-  tone: keyof typeof TASK_TONE;
-  agentName?: string;
-  pullRequest?: TaskPullRequestFact;
-  now: number;
-  onOpen(): void;
-  onOpenPullRequest(fact: TaskPullRequestFact): void;
-  onReopen(): void;
-  reopening: boolean;
-}) {
-  const checks = pullRequest ? checksWord(pullRequest) : undefined;
-  const when = placement.lastActivityAt
-    ? relativeTimeAgoFromIso(placement.lastActivityAt, now)
-    : undefined;
   return (
-    <li className="project-overview__row">
-      <button type="button" className="project-overview__open" onClick={onOpen}>
-        <span className="project-overview__title">{task.title}</span>
-        <span className="project-overview__meta">
-          {agentName && (
-            <span className="project-overview__agent">{agentName}</span>
-          )}
-          {when && <span>{when}</span>}
-        </span>
-        {task.latestReport && (
-          <span className="project-overview__report">
-            {task.latestReport.text}
-          </span>
-        )}
-      </button>
-      <span className="project-overview__trailing">
-        <StatusChip tone={TASK_TONE[tone].badge}>
-          {placement.note === 'not-queued'
-            ? `${placement.word} · Not queued`
-            : placement.word}
-        </StatusChip>
-        {pullRequest && (
-          <button
-            type="button"
-            className="project-overview__pull-request"
-            onClick={() => onOpenPullRequest(pullRequest)}
-          >
-            #{pullRequest.ref}
-            {checks ? ` · ${checks}` : ''}
-          </button>
-        )}
-        {placement.autoResolved && (
-          <ActionOverflowMenu
-            label={`More actions for ${task.title}`}
-            actions={[
-              {
-                key: 'reopen',
-                label: 'Reopen',
-                disabled: reopening,
-                onSelect: onReopen,
-              },
-            ]}
+    <div className="page-columns project-overview">
+      <div className="page-columns__main">
+        <ProjectOverviewComposer
+          project={project}
+          ready={ready}
+          defaultsOutlet={defaultsOutlet}
+        />
+        {tasksRead.isError && (
+          <ErrorState
+            variant="compact"
+            title="Couldn't load Tasks"
+            onRetry={() => void tasksRead.refetch()}
           />
         )}
-      </span>
-    </li>
+        {sessionsRead.isError && (
+          <ErrorState
+            variant="compact"
+            title="Couldn't load chats"
+            onRetry={() => void sessionsRead.refetch()}
+          />
+        )}
+        {board.status === 'loading' && !tasksRead.isError && !ready && (
+          <SkeletonList count={2} label="Loading Tasks" />
+        )}
+        {waiting.length > 0 && (
+          <PageSection
+            title="Waiting on you"
+            actions={<Count value={waiting.length} />}
+          >
+            <ul className="project-overview__rows">
+              {waiting.map((id) => taskRow(id, true))}
+            </ul>
+          </PageSection>
+        )}
+        {(progressing.length > 0 || runningChats.length > 0) && (
+          <PageSection title="In progress">
+            <ul className="project-overview__rows">
+              {progressing.map((id) => taskRow(id))}
+              {runningChats.map((chat) => (
+                <li key={chat.threadId} className="project-overview__row">
+                  <button
+                    type="button"
+                    className="project-overview__open"
+                    onClick={() => openChat(chat)}
+                  >
+                    {sessionTitle(chat)}
+                  </button>
+                  <StatusChip tone="active">
+                    {chatStatuses.get(chat.threadId)?.word ?? 'Running'}
+                  </StatusChip>
+                </li>
+              ))}
+            </ul>
+          </PageSection>
+        )}
+        {sessions.length > 0 && (
+          <PageSection title="Recent chats">
+            <ul className="project-overview__rows">
+              {sessions.slice(0, 5).map((chat) => (
+                <li key={chat.threadId} className="project-overview__row">
+                  <button
+                    type="button"
+                    className="project-overview__open"
+                    onClick={() => openChat(chat)}
+                  >
+                    {sessionTitle(chat)}
+                  </button>
+                  {chatStatuses.get(chat.threadId)?.rung === 'failed' && (
+                    <Button variant="ghost" onClick={() => openChat(chat)}>
+                      Why it failed
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </PageSection>
+        )}
+      </div>
+      <aside className="page-columns__aside">
+        <ProjectFolderCard
+          project={project}
+          status={gitStatus}
+          onChange={() => navigate(settings, { section: 'thread-execution' })}
+        />
+        <div ref={setDefaultsOutlet} />
+        <ProjectViewsCard
+          slug={slug}
+          layouts={layouts}
+          preferences={preferences}
+        />
+      </aside>
+    </div>
   );
 }

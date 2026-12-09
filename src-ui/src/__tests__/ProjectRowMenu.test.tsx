@@ -70,9 +70,7 @@ test('right-click opens the operator actions in order and Move down calls the sh
   expect(
     screen.getByRole('button', { name: 'Docs Site actions' }),
   ).toBeTruthy();
-  fireEvent.contextMenu(
-    screen.getByRole('button', { name: 'Docs Site', exact: true }),
-  );
+  fireEvent.contextMenu(screen.getByRole('button', { name: 'Docs Site' }));
   const rows = await screen.findAllByRole('menuitem');
   expect(rows.map((row) => row.textContent)).toEqual([
     'New chat in project',
@@ -99,8 +97,6 @@ test('a member row has no actions button or context menu', () => {
   expect(
     screen.queryByRole('button', { name: 'Docs Site actions' }),
   ).toBeNull();
-  fireEvent.contextMenu(
-    screen.getByRole('button', { name: 'Docs Site', exact: true }),
-  );
+  fireEvent.contextMenu(screen.getByRole('button', { name: 'Docs Site' }));
   expect(screen.queryByRole('menu')).toBeNull();
 });

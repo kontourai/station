@@ -1,0 +1,75 @@
+import type { ApiRequestScope } from '@kontourai/station-sdk';
+import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
+import { Button } from '../../components/Button';
+import { StartApprovalSummary } from '../../components/chat-start/StartApprovalSummary';
+import type { ProjectStartDefaults } from '../../components/home/HomeStartComposer';
+import { PageSection } from '../../components/PageSection';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+
+function DefaultAccount({ id, scope }: { id: string; scope: ApiRequestScope }) {
+  const accounts = useEngineAccountsQuery(id, scope, true);
+  const current = !accounts.isError
+    ? accounts.data?.accounts.find((account) => account.ref === null)
+    : undefined;
+  return current?.label ? (
+    <>
+      <dt>Account</dt>
+      <dd>{current.label}</dd>
+    </>
+  ) : null;
+}
+
+export function ProjectDefaultsCard({
+  defaults,
+  onChange,
+}: {
+  defaults: ProjectStartDefaults;
+  onChange: () => void;
+}) {
+  const scope = useHostRequestAuthorityScope();
+  return (
+    <PageSection
+      title="New chats start on"
+      actions={
+        <Button variant="ghost" onClick={onChange}>
+          Change
+        </Button>
+      }
+    >
+      {defaults.agent ? (
+        <dl className="page-facts project-overview__facts">
+          <dt>Engine</dt>
+          <dd>{defaults.agent.name}</dd>
+          {defaults.modelLabel && (
+            <>
+              <dt>Model</dt>
+              <dd>{defaults.modelLabel}</dd>
+            </>
+          )}
+          {defaults.providerLabel && (
+            <>
+              <dt>Provider</dt>
+              <dd>{defaults.providerLabel}</dd>
+            </>
+          )}
+          {scope && defaults.engineConnectionId && (
+            <DefaultAccount id={defaults.engineConnectionId} scope={scope} />
+          )}
+          <dt>Approvals</dt>
+          <dd>
+            <StartApprovalSummary
+              agent={defaults.agent}
+              projectDefault={defaults.approvals.approvalProjectDefault}
+              projectDefaultUnavailable={
+                defaults.approvals.approvalProjectDefaultUnavailable
+              }
+              acpConnections={defaults.approvals.approvalConnections}
+            />
+          </dd>
+        </dl>
+      ) : (
+        <p>Choose an engine in Chat defaults.</p>
+      )}
+    </PageSection>
+  );
+}

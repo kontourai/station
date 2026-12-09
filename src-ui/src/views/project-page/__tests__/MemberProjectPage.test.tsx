@@ -49,9 +49,6 @@ const sharedDetails = vi.hoisted(() => ({
   document: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   calls: [] as Array<{ kind: string; args: unknown[] }>,
 }));
-const navigation = vi.hoisted(() => ({
-  navigate: vi.fn(),
-}));
 
 vi.mock('../../project-settings/AccessSection', () => ({
   AccessSection: () => null,
@@ -60,10 +57,6 @@ vi.mock('../../project-settings/AccessSection', () => ({
 vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useHostRequestAuthorityScope: () => authority.current,
-}));
-vi.mock('../../../contexts/NavigationContext', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useNavigation: () => ({ navigate: navigation.navigate }),
 }));
 vi.mock(
   '../../../contexts/AuthorityPersistenceContext',
@@ -98,6 +91,8 @@ import {
   setClientCredentialResolver,
   useUpdateProjectMutation,
 } from '@kontourai/station-sdk';
+import { NavigationProvider } from '../../../contexts/NavigationContext';
+import { navigationStore } from '../../../contexts/navigation-store';
 import { ProjectPage } from '../../ProjectPage';
 
 const project: MemberProjectView = {
@@ -129,6 +124,7 @@ const summary: ProjectSharedTaskSummary = {
 };
 
 const toolLibraryReads: string[] = [];
+const apiReads: string[] = [];
 
 function installSharedTaskTransport() {
   const apiBase = 'https://station.example.test';
@@ -146,6 +142,7 @@ function installSharedTaskTransport() {
       const url = new URL(
         input instanceof Request ? input.url : input.toString(),
       );
+      apiReads.push(url.pathname);
       const segments = url.pathname.split('/').map(decodeURIComponent);
       if (url.pathname.startsWith('/api/tool-library/')) {
         toolLibraryReads.push(url.pathname);
@@ -228,8 +225,13 @@ function installSharedTaskTransport() {
   }));
 }
 
-function renderPage() {
+function renderPage({ overview = false } = {}) {
   installSharedTaskTransport();
+  navigationStore.navigate(
+    overview
+      ? `/projects/${project.slug}`
+      : `/projects/${project.slug}/layouts/tasks`,
+  );
   const values = new Map<string, string>();
   const store = new ConnectionStore({
     storage: {
@@ -244,7 +246,9 @@ function renderPage() {
   const rendered = render(
     <QueryClientProvider client={queryClient}>
       <ConnectionsProvider store={store}>
-        <ProjectPage slug={project.slug} />
+        <NavigationProvider>
+          <ProjectPage slug={project.slug} />
+        </NavigationProvider>
       </ConnectionsProvider>
     </QueryClientProvider>,
   );
@@ -282,6 +286,7 @@ afterEach(() => {
   sdk.projectOptions = [];
   sdk.operatorHook.mockClear();
   toolLibraryReads.length = 0;
+  apiReads.length = 0;
   sharedWork.read.mockReset();
   sharedDetails.publication.mockReset();
   sharedDetails.history.mockReset();
@@ -312,6 +317,31 @@ test('renders the member-safe Project view and shared summaries without raw icon
     maxResponseBytes: 64 * 1024,
   });
   expect(sdk.projectOptions[0]).not.toHaveProperty('authentication', 'omit');
+});
+
+test('member Overview has no Folder or coding request and its Tasks tab opens shared work', async () => {
+  sdk.memberView = project;
+  sharedWork.read.mockResolvedValue([summary]);
+  renderPage({ overview: true });
+
+  const tasks = await screen.findByRole('tab', { name: 'Tasks' });
+  expect(screen.queryByRole('heading', { name: 'Folder' })).toBeNull();
+  expect(screen.queryByRole('tab', { name: 'Files' })).toBeNull();
+  fireEvent.click(tasks);
+
+  expect(
+    await screen.findByRole('heading', { name: 'Shared work' }),
+  ).toBeTruthy();
+  expect(
+    await screen.findByRole('button', { name: /Read shared item/ }),
+  ).toBeTruthy();
+  expect(apiReads).toContain(`/api/projects/${project.slug}/shared-work`);
+  expect(
+    apiReads.filter(
+      (path) => path.includes('/layouts') || path.startsWith('/api/coding'),
+    ),
+  ).toEqual([]);
+  expect(sdk.operatorHook).not.toHaveBeenCalled();
 });
 
 test('reads publication, human history and document through the captured member scope', async () => {
@@ -495,6 +525,7 @@ test('an admin opens Agent management before the member page reads the tool libr
   sharedWork.read.mockResolvedValue([summary]);
   renderPage();
   await screen.findByText('Review the shared design');
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   expect(toolLibraryReads).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Agents and tools' }));
   await screen.findByRole('button', { name: 'New agent' });
@@ -550,7 +581,9 @@ test('an operator Project update invalidates the member-aware Project page detai
           })
         }
       >
-        <ProjectPage slug={project.slug} />
+        <NavigationProvider>
+          <ProjectPage slug={project.slug} />
+        </NavigationProvider>
         <UpdateProjectControl />
       </ConnectionsProvider>
     </QueryClientProvider>,
@@ -597,7 +630,9 @@ test('does not issue an unscoped request or show cached member details after aut
   rendered.rerender(
     <QueryClientProvider client={rendered.queryClient}>
       <ConnectionsProvider store={rendered.store}>
-        <ProjectPage slug={project.slug} />
+        <NavigationProvider>
+          <ProjectPage slug={project.slug} />
+        </NavigationProvider>
       </ConnectionsProvider>
     </QueryClientProvider>,
   );

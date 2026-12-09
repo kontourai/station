@@ -202,6 +202,20 @@ export function reloadHeldHomeDraftsForTests() {
  * With no Agent to offer at all (a fresh install), Start still goes: the
  * dock's automatic start prepares an engine, as Home's Start always did.
  */
+export type ProjectStartDefaults = {
+  agent: ReturnType<
+    typeof useNewChatSelectionModel
+  >['defaultSelection']['agent'];
+  modelLabel?: string;
+  providerLabel?: string;
+  engineConnectionId?: string;
+  approvals: Pick<
+    Extract<StartAgentChip, { status: 'ready' }>,
+    | 'approvalProjectDefault'
+    | 'approvalProjectDefaultUnavailable'
+    | 'approvalConnections'
+  >;
+};
 export function HomeStartComposer({
   compact = false,
   firstSession = false,
@@ -209,6 +223,10 @@ export function HomeStartComposer({
   allowSetupHandoff = true,
   lede,
   projectSlug,
+  projectPrompt,
+  projectFocus,
+  onShapeTask,
+  renderProjectDefaults,
 }: {
   compact?: boolean;
   firstSession?: boolean;
@@ -223,6 +241,10 @@ export function HomeStartComposer({
   lede?: string;
   /** A Project page fixes its context without rebinding Home or the dock. */
   projectSlug?: string;
+  projectPrompt?: string;
+  projectFocus?: number;
+  onShapeTask?: (prompt: string) => void;
+  renderProjectDefaults?: (defaults: ProjectStartDefaults) => React.ReactNode;
 }) {
   const { namespace } = useAuthorityPersistence();
   const { setDockState, isDockOpen, activeChat } = useNavigation();
@@ -355,6 +377,9 @@ export function HomeStartComposer({
   );
   const [heldAnnouncement, setHeldAnnouncement] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  useEffect(() => {
+    if (projectFocus !== undefined) textareaRef.current?.focus();
+  }, [projectFocus]);
   /** What happened to a draft sent to the dock, in a sentence. */
   const [notice, setNotice] = useState<{
     text: string;
@@ -870,10 +895,38 @@ export function HomeStartComposer({
     firstSession && !chooseEngineFirst
       ? 'Start your first conversation'
       : undefined;
+  const defaultAgent = defaultSelection.agent;
+  const defaultConnection = agentConnections.find(
+    ({ id }) => id === defaultAgent?.execution?.agentConnectionId,
+  );
+  const projectDefaults =
+    !loading && renderProjectDefaults
+      ? renderProjectDefaults({
+          agent: defaultAgent,
+          modelLabel: defaultSelection.effectiveModel.id
+            ? defaultSelection.effectiveModel.label
+            : undefined,
+          providerLabel: defaultConnection?.name,
+          engineConnectionId: defaultConnection?.id,
+          approvals: {
+            approvalProjectDefault:
+              selection.projectChatDefaults?.approvalMode.resolved,
+            approvalProjectDefaultUnavailable:
+              selection.projectChatDefaultsUnavailable,
+            approvalConnections: acpConnections,
+          },
+        })
+      : null;
   const startSurface = (
     <div hidden={composerHidden}>
+      {projectDefaults}
       <StartComposer
         compact={compact}
+        placeholder={projectPrompt}
+        hideLocation={
+          Boolean(projectSlug) || (firstSession && !stationChoosable)
+        }
+        startLabel={onShapeTask ? 'Create task' : 'Start'}
         heading={firstHeading}
         headingLevel={firstSession ? 1 : 2}
         hideHeading={chooseEngineFirst}
@@ -883,7 +936,6 @@ export function HomeStartComposer({
         startUnavailableReason={worktreeBaseNote}
         lede={firstSession ? lede : undefined}
         firstRun={firstSession}
-        hideLocation={firstSession && !stationChoosable}
         textareaRef={textareaRef}
         prompt={prompt}
         onPromptChange={(value) => {
@@ -936,7 +988,7 @@ export function HomeStartComposer({
             : []),
           ...promptLinkActions,
         ]}
-        canStart={canStart}
+        canStart={onShapeTask ? Boolean(prompt.trim()) : canStart}
         pending={pending || Boolean(pendingStart)}
         files={{
           list: startFiles,
@@ -948,6 +1000,10 @@ export function HomeStartComposer({
         }}
         voice={startVoice}
         onStart={() => {
+          if (onShapeTask) {
+            onShapeTask(prompt.trim());
+            return;
+          }
           // An engine that needs a sign-in: sign in first; the message starts
           // on that engine once it can run, and stays here until then.
           if (signInTarget && firstRun) {
@@ -959,7 +1015,7 @@ export function HomeStartComposer({
           }
           startWith(agent);
         }}
-        signInFirst={Boolean(signInTarget)}
+        signInFirst={!onShapeTask && Boolean(signInTarget)}
         note={signInNote}
       >
         {fixedProjectMissing && (

@@ -109,16 +109,16 @@ On a phone: Single column: the composer first, then the lists, then the aside ca
 1. **"Waiting on you": one approval row with Review.** This graduates the project-overview preview's waiting-on-you grouping. _(layout; slice 3.4)_
 2. **"In progress" shows tasks and chats, and each row shows one status.** Fixes the mixed "Delivery unconfirmed" and "Done" rows. _(layout; slice 3.4)_
 3. **Recent chats show a "Why it failed" link.** Consistent with the new Home. _(layout; slice 3.4)_
-4. **"Changes: 2 files changed".** Uses the same new git status count as the folder screen. Needs a backend check. _(server work, backend check first; slice 3.4)_
+4. **"Changes: 2 files changed".** The operator’s Folder card lists the count when the git status read succeeds. _(server work, backend check first; slice 3.4)_
 5. **The Views card links to Add view.** It replaces "Open workspace", then "+ Add layout" or "+ Add pane". _(layout; slice 3.4)_
 6. **The sidebar Tasks row carries the attention count.** Today it is a badge on the project row only. _(layout; slice 3.4)_
 
 ### `projects-08` Sidebar row menu
 
-On a phone: The drawer is open and the menu is a bottom sheet with 48px rows. Long-press opens it.
+On a phone: The drawer is open and the menu is a bottom sheet with 48px rows. Long-press opens it. Move up and Move down reorder the projects on touch.
 
 1. **A hovered row shows a ⋯ button, and right-click opens the same menu.** Every action already exists elsewhere. UI only. _(new screen state; slice 3.5)_
-2. **The menu has New chat in project, New task, Rename, Change icon, Project settings, Copy folder path, Move up and down, Archive, and Delete.** Today there is no menu at all, and the reorder handle did nothing by keyboard. _(new screen state; slice 3.5)_
+2. **The menu has New chat in project, New task, Rename, Change icon, Project settings, Copy folder path, Move up and down, Archive, and Delete.** The row menu is available to the operator. _(new screen state; slice 3.5)_
 3. **The open project expands to Overview and Tasks, followed by its channels and chats.** The Tasks row carries its attention count. Task rooms open from their Tasks. _(layout; slice 3.3)_
 4. **Docs Site is collapsed: name only, with the expand chevron on hover.** When no project is open, every row is collapsed. The current project expands automatically. A chevron click expands another row until navigation. _(layout; slice 3.3)_
 

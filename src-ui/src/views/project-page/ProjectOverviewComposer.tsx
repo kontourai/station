@@ -1,0 +1,110 @@
+import type { ProjectConfig } from '@kontourai/station-contracts/project';
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Button } from '../../components/Button';
+import { HomeStartComposer } from '../../components/home/HomeStartComposer';
+import { PageSection } from '../../components/PageSection';
+import '../../components/Segmented.css';
+import { useNavigationActions } from '../../contexts/NavigationContext';
+import { requestTaskShaping } from '../../lib/task-shaping';
+import { ProjectDefaultsCard } from './ProjectDefaultsCard';
+import { useProjectSearch } from './project-room-navigation';
+
+export function ProjectOverviewComposer({
+  project,
+  ready,
+  defaultsOutlet,
+}: {
+  project: ProjectConfig;
+  ready: boolean;
+  defaultsOutlet: HTMLElement | null;
+}) {
+  const search = new URLSearchParams(useProjectSearch());
+  const taskRequested = search.get('compose') === 'task';
+  const [pickedMode, setPickedMode] = useState<'chat' | 'task'>();
+  const taskMode = pickedMode ? pickedMode === 'task' : taskRequested;
+  const [focus, setFocus] = useState(0);
+  const { navigate, setProject } = useNavigationActions();
+  const settings = `/projects/${encodeURIComponent(project.slug)}/settings`;
+
+  function choose(next: 'chat' | 'task') {
+    setPickedMode(next);
+    setFocus((value) => value + 1);
+  }
+
+  return (
+    <>
+      <div>
+        <fieldset className="segmented" aria-label="What to start">
+          <button
+            type="button"
+            className="segmented__option"
+            aria-pressed={!taskMode}
+            onClick={() => choose('chat')}
+          >
+            Chat
+          </button>
+          <button
+            type="button"
+            className="segmented__option"
+            aria-pressed={taskMode}
+            onClick={() => choose('task')}
+          >
+            Task
+          </button>
+        </fieldset>
+        <HomeStartComposer
+          projectSlug={project.slug}
+          compact
+          projectPrompt={`What should we do in ${project.name}?`}
+          projectFocus={focus || ready || taskRequested ? focus : undefined}
+          onShapeTask={
+            taskMode
+              ? (initialPrompt) =>
+                  requestTaskShaping({
+                    projectSlug: project.slug,
+                    initialPrompt,
+                  })
+              : undefined
+          }
+          renderProjectDefaults={
+            defaultsOutlet
+              ? (defaults) =>
+                  createPortal(
+                    <ProjectDefaultsCard
+                      defaults={defaults}
+                      onChange={() =>
+                        navigate(settings, { section: 'new-chat' })
+                      }
+                    />,
+                    defaultsOutlet,
+                  )
+              : undefined
+          }
+        />
+      </div>
+      {ready && (
+        <PageSection title={`${project.name} is ready`}>
+          <div className="project-overview__next">
+            <Button variant="ghost" onClick={() => choose('chat')}>
+              Start a chat
+            </Button>
+            <Button variant="ghost" onClick={() => choose('task')}>
+              Plan a task
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() =>
+                project.workingDirectory
+                  ? setProject(project.slug, { page: 'files' })
+                  : navigate(settings, { section: 'resources' })
+              }
+            >
+              {project.workingDirectory ? 'Add files' : 'Choose a folder'}
+            </Button>
+          </div>
+        </PageSection>
+      )}
+    </>
+  );
+}

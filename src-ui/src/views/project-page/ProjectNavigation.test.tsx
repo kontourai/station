@@ -69,9 +69,12 @@ test('shows the project views and opens Files and Tasks through canonical naviga
     'Overview',
     'Tasks',
     'Files',
-    'Settings',
   ]);
-  expect(screen.getByRole('button', { name: 'Add a view' })).toBeTruthy();
+  const add = screen.getByRole('button', { name: 'Add a view' });
+  const settings = screen.getByRole('button', { name: 'Settings' });
+  expect(add.compareDocumentPosition(settings)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
   fireEvent.click(screen.getByRole('tab', { name: 'Files' }));
   expect(window.location.pathname).toBe('/projects/demo/files');
   const proceed: Array<() => void> = [];

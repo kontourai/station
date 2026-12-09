@@ -42,6 +42,7 @@ export function TaskShapingHost() {
       if (
         !dispatchNewChatIntent({
           taskShaping: true,
+          initialPrompt: request.initialPrompt,
           selection: { context: request.projectSlug ?? '__global__' },
         })
       )

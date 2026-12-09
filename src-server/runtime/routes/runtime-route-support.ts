@@ -39,7 +39,6 @@ import { composeGitHubAutomationObservation } from '../../services/automation/gi
 import { IsolatedRepairController } from '../../services/automation/repair-controller.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { FlowRunService } from '../../services/flow/flow-run-service.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { createEnvironmentRuntimeResourcePostureProbe } from '../../services/infra/resource-posture.js';
@@ -682,11 +681,7 @@ export function configureRuntimeSupportServices(
      */
     focus?: FocusSource;
     inAppLiveness?: InAppLiveness;
-    /**
-     * #5072: the `project-overview` Feature Preview, which turns on
-     * per-Project notification settings. Absent: off.
-     */
-    projectOverviewPreview?: FeaturePreviewSelector;
+    projectNotificationSettingsEnabled?: boolean;
     /**
      * Runs automations that target a conversation, through its inbox.
      * Absent (hosted, or no inbox): such a job fails without invoking.
@@ -1197,10 +1192,7 @@ export function configureRuntimeSupportServices(
     ...(options.focus ? { focus: options.focus } : {}),
     ...(options.inAppLiveness ? { inAppLiveness: options.inAppLiveness } : {}),
     projectNotificationSettings: () =>
-      options.projectOverviewPreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) === true,
+      options.projectNotificationSettingsEnabled === true,
   });
 
   const agentActivityPublisher = wireAgentActivityPublisher({

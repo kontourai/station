@@ -50,7 +50,6 @@ import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { userFacingErrorMessage } from '../utils/errorText';
-import { useProjectOverviewPreview } from './project-page/projectOverviewPreview';
 import { AccessSection } from './project-settings/AccessSection';
 import { AgentsSection } from './project-settings/AgentsSection';
 import { BriefSection } from './project-settings/BriefSection';
@@ -58,7 +57,6 @@ import { KnowledgeSection } from './project-settings/KnowledgeSection';
 import { LayoutsSection } from './project-settings/LayoutsSection';
 import { MemorySection } from './project-settings/MemorySection';
 import { NewChatDefaultsSection } from './project-settings/NewChatDefaultsSection';
-import { OverviewNotificationsSection } from './project-settings/OverviewNotificationsSection';
 import { ProjectCheckoutFreshnessNotice } from './project-settings/ProjectCheckoutFreshnessNotice';
 import { ProjectLifecycleSection } from './project-settings/ProjectLifecycleSection';
 import { ProjectModelsSection } from './project-settings/ProjectModelsSection';
@@ -87,7 +85,6 @@ const PROJECT_SETTINGS_SECTIONS = [
   ['models', 'Models and effort'],
   ['usage', 'Usage'],
   ['new-chat', 'New chats'],
-  ['overview', 'Overview and notifications'],
   ['thread-execution', 'Chat workspace'],
   ['agents', 'Agents'],
   ['tools', 'Tools'],
@@ -110,7 +107,6 @@ const PROJECT_COORDINATION_SECTIONS: ReadonlySet<string> = new Set([
 ]);
 
 const SECTION_SAVE_HINTS: Partial<Record<string, string>> = {
-  overview: 'Changes in this section save automatically.',
   'pull-requests': 'Changes in this section save automatically.',
   brief: 'Saved changes reach new Sessions, not ones already running.',
   models: 'Saved changes reach new Sessions, not ones already running.',
@@ -213,7 +209,6 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
   const previewFlags = useSurfaceVisibilityFlags();
   const [savedForm, setSavedForm] = useState<ProjectForm | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const projectOverviewOn = useProjectOverviewPreview();
   const projectCoordination = useProjectCoordinationPreview();
   const schedulesOn = previewFlags.has('project-schedules');
   // A rail item whose panel is behind a preview off would open a blank page.
@@ -468,11 +463,7 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
           label="Project settings sections"
           pickerLabel="Project settings section"
           items={settingsSections
-            .filter(
-              ([id]) =>
-                (id !== 'overview' || projectOverviewOn) &&
-                (id !== 'coordinator' || roomCoordinator),
-            )
+            .filter(([id]) => id !== 'coordinator' || roomCoordinator)
             .map(([id, label]) => ({
               key: id,
               label,
@@ -905,19 +896,6 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
             hidden={activeSection !== 'tools'}
           >
             <ToolsSection slug={slug} form={form} setForm={setForm} />
-          </div>
-
-          <div
-            className="project-settings__panel"
-            hidden={activeSection !== 'overview'}
-          >
-            {projectOverviewOn && (
-              <OverviewNotificationsSection
-                slug={slug}
-                projectId={project?.id}
-                autoResolveDays={project?.overviewAutoResolveDays}
-              />
-            )}
           </div>
 
           <div

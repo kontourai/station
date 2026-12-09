@@ -114,14 +114,7 @@ const rowNames = (container: HTMLElement) =>
     .getAllByRole('button')
     .map((row) => row.textContent);
 
-/**
- * A1/A3: the rows are the registry's surfaces declaring the region, in
- * registry order, `exposure` notwithstanding — Home drops out by its own
- * `regions`. Reverting the filter to `exposure !== 'catalog'` reds the
- * exact-list assertion (only Chat and Agents would list); dropping the
- * `regions` filter reds it with Home listed.
- */
-test('an empty region lists every surface declaring it, in registry order, for Right and for Bottom alike', () => {
+test('an empty Right or Bottom region offers the same pane list in project-first order', () => {
   const { unmount } = render(
     <RegionEmptyChooser
       regionId="right"
@@ -134,7 +127,7 @@ test('an empty region lists every surface declaring it, in registry order, for R
     within(list)
       .getAllByRole('button')
       .map((row) => row.querySelector('.region-chooser__title')?.textContent),
-  ).toEqual(['Chat', 'Agents', 'Device', 'Terminal', 'Diff', 'Files']);
+  ).toEqual(['Files', 'Changes', 'Terminal', 'Chat', 'Agents']);
   // No instance-keyed family is offered: `board:`, `layout:`, `pr:` and
   // `file-preview:` name one occurrence each and have no blank one to
   // place, so they are prefixes (`INSTANCE_SURFACE_PREFIXES`) and never
@@ -170,7 +163,7 @@ test('an empty region lists every surface declaring it, in registry order, for R
     within(bottom)
       .getAllByRole('button')
       .map((row) => row.querySelector('.region-chooser__title')?.textContent),
-  ).toEqual(['Chat', 'Agents', 'Device', 'Terminal', 'Diff', 'Files']);
+  ).toEqual(['Files', 'Changes', 'Terminal', 'Chat', 'Agents']);
 });
 
 /**
@@ -187,7 +180,7 @@ test('choosing Agents opens it in this region through the model', () => {
       variant="inline"
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Agents' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Agents Add' }));
   expect(harness.openSurfaceInRegion).toHaveBeenCalledWith('workspace-agents', {
     region: 'right',
   });
@@ -216,24 +209,24 @@ test('a coding row is disabled with the reason without a project, and enabled wi
   expect(terminal.hasAttribute('disabled')).toBe(false);
   fireEvent.click(terminal);
   expect(harness.openSurfaceInRegion).not.toHaveBeenCalled();
-  for (const name of ['Diff', 'Files']) {
+  for (const name of ['Changes', 'Files']) {
     expect(
       screen
         .getByRole('button', { name: new RegExp(`^${name} Choose a project`) })
         .getAttribute('aria-disabled'),
     ).toBe('true');
   }
-  for (const name of ['Agents', 'Device']) {
-    expect(
-      screen.getByRole('button', { name }).getAttribute('aria-disabled'),
-    ).toBeNull();
-  }
+  expect(
+    screen
+      .getByRole('button', { name: 'Agents Add' })
+      .getAttribute('aria-disabled'),
+  ).toBeNull();
   unmount();
 
   render(
     <RegionEmptyChooser regionId="right" context={ALPHA} variant="inline" />,
   );
-  const enabled = screen.getByRole('button', { name: 'Terminal' });
+  const enabled = screen.getByRole('button', { name: 'Terminal Add' });
   expect(enabled.getAttribute('aria-disabled')).toBeNull();
   fireEvent.click(enabled);
   expect(harness.openSurfaceInRegion).toHaveBeenCalledWith('coding:terminal', {
@@ -241,17 +234,7 @@ test('a coding row is disabled with the reason without a project, and enabled wi
   });
 });
 
-/**
- * A4: a surface placed ELSEWHERE is listed, not hidden, and its row says
- * where it comes from — choosing it is a move (the model's own rule; the
- * region it empties hides, `placeSurface` + #2153, pinned through the
- * shipped path in `RegionPaneHost.regions.test.tsx`). A surface THIS region
- * already holds reads "Already here". Hiding placed surfaces reds the
- * first lookup; deriving the origin from `defaultRegion` instead of the
- * arrangement reds it too (Chat's default IS Bottom, so the discriminator
- * is the second half: Chat moved to Left reads "from Left").
- */
-test('a surface held elsewhere reads "Move here from <Region>", and one held here reads "Already here"', () => {
+test('the chooser distinguishes visible panes from those in the rail and can reveal either', () => {
   const { unmount } = render(
     <RegionEmptyChooser
       regionId="right"
@@ -259,9 +242,7 @@ test('a surface held elsewhere reads "Move here from <Region>", and one held her
       variant="inline"
     />,
   );
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Chat Move here from Bottom' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Chat Showing' }));
   expect(harness.openSurfaceInRegion).toHaveBeenCalledWith('chat', {
     region: 'right',
   });
@@ -285,12 +266,8 @@ test('a surface held elsewhere reads "Move here from <Region>", and one held her
       variant="inline"
     />,
   );
-  expect(
-    screen.getByRole('button', { name: 'Chat Move here from Left' }),
-  ).toBeTruthy();
-  expect(
-    screen.getByRole('button', { name: 'Agents Move here from Left' }),
-  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Chat Showing' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Agents In rail' })).toBeTruthy();
   fromLeft.unmount();
   render(
     <RegionEmptyChooser
@@ -303,16 +280,16 @@ test('a surface held elsewhere reads "Move here from <Region>", and one held her
   );
   const menu = screen.getByRole('menu', { name: 'Add to Left region' });
   expect(
-    within(menu).getByRole('menuitem', { name: 'Chat Already here' }),
+    within(menu).getByRole('menuitem', { name: 'Chat Showing' }),
   ).toBeTruthy();
   expect(
-    within(menu).getByRole('menuitem', { name: 'Agents Already here' }),
+    within(menu).getByRole('menuitem', { name: 'Agents In rail' }),
   ).toBeTruthy();
   expect(
     within(menu)
       .getAllByRole('menuitem')
       .map((row) => row.getAttribute('aria-disabled')),
-  ).toEqual([null, null, null, 'true', 'true', 'true']);
+  ).toEqual(['true', 'true', 'true', null, null]);
 });
 
 /**
@@ -332,11 +309,11 @@ test('a refused choice shows the refusal sentence and keeps the rows', () => {
       variant="inline"
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Agents' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Agents Add' }));
   expect(screen.getByRole('alert').textContent).toBe(
     'That region is not available on this device.',
   );
-  expect(rowNames(screen.getByRole('list'))).toHaveLength(6);
+  expect(rowNames(screen.getByRole('list'))).toHaveLength(5);
 });
 
 /**
@@ -358,13 +335,13 @@ test('the panel variant is a menu that closes on a choice, on Escape and on its 
     />,
   );
   const menu = screen.getByRole('menu', { name: 'Add to Right region' });
-  expect(within(menu).getAllByRole('menuitem')).toHaveLength(6);
+  expect(within(menu).getAllByRole('menuitem')).toHaveLength(5);
   expect(screen.queryByRole('list')).toBeNull();
   // Focus enters the menu's first row (`useMenuFocus`).
   expect(document.activeElement).toBe(
-    within(menu).getByRole('menuitem', { name: 'Chat Move here from Bottom' }),
+    within(menu).getByRole('menuitem', { name: /^Files Choose a project/ }),
   );
-  fireEvent.click(within(menu).getByRole('menuitem', { name: 'Agents' }));
+  fireEvent.click(within(menu).getByRole('menuitem', { name: 'Agents Add' }));
   expect(harness.openSurfaceInRegion).toHaveBeenCalledWith('workspace-agents', {
     region: 'right',
   });
@@ -399,7 +376,7 @@ test('the panel variant is a menu that closes on a choice, on Escape and on its 
       onClose={stays}
     />,
   );
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Agents' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Agents Add' }));
   expect(stays).not.toHaveBeenCalled();
   expect(within(screen.getByRole('menu')).getByRole('alert').textContent).toBe(
     'That pane cannot be placed in that region.',

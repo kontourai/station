@@ -28,14 +28,7 @@ export function useAddProjectView() {
   return useContext(AddViewContext);
 }
 
-export function ProjectFrame({
-  project,
-  selected,
-  branch,
-  member,
-  canManageMembers = false,
-  children,
-}: {
+interface ProjectFrameProps {
   project: Pick<ProjectConfig, 'id' | 'slug' | 'name' | 'icon'> &
     Partial<ProjectConfig>;
   selected?: string;
@@ -43,36 +36,103 @@ export function ProjectFrame({
   member?: boolean;
   canManageMembers?: boolean;
   children: ReactNode;
+}
+
+export function ProjectFrame(props: ProjectFrameProps) {
+  return props.member ? (
+    <ProjectFrameContent {...props} />
+  ) : (
+    <OperatorProjectFrame {...props} />
+  );
+}
+
+function OperatorProjectFrame(props: ProjectFrameProps) {
+  const { slug, views: preferences } = props.project;
+  const [addingView, setAddingView] = useState(false);
+  const layouts = useProjectLayoutsQuery(slug);
+  const failure = useRetainedReadFailure(layouts);
+  const board = useBoardAvailabilityQuery(slug);
+  const catalog = useAvailableProjectLayoutsQuery({ enabled: addingView });
+  const apply = useApplyProjectLayoutMutation(slug);
+  const views = visibleProjectViews(layouts.data ?? [], preferences);
+
+  return (
+    <ProjectFrameContent
+      {...props}
+      views={views.map((view) => ({
+        key: view.slug,
+        label: projectViewLabel(view),
+      }))}
+      hasBuilderRun={board.data?.hasBuilderRun}
+      onAddView={() => {
+        apply.reset();
+        setAddingView(true);
+      }}
+      readFailure={
+        failure && (
+          <ReadFailure
+            thing="views"
+            failure={failure}
+            onRetry={() => void layouts.refetch()}
+          />
+        )
+      }
+      addViewModal={
+        addingView && (
+          <ProjectAddLayoutModal
+            show
+            slug={slug}
+            available={catalog.data ?? []}
+            appliedLayouts={layouts.data ?? []}
+            adding={apply.isPending ? (apply.variables ?? null) : null}
+            applyError={apply.error}
+            loading={catalog.isLoading}
+            catalogError={catalog.error}
+            onClose={() => setAddingView(false)}
+            onRetry={() => void catalog.refetch()}
+            onAddLayout={(item) =>
+              apply.mutate(item.id, { onSuccess: () => setAddingView(false) })
+            }
+          />
+        )
+      }
+    />
+  );
+}
+
+function ProjectFrameContent({
+  project,
+  selected,
+  branch,
+  member,
+  canManageMembers = false,
+  children,
+  views = [],
+  hasBuilderRun,
+  onAddView,
+  readFailure,
+  addViewModal,
+}: ProjectFrameProps & {
+  views?: Array<{ key: string; label: string }>;
+  hasBuilderRun?: boolean;
+  onAddView?: () => void;
+  readFailure?: ReactNode;
+  addViewModal?: ReactNode;
 }) {
   const { slug } = project;
   const phone = useIsMobile();
   const room =
     new URLSearchParams(useProjectSearch()).get('section') === 'room';
   const { navigate, setProject, setLayout } = useNavigationActions();
-  const [addingView, setAddingView] = useState(false);
-  const layouts = useProjectLayoutsQuery(slug, { enabled: !member });
-  const failure = useRetainedReadFailure(layouts);
-  const board = useBoardAvailabilityQuery(slug, { enabled: !member });
-  const catalog = useAvailableProjectLayoutsQuery({ enabled: addingView });
-  const apply = useApplyProjectLayoutMutation(slug);
-  const preferences =
-    'views' in project
-      ? (project.views as Parameters<typeof visibleProjectViews>[1])
-      : undefined;
-  const views = visibleProjectViews(layouts.data ?? [], preferences);
   const items = [
     { key: '@overview', label: 'Overview' },
-    ...(member
-      ? [{ key: 'tasks', label: 'Tasks' }]
-      : views.map((view) => ({
-          key: view.slug,
-          label: projectViewLabel(view),
-        }))),
+    ...(member ? [{ key: 'tasks', label: 'Tasks' }] : views),
   ];
-  if (!member && board.data?.hasBuilderRun)
+  if (hasBuilderRun)
     items.splice(2, 0, { key: '@session-board', label: 'Session board' });
   if (!member) items.push({ key: '@files', label: 'Files' });
-  if (!member || canManageMembers)
+  const showSettings = !member || canManageMembers;
+  if (phone && showSettings)
     items.push({ key: '@settings', label: 'Settings' });
 
   const activeKey =
@@ -89,16 +149,7 @@ export function ProjectFrame({
   }
 
   return (
-    <AddViewContext.Provider
-      value={
-        member
-          ? undefined
-          : () => {
-              apply.reset();
-              setAddingView(true);
-            }
-      }
-    >
+    <AddViewContext.Provider value={onAddView}>
       <div className="project-frame">
         {!(phone && room) && (
           <div className="project-frame__bar">
@@ -116,34 +167,35 @@ export function ProjectFrame({
               activeKey={activeKey}
               onSelect={select}
               activation="manual"
-              className={
-                phone
-                  ? 'project-frame__tabs project-frame__tabs--phone'
-                  : 'project-frame__tabs'
-              }
+              className="project-frame__tabs"
             />
-            {!phone && !member && <ProjectSearch slug={slug} />}
             {!phone && !member && (
               <Button
                 className="project-frame__add"
                 aria-label="Add a view"
-                onClick={() => {
-                  apply.reset();
-                  setAddingView(true);
-                }}
+                onClick={onAddView}
               >
                 <PlusGlyph />
               </Button>
             )}
+            {!phone && !member && (
+              <div className="project-frame__search">
+                <ProjectSearch slug={slug} />
+              </div>
+            )}
+            {!phone && showSettings && (
+              <button
+                type="button"
+                className={`page__tab project-frame__settings${selected === '@settings' ? ' page__tab--active' : ''}`}
+                aria-current={selected === '@settings' ? 'page' : undefined}
+                onClick={() => select('@settings')}
+              >
+                Settings
+              </button>
+            )}
           </div>
         )}
-        {!member && failure && (
-          <ReadFailure
-            thing="views"
-            failure={failure}
-            onRetry={() => void layouts.refetch()}
-          />
-        )}
+        {readFailure}
         <div
           className="project-frame__body"
           {...(activeKey
@@ -156,23 +208,7 @@ export function ProjectFrame({
         >
           {children}
         </div>
-        {addingView && (
-          <ProjectAddLayoutModal
-            show
-            slug={slug}
-            available={catalog.data ?? []}
-            appliedLayouts={layouts.data ?? []}
-            adding={apply.isPending ? (apply.variables ?? null) : null}
-            applyError={apply.error}
-            loading={catalog.isLoading}
-            catalogError={catalog.error}
-            onClose={() => setAddingView(false)}
-            onRetry={() => void catalog.refetch()}
-            onAddLayout={(item) =>
-              apply.mutate(item.id, { onSuccess: () => setAddingView(false) })
-            }
-          />
-        )}
+        {addViewModal}
       </div>
     </AddViewContext.Provider>
   );

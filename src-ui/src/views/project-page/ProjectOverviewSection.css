@@ -1,134 +1,55 @@
-/* #5064: the Project Overview's Tasks, grouped by what each needs next. */
 .project-overview {
+  padding-block: var(--k-space-4);
+}
+
+.project-overview__rows,
+.project-overview__views {
   display: flex;
   flex-direction: column;
-  gap: var(--k-space-4);
-  margin-bottom: var(--k-space-6);
-}
-
-.project-overview__group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-2);
-}
-
-.project-overview__heading {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-2);
-  margin: 0;
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-  color: var(--k-text-muted);
-}
-
-.project-overview__count {
-  margin-inline-start: var(--k-space-2);
-  vertical-align: middle;
-}
-
-.project-overview__rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-2);
+  list-style: none;
   margin: 0;
   padding: 0;
-  list-style: none;
+}
+
+.project-overview__views {
+  gap: var(--k-space-2);
 }
 
 .project-overview__row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--k-space-3);
-  padding: var(--k-space-2) var(--k-space-3);
-  background: var(--k-panel);
-  border: 1px solid var(--k-line);
-  border-left: 3px solid var(--k-line);
-  border-radius: var(--k-radius-md);
+  gap: var(--k-space-2);
+  min-block-size: 44px;
+  border-block-end: 1px solid var(--st-line);
 }
 
-/* The group that asks something of the reader carries the accent rail. */
-.project-overview__group--waiting_on_you .project-overview__row {
-  border-left-color: var(--k-brand);
+.project-overview__row:last-child {
+  border-block-end: 0;
 }
 
 .project-overview__open {
-  display: flex;
-  flex: 1 1 16rem;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0;
-  background: none;
+  flex: 1;
+  text-align: start;
+  align-self: stretch;
+  color: var(--st-text);
+  background: transparent;
   border: 0;
-  color: inherit;
-  font: inherit;
-  text-align: left;
+  padding: 0;
   cursor: pointer;
+  font: inherit;
+  overflow-wrap: anywhere;
 }
 
-.project-overview__open:focus-visible,
-.project-overview__pull-request:focus-visible {
-  outline: 2px solid var(--k-brand);
-  outline-offset: 2px;
-  border-radius: var(--k-radius-sm);
+.project-overview__open:hover {
+  text-decoration: underline;
 }
 
-.project-overview__title {
-  overflow: hidden;
-  color: var(--k-text);
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.project-overview__facts dd {
+  overflow-wrap: anywhere;
 }
 
-.project-overview__meta {
+.project-overview__next {
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-space-2);
-  color: var(--k-text-faint);
-  font-size: var(--k-text-sm);
-}
-
-.project-overview__agent {
-  padding: 0 var(--k-space-2);
-  border: 1px solid var(--k-line);
-  border-radius: 999px;
-  color: var(--k-text-muted);
-}
-
-.project-overview__report {
-  overflow: hidden;
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.project-overview__trailing {
-  display: flex;
-  flex: 0 1 auto;
-  flex-wrap: wrap;
-  margin-left: auto;
-  align-items: center;
-  gap: var(--k-space-2);
-}
-
-.project-overview__pull-request {
-  min-height: 44px;
-  padding: 0 var(--k-space-2);
-  background: none;
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-  color: var(--k-text-muted);
-  font: inherit;
-  font-size: var(--k-text-sm);
-  cursor: pointer;
-}
-
-/* The folded Resolved group's toggle is a touch target like any row. */
-.project-overview__resolved-toggle {
-  min-height: 44px;
 }

@@ -8,6 +8,7 @@ import {
 } from '@kontourai/station-sdk';
 import { type FormEvent, useEffect } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { useToast } from '../contexts/ToastContext';
 import {
   bindProjectContinuation,
   PROJECT_CONTINUATION_PARAM,
@@ -15,6 +16,7 @@ import {
 } from '../lib/continue-in-project';
 import { userFacingErrorMessage } from '../utils/errorText';
 import { describeStationFailure } from '../utils/stationFailure';
+import { useIsMobile } from './useIsMobile';
 import { useProjectCreationRecovery } from './useProjectCreationRecovery';
 import { useProjectDraftState } from './useProjectDraftState';
 
@@ -130,6 +132,8 @@ export function useNewProjectSubmit({
   verifySlugAvailability,
   onComplete,
 }: UseNewProjectSubmitOptions) {
+  const phone = useIsMobile();
+  const toast = useToast(true);
   const authority = useHostRequestAuthorityScope();
   const recoveryKey =
     authority &&
@@ -397,6 +401,7 @@ export function useNewProjectSubmit({
             project.startIntent,
           );
         else await onComplete(project.slug, project.layoutSlug);
+        if (!phone) toast?.showToast('Project created', undefined, 6000);
         if (project.creationRequestId)
           recovery.clear(project.creationRequestId);
       } finally {

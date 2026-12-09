@@ -294,6 +294,7 @@ export function StartComposer({
   pending,
   onStart,
   signInFirst = false,
+  startLabel = 'Start',
   startBlockedReason,
   startUnavailableReason,
   hideHeading = false,
@@ -347,6 +348,7 @@ export function StartComposer({
    * and start", and `onStart` opens the sign-in that finishes the start.
    */
   signInFirst?: boolean;
+  startLabel?: string;
   /**
    * Why Start cannot be pressed yet, said beside Start (nothing is installed:
    * "Choose an engine above to start"). While it is set there is no engine to
@@ -798,7 +800,7 @@ export function StartComposer({
               pendingLabel="Starting…"
             >
               {signInFirst && <LockGlyph />}
-              {signInFirst ? 'Sign in and start' : 'Start'}
+              {signInFirst ? 'Sign in and start' : startLabel}
             </Button>
           </div>
         </div>

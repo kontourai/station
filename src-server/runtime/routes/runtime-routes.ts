@@ -1941,15 +1941,6 @@ export function configureRuntimeRoutes(
   const unattendedGrantStore = new UnattendedGrantStore(
     context.configLoader.getProjectHomeDir(),
   );
-  // #5064/#5072: the Project Overview's groups, its reopen, the merge-queue
-  // read behind "Landing" and per-Project notification settings. One
-  // binding; every consumer selects it at its own branch.
-  const projectOverviewPreview = context.featurePreviews.bind({
-    id: 'project-overview',
-    label: 'Project Overview',
-    description:
-      'Group a Project’s Tasks by what they need next, and choose per Project when Station notifies you. Checks each open pull request’s merge queue on GitHub.',
-  });
   const connectedClientPresence = new ClientConnectionPresence({
     record: (op) => connectedClientPresenceOps.add(1, { op }),
   });
@@ -6318,8 +6309,6 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/tasks',
     createTaskRoutes(context.taskGraphService, {
-      // #5064: reopening on the Project Overview is part of its preview.
-      overviewPreview: projectOverviewPreview,
       // Read per request: pull request feedback is composed after these
       // routes are mounted.
       pullRequestWatch: () => pullRequestFeedback?.watch,
@@ -11940,16 +11929,9 @@ export function configureRuntimeRoutes(
   // station#2037: persistent exact-tool grants share the runtime's STATION_HOME
   // with the resolver already wired by slice 3. The narrower route-family
   // scope below makes this an operator-management surface, never an agent tool.
-  // #5064: the Overview's "Landing" asks GitHub about the merge queue only
-  // while the `project-overview` Feature Preview is on.
   registerPullRequestProvider(
     new GitHubPullRequestProvider(undefined, undefined, {
-      readMergeQueue: () =>
-        (pullRequestFeedback?.linkedSnapshotsEnabled() ?? false) ||
-        projectOverviewPreview.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
+      readMergeQueue: () => true,
     }),
   );
   registerPullRequestProvider(new GitLabPullRequestProvider());
@@ -14445,7 +14427,7 @@ export function configureRuntimeRoutes(
     coordinatorWakes: () => coordinatorPlacement,
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,
-    projectOverviewPreview,
+    projectNotificationSettingsEnabled: true,
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }
       : {}),

@@ -28,7 +28,7 @@
 }
 
 .project-frame__tabs {
-  flex: 1;
+  flex: 0 1 auto;
   min-inline-size: 0;
   margin: 0;
   border: 0;
@@ -40,14 +40,22 @@
 .project-frame__tabs .page__tab {
   flex: none;
   min-block-size: 44px;
-  scroll-snap-align: nearest;
+  scroll-snap-align: start;
 }
 
-.project-frame__tabs:not(.project-frame__tabs--phone) .page__tab:last-child {
+.project-frame__search {
   margin-inline-start: auto;
 }
 
+.project-frame__settings {
+  min-block-size: 44px;
+  margin-inline-start: auto;
+}
+
+.project-frame__search + .project-frame__settings {
+  margin-inline-start: 0;
+}
+
 .project-frame__add {
-  order: 1;
   margin-inline: var(--k-space-2);
 }

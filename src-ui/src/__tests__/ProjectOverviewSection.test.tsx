@@ -1,62 +1,68 @@
 /** @vitest-environment jsdom */
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
-import type {
-  TaskPullRequestFact,
-  TaskPullRequestFactsProjection,
-} from '@kontourai/station-contracts/task-lane';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
-
-const sdk = vi.hoisted(() => ({
-  useTasksQuery: vi.fn(),
-  useOrchestrationSessionsQuery: vi.fn(),
-  useTaskPullRequestFactsQuery: vi.fn(),
-  useReopenTaskOnOverviewMutation: vi.fn(),
-}));
-vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  ...sdk,
-}));
-const flags = vi.hoisted(() => ({ current: new Set<string>() }));
-vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => flags.current,
-}));
-const navigate = vi.hoisted(() => vi.fn());
-vi.mock('../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ navigate }),
-}));
-vi.mock('../contexts/AgentsContext', () => ({
-  useAgents: () => [{ slug: 'claude', name: 'Claude' }],
-}));
-vi.mock('../contexts/useOpenInRegion', () => ({
-  useOpenPullRequestInRegion: () => undefined,
-}));
-
+import { fireEvent, render, screen } from '@testing-library/react';
+import { expect, test, vi } from 'vitest';
+import { NavigationProvider } from '../contexts/NavigationContext';
+import { navigationStore } from '../contexts/navigation-store';
 import { ProjectOverviewSection } from '../views/project-page/ProjectOverviewSection';
 
-const DAY = 86_400_000;
-const RECENT = new Date(Date.now() - DAY).toISOString();
-const STALE = new Date(Date.now() - 30 * DAY).toISOString();
+const fixture = vi.hoisted(() => ({
+  tasks: [] as TaskRecord[],
+  sessions: [] as OrchestrationSessionSummary[],
+  shape: vi.fn(),
+}));
+vi.mock('@kontourai/station-sdk', async (load) => ({
+  ...(await load<typeof import('@kontourai/station-sdk')>()),
+  useTasksQuery: () => ({ data: fixture.tasks, isSuccess: true }),
+  useOrchestrationSessionsQuery: () => ({
+    data: fixture.sessions,
+    isSuccess: true,
+  }),
+  useTaskPullRequestFactsQuery: () => ({ data: { tasks: {} } }),
+}));
+vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
+vi.mock('../contexts/ConfigContext', () => ({ useConfig: () => ({}) }));
+vi.mock('../contexts/useShowSurface', () => ({
+  useShowSurface: () => () => undefined,
+}));
+vi.mock('../components/home/HomeStartComposer', () => ({
+  HomeStartComposer: ({
+    projectPrompt,
+    projectFocus,
+    onShapeTask,
+  }: {
+    projectPrompt: string;
+    projectFocus?: number;
+    onShapeTask?: (prompt: string) => void;
+  }) => (
+    <>
+      <textarea placeholder={projectPrompt} data-focus={projectFocus} />
+      <button type="button" onClick={() => onShapeTask?.('Plan the docs')}>
+        {onShapeTask ? 'Create task' : 'Start'}
+      </button>
+    </>
+  ),
+}));
+vi.mock('../lib/task-shaping', () => ({ requestTaskShaping: fixture.shape }));
 
-function task(id: string, overrides: Partial<TaskRecord> = {}): TaskRecord {
-  return {
-    id,
-    projectId: 'demo',
-    title: `Work ${id}`,
-    description: '',
-    status: 'in_progress',
-    priority: 'normal',
-    createdBy: 'user',
-    agentId: 'claude',
-    sessionId: `run-${id}`,
-    createdAt: '2026-11-01T00:00:00.000Z',
-    updatedAt: RECENT,
-    ...overrides,
-  };
-}
+const now = '2026-11-10T00:00:00.000Z';
+const project = {
+  id: 'docs-id',
+  slug: 'docs',
+  name: 'Docs Site',
+  workingDirectory: '/fixture/docs',
+  createdAt: now,
+  updatedAt: now,
+};
+const props = { project, layouts: [] };
+const tree = () => (
+  <NavigationProvider>
+    <ProjectOverviewSection {...props} />
+  </NavigationProvider>
+);
 
-function session(
+function chat(
   threadId: string,
   overrides: Partial<OrchestrationSessionSummary> = {},
 ): OrchestrationSessionSummary {
@@ -69,172 +75,71 @@ function session(
     isLoaded: true,
     isPersisted: true,
     eventCount: 4,
-    createdAt: RECENT,
-    updatedAt: RECENT,
+    createdAt: now,
+    updatedAt: now,
+    projectSlug: 'docs',
     ...overrides,
   };
 }
 
-function pr(
-  ref: string,
-  status: Partial<
-    Extract<TaskPullRequestFact['status'], { state: 'current' }>
-  > = {},
-): TaskPullRequestFact {
+function task(id: string): TaskRecord {
   return {
-    provider: 'github',
-    host: 'github.com',
-    repository: { owner: 'acme', name: 'app' },
-    ref,
-    url: `https://github.com/acme/app/pull/${ref}`,
-    observedAt: RECENT,
-    status: {
-      state: 'current',
-      pullRequestState: 'OPEN',
-      mergeability: 'mergeable',
-      ...status,
-    },
+    id,
+    projectId: 'docs-id',
+    title: id === 'waiting' ? 'Approve the draft' : 'Write docs',
+    description: '',
+    status: 'in_progress',
+    priority: 'normal',
+    createdBy: 'user',
+    sessionId: `run-${id}`,
+    createdAt: now,
+    updatedAt: now,
   };
 }
 
-const reopen = { mutateAsync: vi.fn(async () => ({})), isPending: false };
-
-function seed(
-  tasks: (TaskRecord & { latestReport?: { text: string; at: string } })[],
-  sessions: OrchestrationSessionSummary[],
-  byTask: Record<string, TaskPullRequestFact[]>,
-) {
-  sdk.useTasksQuery.mockReturnValue({
-    data: tasks,
-    isSuccess: true,
-    error: null,
-    refetch: vi.fn(),
+test('a new project offers its three steps and removes them after the first chat', () => {
+  fixture.tasks = [];
+  fixture.sessions = [];
+  navigationStore.navigate('/projects/docs');
+  const view = render(tree());
+  expect(screen.getByText('Docs Site is ready')).toBeTruthy();
+  expect(
+    screen
+      .getByPlaceholderText('What should we do in Docs Site?')
+      .getAttribute('data-focus'),
+  ).toBe('0');
+  expect(screen.getByRole('button', { name: 'Start a chat' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Plan a task' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Add files' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Plan a task' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
+  expect(fixture.shape).toHaveBeenCalledWith({
+    projectSlug: 'docs',
+    initialPrompt: 'Plan the docs',
   });
-  sdk.useOrchestrationSessionsQuery.mockReturnValue({
-    data: sessions,
-    isError: false,
-    refetch: vi.fn(),
-  });
-  const facts: TaskPullRequestFactsProjection = {
-    observedAt: RECENT,
-    tasks: Object.fromEntries(
-      tasks.map((t) => [
-        t.id,
-        { taskCreatedAt: t.createdAt, pullRequests: byTask[t.id] ?? [] },
-      ]),
-    ),
-  };
-  sdk.useTaskPullRequestFactsQuery.mockReturnValue({
-    data: facts,
-    isError: false,
-    refetch: vi.fn(),
-  });
-  sdk.useReopenTaskOnOverviewMutation.mockReturnValue(reopen);
-}
 
-/** The group heading whose list holds `title`. */
-function groupOf(title: string): string | null {
-  const row = screen.getByText(title).closest('li');
-  const list = row?.closest('ul');
-  const labelId = list?.getAttribute('aria-labelledby');
-  const heading = labelId ? document.getElementById(labelId) : null;
-  // A plain heading reads "Label<count>"; the Resolved disclosure reads
-  // "Label · count" in its label span.
-  const label =
-    heading?.querySelector('.disclosure-toggle__label')?.textContent ??
-    heading?.firstChild?.textContent ??
-    null;
-  return label?.split(' · ')[0] ?? null;
-}
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  flags.current = new Set(['project-overview']);
+  fixture.sessions = [chat('first-chat')];
+  view.rerender(tree());
+  expect(screen.queryByText('Docs Site is ready')).toBeNull();
+  expect(screen.getByText('Recent chats')).toBeTruthy();
 });
 
-describe('ProjectOverviewSection', () => {
-  test('with the Project Overview preview off it renders and reads nothing', () => {
-    flags.current = new Set();
-    seed([task('a')], [session('run-a')], {});
-    const { container } = render(<ProjectOverviewSection slug="demo" />);
-    expect(container.textContent).toBe('');
-    expect(sdk.useTasksQuery).not.toHaveBeenCalled();
-  });
-
-  test('files seeded Tasks under the group for their next action', () => {
-    seed(
-      [
-        task('ask'),
-        task('fail'),
-        task('run'),
-        task('review'),
-        task('stall'),
-        task('queued'),
-        task('done-turn', {
-          latestReport: { text: 'Fixed the login test', at: RECENT },
-        } as Partial<TaskRecord>),
-        task('merged'),
-      ],
-      [
-        session('run-ask', {
-          lifecycleState: 'needs_input',
-          transitionReason: 'input_requested',
-        }),
-        session('run-fail', { lifecycleState: 'failed' }),
-        session('run-run', { lifecycleState: 'running', hasActiveTurn: true }),
-        session('run-review'),
-        session('run-stall'),
-        session('run-queued'),
-        session('run-done-turn'),
-        session('run-merged'),
-      ],
-      {
-        review: [
-          pr('1', { readiness: 'blocked', reviewDecision: 'review_required' }),
-        ],
-        stall: [pr('2', { readiness: 'clean', landing: 'not-queued' })],
-        queued: [pr('3', { readiness: 'clean', landing: 'merge-queue' })],
-        merged: [pr('4', { pullRequestState: 'MERGED' })],
-      },
-    );
-    render(<ProjectOverviewSection slug="demo" />);
-    expect(groupOf('Work ask')).toBe('Waiting on you');
-    expect(groupOf('Work fail')).toBe('Waiting on you');
-    expect(groupOf('Work run')).toBe('Working');
-    expect(groupOf('Work review')).toBe('Ready for review');
-    expect(groupOf('Work stall')).toBe('Ready for review');
-    expect(groupOf('Work queued')).toBe('Landing');
-    expect(groupOf('Work done-turn')).toBe('Idle');
-    // The green PR nobody armed says so.
-    const stall = screen.getByText('Work stall').closest('li')!;
-    expect(within(stall).getByText(/Not queued/)).toBeTruthy();
-    expect(within(stall).getByRole('button', { name: /#2 · Checks passed/ }));
-    // The latest report line and the agent chip.
-    const idle = screen.getByText('Work done-turn').closest('li')!;
-    expect(within(idle).getByText('Fixed the login test')).toBeTruthy();
-    expect(within(idle).getByText('Claude')).toBeTruthy();
-    // Resolved is folded until opened.
-    expect(screen.queryByText('Work merged')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Resolved · 1/ }));
-    expect(groupOf('Work merged')).toBe('Resolved');
-  });
-
-  test('a row opens its Task; an auto-resolved row offers Reopen', async () => {
-    seed(
-      [task('quiet', { updatedAt: STALE })],
-      [session('run-quiet', { createdAt: STALE, updatedAt: STALE })],
-      {},
-    );
-    render(<ProjectOverviewSection slug="demo" />);
-    fireEvent.click(screen.getByRole('button', { name: /Resolved · 1/ }));
-    const row = screen.getByText('Work quiet').closest('li')!;
-    expect(within(row).getByText('Auto-resolved')).toBeTruthy();
-    fireEvent.click(within(row).getByRole('button', { name: /^Work quiet/ }));
-    expect(navigate).toHaveBeenCalledWith('/tasks/quiet');
-    fireEvent.click(
-      within(row).getByRole('button', { name: 'More actions for Work quiet' }),
-    );
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Reopen' }));
-    expect(reopen.mutateAsync).toHaveBeenCalledWith({ taskId: 'quiet' });
-  });
+test('a busy overview offers Review for waiting work, one status per in-progress row and a failed-chat link', () => {
+  fixture.tasks = [task('waiting'), task('running')];
+  fixture.sessions = [
+    chat('run-waiting', {
+      lifecycleState: 'needs_input',
+      transitionReason: 'input_requested',
+    }),
+    chat('run-running', { lifecycleState: 'running', hasActiveTurn: true }),
+    chat('failed', { lifecycleState: 'failed' }),
+  ];
+  navigationStore.navigate('/projects/docs');
+  render(tree());
+  expect(screen.getByText('Waiting on you')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Review' })).toBeTruthy();
+  expect(screen.getByText('In progress')).toBeTruthy();
+  const row = screen.getByRole('button', { name: 'Write docs' }).closest('li');
+  expect(row?.querySelectorAll('.status-pill')).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Why it failed' })).toBeTruthy();
 });

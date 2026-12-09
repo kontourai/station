@@ -3,8 +3,6 @@ import type { MemberProjectView } from '@kontourai/station-contracts/project';
 import type { WorkspacePaneAvailabilityAction } from '@kontourai/station-contracts/workspace-pane-availability';
 import {
   StationHttpError,
-  useApplyProjectLayoutMutation,
-  useAvailableProjectLayoutsQuery,
   useKnowledgeDocsQuery,
   useKnowledgeNamespacesQuery,
   useKnowledgeStatusQuery,
@@ -12,8 +10,6 @@ import {
 } from '@kontourai/station-sdk';
 import { useReducer, useState } from 'react';
 import { Button } from '../components/Button';
-import { BranchGlyph } from '../components/icons/Glyph';
-import { LazyBoundary } from '../components/LazyBoundary';
 import { useStationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
 import { ErrorState, SkeletonBlock } from '../components/state';
 import { useNavigation } from '../contexts/NavigationContext';
@@ -23,9 +19,8 @@ import {
 } from '../contexts/ProjectsContext';
 import { useForegroundProject } from '../hooks/projectForeground';
 import { useDegradedQueryState } from '../hooks/useDegradedQueryState';
-import { useGitLog, useGitStatus } from '../hooks/useGitStatus';
+import { useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { requestTaskShaping } from '../lib/task-shaping';
 import { errorText } from '../utils/errorText';
 import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
@@ -39,29 +34,13 @@ import { MemberProjectPage } from './project-page/MemberProjectPage';
 import { ProjectFrame } from './project-page/ProjectFrame';
 import { ProjectHeldBanner } from './project-page/ProjectHeldBanner';
 import { ProjectKnowledgeSection } from './project-page/ProjectKnowledgeSection';
-import {
-  ProjectAddLayoutModal,
-  ProjectLayoutsSection,
-} from './project-page/ProjectLayoutsSection';
 import { ProjectLibrarySection } from './project-page/ProjectLibrarySection';
-import { ProjectLiveWorkSection } from './project-page/ProjectLiveWorkSection';
 import { useProjectDestination } from './project-page/ProjectNavigation';
 import { ProjectOverviewSection } from './project-page/ProjectOverviewSection';
-import { ProjectPluginPublishSection } from './project-page/ProjectPluginPublishSection';
 import { ProjectRoom } from './project-page/ProjectRoom';
-import { ProjectWebMcpShare } from './project-page/ProjectWebMcp';
-import { SetupRecommendationsCard } from './project-page/SetupRecommendationsCard';
-import type { AvailableLayout } from './project-page/types';
 import { ProjectSourcesSection } from './project-settings/ProjectSourcesSection';
 import './project-page-frame.css';
 import './ProjectPage.css';
-
-// Epic #2323 S2: the plugin-start offer (its eligibility query included)
-// loads after first paint, off the entry bundle.
-const loadProjectPluginStartGate = () =>
-  import('./project-page/ProjectPluginStartGate').then((module) => ({
-    default: module.ProjectPluginStartGate,
-  }));
 
 export function ProjectPage({
   slug,
@@ -219,7 +198,7 @@ function ProjectOperatorPage({
     ReturnType<typeof useScopedProjectPageViewQuery>['requestScope']
   >;
 }) {
-  const { setLayout, navigate, setProject } = useNavigation();
+  const { setLayout, navigate } = useNavigation();
   useForegroundProject(project.id);
   const { destination, room, openRoom, openThread, leaveRoom } =
     useProjectDestination(slug);
@@ -234,7 +213,6 @@ function ProjectOperatorPage({
     isLoading: layoutsLoading,
     isFetching: layoutsFetching,
     isError: layoutsError,
-    refetch: refetchLayouts,
   } = useProjectLayoutsQuery(slug, {
     // IndexedDB can still hold the list from before an applied layout.
     refetchOnMount: 'always',
@@ -245,8 +223,8 @@ function ProjectOperatorPage({
     : layoutsError
       ? "Couldn't load layouts. Close this picker and retry."
       : undefined;
-  const { data: gitStatus } = useGitStatus(slug, project?.workingDirectory);
-  const { data: gitLog = [] } = useGitLog(slug, project?.workingDirectory, 5);
+  const git = useGitStatus(slug, project.workingDirectory);
+  const gitStatus = git.isError ? undefined : git.data;
   const {
     data: docs = [],
     isPending: docsPending,
@@ -260,33 +238,8 @@ function ProjectOperatorPage({
   const namespaces = namespacesQuery.data ?? [];
   const paneCatalog = useResolvedWorkspacePaneCatalog(slug);
 
-  const [showAddLayout, setShowAddLayout] = useState(false);
   const [showAddPane, setShowAddPane] = useState(false);
   const [layoutOpenBlocked, setLayoutOpenBlocked] = useState(false);
-  const [adding, setAdding] = useState<string | null>(null);
-  const [applyError, setApplyError] = useState<unknown>(null);
-
-  const layoutCatalog = useAvailableProjectLayoutsQuery({
-    enabled: showAddLayout,
-  });
-  const available = layoutCatalog.data ?? [];
-
-  const applyLayoutMutation = useApplyProjectLayoutMutation(slug);
-
-  async function addLayout(item: AvailableLayout) {
-    setAdding(item.slug);
-    setApplyError(null);
-    try {
-      await applyLayoutMutation.mutateAsync(item.id);
-      setShowAddLayout(false);
-    } catch (error: unknown) {
-      // 4-HOME-014, same defect as the Settings picker: this was
-      // `catch { /* ignore */ }`, leaving the dialog open and silent.
-      setApplyError(error);
-    }
-    setAdding(null);
-  }
-
   function openPane(entry: WorkspacePaneAvailabilityCatalogEntry) {
     if (!entry.instance) return;
     const requiresLayout = workspacePaneRequiresLayoutIdentity(
@@ -317,7 +270,7 @@ function ProjectOperatorPage({
       // Layout-bound panes cannot manufacture workspace identity. Start the
       // existing layout creation flow instead of advertising a route that is
       // guaranteed to reject the user on its next screen.
-      setShowAddLayout(true);
+      setLayoutOpenBlocked(true);
       return;
     }
     if (hostingLayout && requiresLayout) {
@@ -372,40 +325,11 @@ function ProjectOperatorPage({
           )}
           <section className="project-page__content">
             {overview && (
-              <section aria-label="Project overview">
-                <SetupRecommendationsCard
-                  requestScope={requestScope}
-                  project={{
-                    id: project.id,
-                    slug,
-                    name: project.name || slug,
-                    ...(project.description
-                      ? { description: project.description }
-                      : {}),
-                  }}
-                  hasRepository={Boolean(
-                    gitStatus?.isRepo || project.repositorySource,
-                  )}
-                />
-                <div className="project-page__operator-actions">
-                  <Button
-                    variant="primary"
-                    onClick={() => requestTaskShaping({ projectSlug: slug })}
-                  >
-                    New Task
-                  </Button>
-                  <Button onClick={() => setProject(slug, { page: 'files' })}>
-                    Add files
-                  </Button>
-                </div>
-                <ProjectWebMcpShare project={project} scope={requestScope} />
-                <ProjectOverviewSection
-                  slug={slug}
-                  projectId={project.id}
-                  autoResolveDays={project.overviewAutoResolveDays}
-                />
-                <ProjectLiveWorkSection slug={slug} />
-              </section>
+              <ProjectOverviewSection
+                project={project}
+                gitStatus={gitStatus}
+                layouts={layouts}
+              />
             )}
             {destination === 'room' && (
               <ProjectRoom
@@ -428,122 +352,9 @@ function ProjectOperatorPage({
               />
             )}
 
-            <details className="project-page__workspace" hidden={!overview}>
-              <summary>Open workspace</summary>
-              {/* Epic #2323 S2: renders only when the server says this Project's
-            folder is empty and could take a starter plugin. */}
-              {!navigator.webdriver && (
-                <LazyBoundary
-                  load={loadProjectPluginStartGate}
-                  componentProps={{
-                    project: { slug, name: project.name || slug },
-                  }}
-                  pending={null}
-                />
-              )}
-
-              {gitStatus?.isRepo && (
-                <div className="project-page__git-section">
-                  <div className="project-page__section-header">
-                    <span className="project-page__section-label">
-                      <BranchGlyph className="project-page__section-label-icon" />{' '}
-                      {gitStatus.branch}
-                      {gitStatus.changes.length > 0 && (
-                        <span className="project-page__git-section-dirty">
-                          {' '}
-                          · {gitStatus.staged} staged, {gitStatus.unstaged}{' '}
-                          modified, {gitStatus.untracked} untracked
-                        </span>
-                      )}
-                      {(gitStatus.ahead > 0 || gitStatus.behind > 0) && (
-                        <span className="project-page__git-section-remote">
-                          {gitStatus.ahead > 0 && ` · ↑${gitStatus.ahead}`}
-                          {gitStatus.behind > 0 && ` · ↓${gitStatus.behind}`}
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                  {gitLog.length > 0 && (
-                    <div className="project-page__git-log">
-                      {gitLog.map((commit) => (
-                        <div
-                          key={commit.sha}
-                          className="project-page__git-commit"
-                        >
-                          <span className="project-page__git-sha">
-                            {commit.sha}
-                          </span>
-                          <span className="project-page__git-msg">
-                            {commit.message}
-                          </span>
-                          <span className="project-page__git-meta">
-                            {commit.author} · {commit.relativeTime}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <ProjectPluginPublishSection slug={slug} />
-
-              <section
-                className="project-page__layouts"
-                aria-labelledby="project-open-title"
-              >
-                <div className="project-page__section-header">
-                  <span
-                    id="project-open-title"
-                    className="project-page__section-label"
-                  >
-                    Workspace views
-                  </span>
-                  <div className="project-page__section-actions">
-                    <button
-                      type="button"
-                      className="project-page__add-btn"
-                      onClick={() => setShowAddLayout(true)}
-                    >
-                      + Add layout
-                    </button>
-                    <button
-                      type="button"
-                      className="project-page__add-btn"
-                      onClick={() => {
-                        setLayoutOpenBlocked(false);
-                        setShowAddPane(true);
-                      }}
-                    >
-                      + Add pane
-                    </button>
-                  </div>
-                </div>
-                {/* #765 F4: plain copy — the layouts→panes migration is an internal
-              narrative and does not belong in product copy. */}
-                <p className="project-page__section-explainer">
-                  Workspace views open in this project.
-                </p>
-                {/* #1536 E8: this section lists what the user ADDED to this
-              project. It used to carry a second grid of every pane in the
-              distribution — a catalog rendered as project state, duplicating
-              the "+ Add pane" picker above. The picker's entry list is a
-              superset of what that grid could show (the grid filtered the same
-              catalog down to placed occurrences), so nothing became
-              unreachable. */}
-                <ProjectLayoutsSection
-                  slug={slug}
-                  layouts={layouts}
-                  loading={layoutsPending}
-                  error={layoutsError}
-                  onRetry={() => void refetchLayouts()}
-                  setLayout={setLayout}
-                />
-              </section>
-            </details>
-
             {page === 'files' && (
               <section aria-label="Files">
+                <Button onClick={() => setShowAddPane(true)}>Add a pane</Button>
                 <ProjectLibrarySection slug={slug} />
                 <ProjectSourcesSection
                   slug={slug}
@@ -592,19 +403,6 @@ function ProjectOperatorPage({
               </section>
             )}
           </section>
-          <ProjectAddLayoutModal
-            show={showAddLayout}
-            slug={slug}
-            available={available}
-            appliedLayouts={layouts}
-            adding={adding}
-            applyError={applyError}
-            loading={layoutCatalog.isLoading}
-            catalogError={layoutCatalog.error}
-            onClose={() => setShowAddLayout(false)}
-            onRetry={() => void layoutCatalog.refetch()}
-            onAddLayout={addLayout}
-          />
           {extensionAccess.dialog}
           <ProjectWorkspacePaneModal
             show={showAddPane}

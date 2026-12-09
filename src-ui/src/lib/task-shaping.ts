@@ -3,6 +3,7 @@ When ready, return one fenced block labelled station-task-proposal containing JS
 
 export interface TaskShapingRequest {
   projectSlug?: string;
+  initialPrompt?: string;
   source?: {
     sessionId: string;
     turnId?: string;

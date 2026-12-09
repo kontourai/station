@@ -10,7 +10,6 @@ import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
-import { requestTaskShaping } from '../../lib/task-shaping';
 import { ProjectDeleteConfirm } from '../../views/project-settings/ProjectDeleteConfirm';
 import {
   ActionOverflowMenu,
@@ -100,7 +99,7 @@ export function ProjectRowMenu({
       label: 'New task',
       onSelect: () => {
         onNavigate?.();
-        requestTaskShaping({ projectSlug: project.slug });
+        navigate(path, { compose: 'task' });
       },
     },
     {
@@ -182,7 +181,11 @@ export function ProjectRowMenu({
         />
       )}
       {editing === 'icon' && (
-        <Dialog title="Change icon" onClose={() => setEditing(undefined)}>
+        <Dialog
+          title="Change icon"
+          closeLabel="Close"
+          onClose={() => setEditing(undefined)}
+        >
           <ProjectIconPicker
             idPrefix={`icon-${project.slug}`}
             name={project.name}

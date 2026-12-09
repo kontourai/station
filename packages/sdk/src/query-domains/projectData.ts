@@ -83,20 +83,20 @@ export function useGitStatusQuery(
   config?: QueryConfig<any>,
 ) {
   return useApiQuery<GitStatusResult | null>(
-    ['git-status', location?.workingDir ?? ''],
+    ['git-status', location?.workingDir ?? '', location?.projectSlug ?? ''],
     async () => {
       if (!isGitReadLocation(location)) {
         return null;
       }
       const apiBase = await _getApiBase();
-      const response = await authenticatedFetch(
+      const response = await getJson(
         `${apiBase}/api/coding/git/status?${gitReadQuery(location)}`,
       );
-      const result = await response.json();
-      if (!result.success) {
-        return null;
-      }
-      return result.data;
+      if (!response.ok) return null;
+      const result = (await readJsonBody(response)) as
+        | { success?: boolean; data?: GitStatusResult }
+        | undefined;
+      return result?.success === true ? (result.data ?? null) : null;
     },
     {
       ...config,
@@ -644,4 +644,4 @@ export function useProjectConversationsQuery(
   );
 }
 
-import { authenticatedFetch } from '../client/http';
+import { authenticatedFetch, getJson, readJsonBody } from '../client/http';
