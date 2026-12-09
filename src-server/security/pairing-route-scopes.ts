@@ -4101,6 +4101,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // `POST /api/me/layouts` writes, from an installed plugin pane the caller
     // can see; it reads no other person's or Station's data.
     { method: 'POST', path: '/api/me/layouts/from-plugin-pane' },
+    // #5463 stores the order of the caller's own Boards, keyed by the
+    // caller; it reads no other person's or Station's data.
+    { method: 'POST', path: '/api/me/layouts/reorder' },
     { method: 'PUT', path: '/api/projects/:slug/layout-policy' },
     // #5066 whether the Project's Tasks watch the pull requests they keep. It
     // writes one Project setting; the runtime Project guard admits only the

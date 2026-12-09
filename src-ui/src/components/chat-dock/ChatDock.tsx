@@ -5826,6 +5826,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             activeOrchestrationSession?.modelRoute?.label
                           }
                           inputOrigin={activeOrchestrationSession?.inputOrigin}
+                          sentFromApp={activeSession.sentFromApp}
                           reportedStartThreadId={
                             hostBound
                               ? activeOrchestrationSession?.threadId

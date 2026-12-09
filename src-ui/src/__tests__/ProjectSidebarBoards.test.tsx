@@ -63,7 +63,19 @@ const {
   viewport,
   deleteOutcome,
   readState,
+  appMenu,
 } = vi.hoisted(() => ({
+  /**
+   * #5463: the `pane-apps` preview, whether the host stores app order, the
+   * installed plugins, and the order and as-a-view writes the menu makes.
+   */
+  appMenu: {
+    previewOn: false,
+    orderCapable: true as boolean | null,
+    plugins: [] as Array<{ name: string; layout?: { slug: string } }>,
+    reorders: [] as string[][],
+    addedViews: [] as Array<{ projectSlug: string; plugin: string }>,
+  },
   /** Whether the panel believes it is on a phone. */
   viewport: { isMobile: false },
   /** Whether the next delete is refused; see the delete mock below. */
@@ -74,6 +86,7 @@ const {
     slug: string;
     name: string;
     icon?: string;
+    plugin?: string;
   }>,
   /**
    * A stable lowercase UUID per slug — the shape `randomUUID()` writes into a
@@ -209,7 +222,24 @@ vi.mock('@kontourai/station-sdk', () => {
     useOrchestrationSessionsQuery: () => ({ data: [] }),
     useProjectLayoutsQuery: () => ({ data: [] }),
     useReorderProjectsMutation: () => ({ mutate: vi.fn() }),
-    useFeaturePreviewsQuery: () => ({ data: [] }),
+    useFeaturePreviewsQuery: () => ({
+      data: appMenu.previewOn ? [{ id: 'pane-apps', enabled: true }] : [],
+    }),
+    usePersonalAppOrderCapability: () => ({ data: appMenu.orderCapable }),
+    usePluginsQuery: () => ({ data: appMenu.plugins }),
+    useAddProjectLayoutFromPluginMutation: () => ({
+      mutate: (input: { projectSlug: string; plugin: string }) => {
+        appMenu.addedViews.push(input);
+      },
+    }),
+    // A store write, like the others: the list re-reads in the new order.
+    useReorderPersonalLayoutsMutation: () => ({
+      mutate: (slugs: string[]) => {
+        appMenu.reorders.push([...slugs]);
+        boards.sort((a, b) => slugs.indexOf(a.slug) - slugs.indexOf(b.slug));
+        notify();
+      },
+    }),
     useCoreUpdateStatusQuery: () => ({ data: undefined }),
     useAgentsQuery: () => ({ data: [] }),
     useSkillsQuery: () => ({ data: [] }),
@@ -390,6 +420,11 @@ beforeEach(() => {
   // no Boards chrome in it — nine unrelated reds pointing at the wrong file.
   // Observed while fault-injecting that case, not hypothesised.
   deviceSettingsStore.reset('projectSidebarCollapsed');
+  appMenu.previewOn = false;
+  appMenu.orderCapable = true;
+  appMenu.plugins = [];
+  appMenu.reorders.length = 0;
+  appMenu.addedViews.length = 0;
   sdk.notify();
 });
 
@@ -1450,5 +1485,149 @@ describe('undoing a Board delete or move', () => {
     act(() => input.focus());
     expect(fireEvent.keyDown(input, { key: 'z', ctrlKey: true })).toBe(true);
     expect(screen.queryByRole('button', { name: 'Daily brief' })).toBeNull();
+  });
+});
+
+describe('an app row menu, with Plugin apps on (#5463)', () => {
+  function appRows(): string[] {
+    return screen
+      .queryAllByRole('menuitem')
+      .map((row) => row.textContent ?? '');
+  }
+  function listedApps(): string[] {
+    return boards.map((board) => board.name);
+  }
+  async function renderApps() {
+    appMenu.previewOn = true;
+    appMenu.plugins = [{ name: 'enterprise', layout: { slug: 'enterprise' } }];
+    boards.push(
+      { id: boardId('daily'), slug: 'daily', name: 'Daily brief' },
+      {
+        id: boardId('enterprise'),
+        slug: 'enterprise',
+        name: 'Enterprise',
+        plugin: 'enterprise',
+      },
+      { id: boardId('notes'), slug: 'notes', name: 'Notes' },
+    );
+    await renderSidebar(<ProjectSidebar />);
+  }
+
+  test('an installed app offers the app menu, and Turn off is not in it', async () => {
+    await renderApps();
+    boardMenu('Enterprise');
+    expect(appRows()).toEqual([
+      'Open',
+      'Open beside chat',
+      'Add to a project as a view…',
+      'Move up',
+      'Move down',
+      'Rename',
+      'About',
+      'Remove…',
+    ]);
+  });
+
+  test('the first app has no Move up and the last no Move down', async () => {
+    await renderApps();
+    boardMenu('Daily brief');
+    expect(appRows()).not.toContain('Move up');
+    expect(appRows()).toContain('Move down');
+    // A person's own Board is not an installed app: no view, no About.
+    expect(appRows()).not.toContain('Add to a project as a view…');
+    expect(appRows()).not.toContain('About');
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    boardMenu('Notes');
+    expect(appRows()).toContain('Move up');
+    expect(appRows()).not.toContain('Move down');
+  });
+
+  test('Move down stores the new order and the list reads in it', async () => {
+    await renderApps();
+    boardMenu('Daily brief');
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }));
+    });
+    expect(appMenu.reorders).toEqual([['enterprise', 'daily', 'notes']]);
+    expect(listedApps()).toEqual(['Enterprise', 'Daily brief', 'Notes']);
+    const pills = screen
+      .getAllByRole('button')
+      .map((button) => button.textContent ?? '')
+      .filter((label) =>
+        ['Daily brief', 'Enterprise', 'Notes'].includes(label),
+      );
+    expect(pills).toEqual(['Enterprise', 'Daily brief', 'Notes']);
+  });
+
+  test('a host that cannot store the order offers no Move rows', async () => {
+    appMenu.orderCapable = false;
+    await renderApps();
+    boardMenu('Enterprise');
+    expect(appRows()).not.toContain('Move up');
+    expect(appRows()).not.toContain('Move down');
+  });
+
+  test('Open beside chat opens the app in the right region', async () => {
+    await renderApps();
+    boardMenu('Enterprise');
+    act(() => {
+      fireEvent.click(
+        screen.getByRole('menuitem', { name: 'Open beside chat' }),
+      );
+    });
+    expect(openSurfaceInRegion).toHaveBeenCalledWith(
+      `board:${boardId('enterprise')}`,
+      { region: 'right' },
+    );
+  });
+
+  test('Add to a project as a view… adds the app to the chosen project', async () => {
+    projects.push({ id: 'p1', slug: 'acme', name: 'Acme' });
+    await renderApps();
+    boardMenu('Enterprise');
+    act(() => {
+      fireEvent.click(
+        screen.getByRole('menuitem', { name: 'Add to a project as a view…' }),
+      );
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Acme' }));
+    });
+    expect(appMenu.addedViews).toEqual([
+      { projectSlug: 'acme', plugin: 'enterprise' },
+    ]);
+  });
+
+  test('About opens the app in Library', async () => {
+    await renderApps();
+    boardMenu('Enterprise');
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'About' }));
+    });
+    expect(navigate).toHaveBeenCalledWith('/apps/library/enterprise');
+  });
+
+  test('Remove… confirms, then removes the app after the Undo window', async () => {
+    await renderApps();
+    boardMenu('Enterprise');
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Remove…' }));
+    });
+    expect(screen.getByText('Remove Enterprise from your apps?')).toBeDefined();
+    expect(calls.remove).toEqual([]);
+    act(() => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    });
+    await closeUndoWindow();
+    expect(calls.remove).toEqual(['enterprise']);
+  });
+
+  test('with Plugin apps off, the row keeps the Board menu', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    await renderSidebar(<ProjectSidebar />);
+    boardMenu('Daily brief');
+    expect(appRows()).toContain('Delete');
+    expect(appRows()).not.toContain('Remove…');
+    expect(appRows()).not.toContain('Open beside chat');
   });
 });

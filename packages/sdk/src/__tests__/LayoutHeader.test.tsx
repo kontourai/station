@@ -150,3 +150,25 @@ describe('LayoutHeader canLaunchPrompts (station#2171)', () => {
     expect(container.querySelector('.workspace-tabs__header')).toBeNull();
   });
 });
+
+describe('the app bar identity (#5463)', () => {
+  test('names the app and shows its icon before its tabs', () => {
+    const { container } = render(
+      <LayoutHeader
+        identity={{ name: 'Enterprise', icon: '🏢' }}
+        tabs={[{ id: 'crm', label: 'CRM' }]}
+        activeTabId="crm"
+      />,
+    );
+    const header = container.querySelector('.workspace-tabs__header');
+    expect(header?.firstElementChild?.textContent).toBe('🏢Enterprise');
+    expect(screen.getByRole('button', { name: 'CRM' })).toBeTruthy();
+  });
+
+  test('without an identity, the header shows only its tabs', () => {
+    const { container } = render(
+      <LayoutHeader tabs={[{ id: 'crm', label: 'CRM' }]} activeTabId="crm" />,
+    );
+    expect(container.querySelector('.workspace-tabs__identity')).toBeNull();
+  });
+});
