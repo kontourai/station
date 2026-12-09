@@ -1098,7 +1098,7 @@ describe('NotificationContainer', () => {
     fireEvent.click(
       screen.getByRole('button', { name: '3 more notifications · View all' }),
     );
-    expect(navigate).toHaveBeenCalledWith('/notifications');
+    expect(navigate).toHaveBeenCalledWith('/inbox');
   });
 
   test('card body activates the conversation once', () => {
