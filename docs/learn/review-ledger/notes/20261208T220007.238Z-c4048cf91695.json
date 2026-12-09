@@ -1,0 +1,13 @@
+{
+  "revision": "eef7631b1a7d8eaa75a1ce0cb2367069a6c31bdb",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the Settings preview row and its link to the CLI reference. The public page uses the repository URL for that reference. The public documentation hygiene check passed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the Settings preview row and its link to the CLI reference. The public page uses the repository URL for that reference. The public documentation hygiene check passed.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the Settings preview row and its link to the CLI reference. The public page uses the repository URL for that reference. The public documentation hygiene check passed.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/reference/api.md","note":"The Setup Bundle validation response sanitizes the typed refusal with Station’s shared text sanitizer before sending it. Checked the response boundary with the repository governance gate and the 13 scoped route tests.","inputs":["src-server/runtime/routes/setup-bundle-routes.ts"]}
+  ]
+}

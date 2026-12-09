@@ -42,6 +42,7 @@ import { spawnSync } from 'node:child_process';
 import { changedPathsSince, describeMatches } from './lib/change-scope.mjs';
 import { resolveRef } from './lib/git-ref.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
+import { PREPUSH_FINDING_EXIT } from './lib/prepush-verdict.mjs';
 import { isVocabularyTextFile } from './station-vocabulary-gate.mjs';
 
 const BASE_REF = process.env.STATION_BASE_REF ?? 'origin/main';
@@ -229,7 +230,11 @@ function runRatchet(name) {
     windowsHide: true,
   });
   if (result.error) throw result.error;
-  return result.status ?? 1;
+  if (result.status === null)
+    throw new Error(
+      `${name} did not complete: ${result.signal ?? 'missing exit status'}`,
+    );
+  return result.status;
 }
 
 /**
@@ -268,7 +273,7 @@ function main() {
   const failed = decision.gates.filter((name) => runRatchet(name) !== 0);
   if (failed.length > 0) {
     console.error(failureNote(failed));
-    process.exitCode = 1;
+    process.exitCode = PREPUSH_FINDING_EXIT;
   }
 }
 
