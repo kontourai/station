@@ -18,7 +18,8 @@ import type {
 import type { Prerequisite } from '@kontourai/station-contracts/tool';
 import { errorMessage } from '../../utils/error-message.js';
 import type {
-  BuiltinApprovalAdapter,
+  BuiltinProviderAdapterMetadata,
+  ProviderAdapterShape,
   ProviderSendTurnInput,
   ProviderSession,
   ProviderSessionStartInput,
@@ -68,7 +69,7 @@ interface BedrockSession extends ProviderSession {
 
 type TurnOrigin = Readonly<Pick<ProviderSendTurnInput, 'invocationId'>>;
 
-export class BedrockAdapter implements BuiltinApprovalAdapter {
+export class BedrockAdapter implements ProviderAdapterShape {
   readonly provider: EngineId = 'bedrock';
   readonly metadata = {
     approvalDecisions: ENGINE_APPROVAL_DECISIONS.bedrock,
@@ -104,7 +105,7 @@ export class BedrockAdapter implements BuiltinApprovalAdapter {
       overrideAtResume: true,
       overridePerTurn: true,
     },
-  } as const;
+  } as const satisfies BuiltinProviderAdapterMetadata;
 
   private sessions = new Map<string, BedrockSession>();
   private readonly activeTurns = new Map<

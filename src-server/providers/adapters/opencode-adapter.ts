@@ -67,7 +67,7 @@ import {
 } from '../../services/plugins/untrusted-content-policy.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { resolveHomeDir } from '../../utils/paths.js';
-import type { BuiltinApprovalAdapter } from '../adapter-shape.js';
+import type { BuiltinProviderAdapterMetadata } from '../adapter-shape.js';
 import {
   ApprovalGovernanceRefusedError,
   AttachmentInputUnsupportedError,
@@ -322,9 +322,9 @@ async function defaultBinaryIdentity(binary: string): Promise<string> {
   return JSON.stringify([real, info.size, info.mtimeMs]);
 }
 
-export class OpenCodeAdapter implements BuiltinApprovalAdapter {
+export class OpenCodeAdapter implements ProviderAdapterShape {
   readonly provider: EngineId = 'opencode';
-  readonly metadata: BuiltinApprovalAdapter['metadata'] = {
+  readonly metadata: BuiltinProviderAdapterMetadata = {
     approvalDecisions: ENGINE_APPROVAL_DECISIONS.opencode,
     displayName: ENGINE_NAME,
     description:

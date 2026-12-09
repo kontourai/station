@@ -77,7 +77,7 @@ import {
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
-import type { BuiltinApprovalAdapter } from '../adapter-shape.js';
+import type { BuiltinProviderAdapterMetadata } from '../adapter-shape.js';
 import {
   type ProviderAdapterModelCatalog,
   type ProviderAdapterShape,
@@ -1084,9 +1084,9 @@ async function terminateMuseProcess(
  *   one.
  * - Turns that launch nothing are unchanged, down to their timing.
  */
-export class MuseAdapter implements BuiltinApprovalAdapter {
+export class MuseAdapter implements ProviderAdapterShape {
   readonly provider = 'muse' as const;
-  readonly metadata: BuiltinApprovalAdapter['metadata'];
+  readonly metadata: BuiltinProviderAdapterMetadata;
   private static readonly baseMetadata = {
     approvalDecisions: ENGINE_APPROVAL_DECISIONS.muse,
     displayName: 'Muse Code',

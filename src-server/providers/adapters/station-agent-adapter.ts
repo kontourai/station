@@ -94,7 +94,10 @@ import {
   INTERNAL_TENANT_HEADER,
 } from '../../utils/internal-api-token.js';
 import { outwardTransportError } from '../../utils/outward-error.js';
-import type { BuiltinApprovalAdapter } from '../adapter-shape.js';
+import type {
+  BuiltinProviderAdapterMetadata,
+  ProviderAdapterShape,
+} from '../adapter-shape.js';
 import {
   type ProviderSendTurnInput,
   type ProviderSession,
@@ -905,7 +908,7 @@ export function mapStationAgentStreamEvent(options: {
   return {};
 }
 
-export class StationAgentAdapter implements BuiltinApprovalAdapter {
+export class StationAgentAdapter implements ProviderAdapterShape {
   readonly provider = PROVIDER;
   readonly metadata = {
     approvalDecisions: ENGINE_APPROVAL_DECISIONS['station-agent'],
@@ -946,7 +949,7 @@ export class StationAgentAdapter implements BuiltinApprovalAdapter {
       overrideAtResume: true,
       overridePerTurn: true,
     },
-  } as const;
+  } as const satisfies BuiltinProviderAdapterMetadata;
 
   private readonly events = new AsyncEventQueue<CanonicalRuntimeEvent>();
   private readonly sessions = new Map<string, StationAgentSessionRecord>();

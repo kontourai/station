@@ -89,7 +89,7 @@ import {
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
 import { onNdjsonLines } from '../../utils/ndjson-lines.js';
-import type { BuiltinApprovalAdapter } from '../adapter-shape.js';
+import type { BuiltinProviderAdapterMetadata } from '../adapter-shape.js';
 import {
   type ProviderAdapterModelCatalog,
   type ProviderAdapterShape,
@@ -1039,7 +1039,7 @@ class CodexBoundToolReasonedRefusal extends Error {
   }
 }
 
-export class CodexAdapter implements BuiltinApprovalAdapter {
+export class CodexAdapter implements ProviderAdapterShape {
   readonly adoptionLifecycle = 'reported' as const;
   readonly provider = 'codex' as const;
   private readonly continuity: ProviderContinuityCapabilities = {
@@ -1090,7 +1090,7 @@ export class CodexAdapter implements BuiltinApprovalAdapter {
       overrideAtResume: true,
       overridePerTurn: true,
     },
-  } as const;
+  } as const satisfies BuiltinProviderAdapterMetadata;
 
   nativeSessionIdentity(
     resumeCursor: unknown,

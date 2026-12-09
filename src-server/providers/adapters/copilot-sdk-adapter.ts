@@ -83,7 +83,10 @@ import {
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
-import type { BuiltinApprovalAdapter } from '../adapter-shape.js';
+import type {
+  BuiltinProviderAdapterMetadata,
+  ProviderAdapterShape,
+} from '../adapter-shape.js';
 import {
   AttachmentInputUnsupportedError,
   type ProviderInterruptTurnResult,
@@ -297,9 +300,9 @@ function copilotHome(env: NodeJS.ProcessEnv): string {
   return env.COPILOT_HOME || join(homedir(), '.copilot');
 }
 
-export class CopilotSdkAdapter implements BuiltinApprovalAdapter {
+export class CopilotSdkAdapter implements ProviderAdapterShape {
   readonly provider = PROVIDER_COPILOT_SDK;
-  readonly metadata: BuiltinApprovalAdapter['metadata'] = {
+  readonly metadata: BuiltinProviderAdapterMetadata = {
     approvalDecisions: ENGINE_APPROVAL_DECISIONS['copilot-sdk'],
     displayName: COPILOT_SDK_DISPLAY_NAME,
     description:

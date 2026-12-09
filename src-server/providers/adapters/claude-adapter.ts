@@ -166,7 +166,7 @@ import {
 import { errorMessage } from '../../utils/error-message.js';
 import { resolveHomeDir } from '../../utils/paths.js';
 import type {
-  BuiltinApprovalAdapter,
+  BuiltinProviderAdapterMetadata,
   ProviderAdapterShape,
   ProviderAdoptionHooks,
   ProviderDiscardSessionRecovery,
@@ -1815,7 +1815,7 @@ function claudeStationInstructionsAppended(
   );
 }
 
-export class ClaudeAdapter implements BuiltinApprovalAdapter {
+export class ClaudeAdapter implements ProviderAdapterShape {
   readonly coordinatorToolsRefresh = true as const;
   coordinatorToolsNeedSuccessor(threadId: string): boolean {
     const record = this.sessions.get(threadId);
@@ -1884,7 +1884,7 @@ export class ClaudeAdapter implements BuiltinApprovalAdapter {
       overrideAtResume: true,
       overridePerTurn: true,
     },
-  } as const;
+  } as const satisfies BuiltinProviderAdapterMetadata;
 
   nativeSessionIdentity(
     resumeCursor: unknown,

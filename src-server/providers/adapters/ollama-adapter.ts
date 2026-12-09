@@ -20,7 +20,8 @@ import { redactSecrets } from '@kontourai/station-shared/redaction';
 import { DEFAULT_OLLAMA_BASE_URL } from '../../constants.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type {
-  BuiltinApprovalAdapter,
+  BuiltinProviderAdapterMetadata,
+  ProviderAdapterShape,
   ProviderSendTurnInput,
   ProviderSession,
   ProviderSessionStartInput,
@@ -77,9 +78,9 @@ interface OllamaSession extends ProviderSession {
 
 type TurnOrigin = Readonly<Pick<ProviderSendTurnInput, 'invocationId'>>;
 
-export class OllamaAdapter implements BuiltinApprovalAdapter {
+export class OllamaAdapter implements ProviderAdapterShape {
   readonly provider: EngineId = 'ollama';
-  readonly metadata: BuiltinApprovalAdapter['metadata'];
+  readonly metadata: BuiltinProviderAdapterMetadata;
 
   private sessions = new Map<string, OllamaSession>();
   private readonly activeTurns = new Map<

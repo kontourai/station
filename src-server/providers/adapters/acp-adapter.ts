@@ -200,7 +200,7 @@ import { raceWithSignal } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { isRecord } from '../../utils/is-record.js';
 import { expandTilde } from '../../utils/paths.js';
-import type { BuiltinApprovalAdapter } from '../adapter-shape.js';
+import type { BuiltinProviderAdapterMetadata } from '../adapter-shape.js';
 import {
   ApprovalGovernanceRefusedError,
   AttachmentInputUnsupportedError,
@@ -1529,7 +1529,7 @@ function assertReattachedSession(
   }
 }
 
-export class AcpAdapter implements BuiltinApprovalAdapter {
+export class AcpAdapter implements ProviderAdapterShape {
   readonly provider: EngineId;
   readonly metadata = {
     approvalDecisions: ENGINE_APPROVAL_DECISIONS.acp,
@@ -1561,7 +1561,7 @@ export class AcpAdapter implements BuiltinApprovalAdapter {
       overrideAtResume: false,
       overridePerTurn: ACP_MODEL_OVERRIDE_PER_TURN,
     },
-  } as const;
+  } as const satisfies BuiltinProviderAdapterMetadata;
 
   private readonly events = new AsyncEventQueue<CanonicalRuntimeEvent>();
   private readonly sessions = new Map<string, AcpSessionRecord>();

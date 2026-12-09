@@ -49,7 +49,10 @@ import type { Prerequisite } from '@kontourai/station-contracts/tool';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import { RemoteTaskError } from '../../services/remote-task-engines/remote-task-error.js';
 import type { RemoteTaskEngineService } from '../../services/remote-task-engines/service.js';
-import type { BuiltinApprovalAdapter } from '../adapter-shape.js';
+import type {
+  BuiltinProviderAdapterMetadata,
+  ProviderAdapterShape,
+} from '../adapter-shape.js';
 import {
   PersonAuthoredTurnRequiredError,
   type ProviderInterruptTurnResult,
@@ -250,9 +253,9 @@ function summaryLine(
   return parts.join(' ');
 }
 
-export class RemoteTaskAdapter implements BuiltinApprovalAdapter {
+export class RemoteTaskAdapter implements ProviderAdapterShape {
   readonly provider = REMOTE_TASK_PROVIDER;
-  readonly metadata: BuiltinApprovalAdapter['metadata'] = {
+  readonly metadata: BuiltinProviderAdapterMetadata = {
     approvalDecisions: ENGINE_APPROVAL_DECISIONS['remote-task'],
     displayName: 'Remote task engines',
     description:

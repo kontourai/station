@@ -525,11 +525,9 @@ export function isProviderInterruptTurnResult(
   }
 }
 
-export interface BuiltinApprovalAdapter extends ProviderAdapterShape {
-  readonly metadata: ProviderAdapterMetadata & {
-    approvalDecisions: EngineApprovalDecisions;
-  };
-}
+export type BuiltinProviderAdapterMetadata = ProviderAdapterMetadata & {
+  approvalDecisions: EngineApprovalDecisions;
+};
 
 export interface ProviderAdapterShape {
   /** This adapter can add coordinator tools to this Session without a successor. */
