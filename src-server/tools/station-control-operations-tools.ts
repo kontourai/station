@@ -443,6 +443,10 @@ export function registerOperationsTools(
       cron: z.string().optional(),
       schedule: schedulerScheduleSchema.optional().describe('Instead of cron'),
       prompt: z.string(),
+      enabled: z
+        .boolean()
+        .optional()
+        .describe('Set false to create paused on the built-in scheduler.'),
       agent: z.string().optional().describe('Agent slug (default: default)'),
       provider: z.string().optional(),
       trustAllTools: z.boolean().optional(),

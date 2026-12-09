@@ -199,7 +199,12 @@ CREATE TABLE IF NOT EXISTS agent_job_proposals (
 CREATE INDEX IF NOT EXISTS agent_job_proposals_conversation
   ON agent_job_proposals (conversation_id, state);
 CREATE INDEX IF NOT EXISTS agent_job_proposals_created
-  ON agent_job_proposals (conversation_id, created_at)`;
+  ON agent_job_proposals (conversation_id, created_at);
+CREATE TABLE IF NOT EXISTS agent_job_proposal_results (
+  proposal_id TEXT PRIMARY KEY,
+  job_name TEXT NOT NULL,
+  job_id TEXT
+)`;
 
 /** Wake-up states a person or the agent can still act on. */
 const OPEN_WAKE_UP_STATES = "('needs_approval', 'pending')";
@@ -584,13 +589,37 @@ export function createSqliteAgentScheduleStore(
       return (
         db
           .prepare(
-            "SELECT id, job_json FROM agent_job_proposals WHERE conversation_id = ? AND state = 'approved' ORDER BY updated_at DESC LIMIT ?",
+            `SELECT p.id, p.job_json, r.job_name, r.job_id
+             FROM agent_job_proposals p
+             LEFT JOIN agent_job_proposal_results r ON r.proposal_id = p.id
+            WHERE p.conversation_id = ? AND p.state = 'approved'
+            ORDER BY p.updated_at DESC LIMIT ?`,
           )
           .all(conversationId, limit) as Record<string, unknown>[]
-      ).map((row) => ({
-        proposalId: String(row.id),
-        name: (JSON.parse(String(row.job_json)) as AgentJobProposalJob).name,
-      }));
+      ).flatMap((row) => {
+        const name =
+          row.job_name ??
+          (JSON.parse(String(row.job_json)) as AgentJobProposalJob).name;
+        return typeof name === 'string'
+          ? [
+              {
+                proposalId: String(row.id),
+                name,
+                ...(typeof row.job_id === 'string'
+                  ? { jobId: row.job_id }
+                  : {}),
+              },
+            ]
+          : [];
+      });
+    },
+    recordJobProposalResult(
+      id: string,
+      result: { name: string; jobId?: string },
+    ) {
+      db.prepare(
+        'INSERT OR IGNORE INTO agent_job_proposal_results (proposal_id, job_name, job_id) VALUES (?, ?, ?)',
+      ).run(id, result.name, result.jobId ?? null);
     },
     /**
      * Move a proposal `from` one state `to` another; false when it is no

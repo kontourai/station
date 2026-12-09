@@ -101,7 +101,8 @@ export type AgentWakeUpRefusalCode =
 
 /** The job a proposal asks for: the scheduler's own create body, minus what a person must choose. */
 export interface AgentJobProposalJob {
-  readonly name: string;
+  readonly name?: string;
+  readonly displayName?: string;
   readonly schedule:
     | {
         readonly kind: 'cron';
@@ -240,6 +241,7 @@ export function jobMatchesProposal(
   job: AgentJobProposalJob,
   body: {
     readonly name?: unknown;
+    readonly displayName?: unknown;
     readonly schedule?: unknown;
     readonly prompt?: unknown;
     readonly agent?: unknown;
@@ -249,6 +251,7 @@ export function jobMatchesProposal(
 ): boolean {
   return (
     body.name === job.name &&
+    body.displayName === job.displayName &&
     body.prompt === job.prompt &&
     (body.agent ?? undefined) === (job.agent ?? undefined) &&
     (body.projectId ?? undefined) === (job.projectId ?? undefined) &&

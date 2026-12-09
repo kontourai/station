@@ -195,7 +195,11 @@ export function SessionScheduledSection({
                     glyph={
                       <CalendarGlyph className="session-scheduled__glyph" />
                     }
-                    name={item.proposal.job.name}
+                    name={
+                      item.proposal.job.displayName ??
+                      item.proposal.job.name ??
+                      'New automation'
+                    }
                     when="Needs your approval"
                   />
                 ) : (

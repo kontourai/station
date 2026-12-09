@@ -4,6 +4,7 @@ export type SchedulerCapability =
   | 'daemon'
   | 'working-dir'
   | 'command'
+  | 'create-paused'
   /**
    * A create or a manual run sent again under the same `requestKey` is
    * answered with the first one, so a client may safely resend it after a
@@ -465,6 +466,8 @@ export interface AddJobOpts {
   cron?: string;
   schedule?: SchedulerSchedule;
   prompt: string;
+  /** Whether automatic runs begin enabled. Defaults to true. */
+  enabled?: boolean;
   agent?: string;
   target?: SchedulerAutomationTarget;
   /** See {@link SchedulerJob.projectId}. */

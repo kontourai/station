@@ -164,6 +164,7 @@ export const addJobSchema = z
     cron: optionalCron,
     schedule: scheduleSchema.optional(),
     prompt: jobPrompt,
+    enabled: z.boolean().optional(),
     agent: z.string().optional(),
     provider: z.string().optional(),
     trustAllTools: z.boolean().optional(),

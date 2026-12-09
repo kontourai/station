@@ -22,8 +22,11 @@ import {
   SchedulerRequestKeyReusedError,
 } from '../../services/scheduling/builtin-scheduler.js';
 import { SchedulerStorageUnavailableError } from '../../services/scheduling/scheduler-ledger.js';
-import type { SchedulerService } from '../../services/scheduling/scheduler-service.js';
-import { SchedulerScheduleInvalidError } from '../../services/scheduling/scheduler-service.js';
+import {
+  SchedulerPausedCreateUnsupportedError,
+  SchedulerScheduleInvalidError,
+  type SchedulerService,
+} from '../../services/scheduling/scheduler-service.js';
 import { schedulerManagementOperations } from '../../telemetry/metrics.js';
 import { boundedIntQuery } from '../../utils/bounded-int-query.js';
 import type { Logger } from '../../utils/logger.js';
@@ -91,7 +94,11 @@ export interface JobProposalApproval {
    * Admitted and claimed: `commit` after the job is created, `revert` if
    * creating it failed.
    */
-    | { readonly ok: true; commit(): void; revert(): void }
+    | {
+        readonly ok: true;
+        commit(result: { name: string; jobId?: string }): void;
+        revert(): void;
+      }
     | {
         readonly ok: false;
         readonly status: 403 | 404 | 409;
@@ -708,7 +715,7 @@ export function createSchedulerRoutes(
           approval?.revert();
           throw error;
         }
-        approval?.commit();
+        approval?.commit(created);
         // `name` is the slug the job was stored under, which the scheduler may
         // have picked from the display name.
         return c.json({
@@ -730,7 +737,12 @@ export function createSchedulerRoutes(
               ? { code: SCHEDULER_JOB_NAME_TAKEN, persisted: false }
               : error instanceof SchedulerRequestKeyReusedError
                 ? { code: 'request_key_reused', persisted: false }
-                : {}),
+                : error instanceof SchedulerPausedCreateUnsupportedError
+                  ? {
+                      code: 'scheduler_paused_create_unsupported',
+                      persisted: false,
+                    }
+                  : {}),
           },
           schedulerErrorStatus(error),
         );
@@ -970,7 +982,11 @@ function schedulerErrorStatus(error: unknown): 400 | 404 | 409 | 500 | 503 {
   // #1536 R3: a schedule the projector cannot evaluate is the CALLER's, so it
   // is a 400 carrying `validateSchedule`'s own message — not a 500 that reads
   // as a server fault for an operator's typo in a zone name.
-  if (error instanceof SchedulerScheduleInvalidError) return 400;
+  if (
+    error instanceof SchedulerScheduleInvalidError ||
+    error instanceof SchedulerPausedCreateUnsupportedError
+  )
+    return 400;
   if (error instanceof SchedulerJobConflictError) return 409;
   if (error instanceof SchedulerRequestKeyReusedError) return 409;
   if (error instanceof SchedulerRequestKeyExpiredError) return 409;

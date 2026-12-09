@@ -1154,6 +1154,77 @@ const proposedFor = (sessionId: string) => ({
   target: { kind: 'conversation', conversationId: `conv-${sessionId}` },
 });
 
+describe('readable job proposals', () => {
+  const makeTempDir = trackTempDirs();
+
+  test('propose_job accepts a display name alone, and approval stores the unused slug in the conversation', async () => {
+    const scheduler = new SchedulerService({
+      logger: quietLogger(),
+      builtin: {
+        ledger: createSchedulerLedger({
+          directory: makeTempDir('proposal-name-'),
+        }),
+        turnAdapter: { invoke: vi.fn() },
+      },
+    });
+    const world = await boot({ hosted: false, scheduler });
+    try {
+      await scheduler.addJob({ name: 'release-digest', prompt: 'Existing' });
+      const session = nextSession();
+      const { name: _name, ...proposed } = PROPOSED;
+      const response = await agent(
+        'delegated-custody',
+        session,
+        'POST',
+        PROPOSALS,
+        {
+          ...proposed,
+          displayName: 'Release digest',
+        },
+        world,
+      );
+      expect(response.status).toBe(200);
+      const id = response.body.data.id;
+      const proposal = world.store.jobProposal(id)!;
+      expect(proposal.job).toMatchObject({ displayName: 'Release digest' });
+      expect(proposal.job).not.toHaveProperty('name');
+      const approve = (job: object) =>
+        personRequest(
+          'POST',
+          '/scheduler/jobs',
+          { ...job, proposalId: id },
+          world.baseUrl,
+        );
+      expect(
+        (await approve({ ...proposal.job, displayName: 'Other digest' })).body
+          .code,
+      ).toBe('job_proposal_mismatch');
+      expect(world.store.jobProposalState(id)).toBe('open');
+      const result = await approve(proposal.job);
+      expect(result.status).toBe(200);
+      expect(result.body.data.name).toBe('release-digest-2');
+      expect(
+        (await scheduler.listJobs()).find(
+          ({ name }) => name === 'release-digest-2',
+        ),
+      ).toMatchObject({ displayName: 'Release digest' });
+      const chat = await personRequest(
+        'GET',
+        schedulePath(proposal.conversationId),
+        undefined,
+        world.baseUrl,
+      );
+      expect(chat.body.data.jobs).toContainEqual({
+        proposalId: id,
+        name: 'release-digest-2',
+      });
+    } finally {
+      await world.close();
+      await scheduler.stop();
+    }
+  });
+});
+
 describe('propose_job: a person approves under their own credential, or declines', () => {
   async function propose(channel: Channel = 'delegated-custody') {
     const sessionId = nextSession();

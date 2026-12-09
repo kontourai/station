@@ -2837,6 +2837,70 @@ describe('Scheduler Routes', () => {
     ).toEqual([]);
   });
 
+  test('creates an automation turned off, keeps it out of automatic dispatch, and refuses an enabled replay', async () => {
+    vi.useFakeTimers();
+    const invoke = vi.fn(async () => ({
+      kind: 'completed' as const,
+      output: 'fixture',
+    }));
+    const real = new SchedulerService({
+      logger: mockLogger,
+      builtin: {
+        ledger: createSchedulerLedger({
+          directory: join(tempDir, 'paused-route'),
+        }),
+        turnAdapter: { invoke },
+      },
+    });
+    const routes = createSchedulerRoutes(real, mockLogger);
+    const body = {
+      name: 'paused-check',
+      prompt: 'Check',
+      schedule: { kind: 'every', everyMs: 1000 },
+      enabled: false,
+      requestKey: 'paused-create-key',
+    };
+    const create = (fields: Record<string, unknown>) =>
+      routes.request('/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(fields),
+      });
+    try {
+      expect((await create(body)).status).toBe(200);
+      expect((await real.listJobs())[0]?.enabled).toBe(false);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(invoke).not.toHaveBeenCalled();
+      expect(
+        await json(await create({ ...body, enabled: true })),
+      ).toMatchObject({ code: 'request_key_reused', persisted: false });
+      expect(
+        await json(
+          await create({
+            ...body,
+            provider: 'unsupported',
+            name: 'must-stay-off',
+          }),
+        ),
+      ).toMatchObject({
+        code: 'scheduler_paused_create_unsupported',
+        persisted: false,
+      });
+      expect((await real.listJobs()).map(({ name }) => name)).toEqual([
+        'paused-check',
+      ]);
+      expect(
+        (await routes.request('/jobs/paused-check/enable', { method: 'PUT' }))
+          .status,
+      ).toBe(200);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(invoke).toHaveBeenCalledTimes(1);
+    } finally {
+      await real.stop();
+      vi.useRealTimers();
+    }
+  });
+
   test('POST /jobs needs a slug or a display name', async () => {
     const res = await app.request('/jobs', {
       method: 'POST',

@@ -2734,6 +2734,12 @@ plain job, so offer Project schedules only on `true`.
 none. An older host drops the field and still answers success, so offer
 renaming only on `true`; `null` means the handshake could not be read.
 
+### Paused scheduler creation
+
+`createJob` with `enabled: false` checks the selected provider's
+`create-paused` capability before sending a create. On an older host or a
+provider without support, it refuses before making a write.
+
 ### `useCreateLayoutMutation(projectSlug: string)`
 
 Creates a new layout within a project. Invalidates project layouts on success.

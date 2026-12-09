@@ -451,7 +451,10 @@ export class BuiltinScheduler implements ISchedulerProvider {
   readonly id = 'built-in';
   readonly displayName = 'Built-in Scheduler';
   /** `request-key-replay`: a create or a manual run sent again under its request key is answered with the first. */
-  readonly capabilities: SchedulerCapability[] = ['request-key-replay'];
+  readonly capabilities: SchedulerCapability[] = [
+    'request-key-replay',
+    'create-paused',
+  ];
   /** A manual run's key is answered with its run for this long. */
   readonly requestKeyReplayMs = RUN_REQUEST_KEY_RETENTION_MS;
 
@@ -2076,7 +2079,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
             budget: normalizeMonitorBudget(opts.monitor.budget),
           }
         : undefined,
-      enabled: true,
+      enabled: opts.enabled !== false,
       createdAt,
     });
     // An explicit slug is the caller's identity: a taken one is refused. A
@@ -2111,10 +2114,24 @@ export class BuiltinScheduler implements ISchedulerProvider {
         ? {
             key: opts.requestKey,
             scope: opts.createdBy?.userId ?? '',
-            fingerprint: createRequestFingerprint(fingerprintFields),
-            compatibleFingerprints: [false, true].map((notifyStart) =>
-              createRequestFingerprint({ ...fingerprintFields, notifyStart }),
-            ),
+            fingerprint: createRequestFingerprint({
+              ...fingerprintFields,
+              enabled: opts.enabled !== false,
+            }),
+            ...(opts.enabled === false
+              ? {}
+              : {
+                  compatibleFingerprints: [
+                    createRequestFingerprint(fingerprintFields),
+                    ...[false, true].map((notifyStart) =>
+                      createRequestFingerprint({
+                        ...fingerprintFields,
+                        notifyStart,
+                      }),
+                    ),
+                  ],
+                  allowLegacyFingerprint: true,
+                }),
           }
         : undefined;
     for (const name of candidates) {

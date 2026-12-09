@@ -36,6 +36,12 @@ import {
   SchedulerJobNotFoundError,
 } from './builtin-scheduler.js';
 
+export class SchedulerPausedCreateUnsupportedError extends Error {
+  constructor() {
+    super('This scheduler cannot create a paused automation.');
+  }
+}
+
 export interface SchedulerServiceOptions {
   logger: Logger;
   builtin: Omit<BuiltinSchedulerOptions, 'logger'>;
@@ -274,6 +280,8 @@ export class SchedulerService {
 
   async addJob(opts: AddJobOpts): Promise<string> {
     const providerId = opts.provider || this.builtin.id;
+    if (opts.enabled === false && providerId !== this.builtin.id)
+      throw new SchedulerPausedCreateUnsupportedError();
     return this.getProvider(providerId).addJob(opts);
   }
 
@@ -289,9 +297,11 @@ export class SchedulerService {
   }> {
     const providerId = opts.provider || this.builtin.id;
     if (providerId === this.builtin.id) return this.builtin.createJob(opts);
+    if (opts.enabled === false)
+      throw new SchedulerPausedCreateUnsupportedError();
     if (!opts.name) throw new Error('Job name is required');
     return {
-      output: await this.getProvider(providerId).addJob(opts),
+      output: await this.addJob(opts),
       name: opts.name,
     };
   }

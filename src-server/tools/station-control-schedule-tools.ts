@@ -112,8 +112,15 @@ export function registerScheduleTools(registry: StationControlToolRegistry) {
     {
       name: z
         .string()
+        .optional()
         .describe(
           'Lowercase letters, digits and hyphens, e.g. "nightly-digest".',
+        ),
+      displayName: z
+        .string()
+        .optional()
+        .describe(
+          'Readable name. Supply this or a slug; Station chooses an unused slug when omitted.',
         ),
       schedule: scheduleSchema.describe(
         'cron (with an IANA timezone), every (interval in ms), or at (epoch ms, once).',

@@ -146,7 +146,8 @@ const wakeUpBodySchema = z
  */
 const jobProposalBodySchema = z
   .object({
-    name: z.string(),
+    name: z.string().optional(),
+    displayName: z.string().optional(),
     schedule: z.unknown(),
     prompt: z.string(),
     agent: z.string().min(1).optional(),
@@ -408,6 +409,7 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
     const job = parsed.success
       ? addJobSchema.safeParse({
           name: parsed.data.name,
+          displayName: parsed.data.displayName,
           schedule: parsed.data.schedule,
           prompt: parsed.data.prompt,
           ...(parsed.data.agent ? { agent: parsed.data.agent } : {}),
@@ -419,7 +421,7 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
           success: false,
           code: 'job_proposal_invalid',
           error:
-            'propose_job needs a name (lowercase letters, digits, hyphens), a schedule (cron, every or at) and a prompt.',
+            'propose_job needs a display name or slug, a schedule (cron, every or at), and a prompt.',
         },
         400,
         NO_STORE,
@@ -460,8 +462,8 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
         return proposalRefusal(c, 'job_proposal_project_out_of_scope', 403);
     }
     const proposedJob: AgentJobProposalJob = {
-      // The proposal body requires a slug; the create schema's is optional.
-      name: parsed.data.name,
+      ...(job.data.name ? { name: job.data.name } : {}),
+      ...(job.data.displayName ? { displayName: job.data.displayName } : {}),
       schedule: job.data.schedule as AgentJobProposalJob['schedule'],
       prompt: job.data.prompt,
       ...(job.data.agent ? { agent: job.data.agent } : {}),
@@ -673,6 +675,7 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
 /** The fields an approval body may carry: exactly the proposed job's. */
 const APPROVABLE_FIELDS: ReadonlySet<string> = new Set([
   'name',
+  'displayName',
   'schedule',
   'prompt',
   'agent',
@@ -755,7 +758,8 @@ export function createJobProposalApproval(deps: {
       }
       return {
         ok: true,
-        commit: () => {
+        commit: (result) => {
+          store.recordJobProposalResult(proposal.id, result);
           // The job exists now. A claim reopened underneath it (startup
           // reopens claims older than the process) is still this approval.
           const committed =

@@ -324,6 +324,7 @@ export interface SchedulerRequestKey {
   /** A digest of the normalized request, so another intent cannot reuse it. */
   readonly fingerprint: string;
   readonly compatibleFingerprints?: readonly string[];
+  readonly allowLegacyFingerprint?: boolean;
 }
 
 /** The newest manual runs one job remembers keys for. */
@@ -1348,7 +1349,8 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           if (bound)
             return bound.fingerprint === request.fingerprint ||
               request.compatibleFingerprints?.includes(bound.fingerprint) ||
-              bound.fingerprint === LEGACY_REQUEST_FINGERPRINT
+              (request.allowLegacyFingerprint &&
+                bound.fingerprint === LEGACY_REQUEST_FINGERPRINT)
               ? ({ kind: 'replayed', name: bound.name } as const)
               : ({ kind: 'key-reused' } as const);
         }

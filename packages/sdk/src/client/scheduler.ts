@@ -373,6 +373,16 @@ export async function createJob(
   body: AddJobOpts,
   opts?: ClientRequestOptions,
 ): Promise<SchedulerCreateResponse> {
+  if (body.enabled === false) {
+    const providers = await listSchedulerProviders(apiBase, opts);
+    const provider = providers.find(
+      ({ id }) => id === (body.provider || 'built-in'),
+    );
+    if (!provider?.capabilities.includes('create-paused'))
+      throw new Error(
+        'This Station cannot create a paused automation with the selected scheduler. Update Station or choose a supported scheduler.',
+      );
+  }
   const response = await mutateJson(
     `${apiBase}/scheduler/jobs`,
     'POST',
