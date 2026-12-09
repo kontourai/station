@@ -180,7 +180,9 @@
 
     "packages/cli/src/commands/lifecycle.ts",
 
-    "packages/cli/src/__tests__/supervised-lifecycle.real.test.ts"
+    "packages/cli/src/__tests__/supervised-lifecycle.real.test.ts",
+
+    "src-desktop/src/custom_frontend.rs"
   ],
 
   "checks": [
