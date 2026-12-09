@@ -16,6 +16,7 @@
 .app-facts__line {
   margin: 0;
   color: var(--k-text);
+  font-size: var(--k-text-sm);
 }
 
 .app-facts__runs {

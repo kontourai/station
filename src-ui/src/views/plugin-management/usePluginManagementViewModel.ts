@@ -609,6 +609,23 @@ export function usePluginManagementViewModel() {
           const pluginName =
             installedPlugin.displayName || installedPlugin.name;
           const pending = data.permissions?.pendingConsent;
+          // #5462: the app is installed whatever is answered about its
+          // trusted permissions, so where the review said it goes still
+          // holds. A failed placement is reported after `prefix`.
+          const placement = reinstalling ? undefined : options?.placement;
+          const placeAsReviewed = async (prefix?: string) => {
+            if (!placement) return;
+            const failures = await placeInstalledApp(
+              installedPlugin.name,
+              pluginName,
+              placement,
+            );
+            if (failures.length > 0)
+              setMessage({
+                type: 'error',
+                text: [prefix, ...failures].filter(Boolean).join(' '),
+              });
+          };
 
           if (pending?.length) {
             const approved = await requestConsent(
@@ -617,14 +634,13 @@ export function usePluginManagementViewModel() {
               pending,
             );
             if (!approved) {
-              setMessage({
-                type: 'error',
-                text: consentFailureMessage(pluginName, pending),
-              });
+              const declined = consentFailureMessage(pluginName, pending);
+              setMessage({ type: 'error', text: declined });
               await reloadPluginsMutation.mutateAsync().catch((error) => {
                 console.warn('Plugin reload failed', error);
               });
               await reloadClientPluginRegistry();
+              await placeAsReviewed(declined);
               return;
             }
           }
@@ -650,15 +666,14 @@ export function usePluginManagementViewModel() {
               dependencyPending,
             );
             if (!approved) {
-              setMessage({
-                type: 'error',
-                text: consentFailureMessage(
-                  `Dependency ${dependency.id}`,
-                  dependencyPending,
-                ),
-              });
+              const declined = consentFailureMessage(
+                `Dependency ${dependency.id}`,
+                dependencyPending,
+              );
+              setMessage({ type: 'error', text: declined });
               await reloadPluginsMutation.mutateAsync().catch(() => {});
               await reloadClientPluginRegistry();
+              await placeAsReviewed(declined);
               return;
             }
           }
@@ -694,15 +709,8 @@ export function usePluginManagementViewModel() {
               : `${pluginName} is ready.`,
           });
 
-          const placement = options?.placement;
-          if (placement && !reinstalling) {
-            const failures = await placeInstalledApp(
-              installedPlugin.name,
-              pluginName,
-              placement,
-            );
-            if (failures.length > 0)
-              setMessage({ type: 'error', text: failures.join(' ') });
+          if (placement) {
+            await placeAsReviewed();
           } else if (data.layout?.slug && !reinstalling) {
             setQuickProjectName(pluginName);
             setSelectedProjects(new Set());

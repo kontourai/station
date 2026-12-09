@@ -1311,6 +1311,43 @@ describe('usePluginManagementViewModel', () => {
     expect(result.current.layoutAssignment).toBeNull();
   });
 
+  test('declining trusted access still puts the installed app where the review said', async () => {
+    mocks.requestInstallConsent.mockResolvedValue(true);
+    mocks.requestConsent.mockResolvedValue(false);
+    const { result } = renderHook(() => usePluginManagementViewModel());
+    await primePreview(result, {
+      ...PREVIEW,
+      permissions: {
+        required: ['plugin.server'],
+        autoGranted: [],
+        pendingConsent: [{ permission: 'plugin.server', tier: 'trusted' }],
+      },
+    });
+    await act(async () => {
+      await result.current.install([], 'preserve', {
+        placement: {
+          sidebar: { kind: 'layout', layoutSlug: 'enterprise' },
+          project: null,
+        },
+      });
+    });
+    await act(async () => {
+      await mocks.installOnSuccess?.({
+        plugin: { name: 'enterprise-layout', displayName: 'Enterprise' },
+        layout: { slug: 'enterprise' },
+        permissions: {
+          pendingConsent: [{ permission: 'plugin.server', tier: 'trusted' }],
+        },
+      } as never);
+    });
+    expect(mocks.addLayoutApp).toHaveBeenCalledExactlyOnceWith({
+      plugin: 'enterprise-layout',
+      layoutSlug: 'enterprise',
+    });
+    // The decline is still what the person reads.
+    expect(result.current.message?.text).toContain('Enterprise is active');
+  });
+
   test('says which placement failed, and keeps the install', async () => {
     mocks.addLayoutApp.mockRejectedValueOnce(new Error('Plugin layout not found'));
     const { result } = renderHook(() => usePluginManagementViewModel());
