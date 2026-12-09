@@ -105,10 +105,8 @@ export function ProjectSidebarRow({
     setMenuOpen(false);
     setFolded(false);
   }, [collapsed, pathname]);
-  const showProjectChildren =
-    (isActive || showProjectChats) && !collapsed && !folded;
-  const showChips =
-    (isActive && !collapsed && !folded) || (collapsed && menuOpen);
+  const showProjectViews = isActive && !collapsed && !folded;
+  const showChips = showProjectViews || (collapsed && menuOpen);
   const {
     data: layouts,
     isPending,
@@ -390,7 +388,7 @@ export function ProjectSidebarRow({
         {showProjectChats && <ChatSidebarSlot name={`start:${project.slug}`} />}
       </div>
 
-      {showProjectChildren && showChips && (
+      {showProjectViews && (
         <ProjectSidebarViews
           projectName={project.name}
           chips={chips}
@@ -402,7 +400,7 @@ export function ProjectSidebarRow({
       {showProjectChats && (
         <ChatSidebarSlot name={`project:${project.slug}`} hidden={folded} />
       )}
-      {showProjectChildren && showChips && conversations}
+      {showProjectViews && conversations}
       <SidebarPopover
         open={collapsed && menuOpen}
         anchorRef={triggerRef}

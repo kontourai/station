@@ -419,7 +419,7 @@ export interface DeviceSettings {
    * `INBOX_SCOPE_CURRENT_PROJECT` (the project page on screen, else all work).
    */
   inboxScope: string;
-  chatWorkspaceStatus: InboxStatusFilter;
+  inboxStatus: InboxStatusFilter;
   inboxOpen: boolean;
   inboxSections: InboxSectionsState;
   /** archive#3314: sidebar "Open chats"/"Drafts" collapse + removal state. */
@@ -1010,12 +1010,12 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: INBOX_SCOPE_CURRENT_PROJECT,
   }),
   defineDeviceSetting({
-    key: 'chatWorkspaceStatus',
+    key: 'inboxStatus',
     scope: 'device',
     descriptor: { kind: 'enum', values: INBOX_STATUSES },
-    label: 'Status for Chats',
-    help: 'Remember the Chat workspace status filter on this device.',
-    description: 'Selected status filter for the Chat workspace.',
+    label: 'Chat status',
+    help: 'Filter Chats by status on this device.',
+    description: 'Saved Chat status filter.',
     defaultValue: 'All statuses',
   }),
   defineDeviceSetting({

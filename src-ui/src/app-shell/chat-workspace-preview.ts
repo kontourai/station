@@ -36,11 +36,11 @@ export function useChatWorkspacePreview() {
 }
 
 export function useChatWorkspaceStatus() {
-  const { chatWorkspaceStatus } = useDeviceSettings();
+  const { inboxStatus } = useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
   return {
-    statusFilter: chatWorkspaceStatus,
+    statusFilter: inboxStatus,
     setStatusFilter: (status: InboxStatusFilter) =>
-      setDeviceSetting('chatWorkspaceStatus', status),
+      setDeviceSetting('inboxStatus', status),
   };
 }
