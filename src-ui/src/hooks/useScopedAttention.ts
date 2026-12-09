@@ -1,13 +1,13 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { useAttentionQuery } from '@kontourai/station-sdk';
-import { type QueryClient, QueryClientContext } from '@tanstack/react-query';
-import { useContext, useEffect } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
+import { useContext, useEffect, useSyncExternalStore } from 'react';
+import {
+  emptyInboxEvidence,
+  scopedInboxEvidence,
+  subscribeToEmptyInbox,
+} from '../components/notifications/inbox-request-evidence';
 import type { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
-
-const knownMirrors = new WeakMap<
-  QueryClient,
-  { scope: string; ids: Set<string> }
->();
 
 export function useScopedAttention(
   authority: ReturnType<typeof useHostRequestAuthorityScope>,
@@ -20,35 +20,39 @@ export function useScopedAttention(
   });
   const attention = verified ? query.data : undefined;
   const client = useContext(QueryClientContext);
-  const scope = verified
-    ? JSON.stringify([verified.apiBase, verified.authorityKey])
-    : undefined;
-  const known = client && knownMirrors.get(client);
-  const mirrors = known?.scope === scope ? known?.ids : undefined;
+  const store =
+    client && verified
+      ? scopedInboxEvidence(client, verified.apiBase, verified.authorityKey)
+      : undefined;
+  const evidence = useSyncExternalStore(
+    store?.subscribe ?? subscribeToEmptyInbox,
+    store?.snapshot ?? emptyInboxEvidence,
+    emptyInboxEvidence,
+  );
 
-  // The header observes attention before the bell mounts. Keep its request
-  // mirrors scoped to the current viewer while the stored read catches up.
   useEffect(() => {
-    if (!client) return;
-    if (!scope) {
-      knownMirrors.delete(client);
-      return;
-    }
-    const previous = knownMirrors.get(client);
-    const ids = previous?.scope === scope ? previous.ids : new Set<string>();
-    if (stored) {
-      const storedIds = new Set(stored.map((item) => item.id));
-      for (const id of ids) if (!storedIds.has(id)) ids.delete(id);
-    }
-    for (const item of attention?.items ?? []) {
-      if (
-        (item.kind === 'approval' || item.kind === 'device-pairing') &&
-        item.source.notificationId
-      )
-        ids.add(item.source.notificationId);
-    }
-    knownMirrors.set(client, { scope, ids });
-  }, [attention?.items, client, scope, stored]);
+    // The cache observer sees every real response, including ones batched
+    // out of React's renders. A supplied read may not own a cache entry.
+    if (
+      !client ||
+      !verified ||
+      !client.getQueryData([
+        'attention',
+        verified.apiBase,
+        verified.authorityKey,
+      ])
+    )
+      store?.observeProjection(attention);
+    store?.observeStored(stored);
+  }, [
+    attention,
+    attention?.items,
+    attention?.unavailableSources,
+    client,
+    store,
+    stored,
+    verified,
+  ]);
 
-  return { query, attention, mirrors };
+  return { query, attention, evidence, store };
 }

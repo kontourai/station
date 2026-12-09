@@ -40,18 +40,16 @@ export function AttentionSection({
   pendingTotal,
   pendingVisible,
   filtered = false,
-  focusedApprovalId,
-  focusedPairingRequestId,
-  focusedToolRequestId,
+  focusedItemId,
   onMarkDone,
+  onRequestSettled,
 }: {
   items: AttentionItem[];
   pendingTotal: number;
   pendingVisible: number;
   filtered?: boolean;
-  focusedApprovalId?: string;
-  focusedPairingRequestId?: string;
-  focusedToolRequestId?: string;
+  focusedItemId?: string;
+  onRequestSettled?: (item: AttentionItem) => void;
   /** The page's Mark done, held behind an Undo (see `AttentionCard`). */
   onMarkDone?: (item: AttentionItem) => void;
 }) {
@@ -94,13 +92,9 @@ export function AttentionSection({
                     )
                   : []
               }
-              focused={
-                (item.kind === 'approval' &&
-                  item.source.notificationId === focusedApprovalId) ||
-                (item.kind === 'device-pairing' &&
-                  item.source.requestId === focusedPairingRequestId) ||
-                (item.kind === 'tool-request' &&
-                  item.source.requestId === focusedToolRequestId)
+              focused={item.id === focusedItemId}
+              onDecisionConfirmed={
+                onRequestSettled ? () => onRequestSettled(item) : undefined
               }
             />
           ))}

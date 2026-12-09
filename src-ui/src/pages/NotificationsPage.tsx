@@ -139,16 +139,13 @@ export function NotificationsPage() {
   const selectedLink =
     linkSelection?.key === linkKey ? linkSelection : undefined;
   if (!selectedLink) {
-    const initialTab = focusedSnoozed
-      ? 'snoozed'
-      : focused || storedFocus
-        ? 'all'
-        : filters.tab;
-    if (
-      linkKey &&
-      !loading &&
-      (focusedSnoozed || focused || storedFocus || missingTarget)
-    ) {
+    const initialTab =
+      linkedRequest?.state === 'snoozed'
+        ? 'snoozed'
+        : focused || storedFocus
+          ? 'all'
+          : filters.tab;
+    if (linkKey && current && !loading) {
       setLinkSelection({ key: linkKey, tab: initialTab });
     } else if (linkSelection) {
       setLinkSelection(undefined);
@@ -157,10 +154,11 @@ export function NotificationsPage() {
   const tab = selectedLink?.tab ?? filters.tab;
   const activeTab = tab === 'snoozed' && !snooze.enabled ? 'all' : tab;
   const wakeItem = (item: AttentionItem) => {
+    if (inbox.isSettled(item)) return;
     const onLinkedWake =
       selectedLink && item === focusedSnoozed
         ? () => {
-            if (!inbox.authority?.isCurrent()) return;
+            if (!inbox.authority?.isCurrent() || inbox.isSettled(item)) return;
             setLinkSelection((selection) =>
               selection === selectedLink
                 ? { ...selection, tab: 'all' }
@@ -396,9 +394,8 @@ export function NotificationsPage() {
                         pendingTotal={inbox.needsYouCount}
                         pendingVisible={pending.length}
                         filtered={narrowed}
-                        focusedApprovalId={approval}
-                        focusedPairingRequestId={pairing}
-                        focusedToolRequestId={toolRequest}
+                        focusedItemId={focused?.id}
+                        onRequestSettled={inbox.settle}
                       />
                     )}
                 {activeTab === 'all' && updates.length > 0 && (

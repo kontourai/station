@@ -2,6 +2,9 @@
  * @vitest-environment jsdom
  */
 
+import type { AttentionItem } from '@kontourai/station-contracts/attention';
+import type { Notification } from '@kontourai/station-contracts/notification';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -12,6 +15,7 @@ import {
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 let pendingCount = 0;
+let attentionItems: AttentionItem[] = [];
 let connectionStatus: 'connected' | 'connecting' | 'error' = 'connected';
 let connectionReason: string | null = null;
 let connectionFailureStreak = 0;
@@ -57,12 +61,13 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   usePendingPairingApproval: () => pendingApprovalRecord,
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk')>()),
   // #4519: the connected Station has no managed policy.
   useManagedPolicyStatusQuery: () => ({ data: { state: 'none' } }),
   useAttentionQuery: () => ({
     data: {
-      items: [],
+      items: attentionItems,
       pendingCount,
       needsYouCount: Math.max(0, pendingCount - 2),
     },
@@ -248,6 +253,7 @@ function renderHeader(
   onOpenNotifications = vi.fn(),
   onOpenConnections = vi.fn(),
   onOpenStation = vi.fn(),
+  queryClient?: QueryClient,
 ) {
   render(
     <HeaderActions
@@ -268,7 +274,15 @@ function renderHeader(
       onToggleOverflow={vi.fn()}
       onViewAllNotifications={vi.fn()}
     />,
-    { wrapper: KeyboardShortcutsProvider },
+    {
+      wrapper: queryClient
+        ? ({ children }) => (
+            <QueryClientProvider client={queryClient}>
+              <KeyboardShortcutsProvider>{children}</KeyboardShortcutsProvider>
+            </QueryClientProvider>
+          )
+        : KeyboardShortcutsProvider,
+    },
   );
   return onOpenNotifications;
 }
@@ -283,6 +297,7 @@ function renderConnButton() {
 describe('HeaderActions attention badge', () => {
   beforeEach(() => {
     pendingCount = 0;
+    attentionItems = [];
     connectionStatus = 'connected';
     connectionReason = null;
     savedConnections = [SAVED_STATION];
@@ -301,6 +316,55 @@ describe('HeaderActions attention badge', () => {
 
     fireEvent.click(notifications);
     expect(onOpenNotifications).toHaveBeenCalledOnce();
+  });
+
+  test('the badge consumes terminal evidence between attention refreshes and after clearing activity', () => {
+    const time = '2026-12-08T12:00:00Z';
+    pendingCount = 3;
+    attentionItems = [
+      {
+        id: 'approval:badge',
+        kind: 'approval',
+        title: 'Fixture approval',
+        source: {
+          notificationId: 'badge',
+          notificationSource: 'approval-inbox',
+        },
+        actions: [],
+        createdAt: time,
+        updatedAt: time,
+      },
+    ];
+    const client = new QueryClient();
+    const key = [
+      'notifications',
+      'http://station.test',
+      'header-fixture',
+      { inbox: true },
+    ];
+    renderHeader(undefined, undefined, undefined, client);
+    expect(
+      screen.getByRole('button', { name: 'Inbox, 1 needs you' }),
+    ).toBeTruthy();
+
+    const terminal: Notification = {
+      id: 'badge',
+      source: 'approval-inbox',
+      category: 'approval-request',
+      title: 'Fixture approval',
+      status: 'expired',
+      priority: 'normal',
+      createdAt: time,
+      updatedAt: time,
+    };
+    act(() => {
+      client.setQueryData(key, [terminal]);
+      client.setQueryData(key, []);
+    });
+    expect(
+      screen.queryByRole('button', { name: 'Inbox, 1 needs you' }),
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'Inbox' })).toBeTruthy();
   });
 
   test('does not render a badge when no session needs attention', () => {

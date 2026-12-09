@@ -440,6 +440,61 @@ test.each(
   },
 );
 
+test.each(['actioned', 'expired'] as const)(
+  'the bell retires a lifecycle approval when its exact event reports %s',
+  async (status) => {
+    const item: AttentionItem = {
+      id: 'review_pending:build',
+      kind: 'review_pending',
+      title: 'Review the build',
+      createdAt: time,
+      updatedAt: time,
+      source: { threadId: reference.threadId },
+      openHref: '/?chat=build',
+      requestReference: reference,
+    };
+    attention = { items: [item], pendingCount: 1, needsYouCount: 1 };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ success: true, data: inspected })),
+    );
+    const view = mount();
+    expect(
+      await screen.findByRole('button', { name: 'Allow once' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Deny' })).toBeTruthy();
+
+    const terminal: Notification = {
+      ...updates()[0],
+      id: 'lifecycle-mirror',
+      source: 'approval-inbox',
+      category: 'approval-request',
+      status,
+      metadata: { ...reference, requestKind: 'orchestration' },
+    };
+    notifications = [
+      {
+        ...terminal,
+        metadata: { ...terminal.metadata, requestEventId: 'earlier-event' },
+      },
+    ];
+    view.setOpen(true);
+    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+
+    notifications = [terminal];
+    view.setOpen(true);
+    expect
+      .soft(screen.queryByRole('button', { name: 'Allow once' }))
+      .toBeNull();
+    expect.soft(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
+    expect.soft(screen.queryByText('Review the build')).toBeNull();
+
+    notifications = [];
+    view.setOpen(true);
+    expect.soft(screen.queryByText('Review the build')).toBeNull();
+  },
+);
+
 test('the first bell open keeps an expiring request out of Updates while the notification read is stale', () => {
   attention.items = [approval('build', false)];
   const view = mount(false);

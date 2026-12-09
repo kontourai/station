@@ -1104,6 +1104,54 @@ test('phone: an expired approval stays out of Updates and its Snoozed link repor
   await expect(inbox.getByRole('button', { name: 'Deny' })).toHaveCount(0);
 });
 
+test('a terminal lifecycle approval clears both bell controls and the badge before attention refreshes', async ({
+  page,
+}) => {
+  await fixture(page, {
+    empty: true,
+    additionalItems: [
+      {
+        id: 'review_pending:review-build',
+        kind: 'review_pending',
+        title: 'Check the expired report change',
+        source: { threadId: exact.threadId },
+        requestReference: exact,
+        openHref: '/?chat=review-build',
+        createdAt: stamp,
+        updatedAt: stamp,
+      },
+    ],
+    additionalNotifications: [
+      {
+        id: 'expired-lifecycle-mirror',
+        source: 'approval-inbox',
+        category: 'approval-request',
+        title: 'Stored expired review',
+        status: 'expired',
+        priority: 'high',
+        createdAt: stamp,
+        updatedAt: stamp,
+        metadata: { ...exact, requestKind: 'orchestration' },
+      },
+      doneUpdate,
+    ],
+  });
+
+  await page.goto('/automations');
+  await page.getByRole('button', { name: 'Inbox, 1 needs you' }).click();
+  const bell = page.locator('.notification-history');
+  await expect(bell.getByText('Report outline')).toBeVisible();
+  await expect(bell.getByText('Check the expired report change')).toHaveCount(
+    0,
+  );
+  await expect(bell.getByText('Stored expired review')).toHaveCount(0);
+  await expect(bell.getByRole('button', { name: 'Allow once' })).toHaveCount(0);
+  await expect(bell.getByRole('button', { name: 'Deny' })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Inbox', exact: true }),
+  ).toBeAttached();
+});
+
 test('the first bell open suppresses a request that disappeared before the stored read refreshed', async ({
   page,
 }) => {

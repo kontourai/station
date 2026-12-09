@@ -1,17 +1,20 @@
-import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
+import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import { useNotificationsQuery, useQueryClient } from '@kontourai/station-sdk';
+import {
+  attentionRequestIdentity,
+  inboxAttentionCount,
+  requestIsSettled,
+} from '../components/notifications/inbox-request-identity';
 import { reconcileInboxRequests } from '../components/notifications/inbox-requests';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { sortNotifications } from '../utils/notifications';
 import { useScopedAttention } from './useScopedAttention';
 
-export function useAttentionInbox(
-  options?: Parameters<typeof useNotificationsQuery>[0],
-) {
+export function useAttentionInbox() {
   const authority = useHostRequestAuthorityScope();
   const currentAuthority = authority?.isCurrent() ? authority : undefined;
   const notificationsQuery = useNotificationsQuery(
-    { ...options, inbox: true },
+    { inbox: true },
     { enabled: !!currentAuthority },
     authority,
   );
@@ -19,18 +22,16 @@ export function useAttentionInbox(
   const stored = currentAuthority ? notificationsQuery.data : undefined;
   const {
     attention,
-    mirrors,
+    evidence,
+    store,
     query: attentionQuery,
   } = useScopedAttention(authority, true, stored);
   const projected = attention?.items ?? [];
-  const { items, notifications, requests } = reconcileInboxRequests(
+  const { items, notifications, requests, settled } = reconcileInboxRequests(
     projected,
     sortNotifications(stored ?? []),
-    mirrors,
+    evidence,
   );
-  const projectedCount = projected.filter(isNeedsYouAttentionItem).length;
-  const removedCount =
-    projectedCount - items.filter(isNeedsYouAttentionItem).length;
 
   return {
     items,
@@ -39,7 +40,19 @@ export function useAttentionInbox(
     loading: attentionQuery.isLoading || notificationsQuery.isLoading,
     authority,
     pendingCount: attention?.pendingCount ?? 0,
-    needsYouCount: (attention?.needsYouCount ?? projectedCount) - removedCount,
+    needsYouCount: inboxAttentionCount(attention, settled),
+    isSettled: (item: AttentionItem) => {
+      const identity = attentionRequestIdentity(item);
+      return (
+        !!identity &&
+        (requestIsSettled(identity, settled) ||
+          requestIsSettled(identity, store?.snapshot().settled ?? settled))
+      );
+    },
+    settle: (item: AttentionItem) => {
+      const identity = attentionRequestIdentity(item);
+      if (identity && authority?.isCurrent()) store?.settle(identity);
+    },
     unavailableSources: attention?.unavailableSources ?? [],
     notifications,
     retry: () => {

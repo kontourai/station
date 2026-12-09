@@ -21,6 +21,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { getLegacyPathRedirect } from '../app-shell/routing';
+import { NotificationHistory } from '../components/notifications/NotificationHistory';
 import { resetUndoableActionsForTest } from '../components/undo/undoable-actions';
 import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
@@ -132,7 +133,10 @@ vi.mock('@kontourai/station-sdk/pull-request-feedback', async (original) => ({
   sendPullRequestFeedbackAgain: (...args: unknown[]) => sendFeedback(...args),
 }));
 
-function approval(id: string, projectSlug?: string): AttentionItem {
+function approval(
+  id: string,
+  projectSlug?: string,
+): Extract<AttentionItem, { kind: 'approval' }> {
   return {
     id: `approval:${id}`,
     kind: 'approval',
@@ -180,7 +184,7 @@ function stored(addition: Partial<Notification> = {}): Notification {
   };
 }
 
-function mount() {
+function mount(withBell = false) {
   const query = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -188,6 +192,9 @@ function mount() {
   const page = () => (
     <QueryClientProvider client={query}>
       <NotificationsPage />
+      {withBell && (
+        <NotificationHistory isOpen onClose={() => {}} onViewAll={() => {}} />
+      )}
     </QueryClientProvider>
   );
   const view = render(page());
@@ -582,6 +589,300 @@ test('a request that arrives after its unavailable link keeps the selected Snooz
   expect(screen.getByText('Build approval paused')).toBeTruthy();
   expect(screen.queryByText('Stored paused approval')).toBeNull();
 });
+
+test('clearing resolved activity never restores Wake now from a stale projection', () => {
+  previews = [{ id: 'attention-snooze', enabled: true }];
+  attention.items = [snoozedApproval];
+  notifications = [snoozedApprovalCopy, stored()];
+  window.history.replaceState({}, '', '/inbox?tab=snoozed&approval=paused');
+  const view = mount();
+  expect(screen.getByRole('button', { name: 'Wake now' })).toBeTruthy();
+
+  notifications = [{ ...snoozedApprovalCopy, status: 'expired' }, stored()];
+  view.refresh();
+  expect(screen.queryByRole('button', { name: 'Wake now' })).toBeNull();
+  expect(
+    screen.getByText('That approval request is no longer available.'),
+  ).toBeTruthy();
+
+  notifications = [stored()];
+  view.refresh();
+  expect.soft(screen.queryByRole('button', { name: 'Wake now' })).toBeNull();
+  expect(
+    screen.getByText('That approval request is no longer available.'),
+  ).toBeTruthy();
+});
+
+test('a late approval does not change the tab during an unrelated partial read', () => {
+  previews = [{ id: 'attention-snooze', enabled: true }];
+  attention.items = [snoozedApproval];
+  attention.unavailableSources = [
+    { source: 'gate-reviews', reason: 'Review sessions unreadable' },
+  ];
+  window.history.replaceState({}, '', '/inbox?tab=snoozed&approval=late');
+  const view = mount();
+  expect(screen.getByRole('alert').textContent).toContain(
+    'Review sessions unreadable',
+  );
+  expect(
+    screen.getByRole('tab', { name: /Snoozed/ }).getAttribute('aria-selected'),
+  ).toBe('true');
+
+  attention.items = [snoozedApproval, approval('late')];
+  view.refresh();
+  expect(
+    screen.getByRole('tab', { name: /Snoozed/ }).getAttribute('aria-selected'),
+  ).toBe('true');
+  expect(screen.getByText('Build approval paused')).toBeTruthy();
+  expect(screen.queryByText('Build approval late')).toBeNull();
+});
+
+const lifecycleReference = {
+  threadId: 'fixture-thread',
+  requestId: 'fixture-request',
+  requestEventId: 'fixture-open',
+};
+const matrixRow = {
+  id: 'fixture-row',
+  title: 'Matrix request',
+  createdAt: time,
+  updatedAt: time,
+  snoozedUntil: later,
+  openHref: '/inbox',
+};
+const matrixMirror = stored({
+  id: 'fixture-notice',
+  source: 'approval-inbox',
+  category: 'approval-request',
+  title: 'Matrix stored request',
+});
+const lifecycleMirror = {
+  ...matrixMirror,
+  metadata: { ...lifecycleReference, requestKind: 'orchestration' },
+};
+const gateSource = {
+  threadId: 'fixture-thread',
+  runId: 'fixture-run',
+  gateId: 'fixture-gate',
+  projectSlug: 'alpha',
+};
+const matrixRequests = [
+  {
+    label: 'stored approval',
+    item: { ...snoozedApproval, ...matrixRow },
+    mirror: { ...matrixMirror, id: 'paused' },
+  },
+  {
+    label: 'exact approval',
+    item: {
+      ...snoozedApproval,
+      ...matrixRow,
+      requestReference: lifecycleReference,
+    },
+    mirror: { ...lifecycleMirror, id: 'paused' },
+  },
+  {
+    label: 'lifecycle review',
+    item: {
+      ...matrixRow,
+      kind: 'review_pending',
+      source: { threadId: lifecycleReference.threadId },
+      requestReference: lifecycleReference,
+    },
+    mirror: lifecycleMirror,
+  },
+  {
+    label: 'question',
+    item: {
+      ...matrixRow,
+      kind: 'needs_input',
+      source: { threadId: lifecycleReference.threadId },
+      inputReference: lifecycleReference,
+      requestType: 'input',
+    },
+    mirror: lifecycleMirror,
+  },
+  {
+    label: 'peer review',
+    item: {
+      ...matrixRow,
+      kind: 'review_pending',
+      source: { threadId: lifecycleReference.threadId },
+      environmentKind: 'peer',
+      peerRequestReference: {
+        environmentId: 'fixture-peer',
+        taskId: 'fixture-task',
+        ...lifecycleReference,
+      },
+    },
+  },
+  {
+    label: 'device pairing',
+    item: {
+      ...matrixRow,
+      kind: 'device-pairing',
+      deviceName: 'Fixture device',
+      source: { requestId: 'fixture-pair', notificationId: matrixMirror.id },
+      viewerCanDecide: true,
+    },
+    mirror: {
+      ...matrixMirror,
+      source: 'device-pairing',
+      category: 'pairing-request',
+      metadata: { requestId: 'fixture-pair' },
+    },
+  },
+  {
+    label: 'tool request',
+    item: {
+      ...matrixRow,
+      kind: 'tool-request',
+      source: { requestId: 'fixture-tool' },
+    },
+  },
+  {
+    label: 'proposed change',
+    item: {
+      ...matrixRow,
+      kind: 'proposed-change',
+      path: 'fixture.md',
+      contentKind: 'text',
+      sourceRuntime: 'fixture',
+      source: { projectSlug: 'alpha', proposedChangeId: 'fixture-change' },
+    },
+  },
+  {
+    label: 'plugin proposal',
+    item: {
+      ...matrixRow,
+      kind: 'plugin-lifecycle-proposal',
+      proposalKind: 'install',
+      rationale: 'Fixture proposal',
+      source: { proposalId: 'fixture-proposal' },
+      author: { principal: 'agent' },
+    },
+  },
+  {
+    label: 'gate review',
+    item: {
+      ...matrixRow,
+      kind: 'gate-review',
+      pendingDecisions: 1,
+      source: {
+        reviewSessionRef: 'fixture-review',
+        workflowSubjectRef: 'fixture-subject',
+        projectSlug: 'alpha',
+      },
+    },
+  },
+  {
+    label: 'gate exception',
+    item: {
+      ...matrixRow,
+      kind: 'gate-exception',
+      source: gateSource,
+      limitExceeded: true,
+    },
+  },
+  {
+    label: 'legacy notification without a projection',
+    item: undefined,
+    mirror: matrixMirror,
+  },
+] satisfies {
+  label: string;
+  item: AttentionItem | undefined;
+  mirror?: Notification;
+}[];
+
+const matrixCases = matrixRequests.flatMap(({ label, item, mirror }) => [
+  ...(item
+    ? [
+        {
+          label,
+          item,
+          mirror,
+          first: 'attention' as const,
+          status: 'actioned' as const,
+        },
+      ]
+    : []),
+  ...(mirror
+    ? (['actioned', 'expired'] as const).map((status) => ({
+        label,
+        item,
+        mirror,
+        first: 'notifications' as const,
+        status,
+      }))
+    : []),
+]);
+
+test.each(matrixCases)(
+  '$label stays settled when $first first signals $status and local actions refresh either source',
+  ({ item, mirror, first, status }) => {
+    previews = [{ id: 'attention-snooze', enabled: true }];
+    if (item) window.history.replaceState({}, '', '/inbox?tab=snoozed');
+    const independent = stored();
+    const live = item && { ...item, snoozedUntil: undefined };
+    const stale = mirror ? [mirror, independent] : [independent];
+    const terminal = mirror
+      ? [{ ...mirror, status }, independent]
+      : [independent];
+    attention.items = item ? [item] : [];
+    notifications = stale;
+    const view = mount(true);
+    if (item) {
+      expect(screen.getByText('Matrix request')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Wake now' })).toBeTruthy();
+    } else {
+      expect(
+        screen.getAllByText('Matrix stored request').length,
+      ).toBeGreaterThan(0);
+    }
+
+    if (first === 'attention') attention.items = [];
+    else notifications = terminal;
+    view.refresh();
+
+    // Each response can leave the other read behind or replay its old row.
+    const actionReads = [
+      { action: 'decide', item: live, notices: terminal },
+      { action: 'snooze', item, notices: stale },
+      { action: 'wake', item: live, notices: stale },
+      { action: 'mark done', item: live, notices: mirror ? [mirror] : [] },
+      { action: 'clear resolved activity', item, notices: [independent] },
+      { action: 'undo', item, notices: stale },
+      { action: 'refresh', item: live, notices: stale },
+    ];
+    for (const { action, item: replay, notices } of actionReads) {
+      attention.items = replay ? [replay] : [];
+      notifications = notices;
+      view.refresh();
+      for (const tab of ['All', /^Needs you/, /^Snoozed/] as const) {
+        fireEvent.click(screen.getByRole('tab', { name: tab }));
+        expect
+          .soft(screen.queryAllByText('Matrix request'), action)
+          .toHaveLength(0);
+        expect
+          .soft(screen.queryAllByText('Matrix stored request'), action)
+          .toHaveLength(0);
+        expect
+          .soft(
+            screen.queryAllByRole('button', {
+              name: /^(Allow once|Allow|Deny|Approve|Reject|Accept exception…|Wake now|Send answer)$/,
+            }),
+            action,
+          )
+          .toHaveLength(0);
+      }
+    }
+    fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+    expect(screen.getAllByText('Finished the report').length).toBeGreaterThan(
+      0,
+    );
+  },
+);
 
 test('a cold live approval link focuses its visible row when startup releases focus', () => {
   startupActive = true;

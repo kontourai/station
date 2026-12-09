@@ -5,44 +5,18 @@ import {
 } from '@kontourai/station-contracts/notification';
 import { LIVE_NOTIFICATION_STATUSES } from '@kontourai/station-sdk';
 import { suppressMirroredNotifications } from '../../utils/attention';
+import type { InboxRequestEvidence } from './inbox-request-evidence';
+import {
+  attentionRequestIdentity,
+  notificationRequestIdentity,
+  requestIsSettled,
+  visibleInboxAttention,
+} from './inbox-request-identity';
 
 type InboxRequest =
   | { state: 'live' | 'snoozed'; item: AttentionItem }
   | { state: 'stored'; notification: Notification }
   | { state: 'unavailable' | 'settled' };
-
-function attentionRequestKey(item: AttentionItem) {
-  switch (item.kind) {
-    case 'approval':
-      return `approval:${item.source.notificationId}`;
-    case 'device-pairing':
-    case 'tool-request':
-      return `${item.kind}:${item.source.requestId}`;
-  }
-}
-
-function notificationRequestKey(
-  notification: Notification,
-  projectedKeys: ReadonlyMap<string, string>,
-) {
-  const { id, source, category, metadata } = notification;
-  switch (category) {
-    case 'approval':
-    case BLOCKING_NOTIFICATION_CATEGORIES.approvalRequest:
-      return `approval:${id}`;
-    case 'device-pairing':
-    case BLOCKING_NOTIFICATION_CATEGORIES.devicePairing:
-      return (
-        projectedKeys.get(id) ??
-        (source === 'device-pairing' && typeof metadata?.requestId === 'string'
-          ? `device-pairing:${metadata.requestId}`
-          : `notice:${id}`)
-      );
-    case 'tool-request':
-    case 'needs_input':
-      return `notice:${id}`;
-  }
-}
 
 function requiresProjection(notification: Notification) {
   const { source, category, metadata } = notification;
@@ -59,58 +33,71 @@ function requiresProjection(notification: Notification) {
 export function reconcileInboxRequests(
   attention: AttentionItem[],
   stored: Notification[],
-  previouslyProjected: ReadonlySet<string> | undefined,
+  evidence: InboxRequestEvidence,
 ) {
-  const projectedKeys = new Map<string, string>();
+  const mirrors = new Map(evidence.mirrors);
   for (const item of attention) {
-    if (item.kind === 'device-pairing' && item.source.notificationId)
-      projectedKeys.set(
-        item.source.notificationId,
-        `device-pairing:${item.source.requestId}`,
-      );
+    const identity = attentionRequestIdentity(item);
+    if (identity?.notificationId)
+      mirrors.set(identity.notificationId, identity);
   }
-
+  const notices = stored.map((notification) => ({
+    notification,
+    identity: notificationRequestIdentity(notification, mirrors),
+  }));
+  const settled = new Set(evidence.settled);
   const requests = new Map<string, InboxRequest>();
-  for (const notification of stored) {
-    const key = notificationRequestKey(notification, projectedKeys);
-    if (!key || requests.get(key)?.state === 'settled') continue;
-    if (!LIVE_NOTIFICATION_STATUSES.includes(notification.status)) {
-      requests.set(key, { state: 'settled' });
-    } else if (
-      previouslyProjected?.has(notification.id) ||
-      requiresProjection(notification)
-    ) {
-      requests.set(key, { state: 'unavailable' });
-    } else {
-      requests.set(key, { state: 'stored', notification });
+  const linksByRequest = new Map<string, string[]>();
+  for (const link of evidence.links) requests.set(link, { state: 'settled' });
+  for (const { notification, identity } of notices) {
+    if (!identity) continue;
+    if (identity.link) {
+      const links = linksByRequest.get(identity.key) ?? [];
+      links.push(identity.link);
+      linksByRequest.set(identity.key, links);
     }
+    if (LIVE_NOTIFICATION_STATUSES.includes(notification.status)) continue;
+    settled.add(identity.key);
+    requests.set(identity.link ?? identity.key, { state: 'settled' });
   }
 
-  const items = attention.filter((item) => {
-    const key = attentionRequestKey(item);
-    if (!key) return true;
-    if (requests.get(key)?.state === 'settled') return false;
-    if (item.acknowledgedAt) {
-      requests.set(key, { state: 'unavailable' });
-      return false;
-    }
-    requests.set(key, { state: item.snoozedUntil ? 'snoozed' : 'live', item });
-    return true;
-  });
-  const notifications = stored.filter((notification) => {
-    const key = notificationRequestKey(notification, projectedKeys);
-    const request = key && requests.get(key);
-    return (
-      !key ||
-      (request &&
-        request.state === 'stored' &&
-        request.notification === notification)
-    );
+  for (const { notification, identity } of notices) {
+    if (!identity || requestIsSettled(identity, settled)) continue;
+    const request: InboxRequest =
+      mirrors.has(notification.id) ||
+      evidence.seen.has(identity.key) ||
+      requiresProjection(notification)
+        ? { state: 'unavailable' }
+        : { state: 'stored', notification };
+    requests.set(identity.key, request);
+    if (identity.link) requests.set(identity.link, request);
+  }
+
+  const items = visibleInboxAttention(attention, settled);
+  for (const item of items) {
+    const identity = attentionRequestIdentity(item);
+    if (!identity) continue;
+    const request: InboxRequest = {
+      state: item.snoozedUntil ? 'snoozed' : 'live',
+      item,
+    };
+    requests.set(identity.key, request);
+    if (identity.link) requests.set(identity.link, request);
+    for (const link of linksByRequest.get(identity.key) ?? [])
+      requests.set(link, request);
+  }
+  const notifications = notices.flatMap(({ notification, identity }) => {
+    if (!identity) return [notification];
+    const request = requests.get(identity.key);
+    return request?.state === 'stored' && request.notification === notification
+      ? [notification]
+      : [];
   });
 
   return {
     requests,
     items,
+    settled,
     notifications: suppressMirroredNotifications(
       notifications,
       items.filter((item) => item.kind === 'pull-request-feedback'),
