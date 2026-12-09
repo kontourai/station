@@ -242,11 +242,12 @@ beforeEach(() => {
 });
 
 describe('what the page says about the automation', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   test('says when, the next three runs, the prompt verbatim and who runs it', () => {
+    vi.stubEnv('TZ', 'UTC');
     render(<AutomationPage name="digest" />);
-    expect(
-      screen.getByText(/^Weekdays at 8:00 AM \(America\/Denver\)$/),
-    ).toBeTruthy();
+    expect(screen.getByText('Weekdays at 8:00 AM, Denver time')).toBeTruthy();
     expect(screen.getByText(/^Next:/).textContent?.split(' · ')).toHaveLength(
       3,
     );
