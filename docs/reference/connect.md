@@ -1436,7 +1436,10 @@ shows the error as an alert, with **Enter the pairing code manually** when
 granted camera whose video fails to play shows its error whatever the error
 name. `JoinDevicePairingPanel` opens on code entry without mounting the scanner
 when there is no camera API, and drops the scanner when capture reports no
-camera; either way the cursor goes to the first empty field. `hasCameraApi()`
+camera; either way the cursor goes to the first empty field. A screen that
+opens straight on code entry below other content passes `focusOnOpen={false}`
+(the phone welcome does), so the panel opens without moving the cursor; a
+later switch to typing still does. `hasCameraApi()`
 reports whether the browser exposes the capture API at all; it does not prove a
 camera exists.
 
