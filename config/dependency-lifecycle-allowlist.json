@@ -93,8 +93,8 @@
       "platform": { "os": [], "cpu": [] },
       "artifact": { "path": "bin/esbuild", "proof": "esbuild-version" },
       "purl": "pkg:npm/esbuild@0.28.2",
-      "reviewedAt": "2026-09-09",
-      "expiresAt": "2026-12-08",
+      "reviewedAt": "2026-12-09",
+      "expiresAt": "2027-03-09",
       "recheck": "dependency refresh, advisory, or platform build change",
       "triggers": [
         "dependency refresh",
@@ -236,8 +236,8 @@
         "proof": "node-pty-smoke"
       },
       "purl": "pkg:npm/node-pty@1.2.0-beta.18",
-      "reviewedAt": "2026-11-24",
-      "expiresAt": "2026-12-12",
+      "reviewedAt": "2026-12-09",
+      "expiresAt": "2026-12-27",
       "recheck": "dependency refresh, advisory, or platform build change",
       "triggers": [
         "dependency refresh",

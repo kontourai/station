@@ -2366,6 +2366,10 @@ export function createOrchestrationRoutes(
     executeForegroundMessage?: (
       input: ForegroundMessageRequest,
     ) => Promise<unknown>;
+    withPrivateMemoryBrief?: (
+      context: Context,
+      send: () => Promise<unknown>,
+    ) => Promise<unknown>;
     /**
      * #2601: the delegation context a dispatch stamps on the session it
      * starts, derived from the verified caller (`request-delegation.ts`).
@@ -2598,10 +2602,15 @@ export function createOrchestrationRoutes(
      * intact one.
      */
     listThreadCheckpoints?: (threadId: string) => Promise<unknown[]>;
+    workspaceCollisionWarnings?: OrchestrationService['readWorkspaceFileCollisionWarnings'];
+    readTurnCheckpointDiff?: (input: {
+      threadId: string;
+      turnId: string;
+    }) => Promise<string>;
     previewThreadCheckpointRestore?: (input: {
       threadId: string;
       turnId: string;
-      phase: 'baseline' | 'settle';
+      phase: 'baseline' | 'settle' | 'undo';
       ownerKey: string;
     }) => Promise<unknown>;
     restoreThreadCheckpoint?: (input: {
@@ -3654,8 +3663,13 @@ export function createOrchestrationRoutes(
         foregroundRequest,
         readAuthorityFor(c),
         body,
-        (request) =>
-          deps.executeForegroundMessage!(request as ForegroundMessageRequest),
+        (request) => {
+          const send = () =>
+            deps.executeForegroundMessage!(request as ForegroundMessageRequest);
+          return foregroundRequest.personAuthored && deps.withPrivateMemoryBrief
+            ? deps.withPrivateMemoryBrief(c, send)
+            : send();
+        },
         async (id) => orchestrationService.hasSessionStartRecord(id),
         await createRequestCallerSession(c.req.raw),
       );
@@ -6888,6 +6902,48 @@ export function createOrchestrationRoutes(
     ) {
       return c.json({ success: false, error: 'Session not found' }, 404);
     }
+    const diffTurn = c.req.query('diff');
+    if (diffTurn !== undefined) {
+      const identity = mutationIdentity(c);
+      const canReadDiff = () =>
+        deps.isRequestPrincipalCurrent?.(c.req.raw) === true &&
+        orchestrationService.canUserMutateSession(
+          threadId,
+          identity.userId,
+          identity.tenant,
+        );
+      if (!canReadDiff())
+        return c.json({ success: false, error: 'Session not found' }, 404);
+      if (!deps.readTurnCheckpointDiff)
+        return c.json(
+          { success: false, error: 'Turn diff is unavailable' },
+          404,
+        );
+      if (!diffTurn || diffTurn.length > 512)
+        return c.json({ success: false, error: 'Invalid turn' }, 400);
+      try {
+        const patch = await deps.readTurnCheckpointDiff({
+          threadId,
+          turnId: diffTurn,
+        });
+        if (
+          !canReadDiff() ||
+          !orchestrationService.canUserReadSession(
+            threadId,
+            readAuthorityFor(c),
+          )
+        )
+          return c.json({ success: false, error: 'Session not found' }, 404);
+        return c.json({ success: true, data: { patch } });
+      } catch (error) {
+        if (error instanceof FeaturePreviewDisabledError)
+          return c.json(error.refusal, 404);
+        return c.json(
+          { success: false, error: 'Turn diff is unavailable' },
+          409,
+        );
+      }
+    }
     return c.json({
       success: true,
       data: await deps.listThreadCheckpoints(threadId),
@@ -6916,7 +6972,9 @@ export function createOrchestrationRoutes(
         return c.json({ success: false, error: 'Session not found' }, 404);
       const body = await c.req.json().catch(() => ({}));
       const parsed = z
-        .object({ phase: z.enum(['baseline', 'settle']).default('settle') })
+        .object({
+          phase: z.enum(['baseline', 'settle', 'undo']).default('settle'),
+        })
         .safeParse(body);
       if (!parsed.success)
         return c.json(
@@ -6934,6 +6992,8 @@ export function createOrchestrationRoutes(
           }),
         });
       } catch (error) {
+        if (error instanceof FeaturePreviewDisabledError)
+          return c.json(error.refusal, 404);
         return c.json(
           {
             success: false,
@@ -7002,6 +7062,8 @@ export function createOrchestrationRoutes(
         }),
       });
     } catch (error) {
+      if (error instanceof FeaturePreviewDisabledError)
+        return c.json(error.refusal, 404);
       const reason = checkpointRestoreReason(error);
       const status =
         reason === 'checkpoint_missing' || reason === 'checkpoint_pruned'
@@ -8215,6 +8277,25 @@ export function createOrchestrationRoutes(
 
   app.get('/sessions/:threadId', async (c) => {
     const view = c.req.query('view');
+    if (view === 'workspace-collisions-v1') {
+      const threadId = param(c, 'threadId');
+      const authority = readAuthorityFor(c);
+      if (!orchestrationService.canUserReadSession(threadId, authority))
+        return c.json({ success: false, error: 'Session not found' }, 404);
+      try {
+        const workspaceFileCollisions = await deps.workspaceCollisionWarnings?.(
+          threadId,
+          authority,
+        );
+        if (!workspaceFileCollisions)
+          return c.json({ success: false, error: 'Session not found' }, 404);
+        return c.json({ success: true, data: { workspaceFileCollisions } });
+      } catch (error) {
+        if (error instanceof FeaturePreviewDisabledError)
+          return c.json(error.refusal, 404);
+        throw error;
+      }
+    }
     if (view !== undefined) {
       if (view !== 'window-v1')
         return c.json(

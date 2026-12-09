@@ -251,13 +251,30 @@ overnight"): the agent proposes an automation for you to approve.
   shows that it needs one, and its runs have no Station tools until someone
   re-creates it.
 - Start notifications are not sent; the old `notifyStart` setting is ignored.
-- GitHub event triggers are not part of Automations yet
-  ([#3439](https://github.com/kontourai/station/issues/3439)).
+- GitHub automation rules currently trigger on completed workflow runs
+  through the GitHub automation feature previews.
 
 See [the decision record](https://github.com/kontourai/station/blob/main/docs/decisions/automations-unify-schedules.md) for
 the rules behind this behaviour.
 
 ## Keep a recurring GitHub workflow in one Task
+
+A condition on `run.head_branch` matches only runs from the source
+repository. GitHub gives the fork owner control of the fork's branch name,
+so fork runs omit that field. Use `run.cross_repository` with the string
+`"false"` to match runs known to come from the source repository, or
+`run.head_repository_id` to match a known head repository ID. The base
+`repository` condition ignores ASCII letter case. A source entered as
+`Owner/Repo` now picks up runs from `owner/repo` too. A matching live rule
+can start a Task when the action preview is on and the source grants it.
+For isolated repairs, use GitHub's exact spelling in the source, the repair
+profiles and the Project's Git origin.
+
+If you key episodes on `run.head_branch` and your rule still matches fork
+runs, each matching fork run attempt gets its own episode and can start an
+action within the rule's rate limit. The recovery matcher cannot close
+those episodes. A fork run named `main` cannot close the source repository's
+`main` episode either.
 
 With the **GitHub automation Tasks** feature preview enabled, a Station
 operator can choose a standing Task for a GitHub workflow rule. Pick an

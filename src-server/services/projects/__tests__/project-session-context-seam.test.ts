@@ -24,6 +24,7 @@ import {
 import { assembleTurnProvenanceEnvelopes } from '@kontourai/station-shared/turn-provenance-fold';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { withMemoryBriefRequest } from '../../../knowledge-store/memory-brief-provider.js';
 import type {
   ProviderAdapterShape,
   ProviderSendTurnInput,
@@ -121,6 +122,7 @@ class RecordingAdapter implements ProviderAdapterShape {
       capabilities: ['agent-runtime'],
       engineId: engineId(provider === 'station-agent' ? 'station' : provider),
       builtin: true,
+      ...(provider === 'station-agent' ? {} : { privateMemoryFirstTurn: true }),
       modelLaunch: {
         defaultAtStart: 'engine-selected',
         omissionAtResume: 'engine-selected',
@@ -227,18 +229,25 @@ describe('a new Session in a Project starts with its brief and memory on every e
     eventStore.close?.();
   });
 
-  async function startIn(engine: Engine, projectSlug: string) {
+  async function startIn(engine: Engine, projectSlug: string, userId?: string) {
     sessionCount += 1;
     const threadId = `${engine}-${projectSlug}-${sessionCount}`;
-    await service.dispatch({
-      type: 'startSession',
-      input: {
-        threadId,
-        provider: engine,
-        cwd: tmp,
-        metadata: { projectSlug, agentSlug: 'agent' },
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId,
+          provider: engine,
+          cwd: tmp,
+          metadata: {
+            projectSlug,
+            agentSlug: 'agent',
+            ...(userId ? { userId } : {}),
+          },
+        },
       },
-    });
+      { userId },
+    );
     await vi.waitFor(() =>
       expect(
         eventStore
@@ -267,6 +276,57 @@ describe('a new Session in a Project starts with its brief and memory on every e
       .listEvents(threadId)
       .map((row) => row.payload as CanonicalRuntimeEvent);
   }
+
+  test.each(['claude', 'codex', 'acp'] as const)(
+    '%s gets private brief on its first owner turn without adding it to ambient replay',
+    async (engine) => {
+      const userId = 'human:owner';
+      const threadId = await startIn(engine, 'export', userId);
+      expect(service.sessionRecordedOwnerId(threadId)).toBe(userId);
+      const adapter = adapters.find((item) => item.provider === engine)!;
+      const text =
+        'Private background. Use the owner-specific release checklist.';
+      const delivered = vi.fn();
+      const read = vi.fn(async () => ({
+        text,
+        entries: 1,
+        delivered,
+        abandoned: () => {},
+        isCurrent: () => true,
+      }));
+      const send = (input: string) =>
+        withMemoryBriefRequest(read, () =>
+          service.dispatch(
+            { type: 'sendTurn', input: { threadId, input } },
+            { userId },
+            { personAuthored: true },
+          ),
+        );
+
+      await send('Start the export.');
+      const first = adapter.sendTurn.mock.calls[0]?.[0];
+      expect(read).toHaveBeenCalledWith(
+        expect.objectContaining({
+          relayOwner: userId,
+          conversationId: threadId,
+        }),
+      );
+      expect(first?.input).toContain(text);
+      expect(first?.displayInput).toBe('Start the export.');
+      expect(first?.ambientContext ?? '').not.toContain(text);
+      expect(delivered).toHaveBeenCalledOnce();
+      await vi.waitFor(() =>
+        expect(
+          canonicalEvents(threadId).some((e) => e.method === 'turn.completed'),
+        ).toBe(true),
+      );
+      expect(JSON.stringify(canonicalEvents(threadId))).not.toContain(text);
+
+      await send('Continue the export.');
+      expect(adapter.sendTurn.mock.calls[1]?.[0].input).not.toContain(text);
+      expect(read).toHaveBeenCalledOnce();
+    },
+  );
 
   for (const engine of ENGINE_FAMILIES) {
     test(`${engine}: the first turn carries the brief and memory index, and the receipt shows both`, async () => {
