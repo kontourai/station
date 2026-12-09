@@ -262,6 +262,9 @@ vi.mock('../../../App', () => ({
     return <div>Operator workspace</div>;
   },
 }));
+vi.mock('../../../app-shell/ShellBootBoundary', () => ({
+  ShellBootBoundary: Through,
+}));
 function expectOperatorProviderPlacement() {
   const workspace = screen.getByText('Operator workspace');
   const navigation = screen.getByTestId('entry-navigation');

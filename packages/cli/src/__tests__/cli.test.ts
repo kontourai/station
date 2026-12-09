@@ -920,6 +920,7 @@ describe('runCli', () => {
       logFile: undefined,
       readinessFile: undefined,
       rotateLogOnRestart: false,
+      safeMode: false,
       serverPort: 3242,
       consentPort: 3245,
       uiPort: 5274,
