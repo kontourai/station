@@ -1,0 +1,19 @@
+{
+  "revision": "7f5c38e8cf7368b20253cef72122c1c999464069",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Rechecked the observer after defining the exception by the closed provider ambiguity code and refusal phase. Settlement still owns the refusal, and diagnostic observation cannot independently release an invoking row. The real linked SQLite early-observation test and the provider durability backstop passed.","inputs":["src-server/services/orchestration/session-turn-boundary-binding.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Rechecked the observer after defining the exception by the closed provider ambiguity code and refusal phase. Settlement still owns the refusal, and diagnostic observation cannot independently release an invoking row. The real linked SQLite early-observation test and the provider durability backstop passed.","inputs":["src-server/services/orchestration/session-turn-boundary-binding.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Rechecked the observer after defining the exception by the closed provider ambiguity code and refusal phase. Settlement still owns the refusal, and diagnostic observation cannot independently release an invoking row. The real linked SQLite early-observation test and the provider durability backstop passed.","inputs":["src-server/services/orchestration/session-turn-boundary-binding.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Rechecked the observer after defining the exception by the closed provider ambiguity code and refusal phase. Settlement still owns the refusal, and diagnostic observation cannot independently release an invoking row. The real linked SQLite early-observation test and the provider durability backstop passed.","inputs":["src-server/services/orchestration/session-turn-boundary-binding.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Rechecked the observer after defining the exception by the closed provider ambiguity code and refusal phase. Settlement still owns the refusal, and diagnostic observation cannot independently release an invoking row. The real linked SQLite early-observation test and the provider durability backstop passed.","inputs":["src-server/services/orchestration/session-turn-boundary-binding.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Rechecked the observer after defining the exception by the closed provider ambiguity code and refusal phase. Settlement still owns the refusal, and diagnostic observation cannot independently release an invoking row. The real linked SQLite early-observation test and the provider durability backstop passed.","inputs":["src-server/services/orchestration/session-turn-boundary-binding.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The reopened event-store fixture now asserts the retained terminal attribution names the fourth turn exactly. The settled-stop bounds and preceding history in the fixture are unchanged. The two-file event-store and relay run passed 278 tests.","inputs":["src-server/services/orchestration/__tests__/event-store.test.ts"]}
+  ]
+}
