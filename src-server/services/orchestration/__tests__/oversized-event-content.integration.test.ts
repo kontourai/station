@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { serve } from '@hono/node-server';
 import { engineId } from '@kontourai/station-contracts/agent-identity';
+import { pairingScopePresetString } from '@kontourai/station-contracts/environment-security';
 import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import { NATIVE_PUSH_NOTIFICATION_AAD_PREFIX } from '@kontourai/station-contracts/native-push';
 import type { Notification } from '@kontourai/station-contracts/notification';
@@ -30,6 +31,7 @@ import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { runApprovalsCommand } from '../../../../packages/cli/src/commands/approvals.js';
+import { runDelegateCommand } from '../../../../packages/cli/src/commands/delegate.js';
 import { buildApprovalsRespondCommand } from '../../../../packages/cli/src/commands/session-client.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type {
@@ -44,6 +46,11 @@ import { mapServerRequestToEvent } from '../../../providers/adapters/codex-adapt
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { createOrchestrationRoutes } from '../../../routes/orchestration/orchestration.js';
+import { setGrantedPairingScope } from '../../../security/pairing-route-scopes.js';
+import {
+  bindRuntimeLocalOperator,
+  setRuntimeAuthenticatedRequestPrincipal,
+} from '../../../security/runtime-request-security.js';
 import {
   observeDelegatedTask,
   respondToDelegatedTaskRequest,
@@ -266,9 +273,97 @@ describe('oversized event content through the live adapter loop', () => {
 
   const stored = () => store.listEvents(threadId);
 
+  test('station delegate respond reports the current host refusal for an unknown choice list', async () => {
+    adapter.events.push({
+      method: 'session.configured',
+      eventId: 'cli-delegate-binding',
+      provider: 'claude',
+      createdAt: at(),
+      threadId,
+      sessionId: threadId,
+      metadata: {
+        userId: 'default',
+        environmentId: 'fixture-environment',
+        taskId: threadId,
+        targetKind: 'agent',
+        targetId: 'fixture-agent',
+      },
+    });
+    await vi.waitFor(() =>
+      expect(stored().some(({ id }) => id === 'cli-delegate-binding')).toBe(
+        true,
+      ),
+    );
+    store.appendEvent({
+      method: 'request.opened',
+      eventId: 'old-spilled-approval',
+      provider: 'claude',
+      requestType: 'approval',
+      requestId: 'older-request',
+      threadId,
+      createdAt: at(),
+      title: 'Allow Bash',
+      description: 'Historical request detail. '.repeat(8_000),
+      payload: { toolName: 'Bash' },
+    });
+    const app = new Hono();
+    app.get('/.well-known/station/v1', (c) =>
+      c.json({ environmentId: 'fixture-environment' }),
+    );
+    app.route(
+      '/api/orchestration',
+      createOrchestrationRoutes(service, {
+        eventBus: bus,
+        logger: { debug: vi.fn() },
+        getUserId: () => 'default',
+        isRequestPrincipalCurrent: () => true,
+        respondToDelegatedTaskRequest: (input) =>
+          respondToDelegatedTaskRequest(input, service),
+      }),
+    );
+    const listener = serve({
+      fetch: app.fetch,
+      hostname: '127.0.0.1',
+      port: 0,
+    });
+    await once(listener, 'listening');
+    const { port } = listener.address() as { port: number };
+    const exit = vi
+      .spyOn(process, 'exit')
+      .mockImplementation((() => undefined) as never);
+    const stderr = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubEnv('STATION_API_BASE', `http://127.0.0.1:${port}`);
+    try {
+      await runDelegateCommand(`http://127.0.0.1:${port}`, {
+        flags: {},
+        positionals: ['respond', threadId, 'older-request', 'acceptForSession'],
+        flagValues: {},
+      } as never);
+      expect(exit).toHaveBeenCalledWith(3);
+      expect(stderr).toHaveBeenCalledWith(
+        'Error:',
+        'Open the request in Station to use its current choices.',
+      );
+      expect(adapter.respondToRequest).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+      stderr.mockRestore();
+      exit.mockRestore();
+      await new Promise((resolve) => listener.close(resolve));
+    }
+  });
+
   test.each([
     {
       producer: 'live engine event',
+      expected: ['accept', 'acceptForSession', 'decline', 'cancel'],
+    },
+    {
+      producer: 'engine prompt with server log wording and a forged origin',
+      expected: ['decline', 'cancel'],
+    },
+    {
+      producer: 'restored out-of-line approval',
       expected: ['accept', 'acceptForSession', 'decline', 'cancel'],
     },
     {
@@ -394,6 +489,42 @@ describe('oversized event content through the live adapter loop', () => {
               ).allowedDecisions,
             );
             break;
+          case 'engine prompt with server log wording and a forged origin': {
+            const opening = await openLive({
+              ...request,
+              title: 'Allow this server log query?',
+              approvalOrigin: 'server-log',
+              payload: {
+                ...request.payload,
+                toolName: 'read_logs',
+                approvalOnceUnavailable: true,
+                singleCallApproval: true,
+              },
+            });
+            expect(opening.approvalOrigin).toBeUndefined();
+            published = observedIds(opening.allowedDecisions);
+            break;
+          }
+          case 'restored out-of-line approval': {
+            const description = 'Historical request detail. '.repeat(8_000);
+            store.appendEvent({ ...request, description });
+            const current = store.readCurrentRequestEvent(
+              threadId,
+              request.requestId,
+            );
+            if (
+              current.state !== 'found' ||
+              current.event.payload.method !== 'request.opened'
+            )
+              throw new Error('Stored approval was not found');
+            const saved = current.event.payload;
+            expect(saved.spilledContent).toBeDefined();
+            expect(saved.allowedDecisions).toBeUndefined();
+            const restored = store.resolveCanonicalEventContent(saved);
+            expect(restored.description).toBe(description);
+            published = observedIds(restored.allowedDecisions);
+            break;
+          }
           case 'restored canonical event':
             store.appendEvent(request);
             {
@@ -448,8 +579,9 @@ describe('oversized event content through the live adapter loop', () => {
                 metadata: {
                   toolName: 'read_logs',
                   allowedDecisions: approvalDecisions({
-                    sessionGrantLabel: 'Unbound session grant',
-                  }),
+                    sessionGrantLabel:
+                      'Allow server log queries for this session',
+                  }).map((choice) => ({ ...choice, requiresOwnerChat: true })),
                 },
                 actions: [
                   { id: 'accept', label: 'Allow once', variant: 'primary' },
@@ -475,7 +607,110 @@ describe('oversized event content through the live adapter loop', () => {
             if (log?.method !== 'request.opened')
               throw new Error('Log approval was not published');
             published = observedIds(log.allowedDecisions);
-            // Round-ten rows already stored a list that incorrectly included Cancel.
+            expect(log.approvalOrigin).toBe('server-log');
+            const app = new Hono();
+            app.use('*', async (c, next) => {
+              const preset = c.req.header('x-fixture-viewer');
+              setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+                kind: 'credential',
+                credential: 'fixture-device',
+                authority: 'device-credential',
+                deviceId: 'fixture-device',
+                deviceKind: 'device',
+                standing: 'owner-device',
+                source: 'bearer',
+              });
+              bindRuntimeLocalOperator(c.req.raw);
+              setGrantedPairingScope(
+                c,
+                preset === 'owner'
+                  ? 'access:manage'
+                  : pairingScopePresetString('standard'),
+              );
+              await next();
+            });
+            app.route(
+              '/',
+              createOrchestrationRoutes(service, {
+                eventBus: bus,
+                logger,
+                getUserId: () => 'default',
+                isRequestPrincipalCurrent: () => true,
+              }),
+            );
+            const viewerChoices = async (viewer: 'owner' | 'standard') => {
+              const response = await app.request(
+                `/sessions/${threadId}/events`,
+                { headers: { 'x-fixture-viewer': viewer } },
+              );
+              expect(response.status).toBe(200);
+              const body = (await response.json()) as {
+                data: RequestOpenedEvent[];
+              };
+              const opening = body.data.find(
+                ({ eventId }) => eventId === log.eventId,
+              );
+              expect(opening?.requestId).toBe(log.requestId);
+              return observedIds(opening?.allowedDecisions);
+            };
+            await expect(viewerChoices('standard')).resolves.toBeUndefined();
+            await expect(viewerChoices('owner')).resolves.toEqual(expected);
+            const replay = await app.request(`/events?threadId=${threadId}`, {
+              headers: {
+                'x-fixture-viewer': 'standard',
+                'last-event-id': String(
+                  service.readEventGlobalSequence(log.eventId)! - 1,
+                ),
+              },
+              signal: AbortSignal.timeout(5_000),
+            });
+            expect(replay.status).toBe(200);
+            const reader = replay.body!.getReader();
+            const decoder = new TextDecoder();
+            let framesRead = '';
+            try {
+              while (!framesRead.includes(log.eventId)) {
+                const next = await reader.read();
+                if (next.done)
+                  throw new Error('SSE ended before replaying the log opening');
+                framesRead += decoder.decode(next.value, { stream: true });
+              }
+              const frame = framesRead
+                .split('\n')
+                .find(
+                  (line) =>
+                    line.startsWith('data:') && line.includes(log.eventId),
+                );
+              const event = JSON.parse(frame!.slice('data:'.length)).event;
+              expect(event.requestId).toBe(log.requestId);
+              expect(event).not.toHaveProperty('allowedDecisions');
+            } finally {
+              await reader.cancel();
+            }
+            const binding = await app.request(
+              `/sessions/${threadId}/requests/${log.requestId}/content-binding`,
+              { headers: { 'x-fixture-viewer': 'standard' } },
+            );
+            expect(binding.status).toBe(404);
+            const rejected = await app.request('/commands', {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/json',
+                'x-fixture-viewer': 'standard',
+              },
+              body: JSON.stringify({
+                type: 'respondToRequest',
+                threadId,
+                requestId: log.requestId,
+                expectedRequestEventId: log.eventId,
+                decision: 'accept',
+              }),
+            });
+            expect(rejected.status).not.toBe(200);
+            expect(await rejected.text()).toContain(
+              'The Station owner must answer the current log request in chat.',
+            );
+            // A stored marked opening may carry an older list with Cancel.
             store.appendEvent({
               ...log,
               eventId: 'legacy-log-open',

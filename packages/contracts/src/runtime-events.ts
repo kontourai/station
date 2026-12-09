@@ -986,6 +986,8 @@ export interface ToolCompletedEvent extends CanonicalRuntimeEventBase {
 export interface RequestOpenedEvent extends CanonicalRuntimeEventBase {
   /** Host-authored choices. Absent on older peers means unavailable. */
   allowedDecisions?: AllowedApprovalDecision[];
+  /** Set by Station's own log reader. Adapter events cannot set this. */
+  approvalOrigin?: 'server-log';
   method: 'request.opened';
   requestId: string;
   /** False for an asynchronous question; absent retains blocking behavior. */

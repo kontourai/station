@@ -79,11 +79,11 @@ afterEach(() => {
   setClientCredentialResolver(undefined);
 });
 test.each([
-  { version: 'current', matches: true },
-  { version: 'changed', matches: false },
+  { version: 'current', changesBeforeClick: false },
+  { version: 'changed before click', changesBeforeClick: true },
 ])(
   'an exact inspector gates Approve once on the $version complete content binding',
-  async ({ matches }) => {
+  async ({ changesBeforeClick }) => {
     const request = {
       method: 'request.opened',
       eventId: reference.requestEventId,
@@ -97,7 +97,7 @@ test.each([
       arguments: { command: 'fixture command shown in the inspector' },
     };
     const sha = storedEventDigest(request, [tool]);
-    const actualDigest = matches ? sha : 'sha256-' + '0'.repeat(64);
+    let actualDigest = sha;
     let release!: () => void;
     const bindingGate = new Promise<void>((resolve) => {
       release = resolve;
@@ -117,7 +117,7 @@ test.each([
       return response({ ...open, approvalContentDigest: actualDigest });
     });
     vi.stubGlobal('fetch', fetch);
-    mount();
+    const { client } = mount();
     const approve = await screen.findByRole<HTMLButtonElement>('button', {
       name: 'Approve once',
     });
@@ -130,17 +130,31 @@ test.each([
       false,
     );
     await act(async () => release());
-    if (!matches) {
+    await screen.findByText(/fixture command shown in the inspector/);
+    expect(approve.disabled).toBe(false);
+    if (changesBeforeClick) {
+      actualDigest = 'sha256-' + '0'.repeat(64);
+      await act(async () => {
+        // The response is in the inspection cache before React has painted
+        // its disabled state. This click still reaches the mounted handler.
+        await client.refetchQueries({
+          queryKey: attentionRequestQueryKey(reference, authority),
+          exact: true,
+        });
+        expect(
+          client.getQueryData(attentionRequestQueryKey(reference, authority)),
+        ).toMatchObject({ approvalContentDigest: actualDigest });
+        expect(approve.disabled).toBe(false);
+        fireEvent.click(approve);
+      });
+      expect(client.getMutationCache().getAll()).toHaveLength(0);
       await screen.findByText('Open the chat to load the full request.');
       expect(approve.disabled).toBe(true);
-      fireEvent.click(approve);
       expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(
         false,
       );
       return;
     }
-    await screen.findByText(/fixture command shown in the inspector/);
-    expect(approve.disabled).toBe(false);
     fireEvent.click(approve);
     await waitFor(() => {
       const post = fetch.mock.calls.find(([, init]) => init?.method === 'POST');

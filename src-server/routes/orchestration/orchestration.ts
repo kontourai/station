@@ -45,7 +45,6 @@ import type {
 } from '@kontourai/station-contracts/delegation-group';
 import {
   CLIENT_PROTOCOL_HEADER,
-  pairingScopeIncludes,
   readClientProtocolHeader,
 } from '@kontourai/station-contracts/environment-security';
 import {
@@ -61,6 +60,7 @@ import {
 import { MANAGED_POLICY_ENGINE_REFUSED_CODE } from '@kontourai/station-contracts/managed-policy-engines';
 import type {
   OrchestrationEngineStartWaitFrame,
+  OrchestrationSequencedEvent,
   TerminalProcessDetail,
   TerminalProcessSummary,
   TurnDeliveryInspection,
@@ -93,6 +93,7 @@ import {
 } from '@kontourai/station-contracts/provider';
 import { RESOURCE_ENGINE_START_CAPACITY_CODE } from '@kontourai/station-contracts/provider-failure';
 import { isRuntimeEventContentDigest } from '@kontourai/station-contracts/runtime-event-content';
+import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   ATTACHED_SESSION_CONTINUATION_REFRESH,
   ENGINE_MCP_SERVER_NAME_MAX_CHARS,
@@ -145,7 +146,7 @@ import type { StationControlDispatchScope } from '../../runtime/mcp/station-cont
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import {
   type FullAccessGrant,
-  isOperatorInPersonNotAgent,
+  mayAnswerServerLogRequest,
   requestMayBeAnAgent,
 } from '../../security/coding-authority.js';
 import { managedEngineRefusalBody } from '../../security/managed-engine-limits.js';
@@ -163,6 +164,7 @@ import {
   stationControlRequestCurrent,
 } from '../../security/station-control-request-authority.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import { approvalEventForViewer } from '../../services/orchestration/approval-choices.js';
 import {
   type CliSessionGroupDispatchAdmission,
   type CliSessionGroupHost,
@@ -2717,6 +2719,37 @@ export function createOrchestrationRoutes(
     id?: string;
     threadId?: string;
     isAuthorized?: () => boolean;
+    nonOwnerData?: string;
+  };
+  const canAnswerLogInChat = (c: Context) =>
+    mayAnswerServerLogRequest(
+      c.req.raw,
+      deps.isRequestPrincipalCurrent,
+      grantedPairingScope(c),
+    );
+  const eventsForViewer = <T extends { events: OrchestrationSequencedEvent[] }>(
+    result: T,
+    c: Context,
+  ): T =>
+    canAnswerLogInChat(c)
+      ? result
+      : {
+          ...result,
+          events: result.events.map((row) => ({
+            ...row,
+            event: approvalEventForViewer(row.event, false),
+          })),
+        };
+
+  const serializeStreamEvent = (
+    event: CanonicalRuntimeEvent,
+    sidecars: Record<string, unknown>,
+  ) => {
+    const data = JSON.stringify({ ...sidecars, event });
+    const visible = approvalEventForViewer(event, false);
+    return visible === event
+      ? { data }
+      : { data, nonOwnerData: JSON.stringify({ ...sidecars, event: visible }) };
   };
   // EventBus hands the same envelope to every subscriber synchronously.
   const liveFrames = new WeakMap<
@@ -2726,13 +2759,7 @@ export function createOrchestrationRoutes(
   const prepareLiveFrame = (evt: { data?: Record<string, unknown> }) => {
     const cached = liveFrames.get(evt);
     if (cached) return cached;
-    const event = evt.data?.event as {
-      threadId: string;
-      eventId?: string;
-      method?: string;
-      namespace?: string;
-      type?: string;
-    };
+    const event = evt.data?.event as CanonicalRuntimeEvent;
     const globalSequence =
       typeof evt.data?.globalSequence === 'number'
         ? evt.data.globalSequence
@@ -2743,7 +2770,7 @@ export function createOrchestrationRoutes(
     const { globalSequence: _sequence, ...payload } = evt.data ?? {};
     const frame: StreamFrame = {
       event: SERVER_EVENTS.ORCHESTRATION_EVENT,
-      data: JSON.stringify({ ...payload, conversation }),
+      ...serializeStreamEvent(event, { ...payload, conversation }),
       threadId: event.threadId,
       ...(globalSequence !== undefined ? { id: String(globalSequence) } : {}),
     };
@@ -7356,7 +7383,10 @@ export function createOrchestrationRoutes(
     if (!detail) {
       return c.json({ success: false, error: 'Session not found' }, 404);
     }
-    return c.json({ success: true, data: detail.events });
+    const events = canAnswerLogInChat(c)
+      ? detail.events
+      : detail.events.map((event) => approvalEventForViewer(event, false));
+    return c.json({ success: true, data: events });
   });
 
   app.get('/sessions/:threadId/event-page', async (c) => {
@@ -7380,7 +7410,7 @@ export function createOrchestrationRoutes(
     if (!data) {
       return c.json({ success: false, error: 'Session not found' }, 404);
     }
-    return c.json({ success: true, data });
+    return c.json({ success: true, data: eventsForViewer(data, c) });
   });
 
   app.get('/sessions/:threadId/event-window', async (c) => {
@@ -7397,7 +7427,7 @@ export function createOrchestrationRoutes(
     );
     if (!data)
       return c.json({ success: false, error: 'Session not found' }, 404);
-    return c.json({ success: true, data });
+    return c.json({ success: true, data: eventsForViewer(data, c) });
   });
 
   /**
@@ -7460,7 +7490,11 @@ export function createOrchestrationRoutes(
       param(c, 'requestId'),
       readAuthorityFor(c),
     );
-    if (!binding)
+    if (
+      !binding ||
+      (!canAnswerLogInChat(c) &&
+        approvalEventForViewer(binding.request, false) !== binding.request)
+    )
       return c.json({ success: false, error: 'Request not found' }, 404);
     return c.json({ success: true, data: binding });
   });
@@ -7485,7 +7519,7 @@ export function createOrchestrationRoutes(
     return c.json({
       success: true,
       data: {
-        ...data,
+        ...eventsForViewer(data, c),
         ...(eligibility
           ? {
               memoryContinuation: {
@@ -8436,7 +8470,7 @@ export function createOrchestrationRoutes(
       );
       if (!data)
         return c.json({ success: false, error: 'Session not found' }, 404);
-      return c.json({ success: true, data });
+      return c.json({ success: true, data: eventsForViewer(data, c) });
     }
     const data = await orchestrationService.readSession(
       param(c, 'threadId'),
@@ -8445,7 +8479,17 @@ export function createOrchestrationRoutes(
     if (!data) {
       return c.json({ success: false, error: 'Session not found' }, 404);
     }
-    return c.json({ success: true, data });
+    return c.json({
+      success: true,
+      data: canAnswerLogInChat(c)
+        ? data
+        : {
+            ...data,
+            events: data.events.map((event) =>
+              approvalEventForViewer(event, false),
+            ),
+          },
+    });
   });
 
   app.get('/processes/terminals', async (c) => {
@@ -8675,13 +8719,7 @@ export function createOrchestrationRoutes(
               : {}),
             ...(command.type === 'respondToRequest'
               ? {
-                  serverLogReadDecisionAuthorized: () =>
-                    isOperatorInPersonNotAgent(c.req.raw) &&
-                    deps.isRequestPrincipalCurrent?.(c.req.raw) === true &&
-                    pairingScopeIncludes(
-                      grantedPairingScope(c) ?? 'access:manage',
-                      'access:manage',
-                    ),
+                  serverLogReadDecisionAuthorized: () => canAnswerLogInChat(c),
                 }
               : {}),
             // A person's Stop, by Station's person check: never a delegation-
@@ -9094,9 +9132,14 @@ export function createOrchestrationRoutes(
             const {
               threadId: _threadId,
               isAuthorized: _isAuthorized,
+              nonOwnerData,
               ...wire
             } = frame;
-            await stream.writeSSE(wire);
+            await stream.writeSSE(
+              nonOwnerData !== undefined && !canAnswerLogInChat(c)
+                ? { ...wire, data: nonOwnerData }
+                : wire,
+            );
             framesWritten++;
           }
           if (frame.id !== undefined)
@@ -9155,12 +9198,12 @@ export function createOrchestrationRoutes(
                     for (const persisted of page.events)
                       await writeAuthorized({
                         event: SERVER_EVENTS.ORCHESTRATION_EVENT,
-                        data: JSON.stringify({
-                          event: persisted.payload,
-                          ...orchestrationService.replayTurnProvenanceSidecar(
+                        ...serializeStreamEvent(
+                          persisted.payload,
+                          orchestrationService.replayTurnProvenanceSidecar(
                             persisted.payload,
-                          ),
-                        }),
+                          ) ?? {},
+                        ),
                         id: String(persisted.globalSequence),
                         threadId: persisted.threadId,
                       });
@@ -9533,12 +9576,12 @@ export function createOrchestrationRoutes(
               authority,
             );
             for (const persisted of replayed) {
-              const data = JSON.stringify({
-                event: persisted.payload,
-                ...orchestrationService.replayTurnProvenanceSidecar(
+              const payload = serializeStreamEvent(
+                persisted.payload,
+                orchestrationService.replayTurnProvenanceSidecar(
                   persisted.payload,
-                ),
-              });
+                ) ?? {},
+              );
               await writeAuthorized({
                 event: SERVER_EVENTS.ORCHESTRATION_EVENT,
                 // archive#1410 (D2): a turn that completed while this client
@@ -9547,7 +9590,7 @@ export function createOrchestrationRoutes(
                 // refetch — so the replayed frame must carry the same
                 // provenance sibling the live frame did, or that turn's card
                 // stays missing until the next remount.
-                data,
+                ...payload,
                 id: String(persisted.globalSequence),
               });
             }

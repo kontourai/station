@@ -1,6 +1,6 @@
 import {
   type AllowedApprovalDecision,
-  isServerLogApprovalIdentity,
+  approvalChoicesOutsideOwnerChat,
 } from '@kontourai/station-contracts/input-request';
 import type {
   CanonicalRuntimeEvent,
@@ -23,10 +23,7 @@ import {
 } from '@kontourai/station-shared/tool-request-preview';
 
 function isServerLogApproval(event: RequestOpenedEvent): boolean {
-  return (
-    event.requestType === 'approval' &&
-    isServerLogApprovalIdentity(event.title, event.payload?.toolName)
-  );
+  return event.approvalOrigin === 'server-log';
 }
 
 export function computeAllowedApprovalDecisions(
@@ -77,6 +74,30 @@ export function publishApprovalDecisions(
   const { allowedDecisions: _adapterChoices, ...opening } = event;
   const allowedDecisions = computeAllowedApprovalDecisions(opening);
   return allowedDecisions ? { ...opening, allowedDecisions } : opening;
+}
+
+/** Project owner-chat choices at the authenticated viewer boundary. */
+export function approvalChoicesForViewer<
+  T extends { allowedDecisions?: AllowedApprovalDecision[] },
+>(source: T, ownerChat: boolean): T {
+  if (
+    ownerChat ||
+    !source.allowedDecisions?.some(
+      (choice) => choice.decision !== 'cancel' && choice.requiresOwnerChat,
+    )
+  )
+    return source;
+  const visible = approvalChoicesOutsideOwnerChat(source.allowedDecisions);
+  return { ...source, allowedDecisions: visible?.length ? visible : undefined };
+}
+
+export function approvalEventForViewer(
+  event: CanonicalRuntimeEvent,
+  ownerChat: boolean,
+): CanonicalRuntimeEvent {
+  return event.method === 'request.opened'
+    ? approvalChoicesForViewer(event, ownerChat)
+    : event;
 }
 
 export function restoreApprovalDecisions(

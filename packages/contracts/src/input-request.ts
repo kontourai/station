@@ -206,16 +206,6 @@ export interface InputRequestDecisionBody {
  */
 export type SessionGrantScope = 'server' | 'rule' | 'all';
 
-export const SERVER_LOG_APPROVAL_TITLE = 'Allow this server log query?';
-
-/** Identifies existing server-written log approval events and notifications. */
-export function isServerLogApprovalIdentity(
-  title: unknown,
-  toolName: unknown,
-): boolean {
-  return title === SERVER_LOG_APPROVAL_TITLE && toolName === 'read_logs';
-}
-
 /** Decisions published by the host for one exact approval opening. */
 export type AllowedApprovalDecision =
   | (InputRequestDecisionOption & {

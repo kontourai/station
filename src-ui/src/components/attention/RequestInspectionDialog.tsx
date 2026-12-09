@@ -1,4 +1,7 @@
-import type { AttentionRequestReference } from '@kontourai/station-contracts/attention';
+import type {
+  AttentionRequestInspection,
+  AttentionRequestReference,
+} from '@kontourai/station-contracts/attention';
 import { useApiQuery, useQueryClient } from '@kontourai/station-sdk';
 import { loadApprovalContent } from '@kontourai/station-sdk/runtime-event-content';
 import { useMutation, useMutationState } from '@tanstack/react-query';
@@ -37,8 +40,9 @@ export function useExactRequestDecision(
   answer: ReturnType<typeof useApprovalAnswering>,
 ) {
   const current = authority.isCurrent();
+  const inspectionKey = answer.inspectionKey(reference, authority);
   const inspection = useApiQuery(
-    [...answer.inspectionKey(reference, authority)],
+    [...inspectionKey],
     (signal) => answer.inspect(reference, authority, signal),
     {
       enabled: current,
@@ -65,9 +69,7 @@ export function useExactRequestDecision(
   const queryClient = useQueryClient();
   const inFlight = useRef(false);
   const [checking, setChecking] = useState(false);
-  const [inspectionBase, inspectionAuthority] = answer
-    .inspectionKey(reference, authority)
-    .slice(1, 3);
+  const [inspectionBase, inspectionAuthority] = inspectionKey.slice(1, 3);
   const open = query.data?.state === 'open' ? query.data : undefined;
   const digest = open?.approvalContentDigest;
   const content = useApiQuery(
@@ -98,6 +100,15 @@ export function useExactRequestDecision(
       ? content.data
       : undefined;
   const canApprove = digest === undefined || loadedContent !== undefined;
+  const currentContentMatches = () => {
+    const latest =
+      queryClient.getQueryData<AttentionRequestInspection>(inspectionKey);
+    return (
+      canApprove &&
+      latest?.state === 'open' &&
+      latest.approvalContentDigest === digest
+    );
+  };
   const contentPreview =
     loadedContent && loadedContent.request.method === 'request.opened'
       ? JSON.stringify(
@@ -198,7 +209,7 @@ export function useExactRequestDecision(
         throw new Error(
           'Station authorization changed. Close and inspect the request again.',
         );
-      if (decision === 'accept' && !canApprove)
+      if (decision === 'accept' && !currentContentMatches())
         throw new Error('Load the full request before allowing it.');
       return answer.exact(
         reference,
@@ -249,7 +260,7 @@ export function useExactRequestDecision(
       query.data?.state !== 'open' ||
       !query.data.canRespond ||
       query.data.requiresAnswers ||
-      (decision === 'accept' && !canApprove) ||
+      (decision === 'accept' && !currentContentMatches()) ||
       !query.data.allowedDecisions?.some(
         (choice) => choice.decision === decision,
       )

@@ -5518,6 +5518,14 @@ export async function continueDelegatedTask(
   };
 }
 
+function requireDelegatedApprovalChoice(
+  choices: readonly AllowedApprovalDecision[] | undefined,
+  decision: RespondToDelegatedTaskRequestInput['decision'],
+): void {
+  if (!choices?.some((choice) => choice.decision === decision))
+    throw new Error('Open the request in Station to use its current choices.');
+}
+
 /** Resolve one currently open provider request through the task's binding. */
 export async function respondToDelegatedTaskRequest(
   input: RespondToDelegatedTaskRequestInput,
@@ -5542,14 +5550,14 @@ export async function respondToDelegatedTaskRequest(
         'receiver_execution_forwarding_refused',
         RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_forwarding_refused,
       );
-    if (
-      input.isRequestAuthorityCurrent &&
-      input.isRequestAuthorityCurrent() !== true
-    )
-      throw new ReceiverExecutionRefusal(
-        'receiver_execution_authority_changed',
-        RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_authority_changed,
-      );
+    const checkSender = () => {
+      if (input.isRequestAuthorityCurrent?.() === false)
+        throw new ReceiverExecutionRefusal(
+          'receiver_execution_authority_changed',
+          RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_authority_changed,
+        );
+    };
+    checkSender();
     // A decision goes only to the paired Station this Station recorded as
     // hosting the task: a body naming another environment is refused before
     // any outbound request, so a request id is never decided elsewhere.
@@ -5561,6 +5569,25 @@ export async function respondToDelegatedTaskRequest(
       );
       if (!hosted) throw new Error(PEER_RESPOND_ENVIRONMENT_MISMATCH_MESSAGE);
     }
+    const statusPath = `/api/orchestration/delegations/${encodeURIComponent(input.taskId)}`;
+    const statusQuery = new URLSearchParams(relayQuery(selectedTarget));
+    const observed = await getCanonical<DelegatedTaskSnapshot>(
+      selectedTarget,
+      statusQuery.size ? `${statusPath}?${statusQuery}` : statusPath,
+      'The selected Station could not read the delegated task',
+    ).catch((error: unknown) => {
+      if (error instanceof CanonicalDelegationReadError && error.status === 404)
+        return undefined;
+      throw error;
+    });
+    const pending = observed?.pendingRequest;
+    requireDelegatedApprovalChoice(
+      pending?.id === input.requestId
+        ? readAllowedApprovalDecisions(pending.allowedDecisions)
+        : undefined,
+      input.decision,
+    );
+    checkSender();
     // Same follow-up poster as the continue path — a receiver's closed
     // portable refusal keeps its code/403 here too.
     const handle = normalizeDelegatedIdentity(
@@ -5604,18 +5631,24 @@ export async function respondToDelegatedTaskRequest(
     input,
   );
   const events = loaded.detail.events ?? [];
-  const requestIsOpen = events.some(
-    (event) =>
-      event.method === 'request.opened' && event.requestId === input.requestId,
-  );
+  const readRequest = [...events]
+    .reverse()
+    .find(
+      (event) =>
+        event.method === 'request.opened' &&
+        event.requestId === input.requestId,
+    );
   const requestWasResolved = events.some(
     (event) =>
       event.method === 'request.resolved' &&
       event.requestId === input.requestId,
   );
-  if (!requestIsOpen || requestWasResolved) {
+  if (!readRequest || requestWasResolved)
     throw new Error('Delegated task request is not open');
-  }
+  requireDelegatedApprovalChoice(
+    pendingRequestPresentation(readRequest).allowedDecisions,
+    input.decision,
+  );
   // docs/design/event-content-spill.md: the server defines what an allow
   // must load (the request and the tool calls bound to it) and the digest
   // its gate checks. This tool fetches that binding and echoes its digest
@@ -5643,21 +5676,6 @@ export async function respondToDelegatedTaskRequest(
             loaded.target.requestOptions,
           ),
         ).catch(() => undefined);
-  const readRequest = [...events]
-    .reverse()
-    .find(
-      (event) =>
-        event.method === 'request.opened' &&
-        event.requestId === input.requestId,
-    );
-  const delegatedChoices = readRequest
-    ? pendingRequestPresentation(readRequest).allowedDecisions
-    : undefined;
-  if (
-    delegatedChoices &&
-    !delegatedChoices.some(({ decision }) => decision === input.decision)
-  )
-    throw new Error('Open the request in Station to use its current choices.');
   const readRequestEventId =
     typeof readRequest?.eventId === 'string' ? readRequest.eventId : undefined;
   const contentBinding = binding?.required

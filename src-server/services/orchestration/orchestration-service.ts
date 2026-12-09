@@ -69,7 +69,6 @@ import type { SessionGrantScope } from '@kontourai/station-contracts/input-reque
 import {
   type AllowedApprovalDecision,
   readAllowedApprovalDecisions,
-  SERVER_LOG_APPROVAL_TITLE,
 } from '@kontourai/station-contracts/input-request';
 import {
   type LearningReviewRevisionRef,
@@ -17908,7 +17907,8 @@ export class OrchestrationService {
           createdAt: new Date().toISOString(),
           method: 'request.opened',
           requestType: 'approval',
-          title: SERVER_LOG_APPROVAL_TITLE,
+          title: 'Allow this server log query?',
+          approvalOrigin: 'server-log',
           payload: { toolName: 'read_logs' },
           description,
         })
@@ -21325,6 +21325,10 @@ function withDeclaredApprovalLimits(
   logger: { warn(message: string, meta?: Record<string, unknown>): void },
 ): CanonicalRuntimeEvent {
   if (event.method !== 'request.opened') return event;
+  if (event.approvalOrigin !== undefined) {
+    const { approvalOrigin: _adapterOrigin, ...opening } = event;
+    event = opening;
+  }
   const declared = adapter.metadata.approvalDecisions;
   const offered = event.payload;
   const stripAll =

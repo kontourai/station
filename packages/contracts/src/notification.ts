@@ -1,6 +1,6 @@
 import {
   type AllowedApprovalDecision,
-  isServerLogApprovalIdentity,
+  approvalChoicesOutsideOwnerChat,
   readAllowedApprovalDecisions,
 } from './input-request.js';
 import type { SurfaceId } from './presence.js';
@@ -64,22 +64,17 @@ export function actionsFromApprovalDecisions(
 }
 
 export function publishedNotificationApprovalDecisions(
-  notification: Pick<Notification, 'source' | 'title' | 'metadata'>,
+  notification: Pick<Notification, 'source' | 'metadata'>,
 ): AllowedApprovalDecision[] | undefined {
   if (notification.source !== APPROVAL_INBOX_NOTIFICATION_SOURCE)
     return undefined;
-  if (
-    isServerLogApprovalIdentity(
-      notification.title,
-      notification.metadata?.toolName,
-    )
-  )
-    return [];
-  return readAllowedApprovalDecisions(notification.metadata?.allowedDecisions);
+  return approvalChoicesOutsideOwnerChat(
+    readAllowedApprovalDecisions(notification.metadata?.allowedDecisions),
+  );
 }
 
 export function notificationApprovalDecisionIds(
-  notification: Pick<Notification, 'source' | 'title' | 'metadata'>,
+  notification: Pick<Notification, 'source' | 'metadata'>,
 ): AllowedApprovalDecision['decision'][] | undefined {
   const choices = publishedNotificationApprovalDecisions(notification);
   return choices && [...new Set(choices.map(({ decision }) => decision))];
@@ -87,7 +82,7 @@ export function notificationApprovalDecisionIds(
 
 /** Approval inbox buttons always come from the published choice list. */
 export function publishedNotificationActions(
-  notification: Pick<Notification, 'source' | 'title' | 'actions' | 'metadata'>,
+  notification: Pick<Notification, 'source' | 'actions' | 'metadata'>,
 ): NotificationAction[] {
   return notification.source === APPROVAL_INBOX_NOTIFICATION_SOURCE
     ? actionsFromApprovalDecisions(

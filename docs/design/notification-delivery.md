@@ -296,9 +296,9 @@ forward. A client that has only an older observation or notification opens the
 request in Station while it waits for the choice list. The host also checks
 the current opening before dispatching a notification action. Phone activity
 cards say **Open** because tapping opens Station. The sealed push carries the
-decision IDs without the request body or grant labels. Server log requests
-open in chat for the Station owner. The notification offers Open so it
-can lead the owner to the request.
+decision IDs without the request body or grant labels. Station marks the
+requests its own log reader creates. Only the owner in chat receives their
+decision buttons. Other viewers and notifications get Open.
 
 The in-app approval toast sends the selected decision and opens its originating
 conversation. An accepted approval action in notification history or Attention

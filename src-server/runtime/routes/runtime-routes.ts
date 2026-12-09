@@ -14081,6 +14081,7 @@ export function configureRuntimeRoutes(
       ),
       isCurrentConversationPerson,
       sideChatsPreview,
+      isRequestPrincipalCurrent,
     ),
   );
   // The bytes behind a transcript's attachment chips. Separate from

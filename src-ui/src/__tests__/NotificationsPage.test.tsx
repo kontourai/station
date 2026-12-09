@@ -3,8 +3,12 @@
  */
 
 import type { AttentionProjection } from '@kontourai/station-contracts/attention';
-import type { Notification } from '@kontourai/station-contracts/notification';
+import {
+  actionsFromApprovalDecisions,
+  type Notification,
+} from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -283,35 +287,49 @@ describe('NotificationsPage', () => {
     navigate.mockReset();
   });
 
-  test('renders approval notifications with actions', () => {
-    attention = {
-      pendingCount: 1,
-      items: [
-        {
-          id: 'approval:notif-1',
-          kind: 'approval',
-          title: 'Approval needed',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          openHref: '/?surface=activity&session=thread-1',
-          source: {
-            notificationId: 'notif-1',
-            notificationSource: 'approval-inbox',
+  test.each([
+    ['published choices', approvalDecisions({})],
+    ['only Open when choices are missing', undefined],
+  ] as const)(
+    'renders approval notifications with %s',
+    (_name, allowedDecisions) => {
+      attention = {
+        pendingCount: 1,
+        items: [
+          {
+            id: 'approval:notif-1',
+            kind: 'approval',
+            title: 'Approval needed',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            openHref: '/?surface=activity&session=thread-1',
+            source: {
+              notificationId: 'notif-1',
+              notificationSource: 'approval-inbox',
+            },
+            allowedDecisions,
+            actions: actionsFromApprovalDecisions(allowedDecisions),
           },
-          actions: [{ id: 'accept', label: 'Allow once', variant: 'primary' }],
-        },
-      ],
-    };
+        ],
+      };
 
-    renderPage();
+      renderPage();
 
-    expect(screen.getAllByText('Approval request').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByText('Allow once'));
-    expect(action).toHaveBeenCalledWith(
-      { actionId: 'accept', id: 'notif-1' },
-      { onSuccess: expect.any(Function) },
-    );
-  });
+      expect(screen.getAllByText('Approval request').length).toBeGreaterThan(0);
+      if (!allowedDecisions) {
+        expect(screen.getByRole('link', { name: 'Open' })).toBeTruthy();
+        for (const name of ['Allow once', 'Deny', 'Allow for this session']) {
+          expect(screen.queryByRole('button', { name })).toBeNull();
+        }
+        return;
+      }
+      fireEvent.click(screen.getByText('Allow once'));
+      expect(action).toHaveBeenCalledWith(
+        { actionId: 'accept', id: 'notif-1' },
+        { onSuccess: expect.any(Function) },
+      );
+    },
+  );
 
   /*
    * #765 D5: an inbound pairing request used to file under passive Activity
