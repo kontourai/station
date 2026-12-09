@@ -90,6 +90,7 @@ import {
   type AutomationStepChoice,
   type AutomationSuppressionReason,
   automationStepQuestionKey,
+  isGitHubNewItemEventType,
 } from '@kontourai/station-contracts/automation';
 import {
   exactProcessIdentity,
@@ -1429,9 +1430,11 @@ class SqliteAutomationLedger implements AutomationLedger {
           )
           .all(...args) as Row[];
       const heldTypes =
-        scope.newItemPending === false ? AUTOMATION_EVENT_TYPES.slice(1) : [];
+        scope.newItemPending === false
+          ? AUTOMATION_EVENT_TYPES.filter(isGitHubNewItemEventType)
+          : [];
       const newItemFilter = heldTypes.length
-        ? " AND json_extract(body, '$.event.type') NOT IN (?, ?)"
+        ? ` AND json_extract(body, '$.event.type') NOT IN (${heldTypes.map(() => '?').join(', ')})`
         : '';
       const pending = this.db
         .prepare(
