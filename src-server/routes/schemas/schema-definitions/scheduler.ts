@@ -166,7 +166,6 @@ export const addJobSchema = z
     prompt: jobPrompt,
     agent: z.string().optional(),
     provider: z.string().optional(),
-    notifyStart: z.boolean().optional(),
     trustAllTools: z.boolean().optional(),
     retryCount: z.number().int().min(0).max(10).optional(),
     retryDelaySecs: z.number().int().min(0).max(3600).optional(),
@@ -226,12 +225,6 @@ export const addJobSchema = z
         message: 'External monitor cannot use generic retries',
       });
     }
-    if (value.notifyStart)
-      context.addIssue({
-        code: 'custom',
-        path: ['notifyStart'],
-        message: 'External monitor cannot use generic start notifications',
-      });
   });
 
 export const editJobSchema = z
@@ -247,7 +240,6 @@ export const editJobSchema = z
     prompt: jobPrompt.optional(),
     agent: z.string().optional(),
     enabled: z.boolean().optional(),
-    notifyStart: z.boolean().optional(),
     trustAllTools: z.boolean().optional(),
     retryCount: z.number().int().min(0).max(10).optional(),
     retryDelaySecs: z.number().int().min(0).max(3600).optional(),

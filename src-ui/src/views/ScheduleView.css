@@ -155,9 +155,17 @@
    only the equal widths are the form's own. */
 fieldset.schedule-mode-editor__tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   margin: 0;
   min-inline-size: 0;
+}
+
+fieldset.schedule-mode-editor__presets {
+  grid-template-columns: repeat(6, minmax(0, auto));
+}
+
+.schedule-read-back > p {
+  margin: 0;
 }
 
 .schedule-mode-editor__tab:focus-visible,
@@ -390,42 +398,6 @@ fieldset.schedule-mode-editor__tabs {
   color: var(--error-text);
 }
 
-.schedule__cron-preview {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-  align-items: center;
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  margin-top: 0.375rem;
-}
-
-.schedule__cron-human {
-  width: 100%;
-  font-size: var(--st-prose);
-  color: var(--accent-primary);
-  font-weight: 500;
-  margin-bottom: 0.25rem;
-}
-.schedule__cron-human--muted {
-  color: var(--text-muted);
-}
-.schedule__cron-label {
-  font-weight: 500;
-}
-/* The next fire times are values to read, not a hint: body text, so they
-   keep their contrast on the dialog surface in both themes. */
-.schedule__cron-time {
-  color: var(--st-text);
-  background: color-mix(in srgb, var(--k-text) 5%, transparent);
-  padding: 0.2rem 0.5rem;
-  border-radius: 0.375rem;
-  font-family: var(--font-mono);
-  font-size: var(--st-label);
-  border: 1px solid var(--border-primary);
-}
-
-/* ── Mobile responsive ── */
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   /* Small editable text makes iOS zoom the dialog beyond its viewport. */
   .schedule__field input,
@@ -455,7 +427,16 @@ fieldset.schedule-mode-editor__tabs {
     font-size: var(--st-heading);
   }
 
+  fieldset.schedule-mode-editor__presets {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .schedule-mode-editor__days {
+    gap: var(--k-space-1);
+  }
+
   .schedule-mode-editor__day {
+    min-width: 44px;
     min-height: 44px;
   }
 

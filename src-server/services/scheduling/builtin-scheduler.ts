@@ -2064,7 +2064,6 @@ export class BuiltinScheduler implements ISchedulerProvider {
       // A monitor has exactly one Task-Agent authority: monitor.agentId.
       // Never persist a second scheduler-level agent that could diverge.
       agent: opts.monitor ? undefined : opts.agent,
-      notifyStart: opts.notifyStart,
       retryCount: opts.retryCount,
       retryDelaySecs: opts.retryDelaySecs,
       ...(target ? { target } : {}),
@@ -2088,33 +2087,34 @@ export class BuiltinScheduler implements ISchedulerProvider {
       : schedulerJobSlugCandidates(displayName!);
     // A key is bound to the creator and to what was asked, so it replays only
     // the same request from the same person.
+    const fingerprintFields = {
+      name: opts.name?.trim() || undefined,
+      displayName,
+      cron: opts.cron,
+      schedule,
+      prompt: opts.prompt,
+      agent: opts.agent,
+      retryCount: opts.retryCount ?? 0,
+      retryDelaySecs: opts.retryDelaySecs ?? 0,
+      target,
+      projectId,
+      monitor: opts.monitor
+        ? {
+            ...opts.monitor,
+            budget: normalizeMonitorBudget(opts.monitor.budget),
+          }
+        : undefined,
+      trustAllTools: opts.trustAllTools === true,
+    };
     const request =
       typeof opts.requestKey === 'string' && opts.requestKey
         ? {
             key: opts.requestKey,
             scope: opts.createdBy?.userId ?? '',
-            fingerprint: createRequestFingerprint({
-              name: opts.name?.trim() || undefined,
-              displayName,
-              cron: opts.cron,
-              schedule,
-              prompt: opts.prompt,
-              agent: opts.agent,
-              // What the job will do, defaults applied: an omitted field and
-              // the same value sent explicitly are one request.
-              notifyStart: opts.notifyStart === true,
-              retryCount: opts.retryCount ?? 0,
-              retryDelaySecs: opts.retryDelaySecs ?? 0,
-              target,
-              projectId,
-              monitor: opts.monitor
-                ? {
-                    ...opts.monitor,
-                    budget: normalizeMonitorBudget(opts.monitor.budget),
-                  }
-                : undefined,
-              trustAllTools: opts.trustAllTools === true,
-            }),
+            fingerprint: createRequestFingerprint(fingerprintFields),
+            compatibleFingerprints: [false, true].map((notifyStart) =>
+              createRequestFingerprint({ ...fingerprintFields, notifyStart }),
+            ),
           }
         : undefined;
     for (const name of candidates) {
@@ -2559,7 +2559,6 @@ export class BuiltinScheduler implements ISchedulerProvider {
       prompt: SCHEDULER_STARTER_CHECK_PROMPT,
       agent: 'station',
       enabled: false,
-      notifyStart: false,
       retryCount: 0,
       createdAt: new Date(now).toISOString(),
     };

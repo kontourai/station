@@ -212,6 +212,22 @@ describe('Scheduler Routes', () => {
     }
   });
 
+  test("POST /jobs ignores an older client's notifyStart", async () => {
+    const { app, svc } = setup();
+    const response = await app.request('/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'old-client',
+        prompt: 'Review',
+        cron: '0 8 * * 1-5',
+        notifyStart: true,
+      }),
+    });
+    expect(response.status).toBe(200);
+    expect(svc.createJob.mock.calls[0]?.[0]).not.toHaveProperty('notifyStart');
+  });
+
   test('POST /jobs rejects ambiguous cron plus schedule input', async () => {
     const { app, svc } = setup();
     const response = await app.request('/jobs', {
@@ -873,6 +889,6 @@ describe('untargeted job owner', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: 'n', cron: '0 9 * * *', prompt: 'p' }),
     });
-    expect(svc.addJob.mock.calls[0]?.[0]).not.toHaveProperty('createdBy');
+    expect(svc.createJob.mock.calls[0]?.[0]).not.toHaveProperty('createdBy');
   });
 });

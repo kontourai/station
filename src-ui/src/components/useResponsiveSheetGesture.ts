@@ -48,6 +48,7 @@ const EXPANDED_ATTRIBUTE = 'data-sheet-expanded';
 interface UseResponsiveSheetGestureOptions {
   /** Preview on, phone width, open, dismissible, not an alertdialog. */
   enabled: boolean;
+  initialDetent: 'default' | 'full';
   overlayRef: RefObject<HTMLDivElement | null>;
   panelRef: RefObject<HTMLDivElement | null>;
   onDismiss: () => void;
@@ -140,6 +141,7 @@ export function useSheetGesturesPreview(): boolean {
  */
 export function useResponsiveSheetGesture({
   enabled,
+  initialDetent,
   overlayRef,
   panelRef,
   onDismiss,
@@ -197,6 +199,10 @@ export function useResponsiveSheetGesture({
       return;
     }
     syncHandle();
+    if (initialDetent === 'full') {
+      overlayRef.current?.setAttribute(EXPANDED_ATTRIBUTE, '');
+      syncHandle();
+    }
     window.addEventListener('resize', syncHandle);
     window.visualViewport?.addEventListener('resize', syncHandle);
     const observer =
@@ -210,7 +216,7 @@ export function useResponsiveSheetGesture({
       window.visualViewport?.removeEventListener('resize', syncHandle);
       observer?.disconnect();
     };
-  }, [enabled, overlayRef, panelRef, syncHandle]);
+  }, [enabled, initialDetent, overlayRef, panelRef, syncHandle]);
 
   // Withdrawing the gesture (closed, preview off, desktop width) returns the
   // sheet to its own CSS geometry.

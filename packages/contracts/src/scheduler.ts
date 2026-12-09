@@ -408,8 +408,6 @@ export interface SchedulerJob {
     reasonsDiffered?: boolean;
   }>;
   enabled: boolean;
-  /** Accepted for compatibility and ignored: Station sends no start notice. */
-  notifyStart?: boolean;
   retryCount?: number;
   retryDelaySecs?: number;
   lastRun?: string;
@@ -479,7 +477,6 @@ export interface AddJobOpts {
    * that timed out can be retried without a duplicate.
    */
   requestKey?: string;
-  notifyStart?: boolean;
   trustAllTools?: boolean;
   retryCount?: number;
   retryDelaySecs?: number;
@@ -507,7 +504,6 @@ export interface UpdateJobOpts {
   /** `null` removes the target, returning the job to a legacy file run. */
   target?: SchedulerAutomationTarget | null;
   enabled?: boolean;
-  notifyStart?: boolean;
   trustAllTools?: boolean;
   retryCount?: number;
   retryDelaySecs?: number;

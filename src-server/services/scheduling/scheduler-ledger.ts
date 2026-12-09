@@ -86,6 +86,7 @@ export interface StoredSchedulerJob {
   prompt: string;
   agent?: string;
   enabled: boolean;
+  // Old starter rows wrote false. Their stored definition still validates.
   notifyStart?: boolean;
   retryCount?: number;
   retryDelaySecs?: number;
@@ -322,6 +323,7 @@ export interface SchedulerRequestKey {
   readonly scope: string;
   /** A digest of the normalized request, so another intent cannot reuse it. */
   readonly fingerprint: string;
+  readonly compatibleFingerprints?: readonly string[];
 }
 
 /** The newest manual runs one job remembers keys for. */
@@ -1345,6 +1347,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
             | undefined;
           if (bound)
             return bound.fingerprint === request.fingerprint ||
+              request.compatibleFingerprints?.includes(bound.fingerprint) ||
               bound.fingerprint === LEGACY_REQUEST_FINGERPRINT
               ? ({ kind: 'replayed', name: bound.name } as const)
               : ({ kind: 'key-reused' } as const);
@@ -4914,7 +4917,7 @@ function validStarterManualJob(job: StoredSchedulerJob): boolean {
     job.prompt === SCHEDULER_STARTER_CHECK_PROMPT &&
     job.agent === 'station' &&
     job.enabled === false &&
-    job.notifyStart === false &&
+    job.notifyStart !== true &&
     job.retryCount === 0 &&
     job.cron === undefined &&
     job.lastRunMs === undefined &&
@@ -4935,7 +4938,6 @@ function starterJobDefinitionMatches(
     name: job.name,
     prompt: job.prompt,
     agent: job.agent,
-    notifyStart: job.notifyStart,
     retryCount: job.retryCount,
     retryDelaySecs: job.retryDelaySecs,
     cron: job.cron,

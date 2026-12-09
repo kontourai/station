@@ -86,6 +86,7 @@ interface DialogProps {
   role?: ResponsiveDialogSurfaceProps['role'];
   dismissible?: boolean;
   historyMode?: ResponsiveDialogSurfaceProps['historyMode'];
+  initialSheetDetent?: ResponsiveDialogSurfaceProps['initialSheetDetent'];
   initialFocusRef?: RefObject<HTMLElement | null>;
   initialFocusPolicy?: ResponsiveDialogSurfaceProps['initialFocusPolicy'];
   returnFocusTarget?: ResponsiveDialogSurfaceProps['returnFocusTarget'];
@@ -147,6 +148,7 @@ export function Dialog({
   role,
   dismissible,
   historyMode,
+  initialSheetDetent,
   initialFocusRef,
   initialFocusPolicy,
   returnFocusTarget,
@@ -168,6 +170,7 @@ export function Dialog({
       ariaLabelledBy={titleId}
       dismissible={dismissible}
       historyMode={historyMode}
+      initialSheetDetent={initialSheetDetent}
       initialFocusRef={initialFocusRef}
       initialFocusPolicy={initialFocusPolicy}
       returnFocusTarget={returnFocusTarget}

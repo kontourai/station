@@ -36,8 +36,8 @@ vi.mock('../hooks/useScheduler', () => ({
   },
 }));
 
-import { CronPreview, cronToHuman } from '../components/scheduler/CronEditor';
-import { scheduleSentence } from '../views/schedule/automationRow';
+import { cronToHuman, scheduleSentence } from '../lib/scheduleSentence';
+import { ScheduleReadBack } from '../views/schedule/ScheduleReadBack';
 import { getScheduleStarterTemplates } from '../views/schedule/utils';
 
 const BRISBANE = 'Australia/Brisbane'; // UTC+10, no DST
@@ -95,16 +95,47 @@ describe('cronToHuman names the zone its hour is written in', () => {
   });
 });
 
-describe("CronPreview asks the server in the schedule's zone", () => {
+describe("ScheduleReadBack asks the server in the schedule's zone", () => {
   beforeEach(() => {
     previewCalls.length = 0;
     previewState.data = [];
     previewState.isLoading = false;
   });
 
+  test('reads the rule with the next three dates, once for Once, and about for an interval', () => {
+    previewState.data = [
+      '2030-01-07T08:00:00Z',
+      '2030-01-08T08:00:00Z',
+      '2030-01-09T08:00:00Z',
+      '2030-01-10T08:00:00Z',
+    ];
+    const { rerender } = render(
+      <ScheduleReadBack
+        schedule={{ kind: 'cron', expr: '0 8 * * 1-5', timezone: 'UTC' }}
+      />,
+    );
+    expect(screen.getByText('Weekdays at 8:00 AM (UTC)')).toBeTruthy();
+    expect(screen.getByText(/^Next:/).textContent?.split(' · ')).toHaveLength(
+      3,
+    );
+    rerender(
+      <ScheduleReadBack
+        schedule={{ kind: 'at', timeMs: Date.parse('2030-01-07T08:00:00Z') }}
+      />,
+    );
+    expect(screen.getByText('Runs once')).toBeTruthy();
+    expect(screen.queryByText(/^Next:/)).toBeNull();
+    rerender(
+      <ScheduleReadBack schedule={{ kind: 'every', everyMs: 900_000 }} />,
+    );
+    expect(
+      screen.getByText(/^First run about .*then every 15 minutes$/),
+    ).toBeTruthy();
+  });
+
   test('sends the zone with the expression', () => {
     render(
-      <CronPreview
+      <ScheduleReadBack
         schedule={{ kind: 'cron', expr: '0 8 * * 1-5', timezone: BRISBANE }}
       />,
     );
@@ -113,7 +144,9 @@ describe("CronPreview asks the server in the schedule's zone", () => {
   });
 
   test('sends no zone for an unzoned schedule, and says UTC', () => {
-    render(<CronPreview schedule={{ kind: 'cron', expr: '0 8 * * 1-5' }} />);
+    render(
+      <ScheduleReadBack schedule={{ kind: 'cron', expr: '0 8 * * 1-5' }} />,
+    );
 
     expect(previewCalls).toEqual([
       { cron: '0 8 * * 1-5', timezone: undefined },
@@ -130,7 +163,7 @@ describe("CronPreview asks the server in the schedule's zone", () => {
     try {
       previewState.data = ['2026-09-06T22:00:00.000Z'];
       render(
-        <CronPreview
+        <ScheduleReadBack
           schedule={{ kind: 'cron', expr: '0 8 * * 1-5', timezone: BRISBANE }}
         />,
       );

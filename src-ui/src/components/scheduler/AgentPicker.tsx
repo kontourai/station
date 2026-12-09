@@ -4,6 +4,7 @@ import {
   useAgentCatalogRead,
   useAgents,
 } from '../../contexts/AgentsContext';
+import { agentRunsOn } from '../../lib/agentRunsOn';
 import { agentRunnability } from '../agent-runnability';
 import { AgentIcon } from '../icons/AgentIcon';
 import { ArrowDownGlyph, CheckGlyph } from '../icons/Glyph';
@@ -147,11 +148,11 @@ export function AgentPicker({
         {selected && <AgentIcon agent={selected} size="small" />}
         <span className="agent-picker__trigger-name">
           {selected ? selected.name : value || 'Select agent…'}
-        </span>
+        </span>{' '}
         {selected && (
           <span className="agent-picker__trigger-model">
             {selectedRunnability.runnable
-              ? selected.model || 'default model'
+              ? agentRunsOn(selected).text
               : 'Not runnable here'}
           </span>
         )}
@@ -203,7 +204,7 @@ export function AgentPicker({
                   <div className="agent-picker__option-meta">
                     {runnability.runnable ? (
                       <>
-                        {a.model || 'default model'}
+                        {agentRunsOn(a).text}
                         {toolCount(a) > 0 ? ` · ${toolCount(a)} tools` : ''}
                       </>
                     ) : (

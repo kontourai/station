@@ -308,8 +308,9 @@ async function fillCron(
   page: Page,
   cron: [string, string, string, string, string],
 ) {
+  await page.getByRole('button', { name: 'Custom', exact: true }).click();
   await page
-    .getByRole('group', { name: 'Schedule type', exact: true })
+    .getByRole('group', { name: 'Custom schedule type', exact: true })
     .getByRole('button', { name: 'Cron', exact: true })
     .click();
   const labels = ['minute', 'hour', 'day', 'month', 'weekday'];
@@ -319,6 +320,45 @@ async function fillCron(
 }
 
 test.describe('Schedule Page', () => {
+  test('on a phone the automation form opens full height with pinned actions and 44px weekday chips', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seedScheduleCrudApi(page);
+    await page.goto('/automations');
+    await page
+      .getByRole('button', { name: 'New automation', exact: true })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'New automation' });
+    await dialog.getByRole('button', { name: 'Weekly', exact: true }).click();
+    const weekdays = dialog
+      .getByRole('group', { name: 'Run on days' })
+      .getByRole('button');
+    await expect(weekdays).toHaveCount(7);
+    await expect
+      .poll(async () => (await dialog.boundingBox())?.height ?? 0)
+      .toBeGreaterThan(784);
+    for (const day of await weekdays.all()) {
+      const box = await day.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect((box?.x ?? 390) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+    }
+    const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+    const create = dialog.getByRole('button', {
+      name: 'Create automation',
+      exact: true,
+    });
+    await expect(cancel).toBeInViewport();
+    await expect(create).toBeInViewport();
+    const y = (await create.boundingBox())?.y;
+    await dialog.getByLabel('What should it do?').hover();
+    await page.mouse.wheel(0, 550);
+    await expect(dialog.getByLabel('Name')).toBeInViewport();
+    await expect.poll(async () => (await create.boundingBox())?.y).toBe(y);
+    await expect(cancel).toBeInViewport();
+  });
+
   test('lists active automations, then paused ones, each by the name people read, with what happens next', async ({
     page,
   }) => {
@@ -391,7 +431,9 @@ test.describe('Schedule Page', () => {
     // This Station advertises chat automations, so the form settles on "Its
     // own chat" once the handshake answers; asserting before that raced the
     // Station-engine wording against it.
-    await expect(dialog.getByLabel('Run in')).toHaveValue('dedicated');
+    await expect(
+      dialog.getByText('Its own chat', { exact: true }),
+    ).toBeVisible();
     await expect(
       dialog.getByText('Automations need an agent that is set up and ready.'),
     ).toBeVisible();
@@ -400,7 +442,7 @@ test.describe('Schedule Page', () => {
     ).toBeDisabled();
     await dialog.getByLabel('Name').fill('keep-my-check');
     await dialog
-      .getByLabel('Instructions')
+      .getByLabel('What should it do?')
       .fill('Check my service each morning');
     await dialog
       .getByRole('button', { name: 'Set up a scheduled-job agent' })
@@ -412,7 +454,7 @@ test.describe('Schedule Page', () => {
     await page.goBack();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel('Name')).toHaveValue('keep-my-check');
-    await expect(dialog.getByLabel('Instructions')).toHaveValue(
+    await expect(dialog.getByLabel('What should it do?')).toHaveValue(
       'Check my service each morning',
     );
     await expect(
@@ -490,7 +532,7 @@ test.describe('Schedule Page', () => {
       .getByRole('button', { name: 'New automation', exact: true })
       .click();
     const dialog = page.getByRole('dialog', { name: 'New automation' });
-    for (const label of ['Name', 'Instructions']) {
+    for (const label of ['Name', 'What should it do?']) {
       const fontSize = await dialog
         .getByLabel(label)
         .evaluate((field) =>
@@ -500,9 +542,12 @@ test.describe('Schedule Page', () => {
     }
     await dialog.getByLabel('Name').fill('recovered-check');
     await dialog
-      .getByLabel('Instructions')
+      .getByLabel('What should it do?')
       .fill('Check the service without duplicating my agent');
-    await dialog.getByRole('button', { name: 'Exact interval' }).click();
+    await dialog.getByRole('button', { name: 'Custom', exact: true }).click();
+    await dialog
+      .getByRole('button', { name: 'Exact interval', exact: true })
+      .click();
     await dialog.getByLabel('Interval value').fill('17');
     await dialog.getByLabel('Interval unit').selectOption('minutes');
     await dialog
@@ -521,7 +566,7 @@ test.describe('Schedule Page', () => {
     await expect(page).toHaveURL(/\/automations$/);
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel('Name')).toHaveValue('recovered-check');
-    await expect(dialog.getByLabel('Instructions')).toHaveValue(
+    await expect(dialog.getByLabel('What should it do?')).toHaveValue(
       'Check the service without duplicating my agent',
     );
     await expect(dialog.getByLabel('Interval value')).toHaveValue('17');
@@ -590,9 +635,7 @@ test.describe('Schedule Page', () => {
       .click();
     // Plain words; the hidden slug `weekly-brief` is what routes and runs use.
     await page.getByPlaceholder('Daily briefing').fill('Weekly brief');
-    await page
-      .getByPlaceholder('What should the agent do?')
-      .fill('Summarize weekly work');
+    await page.getByLabel('What should it do?').fill('Summarize weekly work');
     await fillCron(page, ['30', '8', '*', '*', '1']);
     await page
       .getByRole('button', { name: 'Create automation', exact: true })
@@ -602,20 +645,20 @@ test.describe('Schedule Page', () => {
 
     await menu('Weekly brief', 'Edit');
     await page
-      .getByPlaceholder('What should the agent do?')
+      .getByLabel('What should it do?')
       .fill('Summarize weekly work and risks');
     await expect(
       page
-        .getByRole('dialog', { name: 'Edit: Weekly brief' })
-        .locator('.schedule__cron-time'),
-    ).not.toHaveText('...');
+        .getByRole('dialog', { name: 'Edit Weekly brief' })
+        .getByText(/^Mondays at/),
+    ).toBeVisible();
     // archive#947: an Enter-submit landing during the cron editor's debounce
     // re-render was dropped about 2 runs in 20, so the keystroke is retried;
     // the dialog must still close, and a repeat Enter after a save is a no-op.
     const editDialog = page.getByRole('dialog', {
-      name: 'Edit: Weekly brief',
+      name: 'Edit Weekly brief',
     });
-    const saveChanges = page.getByRole('button', { name: 'Save Changes' });
+    const saveChanges = page.getByRole('button', { name: 'Save changes' });
     await expect(async () => {
       await saveChanges.press('Enter');
       await expect(editDialog).toBeHidden({ timeout: 2_000 });

@@ -82,6 +82,7 @@ export interface ResponsiveDialogSurfaceProps {
    * sheet never carries two.
    */
   sheetGesture?: boolean;
+  initialSheetDetent?: 'default' | 'full';
   /**
    * Desktop only: while a `popover` opened from inside this surface is open,
    * this panel hides and the child takes its place at this surface's anchor,
@@ -217,6 +218,7 @@ export function ResponsiveDialogSurface({
   historyMode = 'entry',
   anchorRef,
   sheetGesture = true,
+  initialSheetDetent = 'default',
   yieldToChildPopover = false,
 }: ResponsiveDialogSurfaceProps) {
   const inheritedTextareaRef = useContext(ComposerTextarea);
@@ -280,6 +282,7 @@ export function ResponsiveDialogSurface({
     overlayRef,
     panelRef,
     onDismiss: () => onCloseRef.current(),
+    initialDetent: initialSheetDetent,
   });
 
   useEffect(() => {

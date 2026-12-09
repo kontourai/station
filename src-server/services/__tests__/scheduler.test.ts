@@ -2921,6 +2921,29 @@ describe('Scheduler Routes', () => {
     expect(body.data).toHaveLength(3);
   });
 
+  test('a wall-clock preset previews its wrapped phase across midnight and daylight saving', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-03-08T00:30:00-05:00'));
+    try {
+      const query = new URLSearchParams({
+        cron: '15 3,9,15,21 * * *',
+        count: '5',
+        timezone: 'America/New_York',
+      });
+      const response = await app.request(`/jobs/preview-schedule?${query}`);
+      expect(response.status).toBe(200);
+      expect((await response.json()).data).toEqual([
+        '2026-03-08T07:15:00.000Z',
+        '2026-03-08T13:15:00.000Z',
+        '2026-03-08T19:15:00.000Z',
+        '2026-03-09T01:15:00.000Z',
+        '2026-03-09T07:15:00.000Z',
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test('GET /jobs/preview-schedule requires cron param', async () => {
     const res = await app.request('/jobs/preview-schedule');
     expect(res.status).toBe(400);
@@ -3288,7 +3311,7 @@ describe('request keys', () => {
       );
       await expect(
         scheduler.createJob(
-          job({ requestKey: 'key-defaults-01', notifyStart: true }),
+          job({ requestKey: 'key-defaults-01', retryCount: 1 }),
         ),
       ).rejects.toBeInstanceOf(SchedulerRequestKeyReusedError);
     } finally {

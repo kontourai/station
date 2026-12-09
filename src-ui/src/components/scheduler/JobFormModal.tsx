@@ -12,10 +12,11 @@ import {
   useSchedulerJobDisplayNameCapability,
 } from '@kontourai/station-sdk';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Select } from '@kontourai/ui/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import '../Segmented.css';
+import '../../views/ScheduleView.css';
 import { useAgentCatalogRead, useAgents } from '../../contexts/AgentsContext';
+import { useNavigationOptional } from '../../contexts/NavigationContext';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import type { SchedulerProviderInfo } from '../../hooks/useScheduler';
 import {
@@ -23,32 +24,30 @@ import {
   useEditJob,
   useSchedulerJobs,
 } from '../../hooks/useScheduler';
+import { agentRunsOn } from '../../lib/agentRunsOn';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { ScheduleReadBack } from '../../views/schedule/ScheduleReadBack';
 import { agentFixRoute } from '../AgentReadinessCell';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { SkeletonList } from '../state';
-import { Toggle } from '../Toggle';
 import { WriteOutcome } from '../WriteOutcome';
 import { AgentPicker } from './AgentPicker';
-import { CronPreview } from './CronEditor';
-import { freeAutomationName, jobLabel, slugForJobName } from './jobName';
-import { ScheduleModeEditor } from './ScheduleModeEditor';
+import {
+  freeAutomationName,
+  jobLabel,
+  slugForJobName,
+  suggestAutomationName,
+} from './jobName';
+import { SchedulePresets } from './SchedulePresets';
 import {
   SCHEDULER_ENGINE_AGENT_NOTE,
   schedulerAgentOptions,
   schedulerAgentRunnability,
 } from './schedulerAgentOptions';
 import {
-  browserTimeZone,
-  datetimeLocalValue,
-  type ExactIntervalUnit,
-  intervalToMs,
   scheduleEquals,
   scheduleForJob,
-  splitEveryMs,
-  tomorrowMorning,
-  WEEKDAY_MORNING_CRON,
   weekdayMorningSchedule,
 } from './scheduleValue';
 
@@ -69,6 +68,7 @@ export type JobFormPrefill = Partial<{
   agent: string;
   /** Opened from a chat: offer "This chat" and choose it. */
   conversationId: string;
+  chatAgent: { name: string; engine?: string };
 }>;
 
 /**
@@ -145,9 +145,7 @@ export function JobFormModal({
   // never answered with the earlier one.
   const requestKey = useRef<{ fingerprint: string; key: string } | null>(null);
   const typedName = useRef('');
-  const [selectedProvider, setSelectedProvider] = useState(
-    job?.provider || providers[0]?.id || 'built-in',
-  );
+  const selectedProvider = job?.provider ?? 'built-in';
   const replays = Boolean(
     providers
       .find((provider) => provider.id === selectedProvider)
@@ -205,10 +203,10 @@ export function JobFormModal({
     },
     onSaved: () => onClose(),
   });
-  const [nameTouched, setNameTouched] = useState(false);
-  const activeProvider = providers.find((p) => p.id === selectedProvider);
-  const extraFields: SchedulerProviderInfo['formFields'] =
-    activeProvider?.formFields || [];
+  const [nameTouched, setNameTouched] = useState(Boolean(prefill?.name));
+  const [nameVisited, setNameVisited] = useState(false);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
+  const navigation = useNavigationOptional();
   const init = prefill || {};
   const agents = useAgents();
   const {
@@ -232,7 +230,6 @@ export function JobFormModal({
       (project ? 'project' : init.conversationId ? 'chat' : undefined),
   );
   const runIn: RunIn = runInChoice ?? (targetsSupported ? 'dedicated' : 'file');
-  const targeted = runIn !== 'file';
   // A Project run is a Task started on its Agent's own engine.
   const anyEngine = runIn === 'dedicated' || runIn === 'project';
   const projectId = job ? job.projectId : project?.id;
@@ -243,108 +240,50 @@ export function JobFormModal({
   // Weekdays 8:00 AM, not `* * * * *`. A default nobody reads must be the
   // schedule a reasonable person would have chosen, not the one that runs
   // every minute of every day.
-  const initialSchedule: SchedulerSchedule = job
-    ? scheduleForJob(job)
-    : (init.schedule ??
-      (init.cron
-        ? { kind: 'cron', expr: init.cron }
-        : weekdayMorningSchedule()));
-  const initialInterval = splitEveryMs(
-    initialSchedule.kind === 'every' ? initialSchedule.everyMs : 60_000,
+  const [initialSchedule] = useState<SchedulerSchedule>(() =>
+    job
+      ? scheduleForJob(job)
+      : (init.schedule ??
+        (init.cron
+          ? { kind: 'cron', expr: init.cron }
+          : weekdayMorningSchedule())),
   );
-
-  const [form, setForm] = useState<{
-    name: string;
-    scheduleKind: SchedulerSchedule['kind'];
-    cron: string;
-    everyValue: number;
-    everyUnit: ExactIntervalUnit;
-    atTime: string;
-    deleteAfterRun: boolean;
-    prompt: string;
-    agent: string;
-    retryCount: number;
-    retryDelaySecs: number;
-    monitorTarget: string;
-    monitorProjectId: string;
-    monitorAgentId: string;
-    monitorCredentialBinding: string;
-    monitorType: 'none' | 'github-pull-request';
-    monitorMaxTurns: number;
-    monitorMaxTokens: number;
-    monitorMaxRuntimeMs: number;
-    [key: string]: string | number | boolean;
-  }>({
-    name: job ? jobLabel(job) : init.name || '',
-    scheduleKind: initialSchedule.kind,
-    cron:
-      initialSchedule.kind === 'cron'
-        ? initialSchedule.expr
-        : WEEKDAY_MORNING_CRON,
-    everyValue: initialInterval.value,
-    everyUnit: initialInterval.unit,
-    atTime:
-      initialSchedule.kind === 'at'
-        ? datetimeLocalValue(initialSchedule.timeMs)
-        : datetimeLocalValue(tomorrowMorning()),
-    // Keeping the job is the default: removing it also removes its history
-    // from the list, which nobody should get without asking.
-    deleteAfterRun:
-      initialSchedule.kind === 'at'
-        ? (initialSchedule.deleteAfterRun ?? false)
-        : false,
-    prompt: job?.prompt || init.prompt || '',
+  const [schedule, setSchedule] = useState(initialSchedule);
+  const [previewSchedule, setPreviewSchedule] = useState(initialSchedule);
+  useEffect(() => {
+    if (schedule.kind !== 'cron') {
+      setPreviewSchedule(schedule);
+      return;
+    }
+    const timer = setTimeout(() => setPreviewSchedule(schedule), 400);
+    return () => clearTimeout(timer);
+  }, [schedule]);
+  const [form, setForm] = useState({
+    name: job ? jobLabel(job) : (init.name ?? ''),
+    prompt: job?.prompt ?? init.prompt ?? '',
     agent:
       (job?.target?.kind === 'dedicated' ? job.target.agent : undefined) ||
       job?.agent ||
       init.agent ||
       agentOptions.defaultSlug ||
       'station',
-    retryCount: job?.retryCount ?? 0,
-    retryDelaySecs: job?.retryDelaySecs ?? 60,
-    monitorTarget:
-      job?.monitor?.kind === 'github-pull-request' ? job.monitor.target : '',
-    monitorProjectId:
-      job?.monitor?.kind === 'github-pull-request'
-        ? (job.monitor.projectId ?? '')
-        : '',
-    monitorAgentId:
-      job?.monitor?.kind === 'github-pull-request'
-        ? job.monitor.agentId
-        : job?.agent || '',
-    monitorCredentialBinding:
-      job?.monitor?.kind === 'github-pull-request'
-        ? (job.monitor.credentialSecretBinding ?? '')
-        : '',
-    monitorType:
-      job?.monitor?.kind === 'github-pull-request'
-        ? 'github-pull-request'
-        : 'none',
-    monitorMaxTurns: job?.monitor?.budget?.maxTurns ?? 1,
-    monitorMaxTokens: job?.monitor?.budget?.maxTokens ?? 100_000,
-    monitorMaxRuntimeMs: job?.monitor?.budget?.maxRuntimeMs ?? 600_000,
-    ...Object.fromEntries(extraFields.map((f) => [f.key, job?.[f.key] || ''])),
   });
-  const [cronInput, setCronInput] = useState(form.cron);
-  // #1536 D1/D8: the zone the form's expression is written in — an edited job's
-  // own, or (for a new one) the default schedule's, which is the reader's. The
-  // preview and the field label both read it, so what the form SAYS and what it
-  // will SUBMIT cannot disagree.
-  //
-  // #1536 R4/S2, stated as the three cases it actually decides — it is keyed on
-  // what the form OPENED with, not on the tab currently selected:
-  //   - opened on a zoned cron        → that cron keeps its own zone;
-  //   - opened on a legacy UNZONED cron → stays UTC, because changing an
-  //     existing job's meaning is not this field's business;
-  //   - opened on anything else (`every`/`at`, or a new job) → the reader's
-  //     zone, so a cron the Calendar tab mints is not silently zoneless. That
-  //     last case is the fix: reading `initialSchedule.timezone` alone left such
-  //     an expression with no zone, so an hour the reader typed as local was
-  //     saved, previewed and labelled as UTC.
-  const cronTimezone =
-    initialSchedule.kind === 'cron'
-      ? initialSchedule.timezone
-      : browserTimeZone();
+  const followsInstructions = !isEdit && !nameTouched;
+  const nameValue = followsInstructions
+    ? suggestAutomationName(form.prompt)
+    : form.name;
+  const displayName = nameValue.trim();
+  const currentAgent = agents.find((agent) => agent.slug === form.agent);
+  const runsOn = currentAgent ? agentRunsOn(currentAgent).text : '';
+  const alsoSet = [
+    isEdit && runIn === 'file' && 'Saves output to a file',
+    job?.retryCount &&
+      `Retries ${job.retryCount} times, ${job.retryDelaySecs ?? 60} s apart`,
+    job?.monitor && 'Watches a pull request',
+    job?.provider &&
+      job.provider !== 'built-in' &&
+      `Runs on ${providers.find((provider) => provider.id === job.provider)?.displayName ?? job.provider}`,
+  ].filter(Boolean);
 
   // The catalog can arrive after this form mounts, so the runnable default
   // cannot be settled at first render alone. Correct it once the catalog has
@@ -373,18 +312,10 @@ export function JobFormModal({
   const jobAgentRunnability = schedulerAgentRunnability(agents, form.agent, {
     anyEngine,
   });
-  const monitorAgentRunnability = schedulerAgentRunnability(
-    agents,
-    form.monitorAgentId,
-  );
-  // A run in an existing chat uses that chat's own Agent and engine; the form
-  // names none, so nothing here can refuse it.
   const namedAgentRunnability =
-    runIn === 'chat'
+    runIn === 'chat' || job?.monitor
       ? { runnable: true as const }
-      : form.monitorType === 'none'
-        ? jobAgentRunnability
-        : monitorAgentRunnability;
+      : jobAgentRunnability;
   // #1536 H1-2: `useAgents()` is `[]` while the catalog is arriving AND when it
   // failed, so every runnability answer above is "no Agent named that" until it
   // has actually answered. Reporting that as the Agent's own fault — and
@@ -395,6 +326,7 @@ export function JobFormModal({
   const needsAgentSetup =
     !isEdit &&
     !init.agent &&
+    runIn !== 'chat' &&
     agentRunnabilityKnown &&
     !agentOptions.defaultSlug;
 
@@ -418,9 +350,7 @@ export function JobFormModal({
       agentRunnabilityKnown &&
         !checkingSetup &&
         (namedAgentRunnability.runnable ||
-          (form.monitorType === 'none' &&
-            canChooseDefaultAgent &&
-            Boolean(agentOptions.defaultSlug))),
+          (canChooseDefaultAgent && Boolean(agentOptions.defaultSlug))),
     );
   }, [
     agentRunnabilityKnown,
@@ -428,56 +358,8 @@ export function JobFormModal({
     namedAgentRunnability.runnable,
     canChooseDefaultAgent,
     agentOptions.defaultSlug,
-    form.monitorType,
     onReadinessChange,
   ]);
-
-  const scheduleFromForm = (): SchedulerSchedule => {
-    if (form.scheduleKind === 'every') {
-      return {
-        kind: 'every',
-        everyMs: intervalToMs(form.everyValue, form.everyUnit),
-      };
-    }
-    if (form.scheduleKind === 'at') {
-      const timeMs =
-        initialSchedule.kind === 'at' &&
-        form.atTime === datetimeLocalValue(initialSchedule.timeMs)
-          ? initialSchedule.timeMs
-          : new Date(form.atTime).getTime();
-      return {
-        kind: 'at',
-        timeMs,
-        deleteAfterRun: form.deleteAfterRun,
-      };
-    }
-    // The zone travels with the expression: a local weekday rule has no
-    // correct fixed-UTC spelling (#1536 L1). An edited job keeps whatever zone
-    // it was created with; a new one inherits the default schedule's, which is
-    // the reader's own.
-    return {
-      kind: 'cron',
-      expr: form.cron,
-      ...(cronTimezone ? { timezone: cronTimezone } : {}),
-    };
-  };
-
-  useEffect(() => {
-    const t = setTimeout(() => setCronInput(form.cron), 400);
-    return () => clearTimeout(t);
-  }, [form.cron]);
-
-  const set =
-    (field: string) =>
-    (
-      e: React.ChangeEvent<
-        HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-      >,
-    ) =>
-      setForm((f) => ({
-        ...f,
-        [field]: e.target.value,
-      }));
 
   const targetFromForm = (): SchedulerAutomationTarget | undefined => {
     if (runIn === 'dedicated') return { kind: 'dedicated', agent: form.agent };
@@ -488,70 +370,20 @@ export function JobFormModal({
 
   const handleSubmit = () => {
     if (interactionDisabled) return;
-    const nextSchedule = scheduleFromForm();
     const target = targetFromForm();
-    const monitor =
-      !target && form.monitorType === 'github-pull-request'
-        ? {
-            kind: 'github-pull-request' as const,
-            objective: 'review-ready' as const,
-            target: form.monitorTarget.trim(),
-            projectId: form.monitorProjectId.trim(),
-            agentId: form.monitorAgentId.trim(),
-            ...(form.monitorCredentialBinding.trim()
-              ? {
-                  credentialSecretBinding: form.monitorCredentialBinding.trim(),
-                }
-              : {}),
-            budget: {
-              maxTurns: form.monitorMaxTurns,
-              maxTokens: form.monitorMaxTokens,
-              maxRuntimeMs: form.monitorMaxRuntimeMs,
-            },
-          }
-        : undefined;
-    const displayName = form.name.trim();
     if (isEdit) {
       const opts: Record<string, unknown> = {};
       // A rename changes only what people read; the slug stays the identity.
       if (displayNames && displayName !== jobLabel(job))
         opts.displayName = displayName === job.name ? null : displayName;
-      if (!scheduleEquals(nextSchedule, initialSchedule)) {
-        opts.schedule = nextSchedule;
+      if (!scheduleEquals(schedule, initialSchedule)) {
+        opts.schedule = schedule;
       }
       if (form.prompt !== (job.prompt || '')) opts.prompt = form.prompt;
-      if (
-        !target &&
-        form.monitorType === 'none' &&
-        form.agent !== (job.agent || '')
-      )
+      if (!target && !job.monitor && form.agent !== (job.agent || ''))
         opts.agent = form.agent;
       if (JSON.stringify(target ?? null) !== JSON.stringify(targetOf(job)))
         opts.target = target ?? null;
-      if (form.retryCount !== (job.retryCount ?? 0))
-        opts.retryCount = form.retryCount;
-      if (form.retryDelaySecs !== (job.retryDelaySecs ?? 60))
-        opts.retryDelaySecs = form.retryDelaySecs;
-      const previous = job.monitor;
-      const monitorChanged =
-        (previous?.kind === 'github-pull-request') !==
-          (form.monitorType === 'github-pull-request') ||
-        (form.monitorType === 'github-pull-request' &&
-          (form.monitorTarget.trim() !== previous?.target ||
-            form.monitorProjectId.trim() !== (previous?.projectId ?? '') ||
-            form.monitorAgentId.trim() !== (previous?.agentId ?? '') ||
-            form.monitorCredentialBinding.trim() !==
-              (previous?.credentialSecretBinding ?? '') ||
-            form.monitorMaxTurns !== (previous?.budget?.maxTurns ?? 1) ||
-            form.monitorMaxTokens !==
-              (previous?.budget?.maxTokens ?? 100_000) ||
-            form.monitorMaxRuntimeMs !==
-              (previous?.budget?.maxRuntimeMs ?? 600_000)));
-      if (monitorChanged) opts.monitor = monitor ?? null;
-      for (const f of extraFields) {
-        if (form[f.key] !== (job[f.key] || ''))
-          opts[f.key] = form[f.key] as string | number;
-      }
       editJob.mutate({ target: job.name, ...opts }, { onSuccess: onClose });
     } else {
       if (!nameValid) return;
@@ -571,29 +403,15 @@ export function JobFormModal({
         // #1536 L1: a bare `cron` string cannot carry a timezone, so sending
         // one silently dropped the zone the expression depends on. The
         // `schedule` shape carries both and the server accepts either.
-        ...(nextSchedule.kind === 'cron' && !nextSchedule.timezone
-          ? { cron: nextSchedule.expr }
-          : { schedule: nextSchedule }),
+        ...(schedule.kind === 'cron' && !schedule.timezone
+          ? { cron: schedule.expr }
+          : { schedule: schedule }),
         prompt: form.prompt,
         ...(runIn === 'project' && projectId
           ? { projectId, agent: form.agent || undefined }
           : target
             ? { target }
-            : {
-                ...(form.monitorType === 'none'
-                  ? { agent: form.agent || undefined }
-                  : {}),
-                retryCount: form.retryCount || undefined,
-                retryDelaySecs: form.retryCount
-                  ? form.retryDelaySecs
-                  : undefined,
-                monitor,
-              }),
-        ...Object.fromEntries(
-          extraFields
-            .map((f) => [f.key, form[f.key] || undefined])
-            .filter(([, v]) => v),
-        ),
+            : { agent: form.agent || undefined }),
       };
       const fingerprint = JSON.stringify(body);
       if (requestKey.current?.fingerprint !== fingerprint)
@@ -602,7 +420,7 @@ export function JobFormModal({
     }
   };
 
-  typedName.current = form.name.trim();
+  typedName.current = displayName;
   // A create whose answer never came is not sent again by Create, whatever
   // the Station: only Check settles it (by a keyed replay where Station
   // promises one), so an edited form can never become a second automation.
@@ -617,9 +435,12 @@ export function JobFormModal({
     if (nameTaken) document.getElementById('schedule-name')?.focus();
   }, [nameTaken]);
   const fillSuggestedName = () => {
-    const suggestion = freeAutomationName(form.name.trim(), existingJobs.data);
+    const suggestion = freeAutomationName(displayName, existingJobs.data);
     create.reset();
-    if (suggestion) setForm((current) => ({ ...current, name: suggestion }));
+    if (suggestion) {
+      setNameTouched(true);
+      setForm((current) => ({ ...current, name: suggestion }));
+    }
     const field = document.getElementById('schedule-name');
     field?.focus();
     if (field instanceof HTMLInputElement) field.select();
@@ -632,12 +453,12 @@ export function JobFormModal({
     !create.state.retryable
       ? create.state.said
       : undefined;
-  const nameValid = isSchedulerJobDisplayName(form.name.trim());
+  const nameValid = isSchedulerJobDisplayName(displayName);
   // Said once the person has typed in the field, and always on Edit, where an
   // empty name was a choice.
   const nameError =
-    !nameValid && (isEdit || nameTouched)
-      ? form.name.trim()
+    !nameValid && (isEdit || nameVisited)
+      ? displayName
         ? 'Use letters, numbers or symbols, on one line.'
         : 'Give the automation a name.'
       : undefined;
@@ -647,20 +468,13 @@ export function JobFormModal({
   // field waits without claiming why.
   const renameUnsupported = renameLocked && displayNameSupport === false;
   const scheduleValid =
-    form.scheduleKind === 'cron'
-      ? form.cron.trim().length > 0
-      : form.scheduleKind === 'every'
-        ? Number.isFinite(form.everyValue) && form.everyValue > 0
-        : Number.isFinite(new Date(form.atTime).getTime());
-  const monitorValid =
-    targeted ||
-    form.monitorType === 'none' ||
-    (form.monitorTarget.trim().length > 0 &&
-      form.monitorProjectId.trim().length > 0 &&
-      form.monitorAgentId.trim().length > 0 &&
-      form.monitorMaxTurns >= 1 &&
-      form.monitorMaxTokens >= 1 &&
-      form.monitorMaxRuntimeMs >= 1);
+    schedule.kind === 'cron'
+      ? Boolean(schedule.expr.trim())
+      : schedule.kind === 'every'
+        ? Number.isFinite(schedule.everyMs) && schedule.everyMs > 0
+        : Number.isFinite(schedule.timeMs);
+  const nameHint = followsInstructions && !nameError;
+  const isChat = runIn === 'chat';
 
   if (hidden) return null;
   return (
@@ -670,6 +484,9 @@ export function JobFormModal({
       onClose={onClose}
       size="lg"
       panelClassName="schedule__modal"
+      initialSheetDetent="full"
+      initialFocusRef={!isEdit ? promptRef : undefined}
+      initialFocusPolicy={!isEdit ? 'desktop' : 'panel'}
       footer={
         <>
           <WriteOutcome
@@ -699,7 +516,6 @@ export function JobFormModal({
               checkingSetup ||
               !nameValid ||
               !scheduleValid ||
-              !monitorValid ||
               // A new job is refused while it names an Agent that cannot run
               // it, or has no instructions: both produce a job whose first
               // run fails. An EDIT is deliberately still saveable — an
@@ -713,7 +529,7 @@ export function JobFormModal({
                   (agentRunnabilityKnown && !namedAgentRunnability.runnable)))
             }
           >
-            {isEdit ? 'Save Changes' : 'Create automation'}
+            {isEdit ? 'Save changes' : 'Create automation'}
           </Button>
         </>
       }
@@ -724,36 +540,204 @@ export function JobFormModal({
             {refusedWords ?? userFacingErrorMessage(mutationError)}
           </div>
         )}
-        {!isEdit && providers.length > 1 && (
-          <label className="schedule__field" htmlFor="schedule-run-with">
-            <span className="schedule__field-label">Run with</span>
-            <Select
-              id="schedule-run-with"
-              value={selectedProvider}
-              onChange={(e) => setSelectedProvider(e.target.value)}
-            >
-              {providers.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.displayName}
-                </option>
-              ))}
-            </Select>
-          </label>
+        <label className="schedule__field">
+          <span className="schedule__field-label">What should it do?</span>
+          <textarea
+            ref={promptRef}
+            value={form.prompt}
+            onChange={(event) =>
+              setForm({ ...form, prompt: event.target.value })
+            }
+            rows={3}
+            placeholder="For example: Summarise yesterday's merged pull requests and list anything that needs review."
+          />
+        </label>
+        <section className="schedule__field" aria-labelledby="schedule-when">
+          <h3 id="schedule-when" className="schedule__field-label">
+            When
+          </h3>
+          <SchedulePresets initial={initialSchedule} onChange={setSchedule} />
+          {scheduleValid && (
+            <ScheduleReadBack
+              schedule={schedule.kind === 'cron' ? previewSchedule : schedule}
+            />
+          )}
+        </section>
+        <section className="schedule__field" aria-labelledby="schedule-who">
+          <h3 id="schedule-who" className="schedule__field-label">
+            Who runs it
+          </h3>
+          {setupError ? (
+            <span role="alert" className="schedule__field-error">
+              {userFacingErrorMessage(setupError)}
+            </span>
+          ) : null}
+          {!agentsSettled && <SkeletonList count={1} label="Loading agents" />}
+          {agentsFailed && (
+            <span className="schedule__field-error" id={AGENT_CATALOG_ERROR_ID}>
+              Couldn't load the Agent catalog.{' '}
+              {/* #1536 D7: a retry that looks idle while it is in flight invites a
+                second click at the one moment a second request helps least. */}
+              <button
+                type="button"
+                className="schedule__field-retry"
+                onClick={retryAgents}
+                disabled={agentsRetrying}
+              >
+                {agentsRetrying ? 'Retrying…' : 'Retry'}
+              </button>
+            </span>
+          )}
+          {!job?.monitor && !isChat && (
+            <div className="schedule__field">
+              <AgentPicker
+                anyEngine={anyEngine}
+                value={form.agent}
+                catalogErrorId={
+                  agentsFailed ? AGENT_CATALOG_ERROR_ID : undefined
+                }
+                onChange={(v) => {
+                  agentPickedRef.current = true;
+                  setForm((f) => ({ ...f, agent: v }));
+                }}
+              />
+              {agentRunnabilityKnown && !jobAgentRunnability.runnable && (
+                <span className="schedule__field-error">
+                  {needsAgentSetup
+                    ? anyEngine
+                      ? 'Automations need an agent that is set up and ready.'
+                      : "Automations need an agent that runs on Station's engine."
+                    : jobAgentRunnability.reason}
+                </span>
+              )}
+              {agentRunnabilityKnown &&
+                !jobAgentRunnability.runnable &&
+                repairTarget &&
+                onSetupAgent && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    tone="link"
+                    onClick={() => onSetupAgent(repairTarget)}
+                  >
+                    {repairCandidate
+                      ? 'Repair this agent’s setup'
+                      : 'Set up a scheduled-job agent'}
+                  </Button>
+                )}
+              {!anyEngine &&
+                agentOptions.excludedEngineAgents.length > 0 &&
+                !needsAgentSetup && (
+                  <span className="schedule__field-hint">
+                    {SCHEDULER_ENGINE_AGENT_NOTE}
+                  </span>
+                )}
+            </div>
+          )}
+          {!isChat && runsOn && !job?.monitor && (
+            <span className="schedule__field-hint">
+              Runs on {runsOn}.{' '}
+              <a
+                href="/agents"
+                onClick={
+                  navigation &&
+                  ((event) => {
+                    if (
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey
+                    )
+                      return;
+                    event.preventDefault();
+                    navigation.navigate('/agents');
+                  })
+                }
+              >
+                Change in Customize › Agents
+              </a>
+            </span>
+          )}
+          {isChat && (
+            <span className="schedule__field-hint">
+              {init.chatAgent
+                ? `Uses this chat’s agent: ${[init.chatAgent.name, init.chatAgent.engine].filter(Boolean).join(' · ')}`
+                : 'Uses this chat’s agent.'}
+            </span>
+          )}
+        </section>
+        <section className="schedule__field" aria-labelledby="schedule-results">
+          <h3 id="schedule-results" className="schedule__field-label">
+            Where results go
+          </h3>
+          {runIn === 'project' ? (
+            <span className="schedule__field-hint">
+              A new task in {project?.name ?? 'its project'}
+            </span>
+          ) : runIn === 'file' ? (
+            !isEdit && (
+              <span className="schedule__field-hint">
+                This Station saves each run to an output file.
+              </span>
+            )
+          ) : (
+            <>
+              {chatConversationId ? (
+                <fieldset className="segmented" aria-label="Where results go">
+                  <button
+                    type="button"
+                    className="segmented__option"
+                    aria-pressed={!isChat}
+                    onClick={() => setRunInChoice('dedicated')}
+                  >
+                    Its own chat
+                  </button>
+                  <button
+                    type="button"
+                    className="segmented__option"
+                    aria-pressed={isChat}
+                    onClick={() => setRunInChoice('chat')}
+                  >
+                    This chat
+                  </button>
+                </fieldset>
+              ) : (
+                <span>Its own chat</span>
+              )}
+              <span className="schedule__field-hint">
+                {isChat
+                  ? 'Each run is a message in this chat.'
+                  : 'Each run is a message in a chat of its own, with its approvals.'}
+              </span>
+            </>
+          )}
+        </section>
+        {alsoSet.length > 0 && (
+          <section
+            className="schedule__field"
+            aria-labelledby="schedule-also-set"
+          >
+            <h3 id="schedule-also-set" className="schedule__field-label">
+              Also set
+            </h3>
+            <span>{alsoSet.join(' · ')}</span>
+            <span className="schedule__field-hint">Kept as it is.</span>
+          </section>
         )}
-        {/* A container, not a wrapping label: the error and hint below are
-            the field's description, not part of its name. */}
         <div className="schedule__field">
           <label htmlFor="schedule-name" className="schedule__field-label">
             Name
           </label>
           <input
             id="schedule-name"
-            value={form.name}
+            value={nameValue}
             onChange={(event) => {
-              setNameTouched(true);
+              setNameVisited(true);
+              setNameTouched(isEdit || Boolean(event.target.value));
               if (nameTaken) create.reset();
-              set('name')(event);
+              setForm({ ...form, name: event.target.value });
             }}
+            onBlur={() => setNameVisited(true)}
             maxLength={SCHEDULER_JOB_DISPLAY_NAME_MAX_CHARS}
             placeholder="Daily briefing"
             readOnly={renameLocked}
@@ -765,12 +749,19 @@ export function JobFormModal({
                   ? 'schedule-name-error'
                   : renameUnsupported
                     ? 'schedule-name-locked'
-                    : undefined
+                    : nameHint
+                      ? 'schedule-name-hint'
+                      : undefined
             }
           />
           {nameError && (
             <span id="schedule-name-error" className="schedule__field-error">
               {nameError}
+            </span>
+          )}
+          {nameHint && (
+            <span id="schedule-name-hint" className="schedule__field-hint">
+              Suggested from what it should do.
             </span>
           )}
           {renameUnsupported && (
@@ -779,478 +770,6 @@ export function JobFormModal({
             </span>
           )}
         </div>
-        {runIn === 'project' && (
-          <div className="schedule__field">
-            <span className="schedule__field-label">Run in</span>
-            <span className="schedule__field-hint">
-              Each run starts a Task in {project?.name ?? 'its Project'}.
-            </span>
-          </div>
-        )}
-        {runIn !== 'project' && (targetsSupported || (isEdit && targeted)) && (
-          <label className="schedule__field" htmlFor="schedule-run-in">
-            <span className="schedule__field-label">Run in</span>
-            <Select
-              id="schedule-run-in"
-              aria-label="Run in"
-              value={runIn}
-              onChange={(event) => {
-                const next = event.target.value as RunIn;
-                setRunInChoice(next);
-                if (next !== 'file')
-                  setForm((current) => ({
-                    ...current,
-                    monitorType: 'none',
-                    retryCount: 0,
-                  }));
-              }}
-            >
-              <option value="dedicated">Its own chat</option>
-              {chatConversationId && <option value="chat">This chat</option>}
-              {(runInForJob(job) === 'file' || !isEdit) && (
-                <option value="file">Station engine, output file</option>
-              )}
-            </Select>
-            <span className="schedule__field-hint">
-              {runIn === 'file'
-                ? 'Runs on Station’s engine and saves the output to a file.'
-                : 'Each run is a message in the chat, with its approvals.'}
-            </span>
-          </label>
-        )}
-        {/* #1536 S1: the catalog READ's state is one fact about one catalog, so
-            it is stated once — above whichever Agent field this form is
-            showing. It used to live inside the non-monitor branch only, which
-            left a monitor job with no account of a failed read at all AND a
-            trigger describing itself by an id that was not on the page.
-            The loading vocabulary names the wait in the skeleton's `label`; a
-            new sentence is the eleven-treatments problem SHELL-13 removed, and
-            `check-prepush-static-gates` refuses it. */}
-        {setupError ? (
-          <span role="alert" className="schedule__field-error">
-            {userFacingErrorMessage(setupError)}
-          </span>
-        ) : null}
-        {!agentsSettled && <SkeletonList count={1} label="Loading agents" />}
-        {agentsFailed && (
-          <span className="schedule__field-error" id={AGENT_CATALOG_ERROR_ID}>
-            Couldn't load the Agent catalog.{' '}
-            {/* #1536 D7: a retry that looks idle while it is in flight invites a
-                second click at the one moment a second request helps least. */}
-            <button
-              type="button"
-              className="schedule__field-retry"
-              onClick={retryAgents}
-              disabled={agentsRetrying}
-            >
-              {agentsRetrying ? 'Retrying…' : 'Retry'}
-            </button>
-          </span>
-        )}
-        {form.monitorType === 'none' && runIn !== 'chat' && (
-          <div className="schedule__field">
-            <span className="schedule__field-label">Agent</span>
-            <AgentPicker
-              anyEngine={anyEngine}
-              value={form.agent}
-              catalogErrorId={agentsFailed ? AGENT_CATALOG_ERROR_ID : undefined}
-              onChange={(v) => {
-                agentPickedRef.current = true;
-                setForm((f) => ({ ...f, agent: v }));
-              }}
-            />
-            {agentRunnabilityKnown && !jobAgentRunnability.runnable && (
-              <span className="schedule__field-error">
-                {needsAgentSetup
-                  ? anyEngine
-                    ? 'Automations need an agent that is set up and ready.'
-                    : "Automations need an agent that runs on Station's engine."
-                  : jobAgentRunnability.reason}
-              </span>
-            )}
-            {agentRunnabilityKnown &&
-              !jobAgentRunnability.runnable &&
-              repairTarget &&
-              onSetupAgent && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  tone="link"
-                  onClick={() => onSetupAgent(repairTarget)}
-                >
-                  {repairCandidate
-                    ? 'Repair this agent’s setup'
-                    : 'Set up a scheduled-job agent'}
-                </Button>
-              )}
-            {!anyEngine &&
-              agentOptions.excludedEngineAgents.length > 0 &&
-              !needsAgentSetup && (
-                <span className="schedule__field-hint">
-                  {SCHEDULER_ENGINE_AGENT_NOTE}
-                </span>
-              )}
-          </div>
-        )}
-        <label className="schedule__field">
-          <span className="schedule__field-label">Instructions</span>
-          <textarea
-            value={form.prompt}
-            onChange={set('prompt')}
-            rows={3}
-            placeholder="What should the agent do?"
-          />
-        </label>
-        {!targeted && form.monitorType === 'github-pull-request' && (
-          <>
-            <div className="schedule__field">
-              <span className="schedule__field-label">Monitor agent</span>
-              <AgentPicker
-                value={form.monitorAgentId}
-                catalogErrorId={
-                  agentsFailed ? AGENT_CATALOG_ERROR_ID : undefined
-                }
-                onChange={(value) =>
-                  setForm((current) => ({ ...current, monitorAgentId: value }))
-                }
-              />
-              {agentRunnabilityKnown &&
-                form.monitorAgentId.trim().length > 0 &&
-                !monitorAgentRunnability.runnable && (
-                  <span className="schedule__field-error">
-                    {monitorAgentRunnability.reason}
-                  </span>
-                )}
-            </div>
-            <label className="schedule__field">
-              <span className="schedule__field-label">
-                Credential binding (optional)
-              </span>
-              <input
-                value={form.monitorCredentialBinding}
-                onChange={set('monitorCredentialBinding')}
-                placeholder="github-token-binding"
-              />
-              <span className="schedule__field-hint">
-                Leave blank for GitHub public data.
-              </span>
-            </label>
-            {(
-              [
-                ['monitorMaxTurns', 'Maximum turns', 20],
-                ['monitorMaxTokens', 'Maximum tokens', 1_000_000],
-                ['monitorMaxRuntimeMs', 'Maximum runtime (ms)', 7_200_000],
-              ] as const
-            ).map(([field, label, max]) => (
-              <label key={field} className="schedule__field">
-                <span className="schedule__field-label">{label}</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={max}
-                  value={form[field]}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      [field]: Number(event.target.value),
-                    }))
-                  }
-                />
-              </label>
-            ))}
-          </>
-        )}
-        {!targeted && (
-          <label className="schedule__field" htmlFor="schedule-monitor-type">
-            <span className="schedule__field-label">Monitor type</span>
-            <Select
-              id="schedule-monitor-type"
-              value={form.monitorType}
-              onChange={(event) =>
-                setForm((current) => {
-                  const monitorType = event.target.value as
-                    | 'none'
-                    | 'github-pull-request';
-                  // A disabled panel is not a secret-value cache. Clearing
-                  // all hidden fields makes a later enable an intentional
-                  // reconfiguration, never a revival of stale authority.
-                  return monitorType === 'none'
-                    ? {
-                        ...current,
-                        monitorType,
-                        monitorTarget: '',
-                        monitorProjectId: '',
-                        monitorAgentId: '',
-                        monitorCredentialBinding: '',
-                      }
-                    : { ...current, monitorType };
-                })
-              }
-            >
-              <option value="none">None</option>
-              <option value="github-pull-request">GitHub pull request</option>
-            </Select>
-          </label>
-        )}
-        {!targeted && form.monitorType === 'github-pull-request' && (
-          <label className="schedule__field">
-            <span className="schedule__field-label">
-              Project for actionable revisions
-            </span>
-            <input
-              value={form.monitorProjectId}
-              onChange={set('monitorProjectId')}
-              placeholder="project-id"
-            />
-            <span className="schedule__field-hint">
-              A pull request that needs changes opens or continues one Task in
-              this Project.
-            </span>
-          </label>
-        )}
-        {!targeted && form.monitorType === 'github-pull-request' && (
-          <label className="schedule__field">
-            <span className="schedule__field-label">
-              GitHub pull request monitor
-            </span>
-            <input
-              value={form.monitorTarget}
-              onChange={set('monitorTarget')}
-              placeholder="https://github.com/owner/repository/pull/123"
-            />
-            <span className="schedule__field-hint">
-              A bounded probe runs first; unchanged or pending pull requests do
-              not start an agent turn.
-            </span>
-          </label>
-        )}
-        <div className="schedule__form-divider" />
-        <div className="schedule__field">
-          {/* `id` retired: it was declared and never referenced — a label
-              nothing consumed. The mode fieldset below names itself
-              ("Schedule model"), which is the right name for a tab group and
-              not this field's. */}
-          <span className="schedule__field-label">
-            Schedule
-            {form.scheduleKind === 'cron' && (
-              // #1536 D8: a calendar time is meaningless without its zone, and
-              // this is the zone the job will actually be evaluated in.
-              //
-              // #1536 R6/R7: ONE zone vocabulary in the panel's text — the IANA
-              // name, here and in the human sentence below, because that is what
-              // the schedule actually carries and what an operator would type.
-              // The short abbreviation appears only in the instant list, where
-              // it labels a moment in the reader's own zone. And it is NAMED:
-              // read on its own, "· America/Denver" says nothing about what it
-              // qualifies, so it carries its own label rather than leaning on
-              // the visual adjacency.
-              <span className="schedule__field-hint">
-                {' '}
-                <span className="sr-only">
-                  — evaluated in {cronTimezone ?? 'UTC'}
-                </span>
-                <span aria-hidden="true">· {cronTimezone ?? 'UTC'}</span>
-              </span>
-            )}
-          </span>
-          <fieldset
-            className="segmented schedule-mode-editor__tabs"
-            aria-label="Schedule model"
-          >
-            {(
-              [
-                ['cron', 'Calendar'],
-                ['every', 'Exact interval'],
-                ['at', 'One time'],
-              ] as const
-            ).map(([kind, label]) => (
-              <button
-                key={kind}
-                type="button"
-                className="segmented__option schedule-mode-editor__tab"
-                aria-pressed={form.scheduleKind === kind}
-                onClick={() =>
-                  setForm((current) => ({
-                    ...current,
-                    scheduleKind: kind,
-                  }))
-                }
-              >
-                {label}
-              </button>
-            ))}
-          </fieldset>
-          {form.scheduleKind === 'cron' && (
-            <>
-              <ScheduleModeEditor
-                value={form.cron}
-                onChange={(v) => setForm((f) => ({ ...f, cron: v }))}
-                timezone={cronTimezone ?? 'UTC'}
-              />
-              <CronPreview
-                schedule={{
-                  kind: 'cron',
-                  expr: cronInput,
-                  ...(cronTimezone ? { timezone: cronTimezone } : {}),
-                }}
-              />
-            </>
-          )}
-          {form.scheduleKind === 'every' && (
-            <label className="schedule-mode-editor__time-row">
-              <span>Repeat every</span>
-              <input
-                aria-label="Interval value"
-                type="number"
-                min={1}
-                value={form.everyValue}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    everyValue: Number(event.target.value),
-                  }))
-                }
-              />
-              <Select
-                aria-label="Interval unit"
-                value={form.everyUnit}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    everyUnit: event.target.value as ExactIntervalUnit,
-                  }))
-                }
-              >
-                <option value="seconds">seconds</option>
-                <option value="minutes">minutes</option>
-                <option value="hours">hours</option>
-                <option value="days">days</option>
-              </Select>
-            </label>
-          )}
-          {form.scheduleKind === 'at' && (
-            <>
-              <label className="schedule-mode-editor__time-row">
-                <span>Run once at</span>
-                <input
-                  aria-label="Run once at"
-                  type="datetime-local"
-                  value={form.atTime}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      atTime: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-              <label className="schedule-mode-editor__time-row">
-                <input
-                  type="checkbox"
-                  checked={form.deleteAfterRun}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      deleteAfterRun: event.target.checked,
-                    }))
-                  }
-                />
-                <span>Remove it after it runs</span>
-              </label>
-            </>
-          )}
-        </div>
-        {!targeted && (
-          <label className="schedule__field">
-            <span className="schedule__field-label">Retries</span>
-            <input
-              type="number"
-              min={0}
-              max={10}
-              value={form.retryCount}
-              onChange={(e) =>
-                setForm((f) => ({
-                  ...f,
-                  retryCount: Number(e.target.value) || 0,
-                }))
-              }
-            />
-          </label>
-        )}
-        {!targeted && form.retryCount > 0 && (
-          <label className="schedule__field">
-            <span className="schedule__field-label">Retry delay (s)</span>
-            <input
-              type="number"
-              min={0}
-              max={3600}
-              value={form.retryDelaySecs}
-              onChange={(e) =>
-                setForm((f) => ({
-                  ...f,
-                  retryDelaySecs: Number(e.target.value) || 0,
-                }))
-              }
-            />
-          </label>
-        )}
-        {extraFields.length > 0 && <div className="schedule__form-divider" />}
-        {/* A Toggle renders a role="switch" button, which a <label> cannot
-            label; that branch is a plain container and names the switch
-            directly. The input/textarea branches keep the real
-            label-wraps-control association. */}
-        {extraFields.map((f) =>
-          f.type === 'boolean' ? (
-            <div key={f.key} className="schedule__field">
-              <span className="schedule__field-label">
-                {f.label}{' '}
-                {f.hint && (
-                  <span className="schedule__field-hint">({f.hint})</span>
-                )}
-              </span>
-              <Toggle
-                checked={!!form[f.key]}
-                onChange={(v) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    [f.key]: v,
-                  }))
-                }
-                label={f.label}
-                size="sm"
-              />
-            </div>
-          ) : (
-            <label
-              key={f.key}
-              htmlFor={`job-field-${f.key}`}
-              className="schedule__field"
-            >
-              <span className="schedule__field-label">
-                {f.label}{' '}
-                {f.hint && (
-                  <span className="schedule__field-hint">({f.hint})</span>
-                )}
-              </span>
-              {f.type === 'textarea' ? (
-                <textarea
-                  id={`job-field-${f.key}`}
-                  value={(form[f.key] as string) || ''}
-                  onChange={set(f.key)}
-                  rows={3}
-                  placeholder={f.placeholder}
-                />
-              ) : (
-                <input
-                  id={`job-field-${f.key}`}
-                  value={(form[f.key] as string) || ''}
-                  onChange={set(f.key)}
-                  placeholder={f.placeholder}
-                />
-              )}
-            </label>
-          ),
-        )}
       </div>
     </Dialog>
   );

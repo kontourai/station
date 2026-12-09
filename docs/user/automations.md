@@ -108,28 +108,30 @@ the list; otherwise it says nothing about the scheduler.
 A job whose stored record needs repair appears separately for the Station
 operator, with a job ID for recovery. Healthy automations remain available.
 
-## Name and one-time runs
+## Create or edit an automation
 
-Give an automation a name in plain words, such as "Daily briefing". You can
-rename it later in **Edit**; its runs and history stay with it.
+Start with **What should it do?**, then choose **When**. Use **Every day**,
+**Weekdays**, **Weekly**, **Every few hours**, **Once**, or **Custom**.
+Calendar presets use the displayed time zone. The schedule shows upcoming
+runs in that zone. An exact interval starts counting when you create the
+automation, so the form gives an approximate first run.
 
-**One time** runs an automation once, at 9:00 AM tomorrow unless you pick
-another time. **Remove it after it runs** starts unticked, so the automation
-stays in the list with its run.
+**Once** defaults to tomorrow at 9:00 AM. **Remove it after it runs** starts
+unticked, so the automation and its run stay in the list.
 
-## Where an automation runs
+Under **Who runs it**, choose an agent and check its engine and model. For
+**This chat**, Station uses the agent already assigned to the chat. At the
+bottom, **Name** suggests a short name from the instructions. Type your own
+or clear it to return to the suggestion. Renaming keeps the existing runs.
 
-Choose **Run in** when you create one:
+## Where results go
 
-- **Its own chat** (the default). The first run starts a conversation with
-  the Agent you pick, on that Agent's engine: Station's own, Claude Code,
-  Codex, or another connected engine. Every later run continues that chat.
-- **This chat.** Offered when you start an automation from a chat (**New
-  automation** in the chat's Automations section). Each run is a new message
-  in that chat, on whatever engine it already uses.
-- **Station engine, output file.** The older behaviour, kept for existing
-  jobs and for Stations that do not support running in a chat. It runs on
-  Station's own engine only and saves the output to a file.
+- **Its own chat.** The first run starts a conversation with the agent you
+  pick, on that agent's engine. Later runs continue the same chat.
+- **This chat.** Available when you open **New automation** from a chat's
+  Automations section. Each run adds a message to that chat.
+- Existing output-file jobs, pull request watches, retry settings, and
+  scheduler providers appear under **Also set** in Edit. Saving keeps them.
 
 Each run in a chat is a message from Station, not from you. It names the
 automation by the name you gave it and says when its last successful run
@@ -139,8 +141,7 @@ approval mode: if the agent needs your approval, the chat shows it under
 needs-you, and the run waits for you.
 
 The engines offered depend on your Station. A Station that does not advertise
-chat automations offers only the output-file run, which cannot use an external
-engine.
+chat automations uses its own engine and saves the output to a file.
 
 ## Project schedules
 
