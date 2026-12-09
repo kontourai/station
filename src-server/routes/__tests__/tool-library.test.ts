@@ -7,8 +7,14 @@ import { describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../domain/config-loader.js';
+import { createAgentHooks } from '../../runtime/agents/agent-hooks.js';
 import { createStagedPreToolPolicyEvaluator } from '../../runtime/agents/pre-tool-policy.js';
+import { createElicitationCallback } from '../../runtime/conversation/stream-orchestrator.js';
 import { runtimeToolLibraryDependencies } from '../../runtime/routes/tool-library-runtime.js';
+import { InjectableStream } from '../../runtime/streaming/InjectableStream.js';
+import { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
+import { EventBus } from '../../services/orchestration/event-bus.js';
+import { createMCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
 import {
   ToolLibraryRefusal,
   ToolLibraryService,
@@ -747,4 +753,85 @@ test('Give it to agents keeps independent Project outcomes and prompts on the fi
       { interaction: 'external' },
     ),
   ).resolves.toEqual({ behavior: 'ask', required: true });
+
+  const toolName = 'reports_read';
+  const toolNameMapping = new Map([
+    [
+      toolName,
+      {
+        original: toolName,
+        normalized: toolName,
+        server: 'reports',
+        tool: 'read',
+        provenance: createMCPToolProvenanceGeneration().mint({
+          serverId: 'reports',
+          originalToolName: 'read',
+          runtimeName: toolName,
+          integrationId: 'reports',
+        }),
+      },
+    ],
+  ]);
+  const logger = { info: vi.fn(), warn: vi.fn() };
+  const session = 'fixture-conversation';
+  const bus = new EventBus();
+  const capture = vi.fn();
+  const unsubscribe = bus.subscribe(capture);
+  const registry = new ApprovalRegistry(logger, { eventBus: bus });
+  const stream = new InjectableStream();
+  const inject = vi.spyOn(stream, 'inject');
+  const hooks = createAgentHooks({
+    spec,
+    appConfig: await loader.loadAppConfig(),
+    configLoader: loader,
+    agentFixedTokens: new Map(),
+    memoryAdapters: new Map(),
+    toolNameMapping,
+    logger,
+  });
+  const ask = createElicitationCallback(
+    spec,
+    toolNameMapping,
+    registry,
+    stream,
+    logger,
+    () => session,
+  );
+  hooks.registerApprovalRequester(session, (tool) =>
+    ask({ type: 'tool-approval', ...tool }),
+  );
+  try {
+    const pending = hooks.beforeToolCall!(
+      { toolName, toolCallId: 'first', toolArgs: {} },
+      { agentSlug: 'allowed', conversationId: session },
+    );
+    await vi.waitFor(() =>
+      expect(capture).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'approval:opened',
+          data: expect.objectContaining({ conversationId: session, toolName }),
+        }),
+      ),
+    );
+    const opened = capture.mock.calls.find(
+      ([event]) => event.event === 'approval:opened',
+    )?.[0];
+    expect(opened?.data.approvalId).toEqual(expect.any(String));
+    expect(inject).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'tool-approval-request',
+        approvalId: opened.data.approvalId,
+      }),
+    );
+    expect(registry.isPendingForSession(opened.data.approvalId, session)).toBe(
+      true,
+    );
+    expect(registry.resolveAuthorized(opened.data.approvalId, false)).toBe(
+      true,
+    );
+    await expect(pending).resolves.toMatchObject({ allowed: false });
+  } finally {
+    registry.cancelAll();
+    unsubscribe();
+  }
 });
