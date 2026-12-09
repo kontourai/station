@@ -1,5 +1,7 @@
 import { EventEmitter, once } from 'node:events';
-import { describe, expect, test } from 'vitest';
+import { PassThrough } from 'node:stream';
+import { setImmediate as nextCheckPhase } from 'node:timers/promises';
+import { describe, expect, test, vi } from 'vitest';
 import { execFileSyncBounded } from '../lib/bounded-capture.mjs';
 import {
   captureOwnedProcessOutput,
@@ -21,6 +23,27 @@ function mockChild(): MockChild {
   child.stdout = new EventEmitter();
   child.stderr = new EventEmitter();
   return child;
+}
+
+function launchMockWindowsCommand(
+  child: MockChild,
+  outputEofTimeoutMs?: number,
+) {
+  return executeOwnedCommand(
+    'phase.exe',
+    [],
+    (() => child) as never,
+    'fixture',
+    {
+      resolveParentIdentity: () => ({
+        pid: 99,
+        start: '2026-12-08T00:00:00.0000000Z',
+      }),
+      guardExecutable: 'unused',
+      outputEofTimeoutMs,
+    },
+    { platform: 'win32' },
+  );
 }
 
 describe('owned process lifecycle', () => {
@@ -205,6 +228,125 @@ describe('owned process lifecycle', () => {
       jobSettled: false,
     });
   });
+
+  test.each([
+    ['IPC is already disconnected at exit', false, false, 0, null],
+    ['the exit code is already recorded', false, true, 0, null],
+    ['the exit signal is already recorded', false, true, null, 'SIGTERM'],
+    ['IPC still reports connected at exit', true, false, 0, null],
+  ] as const)(
+    'reports a missing command result without close or disconnect when %s',
+    async (_ordering, connected, alreadyReaped, status, signal) => {
+      const child = Object.assign(mockChild(), {
+        pid: 4242,
+        connected,
+        channel: connected ? {} : null,
+        exitCode: alreadyReaped ? status : null,
+        signalCode: alreadyReaped ? signal : null,
+      });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const execution = launchMockWindowsCommand(child);
+        const receive = vi.fn();
+        void execution.completion.then(receive);
+        child.stdout.emit('end');
+        child.stderr.emit('end');
+        if (!alreadyReaped) {
+          child.exitCode = status;
+          child.signalCode = signal;
+          child.emit('exit', status, signal);
+        }
+
+        await vi.runOnlyPendingTimersAsync();
+        await nextCheckPhase();
+        await nextCheckPhase();
+        expect(receive).toHaveBeenCalledExactlyOnceWith({
+          status: null,
+          signal,
+          error: expect.objectContaining({
+            message: 'Windows owned launcher exited before command completion',
+          }),
+        });
+        await expect(execution.launcherCompletion).resolves.toEqual({
+          status,
+          signal,
+        });
+        expect(execution.isAlive()).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  test('accepts a command result queued across launcher exit and disconnect', async () => {
+    const child = Object.assign(mockChild(), {
+      pid: 4242,
+      connected: true,
+    });
+    const execution = launchMockWindowsCommand(child);
+    child.stdout.emit('end');
+    child.stderr.emit('end');
+    await Promise.resolve();
+    child.emit('exit', 0, null);
+    child.connected = false;
+    child.emit('disconnect');
+    process.nextTick(() => {
+      child.emit('message', { type: 'owned-command-complete', status: 7 });
+    });
+
+    await expect(execution.completion).resolves.toEqual({
+      status: 7,
+      signal: null,
+    });
+    expect(execution.isAlive()).toBe(false);
+  });
+
+  test.each([
+    ['EOF', { status: 0 }],
+    [
+      'close before EOF',
+      {
+        status: null,
+        error: expect.objectContaining({
+          message: 'Windows owned output stream closed before EOF',
+        }),
+      },
+    ],
+    [
+      'error',
+      {
+        status: null,
+        error: expect.objectContaining({ message: 'raw output failure' }),
+      },
+    ],
+  ] as const)(
+    'classifies receiver %s before observation starts',
+    async (terminal, expected) => {
+      const stdout = new PassThrough();
+      if (terminal === 'error') {
+        const failed = once(stdout, 'error');
+        stdout.destroy(new Error('raw output failure'));
+        await failed;
+      } else {
+        const closed = once(stdout, 'close');
+        if (terminal === 'EOF') {
+          stdout.resume();
+          stdout.end();
+        } else {
+          stdout.destroy();
+        }
+        await closed;
+      }
+      const child = Object.assign(mockChild(), { pid: 4242, stdout });
+      const execution = launchMockWindowsCommand(child, 1);
+      child.emit('message', { type: 'owned-command-complete', status: 0 });
+      child.stderr.emit('end');
+      child.emit('close', 0, null);
+
+      await expect(execution.completion).resolves.toMatchObject(expected);
+      expect(execution.isAlive()).toBe(terminal !== 'EOF');
+    },
+  );
 
   test('settles an abort only after the launcher Job-settlement acknowledgement', async () => {
     const sent: unknown[] = [];

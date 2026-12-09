@@ -35,6 +35,7 @@ export function resolveCoordinatorIdentity(pid, dependencies = {}) {
 // Per-stream raw-output cap. Two streams consume at most 6MiB, reserving the
 // remaining 2MiB of the reporter's aggregate 8MiB budget for attachments.
 const DEFAULT_OUTPUT_CAP_BYTES = 3 * 1024 * 1024;
+const WINDOWS_LAUNCHER_IPC_DRAIN_TIMEOUT_MS = 5_000;
 const WINDOWS_OUTPUT_EOF_TIMEOUT_MS = 5_000;
 const WINDOWS_TREE_SETTLEMENT_TIMEOUT_MS = 5_000;
 let coordinatorGuard;
@@ -402,6 +403,17 @@ function observeOwnedOutputEOF(child) {
     stream.once('close', onClose);
     stream.once('error', onError);
   }
+  for (const stream of streams) {
+    if (stream.errored) {
+      onError(stream.errored);
+      break;
+    }
+    if (stream.readableEnded) onEnd.call(stream);
+    else if (stream.closed || stream.destroyed) {
+      onClose.call(stream);
+      break;
+    }
+  }
   if (streams.length === 0) finish();
   return {
     wait(timeoutMs = WINDOWS_OUTPUT_EOF_TIMEOUT_MS) {
@@ -635,40 +647,62 @@ export function executeOwnedCommand(
     },
     runtime,
   );
-  // Node can omit 'close' after IPC disconnects. Wait for both exit and
-  // disconnect before falling back, since COMPLETE can arrive after exit.
-  const disconnectedExit = deferred();
+  const { child } = execution;
+  const observedExit = deferred();
   let wrapperExit;
   let wrapperDisconnected = false;
-  const finishDisconnectedExit = () => {
-    if (wrapperExit && wrapperDisconnected)
-      disconnectedExit.resolve(wrapperExit);
+  let ipcDrainTimer;
+  const finishWrapperExit = () => {
+    if (wrapperExit) observedExit.resolve(wrapperExit);
   };
-  execution.child.once('disconnect', () => {
+  const onDisconnect = () => {
     wrapperDisconnected = true;
-    finishDisconnectedExit();
-  });
-  execution.child.once('exit', (status, signal) => {
+    finishWrapperExit();
+  };
+  const onExit = (status, signal) => {
     wrapperExit = { status, signal };
-    finishDisconnectedExit();
-  });
+    if (
+      wrapperDisconnected ||
+      (child.connected === false && child.channel == null)
+    ) {
+      finishWrapperExit();
+      return;
+    }
+    // COMPLETE can arrive after exit. Bound the drain even if Node never
+    // delivers disconnect or close after the IPC handle is gone.
+    ipcDrainTimer = setTimeout(
+      finishWrapperExit,
+      WINDOWS_LAUNCHER_IPC_DRAIN_TIMEOUT_MS,
+    );
+    void innerCompletion.then(finishWrapperExit);
+  };
+  child.once('disconnect', onDisconnect);
+  if (leaderReaped(child))
+    onExit(child.exitCode ?? null, child.signalCode ?? null);
+  else child.once('exit', onExit);
   // Observe pipes as soon as the launcher spawn returns, but reserve the EOF
   // allowance for trailing output after command or launcher completion.
-  const outputEOF = observeOwnedOutputEOF(execution.child);
+  const outputEOF = observeOwnedOutputEOF(child);
   const launcherCompletion = Promise.race([
     execution.completion,
-    disconnectedExit.promise,
-  ]);
-  const completion = Promise.race([
-    innerCompletion,
-    launcherCompletion.then((launcher) => ({
+    observedExit.promise,
+  ]).finally(() => {
+    clearTimeout(ipcDrainTimer);
+    child.removeListener('disconnect', onDisconnect);
+    child.removeListener('exit', onExit);
+  });
+  void launcherCompletion.then(async (launcher) => {
+    // Node queues IPC message delivery separately from the lifecycle events.
+    await nextCheckPhase();
+    resolveInner({
       status: null,
       signal: launcher.signal,
       error:
         launcher.error ??
         new Error('Windows owned launcher exited before command completion'),
-    })),
-  ]).then(async (result) => {
+    });
+  });
+  const completion = innerCompletion.then(async (result) => {
     try {
       await outputEOF.wait(spawnOptions.outputEofTimeoutMs);
       settlementEvidence.barriers.receiverOutputEof = true;

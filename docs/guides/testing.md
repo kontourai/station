@@ -1542,11 +1542,11 @@ validated exact coordinator, target, and guard PID/start identities; a wrapper
 start that was not already known remains `null`. Environment, arguments, command
 paths, and raw unredacted output are outside this diagnostic. The record locates
 the missing proof barrier; it does not claim the underlying Windows failure is
-fixed. The [owned-command runner](../../scripts/lib/owned-process.mjs) accepts
-an observed wrapper `exit` after Job settlement, or its existing `close`
-observation. Windows can emit `exit` without
-`close` after IPC disconnect. Wrapper exit alone never proves Job settlement or
-output completion; the command's guard, EOF and drain barriers still apply.
+fixed. The [owned-command runner](../../scripts/lib/owned-process.mjs) observes
+wrapper exit even when Windows omits `close` or `disconnect`. It gives pending
+IPC delivery a bounded window after exit and reports a command failure if the
+launcher provides no result. Job settlement still requires proof from the
+guard and output barriers or an explicit abort acknowledgement.
 
 ### Unified usability feedback
 
