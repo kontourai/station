@@ -517,6 +517,38 @@ ${JSON.stringify(
     expect(existsSync(join(home, 'integrations'))).toBe(false);
   });
 
+  test.each([
+    { shape: 'number', arg: 8080 },
+    { shape: 'null', arg: null },
+    { shape: 'nested array', arg: ['x'] },
+    { shape: 'object', arg: { value: 'x' } },
+  ])(
+    'import refuses a $shape argument with fixed copy before applying any definition',
+    async ({ arg }) => {
+      const source = join(cwd, 'malformed-args.json');
+      writeFileSync(
+        source,
+        JSON.stringify({
+          mcpServers: {
+            valid: { command: 'fixture-tool', args: ['--read-only'] },
+            invalid: {
+              command: 'fixture-tool',
+              args: [arg, `X-API-Key: ${fixtureArgumentSecret}`],
+            },
+          },
+        }),
+      );
+      const { importConfig } = await import('../commands/import.js');
+      await expect(importConfig(source, { projectHome: home })).rejects.toThrow(
+        /^Enter a valid credential-free tool server configuration\.$/,
+      );
+      for (const id of ['valid', 'invalid'])
+        expect(
+          existsSync(join(home, 'integrations', id, 'integration.json')),
+        ).toBe(false);
+    },
+  );
+
   test('validates every credential before writing any credential record', async () => {
     const source = join(cwd, 'atomic-validation.json');
     writeFileSync(

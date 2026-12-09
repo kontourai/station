@@ -4394,6 +4394,36 @@ describe('installPluginFromSource', () => {
     expect(existsSync(join(root, 'integrations', 'unsafe'))).toBe(false);
   });
 
+  test('a refused bundled launch rolls back the plugin install before command handoff', async () => {
+    const root = trackedTempDir('station-bundled-tool-validation-');
+    const sourceDir = join(root, 'source');
+    const plugin = 'fixture-bundled-tool-plugin';
+    const id = 'fixture-bundled-tool';
+    writePlugin(sourceDir, { name: plugin, version: '1.0.0' });
+    const integrationDir = join(sourceDir, 'integrations', id);
+    mkdirSync(integrationDir, { recursive: true });
+    writeFileSync(
+      join(integrationDir, 'integration.json'),
+      JSON.stringify({
+        id,
+        kind: 'mcp',
+        command: 'fixture-tool',
+        args: [`X-API-Key: ${fixtureArgumentSecret}`],
+      }),
+    );
+
+    await expect(
+      installPluginFromSource(sourceDir, [], deps(root)),
+    ).rejects.toThrow(
+      /^Enter a valid credential-free tool server configuration\.$/,
+    );
+    expect(installIntegrationByCommand).not.toHaveBeenCalled();
+    expect(existsSync(join(root, 'integrations', id, 'integration.json'))).toBe(
+      false,
+    );
+    expect(existsSync(join(root, 'plugins', plugin))).toBe(false);
+  });
+
   test('plugin-required install refuses a registry definition with nested arguments', async () => {
     const root = trackedTempDir('station-required-tool-validation-');
     const sourceDir = join(root, 'source');

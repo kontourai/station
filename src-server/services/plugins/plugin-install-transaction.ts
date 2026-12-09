@@ -33,6 +33,7 @@ import {
   type PluginManifest,
 } from '@kontourai/station-contracts/plugin';
 import type { ServerEventName } from '@kontourai/station-contracts/runtime-events';
+import { INVALID_TOOL_SERVER_CONFIGURATION } from '@kontourai/station-contracts/tool-server-arguments';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { copyPluginIntegrations } from '@kontourai/station-shared/parsers';
 import {
@@ -56,10 +57,7 @@ import {
   pluginAgentInstallationBinding,
   pluginAgentOwner,
 } from '../../domain/plugin-agent-ownership.js';
-import {
-  INVALID_TOOL_SERVER_CONFIGURATION,
-  validator,
-} from '../../domain/validator.js';
+import { validator } from '../../domain/validator.js';
 import {
   type IPluginRegistryProvider,
   PROVIDER_TYPE_META,

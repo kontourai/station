@@ -21,6 +21,8 @@ const SCHEME = /\b(?:Bearer|Basic)\s+("[^"]*"|'[^']*'|[^"'\s,;}\]]+)/gi;
 const TOKEN68 = /^[a-z0-9._~+/-]+={0,}$/i;
 const SHELL_WORD = /(?:[^\s"';|&]+|"[^"]*"|'[^']*')+|[;&|]/g;
 
+export const INVALID_TOOL_SERVER_CONFIGURATION =
+  'Enter a valid credential-free tool server configuration.';
 export const HIDDEN_ARGUMENT = '[Hidden tool-server argument]';
 export const TOOL_SERVER_ARGUMENTS_UNVERIFIED =
   'Station could not verify the tool server arguments. Review them in Advanced and try again.';
@@ -40,6 +42,26 @@ export type ToolServerArgumentRefusal = {
   /** Zero-based value argument, or -1 for the command. */
   index: number;
 };
+
+/** Mirrors the optional command and string-array args in the ToolDef schema. */
+export function validateToolServerLaunchShape(definition: unknown): void {
+  if (
+    !definition ||
+    typeof definition !== 'object' ||
+    Array.isArray(definition)
+  ) {
+    throw new Error(INVALID_TOOL_SERVER_CONFIGURATION);
+  }
+  const { command, args } = definition as { command?: unknown; args?: unknown };
+  if (command !== undefined && typeof command !== 'string')
+    throw new Error(INVALID_TOOL_SERVER_CONFIGURATION);
+  if (args === undefined) return;
+  if (!Array.isArray(args)) throw new Error(INVALID_TOOL_SERVER_CONFIGURATION);
+  for (const arg of args) {
+    if (typeof arg !== 'string')
+      throw new Error(INVALID_TOOL_SERVER_CONFIGURATION);
+  }
+}
 
 export function secureReferenceNames(args: readonly string[]): string[] {
   return [

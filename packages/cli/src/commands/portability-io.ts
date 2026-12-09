@@ -26,7 +26,9 @@ import {
   classifyToolServerLaunch,
   HIDDEN_ARGUMENT,
   hideRefusedArguments,
+  INVALID_TOOL_SERVER_CONFIGURATION,
   secureReferenceNames,
+  validateToolServerLaunchShape,
 } from '@kontourai/station-contracts/tool-server-arguments';
 import {
   applyIntegrationTrustOverlay,
@@ -272,9 +274,7 @@ export async function writeIntegration(
         secureEnvNames: [...secure, ...pending],
       }).refusal
     )
-      throw new Error(
-        'Enter a valid credential-free tool server configuration.',
-      );
+      throw new Error(INVALID_TOOL_SERVER_CONFIGURATION);
     assertToolOAuthClientWritable(previous, def);
     const overlay = migrateIntegrationTrustOverlay(projectHome, id, previous);
     const effectivePrevious = previous
@@ -330,6 +330,7 @@ export async function writeIntegration(
 export function validateIntegrationImport(id: string, def: ToolDef): void {
   if (!isSafeToolServerId(id))
     throw new Error(`Invalid tool-server import id: ${JSON.stringify(id)}`);
+  validateToolServerLaunchShape(def);
   const secrets = { ...(def.env ?? {}), ...(def.secretEnv ?? {}) };
   if (
     Object.keys(def.secretEnvRefs ?? {}).length > 0 ||

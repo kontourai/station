@@ -48,8 +48,10 @@ import {
   classifyToolServerLaunch,
   HIDDEN_ARGUMENT,
   hideRefusedArguments,
+  INVALID_TOOL_SERVER_CONFIGURATION,
   type MoveToolServerArgument,
   secureReferenceNames,
+  validateToolServerLaunchShape,
 } from '@kontourai/station-contracts/tool-server-arguments';
 import {
   applyIntegrationTrustOverlay,
@@ -76,7 +78,6 @@ import {
   assertSkillPackageDirectory,
   resolveSkillDirectory,
 } from './skill-paths.js';
-import { INVALID_TOOL_SERVER_CONFIGURATION, validator } from './validator.js';
 
 /**
  * Defense-in-depth (repo review, 2026-07-26; loosened same day after a
@@ -427,9 +428,43 @@ export type PluginIntegrationValidator = (input: {
   restoring: boolean;
 }) => void;
 
-// Invariants owned by Station run on both plugin publication and restoration.
-// Add shared rules here, not at individual callers.
+function toolServerLaunchChanged(current: ToolDef | undefined, next: ToolDef) {
+  return (
+    current?.command !== next.command ||
+    JSON.stringify(current?.args) !== JSON.stringify(next.args)
+  );
+}
+
+function assertClassifiedToolServerLaunch(
+  next: ToolDef,
+  secureEnvNames: readonly string[],
+  declaredEnvNames: readonly string[] = [],
+): void {
+  const { refusal } = classifyToolServerLaunch({
+    command: next.command,
+    args: next.args,
+    secureEnvNames: [
+      ...secureEnvNames,
+      ...(Array.isArray(declaredEnvNames) ? declaredEnvNames : []),
+    ],
+  });
+  if (refusal) throw new Error(INVALID_TOOL_SERVER_CONFIGURATION);
+}
+
+// Add shared rules here, not at individual publication callers.
 const pluginIntegrationValidators: readonly PluginIntegrationValidator[] = [
+  ({ current, next, restoring }) => {
+    if (restoring || !toolServerLaunchChanged(current, next)) return;
+    validateToolServerLaunchShape(next);
+    assertClassifiedToolServerLaunch(
+      next,
+      toolServerSecureEnvironmentNames({
+        storedEnvNames: current?.storedEnvNames,
+        secretEnvRefs: current?.secretEnvRefs,
+      }),
+      next.requiredEnvNames,
+    );
+  },
   ({ id, current, next, bundled, directory, restoring }) => {
     if (!restoring) {
       if (readdirSync(directory).some(isReservedIntegrationSidecarName))
@@ -790,28 +825,20 @@ async function writeIntegrationConfigLocked(
   )[],
   declareArgumentSecrets = false,
 ): Promise<ToolDef> {
-  validator.validateToolLaunch(incoming);
+  validateToolServerLaunchShape(incoming);
   rejectRetiredIntegrationCredentialFormat(current, id);
   if (incoming.args?.some((arg) => arg.includes(HIDDEN_ARGUMENT)))
     throw new Error('Replace or move the hidden tool server arguments.');
-  if (
-    current?.command !== incoming.command ||
-    JSON.stringify(current?.args) !== JSON.stringify(incoming.args)
-  ) {
-    const { refusal } = classifyToolServerLaunch({
-      command: incoming.command,
-      args: incoming.args,
-      secureEnvNames: [
-        ...toolServerSecureEnvironmentNames({
-          ...incoming,
-          storedEnvNames: current?.storedEnvNames,
-          secretEnvRefs: current?.secretEnvRefs,
-        }),
-        ...(declareArgumentSecrets ? (incoming.requiredEnvNames ?? []) : []),
-      ],
-    });
-    if (refusal) throw new Error(INVALID_TOOL_SERVER_CONFIGURATION);
-  }
+  if (toolServerLaunchChanged(current, incoming))
+    assertClassifiedToolServerLaunch(
+      incoming,
+      toolServerSecureEnvironmentNames({
+        ...incoming,
+        storedEnvNames: current?.storedEnvNames,
+        secretEnvRefs: current?.secretEnvRefs,
+      }),
+      declareArgumentSecrets ? incoming.requiredEnvNames : undefined,
+    );
   // The spread inside keeps the enumerable in-memory enabled marker read
   // below.
   const overlay = migrateIntegrationTrustOverlay(projectHomeDir, id, current);
