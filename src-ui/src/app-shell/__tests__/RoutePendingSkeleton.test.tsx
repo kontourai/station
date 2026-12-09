@@ -200,7 +200,7 @@ describe('routePendingShape — read off the destination’s own frame', () => {
       // `SplitPaneLayout` picks the detail from `selectedId`, so an editor
       // route arrives as a full-width sheet, not as a list.
       expect(shapeOf({ type: 'connections-tool-edit', id: 't' }, true)).toBe(
-        'detail-sheet',
+        'region',
       );
       expect(shapeOf({ type: 'guidance', selectedId: 'skill-a' }, true)).toBe(
         'detail-sheet',
@@ -273,7 +273,10 @@ describe('RoutePendingSkeleton renders the shape it resolved', () => {
 
   test('mobile editor route: a detail sheet, no rail', () => {
     mockViewportIsMobile(true);
-    const { container } = renderFor({ type: 'connections-tool-edit', id: 't' });
+    const { container } = renderFor({
+      type: 'guidance',
+      selectedId: 'skill-a',
+    });
     expect(
       container.querySelector('.route-pending--detail-sheet'),
     ).not.toBeNull();
@@ -286,7 +289,10 @@ describe('RoutePendingSkeleton renders the shape it resolved', () => {
   });
 
   test('the same route on desktop: rail and detail', () => {
-    const { container } = renderFor({ type: 'connections-tool-edit', id: 't' });
+    const { container } = renderFor({
+      type: 'guidance',
+      selectedId: 'skill-a',
+    });
     expect(
       container.querySelector('.route-pending--split-pane'),
     ).not.toBeNull();

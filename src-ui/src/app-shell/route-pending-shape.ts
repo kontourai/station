@@ -56,8 +56,6 @@ function baseShape(
  */
 function routeOpensDetailPane(view: NavigationView): boolean {
   switch (view.type) {
-    case 'connections-tool-edit':
-      return true;
     // `/skills/new` selects `__new__` in the tab's own pane, so any selected
     // id — including the literal `new` — opens the detail.
     case 'guidance':
