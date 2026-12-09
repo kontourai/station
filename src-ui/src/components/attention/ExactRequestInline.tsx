@@ -52,12 +52,14 @@ export function ExactRequestInline({
   openHref,
   onOpen,
   onConfirmed,
+  instanceKey,
 }: {
   conversationRow?: boolean;
   reference: AttentionRequestReference;
   openHref?: string;
   onOpen?: () => void;
   onConfirmed?: (decision: ExactRequestDecision) => void;
+  instanceKey?: string;
 }) {
   const authority = useHostRequestAuthorityScope();
   if (!authority?.isCurrent())
@@ -80,6 +82,7 @@ export function ExactRequestInline({
       openHref={openHref}
       onOpen={onOpen}
       onConfirmed={onConfirmed}
+      instanceKey={instanceKey}
     />
   );
 }
@@ -91,6 +94,7 @@ function ExactRequestDecisionRow({
   openHref,
   onOpen,
   onConfirmed,
+  instanceKey,
 }: {
   conversationRow: boolean;
   authority: CapturedAuthority;
@@ -98,6 +102,7 @@ function ExactRequestDecisionRow({
   openHref?: string;
   onOpen?: () => void;
   onConfirmed?: (decision: ExactRequestDecision) => void;
+  instanceKey?: string;
 }) {
   useDecisionSurface('exact-request-decision');
   const rowRef = useRef<HTMLDivElement>(null);
@@ -108,6 +113,7 @@ function ExactRequestDecisionRow({
     answer,
     !conversationRow,
     onConfirmed,
+    instanceKey,
   );
   const { query, response, result } = decision;
   const reconcile = useBackgroundStatusReconciliation({

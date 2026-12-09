@@ -1,5 +1,4 @@
 import {
-  BLOCKING_NOTIFICATION_CATEGORIES,
   type Notification,
   notificationSessionHref,
 } from '@kontourai/station-contracts/notification';
@@ -67,8 +66,6 @@ export function NotificationHistoryItem({
   menuItems,
   onManagementStart,
   onOpen,
-  focused,
-  answerability,
   context,
   deliveryFlag,
 }: {
@@ -77,8 +74,6 @@ export function NotificationHistoryItem({
   menuItems: readonly RowMenuItem[];
   onManagementStart?: () => void;
   onOpen?: () => void;
-  focused: boolean;
-  answerability?: string;
   context: readonly InboxContextPart[];
   deliveryFlag?: ReactNode;
 }) {
@@ -100,10 +95,7 @@ export function NotificationHistoryItem({
       notification.category,
     ) &&
     declaredAction?.id === 'view-scheduler';
-  const blocking =
-    Object.values(BLOCKING_NOTIFICATION_CATEGORIES).some(
-      (category) => notification.category === category,
-    ) || notification.source === 'approval-inbox';
+  const blocking = notification.source === 'approval-inbox';
   const sessionTitle = notificationSessionTitle(notification);
   const title = sessionTitle ?? notification.title;
   const body = sessionTitle ? undefined : notificationBody(notification);
@@ -204,20 +196,11 @@ export function NotificationHistoryItem({
       label={notificationCategoryLabel(notification.category)}
       mark={notificationMark(notification)}
       updatedAt={notification.updatedAt}
-      focused={focused}
       onManagementStart={onManagementStart}
       openAction={next}
     >
       {body && <div className="notification-history__detail">{body}</div>}
       {detail && <div className="notification-history__detail">{detail}</div>}
-      {answerability && (
-        <div
-          className="notification-history__detail"
-          data-testid="notification-answerability"
-        >
-          {answerability}
-        </div>
-      )}
       {envelope?.source.kind === 'agent' &&
         !context.some((part) => part.kind === 'agent') && (
           <div className="notification-history__detail">

@@ -97,8 +97,15 @@ vi.mock('@kontourai/station-sdk/client', async (original) => ({
 }));
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
-  useAttentionQuery: () => ({ data: attention, isLoading: loading }),
-  useNotificationsQuery: () => ({ data: notifications, error: readError }),
+  useAttentionQuery: () => ({
+    data: loading ? undefined : attention,
+    isLoading: loading,
+  }),
+  useNotificationsQuery: () => ({
+    data: readError || loading ? undefined : notifications,
+    error: readError,
+    isLoading: loading,
+  }),
   useOrchestrationSessionsQuery: () => ({ data: [], isSuccess: true }),
   useDevicePresentation: () => undefined,
   useFeaturePreviewsQuery: () => ({ data: [] }),
@@ -394,104 +401,78 @@ test('a confirmed approval appears once until the bell closes and stays out of U
   expect(screen.queryByText('Review the build', { exact: true })).toBeNull();
 });
 
-test.each(
-  (['actioned', 'expired'] as const).flatMap((status) =>
-    (['attention', 'notifications'] as const).map((first) => ({
-      status,
-      first,
-    })),
-  ),
-)(
-  'the open bell removes both decision controls when $first first reports $status',
-  async ({ status, first }) => {
-    attention.items = [approval()];
-    const update = updates()[0];
-    const request: Notification = {
-      ...update,
-      id: 'build',
-      source: 'approval-inbox',
-      category: 'approval-request',
-      title: 'Stored build approval',
-    };
-    notifications = [request, update];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => Response.json({ success: true, data: inspected })),
-    );
-    const view = mount();
-    expect(
-      await screen.findByRole('button', { name: 'Allow once' }),
-    ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Deny' })).toBeTruthy();
-
-    const apply = (source: typeof first) => {
-      if (source === 'attention') attention.items = [];
-      else notifications = [{ ...request, status }, update];
-      view.setOpen(true);
-      expect
-        .soft(screen.queryByRole('button', { name: 'Allow once' }))
-        .toBeNull();
-      expect.soft(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
-      expect.soft(screen.queryByText('Stored build approval')).toBeNull();
-      expect(screen.getByText('Report 0 done')).toBeTruthy();
-    };
-    apply(first);
-    apply(first === 'attention' ? 'notifications' : 'attention');
-  },
-);
-
-test.each(['actioned', 'expired'] as const)(
-  'the bell retires a lifecycle approval when its exact event reports %s',
-  async (status) => {
-    const item: AttentionItem = {
-      id: 'review_pending:build',
-      kind: 'review_pending',
-      title: 'Review the build',
-      createdAt: time,
-      updatedAt: time,
-      source: { threadId: reference.threadId },
-      openHref: '/?chat=build',
-      requestReference: reference,
-    };
+test.each(['approval', 'review_pending'] as const)(
+  'a stale %s has no decision on fresh inspection and leaves on the completed attention read',
+  async (kind) => {
+    const item: AttentionItem =
+      kind === 'approval'
+        ? approval()
+        : {
+            id: 'review_pending:build',
+            kind,
+            title: 'Review the build',
+            createdAt: time,
+            updatedAt: time,
+            source: { threadId: reference.threadId },
+            openHref: '/?chat=build',
+            requestReference: reference,
+          };
     attention = { items: [item], pendingCount: 1, needsYouCount: 1 };
+    const writes = vi.fn();
+    let settled = false;
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json({ success: true, data: inspected })),
+      vi.fn(async (_url, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          writes();
+          return Response.json(
+            { success: false, error: 'Request already resolved' },
+            { status: 409 },
+          );
+        }
+        return Response.json({
+          success: true,
+          data: settled
+            ? {
+                state: 'resolved',
+                reference,
+                message: 'This request has already been resolved.',
+              }
+            : inspected,
+        });
+      }),
     );
     const view = mount();
     expect(
       await screen.findByRole('button', { name: 'Allow once' }),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Deny' })).toBeTruthy();
-
-    const terminal: Notification = {
-      ...updates()[0],
-      id: 'lifecycle-mirror',
-      source: 'approval-inbox',
-      category: 'approval-request',
-      status,
-      metadata: { ...reference, requestKind: 'orchestration' },
-    };
+    settled = true;
     notifications = [
       {
-        ...terminal,
-        metadata: { ...terminal.metadata, requestEventId: 'earlier-event' },
+        ...updates()[0],
+        id: 'stored-build',
+        source: 'approval-inbox',
+        category: 'approval-request',
+        status: 'actioned',
+        title: 'Stored build approval',
+        metadata: reference,
       },
     ];
     view.setOpen(true);
     expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
-
-    notifications = [terminal];
+    view.setOpen(false);
     view.setOpen(true);
-    expect
-      .soft(screen.queryByRole('button', { name: 'Allow once' }))
-      .toBeNull();
-    expect.soft(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
-    expect.soft(screen.queryByText('Review the build')).toBeNull();
+    expect(
+      await screen.findByText('This request has already been resolved.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
+    expect(writes).not.toHaveBeenCalled();
 
-    notifications = [];
+    attention = { items: [], pendingCount: 0, needsYouCount: 0 };
     view.setOpen(true);
-    expect.soft(screen.queryByText('Review the build')).toBeNull();
+    expect(screen.queryByText('Review the build')).toBeNull();
+    expect(screen.queryByText('Stored build approval')).toBeNull();
   },
 );
 
@@ -717,6 +698,74 @@ test('answers a local question exactly once without closing the bell', async () 
     expectedInputRequest: inputReference,
   });
   expect(close).not.toHaveBeenCalled();
+});
+
+test('the next question has a live composer while the prior receipt keeps its bell slot', async () => {
+  const first = question();
+  if (first.kind !== 'needs_input')
+    throw new Error('Expected a question fixture');
+  attention = { items: [first], pendingCount: 1, needsYouCount: 1 };
+  const view = mount();
+  const reply = await screen.findByRole('textbox');
+  await waitFor(() => expect(reply.hasAttribute('disabled')).toBe(false));
+  fireEvent.change(reply, { target: { value: 'Use the quarterly report.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send answer' }));
+  await screen.findByText('Answer sent.');
+  expect(inputWrite).toHaveBeenCalledOnce();
+  expect(inputWrite.mock.calls[0]?.[1]).toMatchObject({
+    expectedInputRequest: inputReference,
+  });
+
+  const next = {
+    ...inputReference,
+    requestId: 'next-question',
+    requestEventId: 'next-opening',
+  };
+  const context = await inputRead();
+  inputRead.mockResolvedValue({ ...context, reference: next });
+  attention = {
+    items: [{ ...first, title: 'Where should it go?', inputReference: next }],
+    pendingCount: 1,
+    needsYouCount: 1,
+  };
+  view.setOpen(true);
+  const rows = screen.getAllByTestId('attention-item');
+  expect(rows).toHaveLength(2);
+  expect(within(rows[0]).getByText('Answer sent.')).toBeTruthy();
+  expect(within(rows[1]).getByText('Where should it go?')).toBeTruthy();
+  const second = await within(rows[1]).findByRole('textbox');
+  await waitFor(() => expect(second.hasAttribute('disabled')).toBe(false));
+});
+
+test('Deny sends one exact decline and receipts the decided row in place', async () => {
+  attention = { items: [approval()], pendingCount: 1, needsYouCount: 1 };
+  const writes = vi.fn();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        writes(new URL(String(url)).pathname, JSON.parse(String(init.body)));
+        return decisionResponse();
+      }
+      return Response.json({ success: true, data: inspected });
+    }),
+  );
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Deny' }));
+  await screen.findByText('Denied.');
+  expect(writes.mock.calls).toEqual([
+    [
+      '/api/orchestration/commands',
+      {
+        type: 'respondToRequest',
+        threadId: reference.threadId,
+        requestId: reference.requestId,
+        expectedRequestEventId: reference.requestEventId,
+        decision: 'decline',
+      },
+    ],
+  ]);
+  expect(screen.getAllByTestId('attention-item')).toHaveLength(1);
 });
 
 test('member, peer and superseded authority replies produce no local write', async () => {

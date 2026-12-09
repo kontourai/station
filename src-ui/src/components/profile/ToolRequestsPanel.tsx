@@ -1,3 +1,4 @@
+import { toolRequestInstance } from '@kontourai/station-contracts/attention-request-instance';
 import type { ToolAccessRequest } from '@kontourai/station-contracts/tool-library';
 import {
   useOwnToolAccess,
@@ -51,7 +52,10 @@ export function ToolRequestsPanel({ requestId }: { requestId?: string }) {
     ) ?? [];
   async function act(request: ToolAccessRequest, action: string) {
     if (!access.data) return;
-    const record = recordDecision(`tool-request:${request.id}`);
+    const record = recordDecision(
+      toolRequestInstance(request.id),
+      action === 'decline' ? 'Declined.' : 'Tool available.',
+    );
     const result = await change.mutateAsync({
       path: `/requests/${encodeURIComponent(request.id)}/${action}`,
       body: { expectedActor: access.data.principalId },

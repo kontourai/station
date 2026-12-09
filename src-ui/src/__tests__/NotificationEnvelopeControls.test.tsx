@@ -97,7 +97,6 @@ function renderHistoryItem(notification = agentNotification()) {
       notification={notification}
       authority={authority}
       menuItems={[]}
-      focused={false}
       context={[]}
     />,
     { wrapper },

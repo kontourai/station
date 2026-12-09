@@ -3,6 +3,7 @@ import type {
   AttentionRequestReference,
   NeedsInputAttentionItem,
 } from '@kontourai/station-contracts/attention';
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import {
   ENGINE_CAPABILITY_MATRICES,
   resolveComposerImageSupport,
@@ -127,7 +128,7 @@ export function NeedsInputReply({
         throw new Error(
           'This request or your Station access changed. Open the chat before answering.',
         );
-      const record = captureDecision(item, scope);
+      const record = captureDecision(requestInstanceKey(item), scope);
       await sendExecutionMessage(scope.apiBase, input, {
         requestScope: scope,
       });
@@ -148,7 +149,7 @@ export function NeedsInputReply({
       if (!scope.isCurrent()) return;
       setSent(true);
       onAnswered?.();
-      record();
+      record('Answer sent.');
       setText('');
       setAttachments([]);
       setStages([]);

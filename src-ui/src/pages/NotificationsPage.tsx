@@ -2,11 +2,11 @@ import {
   isNeedsYouAttentionItem,
   isPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import type { AttentionItem } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
 import { useEffect, useRef, useState } from 'react';
-import type { InboxCardConfirmation } from '../components/attention/AttentionCard';
 import {
   AttentionSection,
   UnavailableAttentionSources,
@@ -73,15 +73,6 @@ export function NotificationsPage() {
   const mobile = useIsMobile();
   const inbox = useAttentionInbox();
   const current = inbox.authority?.isCurrent();
-  const [confirmed, setConfirmed] = useState<
-    {
-      item: AttentionItem;
-      decision: InboxCardConfirmation;
-      index: number;
-      scope: typeof inbox.authority;
-      linkedFrom?: string;
-    }[]
-  >([]);
   const snooze = useInboxSnooze();
   const completion = useInboxUpdateCompletion(inbox);
   const [params, setParams] = useState(
@@ -121,41 +112,38 @@ export function NotificationsPage() {
       : toolRequest
         ? `tool-request:${toolRequest}`
         : undefined;
-  const linkedRequest = linkKey ? inbox.request(linkKey) : undefined;
+  const linkedRequest = linkKey
+    ? inbox.items.find(
+        (item) =>
+          (item.kind === 'approval' &&
+            approval === item.source.notificationId) ||
+          (item.kind === 'device-pairing' &&
+            pairing === item.source.requestId) ||
+          (item.kind === 'tool-request' &&
+            toolRequest === item.source.requestId),
+      )
+    : undefined;
   const focused =
-    linkedRequest?.state === 'live' ? linkedRequest.item : undefined;
+    linkedRequest && isPendingAttentionItem(linkedRequest)
+      ? linkedRequest
+      : undefined;
   const focusedSnoozed =
-    snooze.enabled && linkedRequest?.state === 'snoozed'
-      ? linkedRequest.item
-      : undefined;
-  const storedFocus =
-    approval &&
-    linkedRequest?.state === 'stored' &&
-    linkedRequest.notification.source === 'approval-inbox' &&
-    linkedRequest.notification.category === 'approval-request'
-      ? linkedRequest.notification
-      : undefined;
+    snooze.enabled && linkedRequest?.snoozedUntil ? linkedRequest : undefined;
   const { error, loading } = inbox;
-  const hasGaps = inbox.unavailableSources.length > 0 || !!error;
+  const attentionReady =
+    inbox.attentionComplete && inbox.unavailableSources.length === 0;
+  const allReady = attentionReady && inbox.notificationsComplete;
   const missingTarget =
-    !!current &&
-    !!linkKey &&
-    (linkedRequest?.state === 'settled' ||
-      (!loading &&
-        !hasGaps &&
-        linkedRequest?.state !== 'live' &&
-        linkedRequest?.state !== 'snoozed' &&
-        !storedFocus));
+    !!current && !!linkKey && inbox.attentionComplete && !linkedRequest;
   const selectedLink =
     linkSelection?.key === linkKey ? linkSelection : undefined;
   if (!selectedLink) {
-    const initialTab =
-      linkedRequest?.state === 'snoozed'
-        ? 'snoozed'
-        : focused || storedFocus
-          ? 'all'
-          : filters.tab;
-    if (linkKey && current && !loading) {
+    const initialTab = linkedRequest?.snoozedUntil
+      ? 'snoozed'
+      : focused
+        ? 'all'
+        : filters.tab;
+    if (linkKey && current && (inbox.attentionComplete || error)) {
       setLinkSelection({ key: linkKey, tab: initialTab });
     } else if (linkSelection) {
       setLinkSelection(undefined);
@@ -164,11 +152,10 @@ export function NotificationsPage() {
   const tab = selectedLink?.tab ?? filters.tab;
   const activeTab = tab === 'snoozed' && !snooze.enabled ? 'all' : tab;
   const wakeItem = (item: AttentionItem) => {
-    if (inbox.isSettled(item)) return;
     const onLinkedWake =
       selectedLink && item === focusedSnoozed
         ? () => {
-            if (!inbox.authority?.isCurrent() || inbox.isSettled(item)) return;
+            if (!inbox.authority?.isCurrent()) return;
             setLinkSelection((selection) =>
               selection === selectedLink
                 ? { ...selection, tab: 'all' }
@@ -181,9 +168,7 @@ export function NotificationsPage() {
   const pairs = failedTurnPairs(inbox.items, inbox.notifications);
   const paired = new Set([...pairs.values()].flat());
   const notifications = inbox.notifications.filter(
-    (item) =>
-      (item === storedFocus || item.status !== 'dismissed') &&
-      !paired.has(item.id),
+    (item) => !paired.has(item.id),
   );
   const listedItems = inbox.items.filter(
     (item) =>
@@ -204,32 +189,14 @@ export function NotificationsPage() {
     filters,
   );
   const needsYou = filtered.items.filter(isNeedsYouAttentionItem);
-  const livePending =
+  const pending =
     focused && !needsYou.includes(focused) ? [focused, ...needsYou] : needsYou;
-  const retained = confirmed.filter(
-    ({ item, scope, linkedFrom }) =>
-      scope?.isCurrent() &&
-      inbox.hasProjection(item) &&
-      inbox.isSettled(item) &&
-      ((linkedFrom !== undefined && linkedFrom === linkKey) ||
-        filterNotificationHistory([item], [], filters).items.length > 0),
-  );
-  const confirmations = new Map(
-    retained.map(({ item, decision }) => [item.id, decision]),
-  );
-  const pending = livePending.filter((item) => !confirmations.has(item.id));
-  for (const { item, index } of retained) pending.splice(index, 0, item);
   const history = filtered.notifications.filter(
     (item) => !snooze.enabled || !isDeferredNotification(item),
   );
-  if (storedFocus && !history.includes(storedFocus))
-    history.unshift(storedFocus);
-  const updates = inboxUpdates(
-    filtered.items,
-    history,
-    paired,
-    storedFocus?.id,
-  ).filter((row) => !completion.phase(row));
+  const updates = inboxUpdates(filtered.items, history, paired).filter(
+    (row) => !completion.phase(row),
+  );
   const snoozedItems = filtered.items.filter((item) => item.snoozedUntil);
   if (focusedSnoozed && !snoozedItems.includes(focusedSnoozed))
     snoozedItems.unshift(focusedSnoozed);
@@ -239,10 +206,15 @@ export function NotificationsPage() {
   const hasSnoozed = snoozedItems.length > 0 || snoozedNotifications.length > 0;
   const empty =
     pending.length === 0 && (activeTab !== 'all' || updates.length === 0);
-  const showEmpty = empty && !hasGaps && !missingTarget;
+  const showEmpty =
+    empty &&
+    (activeTab === 'all' ? allReady : attentionReady) &&
+    !missingTarget;
   const showNeedsYou =
     pending.length > 0 ||
-    (!hasGaps && (!showEmpty || activeTab === 'needs-you'));
+    (attentionReady &&
+      !missingTarget &&
+      (activeTab === 'needs-you' || (allReady && !showEmpty)));
   const filteredEmpty = (
     <FilteredEmpty
       query={filters.query}
@@ -290,14 +262,14 @@ export function NotificationsPage() {
             {
               key: 'needs-you',
               label: 'Needs you',
-              count: hasGaps ? undefined : inbox.needsYouCount,
+              count: inbox.attentionComplete ? inbox.needsYouCount : undefined,
             },
             ...(snooze.enabled
               ? [
                   {
                     key: 'snoozed',
                     label: 'Snoozed',
-                    count: hasGaps ? undefined : snoozedCount,
+                    count: allReady ? snoozedCount : undefined,
                   },
                 ]
               : []),
@@ -363,7 +335,9 @@ export function NotificationsPage() {
             title="Couldn't load the inbox"
             description="Connect to this Station to see its inbox."
           />
-        ) : loading ? (
+        ) : loading &&
+          !inbox.attentionComplete &&
+          !inbox.notificationsComplete ? (
           <SkeletonList label="Loading inbox" count={4} />
         ) : (
           <>
@@ -380,17 +354,20 @@ export function NotificationsPage() {
             )}
             <UnavailableAttentionSources sources={inbox.unavailableSources} />
             {activeTab === 'snoozed' ? (
-              !hasGaps && narrowed && !hasSnoozed ? (
+              allReady && narrowed && !hasSnoozed ? (
                 filteredEmpty
               ) : (
-                (hasSnoozed || !hasGaps) && (
+                (hasSnoozed || (allReady && !missingTarget)) && (
                   <SnoozedSection
                     items={snoozedItems}
                     notifications={snoozedNotifications}
-                    focusedItemId={focusedSnoozed?.id}
+                    focusedInstanceKey={
+                      focusedSnoozed && requestInstanceKey(focusedSnoozed)
+                    }
+                    receiptFor={inbox.receiptFor}
                     onUnsnooze={wakeItem}
                     isUnsnoozing={snooze.unsnoozePending}
-                    unsnoozingItemId={snooze.unsnoozingItemId}
+                    unsnoozingInstanceKey={snooze.unsnoozingInstanceKey}
                   />
                 )
               )
@@ -415,28 +392,12 @@ export function NotificationsPage() {
                       <AttentionSection
                         items={pending}
                         pendingTotal={inbox.needsYouCount}
-                        pendingVisible={livePending.length}
+                        pendingVisible={pending.length}
                         filtered={narrowed}
-                        focusedItemId={focused?.id}
-                        confirmations={confirmations}
-                        onDecisionConfirmed={(item, decision) => {
-                          setConfirmed((previous) => [
-                            ...previous.filter(
-                              (row) =>
-                                row.item.id !== item.id &&
-                                row.scope?.isCurrent() &&
-                                inbox.hasProjection(row.item),
-                            ),
-                            {
-                              item,
-                              decision,
-                              index: pending.indexOf(item),
-                              scope: inbox.authority,
-                              linkedFrom:
-                                focused === item ? linkKey : undefined,
-                            },
-                          ]);
-                        }}
+                        focusedInstanceKey={
+                          focused && requestInstanceKey(focused)
+                        }
+                        receiptFor={inbox.receiptFor}
                       />
                     )}
                 {activeTab === 'all' && updates.length > 0 && (
@@ -460,7 +421,6 @@ export function NotificationsPage() {
                         rows={updates}
                         inbox={inbox}
                         completion={completion}
-                        focusedNotificationId={storedFocus?.id}
                       />
                     </div>
                   </PageSection>
@@ -478,60 +438,70 @@ export function NotificationsPage() {
 function SnoozedSection({
   items,
   notifications,
-  focusedItemId,
+  focusedInstanceKey,
+  receiptFor,
   onUnsnooze,
   isUnsnoozing,
-  unsnoozingItemId,
+  unsnoozingInstanceKey,
 }: {
   items: AttentionItem[];
   notifications: Notification[];
-  focusedItemId?: string;
+  focusedInstanceKey?: string;
+  receiptFor: (item: AttentionItem) => string | undefined;
   onUnsnooze: (item: AttentionItem) => void;
   isUnsnoozing: boolean;
-  unsnoozingItemId?: string;
+  unsnoozingInstanceKey?: string;
 }) {
   const focusedRow = useRef<HTMLLIElement>(null);
   useEffect(() => {
-    if (!focusedItemId) return;
+    if (!focusedInstanceKey) return;
     const focusRow = () => focusedRow.current?.focus();
     if (initialStartupIsActive()) return afterInitialStartup(focusRow);
     focusRow();
-  }, [focusedItemId]);
+  }, [focusedInstanceKey]);
   return (
     <PageSection
       region
       title={`Snoozed · ${items.length + notifications.length}`}
     >
       <ul className="notifications-page__snoozed">
-        {items.map((item) => (
-          <li
-            key={item.id}
-            ref={item.id === focusedItemId ? focusedRow : undefined}
-            className="notifications-page__snoozed-row"
-            tabIndex={item.id === focusedItemId ? -1 : undefined}
-          >
-            <InboxMarkTile mark={attentionKindMark(item.kind)} />
-            <div className="notifications-page__snoozed-text">
-              <span className="notifications-page__snoozed-title">
-                {item.title}
-              </span>
-              <span className="notifications-page__snoozed-when">
-                {attentionKindLabel(item.kind)} · back{' '}
-                {formatSnoozeUntil(item.snoozedUntil ?? '')}
-              </span>
-            </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => onUnsnooze(item)}
-              pending={item.id === unsnoozingItemId}
-              disabled={isUnsnoozing}
-              pendingLabel="Waking…"
+        {items.map((item) => {
+          const key = requestInstanceKey(item);
+          const receipt = receiptFor(item);
+          return (
+            <li
+              key={key}
+              ref={key === focusedInstanceKey ? focusedRow : undefined}
+              className="notifications-page__snoozed-row"
+              tabIndex={key === focusedInstanceKey ? -1 : undefined}
             >
-              Wake now
-            </Button>
-          </li>
-        ))}
+              <InboxMarkTile mark={attentionKindMark(item.kind)} />
+              <div className="notifications-page__snoozed-text">
+                <span className="notifications-page__snoozed-title">
+                  {item.title}
+                </span>
+                <span className="notifications-page__snoozed-when">
+                  {attentionKindLabel(item.kind)} · back{' '}
+                  {formatSnoozeUntil(item.snoozedUntil ?? '')}
+                </span>
+              </div>
+              {receipt ? (
+                <span role="status">{receipt}</span>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onUnsnooze(item)}
+                  pending={key === unsnoozingInstanceKey}
+                  disabled={isUnsnoozing}
+                  pendingLabel="Waking…"
+                >
+                  Wake now
+                </Button>
+              )}
+            </li>
+          );
+        })}
         {notifications.map((notification) => (
           <li key={notification.id} className="notifications-page__snoozed-row">
             <InboxMarkTile mark={notificationMark(notification)} />

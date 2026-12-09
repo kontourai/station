@@ -1,3 +1,4 @@
+import { proposedChangeInstance } from '@kontourai/station-contracts/attention-request-instance';
 import {
   useApproveProposedChangeMutation,
   useRejectProposedChangeMutation,
@@ -55,7 +56,10 @@ export function useProposedChangeDecision(surface: string) {
       const reason = proposedChangeDecisionReason(decision, surface);
       const mutation =
         decision === 'approve' ? approveMutation : rejectMutation;
-      const record = recordDecision(`proposed-change:${id}`);
+      const record = recordDecision(
+        proposedChangeInstance(id),
+        decision === 'approve' ? 'Approved.' : 'Rejected.',
+      );
       publishInboxDecision(
         mutation.mutateAsync({ id, decision: { reason } }),
         record,

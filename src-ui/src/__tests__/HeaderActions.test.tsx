@@ -319,7 +319,7 @@ describe('HeaderActions attention badge', () => {
     expect(onOpenNotifications).toHaveBeenCalledOnce();
   });
 
-  test('the badge consumes terminal evidence between attention refreshes and after clearing activity', () => {
+  test('the badge ignores notifications and changes only with the server count', () => {
     const time = '2026-12-08T12:00:00Z';
     pendingCount = 3;
     attentionItems = [
@@ -363,9 +363,8 @@ describe('HeaderActions attention badge', () => {
       client.setQueryData(key, []);
     });
     expect(
-      screen.queryByRole('button', { name: 'Inbox, 1 needs you' }),
-    ).toBeNull();
-    expect(screen.getByRole('button', { name: 'Inbox' })).toBeTruthy();
+      screen.getByRole('button', { name: 'Inbox, 1 needs you' }),
+    ).toBeTruthy();
   });
 
   test('does not render a badge when no session needs attention', () => {

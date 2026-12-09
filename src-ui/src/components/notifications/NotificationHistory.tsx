@@ -2,8 +2,9 @@ import {
   type AttentionItem,
   isNeedsYouAttentionItem,
 } from '@kontourai/station-contracts/attention';
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   type AttentionInboxController,
@@ -12,10 +13,7 @@ import {
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
-import {
-  AttentionCard,
-  type InboxCardConfirmation,
-} from '../attention/AttentionCard';
+import { AttentionCard } from '../attention/AttentionCard';
 import { UnavailableAttentionSources } from '../attention/AttentionSection';
 
 import {
@@ -73,20 +71,6 @@ export function NotificationHistory({
   );
 }
 
-function requestRowKey(item: AttentionItem) {
-  const reference =
-    (item.kind === 'approval' || item.kind === 'review_pending') &&
-    item.requestReference;
-  return reference
-    ? JSON.stringify([
-        item.id,
-        reference.threadId,
-        reference.requestId,
-        reference.requestEventId,
-      ])
-    : item.id;
-}
-
 function NotificationHistoryPanel({
   inbox,
   onClose,
@@ -95,12 +79,8 @@ function NotificationHistoryPanel({
   inbox: AttentionInboxController;
 }) {
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [confirmed, setConfirmed] = useState(
-    () =>
-      new Map<
-        string,
-        { item: AttentionItem; decision: InboxCardConfirmation; index: number }
-      >(),
+  const slots = useRef(
+    new Map<string, { item: AttentionItem; receipt?: string }>(),
   );
   const contextFor = useInboxContext();
   const snooze = useInboxSnooze();
@@ -111,26 +91,37 @@ function NotificationHistoryPanel({
   useMenuFocus(!sheet, onClose, dropdownRef);
 
   const holdFocus = () => dropdownRef.current?.focus({ preventScroll: true });
-  const needsYou = inbox.items
-    .filter(isNeedsYouAttentionItem)
-    .slice(0, NEEDS_YOU_LIMIT);
-  const authority = inbox.authority;
-  const current = authority?.isCurrent();
-  const retained = current
-    ? [...confirmed]
-        .filter(
-          ([key, { item }]) =>
-            inbox.isSettled(item) ||
-            !needsYou.some((row) => requestRowKey(row) === key),
-        )
-        .sort(([, a], [, b]) => a.index - b.index)
+  const needsYou = inbox.items.filter(isNeedsYouAttentionItem);
+  const selected = needsYou.slice(0, NEEDS_YOU_LIMIT);
+  const current = inbox.authority?.isCurrent();
+  const projected = new Map(
+    inbox.items.map((item) => [requestInstanceKey(item), item]),
+  );
+  const reserved = current
+    ? [...slots.current].flatMap(([key, previous], index) => {
+        const item = projected.get(key);
+        if (item && !isNeedsYouAttentionItem(item)) return [];
+        const receipt =
+          inbox.receiptFor(item ?? previous.item) ??
+          (!item ? previous.receipt : undefined);
+        return receipt
+          ? [{ key, item: item ?? previous.item, receipt, index }]
+          : [];
+      })
     : [];
-  const receiptKeys = new Set(retained.map(([key]) => key));
-  const requestRows = needsYou
-    .map((item) => [requestRowKey(item), item] as const)
-    .filter(([key]) => !receiptKeys.has(key));
-  for (const [key, { index, item }] of retained)
-    requestRows.splice(index, 0, [key, item]);
+  const requestRows = selected
+    .map((item) => ({
+      key: requestInstanceKey(item),
+      item,
+      receipt: inbox.receiptFor(item),
+    }))
+    .filter(({ key }) => !reserved.some((row) => row.key === key));
+  for (const row of reserved) requestRows.splice(row.index, 0, row);
+  useEffect(() => {
+    slots.current = new Map(
+      requestRows.map(({ key, item, receipt }) => [key, { item, receipt }]),
+    );
+  });
   const paired = new Set(
     [...failedTurnPairs(inbox.items, inbox.notifications).values()].flat(),
   );
@@ -174,7 +165,7 @@ function NotificationHistoryPanel({
         </div>
       </header>
       <div className="notification-history__content">
-        {loading ? (
+        {loading && !inbox.attentionComplete && !inbox.notificationsComplete ? (
           <div className="notification-history__content--state">
             <SkeletonList count={3} label="Loading inbox" />
           </div>
@@ -199,25 +190,26 @@ function NotificationHistoryPanel({
               </div>
             )}
             <UnavailableAttentionSources sources={inbox.unavailableSources} />
-            {requestRows.map(([key, item], index) => (
+            {requestRows.map(({ key, item, receipt }) => (
               <AttentionCard
                 key={key}
                 item={item}
                 context={contextFor.forAttention(item)}
                 onOpen={onClose}
-                confirmedDecision={
-                  receiptKeys.has(key)
-                    ? confirmed.get(key)?.decision
-                    : undefined
-                }
+                confirmedDecision={receipt}
                 onDecisionConfirmed={(decision, hadFocus) => {
+                  const slot = slots.current.get(key);
+                  if (slot)
+                    slot.receipt =
+                      decision === 'answered'
+                        ? 'Answer sent.'
+                        : decision === 'accept'
+                          ? 'Allowed once.'
+                          : 'Denied.';
                   if (hadFocus) holdFocus();
-                  setConfirmed((previous) =>
-                    new Map(previous).set(key, { item, decision, index }),
-                  );
                 }}
                 menuItems={
-                  snooze.enabled && !receiptKeys.has(key)
+                  snooze.enabled && !receipt
                     ? snoozeMenuItems(
                         (until) => snooze.attention(item, until),
                         snooze.pending,
@@ -226,9 +218,9 @@ function NotificationHistoryPanel({
                 }
               />
             ))}
-            {inbox.needsYouCount > needsYou.length && (
+            {inbox.needsYouCount > selected.length && (
               <p className="notification-history__more">
-                Showing {needsYou.length} of {inbox.needsYouCount} · {openLink}
+                Showing {selected.length} of {inbox.needsYouCount} · {openLink}
               </p>
             )}
             {updates.length > 0 && (
@@ -259,6 +251,7 @@ function NotificationHistoryPanel({
               </>
             )}
             {current &&
+              inbox.attentionComplete &&
               !error &&
               !inbox.unavailableSources.length &&
               !requestRows.length &&

@@ -14,6 +14,7 @@ import {
   usePendingUndoPhases,
 } from '../undo/undoable-actions';
 import { failedTurnPairs } from './failed-turn-pairs';
+import { inboxNotices } from './inbox-requests';
 
 export const INBOX_EMPTY_DESCRIPTION =
   'Approvals, questions, and finished or failed work land here.';
@@ -26,7 +27,6 @@ export function inboxUpdates(
   pending: readonly AttentionItem[],
   notifications: readonly Notification[],
   pairedIds: ReadonlySet<string>,
-  focusedNotificationId?: string,
 ): InboxUpdate[] {
   const updates: InboxUpdate[] = [
     ...pending
@@ -35,12 +35,8 @@ export function inboxUpdates(
           isPendingAttentionItem(item) && !isNeedsYouAttentionItem(item),
       )
       .map((item) => ({ kind: 'attention' as const, id: item.id, item })),
-    ...notifications
-      .filter(
-        (item) =>
-          !pairedIds.has(item.id) &&
-          (item.status !== 'dismissed' || item.id === focusedNotificationId),
-      )
+    ...inboxNotices(notifications)
+      .filter((item) => !pairedIds.has(item.id))
       .map((item) => ({ kind: 'notification' as const, id: item.id, item })),
   ];
   return updates.sort((a, b) => {

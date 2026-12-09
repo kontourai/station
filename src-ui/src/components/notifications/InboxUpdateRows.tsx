@@ -5,7 +5,6 @@ import { useEngineSignInQuery } from '@kontourai/station-sdk/engine-sign-in';
 import { type ReactNode } from 'react';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
-import { useNotificationAnswerability } from '../../hooks/useNotificationAnswerability';
 import {
   attentionKindLabel,
   explainSessionFailure,
@@ -46,7 +45,6 @@ export function InboxUpdateRows({
   inbox,
   completion,
   inlineUndo = false,
-  focusedNotificationId,
   onOpen,
   onManagementStart,
 }: {
@@ -54,12 +52,10 @@ export function InboxUpdateRows({
   inbox: AttentionInboxController;
   completion: ReturnType<typeof useInboxUpdateCompletion>;
   inlineUndo?: boolean;
-  focusedNotificationId?: string;
   onOpen?: () => void;
   onManagementStart?: () => void;
 }) {
   const context = useInboxContext();
-  const answerabilityFor = useNotificationAnswerability();
   const snooze = useInboxSnooze();
   const authority = inbox.authority;
   const { flow } = useDeveloperFeatures();
@@ -118,7 +114,6 @@ export function InboxUpdateRows({
     }
     if (row.kind === 'notification') {
       const notification = row.item;
-      const answerability = answerabilityFor(notification);
       return (
         <NotificationHistoryItem
           key={key}
@@ -127,13 +122,6 @@ export function InboxUpdateRows({
           menuItems={menuItems}
           onManagementStart={onManagementStart}
           onOpen={onOpen}
-          focused={notification.id === focusedNotificationId}
-          answerability={
-            answerability.status === 'unknown' ||
-            answerability.status === 'unanswerable'
-              ? answerability.notice
-              : undefined
-          }
           context={context.forNotification(notification)}
           deliveryFlag={
             <InboxDeliveryFlag

@@ -1,4 +1,5 @@
 import type { AttentionRequestReference } from '@kontourai/station-contracts/attention';
+import { eventRequestInstance } from '@kontourai/station-contracts/attention-request-instance';
 import { useApiQuery, useQueryClient } from '@kontourai/station-sdk';
 import { useMutation, useMutationState } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -11,7 +12,6 @@ import {
   useApprovalAnswering,
 } from '../conversation/useApprovalAnswering';
 import { Dialog } from '../Dialog';
-import { exactKey } from '../notifications/inbox-request-identity';
 import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
 import {
   ErrorState,
@@ -43,6 +43,7 @@ export function useExactRequestDecision(
   answer: ReturnType<typeof useApprovalAnswering>,
   requireConfirmedReceipt = false,
   onConfirmed?: (decision: ExactRequestDecision) => void,
+  instanceKey = eventRequestInstance(reference.requestEventId),
 ) {
   const captureDecision = useCaptureInboxDecision();
   const current = authority.isCurrent();
@@ -156,20 +157,18 @@ export function useExactRequestDecision(
   const attempted = attempts.some((status) => status !== 'idle');
   const response = useMutation({
     mutationKey,
-    meta: { isAuthorityCurrent: authority.isCurrent },
+    meta: {
+      isAuthorityCurrent: authority.isCurrent,
+      inboxAuthorityKey: authority.authorityKey,
+      inboxApiBase: authority.apiBase,
+      inboxRequestInstanceKey: instanceKey,
+    },
     mutationFn: async (decision: ExactRequestDecision) => {
       if (!authority.isCurrent())
         throw new Error(
           'Station authorization changed. Close and inspect the request again.',
         );
-      const publishDecision = captureDecision(
-        exactKey(
-          reference.threadId,
-          reference.requestId,
-          reference.requestEventId,
-        ),
-        authority,
-      );
+      const publishDecision = captureDecision(instanceKey, authority);
       const result = await answer.exact(reference, decision, authority);
       if (
         requireConfirmedReceipt &&
@@ -202,7 +201,9 @@ export function useExactRequestDecision(
         });
       }
       if (isAcceptedRequestReceipt(result.receipt, reference.threadId))
-        result.publishDecision();
+        result.publishDecision(
+          decision === 'accept' ? 'Allowed once.' : 'Denied.',
+        );
       void queryClient.invalidateQueries({ queryKey: ['attention'] });
     },
   });

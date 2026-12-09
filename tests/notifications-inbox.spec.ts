@@ -591,7 +591,8 @@ for (const width of [1440, 390]) {
         await expect(page).toHaveURL(/\/inbox$/);
         await bell.getByRole('button', { name: 'Close inbox' }).click();
         await expect(bell).toHaveCount(0);
-        await page.getByRole('button', { name: 'Inbox', exact: true }).click();
+        await page.getByRole('button', { name: 'Inbox, 1 needs you' }).click();
+        await expect(bell.getByText('Answer sent.')).toBeVisible();
         await expect(bell.getByText('Weekly summary')).toHaveCount(1);
         await expect(
           bell.getByRole('button', { name: 'Send answer' }),
@@ -1107,7 +1108,7 @@ test('phone: an expired approval stays out of Updates and its Snoozed link repor
   await expect(inbox.getByRole('button', { name: 'Deny' })).toHaveCount(0);
 });
 
-test('a terminal lifecycle approval clears both bell controls and the badge before attention refreshes', async ({
+test('the closed bell counts from attention and an expired mirror never controls the lifecycle row', async ({
   page,
 }) => {
   await fixture(page, {
@@ -1140,26 +1141,28 @@ test('a terminal lifecycle approval clears both bell controls and the badge befo
     ],
   });
 
+  const inboxReads: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/notifications?inbox=1'))
+      inboxReads.push(request.url());
+  });
+  await page.goto('/automations');
+  await expect(page.locator('.notification-history')).toHaveCount(0);
+  const badge = page.getByRole('button', { name: 'Inbox, 1 needs you' });
+  await expect(badge).toBeVisible();
+  expect(inboxReads).toEqual([]);
   const scopedRead = page.waitForResponse((response) =>
     response.url().endsWith('/notifications?inbox=1'),
   );
-  await page.goto('/automations');
-  await scopedRead;
-  await expect(page.locator('.notification-history')).toHaveCount(0);
-  const badge = page.getByRole('button', { name: 'Inbox', exact: true });
-  await expect(badge).toBeVisible();
   await badge.click();
+  await scopedRead;
   const bell = page.locator('.notification-history');
   await expect(bell.getByText('Report outline')).toBeVisible();
-  await expect(bell.getByText('Check the expired report change')).toHaveCount(
-    0,
-  );
+  await expect(bell.getByText('Check the expired report change')).toBeVisible();
   await expect(bell.getByText('Stored expired review')).toHaveCount(0);
-  await expect(bell.getByRole('button', { name: 'Allow once' })).toHaveCount(0);
-  await expect(bell.getByRole('button', { name: 'Deny' })).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: 'Inbox', exact: true }),
-  ).toBeAttached();
+  await expect(bell.getByRole('button', { name: 'Allow once' })).toBeEnabled();
+  await expect(bell.getByRole('button', { name: 'Deny' })).toBeEnabled();
+  await expect(badge).toBeAttached();
 });
 
 test('the first bell open suppresses a request that disappeared before the stored read refreshed', async ({

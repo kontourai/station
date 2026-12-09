@@ -7,7 +7,7 @@ import {
   useConnections,
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
-import { useNotificationsQuery } from '@kontourai/station-sdk';
+import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
@@ -31,7 +31,6 @@ import { hasLocalStationForProfile } from '../../platform/client-origin-surface'
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
-import { inboxAttentionCount } from '../notifications/inbox-request-identity';
 import { useStationConditions } from '../notifications/StationConditions';
 import type { HelpMenuController } from './HelpMenuController';
 import { HelpMenuSurface } from './HelpMenuSurface';
@@ -260,25 +259,17 @@ export function HeaderActions({
     failureStreak: connFailureStreak,
   });
   const authority = useHostRequestAuthorityScope();
-  const notices = useNotificationsQuery(
-    { inbox: true },
-    { enabled: !!authority?.isCurrent() },
-    authority,
-  );
-  const { attention, evidence } = useScopedAttention(
-    authority,
-    true,
-    notices.data,
-  );
+  const { attention } = useScopedAttention(authority);
   const notificationDestination = APP_DESTINATION_REGISTRY.get('notifications');
   if (!notificationDestination) {
     throw new Error('Notifications destination is not registered');
   }
   const notificationLabel = notificationDestination.label();
   const notificationBadge = notificationDestination.badge?.({
-    attentionCount: notices.isLoading
-      ? 0
-      : inboxAttentionCount(attention, evidence),
+    attentionCount:
+      attention?.needsYouCount ??
+      attention?.items.filter(isNeedsYouAttentionItem).length ??
+      0,
   });
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.

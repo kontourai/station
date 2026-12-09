@@ -1,3 +1,4 @@
+import { proposedChangeInstance } from '@kontourai/station-contracts/attention-request-instance';
 import {
   useBulkApproveProposedChangesMutation,
   useBulkRejectProposedChangesMutation,
@@ -255,7 +256,13 @@ export function ReviewLayout({
       reason: `${bulkAction === 'approve' ? 'Bulk approved' : 'Bulk rejected'} from the ${projectSlug} review layout`,
     };
     const pending = new Map(
-      pendingIds.map((id) => [id, recordDecision(`proposed-change:${id}`)]),
+      pendingIds.map((id) => [
+        id,
+        recordDecision(
+          proposedChangeInstance(id),
+          bulkAction === 'approve' ? 'Approved.' : 'Rejected.',
+        ),
+      ]),
     );
     const mutation =
       bulkAction === 'approve' ? bulkApproveMutation : bulkRejectMutation;

@@ -1,3 +1,4 @@
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { PluginLifecycleProposalAttentionItem } from '@kontourai/station-sdk';
 import { useDismissPluginLifecycleProposalMutation } from '@kontourai/station-sdk';
 import {
@@ -49,7 +50,10 @@ export function PluginProposalAttentionActions({
           className="attention-item__action attention-item__action--ghost"
           disabled={dismiss.isPending}
           onClick={() => {
-            const record = recordDecision(item);
+            const record = recordDecision(
+              requestInstanceKey(item),
+              'Dismissed.',
+            );
             publishInboxDecision(
               dismiss.mutateAsync(item.source.proposalId),
               record,

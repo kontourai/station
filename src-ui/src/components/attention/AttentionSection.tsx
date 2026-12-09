@@ -1,3 +1,4 @@
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type {
   AttentionItem,
   AttentionSourceUnavailable,
@@ -8,7 +9,7 @@ import { useInboxContext } from '../notifications/inboxContext';
 import { snoozeMenuItems, useInboxSnooze } from '../notifications/snooze';
 import { PageSection } from '../PageSection';
 import { Empty } from '../state';
-import { AttentionCard, type InboxCardConfirmation } from './AttentionCard';
+import { AttentionCard } from './AttentionCard';
 
 function unavailableSourcesNotice(
   sources: readonly AttentionSourceUnavailable[],
@@ -40,21 +41,16 @@ export function AttentionSection({
   pendingTotal,
   pendingVisible,
   filtered = false,
-  focusedItemId,
+  focusedInstanceKey,
   onMarkDone,
-  onDecisionConfirmed,
-  confirmations,
+  receiptFor,
 }: {
   items: AttentionItem[];
   pendingTotal: number;
   pendingVisible: number;
   filtered?: boolean;
-  focusedItemId?: string;
-  onDecisionConfirmed?: (
-    item: AttentionItem,
-    decision: InboxCardConfirmation,
-  ) => void;
-  confirmations?: ReadonlyMap<string, InboxCardConfirmation>;
+  focusedInstanceKey?: string;
+  receiptFor?: (item: AttentionItem) => string | undefined;
   /** The page's Mark done, held behind an Undo (see `AttentionCard`). */
   onMarkDone?: (item: AttentionItem) => void;
 }) {
@@ -83,29 +79,28 @@ export function AttentionSection({
         />
       ) : (
         <div className="notifications-page__list">
-          {items.map((item) => (
-            <AttentionCard
-              key={JSON.stringify([authority?.authorityKey, item.id])}
-              item={item}
-              context={contextFor.forAttention(item)}
-              onMarkDone={onMarkDone}
-              menuItems={
-                snooze.enabled && !confirmations?.has(item.id)
-                  ? snoozeMenuItems(
-                      (until) => snooze.attention(item, until),
-                      snooze.pending,
-                    )
-                  : []
-              }
-              focused={item.id === focusedItemId}
-              confirmedDecision={confirmations?.get(item.id)}
-              onDecisionConfirmed={
-                onDecisionConfirmed
-                  ? (decision) => onDecisionConfirmed(item, decision)
-                  : undefined
-              }
-            />
-          ))}
+          {items.map((item) => {
+            const key = requestInstanceKey(item);
+            const receipt = receiptFor?.(item);
+            return (
+              <AttentionCard
+                key={JSON.stringify([authority?.authorityKey, key])}
+                item={item}
+                context={contextFor.forAttention(item)}
+                onMarkDone={onMarkDone}
+                menuItems={
+                  snooze.enabled && !receipt
+                    ? snoozeMenuItems(
+                        (until) => snooze.attention(item, until),
+                        snooze.pending,
+                      )
+                    : []
+                }
+                focused={key === focusedInstanceKey}
+                confirmedDecision={receipt}
+              />
+            );
+          })}
         </div>
       )}
     </PageSection>

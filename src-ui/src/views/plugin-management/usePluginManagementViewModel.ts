@@ -1,3 +1,4 @@
+import { pluginProposalInstance } from '@kontourai/station-contracts/attention-request-instance';
 import {
   type PermissionTier,
   PLUGIN_PROPOSAL_QUERY_KEY,
@@ -97,7 +98,7 @@ export function usePluginManagementViewModel() {
   const recordDecision = useRecordInboxDecision();
   const captureProposal = (id: string | undefined) => {
     if (!id) return undefined;
-    const record = recordDecision(`plugin-lifecycle-proposal:${id}`);
+    const record = recordDecision(pluginProposalInstance(id), 'Completed.');
     return (result: object) => {
       const proposal = 'proposal' in result ? result.proposal : undefined;
       if (

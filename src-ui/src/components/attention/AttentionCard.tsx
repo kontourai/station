@@ -11,6 +11,7 @@ import type {
   AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
 import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { PairingScope } from '@kontourai/station-contracts/environment-security';
 import type {
   ApprovalAttentionItem,
@@ -150,7 +151,7 @@ export function AttentionCard({
    */
   onMarkDone?: (item: AttentionItem) => void;
   onOpen?: () => void;
-  confirmedDecision?: InboxCardConfirmation;
+  confirmedDecision?: string;
   onDecisionConfirmed?: (
     decision: InboxCardConfirmation,
     hadFocus: boolean,
@@ -318,11 +319,24 @@ function AttentionAction({
   onOpen?: () => void;
   /** The card's dismiss lives in its ⋯ menu; render none here. */
   dismissInMenu: boolean;
-  confirmedDecision?: InboxCardConfirmation;
+  confirmedDecision?: string;
   onDecisionConfirmed?: (decision: InboxCardConfirmation) => void;
 }) {
-  if (confirmedDecision === 'answered')
-    return <p role="status">Answer sent.</p>;
+  if (confirmedDecision)
+    return (
+      <div className="exact-request">
+        <p className="exact-request__note" role="status">
+          {confirmedDecision}{' '}
+          {isPeerHostedAttentionItem(item) ? (
+            <OpenSessionLink href={item.openHref} label="Open in Activity" />
+          ) : item.kind === 'approval' ||
+            item.kind === 'review_pending' ||
+            item.kind === 'needs_input' ? (
+            <InboxOpenChat href={item.openHref} onOpen={onOpen} />
+          ) : null}
+        </p>
+      </div>
+    );
   // A task running on a paired Station: its thread id here names only the
   // local lifecycle record, so a reply or request inspection would address
   // nothing. Same rule, and same note, as the Activity detail's peer branch.
@@ -343,7 +357,6 @@ function AttentionAction({
         <InboxApprovalDecision
           item={item}
           onOpen={onOpen}
-          confirmedDecision={confirmedDecision}
           onDecisionConfirmed={onDecisionConfirmed}
         />
       ) : item.requestReference ? (
@@ -369,7 +382,6 @@ function AttentionAction({
         <InboxApprovalDecision
           item={item}
           onOpen={onOpen}
-          confirmedDecision={confirmedDecision}
           onDecisionConfirmed={onDecisionConfirmed}
         />
       ) : item.requestReference ? (
@@ -608,7 +620,10 @@ function DevicePairingActions({
           className="notice-action--primary"
           disabled={busy}
           onClick={() => {
-            const record = recordDecision(item);
+            const record = recordDecision(
+              requestInstanceKey(item),
+              'Approved.',
+            );
             const scope = requestedScope
               ? keptScopeForApproval(requestedScope, kept)
               : undefined;
@@ -637,7 +652,7 @@ function DevicePairingActions({
           className="notice-action--danger"
           disabled={busy}
           onClick={() => {
-            const record = recordDecision(item);
+            const record = recordDecision(requestInstanceKey(item), 'Denied.');
             publishInboxDecision(
               denyMutation.mutateAsync(item.source.requestId, {
                 onSuccess: () => {
@@ -918,7 +933,7 @@ function ApprovalActions({
   // sets `status: 'dismissed'` and keeps the record; what differs from the bulk
   // acknowledge is the subject and terminality, not destruction.
   const dismiss = () => {
-    const record = recordDecision(item);
+    const record = recordDecision(requestInstanceKey(item), 'Dismissed.');
     publishInboxDecision(
       dismissMutation.mutateAsync(item.source.notificationId),
       record,
@@ -926,7 +941,14 @@ function ApprovalActions({
   };
   const lastAction = useRef<string | null>(null);
   const decide = (actionId: string) => {
-    const record = recordDecision(item);
+    const record = recordDecision(
+      requestInstanceKey(item),
+      actionId === 'decline'
+        ? 'Denied.'
+        : actionId === 'accept'
+          ? 'Allowed once.'
+          : 'Decision saved.',
+    );
     lastAction.current = actionId;
     publishInboxDecision(
       mutation.mutateAsync(
@@ -1012,9 +1034,15 @@ function PeerHostedAction({
   return (
     <>
       {decision.kind === 'decide' ? (
-        <PeerRequestDecisionActions reference={decision.reference} />
+        <PeerRequestDecisionActions
+          reference={decision.reference}
+          instanceKey={requestInstanceKey(item)}
+        />
       ) : decision.kind === 'answer' ? (
-        <PeerInputAnswer reference={decision.reference} itemId={item.id} />
+        <PeerInputAnswer
+          reference={decision.reference}
+          instanceKey={requestInstanceKey(item)}
+        />
       ) : (
         <div
           className="attention-item__detail"
@@ -1039,8 +1067,10 @@ function PeerHostedAction({
  */
 function PeerRequestDecisionActions({
   reference,
+  instanceKey,
 }: {
   reference: AttentionPeerRequestReference;
+  instanceKey: string;
 }) {
   useDecisionSurface('peer-request-decision');
   const scope = useHostRequestAuthorityScope();
@@ -1050,7 +1080,7 @@ function PeerRequestDecisionActions({
     mutationFn: (decision: 'accept' | 'decline') => {
       if (!scope?.isCurrent())
         throw new Error('Reconnect to this Station to decide this request.');
-      return answer.task(reference, decision, scope);
+      return answer.task(reference, decision, scope, instanceKey);
     },
     onSuccess: async () => {
       await Promise.all([
@@ -1098,15 +1128,16 @@ function PeerRequestDecisionActions({
  */
 function PeerInputAnswer({
   reference,
-  itemId,
+  instanceKey,
 }: {
   reference: AttentionPeerRequestReference & {
     threadId: string;
     requestEventId: string;
   };
-  itemId: string;
+  instanceKey: string;
 }) {
   const scope = useHostRequestAuthorityScope();
+  const itemId = useId();
   const answering = useApprovalAnswering(scope?.apiBase ?? '');
   const queryClient = useQueryClient();
   const [answer, setAnswer] = useState('');
@@ -1114,7 +1145,7 @@ function PeerInputAnswer({
     mutationFn: (message: string) => {
       if (!scope?.isCurrent())
         throw new Error('Reconnect to this Station to answer this request.');
-      return answering.taskInput(reference, message, scope);
+      return answering.taskInput(reference, message, scope, instanceKey);
     },
     onSuccess: async () => {
       setAnswer('');
@@ -1393,7 +1424,10 @@ function GateExceptionAction({ item }: { item: GateExceptionAttentionItem }) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: async (input: { reason: string; authority: string }) => {
-      const record = recordDecision(item);
+      const record = recordDecision(
+        requestInstanceKey(item),
+        'Exception accepted.',
+      );
       const result = await acceptFlowException({
         projectSlug: item.source.projectSlug,
         runId: item.source.runId,

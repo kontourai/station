@@ -3,6 +3,7 @@ import {
   describeDeviceScope,
   requestedScopeTokens,
 } from '@kontourai/station-connect';
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import {
   DEVICE_REQUESTABLE_EXTRA_SCOPES,
   PAIRING_SCOPE_APPROVAL_FULL_ACCESS,
@@ -190,7 +191,10 @@ export function PendingAccessRequests() {
                     disabled={busy}
                     onClick={() => {
                       confirm.reset();
-                      const record = recordDecision(request);
+                      const record = recordDecision(
+                        requestInstanceKey(request),
+                        'Denied.',
+                      );
                       publishInboxDecision(deny.mutateAsync(requestId), record);
                     }}
                   >
@@ -207,7 +211,10 @@ export function PendingAccessRequests() {
                       if (request.requiresAccountBinding)
                         openConnectionsModal({ mode: 'pair-host' });
                       else {
-                        const record = recordDecision(request);
+                        const record = recordDecision(
+                          requestInstanceKey(request),
+                          'Approved.',
+                        );
                         publishInboxDecision(
                           confirm.mutateAsync(requestId),
                           record,

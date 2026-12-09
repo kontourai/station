@@ -3,6 +3,11 @@ import type {
   AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
 import {
+  eventRequestInstance,
+  peerRequestInstanceKey,
+  registryRequestInstance,
+} from '@kontourai/station-contracts/attention-request-instance';
+import {
   attentionRequestQueryKey,
   submitToolApproval,
 } from '@kontourai/station-sdk';
@@ -18,10 +23,6 @@ import { activeChatsStore } from '../../contexts/active-chats-store';
 import { useToast } from '../../contexts/ToastContext';
 import { useCaptureInboxDecision } from '../../hooks/useRecordInboxDecision';
 import type { ToolApprovalOutcome } from '../chat/ToolCallDisplay';
-import {
-  exactKey,
-  peerInboxRequestKey,
-} from '../notifications/inbox-request-identity';
 import { useOptionalConversationConnection } from './ConversationConnectionContext';
 import { createTaskConversationActions } from './task-conversation-actions';
 
@@ -179,9 +180,10 @@ export function useApprovalAnswering(apiBase: string) {
       reference: AttentionPeerRequestReference,
       decision: 'accept' | 'decline',
       scope: CapturedApprovalAuthority,
+      key = peerRequestInstanceKey(reference),
     ) => {
       if (!scope.isCurrent()) throw new StationRequestAuthorityError();
-      const record = capture(peerInboxRequestKey(reference), scope);
+      const record = capture(key, scope);
       const result = await createTaskConversationActions({
         apiBase: scope.apiBase,
         requestScope: scope,
@@ -198,7 +200,7 @@ export function useApprovalAnswering(apiBase: string) {
         result.status === 'resolved' &&
         result.requestId === reference.requestId
       )
-        record();
+        record(decision === 'accept' ? 'Allowed.' : 'Denied.');
       return result;
     },
     [capture],
@@ -213,11 +215,7 @@ export function useApprovalAnswering(apiBase: string) {
     ) => {
       assert(scope, 'inputAnswer');
       const record = capture(
-        exactKey(
-          reference.threadId,
-          reference.requestId,
-          reference.requestEventId,
-        ),
+        eventRequestInstance(reference.requestEventId),
         scope,
       );
       const result = await respondToRequest(
@@ -232,7 +230,7 @@ export function useApprovalAnswering(apiBase: string) {
         { requestScope: scope },
       );
       if (isAcceptedRequestReceipt(result.receipt, reference.threadId))
-        record();
+        record(decision === 'accept' ? 'Answer sent.' : 'Request declined.');
       return result;
     },
     [assert, capture, target],
@@ -245,9 +243,10 @@ export function useApprovalAnswering(apiBase: string) {
       },
       message: string,
       scope: CapturedApprovalAuthority,
+      key = peerRequestInstanceKey(reference),
     ) => {
       if (!scope.isCurrent()) throw new StationRequestAuthorityError();
-      const record = capture(peerInboxRequestKey(reference), scope);
+      const record = capture(key, scope);
       const result = await createTaskConversationActions({
         apiBase: scope.apiBase,
         requestScope: scope,
@@ -265,7 +264,7 @@ export function useApprovalAnswering(apiBase: string) {
           requestEventId: reference.requestEventId,
         },
       });
-      record();
+      record('Answer sent.');
       return result;
     },
     [capture],
@@ -303,10 +302,7 @@ export function useApprovalAnswering(apiBase: string) {
 
       if (approvalThreadId) {
         const record = approvalEventId
-          ? capture(
-              exactKey(approvalThreadId, approvalId, approvalEventId),
-              target?.requestScope,
-            )
+          ? capture(eventRequestInstance(approvalEventId), target?.requestScope)
           : undefined;
         // Loaded on demand (entry-chunk budget); a failed load rejects, which
         // the card reports as a decision that did not land.
@@ -329,16 +325,28 @@ export function useApprovalAnswering(apiBase: string) {
                 ? { sessionGrantScope: 'all' }
                 : {}),
         });
-        if (outcome === 'answered') record?.();
+        if (outcome === 'answered')
+          record?.(
+            action === 'once'
+              ? 'Allowed once.'
+              : approved
+                ? 'Allowed.'
+                : 'Denied.',
+          );
       } else {
         if (station && station.routeKind !== 'host')
           throw new Error('This approval needs a current request reference.');
+        const record = capture(
+          registryRequestInstance(approvalId),
+          target?.requestScope,
+        );
         const result = await submitToolApproval(approvalId, approved);
         if (!result?.success) {
           throw new Error(
             result?.error || 'Station did not accept this approval decision.',
           );
         }
+        record(approved ? 'Allowed once.' : 'Denied.');
       }
 
       if (target?.record) {

@@ -54,6 +54,15 @@ entry supplies types without duplicating the implementation. See
 It accepts the built-ins plus bounded legacy and registry-namespaced publisher
 IDs; see the [publisher ID grammar](usage-telemetry.md#plugin-publishers).
 
+
+The [Attention request instance contract](../../packages/contracts/src/attention-request-instance.ts)
+identifies one opening of a request. Stations that publish it include the
+opaque `requestInstanceId` on request rows in `GET /api/attention`. It stays
+the same when a paired Station adds its exact Session and event identifiers,
+and a new opening receives a different ID. Older Stations can omit the
+field. Clients use it to associate a same-tab decision receipt with a row.
+The scoped Attention projection determines which request rows are present.
+
 ## Ownership rules
 
 - This package owns stable cross-package types and constants. Existing domain
