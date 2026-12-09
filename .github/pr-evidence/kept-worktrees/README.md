@@ -1,0 +1,13 @@
+# Kept worktrees in Project settings
+
+Captured from an isolated Station with two scripted chats in a worktree Project.
+The desktop captures use a 1440 × 900 viewport. The phone captures use 390 × 844.
+They show both themes. The crops remove personal details and local paths.
+
+- [Desktop light](desktop-light.png) and [desktop dark](desktop-dark.png)
+- [Phone light](phone-light.png) and [phone dark](phone-dark.png)
+- [Discard confirmation on a phone](phone-discard.png)
+- [Desktop after discard](desktop-after-discard.png)
+
+Discarding one chat removed its row, folder, and branch. A checkout added
+by hand appeared below the chat list with a copyable Git command.
