@@ -73,6 +73,7 @@ import {
 import { builtinStationApiServerId } from '../../runtime/bootstrap/station-control-runtime-env.js';
 import { SC_AUTO_APPROVED_TOOLS } from '../../runtime/tools/runtime-control-tools.js';
 import { agentCapabilityUndelivered } from '../../telemetry/metrics.js';
+import { STATION_BROWSER_MCP_SERVER_ID } from '../../tools/station-browser-policy.js';
 import { stationControlToolCatalog } from '../../tools/station-control-mcp-server.js';
 import { markCanonicalStationDocsDelivery } from '../../tools/station-docs-binding.js';
 import { stationKnowledgeToolCatalog } from '../../tools/station-knowledge-mcp-server.js';
@@ -276,6 +277,23 @@ function recordUndelivered(
  * authored id is receipted `engine-unsupported` and nothing is attached —
  * matching decided ambiguity resolution #3.
  */
+/**
+ * #5997: an Agent may list the built-in `station-browser` server in
+ * `tools.mcpServers`. With no catalog integration under that id the entry
+ * names the in-process built-in, which the engine adapter delivers (or not)
+ * on its own terms, so it is neither resolved as a tool server nor receipted
+ * as one that was not found. A catalog integration reusing the id is kept
+ * and resolved as itself, so the browser's squatting checks still see it.
+ */
+async function withoutUncataloguedBuiltinBrowser(
+  ids: string[] | undefined,
+  resolveToolServer: (id: string) => Promise<ToolDef | null>,
+): Promise<string[] | undefined> {
+  if (!ids?.includes(STATION_BROWSER_MCP_SERVER_ID)) return ids;
+  if (await resolveToolServer(STATION_BROWSER_MCP_SERVER_ID)) return ids;
+  return ids.filter((id) => id !== STATION_BROWSER_MCP_SERVER_ID);
+}
+
 async function resolveCapability<T>(
   capability: CapabilityDeliveryCapability,
   ids: string[],
@@ -554,9 +572,11 @@ export function createSessionAgentResolver(
 
       if (spec.tools?.mcpLoading !== undefined)
         definition.toolServerLoading = spec.tools.mcpLoading;
-      const authoredToolServers =
+      const authoredToolServers = await withoutUncataloguedBuiltinBrowser(
         spec.tools?.mcpServers ??
-        (spec.tools?.mcpMode !== undefined ? [] : undefined);
+          (spec.tools?.mcpMode !== undefined ? [] : undefined),
+        resolveToolServer,
+      );
       if (authoredToolServers !== undefined) {
         // Station#1157 (extended archive#1195): the canonical built-in
         // station-control server is the ONE exemption from the blanket

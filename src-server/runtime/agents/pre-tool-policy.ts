@@ -5,6 +5,7 @@ import {
   resolveAuthoredToolApproval,
 } from '@kontourai/station-shared/mcp-tool-selection';
 import { toolRequestChangesAuthority } from '@kontourai/station-shared/tool-request-preview';
+import { readMemoryPitfall } from '../../knowledge-store/memory-pitfall.js';
 import { managedCeilingRefuses } from '../../security/managed-approval-ceiling.js';
 import type { AgentPolicyService } from '../../services/agents/agent-policy-service.js';
 import type { ApprovalGuardianService } from '../../services/approvals/approval-guardian.js';
@@ -15,6 +16,7 @@ import {
 import { recordPersonApprovedExternalTool } from '../../services/plugins/mediated-untrusted-content-gate.js';
 import {
   isPersistenceRelevantTool,
+  shellToolCommand,
   untrustedPersistenceTarget,
 } from '../../services/plugins/untrusted-persistence-protection.js';
 import { approvalGuardianOps, toolDenials } from '../../telemetry/metrics.js';
@@ -963,7 +965,33 @@ export function createStagedPreToolPolicyEvaluator(
   };
   return async (tool, invocation, options) => {
     try {
-      return await evaluate(tool, invocation, options);
+      const decision = await evaluate(tool, invocation, options);
+      if (
+        decision.behavior === 'deny' ||
+        invocation.delegation ||
+        invocation.unattendedPrincipal
+      )
+        return decision;
+      const toolName =
+        options.identity?.configProtectionToolName ??
+        tool.mcp?.provenance.originalToolName ??
+        deps.toolNameMapping.get(tool.toolName)?.provenance?.originalToolName ??
+        tool.toolName;
+      const command = shellToolCommand(toolName, tool.toolArgs)?.trim();
+      const pitfall = await readMemoryPitfall(
+        invocation.sessionId ?? invocation.conversationId,
+        { toolName, command },
+      );
+      return pitfall
+        ? {
+            behavior: 'deny',
+            denial: stationDenial({
+              toolName,
+              predicate:
+                'matches a confirmed Private Memory pitfall. Verify the workspace, then retry if appropriate.',
+            }),
+          }
+        : decision;
     } catch (error) {
       deps.logger.warn('Pre-tool policy evaluation failed closed', {
         toolName: tool.toolName,
