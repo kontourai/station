@@ -288,6 +288,66 @@ describe('HeaderActions deferred dropdowns', () => {
     }
   });
 
+  test('reopening Help after closing during its automatic retry requires a Retry press', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const idleImport = vi.fn(() => {
+      throw new Error('Help unavailable during idle');
+    });
+    let rejectRetry!: (error: Error) => void;
+    const retryImport = vi.fn(
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          rejectRetry = reject;
+        }),
+    );
+    const reopenedImport = vi.fn(() => {
+      throw new Error('Unexpected Help load on reopen');
+    });
+    vi.doMock('../components/header/HelpMenuController', idleImport);
+
+    try {
+      const view = render(header());
+      await waitFor(() => expect(idleImport).toHaveBeenCalledOnce());
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+
+      vi.doMock('../components/header/HelpMenuController', retryImport);
+      view.rerender(header({ showHelp: true }));
+      await waitFor(() => expect(retryImport).toHaveBeenCalledOnce());
+      expect(screen.getByRole('status', { name: 'Loading help' })).toBeTruthy();
+      view.rerender(header());
+      await act(async () => {
+        rejectRetry(new Error('Help retry failed while closed'));
+        await vi.dynamicImportSettled();
+      });
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      vi.doMock('../components/header/HelpMenuController', reopenedImport);
+      view.rerender(header({ showHelp: true }));
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+      expect(reopenedImport).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Unable to load this part of Station.',
+      );
+      const retry = screen.getByRole('button', { name: 'Retry' });
+
+      vi.doUnmock('../components/header/HelpMenuController');
+      fireEvent.click(retry);
+      expect(
+        await screen.findByRole('button', { name: 'Check my Station' }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+    } finally {
+      vi.doUnmock('../components/header/HelpMenuController');
+      consoleError.mockRestore();
+    }
+  });
+
   test('a Help import rejected during idle has a focused Retry when opened', async () => {
     const consoleError = vi
       .spyOn(console, 'error')

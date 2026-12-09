@@ -26,6 +26,7 @@ export function retryableUiChunk<Module extends object>(
   let failedWhileClosed: boolean | undefined;
   let failedUrl: URL | undefined;
   let retries = 0;
+  let hasRetried = false;
 
   const start = async () => {
     try {
@@ -35,7 +36,7 @@ export function retryableUiChunk<Module extends object>(
       const module: Module = await import(/* @vite-ignore */ retry.href);
       return module;
     } catch (error) {
-      failedWhileClosed = !isOpen();
+      failedWhileClosed = !hasRetried && !isOpen();
       failedUrl ??= failedChunkUrl(error, chunk);
       throw error;
     }
@@ -45,6 +46,7 @@ export function retryableUiChunk<Module extends object>(
     failedWhileClosed: () => failedWhileClosed === true,
     resetFailure() {
       if (failedWhileClosed !== undefined) {
+        hasRetried = true;
         failedWhileClosed = undefined;
         attempt = undefined;
       }
