@@ -594,13 +594,17 @@ describe('a chat sent from an app (#5463)', () => {
 
   test('the header says which app sent it', () => {
     render(
-      <ChatDockActiveIdentity session={session} sentFromApp="Enterprise" />,
+      <ChatDockActiveIdentity
+        session={session}
+        sentFromApp="Enterprise"
+        onClose={() => {}}
+      />,
     );
     expect(screen.getByText('Sent from Enterprise')).toBeTruthy();
   });
 
   test('a chat started anywhere else carries no such label', () => {
-    render(<ChatDockActiveIdentity session={session} />);
+    render(<ChatDockActiveIdentity session={session} onClose={() => {}} />);
     expect(screen.queryByText(/Sent from/)).toBeNull();
   });
 });

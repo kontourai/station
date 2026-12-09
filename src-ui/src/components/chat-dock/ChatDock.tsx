@@ -5555,6 +5555,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         ? undefined
                         : activeOrchestrationSession?.modelRoute?.label
                     }
+                    sentFromApp={
+                      showNewChatModal || showOpeningIdentity
+                        ? undefined
+                        : activeSession?.sentFromApp
+                    }
                     inboxToolsHostRef={setMobileInboxToolsHost}
                     showDrawerToggle={false}
                     showConnection={false}

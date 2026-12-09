@@ -219,7 +219,8 @@ export function ProjectSidebarBoards({
   const pluginWithLayout = (name: string | undefined) =>
     !!name &&
     (plugins.data ?? []).some(
-      (plugin) => plugin.name === name && !!plugin.layout?.slug,
+      (plugin) =>
+        plugin.name === name && 'layout' in plugin && !!plugin.layout?.slug,
     );
   /**
    * Where a Board may be opened, on this device (#2158). Read ONCE for the

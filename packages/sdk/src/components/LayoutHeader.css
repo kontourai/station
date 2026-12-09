@@ -28,6 +28,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* On a phone the app's tabs need the width, and the drawer row already names
+   the app. */
+@media (max-width: 640px) {
+  .workspace-tabs__identity {
+    display: none;
+  }
+}
 .workspace-tabs__tab {
   display: flex;
   align-items: center;
