@@ -13,6 +13,7 @@ import {
 } from '../../contexts/NavigationContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { ProjectFrame } from './ProjectFrame';
+import { ProjectViewsCard } from './ProjectViewsCard';
 
 const mobile = vi.hoisted(() => ({ current: false }));
 vi.mock('../../hooks/useIsMobile', () => ({
@@ -47,7 +48,11 @@ function Frame({ member }: { member: boolean }) {
       selected={selected}
       member={member}
     >
-      Project body
+      {member ? (
+        'Shared project body'
+      ) : (
+        <ProjectViewsCard slug="demo" layouts={[]} />
+      )}
     </ProjectFrame>
   );
 }
@@ -116,4 +121,16 @@ test('phone strip omits the repeated project name and Add view but shows Setting
   expect(screen.queryByText('Docs Site')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Add a view' })).toBeNull();
   expect(screen.getByRole('tab', { name: 'Settings' })).toBeTruthy();
+});
+
+test('the Views card opens the same Add view dialog at desktop and phone widths', () => {
+  const desktop = mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Add a view' }));
+  expect(screen.getByRole('dialog', { name: 'Add layout' })).toBeTruthy();
+  desktop.unmount();
+
+  mount({ phone: true });
+  expect(screen.queryByRole('button', { name: 'Add a view' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Add view' }));
+  expect(screen.getByRole('dialog', { name: 'Add layout' })).toBeTruthy();
 });

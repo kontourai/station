@@ -6,12 +6,19 @@ import { NavigationProvider } from '../contexts/NavigationContext';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
 
 const moveBy = vi.hoisted(() => vi.fn());
+const fixture = vi.hoisted(() => ({
+  phone: false,
+  current: true,
+  mutate: vi.fn().mockResolvedValue({}),
+  scopeRead: vi.fn(),
+}));
+vi.mock('../hooks/useIsMobile', () => ({ useIsMobile: () => fixture.phone }));
 vi.mock('../contexts/ApiBaseContext', async (load) => ({
   ...(await load<typeof import('../contexts/ApiBaseContext')>()),
   useHostRequestAuthorityScope: () => ({
     apiBase: 'https://station.example.test',
     authorityKey: 'fixture',
-    isCurrent: () => true,
+    isCurrent: () => fixture.current,
   }),
 }));
 vi.mock('@kontourai/station-sdk', async (load) => ({
@@ -19,11 +26,19 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
   useProjectLayoutsQuery: () => ({}),
   useBoardAvailabilityQuery: () => ({}),
   useUpdateProjectMutation: () => ({}),
-  useProjectLifecycleMutation: () => ({}),
+  useProjectLifecycleMutation: (...args: unknown[]) => {
+    fixture.scopeRead(...args);
+    return { mutateAsync: fixture.mutate };
+  },
 }));
 afterEach(() => {
   cleanup();
   moveBy.mockReset();
+  fixture.mutate.mockClear();
+  fixture.scopeRead.mockClear();
+  fixture.phone = false;
+  fixture.current = true;
+  vi.useRealTimers();
 });
 
 function mount(member = false) {
@@ -92,11 +107,44 @@ test('right-click opens the operator actions in order and Move down calls the sh
   expect(moveBy).toHaveBeenCalledWith(1);
 });
 
-test('a member row has no actions button or context menu', () => {
+test('a member row has no actions button, context menu or long-press sheet', () => {
   mount(true);
   expect(
     screen.queryByRole('button', { name: 'Docs Site actions' }),
   ).toBeNull();
   fireEvent.contextMenu(screen.getByRole('button', { name: 'Docs Site' }));
   expect(screen.queryByRole('menu')).toBeNull();
+
+  cleanup();
+  fixture.phone = true;
+  vi.useFakeTimers();
+  mount(true);
+  const project = screen.getByRole('button', { name: 'Docs Site' });
+  fireEvent.pointerDown(project, { button: 0, pointerType: 'touch' });
+  vi.advanceTimersByTime(600);
+  fireEvent.pointerUp(project, { button: 0, pointerType: 'touch' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Docs Site actions' }),
+  ).toBeNull();
+});
+
+test('Archive carries the captured Station scope and refuses a stale scope', async () => {
+  mount();
+  const row = screen.getByRole('button', { name: 'Docs Site' });
+  fireEvent.contextMenu(row);
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Archive' }));
+  expect(fixture.scopeRead).toHaveBeenCalledWith(
+    'docs-site',
+    expect.objectContaining({
+      authorityKey: 'fixture',
+      apiBase: 'https://station.example.test',
+    }),
+  );
+  expect(fixture.mutate).toHaveBeenCalledExactlyOnceWith('archive');
+
+  fireEvent.contextMenu(row);
+  fixture.current = false;
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Archive' }));
+  expect(fixture.mutate).toHaveBeenCalledTimes(1);
 });
