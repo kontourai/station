@@ -1,0 +1,7 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked that Windows and macOS desktop share the admission path in desktop_discovery.rs (selected authorized controller's exact origin, desktop-nearby preview) and that advertisements still carry no credential authority (desktop.rs candidate fields only).","inputs":["docs/security/remote-access-threat-model.md","src-desktop/src/lib.rs"]}
+  ]
+}

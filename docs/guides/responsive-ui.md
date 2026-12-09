@@ -181,10 +181,12 @@ arrow keys move one level for keyboards and assistive technology.
 **Full screen chat** and **Restore chat size** in the bar, the region bar's
 maximize control and the `dock.maximize` chord share one toggle
 ([`useDockShellChrome.ts`](../../src-ui/src/hooks/useDockShellChrome.ts)).
-Restore returns the dock to where it last rested before it was maximized,
-however it was maximized: its bar, the level it rested on, or on a computer the
-exact height it was dragged to. A dock maximized from its bar goes back to the
-bar. A navigation restore is separate: it returns a maximized dock to its
+Restore returns the dock to the open level it last rested on before it was
+maximized, however it was maximized: the level, or on a computer the exact
+height it was dragged to. Restore never closes the dock; hiding it is the
+chevron's job, so a dock maximized from its bar restores open. The chevron
+points the way the dock will move: toward its edge while open, back out while
+collapsed. A navigation restore is separate: it returns a maximized dock to its
 docked size and leaves it open.
 
 Every `ResponsiveDialogSurface` declares `layer="dialog"`, `"popover"` or

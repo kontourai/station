@@ -169,6 +169,11 @@
       "reason": "P2.4 desktop Inbox adapter."
     },
     {
+      "file": "src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx",
+      "requires": ["inbox"],
+      "reason": "Chat workspace preview desktop list and palette adapter."
+    },
+    {
       "file": "src-ui/src/components/chat-dock/MobileInboxPanel.tsx",
       "requires": ["inbox"],
       "reason": "P2.4 mobile Inbox adapter."
@@ -588,6 +593,13 @@
       "symbols": ["raw failure sink"],
       "fingerprints": ["6908d6a09f4172173a54"],
       "reason": "TechnicalDetails diagnostic prop; inline update mutation failures are translated."
+    },
+    {
+      "file": "src-ui/src/components/updates/DesktopAppUpdateRow.tsx",
+      "rule": "G3",
+      "symbols": ["raw failure sink"],
+      "fingerprints": ["def4b0e4c27ed992a5db", "e9899b19fb486162b86c"],
+      "reason": "TechnicalDetails diagnostic state/prop; human action and summary come from closed update-context copy."
     },
     {
       "file": "src-ui/src/views/settings/DesktopUpdateCheck.tsx",

@@ -126,6 +126,7 @@ import type {
   ForkTurnSource,
   MessageResendRequest,
 } from '../chat/fork-turn-source';
+import { HtmlReplyChoiceDraftContext } from '../chat/HtmlReplyActionsContext';
 import { preloadMarkdownRenderer } from '../chat/LazyMarkdown';
 import { interruptionNoticeReason } from '../chat/message-bubble/visibleContent';
 import { outboxNeedsReview } from '../chat/pendingMessages';
@@ -1711,6 +1712,60 @@ function LiveConversationBody({
   );
 
   const agent = agents.find((a) => a.slug === activeSession.agentSlug);
+  const replyDraftTarget = useMemo(() => {
+    if (
+      !agent ||
+      !callerMayContinue ||
+      recoveryOpen ||
+      resolvingOpen ||
+      queueEditing ||
+      busyWaitBlocksSend ||
+      connectionRecord?.readOnly ||
+      activeSession.replay
+    )
+      return null;
+    return {
+      conversationId: activeSession.conversationId ?? activeSession.id,
+      sessionId: activeSession.currentSessionId ?? activeSession.id,
+      prefill(choice, page) {
+        if (
+          station?.isCurrent() === false ||
+          mentionRequestScope?.isCurrent() === false ||
+          (page.conversationId !==
+            (activeSession.conversationId ?? activeSession.id) &&
+            page.reference.sessionId !==
+              (activeSession.currentSessionId ?? activeSession.id)) ||
+          !chatInput.textareaRef.current
+        )
+          return false;
+        const selection = `I choose ${choice.label} (${choice.id}).`;
+        const draft = inputRef.current;
+        chatInput.handleInputChange(
+          draft ? `${draft}\n\n${selection}` : selection,
+        );
+        chatInput.textareaRef.current.focus();
+        return true;
+      },
+    } satisfies NonNullable<
+      React.ContextType<typeof HtmlReplyChoiceDraftContext>
+    >;
+  }, [
+    agent,
+    callerMayContinue,
+    recoveryOpen,
+    resolvingOpen,
+    queueEditing,
+    busyWaitBlocksSend,
+    connectionRecord?.readOnly,
+    activeSession.replay,
+    activeSession.conversationId,
+    activeSession.id,
+    activeSession.currentSessionId,
+    station,
+    mentionRequestScope,
+    chatInput.handleInputChange,
+    chatInput.textareaRef,
+  ]);
   const hasExecutionAlternatives = Boolean(
     onExecutionModelSelect &&
       activeSession.conversationId &&
@@ -2196,7 +2251,7 @@ function LiveConversationBody({
         ),
       }
     : undefined;
-  return (
+  const content = (
     <SessionRewindProvider
       executionThreadId={
         activeSession.replay || connectionRecord?.readOnly
@@ -2914,11 +2969,6 @@ function LiveConversationBody({
         apiBase={apiBase}
         sessionId={activeOrchestrationSession?.threadId}
       />
-      <AutopilotPostureControl
-        apiBase={apiBase}
-        sessionId={activeOrchestrationSession?.threadId}
-        conversationId={activeSession.conversationId}
-      />
       {/* #3157: the limited conversation's own banner, from the server's
           recovery projection; it re-reads with each snapshot update. */}
       <UsageLimitBanner
@@ -3314,6 +3364,13 @@ function LiveConversationBody({
                 />
               ) : undefined
             }
+            autopilot={
+              <AutopilotPostureControl
+                apiBase={apiBase}
+                sessionId={activeOrchestrationSession?.threadId}
+                conversationId={activeSession.conversationId}
+              />
+            }
             activityRef={setScrollControlsTarget}
             layoutReservationRef={composerLayoutReservationRef}
             hasQuotedContext={chatInput.quotes.length > 0}
@@ -3705,5 +3762,10 @@ function LiveConversationBody({
         </>
       )}
     </SessionRewindProvider>
+  );
+  return (
+    <HtmlReplyChoiceDraftContext.Provider value={replyDraftTarget}>
+      {content}
+    </HtmlReplyChoiceDraftContext.Provider>
   );
 }

@@ -1,0 +1,11 @@
+{
+  "revision": "9fad5cbe08fa90548f99327ac3842830e6391dd1",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"contracts.md only gained one provider-failure table row (agent_station_tools_unavailable -> warning); the citing page's references to contracts.md remain accurate.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"contracts.md only gained one provider-failure table row (agent_station_tools_unavailable -> warning); the citing page's references to contracts.md remain accurate.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"contracts.md only gained one provider-failure table row (agent_station_tools_unavailable -> warning); the citing page's references to contracts.md remain accurate.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

@@ -185,6 +185,12 @@ interface ChatInputAreaProps {
    * chat's identity and the dock's own controls.
    */
   contextMeter?: React.ReactNode;
+  /**
+   * This chat's autopilot control, a compact chip beside the context meter.
+   * It shows whether autopilot is on and opens its own small menu, so the
+   * state no longer takes a strip and a full-width button above the composer.
+   */
+  autopilot?: React.ReactNode;
   // Session info
   /**
    * The active chat session's stable identity (thread id) — used only to
@@ -667,6 +673,7 @@ export function ChatInputArea({
   activityRef,
   layoutReservationRef,
   contextMeter,
+  autopilot,
   sessionId,
   activeConversationId,
   input,
@@ -2350,6 +2357,7 @@ export function ChatInputArea({
           )}
           <span className="chat-controls-row__spacer" />
           {contextMeter}
+          {autopilot}
           <div className="composer-choices chat-input__settings">
             {chatWorkspace && !childReply && (
               <ComposerChoice

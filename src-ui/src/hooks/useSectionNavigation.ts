@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { navigationStore } from '../contexts/navigation-store';
+import { DIALOG_INDEXED_KEY } from '../components/dialog-history';
+import {
+  navigationStore,
+  TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY,
+} from '../contexts/navigation-store';
 
 interface SectionNavigationOptions {
   queryKey?: string;
@@ -174,9 +178,15 @@ export function useSectionNavigation(
           ...(legacyQueryKey ? { [legacyQueryKey]: null } : {}),
         });
       } else {
-        // Other bounded section users retain their pre-existing lightweight
-        // query navigation semantics.
-        window.history.pushState(window.history.state, '', url);
+        // This entry borrows its navigation index. Keep the dialog's stamps
+        // for traversals, and drop the two fields that rely on a distinct index.
+        const source = window.history.state;
+        const {
+          [DIALOG_INDEXED_KEY]: _indexed,
+          [TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY]: _readerSourceIndex,
+          ...state
+        } = source ?? {};
+        window.history.pushState(source == null ? source : state, '', url);
         setActiveSection(section);
         cancelFocusRef.current?.();
         cancelFocusRef.current = focusSection(section, scrollOnNavigate);

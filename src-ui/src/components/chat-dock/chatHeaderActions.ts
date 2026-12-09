@@ -31,6 +31,8 @@ export interface ChatActionsInput {
   coordinator?: readonly DockMoreAction[];
   turnIntoTask?: { shaping: boolean; onSelect: () => void };
   saveToProject?: () => void;
+  /** Station tools from chat: attach Station tools to this chat's Agent. */
+  stationTools?: { pending: boolean; onSelect: () => void };
   inventory?: {
     /** The lazily loaded host has registered; until then the row is disabled. */
     ready: boolean;
@@ -201,6 +203,17 @@ export function buildChatActions(
       group: 'chat',
       label: workspacePreview ? 'Move to a project…' : 'Save to Project…',
       onSelect: input.saveToProject,
+    });
+  }
+  if (input.stationTools) {
+    rows.push({
+      key: 'add-station-tools',
+      group: 'chat',
+      label: input.stationTools.pending
+        ? 'Adding Station tools…'
+        : 'Add Station tools',
+      disabled: input.stationTools.pending,
+      onSelect: input.stationTools.onSelect,
     });
   }
   for (const action of input.coordinator ?? []) {

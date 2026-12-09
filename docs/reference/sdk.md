@@ -1097,6 +1097,12 @@ legacy unscoped callers keep their existing behavior. See the
 [review HTTP contract](api.md#review-an-immutable-task-output) for authority,
 idempotency, compatibility and the meaning of reviewer acceptance.
 
+On a Station offering **Visual reply actions**, the React-free client accepts
+`createTaskOutputClient(apiBase, taskId, {htmlReply}, options?)` to keep the
+published page as a Task output with an `html-reply` source. `pinBoardWidget(apiBase, {reference, htmlReply},
+options?)` pins a reference to the same page. Both calls use the captured
+request scope and the Station checks current access to the page and destination.
+
 ### Task room attachments
 
 Account-bound Devices admitted to a shared Task room can use the existing room
@@ -3942,6 +3948,12 @@ Fetches provider override state for a plugin. Disabled when `pluginName` is unde
 
 Installs a plugin from a source URL. Invalidates plugins, layouts, and agents caches on success.
 
+Optional `agentEngines` names the engine connection each contributed Agent
+runs on (`null`: Station's own engine), for Agents whose preview component
+carries `engine`. Send it only when `usePluginAgentEnginesCapability()`
+returns `true`: `false` is a host without the field, `null` an unreadable
+handshake. See [install](api.md#install-plugin).
+
 For verified registry acquisitions, carry the preview's optional
 `registryTrustRevision` in root and dependency consent. The normal SDK/CLI/UI
 paths forward it as an opaque precondition. A preview dependency's
@@ -6349,6 +6361,10 @@ own these stages.
 
 ## Package lifecycle results
 
+`listPlugins` reports `browserDisabled: true` for an installed plugin whose
+browser code was disabled in [Safe mode](../guides/plugins.md#safe-mode).
+`hasBundle` describes the installed artifact.
+
 `listPlugins` also reports optional `installationReadiness`: `ready`,
 `pending` (with `recovery: "review"`: the plugin is not active), or `unavailable`.
 A row also carries `activationInFlight: true` while this server is still
@@ -6811,6 +6827,12 @@ and [route/store boundary](../../src-server/routes/pull-requests/conversation-pu
 own explicit links separately from provider-derived or Task-kept references.
 
 ## Worktree settlement
+
+`@kontourai/station-sdk/project-worktrees` exports
+`getProjectWorktrees(apiBase, slug, options?)`. It reads a Project's kept chat
+worktrees, which ones the caller may discard, the other linked checkouts the
+caller may see, and whether the repository checks were complete.
+See the [client](../../packages/sdk/src/client/project-worktrees.ts).
 
 `@kontourai/station-sdk/worktree-settlement` reads the worktree a chat holds
 and discards it. `getSessionWorktreeSettlement(apiBase, sessionId, options)`

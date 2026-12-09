@@ -1,0 +1,7 @@
+{
+  "revision": "6f5e10c487959c222c1cc067f0ca5f241462d15e",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Edited: autopilot-mode row names the Autopilot control in the chat composer alongside Settings → Security; grant scope, expiry and limits unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

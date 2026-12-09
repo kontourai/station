@@ -1,0 +1,39 @@
+{
+  "revision": "fd03e39977c9cd4a433a836a011af0d5e383124c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the mounted dock test after restoring the header behavior. The real header test verifies that the first Back after showing Chats clears a fragment without changing the visible list. Workspace entry points and module ownership are unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Traced the lightweight section write and dialog cleanup. The section entry borrows the route index and retains its traversal stamps. A later collapse assigns an index so the unsaved-changes guard still receives Back.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Restored the phone Inbox description and compared the real header test with the dock callback. Back to Chats shows the retained Inbox. The linked fragment’s first Back leaves that list visible, as placement now records.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the restored dock header against the child trail and parent return paths. The section push change has no child navigation caller. Known limits for a linked fragment live in placement.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the two fields stripped by a section push and the layer stamps it retains. The provider test exercises Project Settings Back and Forward, and removing the fragment stamp fails it. The mounted dock and the two entry-position variants pin the three known history limits in the guide.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/dialog-history.ts","src-ui/src/contexts/__tests__/RegionModelContext-phone-layer.test.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Read the Project Settings and Settings section callers. The lightweight Project Settings branch retains the section query and the layer traversal stamps. The canonical Settings branch continues to use the existing guard and highlight rules.","inputs":["docs/design/settings-architecture.md","src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the mounted dock fixture delta. The real header test observes local view and browser history through the same two reader states. It does not add a connection, a request, or an authority path.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced the restored Back to Chats action and the reader and dialog markers. The responsive host and its controls keep the earlier behavior. Placement records the fragment and stacked-dialog cases.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the restored Chat dock implementation and the section copy with the documented orchestration routes. No request, response or events contract changes with the two history fields.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the retained section query, canonical Settings branch and restored dock path against documented settings and attachment behavior. No configuration keys or persistence paths are added.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Reviewed the shared hook against its section and highlight query rules. The guarded Settings branch retains its existing navigation. The Project Settings regression verifies that Back and Forward keep the reader above a same-page fragment.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Traced the retained section selection and focus behavior. Dropping the two reader index fields changes local history state and adds no telemetry event or request data.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Compared the restored header path and lightweight section push against the concepts for chats, Sessions and turns. These are view and browser-history transitions. They start no work.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the phone chat and parent returns after restoring the earlier dock callback. Existing navigation and setup return behavior keeps its documented entry points. Placement explains the linked-fragment caveats.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Compared the section copy and the restored dialog cleanup against Board navigation and confirmation behavior. The borrowed-index change concerns a linked phone reader entry. Board approval and deletion paths retain their existing owners.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the section and focus behavior of the shared hook against the Settings picker. The guarded Settings branch is unchanged, and the lightweight section still preserves its shareable section URL.","inputs":["docs/user/settings.md","src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the one-guard and canonical route instructions against section navigation. Removing only the two reader index fields lets the existing collapse writer assign an index and reach the existing guard after a copied entry.","inputs":["src-ui/AGENTS.md","src-ui/src/contexts/navigation-store.ts"]}
+  ]
+}

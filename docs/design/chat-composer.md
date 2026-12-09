@@ -45,6 +45,11 @@ and Clear message to preserve the toolbar targets. The full summary remains in t
 and hover title, and the touch target stays at least 44px. The existing setup
 owner opens above the toolbar on desktop and as a bottom sheet on phones.
 
+With **Chat workspace** on, the model has its own chip. At composer widths of
+420px or less, Run setup folds to its marks and caret. A dot signals that the
+Agent default differs, and the accessible description and open panel still
+name the session engine and Agent default.
+
 ## Interaction stability and conversation continuity
 
 For a memory-exhausted turn restored from history, the dock offers Continue
@@ -625,8 +630,12 @@ draft. Clearing or editing a manually enlarged compact field resumes content
 sizing; the full-size editor keeps its manual size.
 
 The header loads its [Help controller](../../src-ui/src/components/header/HelpMenuController.tsx)
-when Help first opens, then retains its launcher while a prompt is sending,
-even if the menu closes. The [menu surface](../../src-ui/src/components/header/HelpMenuSurface.tsx)
+during idle time or when Help first opens. On Home, the idle warm-up waits
+until Start work has painted. If the idle load fails while Help is closed,
+opening Help retries once and shows the loading skeleton. If that retry fails,
+reopening Help shows the error and Retry, even if Help was closed when the
+request failed. Selecting Retry starts the next load. The header retains its
+launcher while a prompt is sending, even if the menu closes. The [menu surface](../../src-ui/src/components/header/HelpMenuSurface.tsx)
 keeps both prompts and chunk-load errors outside the clipped mobile toolbar,
 with focus entry and click-away dismissal. A chunk-load error leaves the
 workspace visible and offers an in-place Retry or a full-page Reload.
@@ -1361,6 +1370,13 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    holds"). On a phone the meta row scrolls sideways and hides while typing on a
    short screen, so the dock's Actions sheet (⋯) repeats the meter as a
    Conversation stats row naming the share used; it opens the same stats panel.
+   With the `autopilot-mode` Feature Preview on, the meta row also carries the
+   **Autopilot** chip (`AutopilotPostureControl`), not a strip above the input
+   (2026-12-08). It reads "Autopilot" when off and "Autopilot · 1h left" in the
+   caution ink when on, and its menu (a popover on desktop, a bottom sheet on a
+   phone) arms the chat tree for a chosen duration or stops it, stating the scope
+   and end time. Opening it never arms anything; it hides when managed policy
+   blocks arming and no grant is active.
 
 ### 3.1 Provider and model picker
 
@@ -1939,6 +1955,23 @@ Earlier Project before/after illustrations on this page are historical
 comparisons. Their duplicate callout and older dock chrome are not current
 acceptance evidence. See the [current improvement round](../plans/onboarding-improvement-rounds.md)
 for actual captures and remaining Terminal and pairing work.
+
+## Chat workspace preview
+
+On desktop, expand a project in the sidebar to see its chats and channels.
+Use **New chat** on a project row to start a draft there. Chats without a
+project row still appear in a named group in the sidebar. On phones, Chats
+keeps its status groups. Both lists remember the same status filter on this
+device.
+
+Select the chat title or **Search chats**, or press Ctrl+O (Command+O on Mac),
+to open the chat palette. Type to filter chats by title, use the arrow keys to
+move, and press Enter to open. Ctrl+Enter (Command+Enter on Mac) opens the
+selected chat in the dock. The sidebar **Filter chats** menu and palette
+scope chips show the same scope, including a saved Station or project.
+Choose **Search messages** to search message contents. With **Side chats**
+enabled, both lists place a side chat beneath its parent when both rows are
+visible. The conversation inventory supplies the parent relationship.
 
 ## Inbox shelves and conversation resolution
 

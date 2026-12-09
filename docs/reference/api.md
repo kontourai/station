@@ -123,6 +123,43 @@ The transcript is never edited. See
 
 ## Worktree output settlement
 
+### Kept Project worktrees
+
+`GET /api/projects/:slug/worktrees` uses Project and Session read authority.
+A paired device needs `orchestration:read`. A signed-in Project member can
+read their chat worktrees on an account-bound device. Agents and Station
+Control callers receive a 404. The response is
+`{success: true, data: {kept, unrecorded, repositories, inventoryLimited, unrecordedLimited?}}`.
+
+- `kept` contains `conversationId`, `title`, `branch`, `path`,
+  `lastActivityAt`, `turnRunning`, `folderState`, `discardPending`, and
+  `canDiscard`. The latter reflects the caller's Session mutation authority
+  and operate scope. Account-bound devices have read access to this view.
+  The folder state is `present`, `missing`, `unread`, or
+  `not-checked` when Station reached the Git listing cap or could not find
+  the recorded repository.
+  It is newest first. Stopped Sessions still appear while their worktrees are
+  kept. Task-owned, isolated delegated writer, and settled worktrees are excluded.
+- `unrecorded` contains `path`, `folderName`, and a nullable `branch` and
+  `removeCommand`. Only the owner of a personal Station receives these rows.
+  Station excludes the main checkout, Project folders and their nested
+  checkouts, checkouts containing a chat's recorded working folder, and
+  checkouts containing the Station home or process working folder. It also
+  excludes names used for reviews or provisioned worktrees. Both command
+  paths must use only letters, combining marks, decimal digits, spaces,
+  `. _ + @ , = ~ : / -`, or backslashes on Windows. Other paths appear
+  without a copyable command.
+- `repositories` gives each checked repository's `path`, `truncated` flag,
+  and `unread` flag. Station checks up to 256 Git entries per repository. One
+  failed repository read leaves its affected rows unreadable and the rest visible.
+- `inventoryLimited` marks an incomplete kept list. When present,
+  `unrecordedLimited` means Station withheld other linked checkouts because
+  it could not check all protected folders.
+
+Use the Session settlement route to inspect or discard a recorded worktree.
+
+### Session worktree settlement
+
 `GET /api/orchestration/sessions/:threadId/worktree-settlement` returns
 `{success:true, data:{settlement, worktree}}`: the one
 [`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts),
@@ -334,6 +371,18 @@ JSON only after canonical Session-read authorization. The read is no-store and
 does not execute HTML on the app origin. Deleting the publishing Session removes
 its page bytes. See [visual replies](../user/html-replies.md) for limits,
 engine approval behavior and physical-deletion semantics.
+
+With the default-off `html-reply-choices` Feature Preview enabled, render
+accepts an optional `choices` array of `{id, label, summary?}` records. A
+page read returns `interactive: true`, any retained choices in `data.choices`,
+and the artifact destinations available to the requester in `actions`. The
+existing `POST /api/board/pin` accepts `{reference, htmlReply}`; the existing
+`POST /api/tasks/:taskId/outputs` accepts `{htmlReply}`. In both, `htmlReply`
+is the publishing Session and page reference, and the server rechecks the
+source and destination. Ordinary widget pins reject names beginning with
+`html-reply:`. With the preview off, the new write forms answer
+404 with `feature_preview_disabled`. Kept Task outputs download as
+attachments. See the [sandbox decision](../decisions/html-replies.md).
 
 ## Personal preferences
 
@@ -2531,6 +2580,10 @@ is never execution or resource-read authority.
 `{success: true}`. The handler saves the definition disabled; creation does not
 automatically connect or enable it. Submitted `env` values enter the service's
 secret-environment write path instead of being echoed as ordinary read data.
+The id `station-browser` is reserved for the built-in browser tools: creating
+an integration with it, or changing one through `PUT /integrations/:id`, returns
+400 with an error that names the reserved id
+([browser tools](browser-and-devices.md#agent-authority-and-human-input)).
 
 ### Get Integration
 
@@ -2701,9 +2754,16 @@ POST /agents/:slug/tools
 **Request Body**:
 ```json
 {
-  "toolId": "files"
+  "toolId": "files",
+  "mcpLoading": "on-demand"
 }
 ```
+
+`mcpLoading` is optional (`"on-demand"` or `"always"`). It sets the Agent's
+`tools.mcpLoading` only when the Agent has none yet; a preference the Agent
+already chose is kept, and any other value is a 400. The chat's **Add Station
+tools** action sends `station-control` with `"on-demand"`. A host older than
+this field ignores it and only attaches the server.
 
 **Response**:
 ```json
@@ -6227,6 +6287,18 @@ and their individual approval records. `dataPolicy` and `expectedInstallation`
 cover preserve/reset and the observed installed generation. Do not construct
 fake revisions or reuse a preview after its source changes; use the
 [SDK install flow](sdk.md).
+
+Optional `agentEngines` maps a contributed Agent's slug to the engine
+connection it runs on (`null`: Station's own engine). It applies while the
+`plugin-agent-engine-choice` Feature Preview is on, and only to an Agent the
+preview marked with `engine: { defaultConnectionId }`: one whose definition
+names no engine and that has no engine choice recorded. Such an Agent without
+an entry gets `defaultConnectionId`, the engine Station's default Agent uses;
+when that is `null` it stays on Station's engine as before. A connection id
+that is not an enabled engine connection returns 400 before anything is
+installed. The choice is recorded like an engine picked on the Agents page, so
+updates keep it. Clients send the field only when the host advertises the
+`pluginAgentEngines` capability; an older host ignores it.
 
 This route uses the [person-approval predicate](../../src-server/routes/plugins/plugin-person-approval.ts):
 internal agent tools and unconfirmed person-device callers cannot install

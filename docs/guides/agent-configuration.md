@@ -175,7 +175,7 @@ External policy delivery follows the [engine policy contract](../conformance/too
 }
 ```
 
-- `mcpServers` — IDs of MCP servers to connect (each defined in `<STATION_HOME>/integrations/<id>/integration.json`). Listing the built-in `station-browser` is redundant and harmless: with no integration of that id it is neither loaded, reported missing nor counted in health, and it does not add the browser to an engine that does not otherwise get it ([browser tools](../reference/browser-and-devices.md#agent-authority-and-human-input))
+- `mcpServers` — IDs of MCP servers to connect (each defined in `<STATION_HOME>/integrations/<id>/integration.json`). Listing the built-in `station-browser` is redundant and harmless: with no integration of that id it is neither loaded, reported missing, counted in health nor refused by a Project's tool policy, and it does not add the browser to an engine that does not otherwise get it. The id is reserved, so no new integration can take it ([browser tools](../reference/browser-and-devices.md#agent-authority-and-human-input))
 - `mcpMode` — `add` preserves harness integrations; `replace` supplies only the Agent's list. Omission retains legacy engine behavior
 - `mcpLoading` — `on-demand` or `always`, delivered through Claude's `ENABLE_TOOL_SEARCH`; omission preserves the harness setting
 - `available` — allowlist of tool names exposed to the agent; omit or set `["*"]` to expose all tools from connected servers; an empty list exposes none from these integrations
@@ -210,6 +210,12 @@ tools, skills — belongs to the plugin author: the editor allows changing it
 after **Unlock**, and the next update of the plugin replaces it, as the lock
 banner says. To keep such changes, duplicate the Agent as your own. See
 [the overrides](../../src-server/domain/plugin-agent-operator-overrides.ts).
+
+With the `plugin-agent-engine-choice` Feature Preview on, installing a plugin
+records this choice for each of its Agents whose definition names no engine:
+the engine Station's own Agent uses, or another one picked in the install
+preview. With no engine set up, the Agent stays on Station's engine and needs a
+model connection, as before. See [plugin install](../reference/api.md#install-plugin).
 
 The picker writes approval keys as `mcp/<server>/<action>`, with
 `mcp/<server>/*` for future-tool Ask defaults. Legacy names remain readable;

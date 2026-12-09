@@ -215,7 +215,6 @@ async function renderMarkupForState(state: ChipState): Promise<string> {
   const { HeaderActions } = await import('../components/header/HeaderActions');
   const { container, unmount } = render(
     <HeaderActions
-      helpPrompts={[]}
       showHelp={false}
       showNotifications={false}
       showOverflow={false}
@@ -223,7 +222,6 @@ async function renderMarkupForState(state: ChipState): Promise<string> {
       onCloseHelp={() => {}}
       onCloseNotifications={() => {}}
       onCloseOverflow={() => {}}
-      onHelpPrompt={() => {}}
       onOpenConnections={() => {}}
       onOpenStation={() => {}}
       onOpenProfile={() => {}}
