@@ -172,12 +172,12 @@
     {
       "path": "docs/learn/media/oauth-mcp-sign-in-comparison.png",
       "kind": "image",
-      "digest": "00c5166584b9a80dd77246e24a553c2b140d3b05cfef744e9dee841ad8687702",
+      "digest": "0c97cf1b5924a8989ae513feec958f819047fb07f0ad2aba6192ed3a69c7386d",
       "alt": "The Workspace MCP sign-in panel identifies the shared Station account and offers editable scopes.",
       "caption": "The Workspace MCP sign-in panel identifies the shared Station account and offers editable scopes.",
       "scenario": "Customize \u2192 Tools \u2192 shared account sign-in",
       "evidence": "Mounted Station browser UI in Chromium dark theme with sample API responses and a neutral Workspace MCP fixture. The image is cropped to the sign-in controls. It shows the shared Station account and the suggested workspace.read scope before sign-in. No credentials or OAuth flow.",
-      "capturedRevision": "e08bc99c524cba3458cda8bf0b3339db540fdaae",
+      "capturedRevision": "be5485fae7b47fa5d73c0d9010c22101ca4073cd",
       "documents": [
         "docs/guides/connections.md"
       ]
