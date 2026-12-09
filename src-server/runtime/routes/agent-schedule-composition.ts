@@ -104,6 +104,11 @@ export interface AgentScheduleCompositionDeps {
   agentProject(agentSlug: string): Promise<string | undefined>;
   /** #5070: whether a job proposal may name a Project. */
   projectSchedulesEnabled?(): boolean;
+  readProposalReceipt?(
+    proposalId: string,
+    personId: string,
+    key: string,
+  ): { name: string; jobId: string } | undefined;
   projectExists?(projectId: string): boolean;
   principalMayInProject?(
     principalId: string,
@@ -567,6 +572,9 @@ export function composeAgentSchedule(
     person,
     jobAgentTarget,
     mayApproveProjectJob: maySetProjectJob,
+    ...(deps.readProposalReceipt
+      ? { readProposalReceipt: deps.readProposalReceipt }
+      : {}),
     ...(deps.projectSchedulesEnabled
       ? { projectSchedulesEnabled: deps.projectSchedulesEnabled }
       : {}),

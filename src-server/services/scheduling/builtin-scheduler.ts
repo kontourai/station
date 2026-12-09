@@ -1986,6 +1986,12 @@ export class BuiltinScheduler implements ISchedulerProvider {
 
   // ── ISchedulerProvider ──
 
+  readProposalReceipt(proposalId: string, personId: string, key: string) {
+    return this.requireRead(
+      this.ledger.readProposalReceipt(proposalId, personId, key),
+    );
+  }
+
   async listJobs(): Promise<SchedulerJob[]> {
     return this.requireRead(this.ledger.listViews()).map((job) => {
       if (!job.monitor || !job.unattendedPrincipal) return job;

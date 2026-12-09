@@ -291,6 +291,10 @@ export class SchedulerService {
    * scheduler may pick one from the display name. Another provider stores
    * the slug it was given.
    */
+  readProposalReceipt(proposalId: string, personId: string, key: string) {
+    return this.builtin.readProposalReceipt(proposalId, personId, key);
+  }
+
   async createJob(
     opts: AddJobOpts,
     approval?: SchedulerProposalCreate,

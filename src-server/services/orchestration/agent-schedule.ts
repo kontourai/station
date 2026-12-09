@@ -314,6 +314,7 @@ function proposalOf(row: Record<string, unknown>): AgentJobProposal & {
     state: (row.state === 'approving'
       ? 'open'
       : String(row.state)) as AgentJobProposalState,
+    ...(row.state === 'approving' ? { approvalPending: true as const } : {}),
     createdAt: iso(Number(row.created_at)),
     updatedAt: iso(Number(row.updated_at)),
   };
@@ -326,6 +327,7 @@ export function publicJobProposal(record: AgentJobProposal): AgentJobProposal {
     job: record.job,
     ...(record.rationale ? { rationale: record.rationale } : {}),
     state: record.state,
+    ...(record.approvalPending ? { approvalPending: true as const } : {}),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   };

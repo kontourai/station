@@ -144,6 +144,7 @@ export interface AgentJobProposal {
   /** Why the agent wants it, in its own words. */
   readonly rationale?: string;
   readonly state: AgentJobProposalState;
+  readonly approvalPending?: true;
   readonly createdAt: string;
   readonly updatedAt: string;
 }

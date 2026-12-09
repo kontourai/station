@@ -340,6 +340,8 @@ async function boot(options: {
       ),
     ...options.projectAccess,
     projectSchedulesEnabled: () => options.projectAccess !== undefined,
+    readProposalReceipt: (proposalId, personId, key) =>
+      options.scheduler?.readProposalReceipt(proposalId, personId, key),
     agentProject: async (slug) => {
       if (!facts.agents.has(slug)) throw new Error('no such agent');
       return facts.agents.get(slug) ?? undefined;
@@ -1354,6 +1356,96 @@ describe('exact approval receipts through the live scheduler route', () => {
       expect(
         (await scheduler.listJobs())[0]?.unattendedPrincipal?.jobId,
       ).not.toBe(second.body.data.jobId);
+    } finally {
+      await fixture.close();
+    }
+  });
+
+  test('a fresh conversation read settles a committed approval for its original person and destination', async () => {
+    const fixture = await approvalWorld();
+    const { world, scheduler, create, propose, request, source } = fixture;
+    const destination = `conv-${nextSession()}`;
+    try {
+      const proposal = propose('recover-on-read', destination);
+      const body = {
+        ...proposal.job,
+        proposalId: proposal.id,
+        requestKey: 'recover-on-read-key',
+      };
+      vi.spyOn(world.store, 'settleJobProposal').mockImplementationOnce(() => {
+        throw new Error('proposal settlement interrupted');
+      });
+      expect((await create(body)).status).toBe(500);
+      const [job] = await scheduler.listJobs();
+      const read = () => request('GET', schedulePath(source));
+      const decline = await request(
+        'POST',
+        `${schedulePath(source)}/job-proposals/${proposal.id}/decline`,
+      );
+      expect(decline.body.data.declined).toBe(false);
+      fixture.switchPerson('other-person');
+      expect((await read()).body.data.jobs).toEqual([]);
+      expect(world.store.jobProposalState(proposal.id)).toBe('approving');
+      fixture.switchPerson(LOCAL_OPERATOR_PRINCIPAL_ID);
+      facts.mayNotSend.add(source);
+      expect((await read()).body.data.jobs).toEqual([]);
+      facts.mayNotSend.delete(source);
+      facts.mayNotSend.add(destination);
+      expect((await read()).body.data.jobs).toEqual([]);
+      expect(world.store.jobProposalState(proposal.id)).toBe('approving');
+      facts.mayNotSend.delete(destination);
+
+      const recovered = await read();
+      expect(recovered.status).toBe(200);
+      expect(recovered.body.data.jobProposals).toEqual([]);
+      expect(recovered.body.data.jobs).toEqual([
+        {
+          proposalId: proposal.id,
+          name: job!.name,
+          jobId: job!.unattendedPrincipal!.jobId,
+        },
+      ]);
+      expect(world.store.jobProposalState(proposal.id)).toBe('approved');
+      expect(await scheduler.listJobs()).toHaveLength(1);
+    } finally {
+      facts.mayNotSend.delete(source);
+      facts.mayNotSend.delete(destination);
+      await fixture.close();
+    }
+  });
+
+  test('public scheduler reads omit notifyStart from existing jobs after an edit', async () => {
+    const fixture = await approvalWorld();
+    try {
+      const { create, request, directory } = fixture;
+      expect(
+        (await create({ name: 'legacy-notify', prompt: 'Before' })).status,
+      ).toBe(200);
+      const raw = new DatabaseSync(join(directory, 'scheduler.sqlite'));
+      try {
+        raw
+          .prepare(
+            "UPDATE scheduler_jobs SET data = json_set(data, '$.notifyStart', json('true')) WHERE name = ?",
+          )
+          .run('legacy-notify');
+      } finally {
+        raw.close();
+      }
+      expect(
+        (
+          await request('PUT', '/scheduler/jobs/legacy-notify', {
+            prompt: 'After',
+          })
+        ).status,
+      ).toBe(200);
+      const list = await request('GET', '/scheduler/jobs');
+      expect(list.status).toBe(200);
+      expect(list.body.data).toHaveLength(1);
+      expect(list.body.data[0]).toMatchObject({
+        name: 'legacy-notify',
+        prompt: 'After',
+      });
+      expect(list.body.data[0]).not.toHaveProperty('notifyStart');
     } finally {
       await fixture.close();
     }

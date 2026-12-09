@@ -208,6 +208,11 @@ export interface AgentScheduleRoutesDeps {
   /** The `project-schedules` preview; absent or off refuses `projectId`. */
   projectSchedulesEnabled?(): boolean;
   mayApproveProjectJob?(projectId: string, personId: string): boolean;
+  readProposalReceipt?(
+    proposalId: string,
+    personId: string,
+    key: string,
+  ): { name: string; jobId: string } | undefined;
   /**
    * A hosted Station: proposals are refused, since the scheduler that
    * would approve them is not offered there.
@@ -561,37 +566,60 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
       automations = undefined;
     }
     const reader = requestMayBeAnAgent(c.req.raw) ? undefined : deps.person(c);
-    const mayReadResult =
-      reader?.mayRead(conversationId) && reader.mayMutate(conversationId);
+    const store = deps.store;
+    const mayReadResult = (
+      proposal: AgentJobProposal,
+      person: AgentSchedulePerson,
+    ) => {
+      if (!mayActOnJobProposal(proposal, person)) return false;
+      const claim = store?.jobProposalApproval(proposal.id);
+      if (claim && claim.personId !== person.userId) return false;
+      const project = proposal.job.projectId;
+      return (
+        !project ||
+        (deps.projectSchedulesEnabled?.() === true &&
+          deps.mayApproveProjectJob?.(project, person.userId) === true)
+      );
+    };
+    if (store && reader && deps.readProposalReceipt) {
+      for (const proposal of store.openJobProposals(conversationId)) {
+        if (!proposal.approvalPending || !mayReadResult(proposal, reader))
+          continue;
+        const claim = store.jobProposalApproval(proposal.id);
+        if (claim?.personId !== reader.userId) continue;
+        try {
+          // The immutable receipt was inserted only after exact-body admission.
+          // Checking it can settle that claim without issuing a scheduler write.
+          const receipt = deps.readProposalReceipt(
+            proposal.id,
+            reader.userId,
+            claim.key,
+          );
+          if (receipt)
+            store.settleJobProposal(
+              proposal.id,
+              reader.userId,
+              claim.key,
+              receipt,
+              now(),
+            );
+        } catch {
+          // The claim stays pending until a receipt can be read.
+        }
+      }
+    }
     const data: ConversationAgentSchedule = {
-      wakeUps:
-        deps.store?.pendingWakeUps(conversationId).map(publicWakeUp) ?? [],
+      wakeUps: store?.pendingWakeUps(conversationId).map(publicWakeUp) ?? [],
       jobProposals:
-        deps.store?.openJobProposals(conversationId).map(publicJobProposal) ??
-        [],
+        store?.openJobProposals(conversationId).map(publicJobProposal) ?? [],
       jobs: (
-        deps.store?.approvedJobs(
+        store?.approvedJobs(
           conversationId,
           CONVERSATION_SCHEDULED_JOBS_LIMIT,
         ) ?? []
       ).filter((job) => {
-        const proposed = deps.store?.jobProposal(job.proposalId);
-        if (!proposed || !reader || !mayReadResult) return false;
-        const approval = deps.store?.jobProposalApproval(job.proposalId);
-        if (approval && approval.personId !== reader.userId) return false;
-        const destination = proposed.job.target?.conversationId;
-        if (
-          destination &&
-          (!reader.mayRead(destination) || !reader.mayMutate(destination))
-        )
-          return false;
-        if (
-          proposed.job.projectId &&
-          (deps.projectSchedulesEnabled?.() !== true ||
-            !deps.mayApproveProjectJob?.(proposed.job.projectId, reader.userId))
-        )
-          return false;
-        return true;
+        const proposed = store?.jobProposal(job.proposalId);
+        return Boolean(proposed && reader && mayReadResult(proposed, reader));
       }),
       ...(usageLimitResume ? { usageLimitResume } : {}),
       ...(automations ? { automations } : {}),
@@ -695,6 +723,18 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
   return app;
 }
 
+function mayActOnJobProposal(
+  proposal: AgentJobProposal,
+  person: AgentSchedulePerson,
+): boolean {
+  const canAct = (conversationId: string) =>
+    person.mayRead(conversationId) && person.mayMutate(conversationId);
+  const destination = proposal.job.target?.conversationId;
+  return (
+    canAct(proposal.conversationId) && (!destination || canAct(destination))
+  );
+}
+
 /** The fields an approval body may carry: exactly the proposed job's. */
 const APPROVABLE_FIELDS: ReadonlySet<string> = new Set([
   'name',
@@ -738,14 +778,7 @@ export function createJobProposalApproval(deps: {
       const proposal = deps.store?.jobProposal(proposalId);
       if (!proposal) return notFound;
       const person = deps.person(c);
-      const destination = proposal.job.target?.conversationId;
-      if (
-        !person?.mayRead(proposal.conversationId) ||
-        !person.mayMutate(proposal.conversationId) ||
-        (destination &&
-          (!person.mayRead(destination) || !person.mayMutate(destination)))
-      )
-        return notFound;
+      if (!person || !mayActOnJobProposal(proposal, person)) return notFound;
       if (proposal.state === 'declined')
         return {
           ok: false,

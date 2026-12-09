@@ -707,6 +707,11 @@ export interface SchedulerLedger {
   ): SchedulerUpdateOutcome;
   remove(name: string, expectedJobId?: string): SchedulerRemoveOutcome;
   list(): SchedulerReadOutcome<StoredSchedulerJob[]>;
+  readProposalReceipt(
+    proposalId: string,
+    personId: string,
+    key: string,
+  ): SchedulerReadOutcome<{ name: string; jobId: string } | undefined>;
   listViews(now?: number): SchedulerReadOutcome<SchedulerJob[]>;
   rowIssues(): SchedulerReadOutcome<SchedulerRowIssue[]>;
   /**
@@ -1674,13 +1679,33 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     return this.readJobRows().jobs.map(({ job }) => job);
   }
 
+  readProposalReceipt(proposalId: string, personId: string, key: string) {
+    return this.read(
+      () =>
+        this.db
+          .prepare(
+            `SELECT job_name AS name, job_id AS jobId
+           FROM scheduler_proposal_creates
+           WHERE proposal_id = ? AND scope = ? AND request_key = ?`,
+          )
+          .get(proposalId, personId, key) as
+          | { name: string; jobId: string }
+          | undefined,
+    );
+  }
+
   listViews(now = Date.now()): SchedulerReadOutcome<SchedulerJob[]> {
     return this.read(() =>
       this.readJobRows().jobs.map(({ jobId, job }) => {
         const last = this.logsUnsafe(job.name, 1).at(-1);
         const scheduled = job.enabled ? toScheduledJob(job) : null;
         const next = scheduled ? nextOccurrence(scheduled.schedule, now) : null;
-        const { createdBy, failureCountResetAt, ...rest } = job;
+        const {
+          createdBy,
+          failureCountResetAt,
+          notifyStart: _notifyStart,
+          ...rest
+        } = job;
         const lastSuccessAt = this.lastSuccessUnsafe(jobId);
         const pausedItself = job.enabled
           ? undefined
