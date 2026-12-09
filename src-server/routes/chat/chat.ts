@@ -577,9 +577,9 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
             ? 401
             : 500;
       return c.json(
-        error instanceof ModelProviderAmbiguousError ||
-          (error instanceof ManagedModelUnavailableError &&
-            error.code === MODEL_PROVIDER_AMBIGUOUS_CODE)
+        (error instanceof ModelProviderAmbiguousError ||
+          error instanceof ManagedModelUnavailableError) &&
+          error.code === MODEL_PROVIDER_AMBIGUOUS_CODE
           ? providerAmbiguityBody(errMsg, false)
           : { success: false, error: errMsg },
         status,

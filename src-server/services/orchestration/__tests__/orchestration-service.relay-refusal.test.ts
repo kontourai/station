@@ -346,7 +346,7 @@ async function relay(
     store,
     database,
     relayCalls: () => relayCalls,
-    useCurrentBoundary: () => {
+    restoreCurrentBoundary: () => {
       useLegacyBoundary = false;
     },
     beforeRelay: (callback: () => void) => {
@@ -702,7 +702,7 @@ test.each(['applied', 'unavailable'] as const)(
           .inspect({ threadId, clientTurnId: 'relay-key' }),
       ).toMatchObject({ state: 'absent' });
       // Exercise the released key through the current acceptance boundary.
-      f.useCurrentBoundary();
+      f.restoreCurrentBoundary();
       serveRefusal = false;
       try {
         await expect(f.send()).resolves.toMatchObject({

@@ -299,7 +299,7 @@ export function resolveManagedChatBinding(
  * detects the ambiguous/missing-connection and missing-model triggers, which
  * is exactly the class of failure that leaves an agent unregistered.
  */
-export function resolveManagedAvailabilityDiagnosis(
+function resolveManagedAvailabilityDiagnosis(
   spec: Pick<AgentSpec, 'model' | 'execution' | 'region'>,
   options: {
     appConfig: Pick<
