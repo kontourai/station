@@ -15,17 +15,6 @@ import { closeFixtureServer, startOllamaFixture } from './ollama-fixture';
  * `shared-instance-exclusive` in `tests/e2e-manifest.mjs`.
  */
 
-/** DESIGN.md §2 band labels, as `src-ui/src/components/agent-provenance.ts` spells them. */
-export const ENGINE_BAND_LABEL = 'Ready-made';
-export const AUTHORED_BAND_LABEL = 'Your agents';
-
-/**
- * The four verbs `agentFixLabel` can speak. A row renders exactly one of them
- * or none (it is Ready); a fifth verb anywhere is the defect this list exists
- * to catch.
- */
-export const FIX_VERBS = ['Enable', 'Connect', 'Set up', 'Edit agent'] as const;
-
 export interface SeededAgent {
   slug: string;
   name: string;
