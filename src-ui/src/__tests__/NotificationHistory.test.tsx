@@ -190,22 +190,32 @@ function updates(n = 1): Notification[] {
 }
 
 test('a coded failure in the bell offers provider recovery and keeps the diagnosis under Details', async () => {
-  attention.items = [{
-    id: 'session-failed:nightly',
-    kind: 'session-failed',
-    title: 'Nightly build',
-    body: 'Recorded provider diagnosis',
-    code: 'model_provider_ambiguous',
-    source: { threadId: 'nightly' },
-    openHref: '/?chat=nightly&dock=open',
-    createdAt: time,
-    updatedAt: time,
-  }];
+  attention.items = [
+    {
+      id: 'session-failed:nightly',
+      kind: 'session-failed',
+      title: 'Nightly build',
+      body: 'Recorded provider diagnosis',
+      code: 'model_provider_ambiguous',
+      source: { threadId: 'nightly' },
+      openHref: '/?chat=nightly&dock=open',
+      createdAt: time,
+      updatedAt: time,
+    },
+  ];
   mount();
-  expect(screen.getByText(/Couldn’t start: more than one provider is turned on/)).toBeTruthy();
-  const details = screen.getByText('Recorded provider diagnosis').closest('details');
+  expect(
+    screen.getByText(/Couldn’t start: more than one provider is turned on/),
+  ).toBeTruthy();
+  const details = screen
+    .getByText('Recorded provider diagnosis')
+    .closest('details');
   expect(details?.open).toBe(false);
-  expect((await screen.findByRole('link', { name: 'Open providers' })).getAttribute('href')).toBe('/customize/providers');
+  expect(
+    (await screen.findByRole('link', { name: 'Open providers' })).getAttribute(
+      'href',
+    ),
+  ).toBe('/customize/providers');
   expect(screen.queryByRole('link', { name: 'Open chat' })).toBeNull();
 });
 

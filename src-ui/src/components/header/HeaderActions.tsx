@@ -8,10 +8,7 @@ import {
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
 import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
-import {
-  telemetry,
-  useEngineConnectionsQuery,
-} from '@kontourai/station-sdk';
+import { telemetry, useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { afterHomeStartPaint } from '../../app-shell/after-home-paint';

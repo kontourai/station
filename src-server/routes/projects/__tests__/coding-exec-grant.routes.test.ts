@@ -115,6 +115,7 @@ async function fixture(options: { hostCli?: string } = {}) {
   app.route(
     '/api/coding',
     createCodingRoutes(new FileTreeService(), {
+      memberCaller: async () => undefined,
       resolveProjectFolder: (slug) => (slug === 'acme' ? project : undefined),
     }),
   );

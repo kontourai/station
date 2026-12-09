@@ -7,6 +7,7 @@ export { THREE_NEW_FILES } from './coding-worktree-diff-repository.js';
 /** Actual public route owner, shared by in-process server tests and the Node bridge. */
 export function codingDiffRoutes(root: string) {
   return createCodingRoutes(new FileTreeService(), {
+    memberCaller: async () => undefined,
     resolveProjectFolder: (slug) =>
       slug === 'project-alpha' ? root : undefined,
   });

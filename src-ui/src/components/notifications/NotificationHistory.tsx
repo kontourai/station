@@ -4,7 +4,7 @@ import {
 } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   type AttentionInboxController,
@@ -311,7 +311,9 @@ function useClickOutside(
   dropdownRef: RefObject<HTMLDivElement | null>,
   onClose: () => void,
 ) {
-  useEffect(() => {
+  // A lazy reveal can paint before passive effects run. Arm dismissal
+  // before that paint so the first outside press is handled.
+  useLayoutEffect(() => {
     if (!isOpen) return;
     const handleClickOutside = (event: MouseEvent) => {
       if (

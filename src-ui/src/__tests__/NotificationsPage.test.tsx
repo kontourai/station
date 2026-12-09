@@ -2134,13 +2134,22 @@ test('folds the coded failing turn once and leaves an older uncoded failure in t
   mount();
   expect(screen.queryByText('Your agent couldn’t start')).toBeNull();
   expect(screen.getByText('An earlier turn failed')).toBeTruthy();
-  const row = screen.getByText('Nightly build').closest<HTMLElement>('.notification-history__row');
+  const row = screen
+    .getByText('Nightly build')
+    .closest<HTMLElement>('.notification-history__row');
   expect(row).not.toBeNull();
-  expect(within(row!).getByText(/Couldn’t start: more than one provider is turned on/)).toBeTruthy();
+  expect(
+    within(row!).getByText(
+      /Couldn’t start: more than one provider is turned on/,
+    ),
+  ).toBeTruthy();
   fireEvent.click(within(row!).getByRole('button', { name: 'More actions' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark done' }));
   await settleUndo();
-  expect(complete.mock.calls.map(([target]) => target.id)).toEqual(['session-failed:nightly', 'current']);
+  expect(complete.mock.calls.map(([target]) => target.id)).toEqual([
+    'session-failed:nightly',
+    'current',
+  ]);
 });
 
 test('marking one chat failure done leaves two scheduler runs and the fatigue notice', async () => {
