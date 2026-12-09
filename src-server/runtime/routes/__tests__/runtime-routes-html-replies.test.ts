@@ -131,7 +131,14 @@ test('runtime visual reply actions follow the current preview, Session and Task 
     monitoringEvents: [],
     orchestrationEventStore: store,
     orchestrationService: deepStub({
-      resolveSessionActingPrincipal: () => undefined,
+      resolveSessionActingPrincipal: (id: string) =>
+        id === 'publisher'
+          ? {
+              id: LOCAL_OPERATOR_PRINCIPAL_ID,
+              source: 'session-owner' as const,
+              elevationEligible: true,
+            }
+          : undefined,
       canUserReadSession: canRead,
       firstStartedMetadataOfThread: () => undefined,
     }),
@@ -285,14 +292,17 @@ test('runtime visual reply actions follow the current preview, Session and Task 
       data: { choices: [{ id: 'chart', label: 'Chart' }] },
       actions: { board, taskId: task.id },
     });
-    const agentHeaders = {
-      'Content-Type': 'application/json',
-      [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
-      [INTERNAL_PROXY_CALLER_HEADER]: 'local',
+    const agentCaller = {
       [STATION_CONTROL_CALLER_TOKEN_HEADER]: mintStationControlMcpToken(
         'publisher',
         'sdk-in-process',
       ).token,
+    };
+    const agentHeaders = {
+      'Content-Type': 'application/json',
+      [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+      [INTERNAL_PROXY_CALLER_HEADER]: 'local',
+      ...agentCaller,
     };
     const agentPin = await request(
       '/api/board/pin',
@@ -303,10 +313,21 @@ test('runtime visual reply actions follow the current preview, Session and Task 
     expect(await agentPin.json()).toMatchObject({
       code: 'board_widget_not_found',
     });
-    const agentKeep = await request(
+    const keepWithoutOperator = await request(
       '/api/tasks/review/outputs',
       { htmlReply: reference },
       agentHeaders,
+    );
+    expect(keepWithoutOperator.status).toBe(403);
+    expect(await keepWithoutOperator.json()).toMatchObject({
+      code: 'station_control_route_unmapped',
+    });
+    // An operator-authenticated request carrying the caller token reaches the
+    // keep handler and must still be treated as agent-originated there.
+    const agentKeep = await request(
+      '/api/tasks/review/outputs',
+      { htmlReply: reference },
+      { ...headers, ...agentCaller },
     );
     expect(agentKeep.status).toBe(404);
     expect(await agentKeep.json()).toMatchObject({
@@ -320,11 +341,19 @@ test('runtime visual reply actions follow the current preview, Session and Task 
     expect(await wrongSessionPin.json()).toMatchObject({
       code: 'board_widget_not_found',
     });
-    const reservedNamePin = await request('/api/board/pin', {
-      reference: board,
-      name: `html-reply:${reference.pageId}`,
-      block: { type: 'card', title: 'Ordinary widget', body: 'Board content' },
-    });
+    const reservedNamePin = await request(
+      '/api/board/pin',
+      {
+        reference: board,
+        name: `html-reply:${reference.pageId}`,
+        block: {
+          type: 'card',
+          title: 'Ordinary widget',
+          body: 'Board content',
+        },
+      },
+      agentHeaders,
+    );
     expect(reservedNamePin.status).toBe(400);
     for (const boardPath of [
       '/api/board?kind=task&id=review&projectId=charts',
