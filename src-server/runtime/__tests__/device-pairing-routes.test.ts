@@ -40,6 +40,7 @@ import { RelayEnrollmentService } from '../../services/identity/relay-enrollment
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import { openRelayEnrollmentJournal } from '../../services/relay/relay-enrollment-journal.js';
 import { ClientConnectionPresence } from '../../services/ssh/client-connection-presence.js';
+import { DevicePairingNotificationProvider } from '../../services/ssh/device-pairing-notifications.js';
 import { DevicePairingService } from '../../services/ssh/device-pairing-service.js';
 import {
   devicePairingRequests,
@@ -3754,6 +3755,15 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
       nextLoopbackPeer(),
       'Local browser',
     );
+    const notices = new DevicePairingNotificationProvider(() => h.pairing);
+    const originalNotice = (await notices.poll()).find(
+      (notice) => notice.metadata?.requestId === mismatch.requestId,
+    );
+    expect(originalNotice?.dedupeTag).toBe(
+      `device-pairing:${mismatch.requestId}`,
+    );
+    expect(originalNotice?.metadata).not.toHaveProperty('matchNumber');
+    expect(originalNotice?.actions ?? []).toEqual([]);
     const decide = (
       receipt: typeof rightful,
       body: Record<string, unknown>,
@@ -3815,6 +3825,18 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
         error: 'request_denied',
         reason: 'match_mismatch',
       });
+      expect(await notices.syncStatus()).toEqual([
+        {
+          dedupeTag: originalNotice?.dedupeTag,
+          status: 'actioned',
+          actionId: 'deny',
+        },
+      ]);
+      expect(
+        new Set(
+          (await notices.poll()).map((notice) => notice.metadata?.requestId),
+        ),
+      ).toEqual(new Set([rightful.requestId, unproven.requestId]));
       expect(
         (await decide(mismatch, { matchNumber: mismatch.matchNumber })).status,
       ).toBe(409);

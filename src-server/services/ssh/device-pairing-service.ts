@@ -1840,11 +1840,14 @@ export class DevicePairingService {
     );
   }
 
-  listRequests(): DevicePairingRequest[] {
+  listRequests({ includeDenied = false } = {}): DevicePairingRequest[] {
     this.#pruneOffers();
     return [...this.#offers.values()]
       .filter(
-        (offer) => offer.status === 'requested' || offer.status === 'confirmed',
+        (offer) =>
+          offer.status === 'requested' ||
+          offer.status === 'confirmed' ||
+          (includeDenied && offer.request?.status === 'denied'),
       )
       .flatMap((offer) => (offer.request ? [cloneRequest(offer.request)] : []));
   }

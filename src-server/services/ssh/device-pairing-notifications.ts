@@ -13,7 +13,7 @@ export const DEVICE_PAIRING_NOTIFICATION_CATEGORY =
   BLOCKING_NOTIFICATION_CATEGORIES.devicePairing;
 
 interface PairingRequestSource {
-  listRequests(): DevicePairingRequest[];
+  listRequests(options?: { includeDenied?: boolean }): DevicePairingRequest[];
 }
 
 /**
@@ -102,7 +102,7 @@ export class DevicePairingNotificationProvider
     const now = Date.now();
     const updates: NotificationStatusUpdate[] = [];
 
-    const requests = pairing.listRequests();
+    const requests = pairing.listRequests({ includeDenied: true });
     for (const request of requests) {
       const dedupeTag = `${DEVICE_PAIRING_NOTIFICATION_SOURCE}:${request.requestId}`;
 
