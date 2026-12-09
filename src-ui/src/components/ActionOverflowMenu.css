@@ -68,19 +68,11 @@
   border-top: 1px solid var(--border-primary);
 }
 
-.menu-row.action-overflow__row--danger {
-  color: var(--error-text);
-}
-
-.menu-row.action-overflow__row--danger:hover,
-.menu-row.action-overflow__row--danger:focus-visible {
-  background: color-mix(in srgb, var(--error-text) 12%, transparent);
-  color: var(--error-text);
-}
-
+/* The danger row's ink is the menu family's (`.menu-row--danger` in
+   index.css); only a disabled one is drawn here. */
 .menu-row.action-overflow__row--danger:disabled {
   background: transparent;
-  color: var(--text-muted);
+  color: var(--st-text-muted);
 }
 
 /* A row that is refused but says why. `aria-disabled`, not `disabled`, so it
@@ -176,7 +168,7 @@
 }
 
 .action-overflow__switch[data-checked="true"] {
-  background: var(--k-action, var(--k-brand));
+  background: var(--st-accent);
 }
 
 .action-overflow__switch::before {

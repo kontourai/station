@@ -46,6 +46,14 @@ vi.mock('../contexts/ProjectsContext', () => ({
     projects: [{ id: 'p1', slug: 'notes-api', name: 'Notes API' }],
     isLoading: false,
   }),
+  useProjectsRead: () => ({
+    data: undefined,
+    error: null,
+    errorUpdatedAt: 0,
+    dataUpdatedAt: 0,
+    fetchStatus: 'idle',
+    refetch: async () => undefined,
+  }),
 }));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../contexts/NavigationContext', () => {

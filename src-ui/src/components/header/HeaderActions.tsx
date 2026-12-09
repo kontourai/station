@@ -90,6 +90,8 @@ const helpLaunch = {
 interface HeaderActionsProps {
   currentView?: NavigationView;
   showHelp: boolean;
+  /** Where focus goes when Help closes and its opener is gone. */
+  helpOpener?: HTMLElement | null;
   showNotifications: boolean;
   showOverflow: boolean;
   userInitials: string;
@@ -186,11 +188,13 @@ function HelpMenuLoadFailure({
   failedWhileClosed,
   onClose,
   onRetry,
+  returnFocusTarget,
 }: {
   isOpen: boolean;
   failedWhileClosed: boolean;
   onClose: () => void;
   onRetry: () => void;
+  returnFocusTarget: HTMLElement | null;
 }) {
   const retried = useRef(false);
   useEffect(() => {
@@ -203,6 +207,7 @@ function HelpMenuLoadFailure({
   if (failedWhileClosed) return <HelpMenuPending />;
   return (
     <HelpMenuSurface
+      returnFocusTarget={returnFocusTarget}
       onClose={() => {
         if (!retried.current) onClose();
       }}
@@ -243,6 +248,7 @@ function warmHelpOnIdle(preload: () => void): () => void {
 export function HeaderActions({
   currentView,
   showHelp,
+  helpOpener,
   showNotifications,
   showOverflow,
   userInitials,
@@ -662,6 +668,7 @@ export function HeaderActions({
                 helpMenu.resetFailure();
                 onRetry();
               }}
+              returnFocusTarget={helpOpener ?? null}
             />
           )}
           componentProps={{
@@ -669,6 +676,7 @@ export function HeaderActions({
             currentView,
             onClose: onCloseHelp,
             launch: helpLaunch,
+            returnFocusTarget: helpOpener ?? null,
           }}
           pending={showHelp ? <HelpMenuPending /> : null}
         />

@@ -10,12 +10,19 @@ import { boardPath } from '../../app-shell/board-route';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
+import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { regionLabel } from '../../regions/region-model';
 import { Button } from '../Button';
 import { DashboardGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
-import { ErrorState, SkeletonBlock } from '../state';
+import {
+  HeldReadNote,
+  ReadFailure,
+  SkeletonBlock,
+  SkeletonList,
+  useRetainedReadFailure,
+} from '../state';
 import {
   offerUndoableAction,
   usePendingUndoKeys,
@@ -167,9 +174,22 @@ export function ProjectSidebarBoards({
   const {
     data: boards,
     isPending,
-    isError,
     refetch,
+    error,
+    errorUpdatedAt,
+    dataUpdatedAt,
+    fetchStatus,
   } = usePersonalLayoutsQuery();
+  // A failed read keeps its own state until Station confirms the list: the
+  // "Apps you add…" hint is for a list that answered empty, never for one
+  // that could not be read (SH-04).
+  const failure = useRetainedReadFailure(
+    { data: boards, error, errorUpdatedAt, fetchStatus },
+    { held: true },
+  );
+  // Offline with nothing held is neither empty nor loading: one "Offline" row
+  // that asks again when the connection returns.
+  const online = useOnline();
   const { projects } = useProjects();
   const [mode, setMode] = useState<RowMode>({ kind: 'rest' });
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -348,6 +368,11 @@ export function ProjectSidebarBoards({
   const visibleRows = rows.filter(
     (row) => !pendingUndo.has(boardUndoKey(row.slug)),
   );
+  // An empty list on screen is nothing held, whether it never loaded or the
+  // last answer was `[]`: offline, the section says "Offline", not the online
+  // hint, and asks again when the connection returns.
+  const offlineNothingHeld = !online && visibleRows.length === 0;
+  useOnReconnect(() => void refetch(), offlineNothingHeld);
 
   /**
    * Delete and Move to project are deferred behind Undo. The write runs when
@@ -447,23 +472,27 @@ export function ProjectSidebarBoards({
           Browse apps
         </Button>
       )}
-      {isPending && <SkeletonBlock count={2} label="Loading apps" />}
-      {isError && (
-        <ErrorState
-          variant="compact"
-          title="Unable to load apps"
-          action={
-            <Button size="sm" onClick={() => void refetch()}>
-              Retry
-            </Button>
-          }
+      {offlineNothingHeld && !collapsed && <HeldReadNote since={0} />}
+      {online && isPending && !failure && (
+        <SkeletonList count={2} iconOnly={collapsed} label="Loading apps" />
+      )}
+      {online && failure && visibleRows.length === 0 && (
+        <ReadFailure
+          thing="apps"
+          mark="glyph"
+          failure={failure}
+          onRetry={() => void refetch()}
         />
       )}
-      {!collapsed && Array.isArray(boards) && visibleRows.length === 0 && (
-        <p className="sidebar__boards-description">
-          Apps you add get their own screen here.
-        </p>
-      )}
+      {!collapsed &&
+        online &&
+        Array.isArray(boards) &&
+        !failure &&
+        visibleRows.length === 0 && (
+          <p className="sidebar__boards-description">
+            Apps you add get their own screen here.
+          </p>
+        )}
       {visibleRows.map((board) => {
         const path = boardPath(board.slug);
         const isActive = activePath === path;
@@ -745,6 +774,14 @@ export function ProjectSidebarBoards({
           </div>
         );
       })}
+      {failure?.held && visibleRows.length > 0 && !collapsed && (
+        <HeldReadNote
+          since={dataUpdatedAt}
+          failed
+          retrying={failure.retrying}
+          onRefresh={failure.retryable ? () => void refetch() : undefined}
+        />
+      )}
       <button
         type="button"
         className={`sidebar__project-btn${

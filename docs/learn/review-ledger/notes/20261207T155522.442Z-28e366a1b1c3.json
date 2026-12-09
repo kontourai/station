@@ -1,0 +1,187 @@
+{
+  "revision": "f0fd1784f07541ca87eb64c383e0f81508e5bb3b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Wave 2 CI round: the uppercase menu-group label (.menu-group__label) moved from the 11px label token to the 12px meta token, because the minimum-text-size rule (#4403) keeps 11px for metadata. No page claim names that size; captures stay dated evidence of the screens they show, none recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Wave 2 CI round: the section-nav rail group label moved from the 11px label token to the 12px meta token (minimum-text-size rule #4403). No page claim names that size; captures stay dated evidence, none recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Wave 2 CI round: the section-nav rail group label moved from the 11px label token to the 12px meta token (minimum-text-size rule #4403). No page claim names that size; captures stay dated evidence, none recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Wave 2 CI round: the section-nav rail group label moved from the 11px label token to the 12px meta token (minimum-text-size rule #4403). No page claim names that size; captures stay dated evidence, none recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Wave 2 CI round: the section-nav rail group label moved from the 11px label token to the 12px meta token (minimum-text-size rule #4403). No page claim names that size; captures stay dated evidence, none recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Wave 2 CI round: the section-nav rail group label moved from the 11px label token to the 12px meta token (minimum-text-size rule #4403). No page claim names that size; captures stay dated evidence, none recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Wave 2 CI round: the section-nav rail group label moved from the 11px label token to the 12px meta token (minimum-text-size rule #4403). No page claim names that size; captures stay dated evidence, none recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Wave 2 CI round: the section-nav rail group label moved from the 11px label token to the 12px meta token (minimum-text-size rule #4403). No page claim names that size; captures stay dated evidence, none recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Wave 2 CI round: the section-nav rail group label moved from the 11px label token to the 12px meta token (minimum-text-size rule #4403). No page claim names that size; captures stay dated evidence, none recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Wave 2 CI round: the section-nav rail group label moved from the 11px label token to the 12px meta token (minimum-text-size rule #4403). No page claim names that size; captures stay dated evidence, none recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Wave 2 CI round: the section-nav rail group label moved from the 11px label token to the 12px meta token (minimum-text-size rule #4403). No page claim names that size; captures stay dated evidence, none recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Wave 2 CI round: the section-nav rail group label moved from the 11px label token to the 12px meta token (minimum-text-size rule #4403). No page claim names that size; captures stay dated evidence, none recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Wave 2 CI round: the section-nav rail group label moved from the 11px label token to the 12px meta token (minimum-text-size rule #4403). No page claim names that size; captures stay dated evidence, none recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Wave 2 CI round: the section-nav rail group label moved from the 11px label token to the 12px meta token (minimum-text-size rule #4403). No page claim names that size; captures stay dated evidence, none recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Wave 2 CI round: the section-nav rail group label moved from the 11px label token to the 12px meta token (minimum-text-size rule #4403). No page claim names that size; captures stay dated evidence, none recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Wave 2 CI round: the section-nav rail group label moved from the 11px label token to the 12px meta token (minimum-text-size rule #4403). No page claim names that size; captures stay dated evidence, none recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Wave 2 CI round: the section-nav rail group label moved from the 11px label token to the 12px meta token (minimum-text-size rule #4403). No page claim names that size; captures stay dated evidence, none recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Wave 2 CI round: a dialog that takes back focus stranded by a disabled or removed control now leaves it alone when focus last sat in a nested surface or dialog (a model picker), which returns focus to its own opener. Checked responsive-ui.md ('Closing returns focus to the opener') and the theming and pattern pages: their claims still hold.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Wave 2 CI round: a dialog that takes back focus stranded by a disabled or removed control now leaves it alone when focus last sat in a nested surface or dialog (a model picker), which returns focus to its own opener. Checked responsive-ui.md ('Closing returns focus to the opener') and the theming and pattern pages: their claims still hold.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Wave 2 CI round: a dialog that takes back focus stranded by a disabled or removed control now leaves it alone when focus last sat in a nested surface or dialog (a model picker), which returns focus to its own opener. Checked responsive-ui.md ('Closing returns focus to the opener') and the theming and pattern pages: their claims still hold.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Wave 2 CI round: a dialog that takes back focus stranded by a disabled or removed control now leaves it alone when focus last sat in a nested surface or dialog (a model picker), which returns focus to its own opener. Checked responsive-ui.md ('Closing returns focus to the opener') and the theming and pattern pages: their claims still hold.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Wave 2 CI round: a dialog that takes back focus stranded by a disabled or removed control now leaves it alone when focus last sat in a nested surface or dialog (a model picker), which returns focus to its own opener. Checked responsive-ui.md ('Closing returns focus to the opener') and the theming and pattern pages: their claims still hold.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Wave 2 CI round: two module-internal constants (RUN_REQUEST_KEY_EXPIRED_MS, LEGACY_REQUEST_FINGERPRINT) are no longer exported; behaviour is unchanged. The module map and starter-work page still describe the ledger's role correctly.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Wave 2 CI round: two module-internal constants (RUN_REQUEST_KEY_EXPIRED_MS, LEGACY_REQUEST_FINGERPRINT) are no longer exported; behaviour is unchanged. The module map and starter-work page still describe the ledger's role correctly.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Wave 2 CI round: a failed load of the previews list is the shared compact error row, with the shared failure translator's description and a ghost Retry, instead of a fixed sentence and a bare button. No page quotes the old sentence.","inputs":["src-ui/src/views/settings/FeaturePreviewsSection.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Wave 2 CI round: the next fire times in the schedule editor use body text color for contrast on the dialog surface. getting-started.md's schedule text names no color; claims hold.","inputs":["src-ui/src/views/ScheduleView.css"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Wave 2 merge of main: global find's Project scope is the shared Select instead of a native select, same options and behaviour. keyboard-shortcuts.md's 'Use Project scope to narrow' still holds.","inputs":["src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Wave 2 CI round: the test follows the shipped toast stack (two cards on a desktop, the rest behind '1 more notification · View all') and the compact repeat count named 'repeated 2 times'. notification-delivery.md and getting-started.md ('{n} more · View all' with Dismiss all) still hold.","inputs":["src-ui/src/__tests__/toast-lifecycle.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Wave 2 CI round: the test awaits the create's confirmed-write callbacks; the behaviour it pins (a late save from an older form cannot close a newer draft) is unchanged. getting-started.md's automation text still holds.","inputs":["src-ui/src/__tests__/SchedulerJobDialogHost.authority.test.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Wave 2 CI round: the error-body read in readFailure passes a request deadline on (unlessDeadline) like every other SDK body read. The query domain's exported names in sdk.md are unchanged.","inputs":["packages/sdk/src/query-domains/personNotifications.ts"]}
+  ]
+}

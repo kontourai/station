@@ -10,10 +10,14 @@ import {
   browserTimeZone,
   scheduleForJob,
 } from '../../components/scheduler/scheduleValue';
+import { Tag } from '../../components/Tag';
 import type { AgentData } from '../../contexts/AgentsContext';
+import { useNavigation } from '../../contexts/NavigationContext';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
+import { RunNowOutcome } from './AutomationActions';
 import {
   automationAgentSlug,
+  automationCreatedOn,
   automationFlag,
   automationStatus,
   hasFinished,
@@ -23,6 +27,7 @@ import {
   scheduleSentence,
 } from './automationRow';
 import './automations-list.css';
+import { useRunNow } from './useRunNow';
 
 const OUTCOME_LABELS: Record<SchedulerRunOutcome, string> = {
   worked: 'Worked',
@@ -117,7 +122,10 @@ export function automationRowId(job: SchedulerJob): string {
 }
 
 export interface AutomationRowActions {
-  onRun: (job: SchedulerJob) => void;
+  /** Run now answered: a run started. */
+  onRunStarted: (job: SchedulerJob) => void;
+  /** Run now failed to start one (the row says how; this is for the page). */
+  onRunFailed: (job: SchedulerJob, error: Error) => void;
   onPause: (job: SchedulerJob, running: boolean) => void;
   onResume: (job: SchedulerJob) => void;
   onEdit: (job: SchedulerJob) => void;
@@ -144,7 +152,6 @@ export function ScheduleAutomationList({
   onOpen,
   isRunning,
   getMissedCount,
-  runPendingJob,
   pendingAction,
   actions,
   now = Date.now(),
@@ -156,8 +163,6 @@ export function ScheduleAutomationList({
   onOpen: (job: SchedulerJob) => void;
   isRunning: (name: string) => boolean;
   getMissedCount: (name: string) => number;
-  /** Name of the job whose Run request is in flight, if any. */
-  runPendingJob?: string;
   pendingAction?: PendingRowAction;
   actions: AutomationRowActions;
   now?: number;
@@ -165,137 +170,196 @@ export function ScheduleAutomationList({
   const readerZone = browserTimeZone();
   return (
     <ul className="automations-list" aria-label="All automations">
-      {jobs.map((job) => {
-        const key = `${job.provider}:${job.name}`;
-        const label = jobLabel(job);
-        const running = isRunning(job.name);
-        const status = automationStatus(job, running, now);
-        const finished = hasFinished(job, now);
-        const pending =
-          pendingAction?.name === job.name ? pendingAction.action : undefined;
-        const flag = automationFlag(job);
-        const missed = getMissedCount(job.name);
-        const lastOutcome = lastOutcomeText(job);
-        return (
-          <li
-            key={key}
-            className="automations-row"
-            id={automationRowId(job)}
-            data-testid={`job-row-${job.name}`}
-            aria-busy={pending ? true : undefined}
-          >
-            <div className="automations-row__main">
-              <a
-                className="automations-row__name"
-                href={`/automations/${encodeURIComponent(job.name)}`}
-                onClick={(event) => {
-                  if (!isPlainLeftClick(event)) return;
-                  event.preventDefault();
-                  onOpen(job);
-                }}
-              >
-                {label}
-              </a>
-              <p className="automations-row__who">
-                <span>{whoAndWhere(job, agents, projectName)}</span>
-                {flag && (
-                  <span className="automations-row__flag">
-                    <WarningGlyph /> {flag}
-                  </span>
-                )}
-                {missed > 0 && (
-                  <span className="automations-row__flag">
-                    <WarningGlyph /> Missed {missed} while running
-                  </span>
-                )}
-              </p>
-            </div>
-            <div className="automations-row__when">
-              <span>{scheduleSentence(scheduleForJob(job), readerZone)}</span>
-              <span className="automations-row__muted">
-                {nextRunText(job, now)}
-              </span>
-            </div>
-            <div className="automations-row__runs">
-              <OutcomeStrip job={job} />
-              {job.lastRun && (
-                <span className="automations-row__muted automations-row__last-run">
-                  Last run: {relTime(job.lastRun)}
-                </span>
-              )}
-              {lastOutcome && (
-                <span className="automations-row__muted automations-row__last-outcome">
-                  {lastOutcome}
-                </span>
-              )}
-            </div>
-            <span
-              className={`automations-row__status automations-row__status--${status.toLowerCase()}`}
-            >
-              <span
-                className="automations-row__status-dot"
-                aria-hidden="true"
-              />
-              {pending ? PENDING_WORDS[pending] : status}
-            </span>
-            <div className="automations-row__menu">
-              <ActionOverflowMenu
-                label={`Actions for ${label}`}
-                actions={[
-                  {
-                    key: 'run',
-                    label: 'Run now',
-                    disabled:
-                      running ||
-                      runPendingJob === job.name ||
-                      pending === 'delete',
-                    onSelect: () => actions.onRun(job),
-                  },
-                  // A finished one-time automation has nothing to pause or
-                  // resume: turning it on would not run it again.
-                  ...(finished
-                    ? []
-                    : [
-                        job.enabled
-                          ? {
-                              key: 'pause',
-                              label: 'Pause',
-                              disabled: Boolean(pending),
-                              onSelect: () => actions.onPause(job, running),
-                            }
-                          : {
-                              key: 'resume',
-                              label: 'Resume',
-                              disabled: Boolean(pending),
-                              onSelect: () => actions.onResume(job),
-                            },
-                      ]),
-                  {
-                    key: 'edit',
-                    label: 'Edit',
-                    haspopup: 'dialog' as const,
-                    onSelect: () => actions.onEdit(job),
-                  },
-                  {
-                    key: 'duplicate',
-                    label: 'Duplicate',
-                    haspopup: 'dialog' as const,
-                    onSelect: () => actions.onDuplicate(job),
-                  },
-                  {
-                    key: 'delete',
-                    label: 'Delete',
-                    tone: 'danger' as const,
-                    haspopup: 'dialog' as const,
-                    disabled: Boolean(pending),
-                    onSelect: () => actions.onDelete(job),
-                  },
-                ]}
-              />
-            </div>
-          </li>
-        );
-      })}
+      {jobs.map((job) => (
+        <AutomationRow
+          key={`${job.provider}:${job.name}`}
+          job={job}
+          jobs={jobs}
+          agents={agents}
+          projectName={projectName}
+          onOpen={onOpen}
+          running={isRunning(job.name)}
+          missed={getMissedCount(job.name)}
+          pending={
+            pendingAction?.name === job.name ? pendingAction.action : undefined
+          }
+          actions={actions}
+          now={now}
+          readerZone={readerZone}
+        />
+      ))}
     </ul>
+  );
+}
+
+/**
+ * One automation's row. Run now is the page's own keyed operation (`useRunNow`),
+ * held here because the ⋯ menu unmounts when it closes and the outcome of a
+ * press must outlive it: the status slot carries the chip, and Run now stays
+ * off while that outcome is unsettled.
+ */
+function AutomationRow({
+  job,
+  jobs,
+  agents,
+  projectName,
+  onOpen,
+  running,
+  missed,
+  pending,
+  actions,
+  now,
+  readerZone,
+}: {
+  job: SchedulerJob;
+  jobs: readonly SchedulerJob[];
+  agents: readonly AgentData[];
+  projectName: (id: string) => string | undefined;
+  onOpen: (job: SchedulerJob) => void;
+  running: boolean;
+  missed: number;
+  pending: PendingRowAction['action'] | undefined;
+  actions: AutomationRowActions;
+  now: number;
+  readerZone: ReturnType<typeof browserTimeZone>;
+}) {
+  const { navigate } = useNavigation();
+  const runNow = useRunNow(job, {
+    onStarted: () => actions.onRunStarted(job),
+    onError: (error) => actions.onRunFailed(job, error),
+  });
+  const label = jobLabel(job);
+  const status = automationStatus(job, running, now);
+  const finished = hasFinished(job, now);
+  const flag = automationFlag(job);
+  // A flagged row ("Last run didn't work") already says its last run: one
+  // statement of one fact, not the flag, the red cell and "Last run failed".
+  const lastOutcome = flag ? null : lastOutcomeText(job);
+  // Automations that share a name are told apart by when they were made.
+  const createdOn = automationCreatedOn(job, jobs, jobLabel, now);
+  const runOutcome = Boolean(runNow.ranFailed) || runNow.state.kind !== 'idle';
+  return (
+    <li
+      className={`automations-row${runOutcome ? ' automations-row--outcome' : ''}`}
+      id={automationRowId(job)}
+      data-testid={`job-row-${job.name}`}
+      aria-busy={pending ? true : undefined}
+    >
+      <div className="automations-row__main">
+        <a
+          className="automations-row__name"
+          href={`/automations/${encodeURIComponent(job.name)}`}
+          onClick={(event) => {
+            if (!isPlainLeftClick(event)) return;
+            event.preventDefault();
+            onOpen(job);
+          }}
+        >
+          {label}
+        </a>
+        <p className="automations-row__who">
+          <span>{whoAndWhere(job, agents, projectName)}</span>
+          {createdOn && <Tag>{createdOn}</Tag>}
+          {flag && (
+            <span className="automations-row__flag">
+              <WarningGlyph /> {flag}
+            </span>
+          )}
+          {missed > 0 && (
+            <span className="automations-row__flag">
+              <WarningGlyph /> Missed {missed} while running
+            </span>
+          )}
+        </p>
+      </div>
+      <div className="automations-row__when">
+        <span>{scheduleSentence(scheduleForJob(job), readerZone)}</span>
+        <span className="automations-row__muted">{nextRunText(job, now)}</span>
+      </div>
+      <div className="automations-row__runs">
+        <OutcomeStrip job={job} />
+        {job.lastRun && (
+          <span className="automations-row__muted automations-row__last-run">
+            Last run: {relTime(job.lastRun)}
+          </span>
+        )}
+        {lastOutcome && (
+          <span className="automations-row__muted automations-row__last-outcome">
+            {lastOutcome}
+          </span>
+        )}
+      </div>
+      {runOutcome ? (
+        <span className="automations-row__status">
+          <RunNowOutcome
+            runNow={runNow}
+            onSeeRun={(runId) =>
+              navigate(
+                `/automations/${encodeURIComponent(job.name)}?run=${encodeURIComponent(runId)}`,
+              )
+            }
+          />
+        </span>
+      ) : (
+        <span
+          className={`automations-row__status automations-row__status--${status.toLowerCase()}`}
+        >
+          <span className="automations-row__status-dot" aria-hidden="true" />
+          {pending ? PENDING_WORDS[pending] : status}
+        </span>
+      )}
+      <div className="automations-row__menu">
+        <ActionOverflowMenu
+          label={`Actions for ${label}`}
+          actions={[
+            {
+              key: 'run',
+              label: 'Run now',
+              disabled: running || runNow.pending || pending === 'delete',
+              onSelect: runNow.start,
+            },
+            // A finished one-time automation has nothing to pause or
+            // resume: turning it on would not run it again.
+            ...(finished
+              ? []
+              : [
+                  job.enabled
+                    ? {
+                        key: 'pause',
+                        label: 'Pause',
+                        disabled: Boolean(pending),
+                        onSelect: () => actions.onPause(job, running),
+                      }
+                    : {
+                        key: 'resume',
+                        label: 'Resume',
+                        disabled: Boolean(pending),
+                        onSelect: () => actions.onResume(job),
+                      },
+                ]),
+            {
+              key: 'edit',
+              label: 'Edit',
+              haspopup: 'dialog' as const,
+              onSelect: () => actions.onEdit(job),
+            },
+            {
+              key: 'duplicate',
+              label: 'Duplicate',
+              haspopup: 'dialog' as const,
+              onSelect: () => actions.onDuplicate(job),
+            },
+            {
+              key: 'delete',
+              label: 'Delete',
+              tone: 'danger' as const,
+              haspopup: 'dialog' as const,
+              disabled: Boolean(pending),
+              onSelect: () => actions.onDelete(job),
+            },
+          ]}
+        />
+      </div>
+    </li>
   );
 }

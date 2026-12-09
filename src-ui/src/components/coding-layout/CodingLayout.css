@@ -548,34 +548,6 @@
   flex-wrap: wrap;
 }
 
-.workflow-plan-panel__action {
-  border: 1px solid var(--border-primary);
-  background: transparent;
-  color: var(--text-secondary);
-  border-radius: 999px;
-  padding: 6px 10px;
-  font-size: var(--st-body);
-  cursor: pointer;
-}
-
-.workflow-plan-panel__action:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-/* archive#3341: the refused-clipboard colour, paired with this button's own
-   class. This stylesheet is injected as its own chunk AFTER the entry sheet, so
-   a bare `.copy-affordance--failed` there loses the same-specificity tie. */
-.workflow-plan-panel__action.copy-affordance--failed {
-  border-color: var(--status-error);
-  color: var(--status-error);
-}
-
-.workflow-plan-panel__action:hover:not(:disabled) {
-  border-color: var(--accent-primary);
-  color: var(--text-primary);
-}
-
 .workflow-plan-panel__summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

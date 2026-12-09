@@ -24,6 +24,9 @@
 
 import {
   _setApiBase,
+  SchedulerRunFailedError,
+  SchedulerRunRefusedError,
+  StationHttpError,
   setClientCredentialResolver,
   useRunsQuery as useRealRunsQuery,
 } from '@kontourai/station-sdk';
@@ -51,6 +54,9 @@ const schedulerHooks = vi.hoisted(() => ({
     isLoading: boolean;
     isError: boolean;
     error: unknown;
+    /** When the held answer arrived; absent: nothing was ever held. */
+    dataUpdatedAt?: number;
+    isFetching?: boolean;
   },
   status: {
     data: undefined,
@@ -306,7 +312,10 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     expect(screen.getByText(/cannot be decoded/)).toBeTruthy();
     fireEvent.click(runNow('healthy'));
     expect(runMutation.mutate).toHaveBeenCalledWith(
-      'healthy',
+      expect.objectContaining({
+        target: 'healthy',
+        requestKey: expect.any(String),
+      }),
       expect.any(Object),
     );
   });
@@ -345,25 +354,25 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
       error: null,
     };
     rerender(<ScheduleView />);
-    expect(screen.getByText('Scheduler Unavailable')).toBeTruthy();
+    expect(screen.getByText("Couldn't load automations")).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Retry' })).toBe(retry);
     expect(retry.hasAttribute('disabled')).toBe(true);
 
     await act(async () => jobsRequest.resolve());
     expect(retry.hasAttribute('disabled')).toBe(true);
-    expect(screen.getByText('Scheduler Unavailable')).toBeTruthy();
+    expect(screen.getByText("Couldn't load automations")).toBeTruthy();
 
     seedTwoRunnableJobs();
     await act(async () => statusRequest.resolve());
     expect(screen.getByText('nightly-digest')).toBeTruthy();
-    expect(screen.queryByText('Scheduler Unavailable')).toBeNull();
+    expect(screen.queryByText("Couldn't load automations")).toBeNull();
   });
 
   test('an unreachable server is the only case that gets connection advice', async () => {
     bothQueriesFail(await transportErrorFor());
     render(<ScheduleView />);
 
-    expect(screen.getByText('Scheduler Unavailable')).toBeTruthy();
+    expect(screen.getByText("Couldn't load automations")).toBeTruthy();
     expect(
       screen.getByText(
         'Could not connect to the scheduler service. Check that the server is running.',
@@ -385,7 +394,7 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     bothQueriesFail(error);
     render(<ScheduleView />);
 
-    expect(screen.getByText('Scheduler Error')).toBeTruthy();
+    expect(screen.getByText("Couldn't load automations")).toBeTruthy();
     expect(
       screen.getByText(
         'The scheduler service answered with HTTP 500: The scheduler ledger is corrupt. Run `station home restore` to recover it.',
@@ -467,8 +476,7 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     render(<ScheduleView />);
 
     expect(screen.getByText('nightly-digest')).toBeTruthy();
-    expect(screen.queryByText('Scheduler Error')).toBeNull();
-    expect(screen.queryByText('Scheduler Unavailable')).toBeNull();
+    expect(screen.queryByText("Couldn't load automations")).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -840,48 +848,284 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     expect(document.querySelector('.schedule__log--focused')).toBeNull();
   });
 
-  test('a failed Run now request surfaces its error', () => {
+  test('a Run now refused before it started reads Not run in the row, with Retry', async () => {
     seedTwoRunnableJobs();
-    runMutation.mutate.mockImplementation((_: string, options: any) =>
-      options.onError(new Error('Scheduler invocation failed.')),
+    runMutation.mutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(
+        new SchedulerRunRefusedError(
+          new StationHttpError(422, 'Provider policy refused this run.'),
+          {
+            outcome: 'refused',
+            message: 'Provider policy refused this run.',
+            runId: 'schedule:built-in:nightly-digest:run-2',
+          },
+        ),
+      ),
     );
     render(<ScheduleView />);
 
     fireEvent.click(runNow('nightly-digest'));
-    expect(toast.showToast).toHaveBeenCalledWith(
-      "Failed to run 'nightly-digest': Try again in a moment.",
+    const row = screen.getByTestId('job-row-nightly-digest');
+    expect(await within(row).findByText('Not run')).toBeTruthy();
+    expect(within(row).getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      within(screen.getByTestId('job-row-weekly-report')).queryByText(
+        'Not run',
+      ),
+    ).toBeNull();
+  });
+
+  test('a Run now that started and ended in failure names the run in the row and invites no retry', async () => {
+    seedTwoRunnableJobs();
+    runMutation.mutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(
+        new SchedulerRunFailedError(
+          new StationHttpError(422, 'Scheduler job failed.'),
+          {
+            outcome: 'failed',
+            message: 'Scheduler job failed.',
+            runId: 'schedule:built-in:nightly-digest:run-3',
+          },
+        ),
+      ),
     );
-    expect(screen.getByRole('alert').textContent).toBe(
-      "Failed to run 'nightly-digest': Try again in a moment.",
+    render(<ScheduleView />);
+
+    fireEvent.click(runNow('nightly-digest'));
+    const row = screen.getByTestId('job-row-nightly-digest');
+    expect(await within(row).findByText("Ran · didn't work")).toBeTruthy();
+    expect(within(row).queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(toast.showToast).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(within(row).getByRole('button', { name: 'See run' }));
+    expect(navigateMock).toHaveBeenCalledWith(
+      '/automations/nightly-digest?run=schedule%3Abuilt-in%3Anightly-digest%3Arun-3',
     );
   });
 
-  test('starts an explicit run directly', () => {
+  test('a Run now whose answer never came reads Couldn’t confirm · Check in the row, never "try again"', async () => {
+    seedTwoRunnableJobs();
+    runMutation.mutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(new StationHttpError(504, 'Gateway Timeout')),
+    );
+    render(<ScheduleView />);
+
+    fireEvent.click(runNow('nightly-digest'));
+    const row = screen.getByTestId('job-row-nightly-digest');
+    expect(
+      await within(row).findByText("Couldn't confirm", undefined, {
+        timeout: 4000,
+      }),
+    ).toBeTruthy();
+    expect(within(row).getByRole('button', { name: 'Check' })).toBeTruthy();
+    expect(screen.queryByText(/try again/i)).toBeNull();
+  });
+
+  test('starts an explicit run directly, with its own request key', () => {
     seedTwoRunnableJobs();
     render(<ScheduleView />);
 
     fireEvent.click(runNow('nightly-digest'));
     expect(runMutation.mutate).toHaveBeenCalledWith(
-      'nightly-digest',
+      expect.objectContaining({
+        target: 'nightly-digest',
+        requestKey: expect.any(String),
+      }),
       expect.any(Object),
     );
   });
 
   test('a pending Run now disables that job only, not every job', () => {
     seedTwoRunnableJobs();
-    const { rerender } = render(<ScheduleView />);
+    // The press is on its way: the mutation has not answered.
+    runMutation.mutate.mockImplementation(() => undefined);
+    render(<ScheduleView />);
     expect(runNow('nightly-digest').disabled).toBe(false);
     closeMenu();
-
-    // React Query reports the in-flight mutation's own variables; the button
-    // state is scoped to the job that was actually asked to run.
-    runMutation.isPending = true;
-    runMutation.variables = 'nightly-digest';
-    rerender(<ScheduleView />);
+    fireEvent.click(runNow('nightly-digest'));
 
     expect(runNow('nightly-digest').disabled).toBe(true);
     closeMenu();
     expect(runNow('weekly-report').disabled).toBe(false);
+  });
+
+  test('the first failed read, with nothing held, is one Couldn’t load card with one Retry that shows it is working', async () => {
+    bothQueriesFail(await transportErrorFor());
+    const { rerender } = render(<ScheduleView />);
+    expect(screen.getByText("Couldn't load automations")).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
+    expect(screen.queryByText(/^From /)).toBeNull();
+    // It is the family's compact row in the list's place: under the list's
+    // own title, inside its section, never the page-filling card.
+    const alert = screen.getByRole('alert');
+    expect(alert.querySelector('.empty--compact')).not.toBeNull();
+    expect(alert.querySelector('.empty--prominent')).toBeNull();
+    const section = alert.closest('section');
+    expect(section?.textContent).toContain('All automations');
+    schedulerHooks.jobs = { ...schedulerHooks.jobs, isFetching: true };
+    rerender(<ScheduleView />);
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect(retry.getAttribute('aria-busy')).toBe('true');
+  });
+
+  describe('a refresh that fails after a success keeps the rows it held', () => {
+    const HELD_AT = new Date('2026-11-21T16:52:00.000Z').getTime();
+    const heldRows = () => {
+      seedTwoRunnableJobs();
+      schedulerHooks.jobs = {
+        ...schedulerHooks.jobs,
+        isError: true,
+        error: new Error('down'),
+        dataUpdatedAt: HELD_AT,
+      };
+      schedulerHooks.status = {
+        ...schedulerHooks.status,
+        isError: true,
+        error: new Error('down'),
+      };
+    };
+    afterEach(() => onlineManager.setOnline(true));
+
+    test('rows stay, with From {time} and Refresh; no card replaces the list', () => {
+      heldRows();
+      render(<ScheduleView />);
+      expect(screen.getByText('nightly-digest')).toBeTruthy();
+      expect(screen.getByText('weekly-report')).toBeTruthy();
+      expect(screen.queryByText("Couldn't load automations")).toBeNull();
+      expect(screen.getByRole('status', { name: '' }).textContent).toMatch(
+        /^From .+·Refresh$/,
+      );
+      // One answer, not the status notice as well.
+      expect(
+        screen.queryByText(
+          "Station couldn't check whether automations are running",
+        ),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+      expect(retryQueries.jobs).toHaveBeenCalledTimes(1);
+      expect(retryQueries.status).toHaveBeenCalledTimes(1);
+    });
+
+    test('the note is the first thing under the All automations title, and Next 7 days stays as it was', () => {
+      heldRows();
+      render(<ScheduleView />);
+      const section = screen
+        .getByRole('heading', { name: 'All automations' })
+        .closest('section') as HTMLElement;
+      const body = section.querySelector('.page-section__body') as HTMLElement;
+      expect(body.firstElementChild?.classList.contains('held-read-note')).toBe(
+        true,
+      );
+      expect(document.querySelectorAll('.held-read-note')).toHaveLength(1);
+      // Not above the page's other sections.
+      const next = document.querySelector('.automations-section') as Element;
+      expect(next.querySelector('.held-read-note')).toBeNull();
+    });
+
+    // B3: run history held on this page (a link to a run whose automation was
+    // deleted) is the same one note, never a second voice per read.
+    const orphanRun = () => {
+      const run = starterRun('deleted-job-run');
+      window.history.replaceState({}, '', `/schedule?run=${run.runId}`);
+      return run;
+    };
+    const runsRead = (overrides: Record<string, unknown>) => {
+      const refetch = vi.fn();
+      schedulerHooks.runsQuery.mockImplementation(() => ({
+        data: schedulerHooks.runs,
+        isLoading: false,
+        fetchStatus: 'idle',
+        isFetching: false,
+        dataUpdatedAt: HELD_AT,
+        refetch,
+        ...overrides,
+      }));
+      return refetch;
+    };
+
+    test('jobs and runs both failed over held rows: one note, not one per read', () => {
+      heldRows();
+      schedulerHooks.runs = [orphanRun()];
+      runsRead({ error: new Error('runs down') });
+      render(<ScheduleView />);
+      expect(
+        screen.getByText('The job was removed, but this run was kept.'),
+      ).toBeTruthy();
+      expect(document.querySelectorAll('.held-read-note')).toHaveLength(1);
+      expect(document.querySelector('.held-read-note')?.textContent).toMatch(
+        /^From .+·Refresh$/,
+      );
+      expect(
+        screen.queryByText(/couldn.t (refresh|load) run history/i),
+      ).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getAllByRole('button', { name: 'Refresh' })).toHaveLength(
+        1,
+      );
+    });
+
+    test('only the runs read failed over cached runs: From {time} · Refresh, and Refresh reads the runs again', () => {
+      seedTwoRunnableJobs();
+      schedulerHooks.runs = [orphanRun()];
+      const refetchRuns = runsRead({ error: new Error('runs down') });
+      render(<ScheduleView />);
+      expect(document.querySelectorAll('.held-read-note')).toHaveLength(1);
+      expect(
+        screen.queryByText(/couldn.t (refresh|load) run history/i),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+      expect(refetchRuns).toHaveBeenCalledTimes(1);
+      // The jobs read answered, so it is not asked again.
+      expect(retryQueries.jobs).not.toHaveBeenCalled();
+    });
+
+    test('a run link whose history read failed with nothing held is Couldn’t load run history with one Retry', () => {
+      seedTwoRunnableJobs();
+      window.history.replaceState({}, '', '/schedule?run=schedule:a:b:c');
+      schedulerHooks.runs = [];
+      runsRead({ data: undefined, error: new Error('runs down') });
+      render(<ScheduleView />);
+      expect(screen.getByText("Couldn't load run history")).toBeTruthy();
+      expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
+      expect(document.querySelectorAll('.held-read-note')).toHaveLength(0);
+    });
+
+    test('cached runs offline: Offline · from {time}, no button, no failure row', async () => {
+      seedTwoRunnableJobs();
+      schedulerHooks.runs = [orphanRun()];
+      runsRead({});
+      await act(async () => onlineManager.setOnline(false));
+      render(<ScheduleView />);
+      expect(document.querySelector('.held-read-note')?.textContent).toMatch(
+        /^Offline · from /,
+      );
+      expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+      expect(screen.queryByText(/couldn.t (refresh|load)/i)).toBeNull();
+    });
+
+    test('Refresh shows it is working while the reads are in flight', () => {
+      heldRows();
+      schedulerHooks.jobs = { ...schedulerHooks.jobs, isFetching: true };
+      render(<ScheduleView />);
+      expect(
+        screen
+          .getByRole('button', { name: 'Refresh' })
+          .getAttribute('aria-busy'),
+      ).toBe('true');
+    });
+
+    test('offline it reads Offline · from {time}, with no Refresh', async () => {
+      heldRows();
+      await act(async () => onlineManager.setOnline(false));
+      render(<ScheduleView />);
+      expect(screen.getByText('nightly-digest')).toBeTruthy();
+      expect(screen.getByRole('status').textContent).toMatch(
+        /^Offline · from /,
+      );
+      expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    });
   });
 
   test('an auth failure whose body is an object never renders [object Object]', async () => {
@@ -1059,6 +1303,31 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     ).toBeTruthy();
   });
 
+  test('a flagged row says its last run once, in the flag, with no "Last run failed" line beside it', () => {
+    schedulerHooks.jobs.data = [
+      job({
+        name: 'failing',
+        consecutiveFailures: 1,
+        recentOutcomes: { outcomes: ['worked', 'failed'], more: false },
+      }),
+      job({
+        name: 'fine',
+        consecutiveFailures: 0,
+        recentOutcomes: { outcomes: ['worked', 'failed'], more: false },
+      }),
+    ];
+    render(<ScheduleView />);
+    const failing = screen.getByTestId('job-row-failing');
+    expect(within(failing).getByText(/Last run didn't work/)).toBeTruthy();
+    expect(within(failing).queryByText('Last run failed')).toBeNull();
+    expect(failing.querySelector('.automations-row__last-outcome')).toBeNull();
+    // An unflagged row keeps its line: the flag is the only thing that
+    // takes its place.
+    expect(
+      within(screen.getByTestId('job-row-fine')).getByText('Last run failed'),
+    ).toBeTruthy();
+  });
+
   test('failures are a flag beside Active; Station pausing itself is a flag beside Paused', () => {
     schedulerHooks.jobs.data = [
       job({ name: 'failing', consecutiveFailures: 2 }),
@@ -1149,7 +1418,7 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     ).toEqual(['Run now', 'Edit', 'Duplicate', 'Delete']);
   });
 
-  test('a failed pause, resume or delete says so on the page', () => {
+  test('a failed pause or resume says so on the page, and a refused delete says so in its dialog', async () => {
     schedulerHooks.jobs.data = [
       job({ name: 'on', displayName: 'On job' }),
       job({ name: 'off', displayName: 'Off job', enabled: false }),
@@ -1157,7 +1426,14 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     const refuse = (_: unknown, options: { onError: (e: Error) => void }) =>
       options.onError(new Error('Scheduler storage is unavailable.'));
     toggleMutation.mutate = vi.fn(refuse);
-    deleteMutation.mutate = vi.fn(refuse);
+    deleteMutation.mutate = vi.fn(
+      (_: unknown, options: { onError: (e: Error) => void }) =>
+        options.onError(
+          new StationHttpError(409, 'Scheduler storage is unavailable.', {
+            persisted: false,
+          }),
+        ),
+    );
     render(<ScheduleView />);
     fireEvent.click(screen.getByRole('button', { name: 'Actions for On job' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Pause' }));
@@ -1179,9 +1455,36 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     );
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(screen.getByRole('alert').textContent).toMatch(
-      /^Couldn't delete 'Off job': /,
-    );
+    expect(await screen.findByText('Not deleted')).toBeTruthy();
+    expect(
+      screen.getByTitle('It said: Scheduler storage is unavailable.'),
+    ).toBeTruthy();
+  });
+
+  test('automations that share a name are told apart by a Created date, and unique names carry none', () => {
+    schedulerHooks.jobs.data = [
+      job({
+        name: 'weekly-brief',
+        displayName: 'Weekly brief',
+        createdAt: '2026-11-01T12:00:00.000Z',
+      }),
+      job({
+        name: 'weekly-brief-2',
+        displayName: 'weekly brief',
+        createdAt: '2026-11-20T12:00:00.000Z',
+      }),
+      job({
+        name: 'solo',
+        displayName: 'Only one',
+        createdAt: '2026-11-02T12:00:00.000Z',
+      }),
+    ];
+    render(<ScheduleView />);
+    const created = (testId: string) =>
+      within(screen.getByTestId(testId)).queryByText(/^Created /)?.textContent;
+    expect(created('job-row-weekly-brief')).toMatch(/^Created Nov 1$/);
+    expect(created('job-row-weekly-brief-2')).toMatch(/^Created Nov 20$/);
+    expect(created('job-row-solo')).toBeUndefined();
   });
 
   test('while a pause or delete is in flight the row says so and its menu waits', () => {

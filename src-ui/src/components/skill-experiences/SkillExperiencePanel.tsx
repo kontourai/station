@@ -215,7 +215,7 @@ export function SkillExperiencePanel({ session }: { session: ChatSession }) {
           ) : (
             <>
               {view.error && (
-                <p role="alert">The recorded skill could not be loaded.</p>
+                <p role="alert">Couldn't load the recorded skill.</p>
               )}
               <details>
                 <summary>Inputs used for this stage</summary>
@@ -420,7 +420,7 @@ export function SkillExperiencePanel({ session }: { session: ChatSession }) {
           )}
           {historyView.error && (
             <p role="alert">
-              These stages could not be loaded.{' '}
+              Couldn't load these stages.{' '}
               <Button onClick={() => void historyView.refetch()}>Retry</Button>
             </p>
           )}

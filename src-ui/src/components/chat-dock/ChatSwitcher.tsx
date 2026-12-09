@@ -51,12 +51,9 @@ export function ChatSwitcher({
           id),
     [anchor, id],
   );
-  const popupRef = useMenuFocus<HTMLElement>(
-    open,
-    onClose,
-    undefined,
-    isTrigger,
-  );
+  const popupRef = useMenuFocus<HTMLElement>(open, onClose, undefined, {
+    retainFocus: isTrigger,
+  });
   const [position, setPosition] = useState<{ left: number; top: number }>({
     left: 0,
     top: 0,

@@ -135,8 +135,8 @@ test.describe('Bundled plugin registry lifecycle', () => {
         .getByRole('button', { name: `Review ${PLUGIN_NAME}`, exact: true })
         .click();
       await page
-        .getByRole('dialog', { name: 'Install Preview' })
-        .getByRole('button', { name: 'Confirm Install', exact: true })
+        .getByRole('dialog', { name: 'Install preview' })
+        .getByRole('button', { name: 'Install', exact: true })
         .click();
       await expect(page.getByText(`Installed ${PLUGIN_NAME}`)).toBeVisible({
         timeout: 60_000,
@@ -221,8 +221,8 @@ test.describe('Bundled plugin registry lifecycle', () => {
         .getByRole('button', { name: `Review ${PLUGIN_NAME}`, exact: true })
         .click();
       await page
-        .getByRole('dialog', { name: 'Install Preview' })
-        .getByRole('button', { name: 'Confirm Install', exact: true })
+        .getByRole('dialog', { name: 'Install preview' })
+        .getByRole('button', { name: 'Install', exact: true })
         .click();
       await expect(page.getByText(`Installed ${PLUGIN_NAME}`)).toBeVisible({
         timeout: 60_000,

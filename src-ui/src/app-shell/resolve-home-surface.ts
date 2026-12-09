@@ -116,7 +116,10 @@ export function resolveHomeSurface(
     return { status: 'pending' };
   }
 
-  if (projectsError) {
+  // A failed refresh over projects already held is not a failed read: Home
+  // resolves from the held list, and the sidebar says its list is older. Only
+  // a failure with nothing held is an error here.
+  if (projectsError && projects.length === 0) {
     if (connectionStatus !== 'connected')
       return { status: 'host-unavailable', reason: connectionFailureReason };
     return { status: 'error', source: 'projects' };

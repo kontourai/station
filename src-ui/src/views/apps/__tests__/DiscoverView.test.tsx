@@ -2,8 +2,15 @@
  * @vitest-environment jsdom
  */
 
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { RegistryItem } from '../../../components/registry/registryCatalogModel';
 import exampleCatalog from './fixtures/example-catalog.json';
 
@@ -26,6 +33,21 @@ const catalogRows = (): RegistryItem[] =>
     catalogFreshness: 'live' as const,
   }));
 
+const StationHttpError = vi.hoisted(
+  () =>
+    class StationHttpError extends Error {
+      constructor(
+        readonly status: number,
+        message?: string,
+        readonly options: { persisted?: false } = {},
+      ) {
+        super(message ?? `HTTP ${status}`);
+        if (options.persisted === false) this.persisted = false;
+      }
+      persisted?: false;
+    },
+);
+
 const state = vi.hoisted(() => ({
   rows: [] as unknown[],
   installed: [] as unknown[],
@@ -36,6 +58,11 @@ const state = vi.hoisted(() => ({
   pluginCalls: [] as Array<Record<string, unknown>>,
   sourceActions: [] as unknown[],
   sources: [] as unknown[],
+  /** An install answers with this refusal instead of success. */
+  installError: null as Error | null,
+  /** The plugin list a fresh read answers with, and whether it can be read. */
+  pluginRows: [] as Array<{ name: string }>,
+  pluginsReadable: true,
   navigate: vi.fn(),
   showToast: vi.fn(),
   registryListeners: new Set<() => void>(),
@@ -48,6 +75,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  StationHttpError,
   useRegistryItemsQuery: () => ({
     data: state.loading ? undefined : state.error ? undefined : state.rows,
     error: state.error,
@@ -89,9 +117,16 @@ vi.mock('@kontourai/station-sdk', () => ({
     variables: undefined,
     mutate: (
       variables: Record<string, unknown>,
-      callbacks: { onSuccess: (result: unknown) => void },
+      callbacks: {
+        onSuccess: (result: unknown) => void;
+        onError: (error: Error) => void;
+      },
     ) => {
       state.pluginCalls.push(variables);
+      if (state.installError) {
+        callbacks.onError(state.installError);
+        return;
+      }
       // The server after a removal: the app is no longer installed.
       if (variables.action === 'uninstall') {
         state.installed = state.installed.filter(
@@ -108,7 +143,15 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useRegistryAgentActionMutation: () => ({ isPending: false, mutate: vi.fn() }),
   useReloadPluginsMutation: () => ({ mutateAsync: async () => undefined }),
-  usePluginsQuery: () => ({ data: [] }),
+  usePluginsQuery: () => ({
+    data: [],
+    refetch: () =>
+      Promise.resolve(
+        state.pluginsReadable
+          ? { isError: false, data: state.pluginRows }
+          : { isError: true, data: undefined },
+      ),
+  }),
   useRegistrySourcesQuery: () => ({
     data: state.sources,
     isLoading: false,
@@ -388,7 +431,7 @@ describe('Apps › Discover', () => {
     expect(state.previewCalls).toEqual(['knowledge-docs-starter']);
     expect(state.pluginCalls).toEqual([]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
     expect(state.pluginCalls).toEqual([
       expect.objectContaining({
         id: 'knowledge-docs-starter',
@@ -399,6 +442,117 @@ describe('Apps › Discover', () => {
         }),
       }),
     ]);
+  });
+
+  describe('an install whose answer never came', () => {
+    beforeEach(() => {
+      state.installError = new StationHttpError(504, 'Gateway Timeout');
+    });
+    afterEach(() => {
+      state.installError = null;
+      state.pluginRows = [];
+      state.pluginsReadable = true;
+    });
+    const install = () => {
+      render(<DiscoverView />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    };
+
+    test('is read against the installed list, and an app found there is installed, not failed', async () => {
+      state.pluginRows = [{ name: 'knowledge-docs-starter' }];
+      install();
+      await waitFor(() =>
+        expect(state.showToast).toHaveBeenCalledWith(
+          'Installed Knowledge Docs',
+          undefined,
+          undefined,
+          expect.anything(),
+          'success',
+        ),
+      );
+      expect(state.pluginCalls).toHaveLength(1);
+      expect(screen.queryByText("Couldn't confirm")).toBeNull();
+      expect(screen.queryByText(/failed/i)).toBeNull();
+    });
+
+    test('that cannot be read says Couldn’t confirm · Check and offers no second install', async () => {
+      state.pluginsReadable = false;
+      install();
+      expect(
+        await screen.findByText("Couldn't confirm", undefined, {
+          timeout: 4000,
+        }),
+      ).toBeTruthy();
+      expect(
+        screen.getByTitle("Station couldn't confirm whether it was installed."),
+      ).toBeTruthy();
+      expect(screen.queryByText('Not installed')).toBeNull();
+      expect(state.pluginCalls).toHaveLength(1);
+
+      state.pluginsReadable = true;
+      state.pluginRows = [{ name: 'knowledge-docs-starter' }];
+      fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+      await waitFor(() =>
+        expect(state.showToast).toHaveBeenCalledWith(
+          'Installed Knowledge Docs',
+          undefined,
+          undefined,
+          expect.anything(),
+          'success',
+        ),
+      );
+      expect(state.pluginCalls).toHaveLength(1);
+    });
+  });
+
+  describe('the install chip sits on its own card', () => {
+    afterEach(() => {
+      state.installError = null;
+      state.pluginRows = [];
+      state.pluginsReadable = true;
+    });
+    const review = () => {
+      render(<DiscoverView />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    };
+
+    test('a timed-out install shows Couldn’t confirm inside that app’s card and nowhere else', async () => {
+      state.installError = new StationHttpError(504, 'Gateway Timeout');
+      state.pluginsReadable = false;
+      review();
+      const chip = await screen.findByText("Couldn't confirm", undefined, {
+        timeout: 4000,
+      });
+      const card = chip.closest('li.discover__card')!;
+      expect(card.querySelector('h3')?.textContent).toBe(
+        'Knowledge Docs Starter',
+      );
+      expect(card.querySelector('.discover__card-footer')?.contains(chip)).toBe(
+        true,
+      );
+      expect(screen.getAllByText("Couldn't confirm")).toHaveLength(1);
+      expect(document.querySelector('.discover__notice')).toBeNull();
+    });
+
+    test('a refusal Station marked reads Not installed once, with what it said in its hover and no second copy', async () => {
+      state.installError = new StationHttpError(409, 'Blocked by policy', {
+        persisted: false,
+      });
+      review();
+      expect(await screen.findByText('Not installed')).toBeTruthy();
+      expect(screen.getByTitle('It said: Blocked by policy')).toBeTruthy();
+      expect(document.querySelector('.discover__notice')).toBeNull();
+      expect(
+        screen.getByText('Not installed').closest('li')?.querySelector('h3')
+          ?.textContent,
+      ).toBe('Knowledge Docs Starter');
+    });
   });
 
   test('facet counts follow the search and the other facet, and a chosen value stays to be cleared', () => {

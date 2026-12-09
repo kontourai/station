@@ -20,7 +20,7 @@ import { ErrorState } from '../components/ErrorState';
  */
 describe('ErrorState (published primitive)', () => {
   test('pins the rendered contract: root class, alert role, icon class, glyph', () => {
-    const { container } = render(<ErrorState title="Failed to load" />);
+    const { container } = render(<ErrorState title="Couldn't load" />);
 
     const root = container.querySelector('.error-state');
     expect(root).toBeTruthy();
@@ -61,5 +61,58 @@ describe('ErrorState (published primitive)', () => {
       <ErrorState title="Not found" className="board-error" />,
     );
     expect(container.querySelector('.error-state.board-error')).toBeTruthy();
+  });
+});
+
+describe('ErrorState retry', () => {
+  test('onRetry renders the one ghost Retry', () => {
+    const onRetry = vi.fn();
+    render(<ErrorState title="Couldn't load projects" onRetry={onRetry} />);
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect(retry.className).toContain('button--ghost');
+    fireEvent.click(retry);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  test('while retrying the button keeps its place and name but cannot be pressed', () => {
+    const onRetry = vi.fn();
+    render(<ErrorState title="x" onRetry={onRetry} retrying />);
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect(retry.hasAttribute('disabled')).toBe(true);
+    expect(retry.getAttribute('aria-busy')).toBe('true');
+    fireEvent.click(retry);
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  test('a caller may name the pending state, and an explicit action wins', () => {
+    const { rerender } = render(
+      <ErrorState
+        title="x"
+        onRetry={vi.fn()}
+        retrying
+        retryingLabel="Retrying…"
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Retrying…' })).toBeTruthy();
+    rerender(
+      <ErrorState
+        title="x"
+        onRetry={vi.fn()}
+        action={<button type="button">Reconnect</button>}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeTruthy();
+  });
+
+  test('mark="glyph" asks the host stylesheet for the bare mark', () => {
+    const { container } = render(
+      <ErrorState title="Couldn't load" mark="glyph" />,
+    );
+    expect(
+      container.querySelector('.empty')?.classList.contains('empty--glyph'),
+    ).toBe(true);
+    const plain = render(<ErrorState title="Couldn't load" />);
+    expect(plain.container.querySelector('.empty--glyph')).toBeNull();
   });
 });

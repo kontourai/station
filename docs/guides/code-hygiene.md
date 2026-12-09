@@ -243,8 +243,13 @@ feature-specific geometry are not blanket utility conversions.
 and CSS, including untracked non-ignored source. Its baseline names each
 inherited file/signature: new legacy-token references (pre-`--k-*` families:
 space, text, radius, font, background, border, accent, color, status and shadow), standard-action
-native-button recipes, native `dialog`/`alertdialog` shells and `role="alert"`
-elements that hold their own button fail. Each finding prints its own fix.
+native-button recipes, native `dialog`/`alertdialog` shells, `role="alert"`
+elements that hold their own button, a native `select` (`raw-select`), a solid fill
+that reads the kit action token instead of `--st-accent` (`kit-accent-fill`) and a
+callout whose action is a primary button (`callout-action:…:primary`) or holds a
+second control (`callout-action:…:extra`, one per extra control) fail. The two
+are counted separately, so a baselined callout that gains a control fails even
+though its inherited primary is already in the baseline. Each finding prints its own fix.
 For an alert that offers a retry or other recovery, use `ErrorState` with an
 `action` (`variant="compact"` inline). When the action is not a recovery (a
 dismiss, a conflict choice, navigation), add the file/signature to the baseline

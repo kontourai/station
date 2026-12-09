@@ -182,7 +182,7 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
     return (
       <div className="workspace-default">
         <ErrorState
-          title="Extensions could not load"
+          title="Couldn't load extensions"
           description={PLUGIN_INVENTORY_UNAVAILABLE_MESSAGE}
           action={
             <Button onClick={() => void pluginRegistry.reload()}>Retry</Button>

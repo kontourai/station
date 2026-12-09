@@ -62,7 +62,7 @@ Before any of that, the UI reads `GET /api/plugins` up to three times, with
 8, 16 and 24 second deadlines and a 1 second pause between reads, when a read
 times out, fails in transit or gets a 5xx. Plugin layout tabs show a loading
 state meanwhile. Against a Station that accepts the connection and then hangs,
-that is about 50 seconds before a tab reports **Extensions could not load**,
+that is about 50 seconds before a tab reports **Couldn't load extensions**,
 with a **Retry** button; a Station that is down refuses at once, and the three
 reads finish in about 2 seconds. A refused read (4xx) is not retried. After
 that, while the connection stays healthy, completed health probes (every 10
@@ -70,7 +70,7 @@ seconds, for a probed Station and for the desktop app's own managed Station
 alike) re-read an inventory that failed for one of those passing reasons. The
 re-read runs on the 1st, 3rd, 7th and 15th probe after the failure and every
 8th after that; probes during a re-read do not count. It runs in the
-background: the tab keeps showing **Extensions could not load** and **Retry**
+background: the tab keeps showing **Couldn't load extensions** and **Retry**
 until a re-read succeeds, then shows the plugin. Pressing **Retry** during a
 background re-read shows the loading state at once and reads again after the
 running re-read ends, like any other reload.
@@ -731,7 +731,7 @@ appears only with no filter chosen.
 
 After installation, its card reads **Added**; open **Apps › Library** to confirm
 that runtime activation is ready. A ready installation makes a layout
-contribution available; it does not add that layout to every project. Open the target project, choose **Add**, then
+contribution available; it does not add that layout to every project. Open the target project, choose **Add layout**, then
 select the installed layout and open it from the project's layout cards.
 
 A plugin whose screen is a pane rather than a layout reaches you the same two

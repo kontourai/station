@@ -736,7 +736,7 @@ export function TaskRoomEditorPane({
         : possibleEffect
           ? 'This edit may already be saved. Retry it or reload the brief before editing again.'
           : document.isError
-            ? 'Couldn’t load the shared document. Resync to edit again.'
+            ? "Couldn't load the shared document. Resync to edit again."
             : document.data?.kind === 'gap'
               ? 'The shared document is stale. Resync before editing.'
               : document.data?.kind === 'unavailable'

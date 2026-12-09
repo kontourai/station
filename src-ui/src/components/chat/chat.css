@@ -744,7 +744,7 @@
 }
 .message-details__panel {
   width: min(480px, 100%);
-  background: var(--bg-primary);
+  background: var(--st-overlay);
   color: var(--text-primary);
 }
 /* Two classes so the sheet's own padding wins over the shared phone panel

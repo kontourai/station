@@ -3,7 +3,13 @@ export type SchedulerCapability =
   | 'notifications'
   | 'daemon'
   | 'working-dir'
-  | 'command';
+  | 'command'
+  /**
+   * A create or a manual run sent again under the same `requestKey` is
+   * answered with the first one, so a client may safely resend it after a
+   * timeout. A Station without it ignores the key.
+   */
+  | 'request-key-replay';
 
 /**
  * The built-in scheduler's self-imposed automatic-execution ceiling. Published
@@ -480,6 +486,12 @@ export interface AddJobOpts {
   projectId?: string;
   /** Server-only: the route records the admitted creator. */
   createdBy?: SchedulerAutomationCreator;
+  /**
+   * One key per submission. A create that repeats a key this creator already
+   * used is answered with that first job and stores no second, so a create
+   * that timed out can be retried without a duplicate.
+   */
+  requestKey?: string;
   notifyStart?: boolean;
   trustAllTools?: boolean;
   retryCount?: number;
@@ -546,6 +558,14 @@ export interface SchedulerProviderInfo {
   id: string;
   displayName: string;
   capabilities: string[];
+  /**
+   * With `request-key-replay`: how long, in milliseconds, a manual run's
+   * request key is answered with the run it started. A client sends a run key
+   * again only while it is younger than this (less a margin); a provider that
+   * lists the capability without a window is never sent a run key again. A
+   * create's key lives as long as its job and has no window.
+   */
+  requestKeyReplayMs?: number;
   formFields?: SchedulerFormField[];
 }
 
@@ -571,6 +591,8 @@ export type SchedulerMutationResponse = Readonly<{ output: string }>;
 export type SchedulerCreateResponse = Readonly<{
   output: string;
   name?: string;
+  /** The create repeated a request key and was answered with its first job. */
+  replayed?: true;
 }>;
 
 /**

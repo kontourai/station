@@ -1,0 +1,11 @@
+{
+  "revision": "db9502196770c135ce828ffda3367a624dc9d063",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Reviewed against the contracts.md edit (SchedulerProviderInfo.requestKeyReplayMs). The glossary defines Automation and its wire names and says nothing about provider rows or run-key replay. No change needed.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed against the contracts.md edit (SchedulerProviderInfo.requestKeyReplayMs). The guide does not describe scheduler provider rows or request keys; a client that ignores the new optional field behaves as before. No change needed.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed against the contracts.md edit. The new SchedulerProviderInfo field is optional and additive, so no contract rule in this file (exports, naming, versioning) is affected. No change needed.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

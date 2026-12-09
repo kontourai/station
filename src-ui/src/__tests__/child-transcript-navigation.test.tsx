@@ -360,7 +360,7 @@ test('a failed read of earlier messages keeps the recorded ones visible with a r
   render(tree());
   fireEvent.click(screen.getByRole('button', { name: 'Open nested' }));
   expect(
-    await screen.findByText('Could not load earlier messages'),
+    await screen.findByText("Couldn't load earlier messages"),
   ).toBeTruthy();
   expect(screen.getByText('Inspect the child files')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

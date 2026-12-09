@@ -62,6 +62,14 @@ const setDockState = vi.hoisted(() => vi.fn());
 
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: state.projects, isLoading: false }),
+  useProjectsRead: () => ({
+    data: undefined,
+    error: null,
+    errorUpdatedAt: 0,
+    dataUpdatedAt: 0,
+    fetchStatus: 'idle',
+    refetch: async () => undefined,
+  }),
 }));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../contexts/NavigationContext', () => {

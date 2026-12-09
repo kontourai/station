@@ -19,9 +19,16 @@
  * recorded, because the payload is what the server acts on.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { nextBoardSlug } from '../app-shell/board-slug';
 
 const showSurfaceStub = vi.hoisted(() => vi.fn());
@@ -68,7 +75,14 @@ const {
   viewport: { isMobile: false },
   /** Whether the next delete is refused; see the delete mock below. */
   deleteOutcome: { rejects: false },
-  readState: { status: 'success', refetch: vi.fn() },
+  readState: {
+    status: 'success',
+    refetch: vi.fn(),
+    // One instance: a new error every render would restart the hook's record.
+    failure: new Error('The Apps read failed'),
+    /** A refresh failed while the rows were already held. */
+    heldFailure: false,
+  },
   boards: [] as Array<{
     id: string;
     slug: string;
@@ -108,6 +122,14 @@ const {
 
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects, isLoading: false }),
+  useProjectsRead: () => ({
+    data: undefined,
+    error: null,
+    errorUpdatedAt: 0,
+    dataUpdatedAt: 0,
+    fetchStatus: 'idle',
+    refetch: async () => undefined,
+  }),
 }));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../contexts/ActiveChatsContext', () => ({
@@ -231,9 +253,20 @@ vi.mock('@kontourai/station-sdk', () => {
         () => sdk.version,
       );
       return {
-        data: readState.status === 'success' ? [...boards] : undefined,
+        data:
+          readState.status === 'success' || readState.heldFailure
+            ? [...boards]
+            : undefined,
         isPending: readState.status === 'pending',
         isError: readState.status === 'error',
+        error:
+          readState.status === 'error' || readState.heldFailure
+            ? readState.failure
+            : null,
+        errorUpdatedAt:
+          readState.status === 'error' || readState.heldFailure ? 1 : 0,
+        dataUpdatedAt: 0,
+        fetchStatus: 'idle',
         refetch: readState.refetch,
       };
     },
@@ -363,6 +396,8 @@ async function renderSidebar(ui: ReactElement) {
 beforeEach(() => {
   viewport.isMobile = false;
   readState.status = 'success';
+  readState.failure = new Error('The Apps read failed');
+  readState.heldFailure = false;
   readState.refetch.mockClear();
   vi.stubGlobal(
     'ResizeObserver',
@@ -500,7 +535,7 @@ describe('Apps read recovery', () => {
         fireEvent.click(
           within(
             screen
-              .getByText('Unable to load apps')
+              .getByText("Couldn't load apps")
               .closest('[role="alert"]') as HTMLElement,
           ).getByRole('button', { name: 'Retry' }),
         );
@@ -510,6 +545,79 @@ describe('Apps read recovery', () => {
       }
     },
   );
+});
+
+describe('Apps offline with nothing held', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  test('shows one Offline note: no endless skeleton, no blank section, no action', async () => {
+    readState.status = 'pending';
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    await renderSidebar(<ProjectSidebar />);
+    // The whole sidebar is mounted: Projects and Apps each say it once.
+    const notes = screen
+      .getAllByText('Offline')
+      .map((el) => el.closest('[role="status"]') as HTMLElement);
+    expect(notes).toHaveLength(2);
+    for (const note of notes)
+      expect(within(note).queryByRole('button')).toBeNull();
+    expect(screen.queryByLabelText('Loading apps')).toBeNull();
+  });
+
+  test('a failed Apps read passes the glyph mark to the family', async () => {
+    readState.status = 'error';
+    await renderSidebar(<ProjectSidebar />);
+    const row = screen.getByText("Couldn't load apps").closest('.empty');
+    expect(row?.classList.contains('empty--glyph')).toBe(true);
+  });
+
+  test('offline after a confirmed empty answer says Offline, not the online hint', async () => {
+    readState.status = 'success';
+    await renderSidebar(<ProjectSidebar />);
+    expect(
+      screen.getByText('Apps you add get their own screen here.'),
+    ).toBeTruthy();
+    cleanup();
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    await renderSidebar(<ProjectSidebar />);
+    expect(
+      screen.queryByText('Apps you add get their own screen here.'),
+    ).toBeNull();
+    expect(screen.getAllByText('Offline')).toHaveLength(2);
+  });
+
+  test('held Apps under a refusal keep their rows and offer no Refresh', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    readState.heldFailure = true;
+    readState.failure = Object.assign(new Error('Forbidden'), {
+      status: 403,
+      stationEnvelope: true,
+    });
+    await renderSidebar(<ProjectSidebar />);
+    expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
+    // The mock has no answer time, so the note falls back to its own words.
+    expect(screen.getByText("Couldn't refresh")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+
+  test('held Apps under a failure Retry can fix offer Refresh', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    readState.heldFailure = true;
+    await renderSidebar(<ProjectSidebar />);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(readState.refetch).toHaveBeenCalledOnce();
+  });
+
+  test('a refusal that Retry cannot fix shows the failure row with no Retry', async () => {
+    readState.status = 'error';
+    readState.failure = Object.assign(new Error('Forbidden'), {
+      status: 403,
+      stationEnvelope: true,
+    });
+    await renderSidebar(<ProjectSidebar />);
+    expect(screen.getByText("Couldn't load apps")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
 });
 
 describe('Board names and addresses', () => {

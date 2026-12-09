@@ -67,8 +67,10 @@ That command's existence does not establish service availability or your access
 to it. Use `setup existing` for an endpoint you choose.
 
 The CLI registers a device request and waits. An operator approves it **on the
-host** (`station environment access approve <request-id>` there, with the
-existing Station home selected). When they do,
+host**. For a loopback address the CLI prints the exact command
+(`station environment access approve <request-id> --force --api-base=<address>`);
+for any other address it points to the host's Station page, under "Devices
+asking for access". When they approve it,
 the CLI stores the issued bearer credential in the operating-system keyring and
 saves only its reference with the Station entry. That Station becomes the
 default only after pairing succeeds. On macOS the Keychain is reached through

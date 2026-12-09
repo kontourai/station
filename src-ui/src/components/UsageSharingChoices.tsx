@@ -105,7 +105,7 @@ export function TelemetryChoiceLimit({
   if (authority === 'error')
     return (
       <p data-testid="usage-sharing-limit">
-        Sharing options could not be loaded. You can try turning sharing off, or
+        Couldn't load the sharing options. You can try turning sharing off, or
         try again.{' '}
         {onRetry && (
           <Button variant="secondary" onClick={onRetry}>

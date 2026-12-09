@@ -34,7 +34,6 @@
 }
 
 .choice-trigger.composer-choice {
-  min-height: 44px;
   gap: var(--k-space-2);
   padding-inline: var(--k-space-2);
   font-size: var(--k-text-sm);
@@ -59,6 +58,20 @@
 
 .chat-input__chip-stack > * {
   max-width: 100%;
+}
+
+/* A chip in the tool row is ONE line: the caption ("Agent", "Model") stays in
+   the accessible name (the button's aria-label) but is not drawn, so the chip
+   measures the picker height with or without one. The Run setup panel lists
+   its choices as rows and keeps the caption. */
+.composer-choices .chat-input__chip-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .chat-input__chip-caption {

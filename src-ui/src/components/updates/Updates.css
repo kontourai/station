@@ -44,7 +44,7 @@
   width: var(--k-space-1);
   height: var(--k-space-1);
   border-radius: var(--k-radius-control);
-  background: var(--k-action);
+  background: var(--st-accent);
 }
 .updates-panel section {
   min-width: 0;

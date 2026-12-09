@@ -140,23 +140,33 @@ describe('the callout tone scale uses root tokens', () => {
     },
   );
 
-  test('callouts read the tone properties rather than their own colours', () => {
-    for (const tone of ['info', 'warning', 'error']) {
+  test('callouts read the tone roles, paint no border and write no tone colour of their own', () => {
+    // The tone is a soft fill from the role layer and its icon takes the
+    // tone's dot; no border carries it.
+    for (const tone of ['info', 'warning', 'danger', 'success']) {
       expect(
-        calloutCss.includes(`var(--tone-border-${tone})`),
-        `PageCallout.css does not resolve --tone-border-${tone}`,
+        calloutCss.includes(`var(--st-${tone}-soft)`),
+        `PageCallout.css does not read --st-${tone}-soft`,
+      ).toBe(true);
+      expect(
+        calloutCss.includes(`var(--st-${tone})`),
+        `PageCallout.css does not read --st-${tone} for the icon`,
       ).toBe(true);
     }
-    // The reverse direction: a tone border written as a literal in either
-    // file is a second scale, whatever it currently evaluates to.
-    for (const [name, css] of [['PageCallout.css', calloutCss]] as const) {
-      expect(
-        /border(-color)?:[^;]*color-mix\([^;]*--(warning-text|error-text|accent-primary)/.test(
-          css,
-        ),
-        `${name} still writes a tone border colour of its own`,
-      ).toBe(false);
-    }
+    expect(
+      /border(-color)?:\s*(?!0\b)[^;]*(--tone-border|--k-|color-mix)/.test(
+        calloutCss,
+      ),
+      'a callout paints a tone border',
+    ).toBe(false);
+    // A tone colour written as a literal or from a legacy status name is a
+    // second scale, whatever it currently evaluates to.
+    expect(
+      /#[0-9a-f]{3,8}\b|--(warning|error|success)-(text|bg|border)/i.test(
+        calloutCss,
+      ),
+      'PageCallout.css still writes a tone colour of its own',
+    ).toBe(false);
   });
 });
 

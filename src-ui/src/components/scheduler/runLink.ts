@@ -31,3 +31,18 @@ export function runMatchesLink(run: RunSummary, target: string): boolean {
         run.outputRef?.artifactId === logId))
   );
 }
+
+/**
+ * A run's occurrence: its log id without the attempt suffix. A retried run's
+ * attempts share one occurrence, and every surface that groups them (the run
+ * table's deep link, the automation page's one-row-per-occurrence list) uses
+ * this one rule.
+ */
+export function occurrenceOf(run: RunSummary): string {
+  const logId =
+    typeof run.metadata?.legacyLogId === 'string'
+      ? run.metadata.legacyLogId
+      : run.runId;
+  const suffix = `-${run.attempt}`;
+  return logId.endsWith(suffix) ? logId.slice(0, -suffix.length) : logId;
+}

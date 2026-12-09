@@ -50,7 +50,7 @@ export function useSlashCommandHandler() {
         addEphemeralMessage(sessionId, {
           role: 'system',
           endsWhen: 'next-send',
-          content: `Could not load Station's commands, so ${command} was not sent. Try again. (${describeStationFailure(error).body})`,
+          content: `Couldn't load Station's commands, so ${command} was not sent. Try again. (${describeStationFailure(error).body})`,
         });
         // Not run: the line stays in the composer to send again.
         context.autocomplete.closeAll();

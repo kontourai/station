@@ -332,7 +332,7 @@ describe('HeaderActions deferred dropdowns', () => {
       });
       expect(reopenedImport).not.toHaveBeenCalled();
       expect(screen.getByRole('alert').textContent).toContain(
-        'Unable to load this part of Station.',
+        "Couldn't load this part of Station.",
       );
       const retry = screen.getByRole('button', { name: 'Retry' });
 
@@ -364,7 +364,7 @@ describe('HeaderActions deferred dropdowns', () => {
 
       view.rerender(header({ showHelp: true }));
       expect((await screen.findByRole('alert')).textContent).toContain(
-        'Unable to load this part of Station.',
+        "Couldn't load this part of Station.",
       );
       expect(
         screen.queryByRole('button', { name: 'Check my Station' }),

@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { navigationStore } from '../contexts/navigation-store';
+import {
+  dropReturnIntent,
+  dropReturnIntentUnlessAt,
+  returnIntentHolds,
+} from './sectionFocusIntent';
 
 interface SectionNavigationOptions {
   queryKey?: string;
@@ -37,6 +42,9 @@ function focusSection(section: string, scroll = true) {
       )
     )
       return true;
+    // A dialog is handing focus back to its visible opener on this very
+    // return: leave it there.
+    if (returnIntentHolds(window.location)) return true;
     if (scroll && typeof target?.scrollIntoView === 'function') {
       target.scrollIntoView({ block: 'start' });
     }
@@ -88,55 +96,70 @@ export function useSectionNavigation(
   );
   const cancelFocusRef = useRef<(() => void) | undefined>(undefined);
 
-  const syncFromLocation = useCallback(() => {
-    const params = new URLSearchParams(window.location.search);
-    const requested =
-      params.get(queryKey) ??
-      (legacyQueryKey ? params.get(legacyQueryKey) : null);
-    const next = currentSection(
-      allowed,
-      fallbackSection,
-      queryKey,
-      legacyQueryKey,
-      aliases,
-    );
+  // The section this page last moved focus to. A history event that lands on
+  // the same section (a dialog's own entry closing) changes nothing the reader
+  // is looking at, so it must not pull focus off the control they just used.
+  const focusedSectionRef = useRef<string | null>(null);
 
-    const hasHighlight = params.has('highlight');
-    if (requested && !allowed.includes(aliases[requested] ?? requested)) {
-      const url = new URL(window.location.href);
-      url.searchParams.delete(queryKey);
-      if (legacyQueryKey) url.searchParams.delete(legacyQueryKey);
-      window.history.replaceState(window.history.state, '', url);
-    } else if (
-      requested &&
-      ((legacyQueryKey && params.has(legacyQueryKey)) || aliases[requested])
-    ) {
-      // Fold published section aliases into the current destination without
-      // adding a Back entry or disturbing other query parameters.
-      const url = new URL(window.location.href);
-      url.searchParams.set(queryKey, next);
-      if (legacyQueryKey) url.searchParams.delete(legacyQueryKey);
-      window.history.replaceState(window.history.state, '', url);
-    }
+  const syncFromLocation = useCallback(
+    (event?: Event) => {
+      // Back or Forward to anywhere but the announced return ends its intent.
+      if (event?.type === 'popstate') dropReturnIntentUnlessAt(window.location);
+      const params = new URLSearchParams(window.location.search);
+      const requested =
+        params.get(queryKey) ??
+        (legacyQueryKey ? params.get(legacyQueryKey) : null);
+      const next = currentSection(
+        allowed,
+        fallbackSection,
+        queryKey,
+        legacyQueryKey,
+        aliases,
+      );
 
-    setActiveSection(next);
-    cancelFocusRef.current?.();
-    // A catalog leaf owns focus for `highlight`; section focus must never
-    // race it and steal the final destination.
-    cancelFocusRef.current =
-      requested &&
-      allowed.includes(aliases[requested] ?? requested) &&
-      !hasHighlight
+      const hasHighlight = params.has('highlight');
+      if (requested && !allowed.includes(aliases[requested] ?? requested)) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete(queryKey);
+        if (legacyQueryKey) url.searchParams.delete(legacyQueryKey);
+        window.history.replaceState(window.history.state, '', url);
+      } else if (
+        requested &&
+        ((legacyQueryKey && params.has(legacyQueryKey)) || aliases[requested])
+      ) {
+        // Fold published section aliases into the current destination without
+        // adding a Back entry or disturbing other query parameters.
+        const url = new URL(window.location.href);
+        url.searchParams.set(queryKey, next);
+        if (legacyQueryKey) url.searchParams.delete(legacyQueryKey);
+        window.history.replaceState(window.history.state, '', url);
+      }
+
+      setActiveSection(next);
+      const sameDestination =
+        event?.type === 'popstate' && focusedSectionRef.current === next;
+      if (sameDestination) return;
+      cancelFocusRef.current?.();
+      // A catalog leaf owns focus for `highlight`; section focus must never
+      // race it and steal the final destination.
+      const moveFocus =
+        requested &&
+        allowed.includes(aliases[requested] ?? requested) &&
+        !hasHighlight;
+      cancelFocusRef.current = moveFocus
         ? focusSection(next, scrollOnNavigate)
         : undefined;
-  }, [
-    aliases,
-    allowed,
-    fallbackSection,
-    legacyQueryKey,
-    queryKey,
-    scrollOnNavigate,
-  ]);
+      if (moveFocus) focusedSectionRef.current = next;
+    },
+    [
+      aliases,
+      allowed,
+      fallbackSection,
+      legacyQueryKey,
+      queryKey,
+      scrollOnNavigate,
+    ],
+  );
 
   useEffect(() => {
     syncFromLocation();
@@ -161,6 +184,8 @@ export function useSectionNavigation(
   const navigateToSection = useCallback(
     (section: string) => {
       if (!allowed.includes(section)) return;
+      // A person choosing a section is ordinary navigation: it keeps its focus.
+      dropReturnIntent();
       const url = new URL(window.location.href);
       url.searchParams.set(queryKey, section);
       if (legacyQueryKey) url.searchParams.delete(legacyQueryKey);
@@ -180,6 +205,7 @@ export function useSectionNavigation(
         setActiveSection(section);
         cancelFocusRef.current?.();
         cancelFocusRef.current = focusSection(section, scrollOnNavigate);
+        focusedSectionRef.current = section;
       }
     },
     [

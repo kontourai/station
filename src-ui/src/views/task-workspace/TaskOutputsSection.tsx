@@ -173,7 +173,7 @@ export function TaskOutputsSection({
       ) : outputs.error ? (
         <div className="task-outputs__query-error" role="alert">
           <p>
-            Couldn’t load Task outputs: {message(outputs.error, 'Try again.')}
+            Couldn't load Task outputs: {message(outputs.error, 'Try again.')}
           </p>
           <Button size="sm" onClick={() => void outputs.refetch()}>
             Retry outputs

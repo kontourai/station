@@ -371,7 +371,7 @@ export function RegistryView({
             onUseLayout: (id) => {
               setSelectedId(id);
               setMessage(
-                'Choose a project, then select Add Layout to apply this ready layout.',
+                'Choose a project, then select Add layout to apply this ready layout.',
               );
             },
             openSkill: (name) =>

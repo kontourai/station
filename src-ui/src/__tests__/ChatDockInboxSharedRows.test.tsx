@@ -477,7 +477,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
       />,
     );
 
-    expect(screen.getByText('No chats yet.')).toBeTruthy();
+    expect(screen.getByText('No chats yet')).toBeTruthy();
     expect(screen.queryByText('No work in this filter.')).toBeNull();
   });
 
