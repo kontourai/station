@@ -971,15 +971,21 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       ).toBeVisible({ timeout: 5_000 });
       await expectSettled(page);
 
-      // The bubble's right-click opens its own ⋯ menu.
-      await transcript
-        .getByText(
-          action === 'Regenerate' ? 'Second reply.' : 'Second prompt.',
-          {
-            exact: true,
-          },
-        )
-        .click({ button: 'right' });
+      // The right-click shortcut shares the lazily mounted overflow menu.
+      const text = action === 'Regenerate' ? 'Second reply.' : 'Second prompt.';
+      const bubble = transcript.getByRole('article').filter({
+        has: page.getByText(text, { exact: true }),
+      });
+      await expect(
+        bubble.getByRole('button', {
+          name:
+            action === 'Regenerate'
+              ? 'More answer actions'
+              : 'More message actions',
+          exact: true,
+        }),
+      ).toBeVisible();
+      await bubble.getByText(text, { exact: true }).click({ button: 'right' });
       await page.getByRole('menuitem', { name: action }).click();
 
       await expect
