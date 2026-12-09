@@ -1,0 +1,264 @@
+// @vitest-environment jsdom
+import type { StationReachability } from '@kontourai/station-contracts/station-routes';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { IDBFactory } from 'fake-indexeddb';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { HostDevicePairingPanel } from '../react/DevicePairingPanel';
+
+vi.mock('../react/QRDisplay', () => ({
+  QRDisplay: ({ url }: { url: string }) => (
+    <div data-testid="pairing-qr" data-payload={url} />
+  ),
+}));
+
+beforeEach(() => {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+});
+
+const HOST = 'kontour.example.ts.net';
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+/**
+ * A Station with no HTTPS route, answering the reachability read with
+ * `diagnosis` (or 404, as a host without the Feature Preview does).
+ */
+function station(
+  diagnosis: Partial<StationReachability> | 404,
+  publish: { status: number; body: unknown } = {
+    status: 201,
+    body: { origin: `https://${HOST}:8444`, configured: true },
+  },
+) {
+  const created: string[] = [];
+  const posted: string[] = [];
+  const removed: unknown[] = [];
+  let published: string[] = [];
+  const request = vi.fn(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/api/system/routes')
+        return json({ environmentId: 'env-1', routes: [] });
+      if (url.pathname === '/api/pairing/requests')
+        return json({ requests: [] });
+      if (url.pathname === '/api/pairing/devices') return json({ devices: [] });
+      if (url.pathname === '/api/pairing/reachability') {
+        if (diagnosis === 404)
+          return json(
+            {
+              success: false,
+              code: 'feature_preview_disabled',
+              previewId: 'host-reachability',
+            },
+            404,
+          );
+        return json({
+          code: 'not-published',
+          listener: 'loopback',
+          canPublish: true,
+          ...diagnosis,
+          published,
+          ...(published.length ? { code: 'reachable' } : {}),
+        });
+      }
+      if (url.pathname === '/api/pairing/reachability/tailnet') {
+        posted.push(url.pathname);
+        if (publish.status < 300)
+          published = [(publish.body as { origin: string }).origin];
+        return json(publish.body, publish.status);
+      }
+      if (url.pathname === '/api/pairing/reachability/tailnet/remove') {
+        removed.push(JSON.parse(String(init?.body)));
+        published = [];
+        return json({ status: 'removed' });
+      }
+      if (url.pathname === '/api/pairing/offers' && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as {
+          endpoint: string;
+          scope: string;
+        };
+        created.push(body.endpoint);
+        return json(
+          {
+            protocolVersion: 1,
+            environmentId: 'env-1',
+            offerId: `offer-${created.length}`,
+            challenge: 'challenge',
+            manualCode: `CODE${created.length}`,
+            endpoint: body.endpoint,
+            scope: body.scope,
+            expiresAt: Date.now() + 5 * 60_000,
+          },
+          201,
+        );
+      }
+      if (url.pathname.startsWith('/api/pairing/offers/'))
+        return new Response(null, { status: 204 });
+      return json({ error: 'unexpected' }, 404);
+    },
+  );
+  return { request, created, posted, removed };
+}
+
+function renderPanel(request: typeof fetch) {
+  render(
+    <HostDevicePairingPanel
+      quickPair
+      apiBase="http://127.0.0.1:3481"
+      publicEndpoint="http://127.0.0.1:3481"
+      getCredential={() => 'device'}
+      request={request}
+      onCancel={vi.fn()}
+    />,
+  );
+}
+
+describe('Connect a device: no reachable address (#6048)', () => {
+  test('without the preview, the address form shows exactly as before', async () => {
+    const { request } = station(404);
+    renderPanel(request);
+    expect(await screen.findByLabelText('Pairing endpoint')).toBeTruthy();
+    expect(
+      screen.queryByRole('region', { name: 'Make this Station reachable' }),
+    ).toBeNull();
+  });
+
+  test('Make reachable on my tailnet publishes, then shows the QR on the new address', async () => {
+    const { request, posted, created } = station({ code: 'serve-elsewhere' });
+    renderPanel(request);
+    expect(
+      await screen.findByText(
+        'Tailscale Serve on this computer shares other apps, not this Station.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'This Station listens only on this computer, so it has no local network address to offer.',
+      ),
+    ).toBeTruthy();
+    // The manual field is a secondary disclosure, not the first thing shown.
+    expect(screen.getByText('Use another address')).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Make reachable on my tailnet' }),
+    );
+    expect(await screen.findByTestId('pairing-qr')).toBeTruthy();
+    expect(posted).toHaveLength(1);
+    expect(created).toEqual([`https://${HOST}:8444`]);
+    expect(
+      (
+        screen.getByRole('radio', {
+          name: new RegExp(`${HOST}:8444$`),
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+  });
+
+  test('the published address can be undone from More options', async () => {
+    const { request, removed } = station({ code: 'not-published' });
+    renderPanel(request);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Make reachable on my tailnet',
+      }),
+    );
+    await screen.findByTestId('pairing-qr');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Stop sharing on my tailnet' }),
+    );
+    await waitFor(() =>
+      expect(removed).toEqual([{ origin: `https://${HOST}:8444` }]),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: 'Make reachable on my tailnet',
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('pairing-qr')).toBeNull();
+  });
+
+  test('a refused publish says why and creates no code', async () => {
+    const { request, created } = station(
+      { code: 'not-published' },
+      { status: 409, body: { error: 'probe_mismatch' } },
+    );
+    renderPanel(request);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Make reachable on my tailnet',
+      }),
+    );
+    expect(
+      await screen.findByText(
+        'That address answered as a different Station, so Station removed it.',
+      ),
+    ).toBeTruthy();
+    expect(created).toEqual([]);
+  });
+
+  test.each<[Partial<StationReachability>, string, string]>([
+    [
+      { code: 'no-tailscale', detail: 'not-installed' },
+      'Your phone needs a secure address to reach this Station. Tailscale gives it one.',
+      'Install Tailscale',
+    ],
+    [
+      { code: 'no-tailscale', detail: 'signed-out' },
+      'Tailscale is installed but signed out on this computer.',
+      'Check again',
+    ],
+    [
+      { code: 'magicdns-off', detail: 'magicdns-off' },
+      'Tailscale needs MagicDNS turned on for your tailnet.',
+      'Open Tailscale DNS settings',
+    ],
+    [
+      { code: 'lan-http-only', detail: 'not-installed', listener: 'network' },
+      'This Station answers only plain HTTP on your local network. A pairing code needs HTTPS.',
+      'Install Tailscale',
+    ],
+  ])('%o says why and offers its fix', async (diagnosis, reason, action) => {
+    const { request, posted } = station(diagnosis);
+    renderPanel(request);
+    expect(await screen.findByText(reason)).toBeTruthy();
+    expect(
+      screen.getAllByText(action, { selector: 'a, button' }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole('button', { name: 'Make reachable on my tailnet' }),
+    ).toBeNull();
+    expect(posted).toEqual([]);
+  });
+
+  test('someone other than the operator here is told who can fix it', async () => {
+    const { request } = station({ code: 'not-published', canPublish: false });
+    renderPanel(request);
+    expect(
+      await screen.findByText(
+        'Only the person signed in on this computer can make it reachable.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Make reachable on my tailnet' }),
+    ).toBeNull();
+  });
+
+  test('a managed policy says so and offers nothing', async () => {
+    const { request } = station({
+      code: 'no-tailscale',
+      canPublish: false,
+      managedPolicy: true,
+    });
+    renderPanel(request);
+    expect(
+      await screen.findByText(
+        "Your organization's policy keeps this Station on this computer, so phones can't connect.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('Install Tailscale')).toBeNull();
+  });
+});

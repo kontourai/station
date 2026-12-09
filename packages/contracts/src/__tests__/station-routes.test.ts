@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_STATION_ROUTES,
+  parseStationReachability,
   parseStationRoutesResponse,
+  parseStationTailnetPublication,
 } from '../station-routes';
 
 describe('parseStationRoutesResponse', () => {
@@ -177,4 +179,79 @@ describe('parseStationRoutesResponse', () => {
       ).toBe(consentOrigin);
     },
   );
+});
+
+describe('parseStationReachability', () => {
+  it('keeps a valid diagnosis and its optional fields', () => {
+    expect(
+      parseStationReachability({
+        code: 'serve-elsewhere',
+        listener: 'loopback',
+        tailnetHost: 'box.tail1.ts.net',
+        published: ['https://box.tail1.ts.net:8444'],
+        canPublish: true,
+        extra: 'ignored',
+      }),
+    ).toEqual({
+      code: 'serve-elsewhere',
+      listener: 'loopback',
+      tailnetHost: 'box.tail1.ts.net',
+      published: ['https://box.tail1.ts.net:8444'],
+      canPublish: true,
+    });
+    expect(
+      parseStationReachability({
+        code: 'no-tailscale',
+        detail: 'signed-out',
+        listener: 'network',
+        published: [],
+        canPublish: false,
+        managedPolicy: true,
+      }),
+    ).toMatchObject({ detail: 'signed-out', managedPolicy: true });
+  });
+
+  it('refuses an unknown code, a non-HTTPS published origin, or a missing field', () => {
+    const valid = {
+      code: 'not-published',
+      listener: 'loopback',
+      published: [],
+      canPublish: true,
+    };
+    expect(parseStationReachability({ ...valid, code: 'other' })).toBeNull();
+    expect(
+      parseStationReachability({
+        ...valid,
+        published: ['http://box.tail1.ts.net'],
+      }),
+    ).toBeNull();
+    expect(parseStationReachability({ ...valid, detail: 'x' })).toBeNull();
+    expect(
+      parseStationReachability({ ...valid, canPublish: undefined }),
+    ).toBeNull();
+    expect(parseStationReachability(null)).toBeNull();
+  });
+});
+
+describe('parseStationTailnetPublication', () => {
+  it('accepts an HTTPS origin only', () => {
+    expect(
+      parseStationTailnetPublication({
+        origin: 'https://box.tail1.ts.net:8444',
+        configured: true,
+      }),
+    ).toEqual({ origin: 'https://box.tail1.ts.net:8444', configured: true });
+    expect(
+      parseStationTailnetPublication({
+        origin: 'http://box.tail1.ts.net:8444',
+        configured: true,
+      }),
+    ).toBeNull();
+    expect(
+      parseStationTailnetPublication({
+        origin: 'https://box.tail1.ts.net/path',
+        configured: false,
+      }),
+    ).toBeNull();
+  });
 });

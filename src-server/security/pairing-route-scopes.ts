@@ -1880,6 +1880,33 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit' as const,
   })),
+  // #6048: why a phone cannot reach this Station (read), and setting up or
+  // removing the Tailscale Serve mapping that fixes it. The family tier; the
+  // handlers additionally admit only the operator on this computer to change
+  // anything.
+  {
+    id: '/api/pairing/reachability:GET:manage',
+    method: 'GET',
+    prefix: '/api/pairing/reachability',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+    personalTokens: 'refused',
+  },
+  ...[
+    '/api/pairing/reachability/tailnet',
+    '/api/pairing/reachability/tailnet/remove',
+  ].map(
+    (prefix): PairingScopeRouteRule => ({
+      id: `${prefix}:POST:manage`,
+      method: 'POST',
+      prefix,
+      exact: true,
+      scope: PAIRING_SCOPE_ACCESS_MANAGE,
+      origin: 'explicit',
+      personalTokens: 'refused',
+    }),
+  ),
   {
     id: '/api/pairing/native-relay-enrollments:manage',
     method: 'GET',

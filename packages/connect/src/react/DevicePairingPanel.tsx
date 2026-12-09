@@ -1,4 +1,10 @@
 import { restoreHeldPairingExchanges } from '../core/pendingPairingExchangeJournal';
+import {
+  publishOnTailnet,
+  StationReachabilityFix,
+  unpublishFromTailnet,
+  useStationReachability,
+} from './StationReachabilityFix';
 import './DevicePairingPanel.css';
 import {
   DEFAULT_PAIRING_SCOPE_PRESET,
@@ -2743,6 +2749,73 @@ export function HostDevicePairingPanel({
       if (!created) setShowOtherOptions(true);
     });
   }, [quickPair, routes, apiBase]);
+  // #6048: why no route exists, and the one fix (Feature Preview; a host
+  // without it answers 404 and this stays null).
+  const { reachability, reload: reloadReachability } = useStationReachability(
+    authenticatedFetch,
+    quickPair,
+  );
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const publishTailnet = async () => {
+    if (publishing) return;
+    setPublishing(true);
+    setPublishError(null);
+    try {
+      const outcome = await publishOnTailnet(authenticatedFetch);
+      if ('error' in outcome) {
+        setPublishError(outcome.error);
+        void reloadReachability();
+        return;
+      }
+      const published = pairingRoutesFrom(
+        [{ kind: 'tailscale-https', url: outcome.origin }],
+        undefined,
+      );
+      setRoutes((current) => [
+        ...published,
+        ...(current ?? []).filter((route) => route.url !== outcome.origin),
+      ]);
+      setNoHttpsRoute(false);
+      setShowOtherOptions(false);
+      setEndpoint(outcome.origin);
+      void reloadReachability();
+      const created = await createOffer(outcome.origin);
+      if (!created) setShowOtherOptions(true);
+    } finally {
+      setPublishing(false);
+    }
+  };
+  const unpublishTailnet = async (origin: string) => {
+    if (publishing) return;
+    setPublishing(true);
+    setPublishError(null);
+    try {
+      const failure = await unpublishFromTailnet(authenticatedFetch, origin);
+      if (failure) {
+        setError(failure);
+        return;
+      }
+      const previous = offer;
+      if (previous?.endpoint === origin) {
+        setOffer(null);
+        void authenticatedFetch(
+          `/api/pairing/offers/${encodeURIComponent(previous.offerId)}`,
+          { method: 'DELETE' },
+        ).catch(() => undefined);
+      }
+      const remaining = (routes ?? []).filter((route) => route.url !== origin);
+      setRoutes(remaining);
+      await reloadReachability();
+      if (remaining.length === 0) {
+        setNoHttpsRoute(true);
+        setEndpoint('');
+        setShowOtherOptions(true);
+      }
+    } finally {
+      setPublishing(false);
+    }
+  };
   const selectRoute = async (route: PairingRoute) => {
     if (creatingOffer.current || offer?.endpoint === route.url) return;
     setEndpoint(route.url);
@@ -2758,6 +2831,98 @@ export function HostDevicePairingPanel({
     await createOffer(route.url);
   };
 
+  // The access choice and address field: the whole form outside the quick
+  // flow, and "Use another address" under a reachability diagnosis.
+  const manualPairingForm = (
+    <>
+      <p style={{ margin: 0, color: 'var(--text-secondary, #999)' }}>
+        Create a single-use invitation with the access selected below. Anyone
+        with it can pair until it expires.
+      </p>
+      <fieldset
+        style={{
+          display: 'grid',
+          gap: 8,
+          border: '1px solid var(--border-primary, #333)',
+          borderRadius: 8,
+          padding: 12,
+          margin: 0,
+        }}
+      >
+        <legend
+          style={{ color: 'var(--text-secondary, #999)', padding: '0 4px' }}
+        >
+          Access
+        </legend>
+        {OFFERED_SCOPE_PRESETS.map((preset) => (
+          <label
+            key={preset}
+            style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}
+          >
+            <input
+              type="radio"
+              style={{ accentColor: 'var(--accent-primary, #8b7cf6)' }}
+              name="pairing-scope-preset"
+              value={preset}
+              checked={scopePreset === preset}
+              onChange={() => setScopePreset(preset)}
+            />
+            <span>
+              <strong>{SCOPE_PRESET_COPY[preset].label}</strong>
+              <br />
+              <small style={{ color: 'var(--text-secondary, #999)' }}>
+                {SCOPE_PRESET_COPY[preset].description}
+              </small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div>
+        <label style={{ display: 'grid', gap: 6 }}>
+          Station address
+          <input
+            aria-label="Pairing endpoint"
+            placeholder="https://"
+            inputMode="url"
+            autoCapitalize="none"
+            value={endpoint}
+            onChange={(event) => {
+              setEndpoint(event.target.value);
+            }}
+            style={{
+              ...inputStyle,
+              ...(endpointIsLoopback
+                ? { borderColor: 'var(--status-error, #e66)' }
+                : {}),
+            }}
+          />
+        </label>
+        {endpointIsLoopback ? (
+          <small role="note" style={{ color: 'var(--status-error, #e66)' }}>
+            Localhost points to the phone. Use your computer’s reachable
+            address.
+          </small>
+        ) : (
+          <small style={{ color: 'var(--text-secondary, #999)' }}>
+            Your phone must be able to reach this address.
+          </small>
+        )}
+      </div>
+      {renderPairingEndpointSuggestions?.({
+        apiBase,
+        request: async (input, init) => authenticatedFetch(String(input), init),
+        onSuggest: acceptEndpointSuggestion,
+      })}
+      <button
+        type="button"
+        onClick={() => void createOffer()}
+        disabled={creating}
+        style={primaryBtnStyle}
+      >
+        Create pairing code
+      </button>
+    </>
+  );
   const reconnect = async () => {
     if (!onReconnect || reconnecting) return;
     pollingPaused.current = false;
@@ -3416,6 +3581,19 @@ export function HostDevicePairingPanel({
                     fieldLabel="Browser pairing link to copy"
                   />
                 )}
+                {reachability?.canPublish &&
+                  reachability.published.includes(offer.endpoint) && (
+                    <div className="pairing-quick__actions">
+                      <button
+                        type="button"
+                        className="pairing-link-btn"
+                        disabled={publishing}
+                        onClick={() => void unpublishTailnet(offer.endpoint)}
+                      >
+                        Stop sharing on my tailnet
+                      </button>
+                    </div>
+                  )}
                 <div className="pairing-quick__actions">
                   <button
                     type="button"
@@ -3446,103 +3624,35 @@ export function HostDevicePairingPanel({
           )}
         </div>
       ) : !offer ? (
-        <>
-          {noHttpsRoute && (
-            <p role="note" className="pairing-quick__notice">
-              Pairing by code needs an HTTPS address your phone can reach, such
-              as Tailscale HTTPS. On a local network, choose Nearby Stations on
-              the phone, or enter this Station's address there and request
-              access.
-            </p>
-          )}
-          <p style={{ margin: 0, color: 'var(--text-secondary, #999)' }}>
-            Create a single-use invitation with the access selected below.
-            Anyone with it can pair until it expires.
-          </p>
-          <fieldset
-            style={{
-              display: 'grid',
-              gap: 8,
-              border: '1px solid var(--border-primary, #333)',
-              borderRadius: 8,
-              padding: 12,
-              margin: 0,
-            }}
-          >
-            <legend
-              style={{ color: 'var(--text-secondary, #999)', padding: '0 4px' }}
-            >
-              Access
-            </legend>
-            {OFFERED_SCOPE_PRESETS.map((preset) => (
-              <label
-                key={preset}
-                style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}
-              >
-                <input
-                  type="radio"
-                  style={{ accentColor: 'var(--accent-primary, #8b7cf6)' }}
-                  name="pairing-scope-preset"
-                  value={preset}
-                  checked={scopePreset === preset}
-                  onChange={() => setScopePreset(preset)}
-                />
-                <span>
-                  <strong>{SCOPE_PRESET_COPY[preset].label}</strong>
-                  <br />
-                  <small style={{ color: 'var(--text-secondary, #999)' }}>
-                    {SCOPE_PRESET_COPY[preset].description}
-                  </small>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <div>
-            <label style={{ display: 'grid', gap: 6 }}>
-              Station address
-              <input
-                aria-label="Pairing endpoint"
-                placeholder="https://"
-                inputMode="url"
-                autoCapitalize="none"
-                value={endpoint}
-                onChange={(event) => {
-                  setEndpoint(event.target.value);
-                }}
-                style={{
-                  ...inputStyle,
-                  ...(endpointIsLoopback
-                    ? { borderColor: 'var(--status-error, #e66)' }
-                    : {}),
-                }}
-              />
-            </label>
-            {endpointIsLoopback ? (
-              <small role="note" style={{ color: 'var(--status-error, #e66)' }}>
-                Localhost points to the phone. Use your computer’s reachable
-                address.
-              </small>
-            ) : (
-              <small style={{ color: 'var(--text-secondary, #999)' }}>
-                Your phone must be able to reach this address.
-              </small>
+        noHttpsRoute && reachability && reachability.code !== 'reachable' ? (
+          <>
+            <StationReachabilityFix
+              reachability={reachability}
+              publishing={publishing}
+              error={publishError}
+              onPublish={() => void publishTailnet()}
+              onRecheck={() => void reloadReachability()}
+            />
+            <details className="pairing-reachability__manual">
+              <summary>Use another address</summary>
+              <div className="pairing-reachability__manual-body">
+                {manualPairingForm}
+              </div>
+            </details>
+          </>
+        ) : (
+          <>
+            {noHttpsRoute && (
+              <p role="note" className="pairing-quick__notice">
+                Pairing by code needs an HTTPS address your phone can reach,
+                such as Tailscale HTTPS. On a local network, choose Nearby
+                Stations on the phone, or enter this Station's address there and
+                request access.
+              </p>
             )}
-          </div>
-          {renderPairingEndpointSuggestions?.({
-            apiBase,
-            request: async (input, init) =>
-              authenticatedFetch(String(input), init),
-            onSuggest: acceptEndpointSuggestion,
-          })}
-          <button
-            type="button"
-            onClick={() => void createOffer()}
-            disabled={creating}
-            style={primaryBtnStyle}
-          >
-            Create pairing code
-          </button>
-        </>
+            {manualPairingForm}
+          </>
+        )
       ) : (
         <div style={{ display: 'grid', justifyItems: 'center', gap: 10 }}>
           <p style={{ margin: 0, overflowWrap: 'anywhere' }}>

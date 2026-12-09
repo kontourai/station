@@ -152,3 +152,170 @@ export function parseStationRoutesResponse(
     ...(parsedPublication ? { publication: parsedPublication } : {}),
   };
 }
+
+/**
+ * Whether a phone can reach this Station, and the one thing that would fix it
+ * when it cannot (#6048). Read by the host's Connect a device panel when
+ * `GET /api/system/routes` yields no HTTPS address a pairing code can carry.
+ * Served only while the `host-reachability` Feature Preview is on; a host
+ * that answers 404 has no diagnosis to give, and the panel keeps its manual
+ * address form.
+ */
+export const STATION_REACHABILITY_PATH = '/api/pairing/reachability' as const;
+/** Make this Station reachable on the operator's tailnet (Tailscale Serve). */
+export const STATION_TAILNET_PUBLISH_PATH =
+  '/api/pairing/reachability/tailnet' as const;
+/**
+ * Undo {@link STATION_TAILNET_PUBLISH_PATH} for one origin. A POST with a body,
+ * like the allowed-address removal, because a DELETE body does not survive
+ * every proxy a Station sits behind.
+ */
+export const STATION_TAILNET_UNPUBLISH_PATH =
+  '/api/pairing/reachability/tailnet/remove' as const;
+
+/**
+ * - `reachable`: at least one HTTPS address another device can use exists.
+ * - `no-tailscale`: Tailscale is not installed, signed out, or stopped.
+ * - `magicdns-off`: Tailscale runs, but MagicDNS or HTTPS certificates are off,
+ *   so it has no `*.ts.net` HTTPS name to serve on.
+ * - `serve-elsewhere`: Tailscale Serve is set up on this computer, but only
+ *   for other apps.
+ * - `not-published`: Tailscale is ready and nothing serves this Station yet.
+ * - `lan-http-only`: no Tailscale; this Station answers only plain HTTP on the
+ *   local network, which a pairing code cannot carry.
+ */
+export type StationReachabilityCode =
+  | 'reachable'
+  | 'no-tailscale'
+  | 'magicdns-off'
+  | 'serve-elsewhere'
+  | 'not-published'
+  | 'lan-http-only';
+
+/** Why Tailscale is unusable, when the code is `no-tailscale` or `magicdns-off`. */
+export type StationReachabilityDetail =
+  | 'not-installed'
+  | 'signed-out'
+  | 'stopped'
+  | 'magicdns-off'
+  | 'https-off';
+
+export interface StationReachability {
+  code: StationReachabilityCode;
+  detail?: StationReachabilityDetail;
+  /**
+   * `loopback` when the Station listens only on this computer, which is why
+   * no local-network address is offered.
+   */
+  listener: 'loopback' | 'network';
+  /** This node's MagicDNS name, when Tailscale has one. */
+  tailnetHost?: string;
+  /**
+   * HTTPS origins on the tailnet that Tailscale Serve points at this Station
+   * alone: what the caller may remove with
+   * {@link STATION_TAILNET_UNPUBLISH_PATH}.
+   */
+  published: string[];
+  /** Whether this caller may publish or remove (the operator on this computer). */
+  canPublish: boolean;
+  /** Set when a managed policy keeps this Station on this computer. */
+  managedPolicy?: boolean;
+}
+
+const REACHABILITY_CODES: ReadonlySet<string> =
+  new Set<StationReachabilityCode>([
+    'reachable',
+    'no-tailscale',
+    'magicdns-off',
+    'serve-elsewhere',
+    'not-published',
+    'lan-http-only',
+  ]);
+const REACHABILITY_DETAILS: ReadonlySet<string> =
+  new Set<StationReachabilityDetail>([
+    'not-installed',
+    'signed-out',
+    'stopped',
+    'magicdns-off',
+    'https-off',
+  ]);
+
+/** Validates a `GET /api/pairing/reachability` answer, or `null`. */
+export function parseStationReachability(
+  value: unknown,
+): StationReachability | null {
+  if (!value || typeof value !== 'object') return null;
+  const record = value as Record<string, unknown>;
+  const { code, detail, listener, tailnetHost, published, canPublish } = record;
+  if (typeof code !== 'string' || !REACHABILITY_CODES.has(code)) return null;
+  if (listener !== 'loopback' && listener !== 'network') return null;
+  if (typeof canPublish !== 'boolean') return null;
+  if (
+    detail !== undefined &&
+    (typeof detail !== 'string' || !REACHABILITY_DETAILS.has(detail))
+  )
+    return null;
+  if (
+    tailnetHost !== undefined &&
+    (typeof tailnetHost !== 'string' ||
+      !isTrustedConsentOrigin(`https://${tailnetHost}`))
+  )
+    return null;
+  if (!Array.isArray(published) || published.length > MAX_STATION_ROUTES)
+    return null;
+  const origins: string[] = [];
+  for (const entry of published) {
+    if (typeof entry !== 'string' || !isTrustedConsentOrigin(entry))
+      return null;
+    origins.push(entry);
+  }
+  return {
+    code: code as StationReachabilityCode,
+    ...(detail ? { detail: detail as StationReachabilityDetail } : {}),
+    listener,
+    ...(tailnetHost ? { tailnetHost: tailnetHost as string } : {}),
+    published: origins,
+    canPublish,
+    ...(record.managedPolicy === true ? { managedPolicy: true } : {}),
+  };
+}
+
+/** A successful publish: the verified HTTPS origin a pairing code can carry. */
+export interface StationTailnetPublication {
+  origin: string;
+  /** False when an existing mapping to this Station was reused. */
+  configured: boolean;
+}
+
+/**
+ * Why a publish or removal was refused. Each has a fix the panel names:
+ * - `managed_policy`: an organization policy keeps Station on this computer.
+ * - `tailscale_unavailable`, `magicdns_off`: see the reachability read.
+ * - `no_free_port`: every HTTPS port Station would try is in use.
+ * - `serve_failed`: `tailscale serve` refused the change.
+ * - `probe_mismatch`: the address answered as a different Station; the new
+ *   mapping was removed again.
+ * - `probe_unreachable`: the address did not answer in time; the new mapping
+ *   was removed again.
+ * - `not_owned`: the origin is not served by this Station alone.
+ */
+export type StationTailnetPublishError =
+  | 'managed_policy'
+  | 'tailscale_unavailable'
+  | 'magicdns_off'
+  | 'no_free_port'
+  | 'serve_failed'
+  | 'probe_mismatch'
+  | 'probe_unreachable'
+  | 'not_owned';
+
+export function parseStationTailnetPublication(
+  value: unknown,
+): StationTailnetPublication | null {
+  if (!value || typeof value !== 'object') return null;
+  const { origin, configured } = value as Record<string, unknown>;
+  if (typeof origin !== 'string' || !isTrustedConsentOrigin(origin))
+    return null;
+  if (typeof configured !== 'boolean') return null;
+  return { origin, configured };
+}

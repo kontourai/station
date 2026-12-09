@@ -1,0 +1,386 @@
+import { describe, expect, test, vi } from 'vitest';
+import { TAILSCALE_MACOS_APP_CLI } from '../../tailscale/public-ingress-origin.js';
+import {
+  createTailscaleRunner,
+  diagnoseStationReachability,
+  parseTailscaleNodeState,
+  publishStationOnTailnet,
+  type StationEndpointProbe,
+  serveListenerPorts,
+  type TailscaleRunResult,
+  unpublishStationFromTailnet,
+} from '../tailscale-serve-exposure.js';
+
+const HOST = 'anderson.python-smelt.ts.net';
+const API_PORT = 3481;
+
+/**
+ * Recorded from the operator's machine on 2026-12-08 (`tailscale status
+ * --json`, fields this code does not read trimmed; `tailscale serve status
+ * --json` verbatim): 443 serves another app on 3773, 8443 serves their
+ * Station Nightly on 38141.
+ */
+const STATUS = {
+  BackendState: 'Running',
+  Self: { DNSName: `${HOST}.`, Online: true },
+  CurrentTailnet: {
+    Name: 'operator@example.test',
+    MagicDNSSuffix: 'python-smelt.ts.net',
+    MagicDNSEnabled: true,
+  },
+  MagicDNSSuffix: 'python-smelt.ts.net',
+  CertDomains: [HOST],
+};
+const SERVE = {
+  TCP: { '443': { HTTPS: true }, '8443': { HTTPS: true } },
+  Web: {
+    [`${HOST}:443`]: { Handlers: { '/': { Proxy: 'http://127.0.0.1:3773' } } },
+    [`${HOST}:8443`]: {
+      Handlers: { '/': { Proxy: 'http://127.0.0.1:38141' } },
+    },
+  },
+};
+
+const ok = (stdout = ''): TailscaleRunResult => ({
+  stdout,
+  stderr: '',
+  exitCode: 0,
+});
+
+function daemon(
+  options: { status?: unknown; serve?: unknown; absent?: boolean } = {},
+) {
+  let serve = structuredClone(options.serve ?? SERVE) as {
+    TCP?: Record<string, unknown>;
+    Web?: Record<string, unknown>;
+  };
+  const calls: string[][] = [];
+  const runner = vi.fn(async (args: readonly string[]) => {
+    calls.push([...args]);
+    if (options.absent)
+      return { stdout: '', stderr: '', exitCode: null, unavailable: true };
+    if (args[0] === 'status')
+      return ok(JSON.stringify(options.status ?? STATUS));
+    if (args[0] === 'serve' && args[1] === 'status')
+      return ok(JSON.stringify(serve));
+    if (args[0] === 'serve' && args[1] === '--bg') {
+      const port = args[2]!.replace('--https=', '');
+      serve = {
+        TCP: { ...serve.TCP, [port]: { HTTPS: true } },
+        Web: {
+          ...serve.Web,
+          [`${HOST}:${port}`]: { Handlers: { '/': { Proxy: args[3] } } },
+        },
+      };
+      return ok();
+    }
+    if (args[0] === 'serve' && args[2] === 'off') {
+      const port = args[1]!.replace('--https=', '');
+      const { [port]: _tcp, ...tcp } = serve.TCP ?? {};
+      const { [`${HOST}:${port}`]: _web, ...web } = serve.Web ?? {};
+      serve = { TCP: tcp, Web: web };
+      return ok();
+    }
+    return { stdout: '', stderr: 'unexpected', exitCode: 1 };
+  });
+  return { runner, calls, serve: () => serve };
+}
+
+const writes = (calls: string[][]) =>
+  calls.filter((args) => args[0] === 'serve' && args[1] !== 'status');
+
+describe('parseTailscaleNodeState', () => {
+  test('ready on the recorded node', () => {
+    expect(parseTailscaleNodeState(JSON.stringify(STATUS))).toEqual({
+      state: 'ready',
+      host: HOST,
+    });
+  });
+  test.each([
+    [{ ...STATUS, BackendState: 'NeedsLogin' }, 'signed-out'],
+    [{ ...STATUS, BackendState: 'Stopped' }, 'stopped'],
+    [{ ...STATUS, Self: { ...STATUS.Self, Online: false } }, 'stopped'],
+    [
+      {
+        ...STATUS,
+        CurrentTailnet: { ...STATUS.CurrentTailnet, MagicDNSEnabled: false },
+      },
+      'magicdns-off',
+    ],
+    [{ ...STATUS, CertDomains: null }, 'https-off'],
+  ])('%#: %s', (status, state) => {
+    expect(parseTailscaleNodeState(JSON.stringify(status)).state).toBe(state);
+  });
+});
+
+describe('serveListenerPorts', () => {
+  test('counts web, TCP, Funnel and foreground listeners', () => {
+    expect(
+      serveListenerPorts(
+        JSON.stringify({
+          ...SERVE,
+          AllowFunnel: { [`${HOST}:10000`]: true },
+          Foreground: {
+            session: { TCP: { '8444': { TCPForward: '127.0.0.1:22' } } },
+          },
+        }),
+      ),
+    ).toEqual(new Set([443, 8443, 10000, 8444]));
+    expect(serveListenerPorts('{}')).toEqual(new Set());
+    expect(serveListenerPorts('')).toEqual(new Set());
+  });
+  test('an unreadable shape is not read as free ports', () => {
+    expect(serveListenerPorts('{"TCP": []}')).toBeUndefined();
+    expect(serveListenerPorts('not json')).toBeUndefined();
+  });
+});
+
+describe('diagnoseStationReachability', () => {
+  const diagnose = (
+    tailscale: ReturnType<typeof daemon>,
+    routes: {
+      kind: 'lan' | 'tailscale' | 'tailscale-https';
+      url: string;
+    }[] = [],
+  ) =>
+    diagnoseStationReachability({
+      runner: tailscale.runner,
+      routes,
+      loopbackOnly: routes.length === 0,
+      apiPort: API_PORT,
+    });
+
+  test('serve-elsewhere on the recorded node, with the loopback listener named', async () => {
+    expect(await diagnose(daemon())).toEqual({
+      code: 'serve-elsewhere',
+      listener: 'loopback',
+      tailnetHost: HOST,
+      published: [],
+    });
+  });
+  test('not-published when Serve is empty', async () => {
+    expect((await diagnose(daemon({ serve: {} }))).code).toBe('not-published');
+  });
+  test('reachable once an HTTPS route exists', async () => {
+    expect(
+      (
+        await diagnose(daemon(), [
+          { kind: 'tailscale-https', url: `https://${HOST}:8444` },
+        ])
+      ).code,
+    ).toBe('reachable');
+  });
+  test('no-tailscale when the command is missing, lan-http-only with a LAN listener', async () => {
+    expect(await diagnose(daemon({ absent: true }))).toEqual({
+      code: 'no-tailscale',
+      detail: 'not-installed',
+      listener: 'loopback',
+      published: [],
+    });
+    expect(
+      await diagnose(daemon({ absent: true }), [
+        { kind: 'lan', url: 'http://192.168.1.20:3481' },
+      ]),
+    ).toMatchObject({ code: 'lan-http-only', listener: 'network' });
+  });
+  test('magicdns-off with its detail', async () => {
+    expect(
+      await diagnose(daemon({ status: { ...STATUS, CertDomains: [] } })),
+    ).toMatchObject({ code: 'magicdns-off', detail: 'https-off' });
+  });
+});
+
+describe('publishStationOnTailnet', () => {
+  const publish = (
+    tailscale: ReturnType<typeof daemon>,
+    probe: StationEndpointProbe = vi.fn(async () => 'same-station' as const),
+    extra: Partial<Parameters<typeof publishStationOnTailnet>[0]> = {},
+  ) =>
+    publishStationOnTailnet({
+      runner: tailscale.runner,
+      apiPort: API_PORT,
+      environmentId: 'env-this',
+      probe,
+      probeDeadlineMs: 0,
+      probeIntervalMs: 0,
+      ...extra,
+    });
+
+  test('takes 8444 when 443 and 8443 belong to other apps, then verifies it', async () => {
+    const tailscale = daemon();
+    const probe = vi.fn(async () => 'same-station' as const);
+    expect(await publish(tailscale, probe)).toEqual({
+      ok: true,
+      origin: `https://${HOST}:8444`,
+      configured: true,
+    });
+    expect(writes(tailscale.calls)).toEqual([
+      ['serve', '--bg', '--https=8444', `http://127.0.0.1:${API_PORT}`],
+    ]);
+    expect(probe).toHaveBeenCalledWith(`https://${HOST}:8444`, 'env-this');
+    expect(tailscale.serve().Web?.[`${HOST}:443`]).toEqual(
+      SERVE.Web[`${HOST}:443`],
+    );
+    expect(tailscale.serve().Web?.[`${HOST}:8443`]).toEqual(
+      SERVE.Web[`${HOST}:8443`],
+    );
+    // Never Funnel.
+    expect(tailscale.calls.flat().join(' ')).not.toMatch(/funnel/i);
+  });
+
+  test('takes 443 when Serve is empty', async () => {
+    expect(await publish(daemon({ serve: {} }))).toMatchObject({
+      origin: `https://${HOST}`,
+    });
+  });
+
+  test('reuses a mapping already serving only this Station', async () => {
+    const tailscale = daemon({
+      serve: {
+        TCP: { '9000': { HTTPS: true } },
+        Web: {
+          [`${HOST}:9000`]: {
+            Handlers: { '/': { Proxy: `http://127.0.0.1:${API_PORT}` } },
+          },
+        },
+      },
+    });
+    expect(await publish(tailscale)).toEqual({
+      ok: true,
+      origin: `https://${HOST}:9000`,
+      configured: false,
+    });
+    expect(writes(tailscale.calls)).toEqual([]);
+  });
+
+  test('a different Station answering removes the new mapping again', async () => {
+    const tailscale = daemon();
+    expect(
+      await publish(
+        tailscale,
+        vi.fn(async () => 'different-station' as const),
+      ),
+    ).toEqual({ ok: false, error: 'probe_mismatch' });
+    expect(writes(tailscale.calls)).toEqual([
+      ['serve', '--bg', '--https=8444', `http://127.0.0.1:${API_PORT}`],
+      ['serve', '--https=8444', 'off'],
+    ]);
+    expect(tailscale.serve()).toEqual(SERVE);
+  });
+
+  test('an address that never answers is removed after the deadline', async () => {
+    const tailscale = daemon();
+    let clock = 0;
+    const probe = vi.fn(async () => 'unreachable' as const);
+    expect(
+      await publish(tailscale, probe, {
+        probeDeadlineMs: 3_000,
+        probeIntervalMs: 1_000,
+        now: () => clock,
+        sleep: async (ms) => {
+          clock += ms;
+        },
+      }),
+    ).toEqual({ ok: false, error: 'probe_unreachable' });
+    expect(probe).toHaveBeenCalledTimes(4);
+    expect(writes(tailscale.calls).at(-1)).toEqual([
+      'serve',
+      '--https=8444',
+      'off',
+    ]);
+  });
+
+  test('refuses without a free port, without Tailscale, or with MagicDNS off', async () => {
+    expect(await publish(daemon(), undefined, { ports: [443, 8443] })).toEqual({
+      ok: false,
+      error: 'no_free_port',
+    });
+    expect(await publish(daemon({ absent: true }))).toEqual({
+      ok: false,
+      error: 'tailscale_unavailable',
+      detail: 'not-installed',
+    });
+    const off = daemon({
+      status: {
+        ...STATUS,
+        CurrentTailnet: { ...STATUS.CurrentTailnet, MagicDNSEnabled: false },
+      },
+    });
+    expect(await publish(off)).toEqual({
+      ok: false,
+      error: 'magicdns_off',
+      detail: 'magicdns-off',
+    });
+    expect(writes(off.calls)).toEqual([]);
+  });
+});
+
+describe('unpublishStationFromTailnet', () => {
+  test('removes only a listener serving this Station alone', async () => {
+    const tailscale = daemon();
+    expect(
+      await unpublishStationFromTailnet({
+        runner: tailscale.runner,
+        apiPort: API_PORT,
+        origin: `https://${HOST}:8443`,
+      }),
+    ).toEqual({ ok: false, error: 'not_owned' });
+    expect(writes(tailscale.calls)).toEqual([]);
+
+    await publishStationOnTailnet({
+      runner: tailscale.runner,
+      apiPort: API_PORT,
+      environmentId: 'env-this',
+      probe: async () => 'same-station',
+    });
+    expect(
+      await unpublishStationFromTailnet({
+        runner: tailscale.runner,
+        apiPort: API_PORT,
+        origin: `https://${HOST}:8444`,
+      }),
+    ).toEqual({ ok: true });
+    expect(tailscale.serve()).toEqual(SERVE);
+  });
+});
+
+describe('createTailscaleRunner', () => {
+  test('tries the macOS app bundle first, then PATH', async () => {
+    const tried: string[] = [];
+    const runner = createTailscaleRunner({
+      platform: 'darwin',
+      execute: async (executable) => {
+        tried.push(executable);
+        return executable === TAILSCALE_MACOS_APP_CLI
+          ? { stdout: '', stderr: '', exitCode: null, unavailable: true }
+          : ok('{}');
+      },
+    });
+    expect(await runner(['serve', 'status', '--json'])).toEqual(ok('{}'));
+    expect(tried).toEqual([TAILSCALE_MACOS_APP_CLI, 'tailscale']);
+  });
+  test('reports unavailable only when no executable exists', async () => {
+    const absent = createTailscaleRunner({
+      platform: 'linux',
+      execute: async () => ({
+        stdout: '',
+        stderr: '',
+        exitCode: null,
+        unavailable: true,
+      }),
+    });
+    expect((await absent(['status'])).unavailable).toBe(true);
+    const failing = createTailscaleRunner({
+      platform: 'darwin',
+      execute: async (executable) =>
+        executable === TAILSCALE_MACOS_APP_CLI
+          ? { stdout: '', stderr: 'denied', exitCode: 1 }
+          : { stdout: '', stderr: '', exitCode: null, unavailable: true },
+    });
+    expect(await failing(['status'])).toEqual({
+      stdout: '',
+      stderr: 'denied',
+      exitCode: 1,
+    });
+  });
+});

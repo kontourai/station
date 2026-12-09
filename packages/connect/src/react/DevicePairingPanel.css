@@ -502,3 +502,30 @@
      themes; the lighter status colour does not on a light page. */
   color: var(--warning-text);
 }
+
+/* #6048: why a phone cannot reach this Station, and the one fix. */
+.pairing-reachability {
+  display: grid;
+  gap: var(--k-space-2, 8px);
+  justify-items: start;
+}
+.pairing-reachability > .pairing-quick__notice {
+  justify-self: stretch;
+}
+.pairing-reachability .pairing-quick__hint {
+  text-align: start;
+}
+.pairing-reachability__manual > summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--text-secondary, #999);
+}
+.pairing-reachability__manual-body {
+  display: grid;
+  gap: var(--k-space-3, 12px);
+  padding-top: var(--k-space-3, 12px);
+}
+.pairing-reachability__error {
+  margin: 0;
+  color: var(--status-error, #e66);
+}

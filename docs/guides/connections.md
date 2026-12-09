@@ -3116,6 +3116,71 @@ takes more than 3 seconds. The selected address
 stays visible and an explicit edit takes precedence over a suggestion. No
 Tailscale configuration or listener binding is changed.
 
+## Make this Station reachable from Connect a device
+
+**Connect a device** takes its pairing address from `GET /api/system/routes`
+(the addresses this Station reports it is reached on). A pairing code carries a
+secret, so the panel offers only HTTPS addresses on a host other than this
+computer, best first; loopback is never offered. The desktop app's local
+Station listens on `127.0.0.1` only, so until something such as Tailscale Serve
+points at it there is no such address.
+
+With **Reachable from Connect a device** (`host-reachability`) on in
+**Settings → Advanced → Feature previews**, the panel then reads
+`GET /api/pairing/reachability` and shows why, with the one action that fixes
+it, instead of a blank address field:
+
+| Diagnosis | What the panel says and offers |
+| --- | --- |
+| `no-tailscale` | Tailscale is missing (**Install Tailscale**), signed out or stopped (**Check again**). |
+| `magicdns-off` | MagicDNS or HTTPS certificates are off for the tailnet (**Open Tailscale DNS settings**). |
+| `serve-elsewhere` | Tailscale Serve on this computer shares other apps (**Make reachable on my tailnet**). |
+| `not-published` | Tailscale is ready and nothing serves this Station (**Make reachable on my tailnet**). |
+| `lan-http-only` | Only plain HTTP local-network addresses exist; a code needs HTTPS. |
+
+When the Station listens only on this computer, the panel also says so, since
+that is why no local-network address appears. **Use another address** keeps the
+manual address field and the [suggested Tailscale endpoints](#suggested-tailscale-endpoints).
+When several HTTPS addresses exist, **Reach this Station through** lists each
+with a short hint.
+
+**Make reachable on my tailnet** calls `POST /api/pairing/reachability/tailnet`.
+The Station:
+
+1. Reads `tailscale status --json` and `tailscale serve status --json`, trying
+   the macOS app bundle's command before `tailscale` on PATH.
+2. Reuses a Serve listener whose every handler already proxies to this
+   Station's API port, if it answers as this Station.
+3. Otherwise picks the first HTTPS port no Serve listener, TCP forward,
+   Funnel entry or foreground session on this node uses (443, then 8443,
+   8444, …) and runs `tailscale serve --bg --https=<port>
+   http://127.0.0.1:<api-port>`.
+4. Asks `https://<magicdns-name>:<port>/.well-known/station/v1` and requires
+   this Station's environment id. A different Station, or no answer within 45
+   seconds, removes the new listener again and reports why.
+5. Clears its cached Serve lookups, so `/api/system/routes` lists the new
+   address at once. The panel then creates the code and shows the QR.
+
+It never turns on Funnel and never changes a listener another app uses. Only
+the operator on this computer may run it: the host's operator credential, or a
+device signed in here with home possession (the desktop app's own grant, or a
+browser opened from a `station open` link on this computer) that holds device
+access management. A paired phone or another computer is refused, as is an agent. A
+[managed policy](managed-policy.md#network-exposure) without `remote` refuses
+it, and the read reports the policy instead of a Tailscale diagnosis.
+
+To undo it, choose **More options → Stop sharing on my tailnet** while the code
+shows that address. That calls `POST /api/pairing/reachability/tailnet/remove`
+with the origin, which runs `tailscale serve --https=<port> off` only when the
+listener at that origin serves this Station alone. From a shell, the same
+command removes it. Pairing still decides who may use the Station; Serve makes
+its API reachable from every device on the tailnet.
+
+`station environment offer --tailscale` configures Serve through its own
+implementation in the CLI; the server-side one is
+[`tailscale-serve-exposure.ts`](../../src-server/services/connections/tailscale-serve-exposure.ts),
+mounted by [the reachability routes](../../src-server/runtime/routes/station-reachability-routes.ts).
+
 
 ## Share a Project summary with a browser assistant
 
