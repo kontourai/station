@@ -38,6 +38,7 @@ import {
   personOwnedUntrustedContentFields,
   type ToolDef,
   type ToolMetadata,
+  toolServerConfigIssue,
   withStationIntegrationTrustDefaults,
   withUntrustedContentChange,
 } from '@kontourai/station-contracts/tool';
@@ -698,6 +699,8 @@ async function writeIntegrationConfigLocked(
   );
   assertToolOAuthClientWritable(current, def);
   const persisted = { ...def };
+  if (current?.executionReviewRequired)
+    persisted.executionReviewRequired = true;
   delete persisted.untrustedContentPermissions;
   delete persisted.trustReadOnlyHints;
   delete persisted.untrustedContentChanges;
@@ -1074,7 +1077,7 @@ export async function listIntegrationMetadata(
           ? { iconUrl: `/integrations/${encodeURIComponent(entry.name)}/icon` }
           : {}),
         transport: def.transport,
-        source: def.command || def.endpoint,
+        source: integrationLaunchLabel(def),
         origin: readIntegrationOrigin(projectHomeDir, def),
         credentialOwnership: def.credentialOwnership,
         enabled: def.enabled !== false,
@@ -1101,7 +1104,7 @@ export async function listIntegrationMetadata(
             displayName: raw.displayName,
             description: raw.description,
             transport: raw.transport,
-            source: raw.command || raw.endpoint,
+            source: integrationLaunchLabel(raw),
             enabled: false,
             trustReview: { fields: error.fields },
           });
@@ -1177,6 +1180,12 @@ export async function decideIntegrationTrustReview(
   } finally {
     await release();
   }
+}
+
+function integrationLaunchLabel(def: ToolDef): string | undefined {
+  return toolServerConfigIssue({ ...def, headers: undefined })
+    ? undefined
+    : def.command || def.endpoint;
 }
 
 function sanitizeProbeProjection(probe: ToolDef['probe']): ToolDef['probe'] {

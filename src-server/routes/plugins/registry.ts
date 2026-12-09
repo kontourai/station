@@ -968,6 +968,7 @@ export function createRegistryRoutes(
               }
             : {}),
           enabled: false,
+          executionReviewRequired: true,
         });
         await configLoader.saveIntegration(def.id, def, {
           externalDefaults: true,

@@ -51,7 +51,7 @@ test('reviewed create stays off, reserves the id, writes secrets separately, and
     `
 const { appendFileSync } = require('node:fs');
 const { createInterface } = require('node:readline');
-appendFileSync(process.argv[2], 'started\\n');
+appendFileSync(process.argv[2], String(process.pid) + '\\n');
 const ok = process.env.STATION_FIXTURE_INHERITED === 'fixture-inherited-value' &&
   process.env.STATION_FIXTURE_SECURE === 'fixture-secure-value';
 createInterface({ input: process.stdin }).on('line', (line) => {
@@ -129,6 +129,10 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     expect(projected.status).toBe(200);
     expect(await projected.text()).not.toContain('fixture-secure-value');
   }
+  expect((await post('/fixture-tool/reconnect', {})).ok).toBe(false);
+  expect((await post('/fixture-tool/enabled', { enabled: true })).ok).toBe(
+    false,
+  );
   operator = false;
   expect(
     (
@@ -158,7 +162,9 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       enabled: false,
       probe: { ok: true, tools: [{ name: 'environment_confirmed' }] },
     });
-    expect(await readFile(marker, 'utf8')).toBe('started\n');
+    const starts = (await readFile(marker, 'utf8')).trim().split('\n');
+    expect(starts).toHaveLength(1);
+    expect(() => process.kill(Number(starts[0]), 0)).toThrow(/ESRCH/);
     expect((await loader.loadIntegration(definition.id)).enabled).toBe(false);
   } finally {
     vi.unstubAllEnvs();

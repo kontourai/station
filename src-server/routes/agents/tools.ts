@@ -204,6 +204,10 @@ function integrationReadProjection(
     storedEnvNames,
     secretEnvRefs,
     headers: _headers,
+    executionReviewRequired: _executionReviewRequired,
+    command,
+    args,
+    endpoint,
     oauthClient,
     ...safe
   } = def;
@@ -229,8 +233,14 @@ function integrationReadProjection(
           : {}),
       }
     : undefined;
+  const commandSafe =
+    toolServerConfigIssue({ transport: 'stdio', command, args }) === undefined;
+  const endpointSafe =
+    endpoint && toolServerConfigIssue({ endpoint }) === undefined;
   return {
     ...safe,
+    ...(commandSafe ? { command, args } : {}),
+    ...(endpointSafe ? { endpoint } : {}),
     ...(Object.keys(publicOAuthClient).length > 0
       ? { oauthClient: publicOAuthClient }
       : {}),
@@ -534,7 +544,12 @@ export function createToolRoutes(
         const refused = refuseUngrantedCommandChoice(c);
         if (refused) return refused;
       }
-      const def: ToolDef = { ...parsed.data, kind: 'mcp', enabled: false };
+      const def: ToolDef = {
+        ...parsed.data,
+        kind: 'mcp',
+        enabled: false,
+        executionReviewRequired: true,
+      };
       await mcpService.saveIntegration(def, { createOnly: true });
       return c.json(
         {
@@ -1348,6 +1363,7 @@ export function createToolRoutes(
           'args',
           'endpoint',
           'transport',
+          'oauthClient',
         ]) || submitsAnyEntry(update, ENV_FIELDS);
       if (
         launchChanged &&
@@ -1360,10 +1376,7 @@ export function createToolRoutes(
           },
           400,
         );
-      if (launchChanged) {
-        update.enabled = false;
-        delete update.probe;
-      }
+      if (launchChanged) update.enabled = false;
       if (
         changesAny(update, existing, ['command', 'args']) ||
         // A record that holds a command but did not launch it (a URL
@@ -1377,6 +1390,10 @@ export function createToolRoutes(
       // GET intentionally redacts env, so an ordinary edit round-trip omits it.
       // Omission and partial submission preserve untouched stored secrets.
       const merged: ToolDef = { ...existing, ...update, id };
+      if (launchChanged) {
+        delete merged.probe;
+        merged.executionReviewRequired = true;
+      }
       if (Object.hasOwn(update, 'secretEnv')) delete merged.env;
       if (Object.hasOwn(update, 'enabled')) {
         markIntegrationEnabledExplicit(merged);

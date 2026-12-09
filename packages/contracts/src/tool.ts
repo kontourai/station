@@ -58,6 +58,8 @@ export interface ToolDef {
   kind: 'mcp' | 'builtin';
   /** Missing on pre-lifecycle records means enabled for read compatibility. */
   enabled?: boolean;
+  /** Station requires a receipt for the saved launch definition. */
+  executionReviewRequired?: true;
   /** Tool names excluded from delivery; updated atomically by the Apply action. */
   disabledTools?: string[];
   probe?: ToolServerProbeResult;

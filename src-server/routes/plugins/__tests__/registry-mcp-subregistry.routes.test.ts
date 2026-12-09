@@ -3,6 +3,10 @@ import { withOperatorPrincipal } from '../../../__test-utils__/operator-principa
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
+import {
+  clearAll,
+  registerIntegrationRegistryProvider,
+} from '../../../providers/registries/registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { readIntegrationOrigin } from '../../../services/plugins/integration-origin.js';
 import { createRegistryRoutes } from '../registry.js';
@@ -120,4 +124,58 @@ describe('Registry routes over the curated MCP subregistry', () => {
       version: '1.0.2',
     });
   });
+});
+
+test('reviewed catalogue Add refuses a changed or blocked source and publishes once, turned off', async () => {
+  const { app, configLoader } = setup();
+  const id = 'fixture-catalogue-tool';
+  const source = 'fixture-marketplace';
+  const installer = vi.fn();
+  let args = ['fixture-v1'];
+  let unavailable = false;
+  registerIntegrationRegistryProvider({
+    registryKey: source,
+    listAvailable: async () => (unavailable ? [] : [{ id, installed: false }]),
+    listInstalled: async () => [],
+    install: installer,
+    uninstall: vi.fn(),
+    getToolDef: async (requested) =>
+      requested === id
+        ? { id, kind: 'mcp', command: 'fixture-program', args, enabled: true }
+        : null,
+    sync: vi.fn(),
+  });
+  const review = () =>
+    app.request(`/integrations/review?id=${id}&source=${source}`);
+  const add = (revision: string) =>
+    app.request('/integrations/install-reviewed', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, source, revision, enabled: true }),
+    });
+  try {
+    const first = await review();
+    expect(first.status, await first.clone().text()).toBe(200);
+    const initialRevision = (await json(first)).data.revision;
+    args = ['fixture-v2'];
+    expect((await add(initialRevision)).status).toBe(409);
+    expect(configLoader.saveIntegration).not.toHaveBeenCalled();
+    unavailable = true;
+    expect((await review()).status).toBe(409);
+    expect((await add(initialRevision)).status).toBe(409);
+    expect(configLoader.saveIntegration).not.toHaveBeenCalled();
+
+    unavailable = false;
+    const freshRevision = (await json(await review())).data.revision;
+    expect((await add(freshRevision)).status).toBe(201);
+    expect((await add(freshRevision)).status).toBe(409);
+    expect(await configLoader.loadIntegration(id)).toMatchObject({
+      args: ['fixture-v2'],
+      enabled: false,
+      executionReviewRequired: true,
+    });
+    expect(installer).not.toHaveBeenCalled();
+  } finally {
+    clearAll();
+  }
 });

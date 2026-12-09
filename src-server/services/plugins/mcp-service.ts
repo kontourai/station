@@ -742,6 +742,8 @@ export class MCPService {
       );
     }
     const existing = loaded.definition;
+    if (enabled && existing.executionReviewRequired && !expectedReview)
+      throw new Error('Review the saved tool server again.');
     const updated =
       !enabled && toolServerOAuthResourceIdentity(existing)
         ? withAuthorizationRequired(
@@ -1311,6 +1313,8 @@ export class MCPService {
     try {
       const loaded = await this.loadIntegrationWithOwnership(id);
       const existing = loaded.definition;
+      if (existing.executionReviewRequired && !expectedReview)
+        throw new Error('Review the saved tool server again.');
       if (expectedReview && this.executionReview(existing) !== expectedReview)
         throw new Error(
           'The tool server changed. Review its saved settings again.',

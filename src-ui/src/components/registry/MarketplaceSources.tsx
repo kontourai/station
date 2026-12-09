@@ -1,4 +1,7 @@
-import type { RegistrySource } from '@kontourai/station-contracts/catalog';
+import type {
+  RegistrySource,
+  RegistrySourceKind,
+} from '@kontourai/station-contracts/catalog';
 import {
   useRegistrySourceActionMutation,
   useRegistrySourcesQuery,
@@ -131,7 +134,7 @@ export function MarketplaceSources({
    * catalog kind it supplies, so a view can keep its tab when it is one.
    */
   onSelect: OnSelect;
-  kinds?: readonly CatalogKind[];
+  kinds?: readonly RegistrySourceKind[];
   manage?: 'inline' | 'dialog';
   /** The source picker's name; a host with its own heading can hide it. */
   label?: string;
@@ -416,7 +419,7 @@ export function MarketplaceSourceManager({
 }: {
   selected: string;
   onSelect: OnSelect;
-  kinds?: readonly CatalogKind[];
+  kinds?: readonly RegistrySourceKind[];
   presentation?: 'details' | 'list';
 }) {
   const sources = useRegistrySourcesQuery();
