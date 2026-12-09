@@ -1,0 +1,13 @@
+{
+  "revision": "3ec99bb5e724f177f22822168ce4342e49209af8",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Only adds the StationReachabilityFix.tsx exception row (existing format, flex-wrap actions, local 390px render); checked each citing page's claims about the inventory's format and ratchet, which are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Only adds the StationReachabilityFix.tsx exception row (existing format, flex-wrap actions, local 390px render); checked each citing page's claims about the inventory's format and ratchet, which are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Only adds the StationReachabilityFix.tsx exception row (existing format, flex-wrap actions, local 390px render); checked each citing page's claims about the inventory's format and ratchet, which are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Only adds the StationReachabilityFix.tsx exception row (existing format, flex-wrap actions, local 390px render); checked each citing page's claims about the inventory's format and ratchet, which are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

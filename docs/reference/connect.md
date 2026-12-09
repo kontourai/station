@@ -703,13 +703,23 @@ disables **Connect a device** in the Station menu and the Devices list, and show
 the explanation in place of the pairing panel. The panel asks the Station for its reachable
 routes (`GET /api/system/routes`) and opens straight to a pre-approved code on
 the first HTTPS one (a code carries a secret, and the phone's decoder accepts
-only HTTPS, so cleartext LAN and Tailscale IP routes are not listed); choosing
-another route replaces the code and cancels the old one. Beside the routes, the
+only HTTPS, so cleartext LAN and Tailscale IP routes are not listed). With
+several routes, a full-width **Reach this Station through** list sits above the
+code, and choosing another route replaces the code and cancels the old one;
+with one, its address and hint sit under the QR instead. The
 code card shows the QR, the manual code, a countdown, **Copy link** and
 **Copy code**; an expired code offers **New code**. The scan target, app channel,
 browser link and access sit under **More options**. If no HTTPS route exists or
 the code cannot be created, the panel says why and opens the address and access
-form. The existing client and the phone both connect
+form. With the `host-reachability` Feature Preview on, a missing HTTPS route
+instead shows the host's diagnosis (`GET /api/pairing/reachability`) and one
+fix, such as **Make reachable on my tailnet**, which publishes the Station with
+Tailscale Serve and opens the code on the new origin; the address form moves
+under **Use another address**, and **More options → Stop sharing on my
+tailnet** undoes a published origin. A change that may have left the address
+shared keeps it on screen with **Stop sharing** and the command that removes it
+by hand
+([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device)). The existing client and the phone both connect
 to that server; the existing client does not become a server. Check the visible
 server address: the phone needs a reachable HTTPS address, not localhost.
 The panel warns when the address is a loopback one, and remembers the last

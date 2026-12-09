@@ -15,6 +15,16 @@
       "exempt": "person-only",
       "reason": "A person explicitly selects Station tools for the canonical Agent; agent tools cannot grant themselves this selection."
     },
+    "host-reachability-publish": {
+      "route": "POST /api/pairing/reachability/tailnet",
+      "exempt": "person-only",
+      "reason": "Only the operator on this computer may change its Tailscale Serve configuration; `station environment offer --tailscale` keeps the CLI path."
+    },
+    "host-reachability-unpublish": {
+      "route": "POST /api/pairing/reachability/tailnet/remove",
+      "exempt": "person-only",
+      "reason": "Undoes the operator's own publish from Connect a device; `tailscale serve --https=<port> off` is the command-line equivalent."
+    },
     "project-parallel-writer-policy": {
       "route": "GET /config/app",
       "cli": ["config get"],

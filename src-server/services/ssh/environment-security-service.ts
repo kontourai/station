@@ -735,6 +735,15 @@ export class EnvironmentSecurityService {
           isDeviceAccessManagementLeaf(request) ||
           (request.method.toUpperCase() === 'GET' &&
             request.path === '/api/pairing/endpoint-suggestions') ||
+          // #6048: the reachability read, and publishing or removing this
+          // Station on the tailnet. The handlers admit a change only from
+          // a device signed in on this computer; an owner device elsewhere
+          // reads the diagnosis and is refused the change.
+          (request.method.toUpperCase() === 'GET' &&
+            request.path === '/api/pairing/reachability') ||
+          (request.method.toUpperCase() === 'POST' &&
+            (request.path === '/api/pairing/reachability/tailnet' ||
+              request.path === '/api/pairing/reachability/tailnet/remove')) ||
           (request.method.toUpperCase() === 'POST' &&
             request.path === '/api/pairing/offers') ||
           (request.method.toUpperCase() === 'DELETE' &&
