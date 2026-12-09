@@ -50,9 +50,13 @@ export function UnconfirmedDeliveryFlag({
   checkable,
   title,
   id,
+  checkTurn,
 }: {
   turns: NonNullable<WorkFacts['unconfirmedDelivery']>;
   checkable: boolean;
+  checkTurn?: (
+    turn: NonNullable<WorkFacts['unconfirmedDelivery']>[number],
+  ) => Promise<TurnDeliveryOutcome | undefined>;
   /** The row's title, so each row's Check has its own accessible name. */
   title: string;
   /** The flag text's id, which the row's open button is described by. */
@@ -102,11 +106,13 @@ export function UnconfirmedDeliveryFlag({
         const outcomes: (TurnDeliveryOutcome | undefined)[] = [];
         for (const turn of asked) {
           outcomes.push(
-            await recheckChatMessageDelivery(
-              turn.chatSessionId,
-              turn.clientTurnId,
-              connection,
-            ),
+            await (checkTurn
+              ? checkTurn(turn)
+              : recheckChatMessageDelivery(
+                  turn.chatSessionId,
+                  turn.clientTurnId,
+                  connection,
+                )),
           );
         }
         return remaining === 0 && outcomes.every(settles)
@@ -129,11 +135,13 @@ export function UnconfirmedDeliveryFlag({
       const outcomes: (TurnDeliveryOutcome | undefined)[] = [];
       for (const turn of asked) {
         outcomes.push(
-          await recheckChatMessageDelivery(
-            turn.chatSessionId,
-            turn.clientTurnId,
-            connection,
-          ),
+          await (checkTurn
+            ? checkTurn(turn)
+            : recheckChatMessageDelivery(
+                turn.chatSessionId,
+                turn.clientTurnId,
+                connection,
+              )),
         );
       }
       const text = inboxCheckResult(outcomes, remaining);

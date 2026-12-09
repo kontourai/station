@@ -3,6 +3,7 @@ import {
   describeDeviceScope,
   requestedScopeTokens,
 } from '@kontourai/station-connect';
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import {
   DEVICE_REQUESTABLE_EXTRA_SCOPES,
   PAIRING_SCOPE_APPROVAL_FULL_ACCESS,
@@ -19,6 +20,10 @@ import {
 import { Button } from '../../components/Button';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useThisStationName } from '../../hooks/useActiveStationName';
+import {
+  publishInboxDecision,
+  useRecordInboxDecision,
+} from '../../hooks/useRecordInboxDecision';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { consentReviewUrl } from '../../utils/consentReviewUrl';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -90,6 +95,7 @@ export function PendingAccessRequests() {
   const requests = usePendingDeviceRequests().filter(
     (request) => request.viewerCanDecide,
   );
+  const recordDecision = useRecordInboxDecision();
   const confirm = useConfirmDevicePairingRequestMutation();
   const deny = useDenyDevicePairingRequestMutation();
   if (requests.length === 0) return null;
@@ -185,7 +191,11 @@ export function PendingAccessRequests() {
                     disabled={busy}
                     onClick={() => {
                       confirm.reset();
-                      deny.mutate(requestId);
+                      const record = recordDecision(
+                        requestInstanceKey(request),
+                        'Denied.',
+                      );
+                      publishInboxDecision(deny.mutateAsync(requestId), record);
                     }}
                   >
                     Deny
@@ -200,7 +210,16 @@ export function PendingAccessRequests() {
                       deny.reset();
                       if (request.requiresAccountBinding)
                         openConnectionsModal({ mode: 'pair-host' });
-                      else confirm.mutate(requestId);
+                      else {
+                        const record = recordDecision(
+                          requestInstanceKey(request),
+                          'Approved.',
+                        );
+                        publishInboxDecision(
+                          confirm.mutateAsync(requestId),
+                          record,
+                        );
+                      }
                     }}
                   >
                     {request.requiresAccountBinding ? 'Review' : 'Approve'}

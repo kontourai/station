@@ -10,6 +10,8 @@ import type {
   AttentionPeerRequestReference,
   AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
+import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { PairingScope } from '@kontourai/station-contracts/environment-security';
 import type {
   ApprovalAttentionItem,
@@ -37,10 +39,6 @@ import {
   useQueryClient,
   useSystemStatusForApiBaseQuery,
 } from '@kontourai/station-sdk';
-import {
-  sendPullRequestFeedbackAgain,
-  turnOffPullRequestFeedback,
-} from '@kontourai/station-sdk/pull-request-feedback';
 import { operatorCliCommand } from '@kontourai/station-shared/ports';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -49,8 +47,16 @@ import {
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
+import {
+  publishInboxDecision,
+  useRecordInboxDecision,
+} from '../../hooks/useRecordInboxDecision';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { openApprovalConversation } from '../../lib/openApprovalConversation';
+import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../../lib/startup-presentation';
 import {
   attentionKindLabel,
   explainSessionFailure,
@@ -86,8 +92,14 @@ import { NoticeAction } from '../notifications/NoticeAction';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { SkeletonList } from '../state';
-import { ExactRequestInline } from './ExactRequestInline';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
+import { InboxApprovalDecision } from './InboxApprovalDecision';
+import { InboxOpenChat } from './InboxOpenChat';
+import type { ExactRequestDecision } from './RequestInspectionDialog';
+import {
+  PULL_REQUEST_FEEDBACK_READER_REMEDY,
+  usePullRequestFeedbackChange,
+} from './usePullRequestFeedbackChange';
 import './AttentionCard.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { consentReviewUrl } from '../../utils/consentReviewUrl';
@@ -110,12 +122,17 @@ const loadNeedsInputReply = () =>
     default: module.NeedsInputReply,
   }));
 
+export type InboxCardConfirmation = ExactRequestDecision | 'answered';
+
 export function AttentionCard({
   item,
   focused = false,
   context = [],
   menuItems,
   onMarkDone,
+  onOpen,
+  confirmedDecision,
+  onDecisionConfirmed,
 }: {
   item: AttentionItem;
   focused?: boolean;
@@ -134,41 +151,39 @@ export function AttentionCard({
    * writes at once.
    */
   onMarkDone?: (item: AttentionItem) => void;
+  onOpen?: () => void;
+  confirmedDecision?: string;
+  onDecisionConfirmed?: (
+    decision: InboxCardConfirmation,
+    hadFocus: boolean,
+  ) => void;
 }) {
   const cardRef = useRef<HTMLElement>(null);
   const menuMode = menuItems !== undefined;
   const { apiBase } = useApiBase();
   const acknowledge = useAcknowledgeAttentionItemMutation(apiBase);
-  const dismissNotification = useDismissNotificationMutation();
   // #1536 D8: a standing notice is not dismissible, and archive#3779: the
   // labels come from the shared action model.
-  const dismissItems: RowMenuItem[] = !menuMode
-    ? []
-    : item.kind === 'approval'
+  const dismissItems: RowMenuItem[] =
+    menuMode &&
+    !isNeedsYouAttentionItem(item) &&
+    item.kind !== 'approval' &&
+    isAcknowledgeableAttentionItem(item)
       ? [
           {
             id: 'dismiss',
-            label: DISMISS_NOTIFICATION_ACTION.label,
-            disabled: dismissNotification.isPending,
+            label: ACKNOWLEDGE_ATTENTION_ACTION.label,
+            disabled: acknowledge.isPending,
             onSelect: () =>
-              onMarkDone
-                ? onMarkDone(item)
-                : dismissNotification.mutate(item.source.notificationId),
+              onMarkDone ? onMarkDone(item) : acknowledge.mutate(item.id),
           },
         ]
-      : isAcknowledgeableAttentionItem(item)
-        ? [
-            {
-              id: 'dismiss',
-              label: ACKNOWLEDGE_ATTENTION_ACTION.label,
-              disabled: acknowledge.isPending,
-              onSelect: () =>
-                onMarkDone ? onMarkDone(item) : acknowledge.mutate(item.id),
-            },
-          ]
-        : [];
+      : [];
   useEffect(() => {
-    if (focused) cardRef.current?.focus();
+    if (!focused) return;
+    const focusRow = () => cardRef.current?.focus();
+    if (initialStartupIsActive()) return afterInitialStartup(focusRow);
+    focusRow();
   }, [focused]);
   return (
     <article
@@ -182,7 +197,7 @@ export function AttentionCard({
         <div className="attention-item__content">
           <div className="attention-item__meta">
             <span className="attention-item__type">
-              {attentionKindLabel(item.kind)}
+              {!confirmedDecision && attentionKindLabel(item.kind)}
             </span>
             <span className="attention-item__corner">
               <time className="attention-item__time" dateTime={item.updatedAt}>
@@ -214,7 +229,21 @@ export function AttentionCard({
         </div>
       </header>
       <div className="attention-item__footer">
-        <AttentionAction item={item} dismissInMenu={menuMode} />
+        <AttentionAction
+          item={item}
+          dismissInMenu={menuMode}
+          onOpen={onOpen}
+          confirmedDecision={confirmedDecision}
+          onDecisionConfirmed={
+            onDecisionConfirmed
+              ? (decision) =>
+                  onDecisionConfirmed(
+                    decision,
+                    cardRef.current?.contains(document.activeElement) ?? false,
+                  )
+              : undefined
+          }
+        />
         {/* #1536 D8: a standing notice is not dismissible — acknowledging the
           only row that says why chat cannot start would leave the inbox
           claiming nothing needs you while it still does. One predicate, shared
@@ -226,12 +255,7 @@ export function AttentionCard({
               <DismissAttentionItem item={item} />
             </div>
           )}
-        {menuMode ? (
-          <>
-            <MutationError error={acknowledge.error} />
-            <MutationError error={dismissNotification.error} />
-          </>
-        ) : null}
+        {menuMode && <MutationError error={acknowledge.error} />}
       </div>
     </article>
   );
@@ -285,14 +309,53 @@ const loadToolRequestPanel = () =>
     default: module.ToolRequestsPanel,
   }));
 
-function AttentionAction({
+export function AttentionDecisionReceipt({
   item,
-  dismissInMenu,
+  label,
+  onOpen,
 }: {
   item: AttentionItem;
+  label: string;
+  onOpen?: () => void;
+}) {
+  return (
+    <p className="exact-request__note" role="status">
+      {label}{' '}
+      {isPeerHostedAttentionItem(item) ? (
+        <OpenSessionLink href={item.openHref} label="Open in Activity" />
+      ) : item.kind === 'approval' ||
+        item.kind === 'review_pending' ||
+        item.kind === 'needs_input' ? (
+        <InboxOpenChat href={item.openHref} onOpen={onOpen} />
+      ) : null}
+    </p>
+  );
+}
+
+function AttentionAction({
+  item,
+  onOpen,
+  dismissInMenu,
+  confirmedDecision,
+  onDecisionConfirmed,
+}: {
+  item: AttentionItem;
+  onOpen?: () => void;
   /** The card's dismiss lives in its ⋯ menu; render none here. */
   dismissInMenu: boolean;
+  confirmedDecision?: string;
+  onDecisionConfirmed?: (decision: InboxCardConfirmation) => void;
 }) {
+  if (confirmedDecision)
+    return (
+      <div className="exact-request">
+        <AttentionDecisionReceipt
+          item={item}
+          label={confirmedDecision}
+          onOpen={onOpen}
+        />
+      </div>
+    );
   // A task running on a paired Station: its thread id here names only the
   // local lifecycle record, so a reply or request inspection would address
   // nothing. Same rule, and same note, as the Activity detail's peer branch.
@@ -309,28 +372,38 @@ function AttentionAction({
         </StationToolLibraryProvider>
       );
     case 'approval':
-      // In the inbox (`dismissInMenu`), answered on the card through the
-      // exact-request decision, the full request one "Details" away — the
-      // same control the tray row uses. Other surfaces keep Inspect request.
-      return item.requestReference && !dismissInMenu ? (
+      return dismissInMenu ? (
+        <InboxApprovalDecision
+          item={item}
+          onOpen={onOpen}
+          onDecisionConfirmed={onDecisionConfirmed}
+        />
+      ) : item.requestReference ? (
         <ExactRequestAction
           reference={item.requestReference}
           openHref={item.openHref}
         />
-      ) : item.requestReference ? (
-        <ExactRequestInline
-          reference={item.requestReference}
-          openHref={item.openHref}
-          quiet={dismissInMenu ? undefined : <ApprovalDismiss item={item} />}
-          open={item.openHref ? <OpenSessionLink href={item.openHref} /> : null}
-        />
       ) : (
-        <ApprovalActions item={item} dismissInMenu={dismissInMenu} />
+        <ApprovalActions item={item} />
       );
     case 'needs_input':
-      return <NeedsInputAction item={item} />;
+      return (
+        <NeedsInputAction
+          item={item}
+          onOpen={onOpen}
+          onAnswered={
+            onDecisionConfirmed && (() => onDecisionConfirmed('answered'))
+          }
+        />
+      );
     case 'review_pending':
-      return item.requestReference ? (
+      return dismissInMenu ? (
+        <InboxApprovalDecision
+          item={item}
+          onOpen={onOpen}
+          onDecisionConfirmed={onDecisionConfirmed}
+        />
+      ) : item.requestReference ? (
         <ExactRequestAction
           reference={item.requestReference}
           openHref={item.openHref}
@@ -346,7 +419,7 @@ function AttentionAction({
     case 'gate-exception':
       return <GateExceptionAction item={item} />;
     case 'device-pairing':
-      return <DevicePairingActions item={item} />;
+      return <DevicePairingActions item={item} inline={dismissInMenu} />;
     // #2064 D4: the two kinds that moved in from Review.
     case 'proposed-change':
       return <ProposedChangeActions item={item} />;
@@ -384,36 +457,7 @@ function PullRequestFeedbackActions({
   item: PullRequestFeedbackAttentionItem;
 }) {
   const scope = useHostRequestAuthorityScope();
-  const queryClient = useQueryClient();
-  const change = useMutation({
-    mutationFn: async (action: 'send-again' | 'turn-off') => {
-      if (!scope?.isCurrent())
-        throw new Error('This Station is no longer the one in view.');
-      const { conversationId, identity } = item.source;
-      const options = { requestScope: scope };
-      if (action === 'send-again')
-        await sendPullRequestFeedbackAgain(
-          scope.apiBase,
-          conversationId,
-          identity,
-          options,
-        );
-      else
-        await turnOffPullRequestFeedback(
-          scope.apiBase,
-          conversationId,
-          identity,
-          options,
-        );
-    },
-    onSettled: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['attention'] }),
-        queryClient.invalidateQueries({ queryKey: ['pull-request-feedback'] }),
-      ]);
-    },
-  });
-  const sendAgain = item.viewerMayChange && item.reason !== 'agent-stopped';
+  const { change, sendAgain } = usePullRequestFeedbackChange(item, scope);
   return (
     <>
       {/* The one primary action first, so on a narrow card it leads the
@@ -461,7 +505,7 @@ function PullRequestFeedbackActions({
           className="attention-item__detail"
           data-testid="attention-pr-feedback-remedy"
         >
-          Change this from the chat on this Station's owner device.
+          {PULL_REQUEST_FEEDBACK_READER_REMEDY}
         </div>
       )}
       <MutationError error={change.error} />
@@ -538,8 +582,15 @@ function ExactRequestAction({
  * Needs attention; refusals render the honest remedy (mirrors
  * `HostDevicePairingPanel`'s copy for the same statuses).
  */
-function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
+function DevicePairingActions({
+  item,
+  inline,
+}: {
+  item: DevicePairingAttentionItem;
+  inline: boolean;
+}) {
   useDecisionSurface('device-pairing-review');
+  const recordDecision = useRecordInboxDecision();
   const confirmMutation = useConfirmDevicePairingRequestMutation();
   const denyMutation = useDenyDevicePairingRequestMutation();
   const busy = confirmMutation.isPending || denyMutation.isPending;
@@ -561,6 +612,9 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
   // The card only says a device is asking; the details and the decision
   // open in a dialog.
   const [reviewing, setReviewing] = useState(false);
+  const [decided, setDecided] = useState(false);
+  const visibleInline =
+    inline && item.viewerCanDecide && !item.requiresAccountBinding;
   // An operator session can be established after this attention item was read.
   // The approval endpoint remains the authority for the submitted decision.
   const error = confirmMutation.error as
@@ -585,16 +639,26 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
           className="notice-action--primary"
           disabled={busy}
           onClick={() => {
+            const record = recordDecision(
+              requestInstanceKey(item),
+              'Approved.',
+            );
             const scope = requestedScope
               ? keptScopeForApproval(requestedScope, kept)
               : undefined;
-            confirmMutation.mutate(
-              scope === undefined
-                ? item.source.requestId
-                : { requestId: item.source.requestId, scope },
-              // Decided: close rather than offer the same decision again
-              // until the item refreshes away.
-              { onSuccess: () => setReviewing(false) },
+            publishInboxDecision(
+              confirmMutation.mutateAsync(
+                scope === undefined
+                  ? item.source.requestId
+                  : { requestId: item.source.requestId, scope },
+                {
+                  onSuccess: () => {
+                    setReviewing(false);
+                    setDecided(true);
+                  },
+                },
+              ),
+              record,
             );
           }}
         >
@@ -606,17 +670,87 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
           type="button"
           className="notice-action--danger"
           disabled={busy}
-          onClick={() =>
-            denyMutation.mutate(item.source.requestId, {
-              onSuccess: () => setReviewing(false),
-            })
-          }
+          onClick={() => {
+            const record = recordDecision(requestInstanceKey(item), 'Denied.');
+            publishInboxDecision(
+              denyMutation.mutateAsync(item.source.requestId, {
+                onSuccess: () => {
+                  setReviewing(false);
+                  setDecided(true);
+                },
+              }),
+              record,
+            );
+          }}
         >
           Deny
         </NoticeAction>
       )}
     </div>
   );
+  const review = (
+    <>
+      {shownScope ? (
+        <RequestedScopeChecklist
+          deviceName={item.deviceName}
+          requestedScope={shownScope}
+          kept={kept}
+          onChange={setKept}
+          disabled={busy}
+          // A delegation is approved exactly as asked.
+          allowLimit={item.requestKind !== 'delegation'}
+        />
+      ) : (
+        <p className="attention-item__detail">{item.body}</p>
+      )}
+      {reviewUrl && (
+        <p>
+          Approval is pending.{' '}
+          <a href={reviewUrl} target="_blank" rel="noopener noreferrer">
+            Review and confirm with passkey
+          </a>
+          .
+        </p>
+      )}
+      {signInUrl && (
+        <p>
+          <a href={signInUrl} target="_blank" rel="noopener noreferrer">
+            Sign in as operator
+          </a>
+          , then return and approve again.
+        </p>
+      )}
+      <MutationError
+        safeDescription={describePairingActionError(
+          reviewUrl ? null : confirmMutation.error,
+          item,
+          'approve',
+          operatorCli,
+          // What the refused approval sent, not the boxes as they are now.
+          submittedKept(confirmMutation.variables, requestedScope) ?? kept,
+        )}
+      />
+      <MutationError
+        safeDescription={describePairingActionError(
+          denyMutation.error,
+          item,
+          'deny',
+          operatorCli,
+          kept,
+        )}
+      />
+    </>
+  );
+  if (visibleInline) {
+    return decided ? (
+      <p role="status">Pairing request answered.</p>
+    ) : (
+      <>
+        {review}
+        {decision}
+      </>
+    );
+  }
   return (
     <>
       <div className="notice-actions">
@@ -650,55 +784,7 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
           onClose={() => setReviewing(false)}
           footer={decision}
         >
-          {shownScope ? (
-            <RequestedScopeChecklist
-              deviceName={item.deviceName}
-              requestedScope={shownScope}
-              kept={kept}
-              onChange={setKept}
-              disabled={busy}
-              // A delegation is approved exactly as asked.
-              allowLimit={item.requestKind !== 'delegation'}
-            />
-          ) : (
-            <p className="attention-item__detail">{item.body}</p>
-          )}
-          {reviewUrl && (
-            <p>
-              Approval is pending.{' '}
-              <a href={reviewUrl} target="_blank" rel="noopener noreferrer">
-                Review and confirm with passkey
-              </a>
-              .
-            </p>
-          )}
-          {signInUrl && (
-            <p>
-              <a href={signInUrl} target="_blank" rel="noopener noreferrer">
-                Sign in as operator
-              </a>
-              , then return and approve again.
-            </p>
-          )}
-          <MutationError
-            safeDescription={describePairingActionError(
-              reviewUrl ? null : confirmMutation.error,
-              item,
-              'approve',
-              operatorCli,
-              // What the refused approval sent, not the boxes as they are now.
-              submittedKept(confirmMutation.variables, requestedScope) ?? kept,
-            )}
-          />
-          <MutationError
-            safeDescription={describePairingActionError(
-              denyMutation.error,
-              item,
-              'deny',
-              operatorCli,
-              kept,
-            )}
-          />
+          {review}
         </Dialog>
       )}
     </>
@@ -857,6 +943,7 @@ function ApprovalActions({
   item: ApprovalAttentionItem;
   dismissInMenu?: boolean;
 }) {
+  const recordDecision = useRecordInboxDecision();
   const mutation = useNotificationActionMutation();
   const dismissMutation = useDismissNotificationMutation();
   const livePending = isApprovalLivePending(item);
@@ -864,17 +951,34 @@ function ApprovalActions({
   // archive#3779: measured — this does NOT delete. `DELETE /notifications/:id`
   // sets `status: 'dismissed'` and keeps the record; what differs from the bulk
   // acknowledge is the subject and terminality, not destruction.
-  const dismiss = () => dismissMutation.mutate(item.source.notificationId);
+  const dismiss = () => {
+    const record = recordDecision(requestInstanceKey(item), 'Dismissed.');
+    publishInboxDecision(
+      dismissMutation.mutateAsync(item.source.notificationId),
+      record,
+    );
+  };
   const lastAction = useRef<string | null>(null);
   const decide = (actionId: string) => {
+    const record = recordDecision(
+      requestInstanceKey(item),
+      actionId === 'decline'
+        ? 'Denied.'
+        : actionId === 'accept'
+          ? 'Allowed once.'
+          : 'Decision saved.',
+    );
     lastAction.current = actionId;
-    mutation.mutate(
-      { actionId, id: item.source.notificationId },
-      {
-        onSuccess: () => {
-          if (item.openHref) openApprovalConversation(item.openHref);
+    publishInboxDecision(
+      mutation.mutateAsync(
+        { actionId, id: item.source.notificationId },
+        {
+          onSuccess: () => {
+            if (item.openHref) openApprovalConversation(item.openHref);
+          },
         },
-      },
+      ),
+      record,
     );
   };
   return (
@@ -940,28 +1044,6 @@ function ApprovalActions({
   );
 }
 
-/**
- * The dismiss an exact-request approval keeps beside its inline decision:
- * quiet, because the decision is the point, and the stored notification it
- * clears is the same one `ApprovalActions` dismisses.
- */
-function ApprovalDismiss({ item }: { item: ApprovalAttentionItem }) {
-  const dismissMutation = useDismissNotificationMutation();
-  return (
-    <>
-      <button
-        type="button"
-        className="attention-dismiss-link"
-        disabled={dismissMutation.isPending}
-        onClick={() => dismissMutation.mutate(item.source.notificationId)}
-      >
-        {DISMISS_NOTIFICATION_ACTION.label}
-      </button>
-      <MutationError error={dismissMutation.error} />
-    </>
-  );
-}
-
 function PeerHostedAction({
   item,
 }: {
@@ -971,9 +1053,15 @@ function PeerHostedAction({
   return (
     <>
       {decision.kind === 'decide' ? (
-        <PeerRequestDecisionActions reference={decision.reference} />
+        <PeerRequestDecisionActions
+          reference={decision.reference}
+          instanceKey={requestInstanceKey(item)}
+        />
       ) : decision.kind === 'answer' ? (
-        <PeerInputAnswer reference={decision.reference} itemId={item.id} />
+        <PeerInputAnswer
+          reference={decision.reference}
+          instanceKey={requestInstanceKey(item)}
+        />
       ) : (
         <div
           className="attention-item__detail"
@@ -998,8 +1086,10 @@ function PeerHostedAction({
  */
 function PeerRequestDecisionActions({
   reference,
+  instanceKey,
 }: {
   reference: AttentionPeerRequestReference;
+  instanceKey: string;
 }) {
   useDecisionSurface('peer-request-decision');
   const scope = useHostRequestAuthorityScope();
@@ -1009,7 +1099,7 @@ function PeerRequestDecisionActions({
     mutationFn: (decision: 'accept' | 'decline') => {
       if (!scope?.isCurrent())
         throw new Error('Reconnect to this Station to decide this request.');
-      return answer.task(reference, decision, scope);
+      return answer.task(reference, decision, scope, instanceKey);
     },
     onSuccess: async () => {
       await Promise.all([
@@ -1057,15 +1147,16 @@ function PeerRequestDecisionActions({
  */
 function PeerInputAnswer({
   reference,
-  itemId,
+  instanceKey,
 }: {
   reference: AttentionPeerRequestReference & {
     threadId: string;
     requestEventId: string;
   };
-  itemId: string;
+  instanceKey: string;
 }) {
   const scope = useHostRequestAuthorityScope();
+  const itemId = useId();
   const answering = useApprovalAnswering(scope?.apiBase ?? '');
   const queryClient = useQueryClient();
   const [answer, setAnswer] = useState('');
@@ -1073,7 +1164,7 @@ function PeerInputAnswer({
     mutationFn: (message: string) => {
       if (!scope?.isCurrent())
         throw new Error('Reconnect to this Station to answer this request.');
-      return answering.taskInput(reference, message, scope);
+      return answering.taskInput(reference, message, scope, instanceKey);
     },
     onSuccess: async () => {
       setAnswer('');
@@ -1122,16 +1213,32 @@ function PeerInputAnswer({
   );
 }
 
-function NeedsInputAction({ item }: { item: NeedsInputAttentionItem }) {
+function NeedsInputAction({
+  item,
+  onOpen,
+  onAnswered,
+}: {
+  item: NeedsInputAttentionItem;
+  onOpen?: () => void;
+  onAnswered?: () => void;
+}) {
   return item.requestType === 'input' && item.inputReference ? (
-    <ScopedInputReply item={{ ...item, inputReference: item.inputReference }} />
+    <ScopedInputReply
+      item={{ ...item, inputReference: item.inputReference }}
+      onOpen={onOpen}
+      onAnswered={onAnswered}
+    />
   ) : (
     <LegacyNeedsInputAction item={item} />
   );
 }
 function ScopedInputReply({
   item,
+  onOpen,
+  onAnswered,
 }: {
+  onOpen?: () => void;
+  onAnswered?: () => void;
   item: NeedsInputAttentionItem & { inputReference: AttentionRequestReference };
 }) {
   const scope = useHostRequestAuthorityScope();
@@ -1141,13 +1248,17 @@ function ScopedInputReply({
         <LazyBoundary
           key={`${scope.apiBase}:${scope.authorityKey}:${item.source.threadId}`}
           load={loadNeedsInputReply}
-          componentProps={{ item, scope }}
-          pending={<SkeletonList count={1} label="Loading answer controls" />}
+          componentProps={{ item, scope, onAnswered }}
+          pending={
+            <div className="attention-answer">
+              <SkeletonList count={1} label="Loading answer controls" />
+            </div>
+          }
         />
       ) : (
         <p role="status">Connect to this Station to answer.</p>
       )}
-      <OpenSessionLink href={item.openHref} />
+      <InboxOpenChat href={item.openHref} onOpen={onOpen} />
     </>
   );
 }
@@ -1259,19 +1370,26 @@ function GateRouteBackDetail({ item }: { item: GateRouteBackAttentionItem }) {
  * uses (so the run history is identical), plus a link to the Flow run console
  * while the Flow preview is on.
  */
-function GateReEvaluateAction({
+export function GateReEvaluateAction({
   item,
+  showConsoleLink = true,
+  authority,
 }: {
   item: GateRouteBackAttentionItem | GateBlockedAttentionItem;
+  showConsoleLink?: boolean;
+  authority?: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: () =>
-      evaluateFlowGate({
-        projectSlug: item.source.projectSlug,
-        runId: item.source.runId,
-        gate: item.source.gateId,
-      }),
+      evaluateFlowGate(
+        {
+          projectSlug: item.source.projectSlug,
+          runId: item.source.runId,
+          gate: item.source.gateId,
+        },
+        authority,
+      ),
     onSuccess: () => invalidateGateQueries(queryClient, item.source),
   });
   return (
@@ -1281,12 +1399,14 @@ function GateReEvaluateAction({
           type="button"
           className="notice-action--secondary"
           disabled={mutation.isPending}
-          onClick={() => mutation.mutate()}
+          onClick={() => {
+            if (!authority || authority.isCurrent()) mutation.mutate();
+          }}
         >
           Re-evaluate
         </NoticeAction>
       </div>
-      <OpenFlowConsoleLink href={item.openHref} />
+      {showConsoleLink && <OpenFlowConsoleLink href={item.openHref} />}
       <MutationError error={mutation.error} />
       {mutation.data?.reopened && (
         <div className="attention-item__detail" role="status">
@@ -1315,16 +1435,24 @@ function GateReEvaluateAction({
  */
 function GateExceptionAction({ item }: { item: GateExceptionAttentionItem }) {
   const [isOpen, setIsOpen] = useState(false);
+  const recordDecision = useRecordInboxDecision();
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: (input: { reason: string; authority: string }) =>
-      acceptFlowException({
+    mutationFn: async (input: { reason: string; authority: string }) => {
+      const record = recordDecision(
+        requestInstanceKey(item),
+        'Exception accepted.',
+      );
+      const result = await acceptFlowException({
         projectSlug: item.source.projectSlug,
         runId: item.source.runId,
         gate: item.source.gateId,
         reason: input.reason,
         authority: input.authority,
-      }),
+      });
+      record();
+      return result;
+    },
     onSuccess: () => {
       invalidateGateQueries(queryClient, item.source);
       setIsOpen(false);

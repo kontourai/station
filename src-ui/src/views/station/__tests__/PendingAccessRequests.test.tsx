@@ -37,12 +37,12 @@ vi.mock('@kontourai/station-sdk', () => {
   }
   return {
     useConfirmDevicePairingRequestMutation: () => ({
-      mutate: state.confirm,
+      mutateAsync: async (...args: unknown[]) => state.confirm(...args),
       reset: state.confirmReset,
       ...state.confirmState,
     }),
     useDenyDevicePairingRequestMutation: () => ({
-      mutate: state.deny,
+      mutateAsync: async (...args: unknown[]) => state.deny(...args),
       reset: state.denyReset,
       ...state.denyState,
     }),
@@ -62,6 +62,7 @@ vi.mock('../useStationData', () => ({
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'https://studio.example.test:3141' }),
+  useHostRequestAuthorityScope: () => undefined,
 }));
 vi.mock('../../../hooks/useActiveStationName', () => ({
   useThisStationName: () => 'Studio Mac',

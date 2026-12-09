@@ -3,6 +3,7 @@ import {
   isPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import type {
   ApprovalAttentionItem,
   AttentionItem,
@@ -132,6 +133,11 @@ export function suppressMirroredNotifications<T extends { id: string }>(
   notifications: T[],
   items: AttentionItem[],
 ): T[] {
+  const mirrored = mirroredNotificationIds(items);
+  return notifications.filter((notification) => !mirrored.has(notification.id));
+}
+
+export function mirroredNotificationIds(items: readonly AttentionItem[]) {
   const mirrored = new Set<string>();
   for (const item of items) {
     if (item.kind === 'approval') {
@@ -144,7 +150,7 @@ export function suppressMirroredNotifications<T extends { id: string }>(
       mirrored.add(item.source.notificationId);
     }
   }
-  return notifications.filter((notification) => !mirrored.has(notification.id));
+  return mirrored;
 }
 
 /**
@@ -230,11 +236,24 @@ export interface SessionFailureExplanation {
   /** The recorded text, only when `cause` is a translation of it. */
   details?: string;
   recovery?: 'providers';
+  signInEngine?: string;
 }
 
 export function explainSessionFailure(
   item: SessionFailedAttentionItem,
 ): SessionFailureExplanation {
+  const engine = item.engine && engineDisplayLabel(item.engine);
+  if (
+    item.failureCode === ENGINE_SIGN_IN_REQUIRED_CODE &&
+    item.engine &&
+    engine
+  ) {
+    return {
+      cause: `${engine} isn't signed in.`,
+      details: item.body,
+      signInEngine: item.engine,
+    };
+  }
   const provider = describeProviderDefaultFailure(item.body ?? '', item.code);
   if (!provider) {
     if (

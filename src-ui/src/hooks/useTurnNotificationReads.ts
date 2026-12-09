@@ -4,8 +4,12 @@ import {
   useNotificationsQuery,
 } from '@kontourai/station-sdk';
 import { useEffect, useRef } from 'react';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { startOpenedNotificationCapture } from './orchestration/openedNotificationRead';
-import type { TurnNotificationReader } from './orchestration/turnNotificationReads';
+import type {
+  OpenedNotificationRead,
+  TurnNotificationReader,
+} from './orchestration/turnNotificationReads';
 
 /**
  * Mount once, in App: marks a turn-completion record read while the person
@@ -19,6 +23,9 @@ export function useTurnNotificationReads(): void {
   const { data } = useNotificationsQuery({
     status: LIVE_NOTIFICATION_STATUSES,
   });
+  const scope = useHostRequestAuthorityScope();
+  const currentScope = useRef(scope);
+  currentScope.current = scope;
   const reader = useRef<TurnNotificationReader | undefined>(undefined);
   const latest = useRef<readonly Notification[]>([]);
   latest.current = data ?? [];
@@ -27,11 +34,14 @@ export function useTurnNotificationReads(): void {
     let unmounted = false;
     // An opened alert's record id is taken off the URL now, on mount, and
     // held until the reader below has loaded.
-    const opened: string[] = [];
-    let markOpened: ((id: string) => void) | undefined;
+    const opened: OpenedNotificationRead[] = [];
+    let markOpened: ((target: OpenedNotificationRead) => void) | undefined;
     const stopCapture = startOpenedNotificationCapture((id) => {
-      if (markOpened) markOpened(id);
-      else opened.push(id);
+      const authority = currentScope.current;
+      if (!authority?.isCurrent()) return;
+      const target = { id, authority };
+      if (markOpened) markOpened(target);
+      else opened.push(target);
     });
     void import('./orchestration/turnNotificationReads')
       .then((module) => {
@@ -40,7 +50,7 @@ export function useTurnNotificationReads(): void {
         reader.current = started;
         stop = started.stop;
         markOpened = started.markOpened;
-        for (const id of opened.splice(0)) started.markOpened(id);
+        for (const target of opened.splice(0)) started.markOpened(target);
         started.update(latest.current);
       })
       .catch(() => {

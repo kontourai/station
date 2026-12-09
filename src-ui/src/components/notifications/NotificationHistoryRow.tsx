@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { formatNotificationTime } from '../../utils/notifications';
@@ -17,6 +17,7 @@ export function NotificationHistoryRow({
   primaryAction,
   openAction,
   onManagementStart,
+  focused = false,
   children,
 }: {
   items: readonly RowMenuItem[];
@@ -27,11 +28,15 @@ export function NotificationHistoryRow({
   primaryAction?: RowMenuItem;
   openAction?: ReactNode;
   onManagementStart?: () => void;
+  focused?: boolean;
   children: ReactNode;
 }) {
   const mobile = useIsMobile();
   const menuHost = useRef<HTMLSpanElement>(null);
   const content = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focused) content.current?.focus();
+  }, [focused]);
   const exit = useRef<Animation | null>(null);
   const snooze = items.find((item) => item.id.startsWith('snooze-'));
   const dismiss = items.find((item) => item.id === 'dismiss');
@@ -72,10 +77,14 @@ export function NotificationHistoryRow({
       })
       .then(reset, reset);
   };
-  const menuItems = items.map((item) => ({
-    ...item,
-    onSelect: (trigger: HTMLButtonElement) => select(item, trigger),
-  }));
+  const menuItems = items.map((item) =>
+    item.id === 'dismiss' || item.id.startsWith('snooze-')
+      ? {
+          ...item,
+          onSelect: (trigger: HTMLButtonElement) => select(item, trigger),
+        }
+      : item,
+  );
   return (
     <div
       ref={swipe.ref}
@@ -124,25 +133,24 @@ export function NotificationHistoryRow({
         className="notification-history__row-content"
         data-dragging={swipe.dragging || undefined}
         ref={content}
+        tabIndex={focused ? -1 : undefined}
       >
         <div className="notification-history__item">
           <InboxMarkTile mark={mark} />
           <div className="notification-history__item-content">
-            <div className="notification-history__heading">
-              <div className="notification-history__item-title">{title}</div>
-              <span ref={menuHost}>
-                <RowMenu items={menuItems} />
-              </span>
-              <div className="notification-history__meta">
-                <span className="notification-history__eyebrow">{label}</span>
+            <div className="notification-history__meta">
+              <span className="notification-history__eyebrow">{label}</span>
+              <span className="notification-history__corner" ref={menuHost}>
                 <time
                   className="notification-history__time"
                   dateTime={updatedAt}
                 >
                   {formatNotificationTime(updatedAt)}
                 </time>
-              </div>
+                <RowMenu items={menuItems} />
+              </span>
             </div>
+            <div className="notification-history__item-title">{title}</div>
             {children}
             {(primaryAction || openAction) && (
               <div className="notification-history__footer-row">

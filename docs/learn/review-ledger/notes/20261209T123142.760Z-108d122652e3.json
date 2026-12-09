@@ -1,0 +1,7 @@
+{
+  "revision": "e2d7f99460d201337a5a4dfd3c583ecbea3f5e24",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Reviewed the Attention wire field, pure fallback and paired recorder against the contract and mixed-viewer tests.","inputs":["docs/reference/contracts.md","packages/contracts/src/attention-request-instance.ts"]}
+  ]
+}

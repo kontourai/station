@@ -22,6 +22,7 @@ import {
   NOTIFICATION_STATION_QUERY_PARAM,
   OPENED_NOTIFICATION_QUERY_PARAM,
 } from '@kontourai/station-contracts/notification';
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 
 /** The subset of a saved connection this module reads. */
 export interface NotificationStationConnection {
@@ -485,8 +486,18 @@ export function holdColdNotificationLink(
 ): void {
   const request = captureNotificationLink(location);
   if (!request) return;
-  clearParams(
-    Object.fromEntries(NOTIFICATION_LINK_HELD_PARAMS.map((key) => [key, null])),
-  );
+  const heldParams =
+    request.pathname === INBOX_PATH
+      ? [...NOTIFICATION_LINK_HELD_PARAMS, 'approval', 'pairing', 'toolRequest']
+      : NOTIFICATION_LINK_HELD_PARAMS;
+  const malformedStation =
+    request.pathname === INBOX_PATH &&
+    !request.stationId &&
+    new URLSearchParams(location.search).has(NOTIFICATION_STATION_QUERY_PARAM);
+  clearParams(Object.fromEntries(heldParams.map((key) => [key, null])));
+  if (malformedStation) {
+    setNotificationOpenNotice({ kind: 'not-saved' });
+    return;
+  }
   requestNotificationOpen(request);
 }

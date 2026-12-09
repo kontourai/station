@@ -307,6 +307,10 @@ async function fulfillConversationRead(route: Route): Promise<boolean> {
   }
   // browser.ts GET /projects/:projectSlug/access and /sessions, as the shell
   // models them for its own Project.
+  if (path === '/acp/registry') {
+    await json(route, []);
+    return true;
+  }
   if (path === '/api/browser/projects/dev/access') {
     await json(route, {
       projectId: DEV_CONFIG.id,
@@ -622,9 +626,13 @@ async function openFirstChat(page: Page) {
 }
 
 async function openFromNotifications(page: Page, title: string) {
-  await page.getByRole('button', { name: /^Notifications/ }).click();
+  await page.getByRole('button', { name: /^Inbox/ }).click();
   const notifications = page.locator('.notification-history');
-  await notifications.getByRole('link', { name: title, exact: true }).click();
+  await notifications
+    .locator('.notification-history__row')
+    .filter({ hasText: title })
+    .getByRole('link', { name: /^Open/ })
+    .click();
   await expect(notifications).toHaveCount(0);
 }
 
@@ -781,8 +789,7 @@ for (const [width, viewport] of [
           ).toBeVisible();
           await page
             .getByRole('button', {
-              name: `${IMPORTED_TITLE} Dev Claude Code Read only on Nov 16 Claude Code · Replies unavailable here third-party session`,
-              exact: true,
+              name: new RegExp(`^${IMPORTED_TITLE} .*third-party session`),
             })
             .click();
           const continueAction = page.getByRole('button', {

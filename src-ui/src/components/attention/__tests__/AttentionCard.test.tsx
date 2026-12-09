@@ -109,16 +109,18 @@ vi.mock('@kontourai/station-sdk', () => ({
     isPending: pairingMocks.confirmPairingState.isPending,
     error: pairingMocks.confirmPairingState.error,
     variables: pairingMocks.confirmPairingState.variables,
-    mutate: pairingMocks.confirmPairing,
+    mutateAsync: async (...args: unknown[]) =>
+      pairingMocks.confirmPairing(...args),
   }),
   useDenyDevicePairingRequestMutation: () => ({
     isPending: pairingMocks.denyPairingState.isPending,
     error: pairingMocks.denyPairingState.error,
-    mutate: pairingMocks.denyPairing,
+    mutateAsync: async (...args: unknown[]) =>
+      pairingMocks.denyPairing(...args),
   }),
   useDismissNotificationMutation: () => ({
     isPending: false,
-    mutate: dismiss,
+    mutateAsync: async (...args: unknown[]) => dismiss(...args),
   }),
   useSystemStatusForApiBaseQuery: () => ({
     data: { build: { channel: pairingMocks.statusChannel } },
@@ -126,11 +128,11 @@ vi.mock('@kontourai/station-sdk', () => ({
   useDismissPluginLifecycleProposalMutation: () => ({
     isPending: false,
     error: null,
-    mutate: dismissProposal,
+    mutateAsync: async (...args: unknown[]) => dismissProposal(...args),
   }),
   useNotificationActionMutation: () => ({
     isPending: false,
-    mutate: action,
+    mutateAsync: async (...args: unknown[]) => action(...args),
   }),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
@@ -281,7 +283,7 @@ describe('AttentionCard — dismiss affordance', () => {
     // match, so a regression that drops one — or that collapses them back
     // into one string — is visible.
     expect(container.querySelector('.attention-item__type')?.textContent).toBe(
-      'Session failed',
+      'Failed',
     );
     expect(
       container.querySelector('.attention-item__message')?.textContent,
@@ -804,7 +806,7 @@ describe('AttentionCard — setup incomplete (#1536 D8)', () => {
   test("names the requirement in the server's own sentence and offers the route out", () => {
     renderCard(setupIncomplete());
 
-    expect(screen.getByText('Setup incomplete')).toBeTruthy();
+    expect(screen.getByText('Blocked')).toBeTruthy();
     expect(screen.getByText('Station cannot run yet')).toBeTruthy();
     expect(
       screen.getByText('No enabled LLM provider connection is configured.'),
@@ -851,7 +853,7 @@ describe('#2323 S5 plugin lifecycle proposal row', () => {
     render(<AttentionCard item={proposalItem()} />);
     // The row's actions load on demand (off the first paint).
     await screen.findByRole('link', { name: 'Open in Apps' });
-    expect(screen.getByText('Plugin proposal')).toBeTruthy();
+    expect(screen.getByText('Needs approval')).toBeTruthy();
     expect(
       screen.getByTestId('attention-plugin-proposal-author').textContent,
     ).toBe('Proposed by station in conversation c1');

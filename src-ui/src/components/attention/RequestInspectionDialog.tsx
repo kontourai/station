@@ -1,11 +1,16 @@
 import type { AttentionRequestReference } from '@kontourai/station-contracts/attention';
+import { eventRequestInstance } from '@kontourai/station-contracts/attention-request-instance';
 import { useApiQuery, useQueryClient } from '@kontourai/station-sdk';
 import { useMutation, useMutationState } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useCaptureInboxDecision } from '../../hooks/useRecordInboxDecision';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { Button } from '../Button';
-import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
+import {
+  isAcceptedRequestReceipt,
+  useApprovalAnswering,
+} from '../conversation/useApprovalAnswering';
 import { Dialog } from '../Dialog';
 import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
 import {
@@ -18,6 +23,8 @@ import './RequestInspectionDialog.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
 import { GuardianApprovalReason } from './GuardianApprovalReason';
+
+export type ExactRequestDecision = 'accept' | 'decline';
 
 type CapturedAuthority = NonNullable<
   ReturnType<typeof useHostRequestAuthorityScope>
@@ -34,7 +41,11 @@ export function useExactRequestDecision(
   reference: AttentionRequestReference,
   authority: CapturedAuthority,
   answer: ReturnType<typeof useApprovalAnswering>,
+  requireConfirmedReceipt = false,
+  onConfirmed?: (decision: ExactRequestDecision) => void,
+  instanceKey = eventRequestInstance(reference.requestEventId),
 ) {
+  const captureDecision = useCaptureInboxDecision();
   const current = authority.isCurrent();
   const inspection = useApiQuery(
     [...answer.inspectionKey(reference, authority)],
@@ -146,13 +157,25 @@ export function useExactRequestDecision(
   const attempted = attempts.some((status) => status !== 'idle');
   const response = useMutation({
     mutationKey,
-    meta: { isAuthorityCurrent: authority.isCurrent },
-    mutationFn: async (decision: 'accept' | 'decline') => {
+    meta: {
+      isAuthorityCurrent: authority.isCurrent,
+      inboxAuthorityKey: authority.authorityKey,
+      inboxApiBase: authority.apiBase,
+      inboxRequestInstanceKey: instanceKey,
+    },
+    mutationFn: async (decision: ExactRequestDecision) => {
       if (!authority.isCurrent())
         throw new Error(
           'Station authorization changed. Close and inspect the request again.',
         );
-      return answer.exact(reference, decision, authority);
+      const publishDecision = captureDecision(instanceKey, authority);
+      const result = await answer.exact(reference, decision, authority);
+      if (
+        requireConfirmedReceipt &&
+        !isAcceptedRequestReceipt(result.receipt, reference.threadId)
+      )
+        throw new Error('Check the chat for the request outcome.');
+      return { ...result, publishDecision };
     },
     onError: () => {
       for (const mutation of queryClient
@@ -166,7 +189,21 @@ export function useExactRequestDecision(
         });
       }
     },
-    onSuccess: () => {
+    onSuccess: (result, decision) => {
+      if (requireConfirmedReceipt && authority.isCurrent()) {
+        onConfirmed?.(decision);
+        void queryClient.invalidateQueries({
+          queryKey: [
+            'notifications',
+            authority.apiBase,
+            authority.authorityKey,
+          ],
+        });
+      }
+      if (isAcceptedRequestReceipt(result.receipt, reference.threadId))
+        result.publishDecision(
+          decision === 'accept' ? 'Allowed once.' : 'Denied.',
+        );
       void queryClient.invalidateQueries({ queryKey: ['attention'] });
     },
   });
@@ -379,7 +416,7 @@ export function RequestInspectionDialog({
                   disabled={response.isPending || response.isError}
                   onClick={() => decide('accept')}
                 >
-                  Approve once
+                  Allow once
                 </Button>
               </ResponsiveSurfaceActions>
             )}

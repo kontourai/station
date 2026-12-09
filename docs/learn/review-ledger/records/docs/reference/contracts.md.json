@@ -428,7 +428,9 @@
 
     "packages/contracts/src/setup-bundle.ts",
 
-    "packages/contracts/src/__tests__/setup-bundle.test.ts"
+    "packages/contracts/src/__tests__/setup-bundle.test.ts",
+
+    "packages/contracts/src/attention-request-instance.ts"
   ],
 
   "checks": [

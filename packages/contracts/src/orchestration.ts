@@ -901,6 +901,13 @@ export interface OrchestrationDelegationContext {
 /** See `OrchestrationDelegationContext.peerPendingRequest`. */
 export interface OrchestrationPeerPendingRequest {
   id: string;
+  /** Opening identity minted by the local delegation recorder. */
+  instanceId?: string;
+  /**
+   * Last exact event observed for identity, even when a later read is sparse.
+   * Null means no exact event has been observed. Older records omit this field.
+   */
+  instanceEventId?: string | null;
   /** The paired Station's `requestType`, when it reported a known one. */
   type?: CanonicalRequestType;
   /** The paired Station's request title, bounded. */
@@ -1540,6 +1547,7 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   transitionSource?: SessionTransitionSource;
   pendingReview?: boolean;
   blockedReason?: string;
+  failureCode?: string;
   /**
    * Compact attribution for the current failed/stopped outcome. This is
    * absent for clean completion and for terminal sessions with no known cause.

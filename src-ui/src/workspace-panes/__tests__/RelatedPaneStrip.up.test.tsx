@@ -765,5 +765,5 @@ test('a saved legacy Activity collection opener returns to the inbox', async () 
   mount();
   await waitFor(() => expect(model).not.toBeNull());
   act(() => screen.getByRole('button', { name: 'Up to Legacy work' }).click());
-  await waitFor(() => expect(window.location.pathname).toBe('/notifications'));
+  await waitFor(() => expect(window.location.pathname).toBe('/inbox'));
 });

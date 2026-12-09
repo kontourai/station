@@ -26,8 +26,8 @@ describe('Activity retirement', () => {
     ).toBe('/?surface=chat&session=child%2Fone');
   });
   test('sessionless legacy links land on the inbox and Activity is absent from the surface registry', () => {
-    expect(getLegacyPathRedirect('/activity')).toBe('/notifications');
-    expect(getLegacyPathRedirect('/?surface=activity')).toBe('/notifications');
+    expect(getLegacyPathRedirect('/activity')).toBe('/inbox');
+    expect(getLegacyPathRedirect('/?surface=activity')).toBe('/inbox');
     expect(REGION_SURFACE_REGISTRY.has('activity')).toBe(false);
     expect(
       APP_DESTINATION_REGISTRY.getRegistered().some(

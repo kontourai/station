@@ -3,9 +3,11 @@ import {
   type AttentionItem,
   type AttentionProjection,
   type AttentionSourceUnavailable,
+  attentionProjectCounts,
   type DevicePairingAttentionItem,
   type GateReviewAttentionItem,
   isAcknowledgeableAttentionKind,
+  isNeedsYouAttentionItem,
   isPendingAttentionItem,
   isStandingAttentionKind,
   type PluginLifecycleProposalAttentionItem,
@@ -15,6 +17,18 @@ import {
   type SessionFailedAttentionItem,
   type SetupIncompleteAttentionItem,
 } from '@kontourai/station-contracts/attention';
+import {
+  eventRequestInstance,
+  gateExceptionInstance,
+  gateReviewInstance,
+  noticeRequestInstance,
+  pairingRequestInstance,
+  peerRequestInstance,
+  pluginProposalInstance,
+  proposedChangeInstance,
+  registryRequestInstance,
+  toolRequestInstance,
+} from '@kontourai/station-contracts/attention-request-instance';
 import type { DevicePairingRequest } from '@kontourai/station-contracts/environment-security';
 import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
 import {
@@ -32,7 +46,10 @@ import {
   foldedSessionLifecycleState,
   isSessionLifecycleStateAtRest,
 } from '@kontourai/station-contracts/session-lifecycle';
-import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
+import {
+  activityDeepLink,
+  INBOX_PATH,
+} from '@kontourai/station-contracts/surface-deep-link';
 import {
   isHostedSessionReadAuthority,
   type SessionReadAuthority,
@@ -511,13 +528,14 @@ export class AttentionProjectionService {
             .map((request) => ({
               id: `tool-request:${request.id}`,
               kind: 'tool-request' as const,
+              requestInstanceId: toolRequestInstance(request.id),
               title: `${request.sourceName} for ${request.projectName}`,
               body: `${request.requesterName} requested this tool.`,
               createdAt: request.createdAt,
               updatedAt: request.updatedAt,
               projectSlug: request.projectSlug,
               source: { requestId: request.id },
-              openHref: `/notifications?toolRequest=${encodeURIComponent(request.id)}`,
+              openHref: `${INBOX_PATH}?toolRequest=${encodeURIComponent(request.id)}`,
             }))
         : []),
       ...gateReviews.items,
@@ -568,6 +586,8 @@ export class AttentionProjectionService {
     return {
       items,
       pendingCount,
+      needsYouCount: items.filter(isNeedsYouAttentionItem).length,
+      needsYouCountByProject: Object.fromEntries(attentionProjectCounts(items)),
       // #2064 review (c): absent when the read covered everything, so a
       // consumer cannot mistake an empty array for "not reported".
       ...(gateReviews.unavailable.length > 0
@@ -642,6 +662,7 @@ export class AttentionProjectionService {
   async acknowledge(
     itemId: string,
     authority?: SessionReadAuthority,
+    expectedUpdate?: string,
   ): Promise<boolean> {
     if (!this.acknowledgementStore) return false;
     const readAuthority = authority ?? this.defaultReadAuthority();
@@ -653,6 +674,13 @@ export class AttentionProjectionService {
     const { items } = await this.list(readAuthority);
     const item = items.find((candidate) => candidate.id === itemId);
     if (!item) return false;
+    if (
+      expectedUpdate !== undefined &&
+      (item.updatedAt !== expectedUpdate ||
+        !isPendingAttentionItem(item) ||
+        isNeedsYouAttentionItem(item))
+    )
+      return false;
     // Two disjoint refusals, one declaration each, both in the contract: a
     // standing notice is still true after the dismissal, and a
     // decision-resolved item (#2064 (a)) has exactly one way to stop being
@@ -1015,6 +1043,13 @@ export class AttentionProjectionService {
             environmentId: session.delegation.environmentId,
             taskId: session.delegation.taskId,
             requestId: peerRequest.id,
+            instanceId:
+              peerRequest.instanceId ??
+              peerRequestInstance(
+                session.delegation.environmentId,
+                session.delegation.taskId,
+                peerRequest.id,
+              ),
             ...(peerRequest.type ? { requestType: peerRequest.type } : {}),
             ...(peerRequest.eventId && peerRequest.threadId
               ? {
@@ -1034,9 +1069,13 @@ export class AttentionProjectionService {
             peerRequestReference.requestType,
           )
         : undefined;
+    const requestInstanceId = peer
+      ? peerRequestReference?.instanceId
+      : openRequest && eventRequestInstance(openRequest.eventId);
     return {
       id: `${kind}:${session.threadId}`,
       kind,
+      ...(requestInstanceId ? { requestInstanceId } : {}),
       title: presentation.title,
       ...(presentation.body ? { body: presentation.body } : {}),
       ...(openRequest ? { requestType: openRequest.requestType } : {}),
@@ -1143,9 +1182,23 @@ export class AttentionProjectionService {
     const requestReference = openRequest
       ? attentionRequestReference(openRequest, stringValue(metadata.threadId))
       : undefined;
+    const eventId =
+      openRequest?.eventId ??
+      (metadata.requestKind === 'orchestration'
+        ? stringValue(metadata.requestEventId)
+        : undefined);
+    const registryId =
+      metadata.requestKind === 'registry'
+        ? stringValue(metadata.approvalId)
+        : undefined;
     return {
       id: `approval:${notification.id}`,
       kind: 'approval',
+      requestInstanceId: eventId
+        ? eventRequestInstance(eventId)
+        : registryId
+          ? registryRequestInstance(registryId)
+          : noticeRequestInstance(notification.id),
       ...(guardianReason ? { guardianReason } : {}),
       title: presentation.title,
       ...(presentation.body ? { body: presentation.body } : {}),
@@ -1260,6 +1313,7 @@ export class AttentionProjectionService {
     return this.proposedChanges.list({ status: ['pending'] }).map((change) => ({
       id: `proposed-change:${change.id}`,
       kind: 'proposed-change' as const,
+      requestInstanceId: proposedChangeInstance(change.id),
       title: change.path,
       body: `${change.changeType} from ${change.sourceRuntime}`,
       createdAt: change.createdAt,
@@ -1307,6 +1361,7 @@ export class AttentionProjectionService {
       return {
         id: `plugin-lifecycle-proposal:${proposal.id}`,
         kind: 'plugin-lifecycle-proposal' as const,
+        requestInstanceId: pluginProposalInstance(proposal.id),
         // The title names the verb and where the code would come from; the
         // full source (host and path apart) and the agent's quoted rationale
         // render in the row itself, never as Station's own `body` sentence.
@@ -1377,6 +1432,7 @@ export class AttentionProjectionService {
         .map((review) => ({
           id: `gate-review:${review.reviewSessionRef}`,
           kind: 'gate-review' as const,
+          requestInstanceId: gateReviewInstance(review.reviewSessionRef),
           title: review.sessionName,
           body: `${review.pendingDecisions} awaiting a decision · ${review.workflowSubjectRef}`,
           createdAt: review.updatedAt,
@@ -1468,6 +1524,7 @@ export class AttentionProjectionService {
           return {
             id: `device-pairing:${request.requestId}`,
             kind: 'device-pairing' as const,
+            requestInstanceId: pairingRequestInstance(request.requestId),
             title: request.requireAccountBinding
               ? 'A browser is asking for access'
               : 'A device is asking to pair',
@@ -1505,7 +1562,7 @@ export class AttentionProjectionService {
             viewerCanDecide: decidable,
             viewerCanApprove: decision.approve,
             viewerCanDeny: decision.deny,
-            openHref: `/notifications?pairing=${encodeURIComponent(request.requestId)}`,
+            openHref: `${INBOX_PATH}?pairing=${encodeURIComponent(request.requestId)}`,
             source: {
               requestId: request.requestId,
               ...(notificationId ? { notificationId } : {}),
@@ -1794,6 +1851,7 @@ function projectGateOutcome(
         ...base,
         id: `gate-exception:${runId}:${gate.id}`,
         kind: 'gate-exception',
+        requestInstanceId: gateExceptionInstance(runId, gate.id, gate.attempt),
         title: `Exception pending: ${gate.step_id}`,
         limitExceeded: true,
       };
@@ -1866,6 +1924,7 @@ export function buildSessionFailedItem(
     openHref: sessionOpenHref(session),
     source: { threadId: session.threadId },
     engine: session.provider,
+    ...(session.failureCode ? { failureCode: session.failureCode } : {}),
     ...(agent ? { agent } : {}),
   };
 }

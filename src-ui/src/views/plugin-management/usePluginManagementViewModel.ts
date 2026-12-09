@@ -1,3 +1,4 @@
+import { pluginProposalInstance } from '@kontourai/station-contracts/attention-request-instance';
 import {
   type PermissionTier,
   PLUGIN_PROPOSAL_QUERY_KEY,
@@ -40,6 +41,10 @@ import {
   describePermission,
   revokeNeedsConfirmation,
 } from '../../core/permission-vocabulary';
+import {
+  publishInboxDecision,
+  useRecordInboxDecision,
+} from '../../hooks/useRecordInboxDecision';
 import { useUrlSelection } from '../../hooks/useUrlSelection';
 import { installMatchesProposal } from '../../utils/pluginProposal';
 import {
@@ -90,6 +95,23 @@ function readRequestedProposalId(): string | null {
 }
 
 export function usePluginManagementViewModel() {
+  const recordDecision = useRecordInboxDecision();
+  const captureProposal = (id: string | undefined) => {
+    if (!id) return undefined;
+    const record = recordDecision(pluginProposalInstance(id), 'Completed.');
+    return (result: object) => {
+      const proposal = 'proposal' in result ? result.proposal : undefined;
+      if (
+        proposal &&
+        typeof proposal === 'object' &&
+        'id' in proposal &&
+        proposal.id === id &&
+        'status' in proposal &&
+        proposal.status === 'completed'
+      )
+        record();
+    };
+  };
   const { apiBase } = useApiBase();
   const { setLayout, updateParams } = useNavigation();
   const queryClient = useQueryClient();
@@ -515,7 +537,8 @@ export function usePluginManagementViewModel() {
     const proposalId = installMatchesProposal(activeProposal, source)
       ? activeProposal?.id
       : undefined;
-    installMutation.mutate(
+    const confirmProposal = captureProposal(proposalId);
+    const mutation = installMutation.mutateAsync(
       {
         source,
         ...(proposalId ? { proposalId } : {}),
@@ -713,6 +736,7 @@ export function usePluginManagementViewModel() {
         },
       },
     );
+    publishInboxDecision(mutation, confirmProposal);
   }
 
   /**
@@ -789,7 +813,9 @@ export function usePluginManagementViewModel() {
 
   function updatePlugin(name: string, proposalId?: string) {
     setMessage(null);
-    updateMutation.mutate(proposalId ? { name, proposalId } : name, {
+    const confirmProposal = captureProposal(proposalId);
+    const target = proposalId ? { name, proposalId } : name;
+    const mutation = updateMutation.mutateAsync(target, {
       onSuccess: (data) => {
         const unapplied = pluginLifecycleUnapplied(data);
         if (unapplied) {
@@ -815,6 +841,7 @@ export function usePluginManagementViewModel() {
       },
       onError: (error) => setMessage({ type: 'error', text: error.message }),
     });
+    publishInboxDecision(mutation, confirmProposal);
   }
 
   /** #2323 S5: the open update proposal the person confirmed. */
@@ -838,7 +865,9 @@ export function usePluginManagementViewModel() {
         ? activeProposal.id
         : undefined;
     if (activeProposal?.kind === 'remove') setActiveProposal(null);
-    removeMutation.mutate(proposalId ? { name, proposalId } : name, {
+    const confirmProposal = captureProposal(proposalId);
+    const target = proposalId ? { name, proposalId } : name;
+    const mutation = removeMutation.mutateAsync(target, {
       onSuccess: async (result) => {
         // Short on purpose: the toast sits over the top of a phone's list and
         // must stay within two lines at 320px so it covers no control.
@@ -871,6 +900,7 @@ export function usePluginManagementViewModel() {
       },
       onError: (error) => setMessage({ type: 'error', text: error.message }),
     });
+    publishInboxDecision(mutation, confirmProposal);
   }
 
   async function revokePermission(pluginName: string, permission: string) {

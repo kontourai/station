@@ -17,6 +17,7 @@ const inspection = {
   requestType: 'permission',
   provider: 'claude',
   title: 'Approve fixture',
+  decisionBody: 'Read report.json',
   openedAt: '2026-09-04T00:00:00Z',
   answerability: { answerable: true },
   canRespond: true,
@@ -82,6 +83,16 @@ describe('exact request SDK boundary', () => {
         reference,
       ),
     ).toThrow(/answerability/);
+  });
+  test('does not surface blank or oversized approval evidence', () => {
+    for (const decisionBody of ['  ', 'x'.repeat(1601)]) {
+      expect(
+        parseAttentionRequestInspection(
+          { ...inspection, decisionBody },
+          reference,
+        ),
+      ).not.toHaveProperty('decisionBody');
+    }
   });
   test('a captured authority cannot send through a replacement credential scope', async () => {
     const fetch = vi.fn();

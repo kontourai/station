@@ -1,3 +1,4 @@
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import {
   type AttentionItem,
@@ -6,6 +7,7 @@ import {
   useSnoozeNotificationMutation,
   useUnsnoozeAttentionItemMutation,
 } from '@kontourai/station-sdk';
+import { useRef } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { errorText } from '../../utils/errorText';
@@ -53,6 +55,7 @@ export function useInboxSnooze() {
   );
   const snoozeAttention = useSnoozeAttentionItemMutation(apiBase);
   const unsnoozeAttention = useUnsnoozeAttentionItemMutation(apiBase);
+  const wakingInstanceKey = useRef<string>(undefined);
   const snoozeStored = useSnoozeNotificationMutation();
   const failed = (error: unknown) =>
     toastStore.show(
@@ -87,8 +90,10 @@ export function useInboxSnooze() {
           },
         ),
       ),
-    unsnooze: (item: AttentionItem) =>
+    unsnooze: (item: AttentionItem, onSuccess?: () => void) => {
+      wakingInstanceKey.current = requestInstanceKey(item);
       unsnoozeAttention.mutate(item.id, {
+        onSuccess,
         onError: (error) =>
           toastStore.show(
             `Couldn't wake it: ${errorText(error)}`,
@@ -98,10 +103,11 @@ export function useInboxSnooze() {
             undefined,
             'error',
           ),
-      }),
+      });
+    },
     unsnoozePending: unsnoozeAttention.isPending,
-    unsnoozingItemId: unsnoozeAttention.isPending
-      ? unsnoozeAttention.variables
+    unsnoozingInstanceKey: unsnoozeAttention.isPending
+      ? wakingInstanceKey.current
       : undefined,
     notification: (notification: Notification, until: Date) =>
       new Promise<void>((settled) =>

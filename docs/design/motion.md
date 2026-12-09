@@ -87,31 +87,15 @@ device; its durations are collapsed by the global rule either way. See
 The app shell, page navigation, Schedule surfaces, transient notifications,
 chat, and (station#753) every remaining legacy surface now consume the shared
 grammar. A migrated file has no ceiling, so a new literal duration or easing
-fails the ratchet immediately. `scripts/motion-contract-baseline.json` carries
-exceptions in two files (three counted declarations), both coupled timing constants a token would decouple
-from what they represent rather than express:
+fails the ratchet immediately. `scripts/motion-contract-baseline.json` records
+two exceptions in `VoicePill.css`. The `.voice-pill--listening` and
+`.voice-pill__ring` transitions use `0.08s` because the microphone adapter
+publishes `--audio-scale` and `--audio-glow` on every frame. The shorter duration
+smooths the signal between frames. At 150ms the transition kept restarting
+before completing. `VoicePill.motion-exception.test.ts` pins both values.
 
-- `NotificationHistory.css`'s dismiss-collapse animation duration is `4s`
-  because it visually encodes `UNDO_WINDOW_MS` (the undo window's actual
-  dwell time, from `NotificationHistory.tsx`) rather than a motion-grammar
-  duration.
-  A row held behind the shared Mark done notice (its window is
-  `UNDO_WINDOW_MS` in `undoable-actions.tsx`, 12s) does not use this fade: it
-  stays fully readable until the write runs.
-- `VoicePill.css`'s two audio-reactive transitions (`.voice-pill--listening`,
-  `.voice-pill__ring`) are `0.08s` because `--audio-scale`/`--audio-glow` are
-  republished on every microphone frame (`NovaVoiceSessionAdapter.ts`
-  `handleMicrophoneFrame`) — Direct manipulation, not Feedback/state: the
-  duration is a signal-smoothing time constant tied to how fast the signal
-  itself updates, not a motion category. `--motion-fast` was tried and
-  reverted: at 150ms the transition restarts before completing on every new
-  frame and never resolves.
-
-Each carries a local test pinning its literal
-(`NotificationHistory.motion-exception.test.ts`,
-`VoicePill.motion-exception.test.ts`) per the exception rule above. Lower
-both the global count and the affected per-file ceiling whenever a future
-addition needs a temporary exception.
+Inbox and bell completion share the Undo hold in `undoable-actions.tsx`.
+The hold lives in the completion controller.
 
 ## Route entrance
 

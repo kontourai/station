@@ -56,8 +56,8 @@ Open the Station name at the top of the computer’s window and choose
 **Connect a device**. If the dialog offers a pairing code, scan it with the
 phone app. Otherwise open the Station’s address in the phone’s browser, choose
 **Other ways to connect**, then **Enter Station address** and **Request
-access**. Under **Notifications** on the computer, choose **Review** and
-approve the phone. Open the Task on the phone, write a reply and send it; the
+access**. Open the bell on the computer, review the request and approve the
+phone. Open the Task on the phone, write a reply and send it; the
 room on the computer shows it. [Connect your phone](#connect-your-phone) has
 the address options and the approval steps.
 
@@ -1300,8 +1300,7 @@ The app's download policy is in the panel; server policies remain in Settings.
 Toasts report short outcomes. Hovering, focusing, or opening their details pauses
 the reading time, as does leaving the app. A desktop shows two at a time and a phone
 one; the rest wait behind one row, **{n} more · View all**, with **Dismiss all**.
-**Notifications** includes recent local messages and a clear action, separately
-from the server-backed attention inbox. Only messages explicitly approved for safe
+**Inbox** includes recent app messages below the Station’s work updates. Only messages explicitly approved for safe
 recall survive a reload, on this device and for the selected Station. Actions and
 raw error details are never saved in that recall. Approvals keep their existing
 durable request flow.
@@ -1917,7 +1916,7 @@ the meaning of linked-work states.
 
 ## Inspect Approval And Review Evidence
 
-Open approval requests in **Notifications** and independent-review receipts
+Open approval requests in **Inbox** and independent-review receipts
 in the Project's **Review** layout. Inspecting a request does not approve or deny
 it. Home no longer offers starter inspection cards.
 
@@ -2094,33 +2093,29 @@ promotion or retirement action.
 
 ## Return to a decision
 
-Open Notifications, or the bell, to find work that needs your attention. Each
-row names the Station, Project and chat it belongs to when known. When an approval or
-permission has recorded request evidence, its row offers **Approve once** and
-**Deny**; **Details** shows the full request first. Both answer that exact
-request version, once. A review request with recorded evidence offers
-**Inspect request** instead, where **Request identity** shows its exact record.
-On the Notifications page, use **Mark done** for attention items and
-**Dismiss** for Activity notifications. **Undo** (or **⌘Z**) cancels the write
-while the notice is open. Reloading, closing the tab or switching Stations
-during that window also cancels it. A failed run represents its related
-failure notification, so Mark done on the page clears both.
+Open the bell to see the work that needs you and the latest updates. The badge
+counts pending decisions you can see on this Station. Choose **Open inbox** for
+the full list. Filter by Project or search, and switch between **All**,
+**Needs you** and **Snoozed**. The Snoozed tab appears when the Attention
+snooze preview is on.
 
-In the bell panel, tap a notification to open its destination. **Mark done**
-is visible on failed sessions, and in **⋯** on approvals. The panel stays open: the
-row collapses in place to "Marked done" with an **Undo** button, and the same
-notice as the page appears. Either **Undo** (or **⌘Z**) cancels the write. Use
-**⋯** to find **Snooze** and **Dismiss** where available. Snooze uses the same time choices as Chats and is available
-with the Attention snooze preview. On phones, drag the handle to resize the panel.
-Use the × in the top corner to close it. With the Swipe actions preview, swipe a
-row to reveal its available actions.
-Snoozing or dismissing a notification keeps the panel open. A dismissal
-offers **Undo** in the list.
+For an approval that Station can verify, the row shows the command before
+**Allow once**. Expand a clipped command with **Show all** before allowing it.
+**Deny** remains available for a verified request that can be declined.
+**Open chat** takes you to requests requiring fuller review and to any
+session permission choices. A confirmed answer stays in place in the list
+until it refreshes. Answer a local question by writing in its row.
 
-A conversation’s Chats row also shows the request and **Approve once** or
-**Deny** when Station can inspect one exact request and you can answer it.
-Open the chat from its row to review an approval when those controls are
-unavailable.
+Use **Mark all done** on the Inbox’s Updates group or **Mark updates done** on
+the bell’s visible updates. You can also mark a single update done from its
+row menu. **Undo** or **⌘Z** cancels a completion while its notice is open.
+Changing Stations or account during the hold cancels the write. A failed chat
+and its matching failed turn share a row, while a general automation notice
+keeps its own **Open Automations** action.
+
+On a phone, the bell opens a sheet. Use the × to close it. With the Swipe
+actions preview, swipe an update row to reveal its available actions. Use
+**Snooze** with the Attention snooze preview to set work aside until later.
 
 For a task that runs on a paired Station, the card shows **Allow** and **Deny**
 for that Station's approval when your access here permits it. The paired Station
@@ -2135,5 +2130,4 @@ When the approval guardian asks you to review a call after repeated denials,
 A resolved or changed request must be inspected again from refreshed attention.
 A request that cannot currently be answered remains visible without decision
 buttons. If the decision cannot be confirmed, **Check request again** refreshes
-its state before another attempt. Other notifications retain their existing
-Session and action controls.
+its state before another attempt.

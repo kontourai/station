@@ -1124,6 +1124,18 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     expect(approvalRegistry.has('live-approval')).toBe(false);
   });
 
+  test('a Project member cannot obtain Inbox reply or approval controls before sending anything', async () => {
+    const { base } = await setup();
+    for (const resource of ['input-requests', 'requests']) {
+      const read = await asAccount(
+        base,
+        `/api/orchestration/sessions/fixture-thread/${resource}/fixture-request?eventId=fixture-event`,
+      );
+      expect(read.status).toBe(403);
+      expect(read.body?.code).toBe('member_agent_turns_unavailable');
+    }
+  });
+
   test('an account whose authentication is unavailable is refused before boot or the Agent list answers', async () => {
     const { base } = await setup();
     // The deployment-authentication boundary answers a provider outage

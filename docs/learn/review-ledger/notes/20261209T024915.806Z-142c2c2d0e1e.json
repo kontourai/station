@@ -1,0 +1,95 @@
+{
+  "revision": "2f1da7ffc1628eb9dca97fc009736781551ddfc4",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Reviewed the optional viewer-scoped counts and the older-Station fallback against GET /api/attention. The managed-chat walkthrough and exact decision write contract are still accurate.","inputs":["docs/reference/session-api.md","src-server/services/projects/attention-projection.ts","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the optional viewer-scoped counts and the older-Station fallback against GET /api/attention. The managed-chat walkthrough and exact decision write contract are still accurate.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the public AttentionProjection fields. Existing readers can consume either server shape, and the new optional map contains only viewer-visible Projects with pending decisions.","inputs":["packages/contracts/src/attention.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the server projection after access filtering, acknowledgement and snooze decoration. Overall and per-Project Needs you totals use the same decision classification. The retained setup and push-read claims do not depend on the additional field.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the server projection after access filtering, acknowledgement and snooze decoration. Overall and per-Project Needs you totals use the same decision classification. The retained setup and push-read claims do not depend on the additional field.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the server projection after access filtering, acknowledgement and snooze decoration. Overall and per-Project Needs you totals use the same decision classification. The retained setup and push-read claims do not depend on the additional field.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the same-URL transition fixture. It waits for the next viewer response and checks the server field takes precedence, with a separate older-response fallback case.","inputs":["src-ui/src/__tests__/ProjectSidebar.test.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the card action spacing and phone controls. Questions and exact approvals begin their links at the same inset. The removed phone rule targeted an action slot already retired.","inputs":["src-ui/src/components/attention/AttentionCard.css"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the exact request and feedback paths. The shared feedback mutation resolves its own chat and uses the captured request authority. Existing setup and full review routes still have their documented affordances.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the exact request and feedback paths. The shared feedback mutation resolves its own chat and uses the captured request authority. Existing setup and full review routes still have their documented affordances.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the exact inspection and response semantics. The historical walkthrough capture still demonstrates the older inspector, and the current Inbox confirmation comes from an accepted matching receipt.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the exact inspection and response semantics. The historical walkthrough capture still demonstrates the older inspector, and the current Inbox confirmation comes from an accepted matching receipt.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the exact inspection and response semantics. The historical walkthrough capture still demonstrates the older inspector, and the current Inbox confirmation comes from an accepted matching receipt.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the exact inspection and response semantics. The historical walkthrough capture still demonstrates the older inspector, and the current Inbox confirmation comes from an accepted matching receipt.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the exact inspection and response semantics. The historical walkthrough capture still demonstrates the older inspector, and the current Inbox confirmation comes from an accepted matching receipt.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the shared decision controls against chat and Inbox. The shared danger tone is restored and a clipped command still requires expansion before Allow once.","inputs":["src-ui/src/components/chat/InputRequestDecision.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the Inbox motion claims against the current panel and shared rows. Metadata moves above the title and links share one treatment. The swipe transition and the Undo hold still use their existing owners.","inputs":["src-ui/src/components/notifications/NotificationHistory.css"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the bell lifecycle and the exact decision callback. A matching accepted receipt retains the collapsed row only for the current Station authority and open panel. The attention refresh continues to drive the badge.","inputs":["src-ui/src/components/notifications/NotificationHistory.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed shared update rendering and row actions. The status and time are above the title, the delivery flag stays with its Done row and ordinary menu actions keep their callbacks without starting a removal animation.","inputs":["src-ui/src/components/notifications/NotificationHistoryRow.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed Project badges against the viewer-scoped attention response. The current server publishes counts from its authorized decorated items and older responses use the existing scoped recount. The running-work and navigation claims keep their owners.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Reviewed Project badges against the viewer-scoped attention response. The current server publishes counts from its authorized decorated items and older responses use the existing scoped recount. The running-work and navigation claims keep their owners.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed Project badges against the viewer-scoped attention response. The current server publishes counts from its authorized decorated items and older responses use the existing scoped recount. The running-work and navigation claims keep their owners.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Reviewed Project badges against the viewer-scoped attention response. The current server publishes counts from its authorized decorated items and older responses use the existing scoped recount. The running-work and navigation claims keep their owners.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed Project badges against the viewer-scoped attention response. The current server publishes counts from its authorized decorated items and older responses use the existing scoped recount. The running-work and navigation claims keep their owners.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Reviewed Project badges against the viewer-scoped attention response. The current server publishes counts from its authorized decorated items and older responses use the existing scoped recount. The running-work and navigation claims keep their owners.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed notification delivery and the cold redirect. The active view cannot consume a foreign Inbox selector while the originating Station is unverified. The tested opener releases the focus and read marker after the verified switch.","inputs":["src-ui/src/lib/notificationStationOpen.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the startup reference against the cold alert handoff. The existing bootstrap call remains in the same location and now holds Inbox selectors until the originating Station is resolved. Other startup claims use the same entry points.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the startup reference against the cold alert handoff. The existing bootstrap call remains in the same location and now holds Inbox selectors until the originating Station is resolved. Other startup claims use the same entry points.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the startup reference against the cold alert handoff. The existing bootstrap call remains in the same location and now holds Inbox selectors until the originating Station is resolved. Other startup claims use the same entry points.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the startup reference against the cold alert handoff. The existing bootstrap call remains in the same location and now holds Inbox selectors until the originating Station is resolved. Other startup claims use the same entry points.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the startup reference against the cold alert handoff. The existing bootstrap call remains in the same location and now holds Inbox selectors until the originating Station is resolved. Other startup claims use the same entry points.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the startup reference against the cold alert handoff. The existing bootstrap call remains in the same location and now holds Inbox selectors until the originating Station is resolved. Other startup claims use the same entry points.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the startup reference against the cold alert handoff. The existing bootstrap call remains in the same location and now holds Inbox selectors until the originating Station is resolved. Other startup claims use the same entry points.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the startup reference against the cold alert handoff. The existing bootstrap call remains in the same location and now holds Inbox selectors until the originating Station is resolved. Other startup claims use the same entry points.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed the startup reference against the cold alert handoff. The existing bootstrap call remains in the same location and now holds Inbox selectors until the originating Station is resolved. Other startup claims use the same entry points.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the current desktop and phone Inbox toolbar and the shared section frame. The archived inspector capture continues to evidence its own earlier layout and the public walkthrough describes the current route.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the current desktop and phone Inbox toolbar and the shared section frame. The archived inspector capture continues to evidence its own earlier layout and the public walkthrough describes the current route.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the current desktop and phone Inbox toolbar and the shared section frame. The archived inspector capture continues to evidence its own earlier layout and the public walkthrough describes the current route.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the current desktop and phone Inbox toolbar and the shared section frame. The archived inspector capture continues to evidence its own earlier layout and the public walkthrough describes the current route.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the current desktop and phone Inbox toolbar and the shared section frame. The archived inspector capture continues to evidence its own earlier layout and the public walkthrough describes the current route.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the current Inbox tabs, project search, page-level Updates and exact decision controls against the starter workflow. The archived inspector media remains labeled as the earlier layout.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the current Inbox tabs, project search, page-level Updates and exact decision controls against the starter workflow. The archived inspector media remains labeled as the earlier layout.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the current Inbox tabs, project search, page-level Updates and exact decision controls against the starter workflow. The archived inspector media remains labeled as the earlier layout.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the current Inbox tabs, project search, page-level Updates and exact decision controls against the starter workflow. The archived inspector media remains labeled as the earlier layout.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the current Inbox tabs, project search, page-level Updates and exact decision controls against the starter workflow. The archived inspector media remains labeled as the earlier layout.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]}
+  ]
+}

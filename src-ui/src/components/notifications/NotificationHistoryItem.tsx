@@ -1,143 +1,244 @@
-import type { Notification } from '@kontourai/station-contracts/notification';
-import type { ReactNode } from 'react';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
-  type AnswerabilityView,
-  NOT_APPLICABLE,
-} from '../../utils/answerability';
+  type Notification,
+  notificationSessionHref,
+} from '@kontourai/station-contracts/notification';
+import { useNotificationActionMutation } from '@kontourai/station-sdk';
+import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
+import type { ReactNode } from 'react';
+import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
+import {
+  activateNotification,
+  agentAttributionLabel,
+  notificationOpenTarget,
+} from '../../lib/notification-activation';
+import { notificationOpenTarget as parseOpenTarget } from '../../lib/notificationOpen';
+import {
+  isPlainLeftClick,
+  navigateToAttentionTarget,
+} from '../../utils/attentionOpen';
 import { notificationCategoryLabel } from '../../utils/notificationLabels';
 import {
   notificationBody,
   notificationDetail,
   notificationSessionTitle,
 } from '../../utils/notifications';
-import { DISMISS_ACTIVITY_ACTION } from '../attention/notificationRowActions';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
+import { DecisionError } from './DecisionError';
 import { InboxContextLine, type InboxContextPart } from './inboxContext';
 import { notificationMark } from './inboxPresentation';
 import { NoticeAction } from './NoticeAction';
-import {
-  NotificationEnvelopeControls,
-  NotificationTitle,
-} from './NotificationEnvelopeControls';
+import { useNotificationMuteActions } from './NotificationEnvelopeControls';
 import { NotificationHistoryRow } from './NotificationHistoryRow';
 import type { RowMenuItem } from './RowMenu';
 
-/**
- * One row of the popover's "Activity" tab.
- *
- * archive#1780: this list renders `notifications minus attention-projected`,
- * so a stranded approval that the attention projection correctly dropped
- * surfaces HERE — and it used to arrive with live Allow/Deny buttons that
- * dispatch into a guaranteed server rejection. The fix is annotation, not a
- * second suppression: the row stays, its actions are disabled, and it says
- * which process observed what, and when. Dismiss stays live because a
- * dismissal is a real user decision, unlike the synthetic `actioned` the
- * old write-time pass recorded on the user's behalf.
- */
+type Scope = NonNullable<AttentionInboxController['authority']>;
+
+export function UpdateLink({
+  href,
+  label,
+  authority,
+  onOpen,
+}: {
+  href: string;
+  label: string;
+  authority: Scope;
+  onOpen?: () => void;
+}) {
+  return (
+    <a
+      href={href}
+      className="notification-history__action"
+      onClick={(event) => {
+        if (!isPlainLeftClick(event)) return;
+        event.preventDefault();
+        if (!authority.isCurrent()) return;
+        navigateToAttentionTarget(href);
+        onOpen?.();
+      }}
+    >
+      {label}
+    </a>
+  );
+}
+
 export function NotificationHistoryItem({
   notification,
-  answerability = NOT_APPLICABLE,
-  isActionPending,
-  isDismissPending,
-  onAction,
-  onDismiss,
-  onOpen,
-  context = [],
-  feedback,
-  menuItems = [],
+  authority,
+  menuItems,
   onManagementStart,
+  onOpen,
+  context,
+  deliveryFlag,
 }: {
   notification: Notification;
-  answerability?: AnswerabilityView;
-  isActionPending: boolean;
-  isDismissPending: boolean;
-  onAction: (notificationId: string, actionId: string) => void;
-  onDismiss: (notificationId: string) => void;
-  onOpen: () => void;
-  /** Station · Project · Chat · Agent · Engine, from `useInboxContext`. */
-  context?: readonly InboxContextPart[];
-  /** This row's own action outcome (an error with its recovery), if any. */
-  feedback?: ReactNode;
-  /** Extra items for the row's ⋯ menu (snooze), before its dismiss. */
-  menuItems?: readonly RowMenuItem[];
+  authority: Scope;
+  menuItems: readonly RowMenuItem[];
   onManagementStart?: () => void;
+  onOpen?: () => void;
+  context: readonly InboxContextPart[];
+  deliveryFlag?: ReactNode;
 }) {
+  const action = useNotificationActionMutation();
+  const envelope = readNotificationEnvelope(notification);
+  const mute = useNotificationMuteActions(envelope, authority);
+  const target = envelope && notificationOpenTarget(envelope);
+  const threadId =
+    notification.metadata?.sessionId ?? notification.metadata?.threadId;
+  const rawLink = notification.metadata?.link;
+  const link =
+    typeof rawLink === 'string' && parseOpenTarget(rawLink)
+      ? rawLink
+      : undefined;
+  const declaredAction = notification.actions?.[0];
+  const scheduler =
+    notification.source === 'scheduler' &&
+    ['job-failure', 'external-monitor', 'scheduler-unhealthy'].includes(
+      notification.category,
+    ) &&
+    declaredAction?.id === 'view-scheduler';
+  const blocking = notification.source === 'approval-inbox';
+  const sessionTitle = notificationSessionTitle(notification);
+  const title = sessionTitle ?? notification.title;
+  const body = sessionTitle ? undefined : notificationBody(notification);
   const detail = notificationDetail(notification);
-  const body = notificationSessionTitle(notification)
-    ? undefined
-    : notificationBody(notification);
-  // Only an OBSERVED negative disables anything. `unknown` renders its gap
-  // and leaves the buttons alone: a surface that could not look has no
-  // standing to gate an action, and enforcement is server-side regardless.
-  const unanswerable = answerability.status === 'unanswerable';
-  const notice =
-    answerability.status === 'unanswerable' ||
-    answerability.status === 'unknown'
-      ? answerability.notice
-      : null;
-  // archive#1780: a disabled button announces only "dimmed" to a screen
-  // reader. The reason is on screen for a sighted reader and was inaudible to
-  // everyone else — the same "renders the basis" contract, one modality over.
-  const noticeId = notice
-    ? `notification-answerability-${notification.id}`
-    : undefined;
-  const actions = notification.actions ?? [];
-  const rowItems: RowMenuItem[] = [
-    {
-      id: 'dismiss',
-      label: DISMISS_ACTIVITY_ACTION.label,
-      disabled: isDismissPending,
-      onSelect: () => onDismiss(notification.id),
-    },
-    ...menuItems,
-  ];
+  const providerRefusal =
+    notification.source === 'turn-completion' &&
+    notification.metadata?.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE;
+  const showProviderRecovery =
+    providerRefusal && !!body && envelope?.audience.kind === 'session-readers';
+  const execute = () => {
+    if (
+      !declaredAction ||
+      blocking ||
+      !authority.isCurrent() ||
+      action.isPending
+    )
+      return;
+    action.mutate(
+      {
+        id: notification.id,
+        actionId: declaredAction.id,
+        requestScope: authority,
+      },
+      {
+        onSuccess: () => {
+          if (!scheduler || !authority.isCurrent()) return;
+          navigateToAttentionTarget('/automations');
+          onOpen?.();
+        },
+      },
+    );
+  };
+  let next: ReactNode;
+  if (scheduler) {
+    next =
+      notification.status !== 'pending' &&
+      notification.status !== 'delivered' ? (
+        <UpdateLink
+          href="/automations"
+          label="Open Automations"
+          authority={authority}
+          onOpen={onOpen}
+        />
+      ) : (
+        <NoticeAction
+          className="notification-history__action"
+          onClick={execute}
+          disabled={action.isPending}
+        >
+          Open Automations
+        </NoticeAction>
+      );
+  } else if (target) {
+    const query = new URLSearchParams(target.params).toString();
+    next = (
+      <a
+        className="notification-history__action"
+        href={query ? `${target.path}?${query}` : target.path}
+        onClick={(event) => {
+          if (!isPlainLeftClick(event)) return;
+          event.preventDefault();
+          if (!authority.isCurrent()) return;
+          void activateNotification(notification, undefined, authority);
+          onOpen?.();
+        }}
+      >
+        {target.params?.chat || target.params?.session ? 'Open chat' : 'Open'}
+      </a>
+    );
+  } else if (typeof threadId === 'string' && threadId) {
+    next = (
+      <UpdateLink
+        href={notificationSessionHref({ sessionId: threadId })}
+        label="Open chat"
+        authority={authority}
+        onOpen={onOpen}
+      />
+    );
+  } else if (declaredAction && !blocking) {
+    next = (
+      <NoticeAction
+        className="notification-history__action"
+        onClick={execute}
+        disabled={action.isPending}
+      >
+        {declaredAction.label}
+      </NoticeAction>
+    );
+  } else if (link) {
+    next = (
+      <UpdateLink
+        href={link}
+        label="Open"
+        authority={authority}
+        onOpen={onOpen}
+      />
+    );
+  }
   return (
     <NotificationHistoryRow
-      items={rowItems}
-      onManagementStart={onManagementStart}
-      title={<NotificationTitle notification={notification} onOpen={onOpen} />}
+      items={[...menuItems, ...mute.items]}
+      title={title}
       label={notificationCategoryLabel(notification.category)}
       mark={notificationMark(notification)}
       updatedAt={notification.updatedAt}
+      onManagementStart={onManagementStart}
+      openAction={next}
     >
       {body && <div className="notification-history__detail">{body}</div>}
-      {detail && <div className="notification-history__detail">{detail}</div>}
-      <NotificationEnvelopeControls
-        notification={notification}
-        showAttribution={!context.some((part) => part.kind === 'agent')}
-        detailClassName="notification-history__detail"
-        actionsClassName="notification-history__actions"
-        actionClassName="notification-history__action"
-      />
-      {notice && (
-        <div
-          id={noticeId}
-          className="notification-history__detail notification-history__answerability"
-          data-testid="notification-answerability"
-        >
-          {notice}
-        </div>
+      {showProviderRecovery && (
+        <ProviderAmbiguityRecovery
+          target="active-station"
+          className="notification-history__action"
+          onOpen={(href) => {
+            if (!authority.isCurrent()) return;
+            navigateToAttentionTarget(href);
+            onOpen?.();
+          }}
+        />
       )}
-      <InboxContextLine parts={context} compact />
-      {feedback}
-      {actions.length > 0 && (
-        <div className="notification-history__footer-row">
-          <div className="notification-history__actions">
-            {actions.map((action) => (
-              <NoticeAction
-                key={action.id}
-                type="button"
-                className={`notification-history__action notice-action--${action.variant ?? 'secondary'}`}
-                data-variant={action.variant ?? 'secondary'}
-                onClick={() => onAction(notification.id, action.id)}
-                disabled={isActionPending || unanswerable}
-                aria-describedby={unanswerable ? noticeId : undefined}
-              >
-                {action.label}
-              </NoticeAction>
-            ))}
+      {detail &&
+        (providerRefusal ? (
+          body && (
+            <details className="notification-history__raw">
+              <summary>Details</summary>
+              <p>{detail}</p>
+            </details>
+          )
+        ) : (
+          <div className="notification-history__detail">{detail}</div>
+        ))}
+      {envelope?.source.kind === 'agent' &&
+        !context.some((part) => part.kind === 'agent') && (
+          <div className="notification-history__detail">
+            {agentAttributionLabel(envelope.source)}
           </div>
-        </div>
-      )}
+        )}
+      <InboxContextLine parts={context} compact />
+      {deliveryFlag}
+      {mute.status && <span role="status">{mute.status}</span>}
+      {action.error && <DecisionError error={action.error} />}
     </NotificationHistoryRow>
   );
 }

@@ -145,12 +145,22 @@ vi.mock(
 );
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useNotificationsQuery: () => ({ isLoading: false }),
   useAttentionQuery: () => ({
-    data: { items: [], pendingCount: attentionPendingCount },
+    data: {
+      items: [],
+      pendingCount: attentionPendingCount,
+      needsYouCount: attentionPendingCount,
+    },
   }),
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'header-fixture',
+    isCurrent: () => true,
+  }),
   useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));
 
@@ -295,9 +305,7 @@ describe.skipIf(!chromiumAvailable)(
       const page = await browser.newPage({ viewport });
       try {
         await page.setContent(buildFixtureHtml(markup, true));
-        const box = await page
-          .locator('[aria-label^="Notifications"]')
-          .boundingBox();
+        const box = await page.locator('[aria-label^="Inbox"]').boundingBox();
         expect(box, 'trailing toolbar control not visible').not.toBe(null);
         return box!.x;
       } finally {
@@ -465,9 +473,7 @@ describe.skipIf(!chromiumAvailable)(
           await page.setContent(
             buildFixtureHtml(await renderMarkupForState('connected')),
           );
-          const box = await page
-            .locator('[aria-label="Notifications"]')
-            .boundingBox();
+          const box = await page.locator('[aria-label="Inbox"]').boundingBox();
           expect(box, 'notifications control not visible').not.toBe(null);
           return box!.width;
         } finally {
@@ -593,18 +599,14 @@ describe.skipIf(!chromiumAvailable)(
       };
 
       const desktop = await inventory({ width: 1280, height: 400 });
-      expect(desktop).toEqual(['Default, Station menu', 'Notifications']);
+      expect(desktop).toEqual(['Default, Station menu', 'Inbox']);
       expect(desktop).not.toContain('Profile and settings');
       expect(desktop).not.toContain('Open settings');
 
       // The `connected` fixture names its chip by the Station and its menu at
       // both widths; a state word joins the name only while not connected.
       const phone = await inventory({ width: 390, height: 600 });
-      expect(phone).toEqual([
-        'Default, Station menu',
-        'Notifications',
-        'More actions',
-      ]);
+      expect(phone).toEqual(['Default, Station menu', 'Inbox', 'More actions']);
       expect(phone).not.toContain('Profile and settings');
       expect(phone).not.toContain('Open settings');
     });
@@ -819,7 +821,7 @@ describe.skipIf(!chromiumAvailable)(
 
       // The exact count is what the cap gives up on screen, so it must survive
       // in the accessible name — that is the trade this cap is allowed to make.
-      expect(many.accessibleName).toContain('123 need attention');
+      expect(many.accessibleName).toContain('123 need you');
     });
 
     // The old #1401 dot-only chip budget retired with its behavior; the

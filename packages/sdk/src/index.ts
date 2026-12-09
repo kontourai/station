@@ -558,6 +558,7 @@ export {
   clearFeedbackAnalysis,
   clearNotificationActivity,
   clearNotifications,
+  completeInboxUpdate,
   connectAndMaterializeACPRegistryEngine,
   createACPConnection,
   createAdoptOrchestrationSessionIntent,

@@ -11,6 +11,12 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type {
+  AttentionItem,
+  AttentionProjection,
+} from '@kontourai/station-contracts/attention';
+import type { Notification } from '@kontourai/station-contracts/notification';
+import { useAttentionQuery } from '@kontourai/station-sdk';
 import {
   onlineManager,
   QueryClient,
@@ -22,15 +28,33 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import { createContext, type ReactElement, useContext, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { openChatsStore } from '../contexts/open-chats-store';
 
 // `RegionModelProvider` wraps the whole application, so `useShowSurface`
 // requires it. This harness mounts a fragment of that tree, and nothing
 // here asserts a surface reveal, so the command hook is supplied directly.
+let projectedDecisions: AttentionItem[] = [];
+let sidebarPrincipal: string | undefined;
+const FixturePrincipal = createContext<string | undefined>(undefined);
+
+function projectedQuestion(slug: string) {
+  projectedDecisions.push({
+    id: `question:${slug}`,
+    kind: 'needs_input',
+    title: 'Question',
+    projectSlug: slug,
+    createdAt: '2026-08-02T19:00:00.000Z',
+    updatedAt: '2026-08-02T19:00:00.000Z',
+    openHref: '/?chat=q',
+    source: { threadId: 'q' },
+  });
+  sidebarPrincipal = 'member';
+}
 const featurePreviews = vi.hoisted(
   () => [] as Array<{ id: string; enabled: boolean }>,
 );
@@ -201,9 +225,28 @@ vi.mock('../platform/PlatformProfileContext', () => ({
 // test here — no assertion drops files — so the read is stubbed the same way
 // ChatDockBoundaryDialogsOnDemand stubs it, keeping this harness a sidebar
 // harness rather than a connections one.
+vi.mock('@kontourai/station-connect', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-connect')>()),
+  useConnections: () => ({
+    apiBase: 'http://test.local',
+    activeConnection: null,
+    connections: [],
+  }),
+  useConnectionStatus: () => ({ status: 'connected', failureStreak: 0 }),
+  usePendingPairingApproval: () => null,
+}));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://test.local' }),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => {
+    const captured = useContext(FixturePrincipal) ?? sidebarPrincipal;
+    return captured
+      ? {
+          apiBase: 'http://test.local',
+          authorityKey: captured,
+          isCurrent: () => sidebarPrincipal === captured,
+        }
+      : undefined;
+  },
 }));
 /**
  * `useIsMobile` only. A bare factory here replaced the WHOLE module, including
@@ -235,7 +278,9 @@ vi.mock('../hooks/useConnectedServerUpdateContext', async (importOriginal) => ({
     isCurrent: () => false,
   }),
 }));
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk')>()),
+  useDevicePresentation: () => undefined,
   useOrchestrationSessionsQuery: () => ({ data: sessions }),
   useCoreUpdateStatusQuery: () => ({ data: undefined }),
   useProjectLayoutsQuery: () => ({ data: [] }),
@@ -253,7 +298,12 @@ vi.mock('@kontourai/station-sdk', () => ({
   useBoardAvailabilityQuery: () => ({ data: undefined }),
   // #2059: the lazy panel footer reads the attention projection for its bell
   // badge. Same hazard as the two recorded above, one hook later.
-  useAttentionQuery: () => ({ data: { pendingCount: 0 } }),
+  useAttentionQuery: vi.fn(() => ({
+    data: {
+      pendingCount: projectedDecisions.length,
+      items: projectedDecisions,
+    },
+  })),
   // #2062: the Boards section reaches five personal-layout hooks. FOURTH
   // instance of the hazard recorded three times above, and the first whose
   // symptom was not a red test — the section is mounted through a
@@ -282,6 +332,7 @@ vi.mock('@kontourai/station-sdk', () => ({
 
 import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
+import { HeaderActions } from '../components/header/HeaderActions';
 import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection';
 import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
@@ -331,7 +382,37 @@ function renderSidebar(ui: ReactElement, preview = false) {
   );
 }
 
+function InboxChrome() {
+  const [isOpen, setOpen] = useState(false);
+  const noop = () => {};
+  return (
+    <>
+      <HeaderActions
+        helpPrompts={[]}
+        showHelp={false}
+        showNotifications={isOpen}
+        showOverflow={false}
+        userInitials="ST"
+        onCloseHelp={noop}
+        onCloseNotifications={() => setOpen(false)}
+        onCloseOverflow={noop}
+        onHelpPrompt={noop}
+        onOpenConnections={noop}
+        onOpenStation={noop}
+        onOpenProfile={noop}
+        onOpenHelp={noop}
+        onOpenNotifications={() => setOpen(true)}
+        onToggleOverflow={noop}
+        onViewAllNotifications={noop}
+      />
+      <ProjectSidebar />
+    </>
+  );
+}
+
 function resetState() {
+  sidebarPrincipal = undefined;
+  projectedDecisions = [];
   presentation.isMobile = false;
   sidebarRegion.mainOccupant = undefined;
   for (const key of Object.keys(chats)) delete chats[key];
@@ -907,9 +988,10 @@ function session(overrides: Record<string, unknown>) {
 }
 
 describe('ProjectSidebar live-work badge', () => {
-  test('counts an answerable open request under Needs you', () => {
+  test('counts the viewer’s projected requests under Needs you', () => {
     resetState();
     projects.push({ id: 'p1', slug: 'station', name: 'Station' });
+    projectedQuestion('station');
     sessions.push(
       session({
         threadId: 'waiting',
@@ -927,6 +1009,7 @@ describe('ProjectSidebar live-work badge', () => {
   test('counts a mid-flight turn under Running, and says which is which', () => {
     resetState();
     projects.push({ id: 'p1', slug: 'station', name: 'Station' });
+    projectedQuestion('station');
     sessions.push(
       session({
         threadId: 'waiting',
@@ -945,10 +1028,10 @@ describe('ProjectSidebar live-work badge', () => {
     // never total something its own explanation does not account for.
     expect(
       container.querySelector('.sidebar__project-live-count')?.textContent,
-    ).toBe('2');
+    ).toBe('1');
     expect(
       screen.getByRole('button', {
-        name: /station.*needs you: 1 · running: 1/i,
+        name: /station.*running: 1.*needs you: 1/i,
       }),
     ).toBeTruthy();
   });
@@ -1004,6 +1087,7 @@ describe('ProjectSidebar live-work badge', () => {
       { id: 'p1', slug: 'station', name: 'Station' },
       { id: 'p2', slug: 'beacon', name: 'Beacon' },
     );
+    projectedQuestion('beacon');
     sessions.push(
       session({
         threadId: 'elsewhere',
@@ -1021,9 +1105,121 @@ describe('ProjectSidebar live-work badge', () => {
     ).toBeTruthy();
   });
 
+  test('the bell and sidebar clear the previous viewer at the same Station URL before the new response', async () => {
+    resetState();
+    const sdk = await vi.importActual<typeof import('@kontourai/station-sdk')>(
+      '@kontourai/station-sdk',
+    );
+    const query = vi.mocked(useAttentionQuery);
+    const originalQuery = query.getMockImplementation()!;
+    query.mockImplementation(sdk.useAttentionQuery);
+    const wasOnline = onlineManager.isOnline();
+    onlineManager.setOnline(false);
+    const client = new QueryClient();
+    const base = 'http://test.local';
+    const attentionKey = (viewer: string) => ['attention', base, viewer];
+    const stamp = '2026-08-02T19:00:00.000Z';
+    function question(
+      id: string,
+      title: string,
+      projectSlug?: string,
+    ): AttentionItem {
+      return {
+        id,
+        kind: 'needs_input',
+        title,
+        projectSlug,
+        createdAt: stamp,
+        updatedAt: stamp,
+        openHref: `/?chat=${id}`,
+        source: { threadId: id },
+      };
+    }
+    const ui = () => (
+      <QueryClientProvider client={client}>
+        <FixturePrincipal.Provider value={sidebarPrincipal}>
+          <KeyboardShortcutsProvider>
+            <InboxChrome />
+          </KeyboardShortcutsProvider>
+        </FixturePrincipal.Provider>
+      </QueryClientProvider>
+    );
+    try {
+      projects.push({ id: 'p1', slug: 'studio', name: 'Studio' });
+      sidebarPrincipal = 'operator';
+      client.setQueryData<AttentionProjection>(attentionKey('operator'), {
+        items: [
+          question('restricted', 'First viewer’s question', 'studio'),
+          question('general', 'Projectless question'),
+        ],
+        pendingCount: 2,
+        needsYouCount: 2,
+        needsYouCountByProject: { studio: 2 },
+      });
+      client.setQueryData<Notification[]>(
+        ['notifications', base, 'operator', { inbox: true }],
+        [
+          {
+            id: 'operator-update',
+            title: 'First viewer’s update',
+            source: 'scheduler',
+            category: 'scheduler-unhealthy',
+            status: 'delivered',
+            priority: 'normal',
+            createdAt: stamp,
+            updatedAt: stamp,
+          },
+        ],
+      );
+      const view = render(ui());
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Inbox, 2 need you' }),
+      );
+      expect(
+        screen.getByRole('button', { name: /Studio.*Needs you: 2/i }),
+      ).toBeTruthy();
+      await screen.findByRole('heading', { name: 'Needs you · 2' });
+      expect(screen.getByText('First viewer’s question')).toBeTruthy();
+      expect(screen.getByText('First viewer’s update')).toBeTruthy();
+
+      sidebarPrincipal = 'member';
+      view.rerender(ui());
+      expect(screen.getByRole('button', { name: 'Inbox' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Studio' })).toBeTruthy();
+      expect(screen.queryByText('First viewer’s question')).toBeNull();
+      expect(screen.queryByText('First viewer’s update')).toBeNull();
+
+      client.setQueryData<AttentionProjection>(attentionKey('member'), {
+        items: [question('member', 'Second viewer’s question', 'studio')],
+        pendingCount: 1,
+        needsYouCount: 1,
+      });
+      client.setQueryData<Notification[]>(
+        ['notifications', base, 'member', { inbox: true }],
+        [],
+      );
+      await screen.findByRole('heading', { name: 'Needs you · 1' });
+      await waitFor(() => {
+        expect(
+          screen.getByRole('button', { name: 'Inbox, 1 needs you' }),
+        ).toBeTruthy();
+        expect(
+          screen.getByRole('button', { name: /Studio.*Needs you: 1/i }),
+        ).toBeTruthy();
+        expect(screen.getByText('Second viewer’s question')).toBeTruthy();
+      });
+    } finally {
+      cleanup();
+      client.clear();
+      onlineManager.setOnline(wasOnline);
+      query.mockImplementation(originalQuery);
+    }
+  });
+
   test('the badge is visible to a sighted reader, not only announced', () => {
     resetState();
     projects.push({ id: 'p1', slug: 'station', name: 'Station' });
+    projectedQuestion('station');
     sessions.push(
       session({
         threadId: 'waiting',
@@ -1042,6 +1238,7 @@ describe('ProjectSidebar live-work badge', () => {
   test('selecting the project is unchanged — the badge is not a separate target', () => {
     resetState();
     projects.push({ id: 'p1', slug: 'station', name: 'Station' });
+    projectedQuestion('station');
     sessions.push(
       session({
         threadId: 'waiting',

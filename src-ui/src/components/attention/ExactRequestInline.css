@@ -7,7 +7,8 @@
   min-width: 0;
 }
 
-.exact-request__bar {
+.exact-request__bar,
+.exact-request__links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -23,17 +24,9 @@
   margin-left: auto;
 }
 
-/* The decisions meet the touch floor on phones; in the tray they match the
-   row's other actions in size. */
 .exact-request__actions .button {
   min-width: var(--touch-target-min, auto);
   min-height: var(--touch-target-min, auto);
-}
-
-.notification-history .exact-request__actions .button {
-  min-height: var(--touch-target-min, 32px);
-  padding: 0 var(--k-space-3);
-  font-size: var(--k-text-sm);
 }
 
 .exact-request__toggle,
@@ -81,4 +74,24 @@
 .exact-request__meta {
   margin: var(--k-space-2) 0 0;
   color: var(--k-text-muted);
+}
+
+.exact-request__command {
+  min-width: 0;
+  margin: 0;
+  padding: var(--k-space-2) var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-bg);
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.exact-request__command--clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
 }

@@ -1,0 +1,25 @@
+{
+  "revision": "5ef4d6ba9d63f2632d9b2d510e897c7ddfc7a413",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the exact approval and Inbox walkthrough, including a direct link while its approval is snoozed. The link focuses the Snoozed row and Wake now. The stored mirror stays out of Updates while the live row represents the request.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the exact approval and Inbox walkthrough, including a direct link while its approval is snoozed. The link focuses the Snoozed row and Wake now. The stored mirror stays out of Updates while the live row represents the request.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the exact approval and Inbox walkthrough, including a direct link while its approval is snoozed. The link focuses the Snoozed row and Wake now. The stored mirror stays out of Updates while the live row represents the request.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the exact approval and Inbox walkthrough, including a direct link while its approval is snoozed. The link focuses the Snoozed row and Wake now. The stored mirror stays out of Updates while the live row represents the request.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the exact approval and Inbox walkthrough, including a direct link while its approval is snoozed. The link focuses the Snoozed row and Wake now. The stored mirror stays out of Updates while the live row represents the request.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Snoozed row focus outline against the Inbox motion and archived request-inspection evidence. The focus indicator stays inside the row's clipped list container and the recorded motion and capture claims remain accurate.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the Snoozed row focus outline against the Inbox motion and archived request-inspection evidence. The focus indicator stays inside the row's clipped list container and the recorded motion and capture claims remain accurate.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the Snoozed row focus outline against the Inbox motion and archived request-inspection evidence. The focus indicator stays inside the row's clipped list container and the recorded motion and capture claims remain accurate.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the Snoozed row focus outline against the Inbox motion and archived request-inspection evidence. The focus indicator stays inside the row's clipped list container and the recorded motion and capture claims remain accurate.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Snoozed row focus outline against the Inbox motion and archived request-inspection evidence. The focus indicator stays inside the row's clipped list container and the recorded motion and capture claims remain accurate.","inputs":["src-ui/src/pages/NotificationsPage.css"]}
+  ]
+}

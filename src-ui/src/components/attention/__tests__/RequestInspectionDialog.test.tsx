@@ -88,7 +88,7 @@ test('does not expose a cached approval before fresh exact inspection', async ()
   const client = new QueryClient();
   client.setQueryData(attentionRequestQueryKey(reference, authority), open);
   mount(client);
-  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
   await waitFor(() => expect(resolve).toBeTypeOf('function'));
   await act(async () =>
     resolve(
@@ -100,7 +100,7 @@ test('does not expose a cached approval before fresh exact inspection', async ()
     ),
   );
   expect(await screen.findByText('Request was replaced')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
 });
 test('one decision sends expected event and shows its returned receipt', async () => {
   let settle!: (value: Response) => void;
@@ -113,7 +113,7 @@ test('one decision sends expected event and shows its returned receipt', async (
   );
   vi.stubGlobal('fetch', fetch);
   mount();
-  const approve = await screen.findByRole('button', { name: 'Approve once' });
+  const approve = await screen.findByRole('button', { name: 'Allow once' });
   fireEvent.click(approve);
   fireEvent.click(approve);
   await waitFor(() => expect(settle).toBeTypeOf('function'));
@@ -163,7 +163,7 @@ test('a refused decision shows the server reason, not the field key', async () =
   );
   vi.stubGlobal('fetch', fetch);
   mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Approve once' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Allow once' }));
 
   await screen.findByText("Couldn't confirm the decision");
   expect(screen.getByText('Expected a request event id.')).toBeTruthy();
@@ -196,7 +196,7 @@ test('authority revocation withholds late read data and decisions', async () => 
     resolve(response({ ...open, title: 'PRIVATE_LATE_CONTENT' })),
   );
   expect(screen.queryByText('PRIVATE_LATE_CONTENT')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
   expect(screen.getByRole('alert').textContent).toContain(
     'authorization changed',
   );
@@ -212,7 +212,7 @@ test('read failures offer retry and unanswerable requests never offer decisions'
   expect(
     await screen.findByText(/can’t answer the request right now/),
   ).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
 });
 
 test('uncertain decision stays latched after failed and successful refresh and reopening', async () => {
@@ -230,22 +230,22 @@ test('uncertain decision stays latched after failed and successful refresh and r
   });
   vi.stubGlobal('fetch', fetch);
   const view = mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Approve once' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Allow once' }));
   fireEvent.click(
     await screen.findByRole('button', { name: 'Check request again' }),
   );
   await screen.findByText("Couldn't load this request");
   expect(screen.getByText("Couldn't confirm the decision")).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Check request again' }));
   await waitFor(() => expect(finish).toBeTypeOf('function'));
-  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
   expect(
     fetch.mock.calls.filter((call) => call[1]?.method === 'POST'),
   ).toHaveLength(1);
   await act(async () => finish(response(open)));
   expect(await screen.findByText(/A decision was already tried/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
   view.unmount();
   const retained = view.client.getMutationCache().findAll({
     mutationKey: [
@@ -261,7 +261,7 @@ test('uncertain decision stays latched after failed and successful refresh and r
   fetch.mockImplementation(async () => response(open));
   mount(view.client);
   expect(await screen.findByText(/A decision was already tried/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
   expect(
     fetch.mock.calls.filter((call) => call[1]?.method === 'POST'),
   ).toHaveLength(1);
@@ -322,13 +322,13 @@ test('uncertainty capacity refuses rather than evicts and excludes another autho
   await seed('other-authority', 64);
   const view = mount(client);
   expect(
-    await screen.findByRole('button', { name: 'Approve once' }),
+    await screen.findByRole('button', { name: 'Allow once' }),
   ).toBeTruthy();
   await act(async () => seed(authority.authorityKey, 64));
   expect(
     await screen.findByText(/Too many decisions are still unconfirmed/),
   ).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
   expect(
     client.getMutationCache().findAll({
       mutationKey: [
@@ -351,7 +351,7 @@ test('overlapping inspectors share immediate exact-event dispatch admission', as
   mount(client);
   mount(client);
   const buttons = await screen.findAllByRole('button', {
-    name: 'Approve once',
+    name: 'Allow once',
   });
   expect(buttons).toHaveLength(2);
   act(() => {

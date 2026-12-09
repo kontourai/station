@@ -1,3 +1,4 @@
+import { proposedChangeInstance } from '@kontourai/station-contracts/attention-request-instance';
 import {
   useBulkApproveProposedChangesMutation,
   useBulkRejectProposedChangesMutation,
@@ -6,6 +7,10 @@ import {
   useSurveyFlowReviewsQuery,
 } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useState } from 'react';
+import {
+  publishInboxDecision,
+  useRecordInboxDecision,
+} from '../../hooks/useRecordInboxDecision';
 import { Button } from '../Button';
 import { CheckGlyph } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
@@ -152,6 +157,7 @@ export function ReviewLayout({
     ...partialNotices,
   ].filter((notice): notice is string => notice !== null);
 
+  const recordDecision = useRecordInboxDecision();
   const changeDecision = useProposedChangeDecision(REVIEW_LAYOUT_SURFACE);
   const bulkApproveMutation = useBulkApproveProposedChangesMutation();
   const bulkRejectMutation = useBulkRejectProposedChangesMutation();
@@ -249,11 +255,22 @@ export function ReviewLayout({
       ids: pendingIds,
       reason: `${bulkAction === 'approve' ? 'Bulk approved' : 'Bulk rejected'} from the ${projectSlug} review layout`,
     };
-    if (bulkAction === 'approve') {
-      bulkApproveMutation.mutate(input);
-    } else {
-      bulkRejectMutation.mutate(input);
-    }
+    const pending = new Map(
+      pendingIds.map((id) => [
+        id,
+        recordDecision(
+          proposedChangeInstance(id),
+          bulkAction === 'approve' ? 'Approved.' : 'Rejected.',
+        ),
+      ]),
+    );
+    const mutation =
+      bulkAction === 'approve' ? bulkApproveMutation : bulkRejectMutation;
+    publishInboxDecision(mutation.mutateAsync(input), (results) => {
+      for (const result of results) {
+        if (result.status !== 'pending') pending.get(result.id)?.();
+      }
+    });
     setBulkAction(null);
     setSelectedId(null);
   }

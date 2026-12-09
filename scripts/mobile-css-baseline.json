@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 101,
+  "pageLocalMediaQueryCeiling": 99,
   "pageLocal": {
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
@@ -32,10 +32,6 @@
     "src-ui/src/components/Toggle.css": {
       "count": 2,
       "reason": "Two blocks. The shared toggle's 44px pseudo-element hit box on touch \u2014 deliberately larger than the switch it wraps. And #2441's `@media (forced-colors: active)`, a CAPABILITY query rather than responsive layout (the same shape as the `(hover: hover)` block recorded for ChatInputArea): forced colors drop the track's box-shadow ring and repaint its fill as Canvas, so off and on rendered identically until this block repainted them in system colours. It belongs to the one component whose state it keeps readable; no layout primitive owns forced colors."
-    },
-    "src-ui/src/components/attention/AttentionCard.css": {
-      "count": 1,
-      "reason": "Left-aligns the card's action row on small screens."
     },
     "src-ui/src/components/chat-dock/BackgroundTasksSheet.css": {
       "count": 1,
@@ -109,10 +105,6 @@
       "count": 2,
       "reason": "The toast stack's small-screen box (safe-area gutters, a viewport-bounded height) and its dismiss touch target."
     },
-    "src-ui/src/components/notifications/NotificationHistory.css": {
-      "count": 1,
-      "reason": "prefers-reduced-motion. Keeps `animation: none` because the dismiss-collapse animation is `forwards`: under the motion primitive alone the row would snap to `opacity: 0.35` instead of staying legible."
-    },
     "src-ui/src/components/project-sidebar/ProjectSidebar.css": {
       "count": 3,
       "reason": "The app-shell navigation rail: the mobile drawer and its backdrop, the touch-only reorder/chevron geometry that has to stay inside a 44px row, and the desktop-side hides."
@@ -156,10 +148,6 @@
     "src-ui/src/index.css": {
       "count": 12,
       "reason": "The app-shell stylesheet, and the largest remaining concentration (10 blocks, down from 12 \u2014 #1636 folded the maximized-bar mobile-agent-avatar and mobile-project-name breakpoints into the unconditional `.chat-dock__mobile-project`/`.chat-dock__mobile-identity` flex layout, removing two `@media` blocks outright; corrected here because the ratchet never reports an over-recorded file, same as #1160). It is deliberately NOT a primitive entry: it mixes genuine shell primitives (the responsive dialog surface, the toolbar, the chat dock, the global touch-target net) with page-ish rules (the command/delegation launchers, the new-chat modal), and exempting the file would let any page hide a responsive rule by moving it here. Two blocks are reduced-motion END STATES the motion primitive cannot express; one is a `prefers-color-scheme` fork that should be reading theme tokens; the rest are the shell's own mobile and desktop-only geometry. Three same-condition folds were REFUSED because a `chat-input`/`chat-dock` property is decided again in between. The twelfth is a `(hover: hover) and (pointer: fine)` capability query on `.chat-scroll-to-bottom`, so a tap cannot leave the button scaled. It is not a layout breakpoint, and no other query in this file has that condition."
-    },
-    "src-ui/src/pages/NotificationsPage.css": {
-      "count": 1,
-      "reason": "Stacked filter and card-footer rows on a phone. The dock clearance that used to live here is gone \u2014 the shell reserves it once (station#3902)."
     },
     "src-ui/src/pages/ProfilePage.css": {
       "count": 1,

@@ -2,6 +2,7 @@ import {
   type Notification,
   TURN_COMPLETION_NOTIFICATION_SOURCE,
 } from '@kontourai/station-contracts/notification';
+import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { markNotificationRead } from '@kontourai/station-sdk/notification-read';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
 import { activeChatsStore } from '../../contexts/active-chats-store';
@@ -133,8 +134,13 @@ export function createTurnNotificationReader(deps: {
  * for a record an opened OS alert named (`openedNotificationRead.ts`), and a
  * stop.
  */
+export type OpenedNotificationRead = {
+  id: string;
+  authority: ApiRequestScope & { isCurrent: () => boolean };
+};
+
 export function startTurnNotificationReads(): TurnNotificationReader & {
-  markOpened(notificationId: string): void;
+  markOpened(target: OpenedNotificationRead): void;
   stop(): void;
 } {
   let lastInputAt = Number.NEGATIVE_INFINITY;
@@ -178,8 +184,13 @@ export function startTurnNotificationReads(): TurnNotificationReader & {
     ...reader,
     // Opened explicitly: read whatever the record is, input or not. A failed
     // mark leaves it unread, and its escalation proceeds.
-    markOpened(notificationId) {
-      void markRead(notificationId).catch(() => undefined);
+    markOpened({ id, authority }) {
+      if (!authority.isCurrent()) return;
+      void markNotificationRead({
+        id,
+        clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
+        requestScope: authority,
+      }).catch(() => undefined);
     },
     stop() {
       if (trailing !== undefined) clearTimeout(trailing);

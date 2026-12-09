@@ -47,7 +47,7 @@ function sectionLabel(view: NavigationView): string | null {
     case 'profile':
       return 'Profile';
     case 'notifications':
-      return 'Notifications';
+      return 'Inbox';
     default:
       return null;
   }

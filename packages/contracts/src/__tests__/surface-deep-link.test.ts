@@ -12,12 +12,12 @@ describe('Activity surface deep links', () => {
     expect(activityDeepLink({ sessionId: 'x&y=z' })).toBe(
       '/?surface=chat&session=x%26y%3Dz',
     );
-    expect(activityDeepLink({ focus: 'evidence' })).toBe('/notifications');
+    expect(activityDeepLink({ focus: 'evidence' })).toBe('/inbox');
     expect(
       activityDeepLink({
         messageAnchor: { direction: 'sent', requestKey: 'k' },
       }),
-    ).toBe('/notifications');
+    ).toBe('/inbox');
     expect(
       activityDeepLink({
         sessionId: 's',

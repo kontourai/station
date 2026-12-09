@@ -94,12 +94,12 @@ vi.mock('@kontourai/station-sdk', () => ({
   useApproveProposedChangeMutation: () => ({
     isPending: false,
     error: null,
-    mutate: approveChange,
+    mutateAsync: async (...args: unknown[]) => approveChange(...args),
   }),
   useRejectProposedChangeMutation: () => ({
     isPending: false,
     error: null,
-    mutate: rejectChange,
+    mutateAsync: async (...args: unknown[]) => rejectChange(...args),
   }),
   useResolveDiffCommentMutation: () => ({
     isPending: false,
@@ -108,9 +108,15 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
 }));
 
+const scope = {
+  apiBase: 'http://station.test',
+  authorityKey: 'operator',
+  isCurrent: () => true,
+};
+
 vi.mock('../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase: 'http://station.test' }),
-  useHostRequestAuthorityScope: () => null,
+  useApiBase: () => ({ apiBase: scope.apiBase }),
+  useHostRequestAuthorityScope: () => scope,
 }));
 
 vi.mock('../contexts/NavigationContext', () => ({
@@ -254,13 +260,7 @@ describe('deciding review work from the attention inbox', () => {
         }),
       ).toBeNull();
     }
-    // The page-level "Dismiss all" reads the same predicate, so with only
-    // decidable items on screen it has nothing to act on and is disabled —
-    // asserted rather than assumed, because a dismiss-all running over these
-    // two rows is exactly what the per-row refusal above exists to prevent.
-    expect(
-      screen.getByRole('button', { name: /Dismiss/i }).hasAttribute('disabled'),
-    ).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Mark all done' })).toBeNull();
   });
 
   /**
@@ -285,10 +285,7 @@ describe('deciding review work from the attention inbox', () => {
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain('campfit (workspace-unreadable)');
     expect(alert.textContent).toContain('may be incomplete');
-    // The page's all-empty branch does not mount AttentionSection at all, so
-    // the notice was previously unreachable in the one state that needs it
-    // most: nothing on screen, and the reason nothing is on screen unstated.
-    expect(screen.queryByText('All caught up')).toBeNull();
+    expect(screen.queryByText('Nothing needs you')).toBeNull();
   });
 
   test('a fully-covered read renders no gap notice at all', () => {
