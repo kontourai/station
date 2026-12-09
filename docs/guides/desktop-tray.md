@@ -85,8 +85,9 @@ marshalled through Tauri's main thread.
 ## Pending access requests
 
 Choose **Review** from the notification or the tray's pending request dialog.
-Station opens **Devices with access** on the request's local Station. Type the
-number shown on the requesting device to approve. The tray dialog also offers
+Station opens that request in **Devices with access** on its local Station.
+An account-linked request opens its own passkey review flow. Type the number
+shown on the requesting device to approve. The tray dialog also offers
 **Deny** and **Not now**. If the request is gone when you choose **Review**, the
 tray tells you it expired or was already handled.
 

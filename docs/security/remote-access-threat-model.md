@@ -2419,8 +2419,10 @@ mismatch can turn a request down. A complete entry gets one comparison against
 the pending request. A correct entry approves it and a wrong entry ends it.
 Missing or malformed input leaves the request pending. Operator sessions and
 account-bound reviews collect the digits on the separate consent origin. They
-verify the session, origin, nonce and fresh passkey assertion before comparing
-and recheck the target at commit. A mismatch records a bounded audit outcome
+verify the session, origin, nonce and fresh passkey assertion before comparing.
+At commit they recheck the session, target and the passkey used for the
+assertion. An account-bound review also revalidates the provider session
+before these final checks. A mismatch records a bounded audit outcome
 and is reported only to an exchange with the matching request and proof.
 
 Waiting delegation requests follow the same rule. Preapproved offers and
