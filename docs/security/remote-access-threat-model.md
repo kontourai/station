@@ -1670,6 +1670,12 @@ folder as the Station OS user, with that user's keys. Its family tiers
 (`orchestration:read`/`orchestration:operate`) are necessary but not
 sufficient, so the handlers narrow further (owner decision, 2026-09-23):
 
+- **Project membership grants no coding workspace access.** The
+  [Project-folder resolver](../../src-server/routes/projects/coding.ts) returns
+  `404 Project not found` to an account member before looking up the Project,
+  regardless of admission. A missing or failing membership resolver or an
+  account credential that resolves to no caller receives the same response.
+  The account-bound device allowlist can refuse the request earlier.
 - **`POST /api/coding/exec` needs a per-device grant.** It stays at
   `orchestration:operate`, and a paired device ALSO needs `coding:exec`, an
   `operator-promotion` token: in no preset and never in the default grant, so
