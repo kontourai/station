@@ -57,7 +57,7 @@ export async function prepareHtmlReply(
   imageRoot: string,
 ): Promise<PreparedHtmlReply> {
   if (input.choices !== undefined && !isHtmlReplyChoices(input.choices))
-    throw new HtmlReplyRefusal('Invalid HTML reply choices');
+    throw new HtmlReplyRefusal('Invalid HTML reply page');
   if (Buffer.byteLength(input.html) > HTML_REPLY_LIMITS.sourceBytes)
     throw new HtmlReplyRefusal('HTML reply source exceeds 256 KiB');
   if (

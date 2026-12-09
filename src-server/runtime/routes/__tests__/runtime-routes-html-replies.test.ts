@@ -20,7 +20,13 @@ vi.mock('../runtime-route-support.js', () => {
       webPushService: stub,
       webPushEnabled: false,
     }),
-    createRuntimeSystemRouteDeps: () => stub,
+    createRuntimeSystemRouteDeps: () =>
+      new Proxy(
+        { getAppConfig: () => ({}) },
+        {
+          get: (target, key) => Reflect.get(target, key) ?? (() => undefined),
+        },
+      ),
   };
 });
 
@@ -100,7 +106,10 @@ test('runtime visual reply actions follow the current preview, Session and Task 
       loadAppConfig: () => ({}),
       loadStoredAppConfig: async () => ({}),
     },
-    logger: { debug() {}, info() {}, warn() {}, error() {} },
+    logger: createLogger({
+      name: 'html-reply-runtime-fixture',
+      level: 'error',
+    }),
     activeAgents: new Map(),
     agentService: { listAgents: () => [] },
     agentMetadataMap: new Map(),
@@ -126,6 +135,7 @@ test('runtime visual reply actions follow the current preview, Session and Task 
       listTasks: () => [task],
       readTask: (id: string) => (id === task.id ? task : null),
       readTaskView: (id: string) => (id === task.id ? task : null),
+      listTaskWorkChatCandidates: () => [],
       readSessionRelations: () => ({
         links: [
           {
