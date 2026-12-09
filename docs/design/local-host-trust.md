@@ -1,7 +1,8 @@
 # How the desktop app trusts a local Station
 
-> **Status: proposal (2026-12-08), awaiting independent security review on
-> [#6019](https://github.com/kontourai/station/issues/6019).** It is not
+> **Status: proposal (2026-12-08). Independent security review (2026-12-09,
+> [#6019](https://github.com/kontourai/station/issues/6019#issuecomment-7542386446)):
+> approve with changes; blocking findings B1–B3 are open.** It is not
 > approved and changes no behavior. The decision it serves is the
 > [desktop host lifecycle](https://github.com/kontourai/station/blob/docs/host-lifecycle-decision/docs/decisions/desktop-host-lifecycle.md)
 > record (L9 and L10), proposed in
@@ -88,9 +89,9 @@ file Station hands an agent (4); and a registry entry is a hint, never trust
 | Mechanism | Where | What it does today |
 | --- | --- | --- |
 | Per-boot local grant | [`local-grant-file.ts`](../../src-server/security/local-grant-file.ts), routes in [`runtime-routes.ts`](../../src-server/runtime/routes/runtime-routes.ts) (`configureDevicePairingPublicRoutes`) | Writes 32 random bytes to `<home>/runtime/local-grant.secret` (0700/0600; a protected DACL on Windows, applied by an external trust command). Any direct-loopback caller presenting it can mint a durable paired-device bearer (`pairing/local-grant`, 5 per minute), mint a single-use browser sign-in token (`pairing/ui-bootstrap-mint`), test a bearer (`local-grant-eligibility`) or prove startup (`local-grant-startup-proof`). The route comment says it "deliberately adds nothing against a same-user malicious process". |
-| `station open` | [`local-browser.ts`](../../packages/cli/src/commands/local-browser.ts) | Picks the one live registry entry, reads the secret with a plain `readFileSync`, POSTs it to `http://127.0.0.1:<port>`. It checks nothing about the listener first. |
+| `station open` | [`local-browser.ts`](../../packages/cli/src/commands/local-browser.ts) | Picks the one live registry entry, reads the secret with a plain `readFileSync`, POSTs it to `http://127.0.0.1:<port>`. |
 | Desktop self-provisioning | `station_local_self_provision` and `read_local_grant_secret` in [`lib.rs`](../../src-desktop/src/lib.rs) | Reads the secret with owner, mode and symlink checks (`service_state::read_owner_only_file`), checks local bookkeeping (supervisor status, port, instance id), then POSTs to `pairing/local-grant` and stores the bearer in the keychain. |
-| Sidecar startup proof | `prove_bundled_startup_identity` in `lib.rs` | Sends the local-grant secret, instance id and boot id to `local-grant-startup-proof` and accepts `{"ready":true}`. The secret goes first, so a listener that does not know it still receives it. |
+| Sidecar startup proof | `prove_bundled_startup_identity` in `lib.rs` | Sends the local-grant secret, instance id and boot id to `local-grant-startup-proof` and accepts `{"ready":true}`. |
 | Station proof (CLI) | `verifyLocalOfferHost` in [`environment.ts`](../../packages/cli/src/commands/environment.ts) | The CLI challenges the listener with a nonce. The listener answers with an HMAC keyed by the operator credential in `<home>/security/environment.json`. This is attempt 4's sound construction, keyed by a file instead of the environment. |
 | Spawn scrubbing | [`child-process-environment.ts`](../../src-server/utils/child-process-environment.ts), backstop in `spawnOwnedChild` | A deny-list that removes `STATION_INTERNAL_API_TOKEN`, `STATION_UI_BOOTSTRAP_TOKEN` and supervisor markers. Everything else in `process.env` is inherited. |
 | Keychain | `keyring-core` with the Apple, Windows and Secret Service stores; names in [`native_secure_entry.rs`](../../src-desktop/src/native_secure_entry.rs) | Bearers live under service `io.kontourai.station`, account `profile:station-bearer:<reference>`, shared by every channel. Custody metadata and proof keys use channel-scoped accounts. There is no plaintext fallback. |
