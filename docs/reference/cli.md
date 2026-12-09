@@ -2464,6 +2464,41 @@ Without `--start`/`--end`, `station monitoring events` streams live monitoring
 events as JSON lines. `--limit` applies to a bounded read only — passing it
 alone does not turn the live stream into a historical query.
 
+### `setup-bundle`
+
+On a personal Station, enable **Portable setup bundles** under **Settings →
+Advanced → Feature previews** and use the Station operator's authenticated CLI
+profile. Export names the records to include. List each selection as a
+comma-separated set of slugs or Skill names.
+
+```bash
+station setup-bundle export team.station-setup.json --name="Team starter" \
+  --projects=dispatch --agents=helper --skills=guide --schedules=daily
+station setup-bundle preview team.station-setup.json
+station setup-bundle import team.station-setup.json
+```
+
+Preview reports creations, existing entries, conflicts, Agent tool names and
+warnings without writing records. Both preview and import accept `--conflict-policy=overwrite`
+for explicit updates. To require that the file, policy and plan still match
+your preview, pass its `digest` as `--expected-plan-digest=<digest>` to import.
+Existing records are skipped by default. A missing
+Layout can be added to an existing Project. Conflicts block writes. If a write
+fails after others complete, the import reports the completed entries and exits
+nonzero. Preview again before retrying. Imported schedules are disabled, even
+when the source schedule was enabled. New Projects inherit the Station’s
+workspace default. A worktree default requires a checkout, so preview warns
+when import will set a new Project to shared workspace mode.
+
+Bundles carry Project goals and starter briefs, basic native Layout
+declarations, Agent instructions and named references, Skill Markdown, and
+recurring built-in schedules. Project Skill references travel through their
+Agents. The format excludes accounts, connection settings, checkout paths,
+plugin layouts, scripts, schedule run history and conversations. Export
+redacts recognizable credentials in authored text. Review free text for private
+material before sharing it. The CLI creates the export file exclusively and
+refuses to replace an existing file.
+
 ### `schedule`
 
 ```

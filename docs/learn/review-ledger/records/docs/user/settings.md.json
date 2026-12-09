@@ -132,7 +132,9 @@
 
     "src-ui/src/components/updates/DesktopAppUpdateRow.tsx",
 
-    "src-ui/src/components/updates/UpdatesReleaseNotes.tsx"
+    "src-ui/src/components/updates/UpdatesReleaseNotes.tsx",
+
+    "src-server/services/setup-bundle/setup-bundle-service.ts"
   ],
 
   "checks": [

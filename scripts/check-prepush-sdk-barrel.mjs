@@ -29,6 +29,7 @@ import { changedPathsSince } from './lib/change-scope.mjs';
 import { resolveRef } from './lib/git-ref.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { npmInvocation } from './lib/npm-cli.mjs';
+import { PREPUSH_FINDING_EXIT } from './lib/prepush-verdict.mjs';
 
 const BASE_REF = process.env.STATION_BASE_REF ?? 'origin/main';
 
@@ -90,6 +91,7 @@ function runBarrelTest() {
     '--silent',
     'test:focused',
     '--',
+    '--pre-push-verdict',
     'packages/sdk/src/__tests__/publicBarrel.test.ts',
   ]);
   const result = spawnSync(command, args, {
@@ -97,7 +99,9 @@ function runBarrelTest() {
     windowsHide: true,
   });
   if (result.error) throw result.error;
-  return result.status ?? 1;
+  if (result.signal)
+    throw new Error(`SDK barrel test stopped by ${result.signal}`);
+  return result.status ?? 2;
 }
 
 /**
@@ -121,7 +125,7 @@ export const BARREL_FAILURE_NOTE = [
   '',
   'Reproduce exactly what the hook ran with:',
   '',
-  '  npm run test:focused -- packages/sdk/src/__tests__/publicBarrel.test.ts',
+  '  npm run test:focused -- --pre-push-verdict packages/sdk/src/__tests__/publicBarrel.test.ts',
   '',
 ].join('\n');
 
@@ -138,10 +142,9 @@ function main() {
   }
 
   console.log(`SDK barrel: checking — ${decision.reason}.`);
-  if (runBarrelTest() !== 0) {
-    console.error(BARREL_FAILURE_NOTE);
-    process.exitCode = 1;
-  }
+  const status = runBarrelTest();
+  if (status === PREPUSH_FINDING_EXIT) console.error(BARREL_FAILURE_NOTE);
+  process.exitCode = status;
 }
 
 if (invokedDirectly(import.meta.url)) main();

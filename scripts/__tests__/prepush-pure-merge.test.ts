@@ -475,6 +475,80 @@ if (/^scripts\\/commit-message-gate/.test(args[0] ?? '')) {
         expect(gates).not.toContain(gate);
     });
 
+    it('refuses the push with the runner error and reproduction command when a slotted check never starts', () => {
+      const f = hookFixture();
+      f.commit('feat.txt', 'changed feature\n', 'fix: update feature');
+      const sdk = 'scripts/check-prepush-sdk-barrel.mjs';
+      f.write(
+        'scripts/lib/slot-holder-exec.mjs',
+        `export async function execAsSlotHolder({ args, label }) {
+          if (label === 'pre-push:sdk-barrel') throw new Error('coordinator identity probe failed');
+          process.execve(process.execPath, [process.execPath, ...args], process.env);
+        }\n`,
+      );
+      const { output, gates } = f.push(['feat'], { expectStatus: 1 });
+      expect(gates).toContain('scripts/check-prepush-static-gates.mjs');
+      expect(gates).not.toContain(sdk);
+      expect(output).toContain('Infrastructure failure in pre-push:sdk-barrel');
+      expect(output).toContain('Error: coordinator identity probe failed');
+      expect(output).toContain(
+        `Reproduce with: node scripts/heavy-check-slot.mjs pre-push:sdk-barrel ${sdk}`,
+      );
+      expect(output).not.toContain('the SDK public barrel does not re-export');
+    });
+
+    it.each([
+      {
+        code: 40,
+        finding: true,
+        diagnostic: 'expected sdk.fixture to be exported',
+      },
+      {
+        code: 1,
+        finding: false,
+        diagnostic: 'focused test runner could not start',
+      },
+    ])(
+      'refuses the push when the SDK test exits $code and attributes it to the right source',
+      ({ code, finding, diagnostic }) => {
+        const f = hookFixture();
+        f.commit('feat.txt', 'changed feature\n', 'fix: update feature');
+        const sdk = 'scripts/check-prepush-sdk-barrel.mjs';
+        f.write(sdk, readFileSync(sdk, 'utf8'));
+        const npm = join(f.root, 'bin', 'npm');
+        writeFileSync(
+          npm,
+          `${readFileSync(npm, 'utf8')}
+if (gate === 'packages/sdk/src/__tests__/publicBarrel.test.ts') {
+  console.error(${JSON.stringify(diagnostic)});
+  process.exitCode = ${code};
+}
+`,
+        );
+        const { output, gates } = f.push(['feat'], {
+          expectStatus: 1,
+          slotEnv: { STATION_BASE_REF: 'refs/station-test/absent' },
+        });
+        expect(gates).toContain(
+          'packages/sdk/src/__tests__/publicBarrel.test.ts',
+        );
+        expect(output).toContain(diagnostic);
+        if (finding) {
+          expect(output).toContain('the SDK public barrel does not re-export');
+          expect(output).not.toContain(
+            'Infrastructure failure in pre-push:sdk-barrel',
+          );
+        } else {
+          expect(output).toContain(
+            'Infrastructure failure in pre-push:sdk-barrel',
+          );
+          expect(output).not.toContain(
+            'the SDK public barrel does not re-export',
+          );
+        }
+      },
+    );
+
     it('runs every lane for a hand-edited merge resolution', () => {
       const f = hookFixture();
       f.git(['merge', '-q', '--no-commit', '--no-ff', 'origin/main']);

@@ -825,6 +825,8 @@ export function ChildWorkInstructionPanel({
                     ? uploads.replaceFile
                     : undefined,
                   attachmentError: uploads.error,
+                  refusedAttachments: uploads.refusedAttachments,
+                  onDismissRefusedAttachment: uploads.dismissRefusedAttachment,
                   sendBlockedReason: readingImages
                     ? 'Preparing image…'
                     : uploads.sendBlockedReason,
