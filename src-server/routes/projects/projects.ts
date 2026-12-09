@@ -1621,7 +1621,7 @@ export function createProjectRoutes(
           action: (typeof PROJECT_LIFECYCLE_ACTIONS)[number];
         };
         if (
-          (action === 'pause' || action === 'archive') &&
+          action === 'pause' &&
           deps.projectLifecyclePreview?.select({
             enabled: () => false,
             disabled: () => true,
@@ -1630,7 +1630,7 @@ export function createProjectRoutes(
           return c.json(
             new FeaturePreviewDisabledError(
               'project-pause-archive',
-              'Pause and archive Projects',
+              'Pause Projects',
             ).refusal,
             404,
           );

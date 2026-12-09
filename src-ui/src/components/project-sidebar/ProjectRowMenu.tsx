@@ -1,0 +1,286 @@
+import {
+  useProjectLifecycleMutation,
+  useUpdateProjectMutation,
+} from '@kontourai/station-sdk';
+import { getProject } from '@kontourai/station-sdk/client';
+import { useEffect, useRef, useState } from 'react';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useNavigationActions } from '../../contexts/NavigationContext';
+import type { ProjectMetadata } from '../../contexts/ProjectsContext';
+import { useToast } from '../../contexts/ToastContext';
+import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
+import { dispatchNewChatIntent } from '../../lib/newChatIntent';
+import { requestTaskShaping } from '../../lib/task-shaping';
+import { ProjectDeleteConfirm } from '../../views/project-settings/ProjectDeleteConfirm';
+import {
+  ActionOverflowMenu,
+  type OverflowAction,
+  type OverflowMenuHandle,
+} from '../ActionOverflowMenu';
+import { Dialog } from '../Dialog';
+import { ProjectIconPicker } from '../project-icon/ProjectIconPicker';
+import { WriteOutcome } from '../WriteOutcome';
+import type { ProjectRowReorderProps } from './useProjectListReorder';
+
+export function ProjectRowMenu({
+  project,
+  reorder,
+  request,
+  phone,
+  onNavigate,
+}: {
+  project: ProjectMetadata;
+  reorder?: ProjectRowReorderProps;
+  request: number;
+  phone: boolean;
+  onNavigate?: () => void;
+}) {
+  const menu = useRef<OverflowMenuHandle>(null);
+  const handled = useRef(0);
+  useEffect(() => {
+    if (handled.current === request) return;
+    handled.current = request;
+    menu.current?.open();
+  }, [request]);
+
+  const { navigate } = useNavigationActions();
+  const toast = useToast(true);
+  const scope = useHostRequestAuthorityScope();
+  const lifecycle = useProjectLifecycleMutation(project.slug);
+  const update = useUpdateProjectMutation();
+  const [editing, setEditing] = useState<'name' | 'icon' | 'delete'>();
+  const archived = project.lifecycle?.state === 'archived';
+  const path = `/projects/${encodeURIComponent(project.slug)}`;
+  const rename = useConfirmedWrite({
+    write: (name: string) =>
+      update.mutateAsync({ slug: project.slug, name, requestScope: scope }),
+    readBack: async (name) => {
+      if (!scope?.isCurrent()) return 'unknown';
+      return (
+        await getProject(scope.apiBase, project.slug, { requestScope: scope })
+      ).name === name
+        ? 'applied'
+        : 'absent';
+    },
+    onSaved: () => setEditing(undefined),
+  });
+
+  function changeArchive(restore: boolean) {
+    if (!scope?.isCurrent()) return;
+    void lifecycle.mutateAsync(restore ? 'unarchive' : 'archive').then(
+      () => {
+        toast?.showToast(
+          `${project.name} ${restore ? 'restored' : 'archived'}`,
+          undefined,
+          6000,
+          restore
+            ? undefined
+            : [{ label: 'Undo', onClick: () => changeArchive(true) }],
+        );
+      },
+      () =>
+        toast?.showToast(
+          restore ? "Couldn't restore project" : "Couldn't archive project",
+        ),
+    );
+  }
+
+  const actions: OverflowAction[] = [
+    {
+      key: 'chat',
+      label: 'New chat in project',
+      onSelect: () => {
+        onNavigate?.();
+        if (!dispatchNewChatIntent({ selection: { context: project.slug } }))
+          navigate('/chats', { project: project.slug });
+      },
+    },
+    {
+      key: 'task',
+      label: 'New task',
+      onSelect: () => {
+        onNavigate?.();
+        requestTaskShaping({ projectSlug: project.slug });
+      },
+    },
+    {
+      key: 'rename',
+      label: 'Rename',
+      separatorBefore: true,
+      onSelect: () => setEditing('name'),
+    },
+    { key: 'icon', label: 'Change icon', onSelect: () => setEditing('icon') },
+    {
+      key: 'settings',
+      label: 'Project settings',
+      onSelect: () => {
+        navigate(`${path}/settings`);
+        onNavigate?.();
+      },
+    },
+    ...(project.workingDirectory
+      ? [
+          {
+            key: 'copy',
+            label: 'Copy folder path',
+            onSelect: () => {
+              void navigator.clipboard
+                .writeText(project.workingDirectory!)
+                .then(
+                  () => toast?.showToast('Folder path copied'),
+                  () => toast?.showToast("Couldn't copy folder path"),
+                );
+            },
+          },
+        ]
+      : []),
+    {
+      key: 'up',
+      label: 'Move up',
+      separatorBefore: true,
+      disabled: !reorder || reorder.index === 0,
+      onSelect: () => reorder?.moveBy?.(-1),
+    },
+    {
+      key: 'down',
+      label: 'Move down',
+      disabled: !reorder || reorder.index + 1 >= reorder.count,
+      onSelect: () => reorder?.moveBy?.(1),
+    },
+    {
+      key: 'archive',
+      label: archived ? 'Unarchive' : 'Archive',
+      separatorBefore: true,
+      disabled: lifecycle.isPending,
+      onSelect: () => changeArchive(archived),
+    },
+    {
+      key: 'delete',
+      label: 'Delete…',
+      tone: 'danger',
+      onSelect: () => setEditing('delete'),
+    },
+  ];
+
+  return (
+    <>
+      <ActionOverflowMenu
+        actions={actions}
+        label={`${project.name} actions`}
+        triggerClassName={`sidebar__project-actions${phone ? ' sidebar__project-actions--touch' : ''}`}
+        presentation={phone ? 'sheet' : 'menu'}
+        handleRef={menu}
+      />
+      {editing === 'name' && (
+        <ProjectRenameInput
+          name={project.name}
+          write={rename}
+          onClose={() => {
+            rename.reset();
+            setEditing(undefined);
+          }}
+        />
+      )}
+      {editing === 'icon' && (
+        <Dialog title="Change icon" onClose={() => setEditing(undefined)}>
+          <ProjectIconPicker
+            idPrefix={`icon-${project.slug}`}
+            name={project.name}
+            value={project.icon ?? ''}
+            iconDisabled={project.iconDisabled}
+            onChange={(icon, iconDisabled) =>
+              update.mutate(
+                { slug: project.slug, icon, iconDisabled, requestScope: scope },
+                {
+                  onSuccess: () => setEditing(undefined),
+                  onError: () =>
+                    toast?.showToast("Couldn't update project icon"),
+                },
+              )
+            }
+            onUseDetected={() =>
+              update.mutate(
+                {
+                  slug: project.slug,
+                  icon: '',
+                  iconDisabled: false,
+                  requestScope: scope,
+                },
+                {
+                  onSuccess: () => setEditing(undefined),
+                  onError: () =>
+                    toast?.showToast("Couldn't update project icon"),
+                },
+              )
+            }
+            candidates={[]}
+            fetching={false}
+          />
+        </Dialog>
+      )}
+      {editing === 'delete' && (
+        <ProjectDeleteConfirm
+          name={project.name}
+          slug={project.slug}
+          open
+          onClose={() => setEditing(undefined)}
+          onDeleted={() => {
+            setEditing(undefined);
+            navigate('/');
+            onNavigate?.();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function ProjectRenameInput({
+  name,
+  write,
+  onClose,
+}: {
+  name: string;
+  write: ReturnType<typeof useConfirmedWrite<string>>;
+  onClose: () => void;
+}) {
+  const [value, setValue] = useState(name);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    input.current?.focus();
+    input.current?.select();
+  }, []);
+  const pending =
+    write.state.kind === 'saving' || write.state.kind === 'checking';
+  return (
+    <form
+      className="sidebar__project-rename"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const trimmed = value.trim();
+        if (!trimmed || pending) return;
+        if (trimmed === name) onClose();
+        else void write.run(trimmed);
+      }}
+    >
+      <input
+        ref={input}
+        aria-label="Project name"
+        value={value}
+        disabled={pending}
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.stopPropagation();
+            onClose();
+          }
+        }}
+      />
+      <WriteOutcome
+        state={write.state}
+        onCheck={write.check}
+        onRetry={write.retry}
+      />
+    </form>
+  );
+}

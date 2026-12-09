@@ -801,3 +801,40 @@
   .sidebar__project-disclosure[aria-expanded="false"] {
   opacity: 0;
 }
+
+.sidebar__project-actions {
+  flex: none;
+  min-inline-size: 32px;
+  min-block-size: 32px;
+  color: var(--st-text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--k-radius-control);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.sidebar__project-row:hover .sidebar__project-actions,
+.sidebar__project-row:focus-within .sidebar__project-actions,
+.sidebar__project-actions--touch,
+.sidebar__project-actions.is-active {
+  opacity: 1;
+}
+
+.sidebar__project-actions:hover {
+  background: var(--st-hover);
+}
+
+.sidebar__project-actions--touch {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+.sidebar__project-rename {
+  grid-column: 1 / -1;
+  padding-inline: var(--k-space-2);
+}
+
+.sidebar__project-rename input {
+  inline-size: 100%;
+}

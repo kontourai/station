@@ -215,7 +215,7 @@ with Project sharing and separate deployment sign-in disabled.
 ### Pause, archive, delete
 
 The last section of Project settings stops or removes a Project's work.
-Pause and Archive are Feature Previews (`project-pause-archive`); Delete is
+Pause is a Feature Preview (`project-pause-archive`). Archive and Delete are
 always offered:
 
 - **Pause** stops every chat running in the Project, through the same Stop a
@@ -275,7 +275,7 @@ only when this Station's build can run it; if none is, the section says
 | `copilot-sdk-engine` | GitHub Copilot through the Copilot SDK | Adds a GitHub Copilot engine (`copilot-sdk`) that drives your installed Copilot CLI through the Copilot SDK, with Station approvals, steering, rewind and subagent reporting. The engine appears at the next Station start after you turn it on, when `copilot` is on PATH. Separate from the ACP `copilot` connection. | Each message spends your Copilot requests. Uses the CLI's own sign-in. Approvals you saved in the Copilot CLI itself still apply. Not offered on hosted Stations; a managed policy with an allow list refuses it. Turning it off stops new sessions and messages; stop and open approvals stay available. See [the decision](https://github.com/kontourai/station/blob/main/docs/decisions/copilot-sdk-engine.md). |
 | `project-overview` | Project Overview | Groups a Project's Tasks by what they need next (Waiting on you, Ready for review, Working, Landing, Idle, Resolved), adds a Waiting on you dot to the sidebar and Room, and adds **Overview and notifications** to Project settings: when Idle Tasks resolve and when this Project notifies you. | One GitHub GraphQL read per unarmed open pull request to check the merge queue, shared for 150 seconds. Per-Project notification choices start applying to finished turns and approvals, including an existing **Mute this project**. |
 | `learning-lifecycle-review` | Learning lifecycle review | Shows evidence, decisions, active guidance, effects and retirement in Project Sources. | Personal POSIX hosts only. Owner-reviewed activation can change future Task context; it does not install or deploy a Skill. |
-| `project-pause-archive` | Pause and archive Projects | Offers **Pause** and **Archive** in Project settings. Both stop the Project's running chats and hold its turns and schedules until **Resume** or **Unarchive**. | Turning it off hides Pause and Archive but keeps every hold: a paused or archived Project still offers Resume or Unarchive. |
+| `project-pause-archive` | Pause Projects | Offers **Pause** in Project settings to stop running chats and hold turns and schedules. | Turning it off hides Pause. A paused project still offers Resume. |
 | `project-schedules` | Project schedules | Offers **Schedules** in Project settings and lets an agent propose a Project schedule. Each run starts a new Task in the Project. | Each run starts an agent and can spend model credits. Turning it off holds every Project schedule: none runs, and Run now is refused. |
 | `context-cache-inspector` | Context and cache inspector | Shows the latest Station Agent prompt size, estimated context breakdown, provider cache measurements and compaction settings in chat stats. | Available on personal Stations. Missing provider measurements stay unknown. |
 | `context-tool-folding` | Tool folding | Replaces completed tool work with one-line status summaries in later VoltAgent prompts. | Uses no model credits. The transcript keeps the full results. |

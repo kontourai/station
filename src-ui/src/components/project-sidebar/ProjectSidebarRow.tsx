@@ -10,6 +10,8 @@ import {
   useNavigationActions,
 } from '../../contexts/NavigationContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
+import { useIsMobile } from '../../hooks/useIsMobile';
+import { useLongPress } from '../../hooks/useLongPress';
 import { visibleProjectViews } from '../../lib/project-views';
 import { getInitials } from '../../utils/layout';
 import { Count } from '../Count';
@@ -29,6 +31,11 @@ import type { ProjectRowReorderProps } from './useProjectListReorder';
  * could legitimately carry would collide with it.
  */
 const BOARD_SHORTCUT_KEY = 'shortcut:board';
+
+const loadProjectRowMenu = () =>
+  import('./ProjectRowMenu').then(({ ProjectRowMenu }) => ({
+    default: ProjectRowMenu,
+  }));
 
 const loadProjectSidebarViewRows = () =>
   import('./ProjectSidebarViewRows').then((module) => ({
@@ -98,12 +105,15 @@ export function ProjectSidebarRow({
   // Layout and sidecar reads are demand-driven, including rail popups.
   const [expanded, setExpanded] = useState<boolean>();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuRequest, setMenuRequest] = useState(0);
+  const phone = useIsMobile();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Navigation and presentation changes dismiss transient row state.
   useEffect(() => {
     setMenuOpen(false);
     setExpanded(undefined);
+    setMenuRequest(0);
   }, [collapsed, pathname]);
   const showChips = collapsed ? menuOpen : (expanded ?? isActive);
   const member = 'kind' in project && project.kind === 'member-project';
@@ -195,6 +205,14 @@ export function ProjectSidebarRow({
   // The page is this project's own when no view or Board inside it is the
   // current one; then that chip carries `aria-current` instead, as it does for
   // every other destination in the rail.
+  const openActions = () => setMenuRequest((value) => value + 1);
+  const holdActions = useLongPress({
+    onLongPress: openActions,
+    onClick: handleClick,
+  });
+  const actionsLabel = `${project.name} actions`;
+  const actionsClass = `sidebar__project-actions${phone ? ' sidebar__project-actions--touch' : ''}`;
+
   const nestedDestinationCurrent = activeLayout !== null || onSessionBoard;
   const btnClass = `sidebar__project-btn${
     isActive ? ' sidebar__project-btn--active' : ''
@@ -262,7 +280,8 @@ export function ProjectSidebarRow({
         )}
     </>
   );
-  const showReorderHandle = !collapsed && reorder && reorder.count > 1;
+  const showReorderHandle =
+    !collapsed && !phone && !member && reorder && reorder.count > 1;
 
   return (
     <div
@@ -292,6 +311,16 @@ export function ProjectSidebarRow({
             if (collapsed && menuOpen) event.preventDefault();
           }}
           onClick={handleClick}
+          {...(!member && !collapsed
+            ? phone
+              ? holdActions
+              : {
+                  onContextMenu: (event: React.MouseEvent) => {
+                    event.preventDefault();
+                    openActions();
+                  },
+                }
+            : {})}
           title={collapsed ? railLabel : `Open ${project.name} workspace`}
         >
           {collapsed ? (
@@ -362,6 +391,40 @@ export function ProjectSidebarRow({
             )}
           </button>
         )}
+        {!member &&
+          !collapsed &&
+          (menuRequest ? (
+            <LazyBoundary
+              load={loadProjectRowMenu}
+              pending={
+                <button
+                  type="button"
+                  className={actionsClass}
+                  aria-label={actionsLabel}
+                  disabled
+                >
+                  ⋯
+                </button>
+              }
+              componentProps={{
+                project,
+                reorder,
+                request: menuRequest,
+                phone,
+                onNavigate,
+              }}
+              shareAcrossMounts
+            />
+          ) : (
+            <button
+              type="button"
+              className={actionsClass}
+              aria-label={actionsLabel}
+              onClick={openActions}
+            >
+              ⋯
+            </button>
+          ))}
         {showReorderHandle && (
           <button
             type="button"

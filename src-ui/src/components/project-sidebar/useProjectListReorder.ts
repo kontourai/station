@@ -57,6 +57,7 @@ export function dropEdgeFor(from: number, to: number, index: number): DropEdge {
 export interface ProjectRowReorderProps {
   index: number;
   count: number;
+  moveBy?: (direction: -1 | 1) => void;
   /** True while this row is the one being dragged. */
   dragging: boolean;
   /** Edge of THIS row the pending insertion marker sits on, if any. */
@@ -135,6 +136,7 @@ export function useProjectListReorder(
   const rowReorderProps = (index: number): ProjectRowReorderProps => ({
     index,
     count: slugs.length,
+    moveBy: (direction) => move(index, index + direction, 'keyboard'),
     dragging: drag?.from === index,
     dropEdge: drag === null ? null : dropEdgeFor(drag.from, drag.to, index),
     registerRow: (element) => {
