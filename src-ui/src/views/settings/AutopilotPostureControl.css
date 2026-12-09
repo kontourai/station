@@ -8,7 +8,7 @@
   gap: var(--k-space-1);
   padding-inline: var(--k-space-2);
   border-color: transparent;
-  border-radius: calc(var(--k-radius-md) * 2);
+  border-radius: var(--st-radius-pill);
   background: transparent;
   box-shadow: none;
   color: var(--k-text-muted);
