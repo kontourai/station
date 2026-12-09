@@ -418,7 +418,9 @@ Choose either or both access requests:
 - **Let the current Station send work to the destination** requests a separate,
   server-held delegation grant.
 
-Each request needs its own receiver approval. Peer enrollment also requires an
+Each request has its own six-digit number. Give the receiver’s approver the
+number shown for the access they are reviewing. A different number turns that
+request down. Peer enrollment also requires an
 operator-authorized session on the controlling Station; ordinary paired-device
 access cannot manage peer credentials. If that authority is unavailable, the
 dialog explains the limitation instead of asking for an operator key. Existing
@@ -564,7 +566,7 @@ even when this device is already paired, so you can request fresh approval.
 It is not offered for an inactive Station or a connection managed by the
 native host. Completing reauthorization still requires Station approval.
 A row with an open access request reads **Waiting for approval** rather than
-**Can't connect**, shows the request's countdown, and offers **Stop waiting**;
+**Can't connect**, shows the request's number and countdown, and offers **Stop waiting**;
 the request keeps polling while the manager is open and connects on approval.
 The manager uses the current Station's live status; inactive rows show
 **Not checked** until checked there. Connections with valid saved access do
@@ -2922,14 +2924,13 @@ the Station host with `station environment access scope`; `access:manage` is
 never granted this way. A phone or browser that uses Station's **Request
 access** screen asks for full device access: Standard plus **Run commands**
 and **Skip approval prompts**. Whoever approves sees "asks for full device
-access" and approves it as asked, or opens **Limit access** to untick
-permissions first; only the operator (including one of the owner's own devices
+access" and enters the six digits from the device. **Limit access** lets them
+untick permissions before approving; only the operator (including one of the owner's own devices
 with [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02))
 can approve the two elevated ones. In
 **Needs attention** the request is one line with **Review**, which opens the
 details. A paired browser can sign in with an enrolled operator passkey and
-confirm an ordinary pairing request on the consent origin; the request remains
-pending until confirmation. See [operator passkeys](operator-passkeys.md) for
+enter the number and confirm an ordinary pairing request on the consent origin. See [operator passkeys](operator-passkeys.md) for
 setup and availability. (The share prompt's **Request pairing for this browser** still
 asks for the full default grant; it says so on screen.) The requesting
 screen says the same level, and a grant approved as asked is listed as

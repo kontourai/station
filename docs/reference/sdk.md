@@ -7288,7 +7288,9 @@ reconcile their retained request. A connected result invalidates peer inventory.
 All endpoints retain operator authorization, and HTTP refusals preserve their
 status for the host's remedy. These hooks confer no operator or Project grant.
 
-Server proofs and bearers never appear in `PeerEnrollment`. Status distinguishes
+Server proofs and bearers never appear in `PeerEnrollment`. A pending enrollment
+can carry the six-digit `matchNumber` for the requester to display. The receiving
+Station’s approver must enter it to approve the exact request. Status distinguishes
 pending, connected, denied, expired, unavailable, identity-changed, failed,
 outcome-unknown, persistence-failed and cancelled. Connected means the peer
 credential was saved, not that a Project checkout, Agent or execution offer is

@@ -760,9 +760,9 @@ App links and raw scanner payloads remain available for installed Station apps.
 On the other device, choose **Scan a QR code** or **Enter a pairing code**, and
 name the device. An invitation approved at creation can be exchanged once for
 a random device credential. Legacy offers and offers created with
-`station environment offer --require-approval` still require the host to confirm
-the displayed name and scope before exchange. Unsolicited **Request access**
-requests always require approval. When
+`station environment offer --require-approval` require the host to review the
+displayed name and scope and enter the digits shown on the requesting device
+before exchange. Unsolicited **Request access** requests use the same ceremony. When
 the Station endpoint is the browser's own origin, the server returns only safe
 device/environment metadata and stores that credential in a host-only,
 persistent `HttpOnly` `SameSite=Strict` cookie. Closing and reopening the phone
@@ -833,7 +833,8 @@ review records terminal denial, and the panel shows **Cancelled**. See
 [Operator passkeys](../guides/operator-passkeys.md).
 An operator session can also request a passkey review for an ordinary Device
 pairing approval. The review binds the pending request and selected scope;
-the request stays pending until confirmation.
+the approver enters the six digits on that origin and confirms with a fresh
+passkey assertion.
 A device explicitly granted `access:approve` can list and decide pending requests (a
 device tied to a person only while that person's Station group is Admin); that
 does not grant device-inventory or offer-management access. The native desktop's local grant, minted using proof of Station-home possession, can manage pairing within its current scope. A host-browser `ui-bootstrap` grant has only the exact Device-administration leaves described above; it does not gain the native desktop consent broker's `local-grant` authority.

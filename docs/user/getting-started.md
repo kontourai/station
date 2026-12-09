@@ -216,7 +216,8 @@ nearby** on the computer, then choose **Find nearby Stations** on the native pho
 app (on the welcome screen it is under **More ways to connect**). Discovery is
 off by default and shows names and local addresses without
 granting access. Select the intended computer, confirm the exact address and any
-unencrypted HTTP warning, request access, and approve on the computer. Android
+unencrypted HTTP warning and request access. On the computer, review the request
+and type the six digits shown on the phone. Android
 versions before Android 14 offer QR and manual address entry instead. Browser
 clients do not browse the local network. Choose **Enter Station address** to
 type an address when discovery is unavailable or finds nothing.
