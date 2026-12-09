@@ -374,6 +374,7 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
   );
   await expect(page.getByRole('button', { name: 'Add a view' })).toHaveCount(0);
 
+  await expect(page.locator('.workspace-station-state')).toHaveCount(0);
   const overviewTabsY = (await tabs.boundingBox())?.y;
   expect(overviewTabsY).toBeDefined();
   await files.click();
@@ -399,19 +400,16 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
   await test.step('The retired Coding address opens the Project dock with the preview off', async () => {
     await page.goto('/projects/demo/layouts/coding/files');
     await expect(page).toHaveURL(/\/projects\/demo\?dock=open$/);
-    await expect(page.locator('#chat-dock')).toBeVisible();
+    const dock = page.locator('#chat-dock');
+    await expect(dock).toBeVisible();
+    await expect(dock).not.toHaveClass(/\bis-collapsed\b/);
     await page.goBack();
     await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
   });
 
   await test.step('Back leaves the retired Coding address', async () => {
     await enableChatWorkspacePreview(page);
-    const layoutRead = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === '/api/projects/demo/layouts',
-    );
     await page.goto('/projects/demo/layouts/coding/files');
-    await layoutRead;
     await expect(page.locator('#chat-workspace-pane')).toBeVisible();
     await expect(page).toHaveURL(/\/chats\?project=demo$/);
     await page.goBack();

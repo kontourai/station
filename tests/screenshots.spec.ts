@@ -2084,6 +2084,7 @@ interface Screen {
   reducedMotion?: boolean;
   /** Apply after interactions, which may reapply the saved appearance. */
   captureTheme?: 'dark' | 'light';
+  expectedTheme?: 'dark' | 'light';
   /** Optional selector to await before shooting (beyond the splash gate). */
   waitFor?: string;
   /**
@@ -3947,23 +3948,60 @@ function projectOverviewScreens(): Screen[] {
           title: `Project ${surface} · ${theme} · ${viewport.width}px`,
           path: `${address}${address.includes('?') ? '&' : '?'}galleryProject=${name}`,
           viewport,
+          expectedTheme: theme,
           async beforeGoto(page) {
             created = false;
+            await page.emulateMedia({ colorScheme: theme });
+            const storageKeys = [
+              'station-device-settings-v1',
+              'station-appearance-v1',
+            ];
+            const checkpointKey = `gallery-project-preferences:${name}`;
             await page.addInitScript(
-              ({ name, theme }) => {
+              ({ name, theme, flow, storageKeys, checkpointKey }) => {
                 const url = new URL(location.href);
                 if (url.searchParams.get('galleryProject') !== name) return;
+                sessionStorage.setItem(
+                  checkpointKey,
+                  JSON.stringify(
+                    storageKeys.map((key) => [key, localStorage.getItem(key)]),
+                  ),
+                );
+                localStorage.removeItem('station-appearance-v1');
                 const key = 'station-device-settings-v1';
                 const envelope = JSON.parse(
                   localStorage.getItem(key) ?? '{"version":2,"values":{}}',
                 );
-                envelope.values = { ...envelope.values, theme };
+                envelope.values = {
+                  ...envelope.values,
+                  theme,
+                  developerToolsEnabled: flow,
+                  experimentalFlowEnabled: flow,
+                };
                 localStorage.setItem(key, JSON.stringify(envelope));
                 url.searchParams.delete('galleryProject');
                 history.replaceState(history.state, '', url);
               },
-              { name, theme },
+              {
+                name,
+                theme,
+                flow: surface === 'legacy-flow',
+                storageKeys,
+                checkpointKey,
+              },
             );
+            cleanup.push(async () => {
+              await page.evaluate((key) => {
+                const checkpoint = sessionStorage.getItem(key);
+                if (!checkpoint) return;
+                for (const [storageKey, value] of JSON.parse(checkpoint)) {
+                  if (value === null) localStorage.removeItem(storageKey);
+                  else localStorage.setItem(storageKey, value);
+                }
+                sessionStorage.removeItem(key);
+              }, checkpointKey);
+              await page.emulateMedia({ colorScheme: null });
+            });
             const respond = (data: unknown) => (route: Route) =>
               route.request().method() === 'GET'
                 ? route.fulfill({ json: { success: true, data } })
@@ -3974,6 +4012,16 @@ function projectOverviewScreens(): Screen[] {
                 json: { success: false, error: 'Project not found' },
               });
             const fixtures: [string, (route: Route) => Promise<void>][] = [
+              [
+                '**/api/me/preferences',
+                respond({
+                  schemaVersion: 1,
+                  values: {
+                    theme,
+                    developerToolsEnabled: surface === 'legacy-flow',
+                  },
+                }),
+              ],
               [
                 '**/api/projects',
                 async (route) => {
@@ -4158,6 +4206,8 @@ function projectOverviewScreens(): Screen[] {
                 ]),
               ]);
             }
+            if (surface === 'legacy-flow')
+              fixtures.push([`${api}/flow/runs`, respond([])]);
             const now = new Date().toISOString();
             if (
               surface === 'legacy-review' ||
@@ -4335,7 +4385,9 @@ function projectOverviewScreens(): Screen[] {
               await expect(page).toHaveURL(
                 /\/projects\/billing-platform\?dock=open$/,
               );
-              await expect(page.locator('#chat-dock')).toBeVisible();
+              const dock = page.locator('#chat-dock');
+              await expect(dock).toBeVisible();
+              await expect(dock).not.toHaveClass(/\bis-collapsed\b/);
               return;
             }
             if (surface === 'legacy-files') {
@@ -4386,6 +4438,8 @@ function projectOverviewScreens(): Screen[] {
                 await expect(
                   page.getByRole('button', { name: 'Approve', exact: true }),
                 ).toBeVisible();
+              } else {
+                await expect(page.getByText(/No Flow runs yet/)).toBeVisible();
               }
               return;
             }
@@ -10151,6 +10205,12 @@ test('build gallery — capture key screens', async ({ page }) => {
                   await expect(page.locator('html')).toHaveAttribute(
                     'data-theme',
                     screen.captureTheme,
+                  );
+                }
+                if (screen.expectedTheme) {
+                  await expect(page.locator('html')).toHaveAttribute(
+                    'data-theme',
+                    screen.expectedTheme,
                   );
                 }
                 await photo();
