@@ -6174,7 +6174,7 @@ it is not proof that every possible response path was executed.
 
 | Surface | Current disposition |
 | --- | --- |
-| `/api/plugins`, plugin command admission, Project Pane catalog, layout pickers, Registry layouts, Home-role candidates/holder | Projected for the calling principal |
+| `/api/plugins`, plugin command admission, Project Pane catalog, layout pickers, Registry layouts, Home-role candidates/holder, adding a plugin pane or layout to your apps | Projected for the calling principal |
 | Project layout list/detail | Projected with retained user-record text |
 | Plugin update checks/reload, command-effect withdrawal and uncaptured-effect reads, Registry plugin available/installed lists, Registry Agent/integration installed lists | Instance operator only |
 
