@@ -40,6 +40,7 @@ import {
   describePermission,
   revokeNeedsConfirmation,
 } from '../../core/permission-vocabulary';
+import { useRecordInboxDecision } from '../../hooks/useRecordInboxDecision';
 import { useUrlSelection } from '../../hooks/useUrlSelection';
 import { installMatchesProposal } from '../../utils/pluginProposal';
 import {
@@ -90,6 +91,23 @@ function readRequestedProposalId(): string | null {
 }
 
 export function usePluginManagementViewModel() {
+  const recordDecision = useRecordInboxDecision();
+  const captureProposal = (id: string | undefined) => {
+    if (!id) return undefined;
+    const record = recordDecision(`plugin-lifecycle-proposal:${id}`);
+    return (result: object) => {
+      const proposal = 'proposal' in result ? result.proposal : undefined;
+      if (
+        proposal &&
+        typeof proposal === 'object' &&
+        'id' in proposal &&
+        proposal.id === id &&
+        'status' in proposal &&
+        proposal.status === 'completed'
+      )
+        record();
+    };
+  };
   const { apiBase } = useApiBase();
   const { setLayout, updateParams } = useNavigation();
   const queryClient = useQueryClient();
@@ -510,6 +528,7 @@ export function usePluginManagementViewModel() {
     const proposalId = installMatchesProposal(activeProposal, source)
       ? activeProposal?.id
       : undefined;
+    const confirmProposal = captureProposal(proposalId);
     installMutation.mutate(
       {
         source,
@@ -559,6 +578,7 @@ export function usePluginManagementViewModel() {
       },
       {
         onSuccess: async (data) => {
+          confirmProposal?.(data);
           setShowInstallModal(false);
           if (reinstalling) setReinstall(null);
           if (proposalId) setActiveProposal(null);
@@ -781,8 +801,10 @@ export function usePluginManagementViewModel() {
 
   function updatePlugin(name: string, proposalId?: string) {
     setMessage(null);
+    const confirmProposal = captureProposal(proposalId);
     updateMutation.mutate(proposalId ? { name, proposalId } : name, {
       onSuccess: (data) => {
+        confirmProposal?.(data);
         const unapplied = pluginLifecycleUnapplied(data);
         if (unapplied) {
           // Saved, not applied. The receipt's `recovery` says whether the
@@ -830,8 +852,10 @@ export function usePluginManagementViewModel() {
         ? activeProposal.id
         : undefined;
     if (activeProposal?.kind === 'remove') setActiveProposal(null);
+    const confirmProposal = captureProposal(proposalId);
     removeMutation.mutate(proposalId ? { name, proposalId } : name, {
       onSuccess: async (result) => {
+        confirmProposal?.(result);
         // Short on purpose: the toast sits over the top of a phone's list and
         // must stay within two lines at 320px so it covers no control.
         const kept = result.lifecycle?.reclamation === 'not-proven';

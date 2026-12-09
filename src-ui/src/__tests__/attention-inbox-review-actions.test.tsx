@@ -198,10 +198,13 @@ describe('deciding review work from the attention inbox', () => {
       }),
     );
 
-    expect(approveChange).toHaveBeenCalledWith({
-      id: 'change-1',
-      decision: { reason: 'Approved from notifications' },
-    });
+    expect(approveChange).toHaveBeenCalledWith(
+      {
+        id: 'change-1',
+        decision: { reason: 'Approved from notifications' },
+      },
+      { onSuccess: expect.any(Function) },
+    );
     expect(rejectChange).not.toHaveBeenCalled();
     expect(resolveComment).not.toHaveBeenCalled();
   });
@@ -216,10 +219,13 @@ describe('deciding review work from the attention inbox', () => {
       }),
     );
 
-    expect(rejectChange).toHaveBeenCalledWith({
-      id: 'change-1',
-      decision: { reason: 'Rejected from notifications' },
-    });
+    expect(rejectChange).toHaveBeenCalledWith(
+      {
+        id: 'change-1',
+        decision: { reason: 'Rejected from notifications' },
+      },
+      { onSuccess: expect.any(Function) },
+    );
     expect(approveChange).not.toHaveBeenCalled();
   });
 

@@ -62,6 +62,7 @@ vi.mock('../useStationData', () => ({
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'https://studio.example.test:3141' }),
+  useHostRequestAuthorityScope: () => undefined,
 }));
 vi.mock('../../../hooks/useActiveStationName', () => ({
   useThisStationName: () => 'Studio Mac',
@@ -118,9 +119,13 @@ describe('a device asking for access, at the top of the page', () => {
     expect(screen.getByText('Phone · Safari asks for access')).toBeTruthy();
     expect(screen.getByText(/Asks for Standard\./)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(state.confirm).toHaveBeenCalledWith('req-1');
+    expect(state.confirm).toHaveBeenCalledWith('req-1', {
+      onSuccess: expect.any(Function),
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
-    expect(state.deny).toHaveBeenCalledWith('req-1');
+    expect(state.deny).toHaveBeenCalledWith('req-1', {
+      onSuccess: expect.any(Function),
+    });
   });
 
   it('names what a request asks for before Approve, even when it is not a preset: read-only plus running commands, never “Custom access”', () => {
@@ -176,7 +181,9 @@ describe('a device asking for access, at the top of the page', () => {
     expect(screen.queryByText(/Asks for Delegation/)).toBeNull();
     // Approve is still the same call: nothing about the scope is sent back.
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(state.confirm).toHaveBeenCalledWith('req-1');
+    expect(state.confirm).toHaveBeenCalledWith('req-1', {
+      onSuccess: expect.any(Function),
+    });
   });
 
   it('offers only Deny where the viewer may refuse a request but not grant what it asks for', () => {
@@ -190,7 +197,9 @@ describe('a device asking for access, at the top of the page', () => {
     render(<PendingAccessRequests />);
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
-    expect(state.deny).toHaveBeenCalledWith('req-1');
+    expect(state.deny).toHaveBeenCalledWith('req-1', {
+      onSuccess: expect.any(Function),
+    });
     expect(screen.getByText(/can’t grant that access/)).toBeTruthy();
   });
 
@@ -213,7 +222,9 @@ describe('a device asking for access, at the top of the page', () => {
     render(<PendingAccessRequests />);
     expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(2);
     fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[1]!);
-    expect(state.confirm).toHaveBeenCalledWith('req-2');
+    expect(state.confirm).toHaveBeenCalledWith('req-2', {
+      onSuccess: expect.any(Function),
+    });
   });
 
   it('puts a refusal on the request it concerns, not on every row', () => {

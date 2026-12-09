@@ -205,10 +205,12 @@ export function scopedInboxEvidence(
   client: QueryClient,
   apiBase: string,
   authorityKey: string,
+  create = true,
 ) {
   const scope = JSON.stringify([apiBase, authorityKey]);
   const existing = evidenceByClient.get(client);
   if (existing?.scope === scope) return existing.store;
+  if (!create) return undefined;
   const store = createEvidence(client, apiBase, authorityKey);
   evidenceByClient.set(client, { scope, store });
   return store;

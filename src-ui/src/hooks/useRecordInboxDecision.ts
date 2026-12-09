@@ -15,9 +15,10 @@ export function useCaptureInboxDecision() {
         client,
         scope.apiBase,
         scope.authorityKey,
-      ).capture(request);
+        false,
+      )?.capture(request);
       return () => {
-        if (scope.isCurrent()) commit();
+        if (scope.isCurrent()) commit?.();
       };
     },
     [client],

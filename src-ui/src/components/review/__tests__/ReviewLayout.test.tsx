@@ -335,10 +335,10 @@ describe('the review layout kind', () => {
     // The recorded reason names the surface that decided, the same way the
     // inbox's own test pins "from notifications" — two surfaces, one payload
     // builder, distinguishable in the audit record.
-    expect(approve).toHaveBeenCalledWith({
-      id: 'change-1',
-      decision: { reason: 'Approved from review layout' },
-    });
+    expect(approve).toHaveBeenCalledWith(
+      { id: 'change-1', decision: { reason: 'Approved from review layout' } },
+      { onSuccess: expect.any(Function) },
+    );
     expect(reject).not.toHaveBeenCalled();
   });
 
@@ -399,6 +399,7 @@ describe('the review layout kind', () => {
 
     expect(bulkApprove).toHaveBeenCalledWith(
       expect.objectContaining({ ids: ['change-1', 'change-2'] }),
+      { onSuccess: expect.any(Function) },
     );
     expect(bulkReject).not.toHaveBeenCalled();
   });
