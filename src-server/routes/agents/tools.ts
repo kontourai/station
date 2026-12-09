@@ -3,9 +3,11 @@
  */
 
 import { principalIdMatchesKind } from '@kontourai/station-contracts/principal';
-import type {
-  ToolDef,
-  ToolServerEventStreamFrame,
+import {
+  isSafeToolServerId,
+  type ToolDef,
+  type ToolServerEventStreamFrame,
+  toolServerConfigIssue,
 } from '@kontourai/station-contracts/tool';
 import { LegacyTrustReviewRequiredError } from '@kontourai/station-shared/integration-trust-overlay';
 import {
@@ -71,6 +73,33 @@ import {
   refuseUngrantedCommandChoice,
   submitsAnyEntry,
 } from '../working-directory-authority.js';
+
+const reviewKey = z.string().regex(/^[0-9a-f]{64}$/);
+const reviewedDefinition = z
+  .object({
+    id: z.string().max(128).refine(isSafeToolServerId),
+    displayName: z.string().trim().min(1).max(120),
+    transport: z.enum(['stdio', 'sse', 'streamable-http']),
+    command: z.string().max(1024).optional(),
+    args: z.array(z.string().max(2048)).max(128).optional(),
+    endpoint: z.string().max(2048).optional(),
+    enabled: z.boolean().optional(),
+  })
+  .strict();
+const reviewedEnvironment = z
+  .object({
+    executionReview: reviewKey,
+    values: z.record(
+      z.string().regex(/^[a-z_][a-z0-9_]{0,127}$/i),
+      z.string().min(1).max(16384),
+    ),
+  })
+  .strict();
+
+async function readIntakeJson(c: Context): Promise<unknown> {
+  const body = await readBoundedRequestBody(c.req.raw, 64 * 1024);
+  return body.status === 'ok' ? JSON.parse(body.body) : undefined;
+}
 
 /**
  * Optional collaborators for the MCP-UI tool-call proxy (S2 approval+audit).
@@ -283,10 +312,10 @@ export function createToolRoutes(
   app.use('*', async (c, next) => {
     const path = c.req.path.replace(/^\/integrations/, '') || '/';
     const management =
-      (c.req.method === 'POST' && path === '/') ||
+      (c.req.method === 'POST' && (path === '/' || path === '/reviewed')) ||
       (['PUT', 'DELETE'].includes(c.req.method) && /^\/[^/]+$/.test(path)) ||
       (c.req.method === 'POST' &&
-        /^\/[^/]+\/(?:enabled|tools\/apply|reconnect|trust-review)$/.test(
+        /^\/[^/]+\/(?:enabled|tools\/apply|reconnect|trust-review|environment)$/.test(
           path,
         ));
     if (management && mcpUiCallDeps.authorizeOperator) {
@@ -493,6 +522,92 @@ export function createToolRoutes(
     }
   });
 
+  app.post('/reviewed', async (c) => {
+    try {
+      const parsed = reviewedDefinition.safeParse(await readIntakeJson(c));
+      if (!parsed.success || toolServerConfigIssue(parsed.data))
+        return c.json(
+          { success: false, error: 'Enter a valid tool server configuration.' },
+          400,
+        );
+      if (launchesCommand(parsed.data)) {
+        const refused = refuseUngrantedCommandChoice(c);
+        if (refused) return refused;
+      }
+      const def: ToolDef = { ...parsed.data, kind: 'mcp', enabled: false };
+      await mcpService.saveIntegration(def, { createOnly: true });
+      return c.json(
+        {
+          success: true,
+          data: {
+            ...integrationReadProjection(def),
+            instanceId: mcpService.installedInstanceId(def.id),
+            executionReview: mcpService.executionReview(def),
+          },
+        },
+        201,
+      );
+    } catch {
+      return c.json(
+        {
+          success: false,
+          error:
+            'Could not add the tool server. Check that its name is available.',
+        },
+        409,
+      );
+    }
+  });
+
+  app.post('/:id/environment', async (c) => {
+    try {
+      const parsed = reviewedEnvironment.safeParse(await readIntakeJson(c));
+      if (!parsed.success)
+        return c.json(
+          { success: false, error: 'Enter valid secure environment fields.' },
+          400,
+        );
+      const cmdRefused = refuseUngrantedCommandChoice(c);
+      if (cmdRefused) return cmdRefused;
+      const id = param(c, 'id');
+      const current = await mcpService.getIntegration(id);
+      if (!launchesCommand(current))
+        return c.json(
+          {
+            success: false,
+            error: 'Environment values require a local tool server.',
+          },
+          400,
+        );
+      await mcpService.saveIntegration(
+        {
+          ...current,
+          enabled: false,
+          secretEnv: parsed.data.values,
+        },
+        { expectedReview: parsed.data.executionReview },
+      );
+      const def = await mcpService.getIntegration(id);
+      return c.json({
+        success: true,
+        data: {
+          ...integrationReadProjection(def),
+          instanceId: mcpService.installedInstanceId(id),
+          executionReview: mcpService.executionReview(def),
+        },
+      });
+    } catch {
+      return c.json(
+        {
+          success: false,
+          error:
+            'Could not save the secure fields. Review the saved tool server again.',
+        },
+        409,
+      );
+    }
+  });
+
   // Create/update an integration (POST /integrations)
   app.post('/', validate(integrationSchema), async (c) => {
     try {
@@ -526,7 +641,7 @@ export function createToolRoutes(
           ...(env ? { secretEnv: env } : {}),
           enabled: false,
         } as ToolDef,
-        ...attribution(c, input),
+        { ...attribution(c, input)[0], createOnly: true },
       );
       return c.json({ success: true });
     } catch (error: unknown) {
@@ -543,6 +658,7 @@ export function createToolRoutes(
         data: {
           ...integrationReadProjection(def),
           instanceId: mcpService.installedInstanceId?.(def.id),
+          executionReview: mcpService.executionReview?.(def),
           ...coverageOf(
             def,
             Boolean(
@@ -1224,7 +1340,30 @@ export function createToolRoutes(
         delete update.env;
       }
       const existing = await mcpService.getIntegration(id);
+      delete update.enabled;
       const next = { ...existing, ...update };
+      const launchChanged =
+        changesAny(update, existing, [
+          'command',
+          'args',
+          'endpoint',
+          'transport',
+        ]) || submitsAnyEntry(update, ENV_FIELDS);
+      if (
+        launchChanged &&
+        toolServerConfigIssue({ ...next, headers: undefined })
+      )
+        return c.json(
+          {
+            success: false,
+            error: 'Enter a valid credential-free tool server configuration.',
+          },
+          400,
+        );
+      if (launchChanged) {
+        update.enabled = false;
+        delete update.probe;
+      }
       if (
         changesAny(update, existing, ['command', 'args']) ||
         // A record that holds a command but did not launch it (a URL
@@ -1289,9 +1428,25 @@ export function createToolRoutes(
   app.post('/:id/reconnect', async (c) => {
     try {
       toolDefinitionOps.add(1, { op: 'reconnect' });
+      const id = param(c, 'id');
+      const body = await c.req.json().catch(() => ({}));
+      const reviewed = z
+        .object({ executionReview: reviewKey.optional() })
+        .safeParse(body);
+      if (!reviewed.success)
+        return c.json(
+          { success: false, error: 'Review the saved tool server again.' },
+          400,
+        );
+      const current = await mcpService.getIntegration(id);
+      if (launchesCommand(current) && !isRuntimeManagedIntegrationId(id)) {
+        const refused = refuseUngrantedCommandChoice(c);
+        if (refused) return refused;
+      }
       const def = await mcpService.probeIntegration(
-        param(c, 'id'),
+        id,
         accountActor(c),
+        reviewed.data.executionReview,
       );
       if (def.enabled !== false) await reinitialize();
       return c.json({ success: true, data: integrationReadProjection(def) });
@@ -1303,11 +1458,26 @@ export function createToolRoutes(
   app.post('/:id/enabled', validate(integrationEnabledSchema), async (c) => {
     try {
       const id = param(c, 'id');
-      const body = getBody(c) as { enabled?: unknown };
+      const body = getBody(c) as {
+        enabled?: unknown;
+        executionReview?: string;
+      };
       if (typeof body.enabled !== 'boolean')
         throw new Error('enabled must be boolean');
+      if (
+        body.enabled &&
+        !isRuntimeManagedIntegrationId(id) &&
+        launchesCommand(await mcpService.getIntegration(id))
+      ) {
+        const refused = refuseUngrantedCommandChoice(c);
+        if (refused) return refused;
+      }
       const result = await persistAndActivate(id, () =>
-        mcpService.setEnabled(id, body.enabled as boolean),
+        mcpService.setEnabled(
+          id,
+          body.enabled as boolean,
+          body.executionReview,
+        ),
       );
       if (!result.applied) {
         return c.json({ success: false, error: result.error }, result.status);

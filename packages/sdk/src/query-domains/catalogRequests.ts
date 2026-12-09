@@ -60,7 +60,7 @@ async function fetchCatalogResponse<T>(
   return (await response.json()) as CatalogResponse<T>;
 }
 
-async function requestCatalog<T>(
+export async function requestCatalog<T>(
   path: string,
   init?: RequestInit,
   fallbackError?: string,

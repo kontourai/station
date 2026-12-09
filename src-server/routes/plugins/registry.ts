@@ -3,7 +3,13 @@ import type {
   PluginInstallationRevision,
   PluginManifest,
 } from '@kontourai/station-contracts/plugin';
-import { withoutToolBindingReferences } from '@kontourai/station-contracts/tool';
+import {
+  isSafeToolServerId,
+  toolServerConfigIssue,
+  withoutToolBindingReferences,
+} from '@kontourai/station-contracts/tool';
+import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
+import { toolServerExecutionReview } from '../../security/tool-server-review.js';
 import { recordIntegrationOrigin } from '../../services/plugins/integration-origin.js';
 import type { PackageMcpAdmissionJournal } from '../../services/plugins/package-mcp-admission.js';
 import { ensurePluginInstallTrustMigration } from '../../services/plugins/plugin-install-trust-migration.js';
@@ -845,6 +851,151 @@ export function createRegistryRoutes(
       registryOps.add(1, { operation: 'list-integrations-installed' });
       const items = await getIntegrationRegistryProvider().listInstalled();
       return c.json({ success: true, data: items });
+    }),
+  );
+
+  const reviewedIntegration = async (id: string, registryId: string) => {
+    if (
+      !isSafeToolServerId(id) ||
+      id.length > 128 ||
+      !registryId ||
+      registryId.length > 1024
+    )
+      return null;
+    const match = await getIntegrationRegistryProvider().reviewDefinition?.(
+      id,
+      registryId,
+    );
+    if (
+      !match ||
+      toolServerConfigIssue(match.definition) ||
+      match.definition.env ||
+      match.definition.secretEnv ||
+      match.definition.secretEnvRefs ||
+      match.definition.oauthClient?.clientSecretRef
+    )
+      return null;
+    const { definition, item, origin } = match;
+    const execution = {
+      transport: definition.transport ?? 'stdio',
+      endpoint: definition.endpoint,
+      command: definition.command,
+      args: definition.args,
+    };
+    const revision = toolServerExecutionReview(
+      {
+        ...definition,
+        description: JSON.stringify([
+          registryId,
+          item.version,
+          origin.location,
+        ]),
+      },
+      JSON.stringify([registryId, item.version, origin.location]),
+    );
+    return { definition, origin, item, execution, revision };
+  };
+
+  app.get(
+    '/integrations/review',
+    operatorOnly(
+      deps?.visibility,
+      'review tool servers',
+    )(async (c) => {
+      try {
+        const review = await reviewedIntegration(
+          c.req.query('id') ?? '',
+          c.req.query('source') ?? '',
+        );
+        if (!review)
+          return c.json(
+            { success: false, error: 'This tool server is unavailable.' },
+            409,
+          );
+        return c.json({
+          success: true,
+          data: { execution: review.execution, revision: review.revision },
+        });
+      } catch {
+        return c.json(
+          { success: false, error: 'Could not review this tool server.' },
+          409,
+        );
+      }
+    }),
+  );
+
+  app.post(
+    '/integrations/install-reviewed',
+    operatorOnly(
+      deps?.visibility,
+      'add tool servers',
+    )(async (c) => {
+      const refused = refuseUngrantedCommandChoice(c);
+      if (refused) return refused;
+      try {
+        const body = await c.req.json();
+        if (
+          !isRecord(body) ||
+          typeof body.id !== 'string' ||
+          typeof body.source !== 'string' ||
+          typeof body.revision !== 'string'
+        )
+          return c.json(
+            { success: false, error: 'Review the tool server again.' },
+            400,
+          );
+        const review = await reviewedIntegration(body.id, body.source);
+        if (!review || review.revision !== body.revision)
+          return c.json(
+            {
+              success: false,
+              error: 'This tool server changed. Review it again.',
+            },
+            409,
+          );
+        const def = withoutToolBindingReferences({
+          ...review.definition,
+          ...(typeof body.clientId === 'string' &&
+          body.clientId.trim() &&
+          typeof body.issuer === 'string'
+            ? {
+                oauthClient: {
+                  ...review.definition.oauthClient,
+                  clientId: body.clientId.trim(),
+                  issuer: body.issuer,
+                },
+              }
+            : {}),
+          enabled: false,
+        });
+        await configLoader.saveIntegration(def.id, def, {
+          externalDefaults: true,
+          createOnly: true,
+        });
+        recordIntegrationOrigin(projectHomeDir, def, review.origin);
+        const instanceId = readIntegrationInstanceId(projectHomeDir, def.id);
+        return c.json(
+          {
+            success: true,
+            data: {
+              id: def.id,
+              kind: def.kind,
+              displayName: def.displayName,
+              transport: def.transport,
+              enabled: false,
+              instanceId,
+              executionReview: toolServerExecutionReview(def, instanceId),
+            },
+          },
+          201,
+        );
+      } catch {
+        return c.json(
+          { success: false, error: 'Could not add the reviewed tool server.' },
+          409,
+        );
+      }
     }),
   );
 

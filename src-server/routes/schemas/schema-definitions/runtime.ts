@@ -404,7 +404,13 @@ function isAuthorizationServerIssuer(value: string): boolean {
   }
 }
 
-export const integrationEnabledSchema = z.object({ enabled: z.boolean() });
+export const integrationEnabledSchema = z.object({
+  enabled: z.boolean(),
+  executionReview: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
+});
 export const integrationToolsApplySchema = z.object({
   disabledTools: z.array(z.string()),
 });

@@ -217,6 +217,7 @@ export async function saveIntegrationConfig(
       | 'permissions'
       | 'trustReadOnlyHints'
     )[];
+    createOnly?: boolean;
     externalDefaults?: boolean;
     stationCuratedTrust?: 'trusted' | 'untrusted';
   } = {},
@@ -232,6 +233,8 @@ export async function saveIntegrationConfig(
     const current = existsSync(integrationPath)
       ? (JSON.parse(readFileSync(integrationPath, 'utf8')) as ToolDef)
       : undefined;
+    if (options.createOnly && current)
+      throw new Error('A tool server with this name already exists.');
     const overlay = migrateIntegrationTrustOverlay(projectHomeDir, id, current);
     const effectiveCurrent =
       current || overlay

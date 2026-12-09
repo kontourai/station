@@ -31,7 +31,11 @@ export function useToolServerActions(
   const write = useConfirmedWrite<Action, IntegrationLifecycleResult>({
     write: async (next) =>
       next === 'check'
-        ? check.mutateAsync(server.id)
+        ? check.mutateAsync(
+            server.executionReview
+              ? { id: server.id, executionReview: server.executionReview }
+              : server.id,
+          )
         : enabled.mutateAsync({ id: server.id, enabled: next === 'enable' }),
     onSaved: (result) => {
       if (result) onResult(result);

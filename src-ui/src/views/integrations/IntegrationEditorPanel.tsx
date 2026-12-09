@@ -61,6 +61,7 @@ export function IntegrationEditorPanel({
   onSwitchToForm,
   onSwitchToRaw,
   onRawJsonChange,
+  onRawPaste,
   onUpdate,
   onUnlock,
   trustControlsEnabled = false,
@@ -94,6 +95,7 @@ export function IntegrationEditorPanel({
   onSwitchToForm: () => void;
   onSwitchToRaw: () => void;
   onRawJsonChange: (value: string) => void;
+  onRawPaste?: (value: string) => void;
   onUpdate: (
     updater: (form: IntegrationViewModel) => IntegrationViewModel,
   ) => void;
@@ -169,6 +171,14 @@ export function IntegrationEditorPanel({
           <div className="integration__raw-section">
             <textarea
               className="integration__raw-editor"
+              autoComplete="off"
+              onPaste={
+                onRawPaste &&
+                ((event) => {
+                  event.preventDefault();
+                  onRawPaste(event.clipboardData.getData('text/plain'));
+                })
+              }
               value={rawJson}
               onChange={(event) => onRawJsonChange(event.target.value)}
               placeholder={
@@ -313,102 +323,98 @@ export function IntegrationEditorPanel({
               </div>
             </div>
           ) : (
-            <>
-              <div className="agent-editor__section">
-                <div className="agent-editor__section-header">
-                  <h3 className="agent-editor__section-title">Address</h3>
-                </div>
-                <div className="editor-field">
-                  <label className="editor-label" htmlFor="int-transport">
-                    Type
-                  </label>
-                  <select
-                    id="int-transport"
-                    className="editor-select"
-                    aria-label="Connection type"
-                    value={editForm.transport || 'stdio'}
-                    disabled={locked}
-                    onChange={(event) =>
-                      onUpdate((form) => ({
-                        ...form,
-                        transport: event.target
-                          .value as IntegrationViewModel['transport'],
-                      }))
-                    }
-                  >
-                    {Object.entries(transportLabels).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+            <div className="agent-editor__section">
+              <div className="agent-editor__section-header">
+                <h3 className="agent-editor__section-title">Address</h3>
+              </div>
+              <div className="editor-field">
+                <label className="editor-label" htmlFor="int-transport">
+                  Type
+                </label>
+                <select
+                  id="int-transport"
+                  className="editor-select"
+                  aria-label="Connection type"
+                  value={editForm.transport || 'stdio'}
+                  disabled={locked}
+                  onChange={(event) =>
+                    onUpdate((form) => ({
+                      ...form,
+                      transport: event.target
+                        .value as IntegrationViewModel['transport'],
+                    }))
+                  }
+                >
+                  {Object.entries(transportLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-                {(!editForm.transport || editForm.transport === 'stdio') && (
-                  <>
-                    <div className="editor-field">
-                      <label className="editor-label" htmlFor="int-cmd">
-                        Command
-                      </label>
-                      <input
-                        id="int-cmd"
-                        className="editor-input"
-                        value={editForm.command || ''}
-                        onChange={(event) =>
-                          onUpdate((form) => ({
-                            ...form,
-                            command: event.target.value,
-                          }))
-                        }
-                        placeholder="npx, uvx, node, etc."
-                        disabled={locked}
-                      />
-                    </div>
-                    <div className="editor-field">
-                      <label className="editor-label" htmlFor="int-args">
-                        Arguments
-                      </label>
-                      <input
-                        id="int-args"
-                        className="editor-input"
-                        value={(editForm.args || []).join(' ')}
-                        onChange={(event) =>
-                          onUpdate((form) => ({
-                            ...form,
-                            args: event.target.value
-                              .split(/\s+/)
-                              .filter(Boolean),
-                          }))
-                        }
-                        placeholder="Space-separated arguments"
-                        disabled={locked}
-                      />
-                    </div>
-                  </>
-                )}
-
-                {editForm.transport && editForm.transport !== 'stdio' && (
+              {(!editForm.transport || editForm.transport === 'stdio') && (
+                <>
                   <div className="editor-field">
-                    <label className="editor-label" htmlFor="int-endpoint">
-                      Endpoint URL
+                    <label className="editor-label" htmlFor="int-cmd">
+                      Command
                     </label>
                     <input
-                      id="int-endpoint"
+                      id="int-cmd"
                       className="editor-input"
-                      value={editForm.endpoint || ''}
+                      value={editForm.command || ''}
                       onChange={(event) =>
                         onUpdate((form) => ({
                           ...form,
-                          endpoint: event.target.value,
+                          command: event.target.value,
                         }))
                       }
-                      placeholder="http://localhost:3001/mcp"
+                      placeholder="npx, uvx, node, etc."
                       disabled={locked}
                     />
                   </div>
-                )}
-              </div>
-            </>
+                  <div className="editor-field">
+                    <label className="editor-label" htmlFor="int-args">
+                      Arguments
+                    </label>
+                    <input
+                      id="int-args"
+                      className="editor-input"
+                      value={(editForm.args || []).join(' ')}
+                      onChange={(event) =>
+                        onUpdate((form) => ({
+                          ...form,
+                          args: event.target.value.split(/\s+/).filter(Boolean),
+                        }))
+                      }
+                      placeholder="Space-separated arguments"
+                      disabled={locked}
+                    />
+                  </div>
+                </>
+              )}
+
+              {editForm.transport && editForm.transport !== 'stdio' && (
+                <div className="editor-field">
+                  <label className="editor-label" htmlFor="int-endpoint">
+                    Endpoint URL
+                  </label>
+                  <input
+                    id="int-endpoint"
+                    className="editor-input"
+                    value={editForm.endpoint || ''}
+                    onChange={(event) =>
+                      onUpdate((form) => ({
+                        ...form,
+                        endpoint: event.target.value,
+                      }))
+                    }
+                    placeholder="http://localhost:3001/mcp"
+                    disabled={locked}
+                  />
+                </div>
+              )}
+            </div>
           )}
         </>
       )}

@@ -1101,12 +1101,15 @@ export class ConfigLoader {
         | 'permissions'
         | 'trustReadOnlyHints'
       )[];
+      createOnly?: boolean;
       externalDefaults?: boolean;
       stationCuratedTrust?: 'trusted' | 'untrusted';
       requireContributed?: boolean;
     } = {},
   ): Promise<void> {
     if (options.requireContributed || this.isLiveContributedIntegration(id)) {
+      if (options.createOnly)
+        throw new Error('A tool server with this name already exists.');
       if (!options.personChange && !options.changedBy)
         throw new Error(
           `Integration '${id}' is supplied by an installed package and its definition is read-only; uninstall or update the owning package instead`,
@@ -1212,8 +1215,9 @@ export class ConfigLoader {
     // the exact fragility this skip removes. An externally reformatted file
     // costs one canonicalizing write, then stays byte-stable.
     if (
+      !options.createOnly &&
       this.watchedConfigFileContentSignature(path) ===
-      this.agentConfigContentSignature(persisted)
+        this.agentConfigContentSignature(persisted)
     ) {
       return;
     }

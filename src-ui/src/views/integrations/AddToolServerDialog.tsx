@@ -1,0 +1,686 @@
+import type { RegistryItem } from '@kontourai/station-contracts/catalog';
+import { toolServerConfigIssue } from '@kontourai/station-contracts/tool';
+import {
+  type IntegrationViewModel,
+  useAddReviewedRegistryToolServerMutation,
+  useAddReviewedToolServerMutation,
+  useReconnectIntegrationMutation,
+  useRegistryItemsQuery,
+  useReviewedRegistryToolServerQuery,
+  useSaveToolServerEnvironmentMutation,
+  useSetIntegrationEnabledMutation,
+} from '@kontourai/station-sdk';
+import { useId, useRef, useState } from 'react';
+import { Button } from '../../components/Button';
+import { Dialog } from '../../components/Dialog';
+import { PageRow } from '../../components/PageRow';
+import { MarketplaceSources } from '../../components/registry/MarketplaceSources';
+import {
+  McpQualificationBadge,
+  RegistryMcpServerFacts,
+} from '../../components/registry/RegistryMcpServerFacts';
+import { StatusChip } from '../../components/StatusChip';
+import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
+import { GiveToAgentsPicker } from './GiveToAgentsPicker';
+import { IntegrationEnvironment } from './IntegrationEnvironment';
+import {
+  CONFIG_MESSAGES,
+  extractPastedSecrets,
+  type PastedServer,
+} from './pastedSecrets';
+import { toolServerStatus } from './toolServerStatus';
+import { LOCAL_TOOL_SERVER_NOTICE } from './useToolServerActions';
+
+const tabs = [
+  { key: 'list', label: 'From the list' },
+  { key: 'own', label: 'Your own' },
+] as const;
+const EMPTY: IntegrationViewModel = {
+  id: '',
+  kind: 'mcp',
+  transport: 'stdio',
+  displayName: '',
+};
+
+export function AddToolServerDialog({
+  initialTab,
+  onClose,
+  onOpen,
+}: {
+  initialTab: 'list' | 'own';
+  onClose: () => void;
+  onOpen: (id: string) => void;
+}) {
+  const [tab, setTab] = useState(initialTab);
+  const tabId = useId();
+  const [mode, setMode] = useState<'paste' | 'form'>('paste');
+  const [search, setSearch] = useState('');
+  const [source, setSource] = useState('');
+  const [entry, setEntry] = useState<RegistryItem>();
+  const [clientId, setClientId] = useState('');
+  const [issuer, setIssuer] = useState('');
+  const [manual, setManual] = useState(EMPTY);
+  const [candidates, setCandidates] = useState<PastedServer[]>([]);
+  const [chosen, setChosen] = useState('');
+  const [cleaned, setCleaned] = useState('');
+  const [movedNames, setMovedNames] = useState<string[]>([]);
+  const [error, setError] = useState<string>();
+  const [added, setAdded] = useState<IntegrationViewModel>();
+  const [giving, setGiving] = useState(false);
+  const paste = useRef<HTMLTextAreaElement>(null);
+  const registry = useRegistryItemsQuery<RegistryItem>('integrations', {
+    enabled: tab === 'list',
+  });
+  const review = useReviewedRegistryToolServerQuery(
+    entry?.id,
+    entry?.toolOrigin?.registryId,
+  );
+  const create = useAddReviewedToolServerMutation();
+  const install = useAddReviewedRegistryToolServerMutation();
+  const environment = useSaveToolServerEnvironmentMutation();
+  const check = useReconnectIntegrationMutation();
+  const enable = useSetIntegrationEnabledMutation();
+  const manualIssue = toolServerConfigIssue(manual);
+  const own = tab === 'own';
+  const local = own
+    ? manual.transport === 'stdio'
+    : review.data?.execution.transport === 'stdio';
+  const [working, setWorking] = useState(false);
+  const pending = working || enable.isPending;
+  const ready = own
+    ? Boolean(
+        manual.id &&
+          manual.displayName &&
+          !manualIssue &&
+          (mode === 'form' || (cleaned && candidates.length && chosen)),
+      )
+    : Boolean(review.data && !review.isFetching);
+  const steps = [
+    { key: 'paste', label: 'Paste a config' },
+    { key: 'form', label: 'Fill in a form' },
+  ];
+
+  function readPaste(value: string) {
+    setCandidates([]);
+    setChosen('');
+    setCleaned('');
+    setMovedNames([]);
+    setManual(EMPTY);
+    setError(undefined);
+    if (paste.current) paste.current.value = '';
+    const parsed = extractPastedSecrets(value, 'tool-server');
+    if (!('candidates' in parsed)) {
+      setError(parsed.error);
+      return;
+    }
+    setCandidates(parsed.candidates);
+    setCleaned(parsed.cleaned);
+    if (parsed.candidates.length === 1) pick(parsed.candidates[0]);
+  }
+
+  function pick(candidate: PastedServer) {
+    setChosen(candidate.draft.id);
+    setManual({
+      kind: 'mcp',
+      ...candidate.draft,
+      secretEnv: candidate.secureValues,
+    });
+    setMovedNames(Object.keys(candidate.secureValues));
+  }
+
+  function clearInputs() {
+    setManual(EMPTY);
+    setCandidates([]);
+    setChosen('');
+    setCleaned('');
+    setMovedNames([]);
+    setClientId('');
+    setIssuer('');
+    if (paste.current) paste.current.value = '';
+  }
+
+  async function addAndCheck() {
+    if (!ready || working) return;
+    const catalogue =
+      entry && review.data && entry.toolOrigin?.registryId
+        ? {
+            id: entry.id,
+            source: entry.toolOrigin.registryId,
+            revision: review.data.revision,
+            clientId,
+            issuer,
+          }
+        : undefined;
+    const { id, displayName, transport, command, args, endpoint, secretEnv } =
+      manual;
+    setWorking(true);
+    setError(undefined);
+    clearInputs();
+    try {
+      if (!own && !catalogue) return;
+      let saved = catalogue
+        ? await install.mutateAsync(catalogue)
+        : await create.mutateAsync({
+            id,
+            displayName: displayName ?? id,
+            transport,
+            command,
+            args,
+            endpoint,
+          });
+      setAdded(saved);
+      if (!saved.executionReview) throw new Error('Missing saved review');
+      if (secretEnv && Object.keys(secretEnv).length) {
+        saved = await environment.mutateAsync({
+          id: saved.id,
+          executionReview: saved.executionReview,
+          values: secretEnv,
+        });
+        setAdded(saved);
+      }
+      if (!saved.executionReview) throw new Error('Missing saved review');
+      const checked = await check.mutateAsync({
+        id: saved.id,
+        executionReview: saved.executionReview,
+      });
+      setAdded({ ...saved, ...checked, enabled: false });
+    } catch {
+      setError(
+        'Could not finish adding and checking the tool server. Review the saved settings or check for a Station update.',
+      );
+    } finally {
+      environment.reset();
+      setWorking(false);
+    }
+  }
+
+  async function turnOn(server: IntegrationViewModel) {
+    setError(undefined);
+    try {
+      const result = await enable.mutateAsync({
+        id: server.id,
+        enabled: true,
+        executionReview: server.executionReview,
+      });
+      setAdded({
+        ...server,
+        ...result,
+        enabled: result.restartRequired ? false : result.enabled !== false,
+      });
+      if (result.restartRequired) setError('Restart Station to apply');
+    } catch {
+      setError('Could not confirm that the tool server turned on.');
+    }
+  }
+
+  if (giving && added?.instanceId) {
+    return (
+      <GiveToAgentsPicker
+        source={{
+          id: added.id,
+          instanceId: added.instanceId,
+          name: added.displayName || added.id,
+        }}
+        onClose={onClose}
+      />
+    );
+  }
+  const action = local ? 'Add and run a check' : 'Add and check';
+  const lastCheck = added?.probe && toolServerStatus({ probe: added.probe });
+  const configureClient =
+    entry?.mcpServer &&
+    ['pre-registered-required', 'token'].includes(entry.mcpServer.authMode);
+
+  return (
+    <Dialog
+      title="Add tool server"
+      closeLabel="Close add tool server"
+      onClose={onClose}
+      dismissible={!pending}
+      size="lg"
+      footer={
+        added ? (
+          <>
+            <Button disabled={pending} onClick={() => onOpen(added.id)}>
+              Open settings
+            </Button>
+            {added.enabled === false ? (
+              <Button
+                variant="primary"
+                pending={pending}
+                disabled={working || !added.executionReview}
+                onClick={() => void turnOn(added)}
+              >
+                Turn on
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                disabled={!added.instanceId}
+                onClick={() => setGiving(true)}
+              >
+                Give it to agents
+              </Button>
+            )}
+          </>
+        ) : (
+          (own || entry) && (
+            <>
+              <Button disabled={pending} onClick={onClose}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                pending={pending}
+                disabled={!ready}
+                onClick={() => void addAndCheck()}
+              >
+                {action}
+              </Button>
+            </>
+          )
+        )
+      }
+    >
+      {added ? (
+        <div className="content-stack">
+          <h3>{added.displayName || added.id}</h3>
+          <StatusChip tone={added.enabled === false ? 'neutral' : 'positive'}>
+            {added.enabled === false ? 'Off' : 'On'}
+          </StatusChip>
+          {lastCheck && (
+            <StatusChip tone={lastCheck.tone}>{lastCheck.label}</StatusChip>
+          )}
+          {added.enabled === false && (
+            <p>Turn it on before giving it to agents.</p>
+          )}
+          {local && added.enabled === false && (
+            <p>{LOCAL_TOOL_SERVER_NOTICE}</p>
+          )}
+          <Button variant="ghost" onClick={onClose}>
+            Not now
+          </Button>
+        </div>
+      ) : (
+        <>
+          <Tabs
+            id={tabId}
+            items={tabs}
+            activeKey={tab}
+            aria-label="Tool server source"
+            activation="automatic"
+            onSelect={(key) => {
+              clearInputs();
+              setError(undefined);
+              setEntry(undefined);
+              setTab(key === 'own' ? 'own' : 'list');
+            }}
+          />
+          <div
+            className="content-stack"
+            role="tabpanel"
+            id={tabPanelElementId(tabId, tab)}
+            aria-labelledby={tabElementId(tabId, tab)}
+          >
+            {own ? (
+              <>
+                <div className="segmented">
+                  {steps.map((step) => (
+                    <button
+                      key={step.key}
+                      type="button"
+                      aria-pressed={mode === step.key}
+                      onClick={() => {
+                        clearInputs();
+                        setError(undefined);
+                        setMode(step.key === 'form' ? 'form' : 'paste');
+                      }}
+                    >
+                      {step.label}
+                    </button>
+                  ))}
+                </div>
+                {mode === 'paste' ? (
+                  <>
+                    <label className="editor-field">
+                      MCP configuration
+                      <textarea
+                        ref={paste}
+                        className="editor-input"
+                        autoComplete="off"
+                        spellCheck={false}
+                        onPaste={(event) => {
+                          event.preventDefault();
+                          readPaste(event.clipboardData.getData('text/plain'));
+                        }}
+                        readOnly={Boolean(cleaned)}
+                        key={cleaned ? 'reviewed' : 'source'}
+                        defaultValue={cleaned}
+                      />
+                    </label>
+                    {cleaned ? (
+                      <Button onClick={clearInputs}>Clear config</Button>
+                    ) : (
+                      <Button
+                        onClick={() => readPaste(paste.current?.value ?? '')}
+                      >
+                        Review config
+                      </Button>
+                    )}
+                    {candidates.length > 1 && (
+                      <label className="editor-field">
+                        Which one?
+                        <select
+                          value={chosen}
+                          onChange={(event) => {
+                            const candidate = candidates.find(
+                              (item) => item.draft.id === event.target.value,
+                            );
+                            if (candidate) pick(candidate);
+                          }}
+                        >
+                          <option value="">Choose a server</option>
+                          {candidates.map(({ draft }) => (
+                            <option key={draft.id}>{draft.id}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {movedNames.length > 0 && (
+                      <p>
+                        Moved {movedNames.length} secrets to secure fields:{' '}
+                        {movedNames.join(', ')}.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <label className="editor-field">
+                      Name
+                      <input
+                        className="editor-input"
+                        value={manual.displayName ?? ''}
+                        onChange={(event) => {
+                          const displayName = event.target.value;
+                          const id = displayName
+                            .toLowerCase()
+                            .trim()
+                            .replace(/[^a-z0-9-]+/g, '-');
+                          setManual((current) => ({
+                            ...current,
+                            displayName,
+                            id,
+                          }));
+                        }}
+                      />
+                    </label>
+                    <label className="editor-field">
+                      Where it runs
+                      <select
+                        value={manual.transport}
+                        onChange={(event) => {
+                          const transport =
+                            event.target.value === 'stdio'
+                              ? 'stdio'
+                              : 'streamable-http';
+                          setManual((current) => ({
+                            ...EMPTY,
+                            id: current.id,
+                            displayName: current.displayName,
+                            transport,
+                          }));
+                        }}
+                      >
+                        <option value="stdio">Runs on this computer</option>
+                        <option value="streamable-http">On the web</option>
+                      </select>
+                    </label>
+                    {local ? (
+                      <>
+                        <label className="editor-field">
+                          Command
+                          <input
+                            className="editor-input"
+                            value={manual.command ?? ''}
+                            onChange={(event) =>
+                              setManual({
+                                ...manual,
+                                command: event.target.value,
+                              })
+                            }
+                          />
+                        </label>
+                        <label className="editor-field">
+                          Arguments
+                          <textarea
+                            className="editor-input"
+                            value={manual.args?.join('\n') ?? ''}
+                            onChange={(event) =>
+                              setManual({
+                                ...manual,
+                                args: event.target.value.split('\n'),
+                              })
+                            }
+                          />
+                        </label>
+                      </>
+                    ) : (
+                      <label className="editor-field">
+                        Address
+                        <input
+                          className="editor-input"
+                          type="url"
+                          value={manual.endpoint ?? ''}
+                          onChange={(event) =>
+                            setManual({
+                              ...manual,
+                              endpoint: event.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                    )}
+                    <p>
+                      Command arguments and web addresses are stored with the
+                      tool server configuration.
+                    </p>
+                  </>
+                )}
+                {local && (mode === 'form' || chosen) && (
+                  <IntegrationEnvironment
+                    form={manual}
+                    locked={pending}
+                    onUpdate={setManual}
+                  />
+                )}
+                {(manual.command || manual.endpoint) && manualIssue && (
+                  <p role="status">
+                    {
+                      CONFIG_MESSAGES[
+                        toolServerConfigIssue(manual) ?? 'definition'
+                      ]
+                    }
+                  </p>
+                )}
+              </>
+            ) : entry ? (
+              <>
+                <Button
+                  onClick={() => {
+                    clearInputs();
+                    setEntry(undefined);
+                  }}
+                >
+                  Back to the list
+                </Button>
+                <h3>{entry.displayName || entry.id}</h3>
+                <h4>About</h4>
+                <p>{entry.description}</p>
+                {entry.mcpServer && (
+                  <RegistryMcpServerFacts
+                    listing={entry.mcpServer}
+                    installed={false}
+                  />
+                )}
+                {review.isLoading && (
+                  <SkeletonList
+                    count={1}
+                    label="Loading the reviewed address"
+                  />
+                )}
+                {review.isError && (
+                  <ErrorState
+                    title="Could not review this tool server"
+                    action={
+                      <Button onClick={() => void review.refetch()}>
+                        Review again
+                      </Button>
+                    }
+                  />
+                )}
+                {review.data?.execution.endpoint && (
+                  <p>{review.data.execution.endpoint}</p>
+                )}
+                {local && (
+                  <p>
+                    {[
+                      review.data?.execution.command,
+                      ...(review.data?.execution.args ?? []),
+                    ].join(' ')}
+                  </p>
+                )}
+                {configureClient && (
+                  <>
+                    <h4>Sign-in</h4>
+                    <label className="editor-field">
+                      Authorization server
+                      <input
+                        className="editor-input"
+                        type="url"
+                        autoComplete="off"
+                        value={issuer}
+                        onChange={(event) => setIssuer(event.target.value)}
+                      />
+                    </label>
+                    <label className="editor-field">
+                      Client ID
+                      <input
+                        className="editor-input"
+                        type="password"
+                        autoComplete="new-password"
+                        value={clientId}
+                        onChange={(event) => setClientId(event.target.value)}
+                      />
+                    </label>
+                    <p>
+                      Link a client secret from Sign-in and secrets after adding
+                      the server. The value stays with the selected secret
+                      store.
+                    </p>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <input
+                  type="search"
+                  className="editor-input"
+                  placeholder="Search tool servers…"
+                  aria-label="Search tool servers"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+                <MarketplaceSources
+                  kinds={['integrations']}
+                  selected={source}
+                  onSelect={setSource}
+                  manage="dialog"
+                  pathsInOptions={false}
+                />
+                {registry.isLoading ? (
+                  <SkeletonList
+                    count={3}
+                    label="Loading the tool server list"
+                  />
+                ) : registry.error ? (
+                  <ErrorState
+                    title="Could not load the tool server list"
+                    action={
+                      <Button onClick={() => void registry.refetch()}>
+                        Retry
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <div>
+                    {(registry.data ?? [])
+                      .filter(
+                        (item) =>
+                          (!source ||
+                            source === 'all' ||
+                            item.toolOrigin?.registryId === source) &&
+                          (item.displayName || item.id)
+                            .toLowerCase()
+                            .includes(search.toLowerCase()),
+                      )
+                      .map((item) => {
+                        const blocked =
+                          item.mcpServer?.qualification.state === 'blocked' ||
+                          Boolean(item.mcpServer?.unavailable.length);
+                        return (
+                          <PageRow
+                            key={item.id}
+                            title={item.displayName || item.id}
+                            status={
+                              item.mcpServer ? (
+                                <McpQualificationBadge
+                                  listing={item.mcpServer}
+                                />
+                              ) : (
+                                <StatusChip tone="neutral">
+                                  Not checked by Station
+                                </StatusChip>
+                              )
+                            }
+                            description={
+                              blocked
+                                ? item.mcpServer?.qualification.summary
+                                : item.description
+                            }
+                            onSelect={
+                              blocked ||
+                              !item.toolOrigin?.registryId ||
+                              item.installed
+                                ? undefined
+                                : () => setEntry(item)
+                            }
+                          />
+                        );
+                      })}
+                    {registry.data?.length === 0 && (
+                      <Empty label="No tool servers available" />
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+            {(own || entry) && (
+              <>
+                <p>
+                  Starts turned off. Station checks it, then you choose agents.
+                </p>
+                {local && (
+                  <p role="note" className="tool-server-trust">
+                    {LOCAL_TOOL_SERVER_NOTICE}
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        </>
+      )}
+      {error && <ErrorState title={error} />}
+    </Dialog>
+  );
+}

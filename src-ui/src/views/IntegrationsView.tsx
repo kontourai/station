@@ -1,3 +1,4 @@
+import { toolServerConfigIssue } from '@kontourai/station-contracts/tool';
 import {
   type IntegrationLifecycleResult,
   type IntegrationViewModel,
@@ -7,6 +8,7 @@ import {
   useIntegrationQuery,
   useIntegrationsQuery,
   useSaveIntegrationMutation,
+  useSaveToolServerEnvironmentMutation,
   useSetIntegrationRenderPermissionMutation,
 } from '@kontourai/station-sdk';
 import { useEffect, useState } from 'react';
@@ -22,29 +24,22 @@ import {
 } from '../components/state';
 import { Tag } from '../components/Tag';
 import { type AgentData, useAgents } from '../contexts/AgentsContext';
-import { useNavigation } from '../contexts/NavigationContext';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { useUrlSelection } from '../hooks/useUrlSelection';
 import { toolServerUsers } from '../lib/agentAttachments';
+import { AddToolServerDialog } from './integrations/AddToolServerDialog';
 import { DeleteIntegrationModal } from './integrations/DeleteIntegrationModal';
 import { IntegrationEditorPanel } from './integrations/IntegrationEditorPanel';
+import {
+  CONFIG_MESSAGES,
+  extractPastedSecrets,
+} from './integrations/pastedSecrets';
 import { toolServerStatus } from './integrations/toolServerStatus';
 import { useToolServerActions } from './integrations/useToolServerActions';
-import {
-  filterIntegrationItems,
-  formToMcpJson,
-  parseMcpJson,
-} from './integrations/utils';
+import { filterIntegrationItems, formToMcpJson } from './integrations/utils';
 import './PluginManagementView.css';
 import './IntegrationsView.css';
 import './editor-layout.css';
-
-const BLANK: IntegrationViewModel = {
-  id: '',
-  kind: 'mcp',
-  transport: 'stdio',
-  enabled: false,
-};
 
 function fields(form: IntegrationViewModel | undefined) {
   return {
@@ -78,7 +73,6 @@ export function IntegrationsView({
   };
   onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const { navigate } = useNavigation();
   const list = useIntegrationsQuery();
   const agents = useAgents();
   const urlSelection = useUrlSelection(basePath);
@@ -92,7 +86,7 @@ export function IntegrationsView({
     }));
   }
   const servers = list.data ?? [];
-  if (selectedId) {
+  if (selectedId && selectedId !== 'new') {
     return (
       <ToolServerEditor
         key={selectedId}
@@ -102,7 +96,6 @@ export function IntegrationsView({
         restartRequired={restart[selectedId]}
         onLifecycle={(result) => onLifecycle(selectedId, result)}
         onClose={deselect}
-        onCreated={selection?.saved ?? select}
         onDirtyChange={onDirtyChange}
       />
     );
@@ -183,13 +176,16 @@ export function IntegrationsView({
           )}
         </>
       )}
-      {!selection && (
-        <Button
-          variant="secondary"
-          onClick={() => navigate('/registry/integrations')}
-        >
-          Browse tool servers
-        </Button>
+      {selectedId === 'new' && (
+        <AddToolServerDialog
+          initialTab={
+            new URLSearchParams(window.location.search).get('from') === 'own'
+              ? 'own'
+              : 'list'
+          }
+          onClose={deselect}
+          onOpen={select}
+        />
       )}
     </div>
   );
@@ -267,7 +263,6 @@ function ToolServerEditor({
   restartRequired,
   onLifecycle,
   onClose,
-  onCreated,
   onDirtyChange,
 }: {
   id: string;
@@ -276,11 +271,9 @@ function ToolServerEditor({
   restartRequired?: boolean;
   onLifecycle: (result: IntegrationLifecycleResult) => void;
   onClose: () => void;
-  onCreated: (id: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const isNew = id === 'new';
-  const detail = useIntegrationQuery(isNew ? undefined : id);
+  const detail = useIntegrationQuery(id);
   const previews = useFeaturePreviewsQuery();
   const [draft, setDraft] = useState<IntegrationViewModel>();
   const [disabledTools, setDisabledTools] = useState<string[]>();
@@ -293,10 +286,10 @@ function ToolServerEditor({
     type: 'success' | 'error';
     text: string;
   } | null>(null);
-  const saved = isNew ? BLANK : detail.data;
+  const saved = detail.data;
   const form = draft ?? saved;
   const server = {
-    ...(form ?? { ...BLANK, id }),
+    ...(form ?? { kind: 'mcp' as const, id }),
     ...summary,
     ...form,
     tools: summary?.tools,
@@ -311,17 +304,18 @@ function ToolServerEditor({
     ).length +
     Number(disabledTools !== undefined) +
     Number(rawJson !== undefined);
-  const dirty = dirtyCount > 0 || Boolean(isNew && form?.id);
+  const dirty = dirtyCount > 0;
   const { DiscardModal } = useUnsavedGuard(!embedded && dirty);
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
   const save = useSaveIntegrationMutation();
+  const secure = useSaveToolServerEnvironmentMutation();
   const apply = useApplyIntegrationToolsMutation();
   const remove = useDeleteIntegrationMutation();
   const renderPermission = useSetIntegrationRenderPermissionMutation();
   const actions = useToolServerActions(server, onLifecycle);
-  const saving = save.isPending || apply.isPending;
+  const saving = save.isPending || secure.isPending || apply.isPending;
 
   function discard() {
     setDraft(undefined);
@@ -333,12 +327,24 @@ function ToolServerEditor({
 
   function fromRaw() {
     if (rawJson === undefined) return form;
-    const parsed = parseMcpJson(rawJson, form ?? null);
-    if (!parsed.form || (!isNew && parsed.form.id !== id)) {
-      setRawError('Enter a valid MCP config for this tool server.');
+    const parsed = extractPastedSecrets(rawJson, id);
+    if (
+      !('candidates' in parsed) ||
+      parsed.candidates.length !== 1 ||
+      parsed.candidates[0].draft.id !== id
+    ) {
+      setRawError(parsed.error ?? 'Enter one MCP config for this tool server.');
+      setRawJson(undefined);
       return undefined;
     }
-    return { ...form, ...parsed.form };
+    const { draft: launch, secureValues } = parsed.candidates[0];
+    const { displayName: _displayName, ...next } = launch;
+    return {
+      ...form,
+      ...next,
+      kind: form?.kind ?? 'mcp',
+      secretEnv: { ...form?.secretEnv, ...secureValues },
+    };
   }
 
   async function saveDraft() {
@@ -347,26 +353,47 @@ function ToolServerEditor({
     const pending = disabledTools;
     const entries = Object.entries(fields(next)).filter(
       ([key, value]) =>
+        key !== 'secretEnv' &&
+        key !== 'env' &&
         JSON.stringify(value) !==
-        JSON.stringify(baseline[key as keyof typeof baseline]),
+          JSON.stringify(baseline[key as keyof typeof baseline]),
     );
+    const changesAddress = entries.some(([key]) =>
+      ['command', 'args', 'endpoint', 'transport'].includes(key),
+    );
+    const problem = changesAddress && toolServerConfigIssue(next);
+    if (problem) {
+      setMessage({ type: 'error', text: CONFIG_MESSAGES[problem] });
+      return;
+    }
     setMessage(null);
     setRawJson(undefined);
     setDraft(next.secretEnv ? { ...next, secretEnv: undefined } : next);
     try {
-      if (isNew || entries.length > 0) {
+      if (entries.length > 0) {
         await save.mutateAsync({
           id: next.id,
           kind: next.kind,
-          isNew,
+          isNew: false,
           ...Object.fromEntries(entries),
         });
         setDraft(undefined);
       }
-      if (isNew) {
-        onCreated(next.id);
-        return;
+      const values = { ...next.env, ...next.secretEnv };
+      if (Object.keys(values).length) {
+        const current = entries.length ? (await detail.refetch()).data : saved;
+        if (
+          !current?.executionReview ||
+          current.instanceId !== saved?.instanceId
+        )
+          throw new Error('Saved definition changed');
+        await secure.mutateAsync({
+          id,
+          executionReview: current.executionReview,
+          values,
+        });
       }
+      setDraft(undefined);
       if (pending) {
         onLifecycle(await apply.mutateAsync({ id, disabledTools: pending }));
         setDisabledTools(undefined);
@@ -379,6 +406,7 @@ function ToolServerEditor({
       });
     } finally {
       save.reset();
+      secure.reset();
     }
   }
 
@@ -396,7 +424,7 @@ function ToolServerEditor({
     <>
       <IntegrationEditorPanel
         editForm={server}
-        isNew={isNew}
+        isNew={false}
         locked={Boolean(form.plugin && !unlocked)}
         message={message}
         viewMode={viewMode}
@@ -439,6 +467,27 @@ function ToolServerEditor({
         onSwitchToRaw={() => {
           setRawError(null);
           setViewMode('raw');
+        }}
+        onRawPaste={(text) => {
+          const parsed = extractPastedSecrets(text, id);
+          if (
+            !('candidates' in parsed) ||
+            parsed.candidates.length !== 1 ||
+            parsed.candidates[0].draft.id !== id
+          ) {
+            setRawError(
+              parsed.error ?? 'Enter one MCP config for this tool server.',
+            );
+            setRawJson(undefined);
+            setDraft(
+              (current) => current && { ...current, secretEnv: undefined },
+            );
+            return;
+          }
+          const { secureValues } = parsed.candidates[0];
+          setDraft({ ...form, secretEnv: secureValues });
+          setRawJson(parsed.cleaned);
+          setRawError(null);
         }}
         onRawJsonChange={(next) => {
           setRawJson(next === formToMcpJson(form) ? undefined : next);

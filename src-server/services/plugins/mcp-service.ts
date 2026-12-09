@@ -62,6 +62,7 @@ import {
   OAUTH_CLIENT_CHANGED_REASON,
   OAUTH_CLIENT_ID_REQUIRED_REASON,
 } from '../../security/tool-server-reason.js';
+import { toolServerExecutionReview } from '../../security/tool-server-review.js';
 import {
   toolServerLifecycle,
   toolServerOAuth,
@@ -485,6 +486,10 @@ export class MCPService {
     return this.configLoader.listIntegrations();
   }
 
+  executionReview(def: ToolDef): string {
+    return toolServerExecutionReview(def, this.installedInstanceId(def.id));
+  }
+
   installedInstanceId(id: string): string | undefined {
     return readIntegrationInstanceId(this.configLoader.getProjectHomeDir(), id);
   }
@@ -559,6 +564,8 @@ export class MCPService {
   async saveIntegration(
     def: ToolDef,
     options?: {
+      createOnly?: boolean;
+      expectedReview?: string;
       changedBy?: string;
       personChange?: boolean;
       explicitFields?: readonly (
@@ -573,6 +580,8 @@ export class MCPService {
         true ||
       this.isLiveContributedIntegration(def.id)
     ) {
+      if (options?.createOnly)
+        throw new Error('A tool server with this name already exists.');
       if (!options?.personChange && !options?.changedBy)
         throw new Error(
           'Package-supplied integration definitions are read-only',
@@ -594,6 +603,13 @@ export class MCPService {
       } catch (error) {
         if (!isMissingIntegrationError(error)) throw error;
       }
+      if (
+        options?.expectedReview &&
+        (!existing || this.executionReview(existing) !== options.expectedReview)
+      )
+        throw new Error(
+          'The tool server changed. Review its saved settings again.',
+        );
       if (
         Object.hasOwn(def, 'secretEnvRefs') &&
         !sameSecretEnvRefs(def.secretEnvRefs, existing?.secretEnvRefs)
@@ -713,7 +729,11 @@ export class MCPService {
     });
   }
 
-  async setEnabled(id: string, enabled: boolean): Promise<ToolDef> {
+  async setEnabled(
+    id: string,
+    enabled: boolean,
+    expectedReview?: string,
+  ): Promise<ToolDef> {
     this.assertMutableIntegration(id);
     const loaded = await this.loadIntegrationWithOwnership(id);
     if (loaded.contributed) {
@@ -730,7 +750,7 @@ export class MCPService {
           )
         : { ...existing, enabled };
     markIntegrationEnabledExplicit(updated);
-    await this.saveIntegration(updated);
+    await this.saveIntegration(updated, { expectedReview });
     toolServerLifecycle.add(1, { action: enabled ? 'enable' : 'disable' });
     return updated;
   }
@@ -1283,6 +1303,7 @@ export class MCPService {
   async probeIntegration(
     id: string,
     actor?: ToolServerAccountActor,
+    expectedReview?: string,
   ): Promise<ToolDef> {
     const claim = this.mcpCustody.acquire(id, 'probe');
     let retained = false;
@@ -1290,6 +1311,10 @@ export class MCPService {
     try {
       const loaded = await this.loadIntegrationWithOwnership(id);
       const existing = loaded.definition;
+      if (expectedReview && this.executionReview(existing) !== expectedReview)
+        throw new Error(
+          'The tool server changed. Review its saved settings again.',
+        );
       if (existing.credentialOwnership) {
         return await this.probeAccount(existing, claim, actor, () => {
           retained = true;
@@ -1304,6 +1329,7 @@ export class MCPService {
       try {
         const connection = await this.establishChild(existing, async (child) =>
           claim.connect(child, {
+            singleStdioProcess: Boolean(expectedReview),
             authProvider: await oauthProvider?.forTransport(),
             ...(oauthProvider
               ? {

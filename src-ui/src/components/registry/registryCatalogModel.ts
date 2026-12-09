@@ -193,8 +193,8 @@ export const MCP_QUALIFICATION_LABELS: Record<
   McpServerListing['qualification']['state'],
   string
 > = {
-  qualified: 'Station qualified',
-  'setup-required': 'Checked, needs your OAuth client',
-  blocked: 'Checked, not available yet',
-  unqualified: 'Unqualified',
+  qualified: 'Checked by Station',
+  'setup-required': 'Needs your own sign-in app',
+  blocked: 'Not available yet',
+  unqualified: 'Not checked by Station',
 };

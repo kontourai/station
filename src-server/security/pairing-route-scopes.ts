@@ -4712,6 +4712,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // Detail and GET-shaped MCP-UI decisions are explicit rules above.
     { method: 'GET', path: '/integrations' },
     { method: 'POST', path: '/integrations' },
+    { method: 'POST', path: '/integrations/reviewed' },
+    { method: 'POST', path: '/integrations/:id/environment' },
     { method: 'DELETE', path: '/integrations/:id' },
     { method: 'PUT', path: '/integrations/:id' },
     // These lifecycle leaves mutate only this Station's integration definition
@@ -5645,6 +5647,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/registry/integrations' },
     { method: 'DELETE', path: '/api/registry/integrations/:id' },
     { method: 'POST', path: '/api/registry/integrations/install' },
+    { method: 'GET', path: '/api/registry/integrations/review' },
+    { method: 'POST', path: '/api/registry/integrations/install-reviewed' },
     { method: 'GET', path: '/api/registry/integrations/installed' },
     { method: 'POST', path: '/api/registry/integrations/sync' },
     { method: 'GET', path: '/api/registry/layouts' },

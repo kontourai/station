@@ -57,6 +57,11 @@ export function getLegacyPathRedirect(path: string): string | null {
   const search = queryIndex >= 0 ? path.slice(queryIndex + 1) : '';
   const preserveSearch = (canonicalPath: string) =>
     `${canonicalPath}${search ? `?${search}` : ''}`;
+  if (
+    pathname === '/registry/integrations' ||
+    pathname.startsWith('/registry/integrations/')
+  )
+    return '/customize/tools/new?from=list';
   const canonicalConnection = canonicalConnectionPath(pathname);
   if (canonicalConnection && canonicalConnection !== pathname) {
     return preserveSearch(canonicalConnection);
@@ -314,7 +319,6 @@ export function decodeUrlSelection(
  */
 const CATALOGUE_PAGE_TABS = [
   'skills',
-  'integrations',
   'layouts',
   'kits',
 ] as const satisfies readonly RegistryCatalogTab[];
@@ -804,9 +808,7 @@ export function getParentView(view: NavigationView): NavigationView | null {
     case 'registry':
       return view.tab === 'skills'
         ? { type: 'guidance', tab: 'skills' }
-        : view.tab === 'integrations'
-          ? { type: 'connections-tools' }
-          : { type: 'apps', tab: 'discover' };
+        : { type: 'apps', tab: 'discover' };
     default:
       return null;
   }

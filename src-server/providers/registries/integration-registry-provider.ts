@@ -217,6 +217,29 @@ export function createIntegrationRegistryProvider(
       }
       return { success: false, message: `No provider could install ${id}` };
     },
+    async reviewDefinition(id, registryId) {
+      const matches = providers.filter(
+        (provider) =>
+          toolOriginLocation(
+            provider.registryKey || providerSources.get(provider),
+          ) === registryId,
+      );
+      if (matches.length !== 1) return null;
+      const provider = matches[0]!;
+      const item = (await provider.listAvailable()).find(
+        (entry) => entry.id === id,
+      );
+      if (
+        !item ||
+        item.mcpServer?.unavailable.length ||
+        item.mcpServer?.qualification.state === 'blocked'
+      )
+        return null;
+      const definition = await provider.getToolDef(id);
+      return definition?.id === id
+        ? { item, definition, origin: originFor(provider, item) }
+        : null;
+    },
     async installWithDefinition(id, expectedRegistryId) {
       for (const provider of providers) {
         const item = (await provider.listAvailable()).find(

@@ -33,6 +33,7 @@ import {
   type KitRegistryEntry,
   type KitStandardView,
   type RegistrySourceAction,
+  requestCatalog,
   requestIntegration,
   requestIntegrationAccount,
   requestRegistryCatalogAction,
@@ -87,6 +88,7 @@ export interface LayoutRegistryActionInput {
 export interface IntegrationViewModel extends ToolDef {
   /** Local installation identity, available on a saved server's detail read. */
   instanceId?: string;
+  executionReview?: string;
   origin?: import('@kontourai/station-contracts/tool').ToolOrigin;
   /** Names of configured secret env vars; values and backing refs never cross the API. */
   secretEnvKeys?: string[];
@@ -322,6 +324,81 @@ export function useIntegrationQuery(
   );
 }
 
+type ToolServerLaunch = Pick<
+  ToolDef,
+  'transport' | 'command' | 'args' | 'endpoint'
+>;
+
+export function useAddReviewedToolServerMutation() {
+  return useApiMutation(
+    (draft: ToolServerLaunch & { id: string; displayName: string }) =>
+      requestIntegration<IntegrationViewModel>('/reviewed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(draft),
+      }),
+    { invalidateKeys: [['integrations']] },
+  );
+}
+
+export function useSaveToolServerEnvironmentMutation() {
+  return useApiMutation(
+    ({
+      id,
+      executionReview,
+      values,
+    }: {
+      id: string;
+      executionReview: string;
+      values: Record<string, string>;
+    }) =>
+      requestIntegration<IntegrationViewModel>(
+        `/${encodeURIComponent(id)}/environment`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ executionReview, values }),
+        },
+      ),
+    { invalidateKeys: [['integrations']], evictSettledVariables: true },
+  );
+}
+
+export function useReviewedRegistryToolServerQuery(
+  id?: string,
+  source?: string,
+) {
+  return useApiQuery(
+    ['registry', 'integrations', 'review', id ?? '', source ?? ''],
+    () =>
+      requestCatalog<{ execution: ToolServerLaunch; revision: string }>(
+        `/api/registry/integrations/review?${new URLSearchParams({ id: id ?? '', source: source ?? '' })}`,
+      ),
+    { enabled: Boolean(id && source), staleTime: 0 },
+  );
+}
+
+export function useAddReviewedRegistryToolServerMutation() {
+  return useApiMutation(
+    (selection: {
+      id: string;
+      source: string;
+      revision: string;
+      clientId?: string;
+      issuer?: string;
+    }) =>
+      requestCatalog<IntegrationViewModel>(
+        '/api/registry/integrations/install-reviewed',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(selection),
+        },
+      ),
+    { invalidateKeys: [['integrations'], ['registry', 'integrations']] },
+  );
+}
+
 export function useSaveIntegrationMutation(
   options?: MutationOptions<void, IntegrationViewModel & { isNew: boolean }>,
 ) {
@@ -376,14 +453,22 @@ export function useDeleteIntegrationMutation(
 }
 
 export function useReconnectIntegrationMutation(
-  options?: MutationOptions<IntegrationViewModel, string>,
+  options?: MutationOptions<
+    IntegrationViewModel,
+    string | { id: string; executionReview: string }
+  >,
 ) {
   return useApiMutation(
-    async (id: string) => {
+    async (input: string | { id: string; executionReview: string }) => {
+      const id = typeof input === 'string' ? input : input.id;
       return requestIntegration<IntegrationViewModel>(
         `/${encodeURIComponent(id)}/reconnect`,
         {
           method: 'POST',
+          ...(typeof input !== 'string' && {
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ executionReview: input.executionReview }),
+          }),
         },
       );
     },
@@ -529,17 +614,17 @@ interface IntegrationAccountInput {
 export function useSetIntegrationEnabledMutation(
   options?: MutationOptions<
     IntegrationLifecycleResult,
-    { id: string; enabled: boolean }
+    { id: string; enabled: boolean; executionReview?: string }
   >,
 ) {
   return useApiMutation(
-    async ({ id, enabled }) =>
+    async ({ id, enabled, executionReview }) =>
       requestIntegration<IntegrationLifecycleResult>(
         `/${encodeURIComponent(id)}/enabled`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled }),
+          body: JSON.stringify({ enabled, executionReview }),
         },
       ),
     {

@@ -264,7 +264,7 @@ export function DiscoverView() {
                   <button
                     type="button"
                     className="discover__link"
-                    onClick={() => navigate('/customize/tools')}
+                    onClick={() => navigate('/customize/tools/new?from=list')}
                   >
                     Tools
                   </button>

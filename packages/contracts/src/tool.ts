@@ -1261,3 +1261,66 @@ export function isToolClientMetadataDocumentUrl(value: string): boolean {
     return false;
   }
 }
+
+const SECRET_MARKER =
+  /(?:^|[=:/])(?:ghp_|github_pat_|sk-|xox[baprs]-|AKIA)[a-z0-9_-]{8,}/i;
+const SECRET_FLAG =
+  /^--?(?:api[-_]?key|token|access[-_]?token|password|secret|authorization|credential)(?:[=:]|$)/i;
+
+export type ToolServerConfigIssue =
+  | 'headers'
+  | 'arguments'
+  | 'address'
+  | 'definition';
+
+/** Validate the portable, credential-free launch fields before they are stored. */
+export function toolServerConfigIssue(input: {
+  transport?: ToolDef['transport'];
+  command?: string;
+  args?: readonly string[];
+  endpoint?: string;
+  headers?: unknown;
+}): ToolServerConfigIssue | undefined {
+  if (input.headers !== undefined) return 'headers';
+  if (
+    input.args?.some(
+      (arg) => SECRET_FLAG.test(arg) || SECRET_MARKER.test(arg),
+    ) ||
+    (input.command && SECRET_MARKER.test(input.command))
+  )
+    return 'arguments';
+  if (input.transport === 'stdio' || (!input.transport && input.command)) {
+    if (
+      !input.command?.trim() ||
+      input.endpoint ||
+      input.command.includes('\0')
+    )
+      return 'definition';
+    return undefined;
+  }
+  if (!input.endpoint || input.command || input.args?.length)
+    return 'definition';
+  try {
+    const url = new URL(input.endpoint);
+    if (
+      !['https:', 'http:'].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.hash ||
+      url.search ||
+      /[?#%\\]/.test(input.endpoint) ||
+      SECRET_MARKER.test(url.hostname) ||
+      url.pathname
+        .split('/')
+        .some(
+          (segment) =>
+            segment !== '' && !/^[a-z][a-z0-9_-]{0,29}$/i.test(segment),
+        ) ||
+      SECRET_MARKER.test(url.pathname)
+    )
+      return 'address';
+  } catch {
+    return 'address';
+  }
+  return undefined;
+}

@@ -162,6 +162,8 @@ export interface MCPNegotiation {
 }
 
 export interface MCPManagerOptions {
+  /** Negotiate on the process explicitly authorized for this check. */
+  singleStdioProcess?: boolean;
   /** OAuth provider for remote HTTP transports. */
   authProvider?: OAuthClientProvider | AuthProvider;
   /** Internal OAuth seam used to complete a browser redirect round trip. */
@@ -399,6 +401,7 @@ export function prepareMCPConnection(
               opts?.authProvider,
               opts?.authorizationFetch,
               () => eventScope.getStore(),
+              opts?.singleStdioProcess,
             );
             const rawTransport = transport;
             const originalTransportClose =
@@ -782,15 +785,21 @@ function originBoundLiteralHeaderFetch(
   };
 }
 
+// The pinned SDK negotiates in place for custom stdio transports.
+class SingleProcessStdioTransport extends StdioClientTransport {}
+
 function createStdioTransport(
   parameters: ConstructorParameters<typeof StdioClientTransport>[0],
+  singleProcess: boolean,
 ): StdioClientTransport {
   // The pinned SDK patch retains this spawn boundary on negotiation siblings.
   const ownedParameters = {
     ...parameters,
     spawnProcess: spawnChildWorkload,
   };
-  return new StdioClientTransport(ownedParameters);
+  return singleProcess
+    ? new SingleProcessStdioTransport({ ...ownedParameters, stderr: 'ignore' })
+    : new StdioClientTransport(ownedParameters);
 }
 
 /**
@@ -925,6 +934,7 @@ export function createMCPTransport(
   authProvider?: OAuthClientProvider | AuthProvider,
   authorizationFetch?: (fetch: FetchLike) => FetchLike,
   getEventStreamScope?: () => EventStreamScope | undefined,
+  singleStdioProcess = false,
 ): Transport {
   if (
     authProvider &&
@@ -950,12 +960,15 @@ export function createMCPTransport(
     case 'stdio':
       if (!def.command)
         throw new Error(`Tool '${def.id}': stdio transport requires 'command'`);
-      return createStdioTransport({
-        command: def.command,
-        args: def.args,
-        env: { ...process.env, ...(def.env || {}) } as Record<string, string>,
-        cwd: def.cwd,
-      });
+      return createStdioTransport(
+        {
+          command: def.command,
+          args: def.args,
+          env: { ...process.env, ...(def.env || {}) } as Record<string, string>,
+          cwd: def.cwd,
+        },
+        singleStdioProcess,
+      );
 
     case 'sse':
       if (!def.endpoint)
@@ -991,12 +1004,18 @@ export function createMCPTransport(
 
     default:
       if (def.command) {
-        return createStdioTransport({
-          command: def.command,
-          args: def.args,
-          env: { ...process.env, ...(def.env || {}) } as Record<string, string>,
-          cwd: def.cwd,
-        });
+        return createStdioTransport(
+          {
+            command: def.command,
+            args: def.args,
+            env: { ...process.env, ...(def.env || {}) } as Record<
+              string,
+              string
+            >,
+            cwd: def.cwd,
+          },
+          singleStdioProcess,
+        );
       }
       throw new Error(
         `Tool '${def.id}': cannot determine transport (set 'transport' or 'command')`,
