@@ -66,12 +66,14 @@ export function setupStepStatusLabel(step: SetupStepStatus): string {
 export function StatusGlyph(
   props: { state: SessionStateLabel } | { step: SetupStepStatus },
 ) {
-  if ('step' in props && props.step === 'running')
-    return <Spinner size={16} label={setupStepStatusLabel(props.step)} />;
-  const presentation =
-    'step' in props
-      ? setupStatus[props.step]
-      : statusGlyphPresentation(props.state);
+  let presentation: StatusGlyphPresentation;
+  if ('step' in props) {
+    if (props.step === 'running')
+      return <Spinner size={16} label={setupStepStatusLabel(props.step)} />;
+    presentation = setupStatus[props.step];
+  } else {
+    presentation = statusGlyphPresentation(props.state);
+  }
   return (
     <span
       className={`status-glyph status-glyph--${presentation.color}`}
