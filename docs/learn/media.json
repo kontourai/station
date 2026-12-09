@@ -314,12 +314,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-approve.png",
       "kind": "image",
-      "digest": "81c20ab0759268c754b527acf1baf0c210a7bd1a4ea80e0c73eef7d396d0c3bb",
+      "digest": "e6b4ede851f52c8b79bf74a245470f264ee84b953908ecf9f5fb19f6839f43c2",
       "alt": "Outside-client approve passkey review",
       "caption": "Outside-client approve passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
-      "capturedRevision": "3752c5d24fdb861f6a1c8a807cc50bb72a48a3d1",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -327,12 +327,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-deny.png",
       "kind": "image",
-      "digest": "f93071fb29a11fa535cb140edbf251d5f99569e00d070ed2575edefb353d3a84",
+      "digest": "553f4e308d0c025a6610be0156eb834bade51d7abef7d40c94bf9f90ea9e9fdc",
       "alt": "Outside-client deny passkey review",
       "caption": "Outside-client deny passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
-      "capturedRevision": "3752c5d24fdb861f6a1c8a807cc50bb72a48a3d1",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -340,12 +340,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-revoke.png",
       "kind": "image",
-      "digest": "89fc90f14ae38edda7f09bbe0a75cd4785caff2f0f1def3b02b7f61c5de88fc1",
+      "digest": "54650365f74f2ebaf4e69d53b637bcea5e5cda8c64c4106ab321de2ba93cc0fa",
       "alt": "Outside-client revoke passkey review",
       "caption": "Outside-client revoke passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
-      "capturedRevision": "3752c5d24fdb861f6a1c8a807cc50bb72a48a3d1",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -353,12 +353,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-change.png",
       "kind": "image",
-      "digest": "fd3db94107cb1a3fe89528cbb8247bf1818d6b67a6222d31f80b0284d5ad844f",
+      "digest": "4a8c28df5e51a0681c8478487b9904afc688636751e0f13f0a203b6967de875b",
       "alt": "Outside-client change passkey review",
       "caption": "Outside-client change passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
-      "capturedRevision": "3752c5d24fdb861f6a1c8a807cc50bb72a48a3d1",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -366,12 +366,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-redirect-add.png",
       "kind": "image",
-      "digest": "a4c30dc8cbf7afddeb7ce0b7051e650fcae22eb60d474e26df9a0076e37a3bc8",
+      "digest": "5ca37f8736be46113ab69fe846968e0d8c6c7f2ef4b18a3fd816f3bb2876d053",
       "alt": "Outside-client redirect add passkey review",
       "caption": "Outside-client redirect add passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
-      "capturedRevision": "3752c5d24fdb861f6a1c8a807cc50bb72a48a3d1",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -379,12 +379,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-redirect-remove.png",
       "kind": "image",
-      "digest": "80841a4f3cec7ef27eaaee913c37753fdd1a8124efc680f3983a9f9d34bf00aa",
+      "digest": "dc2091a7030baf1088449556b85d5a37dc40d29ed18aac480274e5b95fbac3dc",
       "alt": "Outside-client redirect remove passkey review",
       "caption": "Outside-client redirect remove passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
-      "capturedRevision": "3752c5d24fdb861f6a1c8a807cc50bb72a48a3d1",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -392,12 +392,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-cors-add.png",
       "kind": "image",
-      "digest": "e8114520f8643070c759b7b08703e04290676cc09f8c264eec267cc3a3eefb6e",
+      "digest": "16f91b4b576b46d177b02a594c8c96a486212f1bcd8b1da8fae57fdd7c02e301",
       "alt": "Outside-client cors add passkey review",
       "caption": "Outside-client cors add passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
-      "capturedRevision": "3752c5d24fdb861f6a1c8a807cc50bb72a48a3d1",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -405,12 +405,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-cors-remove.png",
       "kind": "image",
-      "digest": "cc93b48e5d090350096432962a72c39adbc12d1761527baa8abd9018a80cb72d",
+      "digest": "bb69dc6d1d8a3487bedfb3942d035c1c95b1904524881309d5a9c68dcc7e7c25",
       "alt": "Outside-client cors remove passkey review",
       "caption": "Outside-client cors remove passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
-      "capturedRevision": "3752c5d24fdb861f6a1c8a807cc50bb72a48a3d1",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -418,12 +418,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-approve-desktop.png",
       "kind": "image",
-      "digest": "6eaf5f0d085d16f89f4a758372a273de750b8580665e8464b14796c19af9cdde",
+      "digest": "6d96f309a79079ec298be07a1f2de19f033537a002d5ee4684e9257ad7fa94e8",
       "alt": "Outside-client approve desktop passkey review",
       "caption": "Outside-client approve desktop passkey review in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
-      "capturedRevision": "3752c5d24fdb861f6a1c8a807cc50bb72a48a3d1",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
@@ -431,12 +431,12 @@
     {
       "path": "docs/learn/media/outside-agent-r2b-approve-loopback.png",
       "kind": "image",
-      "digest": "3d1d741187ac10d5dbc23e45e4c9f0c346efa7b11dcd9fda5dbabc4abb46c170",
+      "digest": "355f5d5ee0a8e055ecedf7968ac6fddf2d0f41d45254e1a14ee96069fefc3e5d",
       "alt": "Outside-client loopback approval review with an unnamed client",
       "caption": "Loopback approval with an invisible-only client name rendered as (unnamed), in the isolated R2b review fixture; compiled release refusal remains.",
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
-      "capturedRevision": "3752c5d24fdb861f6a1c8a807cc50bb72a48a3d1",
+      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
       "documents": [
         "docs/design/outside-agent-mcp-r2b-evidence.md"
       ]
