@@ -1,3 +1,12 @@
+.chat-input .chat-controls-row:has(> .autopilot-chip) {
+  flex-wrap: wrap;
+  row-gap: var(--k-space-1);
+}
+
+.chat-controls-row:has(> .autopilot-chip) > .chat-input__send-group {
+  margin-inline-start: auto;
+}
+
 /* This chat's autopilot in the composer row: a quiet toolbar pill like the
    Run setup trigger beside it. The painted surface stays quiet; the hit area
    remains 44px. On, it takes the caution ink and says how long is left. */
