@@ -259,6 +259,19 @@ export const pluginRecoverySchema = z
   })
   .strict();
 
+/**
+ * #5995: the engine connection each contributed Agent runs on, by Agent slug;
+ * `null` is Station's own engine. Applies only to an Agent the preview
+ * offered an `engine` for, while the `plugin-agent-engine-choice` Feature
+ * Preview is on.
+ */
+const pluginAgentEnginesSchema = z
+  .record(z.string().min(1).max(128), z.string().min(1).max(256).nullable())
+  .refine((value) => Object.keys(value).length <= 64, {
+    message: 'At most 64 Agents',
+  })
+  .optional();
+
 export const pluginInstallSchema = z.object({
   dataPolicy: z.enum(['preserve', 'retain-and-reset']).optional(),
   expectedInstallation: pluginInstallationRevisionSchema.nullable().optional(),
@@ -272,18 +285,8 @@ export const pluginInstallSchema = z.object({
    * and only when it asked for this source.
    */
   proposalId: z.string().uuid().optional(),
-  /**
-   * #5995: the engine connection each contributed Agent runs on, by Agent
-   * slug; `null` is Station's own engine. Applies only to an Agent the
-   * preview offered an `engine` for, while the `plugin-agent-engine-choice`
-   * Feature Preview is on. Gated for clients by `pluginAgentEngines`.
-   */
-  agentEngines: z
-    .record(z.string().min(1).max(128), z.string().min(1).max(256).nullable())
-    .refine((value) => Object.keys(value).length <= 64, {
-      message: 'At most 64 Agents',
-    })
-    .optional(),
+  /** #5995: see `pluginAgentEnginesSchema`. Gated by `pluginAgentEngines`. */
+  agentEngines: pluginAgentEnginesSchema,
 });
 
 /**
@@ -300,6 +303,11 @@ export const registryPluginInstallSchema = registryInstallSchema.extend({
   expectedInstallation: pluginInstallationRevisionSchema.nullable().optional(),
   skip: z.array(z.string()).max(256).optional(),
   consent: pluginInstallConsentSchema.optional(),
+  /**
+   * #6085: as on `pluginInstallSchema`. Gated for clients by
+   * `pluginRegistryAgentEngines`.
+   */
+  agentEngines: pluginAgentEnginesSchema,
 });
 
 export const pluginGrantSchema = z.object({

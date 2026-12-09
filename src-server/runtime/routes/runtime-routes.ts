@@ -4726,6 +4726,19 @@ export function configureRuntimeRoutes(
   // routes below, so both read the same selections.
   const packageMcpJournal =
     context.orchestrationEventStore?.createPackageMcpAdmissionJournal();
+  // #5995, #6085: one engine choice for the direct install, the registry
+  // install and update.
+  const pluginAgentEngineChoice = context.describePluginAgentEngineChoice
+    ? {
+        preview: context.featurePreviews.bind({
+          id: 'plugin-agent-engine-choice',
+          label: 'Plugin Agent engine choice',
+          description:
+            "Installing a plugin puts each of its Agents that names no engine on the engine your Station's Agent uses, and lets you pick another first.",
+        }),
+        describe: context.describePluginAgentEngineChoice,
+      }
+    : undefined;
   context.app.route(
     '/api/plugins',
     createPluginRoutes(
@@ -4739,18 +4752,8 @@ export function configureRuntimeRoutes(
           description:
             'List retained plugin recovery material and manual recovery guidance.',
         }),
-        ...(context.describePluginAgentEngineChoice
-          ? {
-              agentEngineChoice: {
-                preview: context.featurePreviews.bind({
-                  id: 'plugin-agent-engine-choice',
-                  label: 'Plugin Agent engine choice',
-                  description:
-                    "Installing a plugin puts each of its Agents that names no engine on the engine your Station's Agent uses, and lets you pick another first.",
-                }),
-                describe: context.describePluginAgentEngineChoice,
-              },
-            }
+        ...(pluginAgentEngineChoice
+          ? { agentEngineChoice: pluginAgentEngineChoice }
           : {}),
         onTelemetryRemoval: async (publisher, reason) => {
           return context
@@ -4923,6 +4926,9 @@ export function configureRuntimeRoutes(
             throw new ProjectMembershipRefusal('forbidden');
         },
         visibility: { resolvePrincipal: resolveOrchestrationRequestPrincipal },
+        ...(pluginAgentEngineChoice
+          ? { agentEngineChoice: pluginAgentEngineChoice }
+          : {}),
         // #2067: the layout catalog faces are PROJECTED rather than refused.
         canSeePlugin: (c, pluginId) => canSeePluginForRequest(c, pluginId),
         packageMcpJournal:
