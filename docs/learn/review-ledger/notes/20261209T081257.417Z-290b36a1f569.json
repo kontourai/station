@@ -1,0 +1,9 @@
+{
+  "revision": "d835b9e7922004f76acfe141b15885f6f1c5d099",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"terminal.md and integrating-station.md cite api.md for other routes; the only change is the optional mcpLoading field on POST /agents/:slug/tools, which neither page describes.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"terminal.md and integrating-station.md cite api.md for other routes; the only change is the optional mcpLoading field on POST /agents/:slug/tools, which neither page describes.","inputs":["docs/reference/api.md"]}
+  ]
+}

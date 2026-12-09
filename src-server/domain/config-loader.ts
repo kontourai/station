@@ -4,6 +4,7 @@ import {
   parseRequiredSlotAssignments,
 } from '@kontourai/station-contracts/required-slots';
 import type { PluginActivationComposition } from '../services/plugins/plugin-activation-composition.js';
+import { assertIntegrationIdNotReserved } from '../tools/station-browser-policy.js';
 import { markRuntimeStationDocs } from '../tools/station-docs-binding.js';
 import {
   PLUGIN_AGENT_OWNER_FILE,
@@ -1108,6 +1109,9 @@ export class ConfigLoader {
       requireContributed?: boolean;
     } = {},
   ): Promise<void> {
+    // #6087: refused before the byte-identical skip below, so a stored
+    // integration under the reserved id is not silently "saved" either.
+    assertIntegrationIdNotReserved(id);
     if (options.requireContributed || this.isLiveContributedIntegration(id)) {
       if (options.createOnly)
         throw new Error('A tool server with this name already exists.');

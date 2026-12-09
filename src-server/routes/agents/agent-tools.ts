@@ -164,7 +164,7 @@ export function createAgentToolRoutes(
   app.post('/:slug/tools', validate(addToolSchema), async (c) => {
     try {
       const slug = param(c, 'slug');
-      const { toolId } = getBody(c);
+      const { toolId, mcpLoading } = getBody(c);
       if (toolId === 'station-control')
         throw new ToolLibraryRefusal(
           'forbidden',
@@ -179,10 +179,16 @@ export function createAgentToolRoutes(
             mcpServers: [],
             available: ['*'],
           };
-          if (updated.mcpServers.includes(toolId)) return updated;
+          const attached = updated.mcpServers.includes(toolId);
+          const setsLoading =
+            mcpLoading !== undefined && updated.mcpLoading === undefined;
+          if (attached && !setsLoading) return updated;
           const draft = {
             ...updated,
-            mcpServers: [...updated.mcpServers, toolId],
+            mcpServers: attached
+              ? updated.mcpServers
+              : [...updated.mcpServers, toolId],
+            ...(setsLoading ? { mcpLoading } : {}),
           };
           const tools = reviewAgentTools
             ? await reviewAgentTools(c, agent, { ...agent, tools: draft })

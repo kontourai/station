@@ -541,6 +541,13 @@ export async function loadAgentTools(
         });
         continue;
       }
+      if (toolId === STATION_BROWSER_MCP_SERVER_ID)
+        // #6087: the id is reserved now; one stored before that still loads
+        // as itself, and its owner is told to move it.
+        logger.warn(
+          'A stored integration uses the reserved built-in id; it loads as itself but can no longer be created or edited. Delete it, or re-create it under another id.',
+          { agent: agentSlug, toolId },
+        );
 
       if (toolDef.enabled === false) {
         mcpConnectionStatus.set(toolId, { connected: false });

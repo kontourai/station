@@ -27,7 +27,11 @@ import {
   SharedChatUsage,
 } from '../conversation-stats/ContextPercentage';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
-import { DIALOG_HISTORY_KEY, registerDialogHistory } from '../dialog-history';
+import {
+  DIALOG_HISTORY_KEY,
+  MOBILE_READER_HISTORY_PREFIX,
+  registerDialogHistory,
+} from '../dialog-history';
 import { RefreshGlyph } from '../icons/Glyph';
 import { refreshListQueries, useListRefresh } from '../refresh/ListRefresh';
 import { ChildChatNavigation } from './ChildChatNavigation';
@@ -109,7 +113,7 @@ import {
 } from '../../contexts/NavigationContext';
 import {
   isTranscriptChatLinkEntry,
-  navigationEntryIndex,
+  readerNavigationEntryIndex,
 } from '../../contexts/navigation-store';
 import {
   type ChatFocusTarget,
@@ -321,6 +325,11 @@ import {
   SIDE_CHAT_NOT_HERE,
   sideChatMenuRow,
 } from './sideChat';
+import {
+  addStationToolsToAgent,
+  CHAT_STATION_TOOLS_PREVIEW,
+  offersStationTools,
+} from './station-tools-action';
 import { useAcknowledgeVisibleConversation } from './useAcknowledgeVisibleConversation';
 import { useBoundSendOwnership } from './useBoundSendOwnership';
 import { useChatDockActiveChatSync } from './useChatDockActiveChatSync';
@@ -1274,7 +1283,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     [activeChat, allSessions],
   );
   const transcriptChatLink = isTranscriptChatLinkEntry();
-  const readerEntry = navigationEntryIndex(window.history.state);
+  const readerEntry = readerNavigationEntryIndex(window.history.state);
   const workingParentPending =
     requestedChatKey !== undefined && activeSessionId === null;
   const {
@@ -1673,9 +1682,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [mobileReaderHistoryId] = useState(() => {
     const marker = window.history.state?.[DIALOG_HISTORY_KEY];
     return typeof marker === 'string' &&
-      marker.startsWith('station-mobile-reader:')
+      marker.startsWith(MOBILE_READER_HISTORY_PREFIX)
       ? marker
-      : `station-mobile-reader:${randomCorrelationId()}`;
+      : `${MOBILE_READER_HISTORY_PREFIX}${randomCorrelationId()}`;
   });
   const readerHistoryHost = useDialogHistoryHost();
   const readerHistoryVisible = useRef(false);
@@ -4381,6 +4390,43 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const sessionInventoryOpen = Boolean(
     useSessionInventoryOccurrence(sessionInventoryHostId),
   );
+  // Station tools from chat: attach Station tools to this chat's Agent. A
+  // running Claude chat gains them before its next message (the server's
+  // live add); other engines and new chats start with them.
+  const [stationToolsPending, setStationToolsPending] = useState(false);
+  const stationToolsAgent =
+    previewFlags.has(CHAT_STATION_TOOLS_PREVIEW) &&
+    conversationCanMutate &&
+    hostConversation &&
+    !showNewChatModal &&
+    !showOpeningIdentity &&
+    !importedSessionId &&
+    offersStationTools(activeChatAgent)
+      ? activeChatAgent
+      : undefined;
+  const addStationTools = stationToolsAgent
+    ? () => {
+        if (stationToolsPending) return;
+        setStationToolsPending(true);
+        void addStationToolsToAgent(
+          apiBase,
+          stationToolsAgent.slug,
+          requestAuthority ?? undefined,
+        )
+          .then(async () => {
+            await queryClient.invalidateQueries({ queryKey: ['agents'] });
+            showToast(
+              activeSession?.provider === 'claude'
+                ? `Station tools added to ${stationToolsAgent.name}. This chat loads them on demand from your next message.`
+                : `Station tools added to ${stationToolsAgent.name}. New chats with this Agent start with them.`,
+            );
+          })
+          .catch((error: unknown) => {
+            showToast(describeStationFailure(error).body);
+          })
+          .finally(() => setStationToolsPending(false));
+      }
+    : undefined;
   const visibleSessionGit =
     sessionContextAvailable && !readerCovered && !showOpeningIdentity
       ? gitStatus
@@ -4455,6 +4501,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               }
             : undefined,
           saveToProject,
+          stationTools: addStationTools
+            ? { pending: stationToolsPending, onSelect: addStationTools }
+            : undefined,
           inventory: sessionInventoryControls
             ? {
                 ready: sessionInventoryReady,

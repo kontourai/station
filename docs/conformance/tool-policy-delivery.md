@@ -204,7 +204,9 @@ a recorded instance stay inactive until reviewed. When Claude asks Station to
 decide, a Station MCP wildcard can answer only for a reviewed source Station
 delivered dynamically to that session. A same-named source configured in
 Claude still requires consent before Station can honor the wildcard. The
-session resolver validates inherited defaults, and managed native loading
+session resolver validates inherited defaults. A listed built-in
+`station-browser` with no catalog integration of that ID is outside source
+policy. A stored integration under that ID is checked. Managed native loading
 validates added Project tools. Dormant-session recovery
 uses the same authored-definition gate as new sessions. Permission refusals and
 unreadable Project defaults or policy stop startup; they cannot fall back to an

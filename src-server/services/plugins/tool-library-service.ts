@@ -15,6 +15,11 @@ import {
   resolveAuthoredToolApproval,
 } from '@kontourai/station-shared/mcp-tool-selection';
 import { z } from 'zod/v3';
+import { integrationConfigExists } from '../../domain/config-loader-storage.js';
+import {
+  namesBuiltinBrowser,
+  STATION_BROWSER_MCP_SERVER_ID,
+} from '../../tools/station-browser-policy.js';
 import { JsonFileStore } from '../infra/json-store.js';
 import { ProjectMembershipRefusal } from '../projects/project-membership-store.js';
 
@@ -336,7 +341,7 @@ export class ToolLibrarySourceRefusal extends ToolLibraryRefusal {
 export class ToolLibraryService {
   private readonly file: string;
   private readonly store: JsonFileStore<State>;
-  constructor(home: string) {
+  constructor(private readonly home: string) {
     this.file = join(home, 'security', 'tool-library.json');
     this.store = new JsonFileStore<State>(
       this.file,
@@ -628,7 +633,15 @@ export class ToolLibraryService {
     this.assertSources(
       projectId,
       [...(spec.tools?.mcpServers ?? []), ...additions].filter(
-        (id) => binding || id !== 'station-control',
+        (id) =>
+          (binding || id !== 'station-control') &&
+          // #6087: a listed built-in station-browser is not a catalog
+          // source. Read the store `ConfigLoader.hasIntegration` reads.
+          !namesBuiltinBrowser(
+            id,
+            id === STATION_BROWSER_MCP_SERVER_ID &&
+              integrationConfigExists(this.home, id),
+          ),
       ),
       projectName,
     );

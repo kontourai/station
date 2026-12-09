@@ -45,6 +45,11 @@ and Clear message to preserve the toolbar targets. The full summary remains in t
 and hover title, and the touch target stays at least 44px. The existing setup
 owner opens above the toolbar on desktop and as a bottom sheet on phones.
 
+With **Chat workspace** on, the model has its own chip. At composer widths of
+420px or less, Run setup folds to its marks and caret. A dot signals that the
+Agent default differs, and the accessible description and open panel still
+name the session engine and Agent default.
+
 ## Interaction stability and conversation continuity
 
 For a memory-exhausted turn restored from history, the dock offers Continue

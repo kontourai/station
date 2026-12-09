@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import type { ResolvedAgentToolServer } from '@kontourai/station-contracts/provider';
+import { AGENT_STATION_TOOLS_UNAVAILABLE_CODE } from '@kontourai/station-contracts/provider-failure';
 import * as childWorkload from '@kontourai/station-shared/child-workload';
 import {
   afterEach,
@@ -1399,6 +1400,92 @@ describe('ClaudeAdapter', () => {
       }),
     );
     expect(controlled.mcpServerStatus).toHaveBeenCalled();
+    await adapter.stopSession(threadId);
+  });
+
+  test("a person's running chat gains its Agent's Station Control before the next turn", async () => {
+    const controlled = createControlledMockQuery();
+    controlled.mcpServerStatus.mockResolvedValueOnce([]);
+    mockQuery.mockReturnValue(controlled);
+    let attached = false;
+    const instance = { connect: vi.fn(), close: vi.fn() };
+    const createInProcessStationControl = vi.fn(() => instance);
+    const adapter = new ClaudeAdapter({
+      resolveAgentStationControl: async () =>
+        attached ? GENUINE_STATION_CONTROL_TOOLSERVER : undefined,
+      createInProcessStationControl,
+    });
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    const until = async (method: string, accept = (_event: any) => true) => {
+      for (let i = 0; i < 40; i++) {
+        const event = (await iterator.next()).value;
+        if (event?.method === method && accept(event)) return event;
+      }
+      throw new Error('event missing');
+    };
+    const threadId = 'agent-station-tools';
+    await adapter.startSession({ provider: 'claude', threadId });
+    await adapter.sendTurn({ threadId, input: 'first' });
+    await until('turn.started');
+    // Without the attachment, the turn ran with nothing added.
+    expect(controlled.setMcpServers).not.toHaveBeenCalled();
+    await completeClaudeTurn(controlled, threadId, iterator);
+    attached = true;
+    await adapter.sendTurn({ threadId, input: 'next' });
+    expect(createInProcessStationControl).toHaveBeenCalledWith(
+      threadId,
+      undefined,
+      undefined,
+    );
+    expect(controlled.setMcpServers).toHaveBeenCalledWith(
+      expect.objectContaining({
+        'station-control': expect.objectContaining({ type: 'sdk', instance }),
+      }),
+    );
+    const delivered = await until(
+      'session.configured',
+      (event) => event.metadata?.capabilityDelivery?.toolServers !== undefined,
+    );
+    expect(
+      delivered.metadata.capabilityDelivery.toolServers.delivered,
+    ).toContain('station-control');
+    // Already attached: a later turn does not add it again.
+    await completeClaudeTurn(controlled, threadId, iterator);
+    await adapter.sendTurn({ threadId, input: 'again' });
+    expect(controlled.setMcpServers).toHaveBeenCalledTimes(1);
+    await adapter.stopSession(threadId);
+  });
+
+  test('a failed live add still sends the turn, warns once and is not retried', async () => {
+    const controlled = createControlledMockQuery();
+    controlled.mcpServerStatus.mockResolvedValueOnce([]);
+    controlled.setMcpServers.mockRejectedValueOnce(new Error('transport lost'));
+    mockQuery.mockReturnValue(controlled);
+    const adapter = new ClaudeAdapter({
+      resolveAgentStationControl: async () =>
+        GENUINE_STATION_CONTROL_TOOLSERVER,
+      createInProcessStationControl: () => ({
+        connect: vi.fn(),
+        close: vi.fn(),
+      }),
+    });
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    const threadId = 'agent-station-tools-failed';
+    await adapter.startSession({ provider: 'claude', threadId });
+    const turn = await adapter.sendTurn({ threadId, input: 'go' });
+    expect(turn.turnId).toEqual(expect.any(String));
+    let warning: any;
+    for (let i = 0; i < 40 && !warning; i++) {
+      const event = (await iterator.next()).value;
+      if (event?.method === 'runtime.warning') warning = event;
+    }
+    expect(warning).toMatchObject({
+      code: AGENT_STATION_TOOLS_UNAVAILABLE_CODE,
+      severity: 'warning',
+    });
+    await completeClaudeTurn(controlled, threadId, iterator);
+    await adapter.sendTurn({ threadId, input: 'retry' });
+    expect(controlled.setMcpServers).toHaveBeenCalledTimes(1);
     await adapter.stopSession(threadId);
   });
 

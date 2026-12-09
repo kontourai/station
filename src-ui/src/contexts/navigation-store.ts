@@ -8,7 +8,10 @@ import {
   resolveViewFromPath,
 } from '../app-shell/routing';
 import {
+  adoptDialogFragmentEntry,
   DIALOG_HISTORY_KEY,
+  DIALOG_INDEXED_KEY,
+  MOBILE_READER_HISTORY_PREFIX,
   setCollapsedDialogEntryAdopter,
   withoutDialogStamps,
 } from '../components/dialog-history';
@@ -86,6 +89,8 @@ export const LAST_PROJECT_LAYOUT_KEY = 'lastProjectLayout';
 const LAYOUT_TAB_MEMORY_KEY = 'station-layout-tabs';
 const NAVIGATION_INDEX_KEY = '__stationNavigationIndex';
 const TRANSCRIPT_CHAT_LINK_KEY = '__stationTranscriptChatLink';
+export const TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY =
+  '__stationTranscriptChatFragmentSourceIndex';
 
 export function isTranscriptChatLinkEntry(): boolean {
   return (
@@ -109,13 +114,21 @@ export function navigationEntryIndex(value: unknown): number | undefined {
   return historyIndex(value);
 }
 
-function historyIndex(value: unknown): number | undefined {
+/** A fragment has its own Back step but still shows the source reader. */
+export function readerNavigationEntryIndex(value: unknown): number | undefined {
+  return (
+    historyIndex(value, TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY) ??
+    historyIndex(value)
+  );
+}
+
+function historyIndex(
+  value: unknown,
+  key = NAVIGATION_INDEX_KEY,
+): number | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     return undefined;
-  const descriptor = Object.getOwnPropertyDescriptor(
-    value,
-    NAVIGATION_INDEX_KEY,
-  );
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
   return descriptor && Number.isSafeInteger(descriptor.value)
     ? (descriptor.value as number)
     : undefined;
@@ -255,6 +268,7 @@ class NavigationStore {
   private navigationGeneration = {};
   private guardGeneration = {};
   private navigationHref = '';
+  private transcriptChatLinkState: unknown;
   private restoringPop = false;
   private replayingPop = false;
   private pendingPop:
@@ -385,13 +399,13 @@ class NavigationStore {
       // The first commit above ran before the index was known.
       this.entryLocations.clear();
       this.rememberEntryLocation();
+      // Register before the first dialog mounts. This listener adopts a linked
+      // fragment while it has no state, before the dialog listener stamps it.
       window.addEventListener('popstate', this.handlePopState);
       // This store owns navigation indices; `dialog-history` owns the dialog
       // layer. Installed rather than called because the dependency runs that
       // way — that module cannot import this one back without a cycle.
-      setCollapsedDialogEntryAdopter((state) =>
-        this.adoptCollapsedDialogEntry(state),
-      );
+      setCollapsedDialogEntryAdopter((state) => this.adoptNextEntry(state));
       // archive#settings-revamp (deliberate choice,
       // documented per the reviewer's request — the alternative was "any
       // navigation heals it," rejected because dockMode also drives
@@ -418,6 +432,8 @@ class NavigationStore {
     if (newEntry || href !== this.navigationHref)
       this.navigationGeneration = {};
     this.navigationHref = href;
+    this.transcriptChatLinkState =
+      href && isTranscriptChatLinkEntry() ? window.history.state : undefined;
     this.state = state;
     if (state.isDockMaximized) this.lastDockMaximized = true;
     this.rememberEntryLocation();
@@ -442,6 +458,12 @@ class NavigationStore {
       if (farthest === undefined) break;
       this.entryLocations.delete(farthest);
     }
+  }
+
+  /** A browser push discards all entries after the new one. */
+  private pruneForwardLocations() {
+    for (const index of this.entryLocations.keys())
+      if (index > this.historyIndex) this.entryLocations.delete(index);
   }
 
   /** The store's index for the current history entry (monotonic per push). */
@@ -517,6 +539,19 @@ class NavigationStore {
         );
       }
       return;
+    }
+    const linkedSource = this.transcriptChatLinkState;
+    if (linkedSource && event.state == null) {
+      adoptDialogFragmentEntry(
+        event,
+        linkedSource,
+        new URL(this.navigationHref),
+        (state) =>
+          this.adoptNextEntry(
+            state,
+            readerNavigationEntryIndex(linkedSource) ?? this.historyIndex,
+          ),
+      );
     }
     const newState = this.parseUrl();
 
@@ -718,32 +753,27 @@ class NavigationStore {
   getSnapshot = () => this.state;
 
   /**
-   * Adopts the entry a collapsed dialog layer leaves behind, which holds a URL
-   * this store never pushed for.
+   * Adopts a linked reader fragment or the entry a collapsed dialog leaves.
    *
-   * It arrives carrying the index of the entry beneath it — a dialog's marker
-   * push copies the state it lands on, and `updateParams` rewrites whatever
-   * index it already found — and two adjacent entries sharing an index make
-   * `handlePopState` compute a delta of 0, the value that means "no traversal
-   * to guard" and skips `runNavigationGuards`. Assign the index a `navigate`
-   * of this store's own would have, so a Back off this entry is a real
-   * traversal and the unsaved-changes guard is consulted.
+   * A fragment has no index and a collapsed dialog inherited the index below
+   * it. Assigning the next index gives Back a delta of one for either entry.
    *
-   * Deriving the state and advancing the index are separated so the caller can
-   * order the advance after its history write succeeds; this store stays the
-   * only writer of `historyIndex`, but it is no longer the one that decides
-   * when the write counted.
+   * The caller supplies a fresh state object. The store advances its own index
+   * only when the caller commits the successful history write.
    */
-  private adoptCollapsedDialogEntry(state: Record<string, unknown>): {
-    state: Record<string, unknown>;
-    commit: () => void;
-  } {
+  private adoptNextEntry(
+    state: Record<string, unknown>,
+    readerIndex?: number,
+  ): () => void {
     const nextIndex = this.historyIndex + 1;
-    return {
-      state: { ...state, [NAVIGATION_INDEX_KEY]: nextIndex },
-      commit: () => {
-        this.historyIndex = nextIndex;
-      },
+    if (readerIndex !== undefined) {
+      state[TRANSCRIPT_CHAT_LINK_KEY] = true;
+      state[TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY] = readerIndex;
+    }
+    state[NAVIGATION_INDEX_KEY] = nextIndex;
+    return () => {
+      this.historyIndex = nextIndex;
+      if (readerIndex !== undefined) this.pruneForwardLocations();
     };
   }
 
@@ -1084,16 +1114,16 @@ class NavigationStore {
     const nextIndex = options?.replace
       ? this.historyIndex
       : this.historyIndex + 1;
-    const nextHistoryState: Record<string, unknown> = {
-      ...withoutDialogStamps(window.history.state ?? {}),
-      [NAVIGATION_INDEX_KEY]: nextIndex,
-    };
+    const currentHistoryState = window.history.state;
+    const nextHistoryState = withoutDialogStamps(currentHistoryState ?? {});
+    nextHistoryState[NAVIGATION_INDEX_KEY] = nextIndex;
     // A dialog's same-URL Back marker belongs only to the entry on which the
     // dialog opened. Carrying it into a new route makes ordinary dialog
     // cleanup treat the destination as its own marker and immediately Back
     // out of the navigation (observed from New Chat's Connect repair).
     // A transcript link and its source share the mobile reader's Inbox boundary.
     const marker = nextHistoryState[DIALOG_HISTORY_KEY];
+    delete nextHistoryState[TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY];
     if (options?.transcriptChatLink) {
       nextHistoryState[TRANSCRIPT_CHAT_LINK_KEY] = true;
     } else {
@@ -1102,9 +1132,14 @@ class NavigationStore {
     if (
       !options?.transcriptChatLink ||
       typeof marker !== 'string' ||
-      !marker.startsWith('station-mobile-reader:')
+      !marker.startsWith(MOBILE_READER_HISTORY_PREFIX)
     ) {
       delete nextHistoryState[DIALOG_HISTORY_KEY];
+    } else if (
+      !options?.replace ||
+      currentHistoryState?.[DIALOG_INDEXED_KEY] === true
+    ) {
+      nextHistoryState[DIALOG_INDEXED_KEY] = true;
     }
     // Likewise `main`'s page stamp: it says what the entry being LEFT showed.
     // The region model stamps the destination itself when it is `/`.
@@ -1116,10 +1151,7 @@ class NavigationStore {
     // press after this is the person using the arriving page.
     noteLocationCommitted();
     this.historyIndex = nextIndex;
-    // A push discards every forward entry the browser held; a replace keeps them.
-    if (!options?.replace)
-      for (const index of [...this.entryLocations.keys()])
-        if (index > nextIndex) this.entryLocations.delete(index);
+    if (!options?.replace) this.pruneForwardLocations();
     const next = this.parseUrl();
     const previousProject = this.state.selectedProject;
     this.commitState(next, true);

@@ -64,6 +64,25 @@ connection supports tool servers. Preview starts Chromium and publishing stores 
 and respect the engine's approval policy. The [visual replies guide](../user/html-replies.md)
 owns limits, theme variables, Chromium prerequisites and page deletion semantics.
 
+## Add Station tools from a chat
+
+With the **Station tools from chat** Feature Preview (`chat-station-tools`) on,
+a chat's More menu offers **Add Station tools** when its Agent does not attach
+`station-control`. It attaches the server to that Agent through
+`POST /agents/:slug/tools` and, when the Agent has no `tools.mcpLoading` yet,
+sets it to `on-demand`, so Claude loads each tool's definition only when it
+needs one. The change is to the Agent, so every chat that uses it is affected.
+
+A running Claude chat that a person owns gains the server before its next
+message: Station re-resolves the Agent the way a start does and adds the same
+per-Session `station-control` a start would, with the same tool selection and
+network narrowing. A Session no person owns (agent-started, delegated or
+unowned) never gains it mid-run. If the add cannot be confirmed, the message
+still sends, the chat shows one warning
+(`agent_station_tools_unavailable`) and that Session does not try again; a new
+chat starts with the tools. Other engines get the tools in new chats. Station
+Instructions are not added mid-run.
+
 ## What `station-control` gives you
 
 `station-control` is the built-in MCP server for platform management. It exposes tools such as:

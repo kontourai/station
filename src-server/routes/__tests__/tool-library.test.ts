@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
@@ -485,6 +486,65 @@ describe('Project tool acquisition and authoring', () => {
     expect(() => h.service.assertAgent('analyst', spec, 'replacement')).toThrow(
       "This agent's project changed. Open the agent again.",
     );
+  });
+  test('a listed built-in station-browser does not refuse a Project Agent; a catalog integration reusing the id is still checked (#6087)', async () => {
+    const h = setup();
+    await h.service.bindAgent(
+      'drops',
+      'project-original',
+      'design',
+      async () => {},
+    );
+    await h.service.setPolicy(
+      'project-original',
+      { mode: 'selected', sources: ['reports'] },
+      1,
+      async () => {},
+    );
+    const spec: AgentSpec = {
+      name: 'Drops',
+      prompt: '',
+      project: 'design',
+      tools: { mcpServers: ['reports', 'station-browser'] },
+    };
+    // Bound and unbound Agents alike: the entry names the built-in.
+    for (const slug of ['drops', 'global'])
+      expect(() =>
+        h.service.assertAgent(
+          slug,
+          slug === 'global' ? { ...spec, project: undefined } : spec,
+          'project-original',
+        ),
+      ).not.toThrow();
+    // A source the Project does not allow is still refused beside it.
+    expect(() =>
+      h.service.assertAgent(
+        'drops',
+        { ...spec, tools: { mcpServers: ['station-browser', 'notes'] } },
+        'project-original',
+      ),
+    ).toThrow('does not allow notes');
+
+    // A stored catalog integration under the id (written before the id was
+    // reserved) is a tool server like any other, so the policy applies.
+    mkdirSync(join(h.home, 'integrations', 'station-browser'), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(h.home, 'integrations', 'station-browser', 'integration.json'),
+      JSON.stringify({ id: 'station-browser', kind: 'mcp', command: 'x' }),
+    );
+    expect(() =>
+      h.service.assertAgent('drops', spec, 'project-original'),
+    ).toThrow('does not allow station-browser');
+    expect(() =>
+      h.service.assertAgent(
+        'drops',
+        { ...spec, tools: { mcpServers: ['reports'] } },
+        'project-original',
+        ['station-browser'],
+      ),
+    ).toThrow('does not allow station-browser');
   });
 });
 

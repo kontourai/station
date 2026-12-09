@@ -321,6 +321,61 @@ describe('Agent Tool Routes', () => {
     expect(ctx.configLoader.updateAgent).not.toHaveBeenCalled();
   });
 
+  test('POST /:slug/tools sets an on-demand loading preference only where none was chosen', async () => {
+    const ctx = createMockRuntimeContext();
+    const app = createAgentToolRoutes(ctx as any);
+    const attach = () =>
+      app.request('/claude/tools', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          toolId: 'station-control',
+          mcpLoading: 'on-demand',
+        }),
+      });
+
+    expect((await attach()).status).toBe(200);
+    expect(ctx.configLoader.updateAgent).toHaveBeenLastCalledWith('claude', {
+      tools: {
+        mcpServers: ['myServer', 'station-control'],
+        available: ['*'],
+        mcpLoading: 'on-demand',
+      },
+    });
+
+    // An Agent that already chose how its tools load keeps that choice.
+    ctx.configLoader.loadAgent.mockResolvedValue({
+      tools: { mcpServers: ['myServer'], mcpLoading: 'always' },
+    });
+    expect((await attach()).status).toBe(200);
+    expect(ctx.configLoader.updateAgent).toHaveBeenLastCalledWith('claude', {
+      tools: {
+        mcpServers: ['myServer', 'station-control'],
+        mcpLoading: 'always',
+      },
+    });
+
+    // Already attached with a preference: nothing to write.
+    ctx.configLoader.updateAgent.mockClear();
+    ctx.configLoader.loadAgent.mockResolvedValue({
+      tools: { mcpServers: ['station-control'], mcpLoading: 'always' },
+    });
+    expect((await attach()).status).toBe(200);
+    expect(ctx.configLoader.updateAgent).not.toHaveBeenCalled();
+  });
+
+  test('POST /:slug/tools refuses an unknown loading preference', async () => {
+    const ctx = createMockRuntimeContext();
+    const app = createAgentToolRoutes(ctx as any);
+    const response = await app.request('/claude/tools', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ toolId: 'station-control', mcpLoading: 'eager' }),
+    });
+    expect(response.status).toBe(400);
+    expect(ctx.configLoader.updateAgent).not.toHaveBeenCalled();
+  });
+
   test('DELETE /:slug/tools/:toolId removes tool', async () => {
     const ctx = createMockRuntimeContext();
     const app = createAgentToolRoutes(ctx as any);
