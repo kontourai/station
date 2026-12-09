@@ -27,6 +27,7 @@ const ROUTES: readonly string[] = [
   '/',
   '/agents',
   '/appearance',
+  '/chats',
   '/connections/computers',
   '/customize',
   '/customize/engines',
@@ -39,9 +40,9 @@ const ROUTES: readonly string[] = [
   '/notifications',
   '/apps',
   '/profile',
-  '/registry/agents',
   '/automations',
   '/settings',
+  '/standing-agents',
   '/station',
 ];
 
@@ -171,8 +172,26 @@ test.describe('Mobile surface sweep at 390x844', () => {
 
   test('every registered route fits the phone', async ({ page }) => {
     test.setTimeout(180_000);
-    for (const route of ROUTES) {
+    await page.route('**/api/feature-previews', (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: [
+            { id: 'standing-agents', label: 'Standing Agents', enabled: true },
+          ],
+        },
+      }),
+    );
+    for (const route of [...ROUTES, '/registry/agents']) {
       await page.goto(route);
+      if (route === '/registry/agents') {
+        await expect(page).toHaveURL((url) => url.pathname === '/agents');
+      }
+      if (route === '/standing-agents') {
+        await expect(
+          page.getByRole('heading', { name: 'Standing Agents', exact: true }),
+        ).toBeVisible();
+      }
       // The shell paints its own frame before a lazy route chunk resolves, so
       // wait for the route's own heading before measuring. Activity opens as
       // a dock pane titled by an h2, and Home's h1 stays in the DOM under it,
