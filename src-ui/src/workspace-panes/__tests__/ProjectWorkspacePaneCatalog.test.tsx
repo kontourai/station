@@ -112,10 +112,10 @@ test('the close control closes the picker', () => {
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-test('Cancel closes the picker', () => {
+test('Escape closes the picker', () => {
   const onClose = renderModal(null);
   const dialog = screen.getByRole('dialog', { name: 'Add a pane' });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  fireEvent.keyDown(dialog, { key: 'Escape' });
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
