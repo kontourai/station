@@ -1119,23 +1119,33 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         await (await locate(shared.id, sharedTask.id)).json(),
       ).toMatchObject({ data: { state: 'resolved' } });
 
-      const ownerlessSearch = new Request('http://localhost/api/search', {
-        method: 'POST',
-        headers: {
+      const authenticate = service.authenticate.bind(service);
+      const resolveOwnerless = vi
+        .spyOn(service, 'authenticate')
+        .mockImplementation((candidate) => {
+          // The bounded HTTP ingress replaces body-bearing Requests. Bind the
+          // post-ingress Request as the Station Control guard would.
+          bindStationControlRequestAuthority(candidate, {
+            kind: 'caller',
+            caller: {
+              sessionId: 'ownerless-search-session',
+              assurance: 'bound',
+            },
+            boundOperator: false,
+          });
+          return authenticate(candidate);
+        });
+      try {
+        const noOwner = await call(request, '', {
           Authorization: `Bearer ${h.paired.credential}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(request),
-      });
-      bindStationControlRequestAuthority(ownerlessSearch, {
-        kind: 'caller',
-        caller: { sessionId: 'ownerless-search-session', assurance: 'bound' },
-        boundOperator: false,
-      });
-      const noOwner = await h.app.fetch(ownerlessSearch, REMOTE_TAILNET_ENV);
-      expect(await noOwner.json()).toMatchObject({
-        data: { results: [], sources: [{ state: 'available' }] },
-      });
+          Cookie: '',
+        });
+        expect(await noOwner.json()).toMatchObject({
+          data: { results: [], sources: [{ state: 'available' }] },
+        });
+      } finally {
+        resolveOwnerless.mockRestore();
+      }
 
       const readAdmissions =
         membership.readableProjectAdmissions.bind(membership);
