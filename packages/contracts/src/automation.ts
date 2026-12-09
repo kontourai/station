@@ -121,6 +121,12 @@ export const GITHUB_AUTOMATION_EVENT_ALLOWLIST = {
   workflow_run: ['completed'],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 
+/** SDK consumers compile contracts for ES2020, which lacks `Object.hasOwn`. */
+function hasOwnKey(value: object, key: string): boolean {
+  // biome-ignore lint/suspicious/noPrototypeBuiltins: SDK consumers target ES2020, which lacks Object.hasOwn.
+  return Object.prototype.hasOwnProperty.call(value, key);
+}
+
 /** Normalized events accepted by Station, including poll-only events. */
 export const AUTOMATION_EVENT_TYPES = [
   'github.workflow_run.completed',
@@ -133,9 +139,7 @@ export type AutomationEventType = (typeof AUTOMATION_EVENT_TYPES)[number];
 export function isAutomationEventType(
   value: unknown,
 ): value is AutomationEventType {
-  return (
-    typeof value === 'string' && Object.hasOwn(AUTOMATION_EVENT_FIELDS, value)
-  );
+  return typeof value === 'string' && hasOwnKey(AUTOMATION_EVENT_FIELDS, value);
 }
 
 /**
@@ -182,9 +186,7 @@ export type GitHubNewItemResource =
 export function isGitHubNewItemEventType(
   value: unknown,
 ): value is GitHubNewItemEventType {
-  return (
-    typeof value === 'string' && Object.hasOwn(GITHUB_NEW_ITEM_EVENTS, value)
-  );
+  return typeof value === 'string' && hasOwnKey(GITHUB_NEW_ITEM_EVENTS, value);
 }
 
 /** The fields an event of this new item type must carry. */
