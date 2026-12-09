@@ -2531,6 +2531,10 @@ is never execution or resource-read authority.
 `{success: true}`. The handler saves the definition disabled; creation does not
 automatically connect or enable it. Submitted `env` values enter the service's
 secret-environment write path instead of being echoed as ordinary read data.
+The id `station-browser` is reserved for the built-in browser tools: creating
+an integration with it, or changing one through `PUT /integrations/:id`, returns
+400 with an error that names the reserved id
+([browser tools](browser-and-devices.md#agent-authority-and-human-input)).
 
 ### Get Integration
 
