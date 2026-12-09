@@ -87,8 +87,9 @@ export function useInboxSnooze() {
           },
         ),
       ),
-    unsnooze: (item: AttentionItem) =>
+    unsnooze: (item: AttentionItem, onSuccess?: () => void) =>
       unsnoozeAttention.mutate(item.id, {
+        onSuccess,
         onError: (error) =>
           toastStore.show(
             `Couldn't wake it: ${errorText(error)}`,

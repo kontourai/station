@@ -993,6 +993,45 @@ test('phone: a snoozed approval link focuses its row, wakes the request and keep
   await expect(page.getByText(copyTitle, { exact: true })).toHaveCount(0);
 });
 
+test('phone: a cold live approval link focuses the matching row after startup', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const title = 'Review the live change';
+  const approval = registryRequest(title, 5);
+  await fixture(page, {
+    empty: true,
+    additionalItems: [
+      approval,
+      {
+        ...registryRequest('Review the paused change', 6),
+        snoozedUntil: new Date(Date.now() + 3_600_000).toISOString(),
+      },
+    ],
+    additionalNotifications: [
+      {
+        id: 'digest-5',
+        source: 'approval-inbox',
+        category: 'approval-request',
+        title: 'Stored live approval',
+        status: 'delivered',
+        priority: 'high',
+        createdAt: stamp,
+        updatedAt: stamp,
+      },
+    ],
+  });
+
+  await page.goto('/inbox?tab=snoozed&approval=digest-5&q=unrelated');
+  await expect(
+    page.getByRole('tab', { name: 'All', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    page.getByTestId('attention-item').filter({ hasText: title }),
+  ).toBeFocused();
+  await expect(page.getByText('Stored live approval')).toHaveCount(0);
+});
+
 test('phone: an expired approval stays out of Updates and its Snoozed link reports unavailability during a partial read', async ({
   page,
 }) => {

@@ -49,6 +49,10 @@ import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { openApprovalConversation } from '../../lib/openApprovalConversation';
 import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../../lib/startup-presentation';
+import {
   attentionKindLabel,
   explainSessionFailure,
   isAcknowledgeableAttentionItem,
@@ -168,7 +172,10 @@ export function AttentionCard({
         ]
       : [];
   useEffect(() => {
-    if (focused) cardRef.current?.focus();
+    if (!focused) return;
+    const focusRow = () => cardRef.current?.focus();
+    if (initialStartupIsActive()) return afterInitialStartup(focusRow);
+    focusRow();
   }, [focused]);
   return (
     <article

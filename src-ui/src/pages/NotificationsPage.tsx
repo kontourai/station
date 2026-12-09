@@ -78,6 +78,10 @@ export function NotificationsPage() {
   const [params, setParams] = useState(
     () => new URLSearchParams(window.location.search),
   );
+  const [linkSelection, setLinkSelection] = useState<{
+    key: string;
+    tab: 'all' | 'snoozed';
+  }>();
   useEffect(() => {
     const sync = () => setParams(new URLSearchParams(window.location.search));
     window.addEventListener('popstate', sync);
@@ -134,11 +138,41 @@ export function NotificationsPage() {
     !focused && !settledApproval && linkedApproval
       ? inbox.notifications.find((item) => item.id === linkedApproval.id)
       : undefined;
-  const activeTab = focusedSnoozed
-    ? 'snoozed'
-    : focused || storedFocus || (filters.tab === 'snoozed' && !snooze.enabled)
-      ? 'all'
-      : filters.tab;
+  const loading =
+    inbox.attentionQuery.isLoading || inbox.notificationsQuery.isLoading;
+  const linkKey = JSON.stringify([approval, pairing, toolRequest]);
+  const selectedLink =
+    linkSelection?.key === linkKey ? linkSelection : undefined;
+  if (!selectedLink) {
+    const initialTab = loading
+      ? undefined
+      : focusedSnoozed
+        ? 'snoozed'
+        : focused || storedFocus
+          ? 'all'
+          : undefined;
+    if (initialTab || linkSelection) {
+      setLinkSelection(
+        initialTab ? { key: linkKey, tab: initialTab } : undefined,
+      );
+    }
+  }
+  const tab = selectedLink?.tab ?? filters.tab;
+  const activeTab = tab === 'snoozed' && !snooze.enabled ? 'all' : tab;
+  const wakeItem = (item: AttentionItem) => {
+    const onLinkedWake =
+      selectedLink && item === focusedSnoozed
+        ? () => {
+            if (!inbox.authority?.isCurrent()) return;
+            setLinkSelection((selection) =>
+              selection === selectedLink
+                ? { ...selection, tab: 'all' }
+                : selection,
+            );
+          }
+        : undefined;
+    snooze.unsnooze(item, onLinkedWake);
+  };
   const pairs = failedTurnPairs(inbox.items, inbox.notifications);
   const paired = new Set([...pairs.values()].flat());
   const notifications = inbox.notifications.filter(
@@ -185,14 +219,11 @@ export function NotificationsPage() {
     isDeferredNotification(item),
   );
   const error = inbox.attentionQuery.error ?? inbox.notificationsQuery.error;
-  const loading =
-    inbox.attentionQuery.isLoading || inbox.notificationsQuery.isLoading;
   const hasGaps = inbox.unavailableSources.length > 0 || !!error;
   const missingTarget =
     settledApproval ||
     (!loading &&
       !hasGaps &&
-      activeTab !== 'snoozed' &&
       !linkedItem &&
       !storedFocus &&
       (approval || pairing || toolRequest));
@@ -348,7 +379,7 @@ export function NotificationsPage() {
                     items={snoozedItems}
                     notifications={snoozedNotifications}
                     focusedItemId={focusedSnoozed?.id}
-                    onUnsnooze={snooze.unsnooze}
+                    onUnsnooze={wakeItem}
                     isUnsnoozing={snooze.unsnoozePending}
                     unsnoozingItemId={snooze.unsnoozingItemId}
                   />

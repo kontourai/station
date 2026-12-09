@@ -1,7 +1,11 @@
 import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
 import { useNotificationsQuery, useQueryClient } from '@kontourai/station-sdk';
+import { useEffect, useRef } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
-import { suppressMirroredNotifications } from '../utils/attention';
+import {
+  mirroredNotificationIds,
+  suppressMirroredNotifications,
+} from '../utils/attention';
 import { sortNotifications } from '../utils/notifications';
 import { useScopedAttention } from './useScopedAttention';
 
@@ -18,11 +22,42 @@ export function useAttentionInbox(
   );
   const queryClient = useQueryClient();
   const items = attention?.items ?? [];
-  // #765 D5 / archive#1780: an approval or a pending pairing request projects
-  // as an attention item and keeps its stored notification; the activity list
-  // shows the decided fact once, not twice. Shared with the bell popover.
+  const stored = current ? notificationsQuery.data : undefined;
+  const scope = current
+    ? JSON.stringify([authority.apiBase, authority.authorityKey])
+    : undefined;
+  const represented = useRef<{ scope: string; ids: ReadonlySet<string> }>(
+    undefined,
+  );
+  const previouslyRepresented =
+    represented.current?.scope === scope ? represented.current?.ids : undefined;
+
+  // Attention can drop a request before the stored notification is settled.
+  // Keep its mirror hidden while the notification read still holds a copy.
+  useEffect(() => {
+    if (!scope) {
+      represented.current = undefined;
+      return;
+    }
+    const ids = mirroredNotificationIds(
+      (attention?.items ?? []).filter(
+        (item) => item.kind !== 'pull-request-feedback',
+      ),
+    );
+    const previous = represented.current;
+    if (previous?.scope === scope) {
+      const storedIds = stored && new Set(stored.map((item) => item.id));
+      for (const id of previous.ids) {
+        if (!storedIds || storedIds.has(id)) ids.add(id);
+      }
+    }
+    represented.current = { scope, ids };
+  }, [attention?.items, scope, stored]);
+
   const notifications = suppressMirroredNotifications(
-    sortNotifications(current ? (notificationsQuery.data ?? []) : []),
+    sortNotifications(
+      (stored ?? []).filter((item) => !previouslyRepresented?.has(item.id)),
+    ),
     items,
   );
 

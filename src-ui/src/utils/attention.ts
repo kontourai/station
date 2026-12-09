@@ -133,6 +133,11 @@ export function suppressMirroredNotifications<T extends { id: string }>(
   notifications: T[],
   items: AttentionItem[],
 ): T[] {
+  const mirrored = mirroredNotificationIds(items);
+  return notifications.filter((notification) => !mirrored.has(notification.id));
+}
+
+export function mirroredNotificationIds(items: readonly AttentionItem[]) {
   const mirrored = new Set<string>();
   for (const item of items) {
     if (item.kind === 'approval') {
@@ -145,7 +150,7 @@ export function suppressMirroredNotifications<T extends { id: string }>(
       mirrored.add(item.source.notificationId);
     }
   }
-  return notifications.filter((notification) => !mirrored.has(notification.id));
+  return mirrored;
 }
 
 /**

@@ -46,6 +46,8 @@ let previews: { id: string; enabled: boolean }[];
 let noticeError: Error | undefined;
 let noticesReadable: boolean;
 let allowedSignIn: boolean;
+let startupActive: boolean;
+let finishStartup: (() => void) | undefined;
 const navigate = vi.fn();
 const complete = vi.fn();
 const confirmPairing = vi.fn();
@@ -54,6 +56,16 @@ const genericAction = vi.fn();
 const wake = vi.fn();
 const sendFeedback = vi.fn();
 
+vi.mock('../lib/startup-presentation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/startup-presentation')>()),
+  initialStartupIsActive: () => startupActive,
+  afterInitialStartup: (listener: () => void) => {
+    finishStartup = listener;
+    return () => {
+      finishStartup = undefined;
+    };
+  },
+}));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({
@@ -201,6 +213,8 @@ beforeEach(() => {
   noticeError = undefined;
   noticesReadable = true;
   allowedSignIn = false;
+  startupActive = false;
+  finishStartup = undefined;
   vi.clearAllMocks();
   complete.mockReset().mockResolvedValue(true);
   wake.mockResolvedValue(undefined);
@@ -435,6 +449,88 @@ test('a snoozed approval link keeps its stored copy out of All when the preview 
   expect(updates.queryByText('Stored paused approval')).toBeNull();
 });
 
+test.each(['attention', 'notifications'] as const)(
+  'a linked approval expiring while %s refreshes first keeps the Snoozed tab and hides the settled row',
+  (first) => {
+    previews = [{ id: 'attention-snooze', enabled: true }];
+    attention.items = [snoozedApproval];
+    notifications = [snoozedApprovalCopy, stored()];
+    window.history.replaceState({}, '', '/inbox?approval=paused');
+
+    const view = mount();
+    const snoozed = screen.getByRole('tab', { name: /Snoozed/ });
+    expect(snoozed.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Wake now' })).toBeTruthy();
+
+    const expectSettledLink = () => {
+      expect.soft(snoozed.getAttribute('aria-selected')).toBe('true');
+      expect.soft(screen.queryByText('Stored paused approval')).toBeNull();
+      expect
+        .soft(screen.queryByRole('button', { name: 'Wake now' }))
+        .toBeNull();
+      expect
+        .soft(
+          screen.queryByText('That approval request is no longer available.'),
+        )
+        .toBeTruthy();
+    };
+    const refresh = (source: typeof first) => {
+      if (source === 'attention') attention.items = [];
+      else
+        notifications = [
+          { ...snoozedApprovalCopy, status: 'expired' },
+          stored(),
+        ];
+      view.refresh();
+      expectSettledLink();
+    };
+    refresh(first);
+    act(() => {
+      window.history.replaceState({}, '', '/inbox?approval=paused&dock=open');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expectSettledLink();
+    refresh(first === 'attention' ? 'notifications' : 'attention');
+  },
+);
+
+test('Updates hide a projected request after attention drops it while its stored status still reads delivered', () => {
+  attention.items = [approval('paused')];
+  notifications = [snoozedApprovalCopy, stored()];
+  const view = mount();
+  expect(screen.getByText('Build approval paused')).toBeTruthy();
+  expect(screen.queryByText('Stored paused approval')).toBeNull();
+
+  attention.items = [];
+  view.refresh();
+  const updates = within(screen.getByRole('region', { name: 'Updates · 1' }));
+  expect(updates.getByText('Finished the report')).toBeTruthy();
+  expect(screen.queryByText('Stored paused approval')).toBeNull();
+});
+
+test('a cold live approval link focuses its visible row when startup releases focus', () => {
+  startupActive = true;
+  attention.items = [snoozedApproval, approval('live')];
+  previews = [{ id: 'attention-snooze', enabled: true }];
+  window.history.replaceState(
+    {},
+    '',
+    '/inbox?tab=snoozed&approval=live&q=unrelated',
+  );
+
+  mount();
+  const row = screen.getByTestId('attention-item');
+  expect(row.textContent).toContain('Build approval live');
+  expect(
+    screen.getByRole('tab', { name: 'All' }).getAttribute('aria-selected'),
+  ).toBe('true');
+  expect.soft(document.activeElement).not.toBe(row);
+
+  startupActive = false;
+  act(() => finishStartup?.());
+  expect(document.activeElement).toBe(row);
+});
+
 test('only a visible authorized request can receive focus', () => {
   attention.items = [approval('one', 'alpha')];
   window.history.replaceState({}, '', '/inbox?q=missing&approval=one');
@@ -449,6 +545,11 @@ test('only a visible authorized request can receive focus', () => {
     screen.getByText('That approval request is no longer available.'),
   ).toBeTruthy();
   expect(genericAction).not.toHaveBeenCalled();
+  act(() => {
+    window.history.replaceState({}, '', '/inbox?q=missing&approval=one');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  expect(document.activeElement).toBe(screen.getByTestId('attention-item'));
   view.unmount();
 });
 
