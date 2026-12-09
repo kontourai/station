@@ -6451,7 +6451,10 @@ Station expands secure `${NAME}` references once in the child's arguments at
 spawn. References can appear inside a value. Unbacked references pass through
 as typed where the argument contains no refused credential syntax. Stored
 arguments, receipts, reads and ordinary export hold the original reference.
-Expanded values appear on the program's command line while it runs.
+Expanded values appear on the program's command line while it runs. If a
+referenced secure field has no resolved value, the launch fails before the
+program starts. Station reads expansion values from the resolved tool server
+environment only.
 
 List and detail reads return `hiddenArgumentIndexes` for older literal
 credential arguments, each replaced by a fixed marker. The server can still

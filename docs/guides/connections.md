@@ -2414,8 +2414,10 @@ the secure Environment fields. Reference them as `${NAME}`, either on their
 own or inside an argument such as `Authorization: Bearer ${TOKEN}`. Station
 substitutes the stored value just before it starts the program. Saved settings,
 ordinary exports and the launch review show the reference. Other programs on
-this computer can see the command line while the server runs. Prefer supplying
-the secret through the environment when the program supports it.
+this computer can see the filled-in value on the command line while the
+server runs. Prefer supplying the secret through the environment when the
+program supports it. If the referenced secure field has no value, Station stops
+before starting the program.
 
 Station refuses known token prefixes and common credential syntax in headers,
 flags, environment assignments, JSON arguments and URLs. Ordinary flags,
