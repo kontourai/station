@@ -54,7 +54,10 @@ export function SafeModeView({
             </Button>
           )}
           {change.isError && (
-            <ErrorState variant="compact" title={change.error.message} />
+            <ErrorState
+              variant="compact"
+              title="Unable to save the recovery change"
+            />
           )}
           <section aria-labelledby="safe-mode-plugins">
             <h2 id="safe-mode-plugins">Installed plugins</h2>
