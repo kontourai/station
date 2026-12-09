@@ -312,7 +312,7 @@ function AttentionAction({
       return <NeedsInputAction item={item} onOpen={onOpen} />;
     case 'review_pending':
       return dismissInMenu ? (
-        <InboxOpenChat href={item.openHref} onOpen={onOpen} />
+        <InboxApprovalDecision item={item} onOpen={onOpen} />
       ) : item.requestReference ? (
         <ExactRequestAction
           reference={item.requestReference}

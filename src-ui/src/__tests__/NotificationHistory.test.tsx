@@ -257,44 +257,62 @@ test('heads with Needs you · N and Open inbox, with no tabs, showing only three
   expect(close).toHaveBeenCalledOnce();
 });
 
-test('approves in place through the exact request with visible command and one confirmed answer', async () => {
-  attention.items = [approval()];
-  const writes: unknown[] = [];
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: unknown, init?: RequestInit) => {
-      const pathname = new URL(String(url)).pathname;
-      if (
-        pathname === '/api/orchestration/commands' &&
-        init?.method === 'POST'
-      ) {
-        writes.push(JSON.parse(String(init.body)));
-        return decisionResponse();
-      }
-      expect(pathname).toBe(
-        '/api/orchestration/sessions/build/requests/approval',
-      );
-      return Response.json({ success: true, data: inspected });
-    }),
-  );
-  mount();
-  expect(await screen.findByText(command)).toBeTruthy();
-  const approve = screen.getByRole('button', { name: 'Allow once' });
-  fireEvent.click(approve);
-  fireEvent.click(approve);
-  expect(await screen.findByText('Allowed once.')).toBeTruthy();
-  expect(writes).toEqual([
-    expect.objectContaining({
-      threadId: 'build',
-      requestId: 'approval',
-      expectedRequestEventId: 'reviewed',
-      decision: 'accept',
-    }),
-  ]);
-  expect(genericAction).not.toHaveBeenCalled();
-  expect(close).not.toHaveBeenCalled();
-  expect(screen.getByRole('button', { name: 'Close inbox' })).toBeTruthy();
-});
+test.each([
+  { kind: 'approval', item: approval() },
+  {
+    kind: 'review_pending',
+    item: {
+      kind: 'review_pending',
+      id: 'review:build',
+      title: 'Waiting on a fixture decision',
+      createdAt: time,
+      updatedAt: time,
+      source: { threadId: reference.threadId },
+      openHref: '/?chat=build',
+      requestReference: reference,
+    },
+  },
+] satisfies Array<{ kind: string; item: AttentionItem }>)(
+  'approves in place through the exact request with visible command and one confirmed answer ($kind)',
+  async ({ item }) => {
+    attention.items = [item];
+    const writes: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: unknown, init?: RequestInit) => {
+        const pathname = new URL(String(url)).pathname;
+        if (
+          pathname === '/api/orchestration/commands' &&
+          init?.method === 'POST'
+        ) {
+          writes.push(JSON.parse(String(init.body)));
+          return decisionResponse();
+        }
+        expect(pathname).toBe(
+          '/api/orchestration/sessions/build/requests/approval',
+        );
+        return Response.json({ success: true, data: inspected });
+      }),
+    );
+    mount();
+    expect(await screen.findByText(command)).toBeTruthy();
+    const approve = screen.getByRole('button', { name: 'Allow once' });
+    fireEvent.click(approve);
+    fireEvent.click(approve);
+    expect(await screen.findByText('Allowed once.')).toBeTruthy();
+    expect(writes).toEqual([
+      expect.objectContaining({
+        threadId: 'build',
+        requestId: 'approval',
+        expectedRequestEventId: 'reviewed',
+        decision: 'accept',
+      }),
+    ]);
+    expect(genericAction).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Close inbox' })).toBeTruthy();
+  },
+);
 
 test.each([
   ['blank', { ...inspected, decisionBody: undefined }, undefined],
