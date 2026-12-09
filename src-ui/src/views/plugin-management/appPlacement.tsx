@@ -33,7 +33,7 @@ export interface AppPlacement {
  * The app's screen the review would put in the sidebar: its layout, or else
  * its first pane that needs no project. Skipped components are not offered.
  */
-export function sidebarTarget(
+function sidebarTarget(
   preview: PreviewData,
   skips: ReadonlySet<string>,
 ): SidebarTarget | null {
