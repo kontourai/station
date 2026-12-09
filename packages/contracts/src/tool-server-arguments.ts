@@ -1,6 +1,6 @@
 const REFERENCE = /\$\{([a-z_][a-z0-9_]{0,127})\}/gi;
 const TOKEN_PREFIX =
-  /\b(?:gh[pousr]_|github_pat_|glpat-|sk_live_|rk_live_|sk-|xox[abeprs]-|AKIA|ASIA|AIza|ya29\.|npm_|hf_)[a-z0-9_-]{8,}/i;
+  /\b(?:gh[pousr]_|github_pat_|glpat-|sk_live_|rk_live_|sk-|xox[abeprs]-|AKIA|ASIA|AIza|ya29\.|npm_|hf_)[A-Za-z0-9_-]{8,}/;
 const QUALIFIER =
   /^(?:max|min|limit|count|budget|size|length|type|mode|kind|name|id|url|uri|endpoint|host|server|issuer|audience|scope|header|env|var|file|path|dir|jar|store|stdin|prompt|command|helper|format|ttl)$/;
 const CREDENTIAL =
@@ -14,12 +14,17 @@ const INLINE_JSON = /^--[a-z][a-z0-9_-]*\s+([\[{][\s\S]*)$/i;
 const FLAG = /^--([a-z][a-z0-9_-]*)(?:=([\s\S]*))?$/i;
 const ASSIGNMENT = /^(?:-e)?([a-z_][a-z0-9_]*)=([\s\S]*)$/i;
 const PATH = /^(?:\/|\.\.?\/|~\/|file:\/\/|[a-z]:[\\/])/i;
-const URL_AUTHORITY = /^[a-z][a-z0-9+.-]*:\/\/[^/]/i;
+const URL_AUTHORITY = /^([a-z][a-z0-9+.-]*):\/\/([^/?#\s]+)/i;
+const CREDENTIAL_URL_SCHEME =
+  /^(?:https?|wss?|postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?|amqps?)$/i;
 const SCHEME = /\b(?:Bearer|Basic)\s+("[^"]*"|'[^']*'|[^"'\s,;}\]]+)/gi;
 const TOKEN68 = /^[a-z0-9._~+/-]+={0,}$/i;
 const SHELL_WORD = /(?:[^\s"';|&]+|"[^"]*"|'[^']*')+|[;&|]/g;
 
 export const HIDDEN_ARGUMENT = '[Hidden tool-server argument]';
+export const MISSING_TOOL_SERVER_ARGUMENT_VALUE =
+  'A secure field used in the tool server arguments has no value.';
+
 export type ToolServerArgumentRule =
   | 'R1'
   | 'R2'
@@ -119,16 +124,31 @@ function urlRule(
   names: readonly string[],
 ): ToolServerArgumentRule | undefined {
   const raw = unquote(value);
-  const absolute = URL_AUTHORITY.test(raw);
+  const absolute = URL_AUTHORITY.exec(raw);
   if (!absolute && !/^(?:\/(?!\/)|[?#])[^\s]*[?#]|^[?#]/.test(raw)) return;
   let url: URL;
+  let rawAuthority = absolute?.[2] ?? '';
+  let rawUser: string;
+  let rawPassword: string;
   try {
     url = absolute ? new URL(raw) : new URL(raw, 'https://tool-server.invalid');
+    rawUser = url.username;
+    rawPassword = url.password;
   } catch {
-    return;
+    if (!absolute || !CREDENTIAL_URL_SCHEME.test(absolute[1])) return;
+    // The standard parser rejects MongoDB replica sets with multiple ports.
+    const userinfoEnd = rawAuthority.lastIndexOf('@');
+    const userinfo = userinfoEnd < 0 ? '' : rawAuthority.slice(0, userinfoEnd);
+    rawAuthority = rawAuthority.slice(userinfoEnd + 1);
+    const passwordStart = userinfo.indexOf(':');
+    rawUser = passwordStart < 0 ? userinfo : userinfo.slice(0, passwordStart);
+    rawPassword = passwordStart < 0 ? '' : userinfo.slice(passwordStart + 1);
+    url = new URL(
+      'https://tool-server.invalid' + raw.slice(absolute[0].length),
+    );
   }
-  const user = decode(url.username);
-  const password = decode(url.password);
+  const user = decode(rawUser);
+  const password = decode(rawPassword);
   const query = [...url.searchParams];
   const fragment = [
     ...new URLSearchParams(url.hash.slice(1).replace(/^\?/, '')),
@@ -137,7 +157,11 @@ function urlRule(
     [
       user,
       password,
-      decode(url.hostname),
+      decode(
+        absolute
+          ? rawAuthority.slice(rawAuthority.lastIndexOf('@') + 1)
+          : url.hostname,
+      ),
       decode(url.pathname),
       decode(url.hash),
       ...[...query, ...fragment].flat(),
@@ -262,7 +286,7 @@ function classifyArguments(
         refuse('R3', header.index);
     }
     if (url === 'R4') refuse('R4', index);
-    const assignment = ASSIGNMENT.exec(arg);
+    const assignment = ASSIGNMENT.exec(arg.replace(/^(?:--env|-e)=/, ''));
     if (
       assignment &&
       credentialName(assignment[1]) &&

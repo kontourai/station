@@ -51,7 +51,9 @@ export function HiddenArgumentRows({
       {moves.map(({ index, name }) => (
         <div className="editor-field" key={index}>
           <span className="editor-label">Argument {index + 1}</span>
-          <span>Hidden: this argument holds a credential.</span>
+          <p className="editor-field-hint">
+            Hidden: this argument holds a credential.
+          </p>
           {onMove && (
             <label className="editor-field">
               <span className="editor-label">Secure field name</span>
@@ -133,6 +135,13 @@ export function ArgumentsField({
         )
       : [];
   const reserved = new Set([...secureNames, ...secureReferenceNames(args)]);
+  const description = [
+    id + '-help',
+    multiline && id + '-multiline',
+    error && id + '-error',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   function change(value: string) {
     const next = value.split('\n').map((line) => line.replace(/\r$/, ''));
@@ -167,7 +176,8 @@ export function ArgumentsField({
           id={id}
           ref={textarea}
           className="editor-input"
-          aria-describedby={id + '-help' + (error ? ' ' + id + '-error' : '')}
+          aria-describedby={description}
+          rows={Math.max(3, Math.min(10, text.split('\n').length))}
           aria-invalid={error ? true : undefined}
           value={text}
           onChange={(event) => change(event.target.value)}
@@ -177,27 +187,28 @@ export function ArgumentsField({
           autoComplete="off"
           spellCheck={false}
         />
-        <div id={id + '-help'} className="content-stack">
-          <p className="page__subtitle">Arguments are saved as settings.</p>
-          <p className="page__subtitle">
-            Station shows them here, includes them in exported settings, and
-            passes them on the program’s command line.
-          </p>
-          <p className="page__subtitle">
-            Put a secret in a secure field and write <code>{'${NAME}'}</code>{' '}
-            where it goes.
-          </p>
-          <p className="page__subtitle">
-            While the server runs, other programs on this computer can see its
-            command line.
-          </p>
-          <p className="page__subtitle">
+        <div id={id + '-help'} className="editor-field-hint">
+          <div>One argument per line.</div>
+          <div>
+            Arguments are saved as settings: Station shows them here, includes
+            them in exported settings, and passes them on the program’s command
+            line.
+          </div>
+          <div>
+            To use a secret, put it in a secure field and write{' '}
+            <code>{'${NAME}'}</code> where it goes.
+          </div>
+          <div>
+            Station fills in the value when it starts the program, so other
+            programs on this computer can see it while the server runs.
+          </div>
+          <div>
             If the program can read the secret from an environment variable,
             that is safer.
-          </p>
+          </div>
         </div>
         {multiline && (
-          <p className="page__subtitle">
+          <p className="editor-field-hint" id={id + '-multiline'}>
             Use Raw JSON to edit an argument that contains a line break.
           </p>
         )}
@@ -216,15 +227,29 @@ export function ArgumentsField({
           onReplace={onReplace}
         />
       )}
+      <div className="sr-only" role="status">
+        {suggestions.length > 0 &&
+          'Secure field suggestions for ' +
+            suggestions
+              .map(({ index }) => 'argument ' + (index + 1))
+              .join(', ') +
+            '.'}
+      </div>
       {suggestions.map(({ index }) => (
         <div className="editor-field" key={index}>
           <span className="editor-label">Argument {index + 1}</span>
-          <span>This might be a secret. Move it to a secure field?</span>
+          <p className="editor-field-hint">
+            This might be a secret. Move it to a secure field?
+          </p>
           <ActionRow
+            label={'Argument ' + (index + 1)}
             overflowLabel="More suggestion actions"
             primary={
               <Button
                 disabled={disabled}
+                aria-label={
+                  'Move argument ' + (index + 1) + ' to a secure field'
+                }
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => move(index)}
               >
@@ -234,6 +259,7 @@ export function ArgumentsField({
             secondary={
               <Button
                 disabled={disabled}
+                aria-label={'Keep as setting for argument ' + (index + 1)}
                 onClick={() => setKept({ ...kept, [index]: args[index] })}
               >
                 Keep as setting

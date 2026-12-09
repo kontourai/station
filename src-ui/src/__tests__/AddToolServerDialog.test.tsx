@@ -209,7 +209,9 @@ test('refuses a credential-bearing environment assignment in launch arguments', 
       },
     }),
   );
-  expect(screen.getByText(/Argument 2 looks like a credential/)).toBeTruthy();
+  expect(
+    screen.getByText(/Station can’t keep a secret in argument 2/),
+  ).toBeTruthy();
   expect(
     screen.getByRole<HTMLInputElement>('textbox', { name: 'Config' }).value,
   ).toBe('');
@@ -226,7 +228,9 @@ test.each(argumentRuleRepresentatives)(
     });
     expect(config.value).toBe('');
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toMatch(/Argument [12] looks like a credential/);
+    expect(alert.textContent).toMatch(
+      /Station can’t keep a secret in argument [12]/,
+    );
     expect(alert.textContent).not.toContain(sentinel);
     expect(config.getAttribute('aria-describedby')).toBe(alert.id);
     expect(screen.queryByLabelText('Local program caution')).toBeNull();
@@ -318,8 +322,17 @@ test('an advisory argument can be kept or moved before the requests', async () =
       }) as HTMLButtonElement
     ).disabled,
   ).toBe(false);
-  expect(screen.getByRole('button', { name: 'Keep as setting' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: /^Move$/ }));
+  expect(
+    screen.getByText('Secure field suggestions for argument 2.', {
+      selector: '[role=status]',
+    }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Keep as setting for argument 2' }),
+  ).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Move argument 2 to a secure field' }),
+  );
   const rewritten = ['--message', '${ARG_2}'];
   expect(
     screen.getByLabelText<HTMLTextAreaElement>('Config').value,

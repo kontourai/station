@@ -711,7 +711,7 @@ test.each([1440, 390])(
                 command: 'fixture-report-reader',
                 args: ['-e', 'API_KEY=fixture-value'],
               },
-              /looks like a credential/,
+              /Station can’t keep a secret in argument/,
             ],
             [
               'add-refused-url',

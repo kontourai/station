@@ -15,6 +15,7 @@ import {
   classifyToolServerLaunch,
   expandSecureArgumentReferences,
   hideRefusedArguments,
+  MISSING_TOOL_SERVER_ARGUMENT_VALUE,
   secureReferenceNames,
 } from '@kontourai/station-contracts/tool-server-arguments';
 import {
@@ -824,9 +825,16 @@ function suppressSpawnDetails(error: Error): void {
 // The pinned SDK negotiates in place for custom stdio transports.
 class SingleProcessStdioTransport extends StdioClientTransport {}
 
+export class MissingToolServerArgumentValueError extends Error {
+  constructor() {
+    super(MISSING_TOOL_SERVER_ARGUMENT_VALUE);
+  }
+}
+
 function createStdioTransport(
   parameters: ConstructorParameters<typeof StdioClientTransport>[0],
   singleProcess: boolean,
+  resolvedEnv: Readonly<Record<string, string>> = {},
   secureNames: readonly string[] = [],
 ): StdioClientTransport {
   const { hiddenIndexes } = hideRefusedArguments(
@@ -834,14 +842,20 @@ function createStdioTransport(
     secureNames,
   );
   const literalIndexes = new Set(hiddenIndexes);
+  const usedSecureNames = secureReferenceNames(
+    (parameters.args ?? []).filter((_, index) => !literalIndexes.has(index)),
+  ).filter((name) => secureNames.includes(name));
+  if (
+    usedSecureNames.some(
+      (name) => !Object.hasOwn(resolvedEnv, name) || !resolvedEnv[name],
+    )
+  ) {
+    throw new MissingToolServerArgumentValueError();
+  }
   const privateLaunch =
     literalIndexes.size > 0 ||
-    Boolean(
-      classifyToolServerLaunch({ command: parameters.command }).refusal,
-    ) ||
-    secureReferenceNames(parameters.args ?? []).some((name) =>
-      secureNames.includes(name),
-    );
+    usedSecureNames.length > 0 ||
+    Boolean(classifyToolServerLaunch({ command: parameters.command }).refusal);
 
   // The pinned SDK retains the callback for negotiation siblings.
   const spawnProcess: NonNullable<typeof parameters.spawnProcess> = (
@@ -854,7 +868,8 @@ function createStdioTransport(
       // A legacy hidden argument stays opaque. Moving the whole argument into
       // one secure field yields the same bytes on the next launch.
       const expanded =
-        expandSecureArgumentReferences(args, parameters.env, secureNames) ?? [];
+        expandSecureArgumentReferences(args, resolvedEnv, usedSecureNames) ??
+        [];
       const childArgs = expanded.map((arg, index) =>
         literalIndexes.has(index) ? args[index] : arg,
       );
@@ -1059,6 +1074,7 @@ export function createMCPTransport(
           cwd: def.cwd,
         },
         singleStdioProcess,
+        def.env,
         def[CHILD_SECURE_NAMES],
       );
 

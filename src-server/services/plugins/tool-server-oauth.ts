@@ -8,6 +8,7 @@ import {
   toolServerOAuthResourceIdentity,
 } from '@kontourai/station-contracts/tool';
 import {
+  MissingToolServerArgumentValueError,
   REQUIRES_AUTHORIZATION_FETCH,
   remoteTransportFetch,
 } from '@kontourai/station-shared/mcp';
@@ -123,7 +124,8 @@ export function captureToolServerOperationFailure(
 ): Error {
   if (
     error instanceof ToolServerOperationError ||
-    error instanceof StationOwnedToolServerError
+    error instanceof StationOwnedToolServerError ||
+    error instanceof MissingToolServerArgumentValueError
   ) {
     return error;
   }
@@ -274,6 +276,9 @@ export function classifyToolServerProbeFailure(
   error: unknown,
   transport: string | undefined,
 ): ToolServerProbeFailure {
+  if (error instanceof MissingToolServerArgumentValueError) {
+    return { code: 'transport_error', message: error.message };
+  }
   const record = errorRecord(error);
   const code = typeof record?.code === 'string' ? record.code : undefined;
   const data = errorRecord(record?.data);

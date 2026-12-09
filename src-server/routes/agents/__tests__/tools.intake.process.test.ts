@@ -643,3 +643,48 @@ test('a real failed stdio spawn keeps the expanded value out of spawnargs and di
   expect(inspect(statuses, { depth: 6 })).not.toContain(sentinel);
   expect(def.args).toEqual(references);
 });
+
+test.each([
+  { label: 'missing', resolved: {} as Record<string, string> },
+  { label: 'empty', resolved: { STATION_FIXTURE_ARG_VALUE: '' } },
+])(
+  'a $label secure argument stops stdio before it can use an inherited value',
+  async ({ resolved }) => {
+    const home = makeTempDir('tool-argv-unresolved-');
+    const marker = join(home, 'started');
+    const runner = join(home, 'fixture.cjs');
+    await writeFile(
+      runner,
+      `
+    require('node:fs').writeFileSync(process.argv[2], String(process.argv[3] === process.env.STATION_FIXTURE_ARG_VALUE));
+  `,
+    );
+    vi.stubEnv(
+      'STATION_FIXTURE_ARG_VALUE',
+      'fixture-station-only-ambient-value',
+    );
+    const child = withMCPChildEnvironment(
+      {
+        id: 'unresolved-argument-fixture',
+        kind: 'mcp',
+        transport: 'stdio',
+        command: process.execPath,
+        args: [runner, marker, '${STATION_FIXTURE_ARG_VALUE}'],
+        storedEnvNames: ['STATION_FIXTURE_ARG_VALUE'],
+      },
+      resolved,
+    );
+    try {
+      await expect(
+        connectMCP(child, { singleStdioProcess: true }),
+      ).rejects.toThrow(
+        'A secure field used in the tool server arguments has no value.',
+      );
+      await expect(readFile(marker, 'utf8')).rejects.toMatchObject({
+        code: 'ENOENT',
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  },
+);

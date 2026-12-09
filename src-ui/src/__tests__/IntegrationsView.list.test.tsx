@@ -402,14 +402,28 @@ test('Advanced keeps a credential JSON line intact and refuses by its line numbe
   await screen.findByRole('region', { name: 'Details' });
   fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
   const args = screen.getByLabelText<HTMLTextAreaElement>('Arguments');
-  expect(args.placeholder).toBe('One argument per line.');
+  expect(args.rows).toBe(3);
+  const hint = screen.getByText('One argument per line.').parentElement;
+  expect(hint?.classList.contains('editor-field-hint')).toBe(true);
+  expect(args.getAttribute('aria-describedby')?.split(' ')).toContain(hint?.id);
+  expect(hint?.textContent).toMatch(
+    /Station fills in the value when it starts the program, so other programs on this computer can see it while the server runs/,
+  );
+  fireEvent.change(args, {
+    target: {
+      value: Array.from({ length: 12 }, (_, i) => 'setting-' + i).join('\n'),
+    },
+  });
+  expect(args.rows).toBe(10);
   fireEvent.change(args, {
     target: {
       value:
         'before\n--config {"headers":{"Authorization":"Bearer fx-0paque-Value-123"}}',
     },
   });
-  expect(screen.getByText(/Argument 2 looks like a credential/)).toBeTruthy();
+  expect(
+    screen.getByText(/Station can’t keep a secret in argument 2/),
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(write).not.toHaveBeenCalled();
 });

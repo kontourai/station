@@ -14,7 +14,7 @@ export const CONFIG_MESSAGES: Record<ToolServerConfigIssue, string> = {
   headers:
     'Station can’t keep literal headers for a remote server. Use sign-in instead.',
   arguments:
-    'Station can’t keep a secret in arguments. Put it in an environment variable instead.',
+    'Station can’t keep a secret in arguments. Put it in a secure field and write ${NAME} in its place.',
   address:
     'Station can’t keep credentials, query parameters or a fragment in an address. Use a plain HTTP or HTTPS address.',
   definition: 'Enter a valid MCP configuration.',
@@ -22,10 +22,10 @@ export const CONFIG_MESSAGES: Record<ToolServerConfigIssue, string> = {
 
 export function argumentRefusalMessage(index: number): string {
   return index < 0
-    ? 'The command looks like it contains a credential. Put the secret in a secure field.'
-    : 'Argument ' +
+    ? 'Station can’t keep a secret in the command. Put it in a secure field.'
+    : 'Station can’t keep a secret in argument ' +
         (index + 1) +
-        ' looks like a credential. Move it to a secure field and write ${NAME} in its place.';
+        '. Put it in a secure field and write ${NAME} in its place.';
 }
 
 export function configProblemMessage(

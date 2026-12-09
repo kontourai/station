@@ -298,6 +298,48 @@ export const argumentRefusals: RefusalCase[] = [
     args: ['https://example.test/x?id=%41KIA12345678ABCDEF'],
     sentinel: 'AKIA12345678ABCDEF',
   },
+  {
+    shape: 'known ghp token in a decoded URL value',
+    rule: 'R1',
+    index: 0,
+    args: ['https://example.test/x?id=%67hp_fixtureprefix123'],
+    sentinel: prefixed,
+  },
+  {
+    shape: 'known AKIA token in a JSON string',
+    rule: 'R1',
+    index: 1,
+    args: ['--config', '{"message":"contains AKIA12345678ABCDEF"}'],
+    sentinel: 'AKIA12345678ABCDEF',
+  },
+  {
+    shape: 'inline long environment assignment',
+    rule: 'R5',
+    index: 0,
+    args: ['--env=GITHUB_TOKEN=' + v],
+  },
+  {
+    shape: 'inline short environment assignment',
+    rule: 'R5',
+    index: 0,
+    args: ['-e=GITHUB_TOKEN=' + v],
+  },
+  {
+    shape: 'MongoDB replica-set URL password',
+    rule: 'R4',
+    index: 0,
+    args: [
+      'mongodb://app:' +
+        v +
+        '@h1.example.test:27017,h2.example.test:27017/db?replicaSet=rs0',
+    ],
+  },
+  {
+    shape: 'percent-decoded MongoDB multi-host URL password in an inline flag',
+    rule: 'R4',
+    index: 0,
+    args: ['--url=mongodb://app:%66x-0paque-Value-123@h1:27017,h2:27017/db'],
+  },
 ];
 
 export const argumentRuleRepresentatives = [
@@ -315,6 +357,14 @@ export const acceptedArguments: {
   secureEnvNames?: string[];
 }[] = [
   ...[
+    ['--region', 'asia-southeast1'],
+    ['--region', 'asia-northeast1'],
+    ['-e', 'HF_DATASETS_CACHE=/data'],
+    ['-e', 'HF_HUB_OFFLINE=1'],
+    ['-e', 'NPM_CONFIG_REGISTRY=https://r.example.test'],
+    ['--sku', 'SK-ABCDEFGH1'],
+    ['--env=PASSWORD_FILE=/run/secrets/x'],
+    ['mongodb://h1:27017,h2:27017/db?replicaSet=rs0'],
     ['--max-tokens', '1000'],
     ['--maxTokens=1000'],
     ['--token-limit', '4000'],
@@ -354,6 +404,11 @@ export const acceptedArguments: {
     ['-e', 'PASSWORD_FILE=/run/secrets/x'],
     ['report:summary'],
   ].map((args) => ({ args })),
+  { args: ['--env=GITHUB_TOKEN=${T}'], secureEnvNames: ['T'] },
+  {
+    args: ['mongodb://app:${T}@h1:27017,h2:27017/db?replicaSet=rs0'],
+    secureEnvNames: ['T'],
+  },
   {
     args: ['--github-token', '${GITHUB_TOKEN}'],
     secureEnvNames: ['GITHUB_TOKEN'],
