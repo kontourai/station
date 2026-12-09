@@ -12,6 +12,8 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { UsageAggregator } from '../../../analytics/usage-aggregator.js';
 import { readAuthorizedUsageExport } from '../../../analytics/usage-export-reader.js';
 import { createAnalyticsRoutes } from '../../../routes/operations/analytics.js';
+import { createLogger } from '../../../utils/logger.js';
+import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { EventStore, usageReceiptEventsSql } from '../event-store.js';
 import { SessionTranscriptReads } from '../session-transcript-reads.js';
 
@@ -36,7 +38,11 @@ function usageReads(store: EventStore): SessionTranscriptReads {
   });
 }
 
-function usageRoute(store: EventStore, home: string) {
+function usageRoute(
+  store: EventStore,
+  home: string,
+  agentUsage?: Parameters<typeof createAnalyticsRoutes>[8],
+) {
   const reads = usageReads(store);
   const aggregator = new UsageAggregator(home, {
     get: () => ({
@@ -45,8 +51,16 @@ function usageRoute(store: EventStore, home: string) {
         reads.listUsageReceipts(authority, stationId, request),
     }),
   });
-  return createAnalyticsRoutes(aggregator, undefined, () =>
-    sessionReadAuthorityFromRequest(OWNER, undefined, undefined),
+  return createAnalyticsRoutes(
+    aggregator,
+    undefined,
+    () => sessionReadAuthorityFromRequest(OWNER, undefined, undefined),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    agentUsage,
   );
 }
 
@@ -180,6 +194,139 @@ describe('usage attribution to connections', () => {
       { from: day, to: day },
     ).receipts;
   };
+
+  test('agent rollup retains turn-time attribution and both costs after registry deletion', async () => {
+    const agentPreviews = new FeaturePreviewRegistry(
+      home,
+      createLogger({ name: 'usage-agent-test' }),
+    );
+    const preview = agentPreviews.bind({
+      id: 'usage-by-agent',
+      label: 'Usage by agent',
+      description: 'Group usage by Agent.',
+    });
+    let agents = [
+      { slug: 'reviewer', name: 'Code Reviewer' },
+      { slug: 'builder', name: 'Code Builder' },
+    ];
+    const app = usageRoute(store, home, {
+      preview,
+      listAgents: async () => agents,
+    });
+    const path = rollupPath({
+      groupBy: 'agent',
+      pageSize: '1',
+      includeAggregate: '1',
+    });
+    const off = await app.request(path);
+    expect(off.status).toBe(404);
+    expect(await off.json()).toMatchObject({
+      code: 'feature_preview_disabled',
+      previewId: 'usage-by-agent',
+    });
+    expect((await app.request(rollupPath())).status).toBe(200);
+    await agentPreviews.setEnabled('usage-by-agent', true);
+
+    const createdAt = new Date().toISOString();
+    const session = {
+      threadId: 'agent-session',
+      provider: 'bedrock',
+      createdAt,
+    };
+    store.appendEvent({
+      ...session,
+      eventId: 'agent-session-start',
+      sessionId: session.threadId,
+      method: 'session.started',
+      initialState: 'created',
+      metadata: { userId: OWNER, agentSlug: 'reviewer' },
+    });
+    const configure = (id: string, metadata: Record<string, string>) =>
+      store.appendEvent({
+        ...session,
+        eventId: id,
+        sessionId: session.threadId,
+        method: 'session.configured',
+        cwd: '/work',
+        model: 'model-a',
+        metadata,
+      });
+    configure('configured-reviewer', { agentSlug: 'reviewer' });
+    store.appendEvent({
+      ...session,
+      eventId: 'review-turn-start',
+      turnId: 'review-turn',
+      method: 'turn.started',
+      prompt: 'Review this change',
+    });
+    configure('configured-builder', { assignedAgentSlug: 'builder' });
+    for (const [id, promptTokens, reportedCostUsd] of [
+      ['review-usage-a', 16, 0.25],
+      ['review-usage-b', 24, 0.5],
+    ] as const) {
+      store.appendEvent({
+        ...session,
+        eventId: id,
+        turnId: 'review-turn',
+        method: 'token-usage.updated',
+        promptTokens,
+        completionTokens: 5,
+        reportedCostUsd,
+        pricingSnapshot: {
+          id: 'model-a-price',
+          capturedAt: createdAt,
+          currency: 'USD',
+          provider: 'bedrock',
+          model: 'model-a',
+          inputPerMillion: 12500,
+          outputPerMillion: 0,
+        },
+      });
+    }
+    completeTurn(store, session.threadId, 'build-turn', 30);
+    startLegacySession(store, 'legacy-agent-session');
+    completeTurn(store, 'legacy-agent-session', 'legacy-agent-turn', 50);
+
+    const readRollup = async () => {
+      const response = await app.request(path);
+      expect(response.status).toBe(200);
+      const { data } = await readJson<{ data: UsageRollup }>(response);
+      expect(data.receipts).toHaveLength(1);
+      expect(data.aggregateReceipts).toBeUndefined();
+      expect(data.rows).toHaveLength(3);
+      return new Map(data.rows.map((row) => [row.key, row]));
+    };
+    const rows = await readRollup();
+    const reviewer = rows.get('agent:"reviewer"');
+    expect(reviewer).toMatchObject({
+      agentId: 'reviewer',
+      agentName: 'Code Reviewer',
+      inputTokens: 40,
+      outputTokens: 10,
+      receiptCount: 4,
+      reportedCost: { amount: 0.75, currency: 'USD' },
+      estimatedCost: {
+        amount: 0.5,
+        currency: 'USD',
+        pricingSnapshotId: 'model-a-price',
+      },
+    });
+    expect(rows.get('agent:"builder"')).toMatchObject({
+      agentId: 'builder',
+      agentName: 'Code Builder',
+      inputTokens: 30,
+    });
+    expect(rows.get('agent:unattributed')).toMatchObject({
+      agentName: 'Unattributed',
+      inputTokens: 50,
+    });
+
+    agents = agents.filter(({ slug }) => slug !== 'reviewer');
+    expect((await readRollup()).get('agent:"reviewer"')).toEqual({
+      ...reviewer,
+      agentName: 'reviewer',
+    });
+  });
 
   test('receipts carry the recorded engine and provider; legacy sessions stay unattributed', () => {
     startAttributedSession(store, 'attributed', {

@@ -886,6 +886,34 @@ const USAGE_RECEIPT_EPOCH = `COALESCE((SELECT MAX(epoch.sequence) FROM orchestra
                     WHERE epoch.thread_id = e.thread_id AND epoch.method = 'session.started'
                       AND epoch.sequence <= e.sequence), 0)`;
 
+const USAGE_RECEIPT_AGENT_ID = `COALESCE(
+  CASE WHEN json_type(config.payload, '$.metadata.assignedAgentSlug') = 'text'
+    THEN NULLIF(json_extract(config.payload, '$.metadata.assignedAgentSlug'), '') END,
+  CASE WHEN json_type(config.payload, '$.metadata.agentSlug') = 'text'
+    THEN NULLIF(json_extract(config.payload, '$.metadata.agentSlug'), '') END
+)`;
+
+// Anchor delayed usage to the turn start so a later Session configuration
+// cannot reassign an older turn. Some imported observations have no start.
+const USAGE_RECEIPT_AGENT_COLUMN = `,
+                (SELECT ${USAGE_RECEIPT_AGENT_ID}
+                   FROM orchestration_events config INDEXED BY idx_events_history_projection
+                  WHERE config.thread_id = e.thread_id
+                    AND config.method IN ('session.started', 'session.configured')
+                    AND config.sequence <= COALESCE(
+                      (SELECT started.sequence
+                         FROM orchestration_events started INDEXED BY idx_events_thread_turn_sequence
+                        WHERE started.thread_id = e.thread_id
+                          AND started.turn_id = e.turn_id
+                          AND started.method = 'turn.started'
+                          AND started.sequence <= e.sequence
+                        ORDER BY started.sequence ASC LIMIT 1),
+                      e.sequence)
+                    AND json_valid(config.payload)
+                    AND ${USAGE_RECEIPT_AGENT_ID} IS NOT NULL
+                  ORDER BY config.sequence DESC LIMIT 1) AS agent_id
+`;
+
 /**
  * A launch plan `extractModelLaunchPlan` (orchestration-session-state.ts)
  * recognizes: an accepted Station-resolved plan or a declared engine choice.
@@ -989,7 +1017,10 @@ export function usageReceiptEventsSql(
       ? ['model_connection_id = ?']
       : []),
   ];
-  return `SELECT * FROM (${USAGE_RECEIPT_EVENT_SELECT}${USAGE_RECEIPT_CONNECTION_COLUMNS}
+  const agentColumn = filter.includeAgentAttribution
+    ? USAGE_RECEIPT_AGENT_COLUMN
+    : '';
+  return `SELECT * FROM (${USAGE_RECEIPT_EVENT_SELECT}${USAGE_RECEIPT_CONNECTION_COLUMNS}${agentColumn}
            FROM orchestration_events e
            INNER JOIN orchestration_conversation_history h ON h.thread_id = e.thread_id
            LEFT JOIN orchestration_conversation_sessions cs ON cs.session_id = e.thread_id
@@ -1068,6 +1099,7 @@ export interface UsageReceiptFilter {
   provider?: string;
   connectionId?: string;
   modelConnectionId?: string;
+  includeAgentAttribution?: boolean;
 }
 
 /** One `token-usage.updated` row with the receipt facts joined onto it. */
@@ -1075,6 +1107,7 @@ export interface UsageReceiptEventRow {
   event: PersistedRuntimeEvent;
   conversationId: string;
   taskId?: string;
+  agentId?: string;
   /** The Project the Session's start recorded (#5068). */
   projectSlug?: string;
   model?: string;
@@ -9238,6 +9271,7 @@ export class EventStore {
       event: this.mapEventRow(row),
       conversationId: row.conversation_id,
       ...(typeof row.task_id === 'string' ? { taskId: row.task_id } : {}),
+      ...(typeof row.agent_id === 'string' ? { agentId: row.agent_id } : {}),
       ...(typeof row.project_slug === 'string' && row.project_slug
         ? { projectSlug: row.project_slug }
         : {}),

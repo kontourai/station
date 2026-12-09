@@ -56,6 +56,10 @@ function keyFor(
   receipt: UsageReceipt,
   groupBy: UsageRollupFoldInput['groupBy'],
 ) {
+  if (groupBy === 'agent')
+    return receipt.agentId
+      ? `agent:${JSON.stringify(receipt.agentId)}`
+      : 'agent:unattributed';
   // Rollup windows use Station observation time. Provider-created clocks can
   // be late, early, or skewed and cannot move a Station-observed receipt into
   // a different local reporting day.
@@ -192,6 +196,12 @@ export class UsageReceiptRowAccumulator {
       ...(receipt.taskId ? { taskId: receipt.taskId } : {}),
       ...(this.groupBy === 'project' && receipt.projectSlug
         ? { projectSlug: receipt.projectSlug }
+        : {}),
+      ...(this.groupBy === 'agent'
+        ? {
+            ...(receipt.agentId ? { agentId: receipt.agentId } : {}),
+            agentName: receipt.agentId ?? 'Unattributed',
+          }
         : {}),
       // Only the grouping that keys on a connection names it: other rows mix
       // connections, and private summary rows must keep their closed shape.

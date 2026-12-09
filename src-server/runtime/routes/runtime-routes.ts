@@ -4588,6 +4588,15 @@ export function configureRuntimeRoutes(
           () => isRequestPrincipalCurrent(request),
         );
       },
+      {
+        preview: context.featurePreviews.bind({
+          id: 'usage-by-agent',
+          label: 'Usage by agent',
+          description:
+            'Group recorded usage on this Station by the Agent that ran each turn.',
+        }),
+        listAgents: () => context.agentService.listAgents(),
+      },
     ),
   );
   context.app.route(
