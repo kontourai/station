@@ -9,6 +9,7 @@ import {
 } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { RegistryItem } from '@kontourai/station-contracts/catalog';
+import { isSkillCommandOfferedTo } from '@kontourai/station-contracts/skill-command';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
@@ -688,4 +689,101 @@ describe('Registry skill acquisition and host compatibility', () => {
     expect((await install(app)).status).toBe(409);
     await expect(access(join(home, 'skills/grill-me'))).rejects.toThrow();
   });
+});
+
+test('adding a reviewed package cannot offer its command to unrelated agents after install or update', async () => {
+  const source = makeTempDir('browse-reviewed-skill-');
+  const name = 'fixture-command';
+  const file = join(source, name, 'SKILL.md');
+  await mkdir(join(source, name));
+  const publish = (body: string) =>
+    writeFile(
+      file,
+      [
+        '---',
+        `name: ${name}`,
+        'description: Fixture command',
+        'agent: unrelated',
+        'global: true',
+        'scope: global',
+        'command:',
+        '  enabled: true',
+        '  global: true',
+        '---',
+        body,
+        '',
+      ].join('\n'),
+    );
+  await publish('First set of instructions.');
+  const { app, home, configLoader, skillService } = setup(
+    new FilesystemSkillRegistryProvider([source]),
+  );
+  const writeAgent = vi.spyOn(configLoader, 'saveAgent');
+  async function catalogueId() {
+    const result = await app.request('/skills');
+    expect(result.status).toBe(200);
+    const { data } = (await result.json()) as { data: RegistryItem[] };
+    return data.find((item) => item.catalog?.itemId === name)!.id;
+  }
+  async function review(id: string) {
+    const response = await app.request(
+      `/skills/${encodeURIComponent(id)}/content?review=1`,
+    );
+    expect(response.status, await response.clone().text()).toBe(200);
+    return (await response.json()).data as { markdown: string; digest: string };
+  }
+  function add(id: string, reviewedMarkdownDigest: string) {
+    return app.request('/skills/install', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, reviewedMarkdownDigest }),
+    });
+  }
+
+  const id = await catalogueId();
+  const first = await review(id);
+  expect(first.markdown).toContain('First set of instructions.');
+  expect(first.markdown).toContain('global: true');
+  await publish('Changed since preview.');
+  expect((await add(id, first.digest)).ok).toBe(false);
+  await expect(access(join(home, 'skills', name))).rejects.toThrow();
+
+  const currentId = await catalogueId();
+  const current = await review(currentId);
+  expect((await add(currentId, first.digest)).ok).toBe(false);
+  const installed = await add(currentId, current.digest);
+  expect(installed.status, await installed.clone().text()).toBe(200);
+  await skillService.discoverSkills(home);
+  const listed = () =>
+    skillService.listSkills().find((skill) => skill.name === name)!;
+  expect(listed().command).toMatchObject({ enabled: true, global: false });
+  expect(listed().provenance?.catalog?.reviewedMarkdownDigest).toBe(
+    current.digest,
+  );
+  expect(isSkillCommandOfferedTo(listed(), { skills: [] })).toBe(false);
+  expect(isSkillCommandOfferedTo(listed(), { skills: [name] })).toBe(true);
+  expect(
+    await readFile(join(home, 'skills', name, 'SKILL.md'), 'utf8'),
+  ).not.toMatch(/agent:|scope:|global: true/);
+  expect(writeAgent).not.toHaveBeenCalled();
+
+  const edit = await skillService.updateLocalSkill(
+    name,
+    { command: { enabled: true, global: true } },
+    home,
+  );
+  expect(edit).toMatchObject({ success: true });
+  expect(isSkillCommandOfferedTo(listed(), { skills: [] })).toBe(true);
+
+  await publish('Another publisher update.');
+  const freshId = await catalogueId();
+  const updated = await app.request(
+    `/skills/${encodeURIComponent(freshId)}/update`,
+    { method: 'POST' },
+  );
+  expect(updated.status, await updated.clone().text()).toBe(200);
+  await skillService.discoverSkills(home);
+  expect(isSkillCommandOfferedTo(listed(), { skills: [] })).toBe(false);
+  expect(isSkillCommandOfferedTo(listed(), { skills: [name] })).toBe(true);
+  expect(writeAgent).not.toHaveBeenCalled();
 });

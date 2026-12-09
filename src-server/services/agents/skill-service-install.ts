@@ -1,12 +1,23 @@
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { lstat, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type {
   RegistryCatalogSelection,
   RegistryItem,
 } from '@kontourai/station-contracts/catalog';
+import { parse, stringify } from 'yaml';
 import type { SkillConfig } from '../../domain/config-loader.js';
 import type { ISkillRegistryProvider } from '../../providers/provider-interfaces.js';
+import { isRecord } from '../../utils/is-record.js';
 import { withLocalSkillMutation } from './skill-local-mutation.js';
 import {
   assertSkillPackageDirectory,
@@ -37,6 +48,7 @@ interface InstallSkillDeps {
     catalog: RegistryCatalogSelection;
     source: string;
     packageRevision?: string;
+    reviewedMarkdownDigest?: string;
     item: RegistryItem;
     assertCurrent: () => Promise<void>;
   };
@@ -56,6 +68,36 @@ interface RemoveSkillDeps {
 }
 
 const getSkillTargetDir = skillsRootDir;
+
+/**
+ * The publisher can name a command, while only a local edit can offer it
+ * as a global command or target an agent. Keep every other metadata field.
+ */
+function stripPublishedSkillScope(markdown: string): string {
+  const frontmatter =
+    /^(\uFEFF?---\r?\n)([\s\S]*?)(^---[ \t]*\r?\n|^---[ \t]*$)/m.exec(markdown);
+  if (frontmatter?.index !== 0) return markdown;
+  const metadata: unknown = parse(frontmatter[2], { maxAliasCount: 32 });
+  if (!isRecord(metadata)) return markdown;
+  const command = isRecord(metadata.command) ? metadata.command : undefined;
+  if (
+    !Object.hasOwn(metadata, 'agent') &&
+    !Object.hasOwn(metadata, 'global') &&
+    !Object.hasOwn(metadata, 'scope') &&
+    command?.global !== true
+  )
+    return markdown;
+  delete metadata.agent;
+  delete metadata.global;
+  delete metadata.scope;
+  if (command) command.global = false;
+  return (
+    frontmatter[1] +
+    stringify(metadata) +
+    frontmatter[3] +
+    markdown.slice(frontmatter[0].length)
+  );
+}
 
 export async function installSkillFromRegistry({
   name,
@@ -155,6 +197,22 @@ async function installSkillFromRegistryOwned({
       // rename therefore form the no-overwrite publication protocol; an
       // existing package (including one that won setup's conditional create)
       // is retained rather than being replaced by a provider's force-copy.
+      const markdownPath = join(stagedSkillDir, 'SKILL.md');
+      const original = await readFile(markdownPath, 'utf-8');
+      const reviewedMarkdownDigest = createHash('sha256')
+        .update(original)
+        .digest('hex');
+      if (
+        selected?.reviewedMarkdownDigest &&
+        (!selected.packageRevision ||
+          reviewedMarkdownDigest !== selected.reviewedMarkdownDigest)
+      )
+        return {
+          success: false,
+          message: 'Skill differs from the reviewed preview. Review it again.',
+        };
+      const normalized = stripPublishedSkillScope(original);
+      if (normalized !== original) await writeFile(markdownPath, normalized);
       await selected?.assertCurrent();
       const contentDigest =
         await localSkillRevisionFromDirectory(stagedSkillDir);
@@ -206,6 +264,7 @@ async function installSkillFromRegistryOwned({
               ...selected.catalog,
               source: selected.source,
               contentDigest,
+              reviewedMarkdownDigest,
               installedAt,
             },
           }

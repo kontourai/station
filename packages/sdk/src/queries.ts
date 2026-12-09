@@ -204,6 +204,7 @@ export {
   useRegistryLayoutActionMutation,
   useRegistrySkillActionMutation,
   useRegistrySkillContentQuery,
+  useRegistrySkillReviewQuery,
   useRegistrySourceActionMutation,
   useRegistrySourcesQuery,
   useReviewedRegistryToolServerQuery,

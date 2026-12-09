@@ -1247,6 +1247,7 @@ export {
   useRegistryPluginsQuery,
   useRegistrySkillActionMutation,
   useRegistrySkillContentQuery,
+  useRegistrySkillReviewQuery,
   useRegistrySkillsQuery,
   useRegistrySourceActionMutation,
   useRegistrySourcesQuery,

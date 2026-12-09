@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { MANAGED_POLICY_CAPABILITY_DISABLED_CODE } from '@kontourai/station-contracts/managed-policy';
 import type {
   PluginInstallationRevision,
@@ -1178,7 +1179,7 @@ export function createRegistryRoutes(
   });
 
   app.post('/skills/install', validate(skillInstallSchema), async (c) => {
-    const { id } = getBody(c);
+    const { id, reviewedMarkdownDigest } = getBody(c);
     registryOps.add(1, { operation: 'install-skill', item: id });
     if (
       PROTOTYPE_AFFECTING_KEYS.includes(
@@ -1215,6 +1216,14 @@ export function createRegistryRoutes(
             403,
           );
       } else {
+        if (reviewedMarkdownDigest)
+          return c.json(
+            {
+              success: false,
+              message: 'Select a source and review the skill again.',
+            },
+            409,
+          );
         const items = (
           await sources.catalog('skills', sourceVisible(c))
         ).filter((item) => item.catalog?.itemId === id);
@@ -1246,6 +1255,7 @@ export function createRegistryRoutes(
         undefined,
         undefined,
         sourceVisible(c),
+        reviewedMarkdownDigest,
       );
       if (result.success && reloadSkills) await reloadSkills().catch(() => {});
       return c.json(result, result.success ? 200 : 500);
@@ -1397,6 +1407,7 @@ export function createRegistryRoutes(
   app.get('/skills/:id/content', async (c) => {
     try {
       const id = param(c, 'id');
+      const review = c.req.query('review') === '1';
       const selection = readRegistryCatalogSelection(id);
       if (selection) {
         const source = sources
@@ -1442,7 +1453,7 @@ export function createRegistryRoutes(
       const body = await (
         selected.entry
           .provider as import('../../providers/provider-interfaces.js').ISkillRegistryProvider
-      ).getContent?.(selected.selection.itemId);
+      ).getContent?.(selected.selection.itemId, { original: review });
       if (body === null || body === undefined)
         return c.json(
           { success: false, error: 'Selected skill cannot be inspected.' },
@@ -1456,6 +1467,29 @@ export function createRegistryRoutes(
           },
           403,
         );
+      if (review) {
+        if (!selection || !selected.item.packageRevision)
+          return c.json(
+            { success: false, error: 'This skill cannot be verified for Add.' },
+            409,
+          );
+        const current = await sources.resolve(id);
+        if (
+          !sourceVisible(c)(current.entry.source) ||
+          current.item.packageRevision !== selected.item.packageRevision
+        )
+          return c.json(
+            { success: false, error: 'This skill changed. Review it again.' },
+            409,
+          );
+        return c.json({
+          success: true,
+          data: {
+            markdown: body,
+            digest: createHash('sha256').update(body).digest('hex'),
+          },
+        });
+      }
       return c.json({
         success: true,
         data: body,

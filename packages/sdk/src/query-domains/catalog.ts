@@ -28,6 +28,7 @@ import {
   fetchKitRegistry,
   fetchRegistryItems,
   fetchRegistrySkillContent,
+  fetchRegistrySkillReview,
   fetchRegistrySources,
   type KitLayoutProjection,
   type KitRegistryEntry,
@@ -48,6 +49,7 @@ interface IntegrationRegistryActionInput {
 }
 
 interface RegistryActionInput {
+  reviewedMarkdownDigest?: string;
   id: string;
   action: 'install' | 'uninstall';
   /**
@@ -813,3 +815,11 @@ export function useRegistrySkillContentQuery(id: string | undefined) {
 }
 
 export type { RegistrySourceAction };
+
+export function useRegistrySkillReviewQuery(id: string | undefined) {
+  return useApiQuery(
+    ['registry', 'skills', id ?? '', 'review'],
+    () => fetchRegistrySkillReview(id!),
+    { enabled: !!id },
+  );
+}
