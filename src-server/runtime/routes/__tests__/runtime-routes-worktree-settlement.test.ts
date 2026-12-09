@@ -324,6 +324,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     if (process.platform !== 'win32') {
       execFileSync('sh', ['-c', result.json.data.unrecorded[0].removeCommand], {
         cwd: homeDir,
+        windowsHide: true,
       });
       expect(existsSync(manual)).toBe(false);
       const control = join(repo, '..', 'worktree\twith a tab');
