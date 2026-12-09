@@ -146,10 +146,11 @@ Task is canceled and its delivery fails with the reason
 grants and execution limits still apply.
 
 A later Session of the same conversation (a successor started when the first
-cannot take the next turn) has its own thread id, which the untrusted-content
-checks do not map back to the conversation, so the mark does not yet follow
-it. A later step, or a person continuing the conversation, can run in such a
-Session.
+cannot take the next turn) has its own thread id, and the mark does not follow
+it. No turn runs there: a step never continues in a successor, and a successor
+inherits the Task's binding, so every turn sent to it, a person's included,
+finds no intent for that Session and is refused. A person who wants to go on
+starts new work instead.
 
 Before running an older Station, delete every new issue and pull request rule
 while both GitHub automation Tasks and this preview are still on, and let
