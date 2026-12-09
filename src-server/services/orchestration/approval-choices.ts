@@ -1,4 +1,7 @@
-import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
+import {
+  type AllowedApprovalDecision,
+  isServerLogApprovalIdentity,
+} from '@kontourai/station-contracts/input-request';
 import type {
   CanonicalRuntimeEvent,
   RequestOpenedEvent,
@@ -19,13 +22,10 @@ import {
   toolRequestSessionGrantFromPayload,
 } from '@kontourai/station-shared/tool-request-preview';
 
-export const SERVER_LOG_APPROVAL_TITLE = 'Allow this server log query?';
-
 function isServerLogApproval(event: RequestOpenedEvent): boolean {
   return (
     event.requestType === 'approval' &&
-    event.title === SERVER_LOG_APPROVAL_TITLE &&
-    event.payload?.toolName === 'read_logs'
+    isServerLogApprovalIdentity(event.title, event.payload?.toolName)
   );
 }
 

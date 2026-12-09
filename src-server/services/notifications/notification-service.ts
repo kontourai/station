@@ -12,6 +12,7 @@ import {
   type NotificationAudience,
   type NotificationEnvelopeV1,
   publishedNotificationActions,
+  publishedNotificationApprovalDecisions,
   type ScheduleNotificationOpts,
   type SurfaceId,
   TURN_COMPLETION_NOTIFICATION_SOURCE,
@@ -2188,14 +2189,17 @@ function toPublicNotification(notification: StoredNotification): Notification {
       metadata: { link: '/automations' },
     });
   }
-  return structuredClone(
-    publicNotification.source === APPROVAL_INBOX_NOTIFICATION_SOURCE
-      ? {
-          ...publicNotification,
-          actions: publishedNotificationActions(publicNotification),
-        }
-      : publicNotification,
-  );
+  if (publicNotification.source !== APPROVAL_INBOX_NOTIFICATION_SOURCE)
+    return structuredClone(publicNotification);
+  const allowedDecisions =
+    publishedNotificationApprovalDecisions(publicNotification);
+  return structuredClone({
+    ...publicNotification,
+    actions: publishedNotificationActions(publicNotification),
+    ...(allowedDecisions
+      ? { metadata: { ...publicNotification.metadata, allowedDecisions } }
+      : {}),
+  });
 }
 
 const NOTIFICATION_FIELDS = new Set([

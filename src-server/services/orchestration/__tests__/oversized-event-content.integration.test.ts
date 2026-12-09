@@ -440,6 +440,28 @@ describe('oversized event content through the live adapter loop', () => {
                 frames.some(({ method }) => method === 'turn.started'),
               ).toBe(true),
             );
+            const oldNotification = await notifications.schedule(
+              'approval-inbox',
+              {
+                category: 'approval-request',
+                title: 'Allow this server log query?',
+                metadata: {
+                  toolName: 'read_logs',
+                  allowedDecisions: approvalDecisions({
+                    sessionGrantLabel: 'Unbound session grant',
+                  }),
+                },
+                actions: [
+                  { id: 'accept', label: 'Allow once', variant: 'primary' },
+                ],
+              },
+            );
+            const historical = await notifications.get(oldNotification.id);
+            expect(historical?.metadata?.allowedDecisions).toEqual([]);
+            expect(historical?.actions).toEqual([]);
+            expect(
+              await notifications.action(oldNotification.id, 'accept'),
+            ).toBe('not-actionable');
             const waiting = service.requestServerLogRead(
               threadId,
               'Fixture warnings',
@@ -470,11 +492,15 @@ describe('oversized event content through the live adapter loop', () => {
               buildApprovalsRespondCommand(threadId, log.requestId, log),
             ).toBe('Open the request in Station.');
             await notifications.drainAsyncDispatch();
-            const [notification] = await notifications.list();
-            expect(notification?.metadata?.allowedDecisions).toEqual([]);
-            expect(await notifications.action(notification!.id, 'accept')).toBe(
-              'not-actionable',
+            const publishedNotification = (await notifications.list()).find(
+              (record) => record.metadata?.requestId === log.requestId,
             );
+            expect(publishedNotification?.metadata?.allowedDecisions).toEqual(
+              [],
+            );
+            expect(
+              await notifications.action(publishedNotification!.id, 'accept'),
+            ).toBe('not-actionable');
             const answer = {
               type: 'respondToRequest',
               decision: 'accept',

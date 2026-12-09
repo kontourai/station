@@ -401,7 +401,14 @@ export function RequestInspectionDialog({
               <p className="request-inspection-detail">{result.body}</p>
             ) : null}
             {contentPreview ? (
-              <pre className="request-inspection-detail">{contentPreview}</pre>
+              <pre
+                className="request-inspection-full-content"
+                role="region"
+                aria-label="Full request content"
+                tabIndex={0}
+              >
+                {contentPreview}
+              </pre>
             ) : result.approvalContentDigest && !canApprove ? (
               <p role="status">
                 {contentUnavailable

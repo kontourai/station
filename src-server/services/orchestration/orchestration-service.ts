@@ -69,6 +69,7 @@ import type { SessionGrantScope } from '@kontourai/station-contracts/input-reque
 import {
   type AllowedApprovalDecision,
   readAllowedApprovalDecisions,
+  SERVER_LOG_APPROVAL_TITLE,
 } from '@kontourai/station-contracts/input-request';
 import {
   type LearningReviewRevisionRef,
@@ -437,10 +438,7 @@ import type { UsageTelemetryProperties } from '../usage-telemetry-inventory.js';
 import { AdapterRetirement } from './adapter-retirement.js';
 import type { ResolveAdoptedChildExecutionBinding } from './adopted-child-execution-binding.js';
 import type { AdoptionLedger, AdoptionReservation } from './adoption-ledger.js';
-import {
-  publishApprovalDecisions,
-  SERVER_LOG_APPROVAL_TITLE,
-} from './approval-choices.js';
+import { publishApprovalDecisions } from './approval-choices.js';
 import {
   ApprovalPosture,
   type ApprovalPostureDecision,

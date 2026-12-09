@@ -2,6 +2,13 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.request-inspection-full-content {
+  max-block-size: min(36vh, 20rem);
+  overflow: auto;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .request-inspection-identity {
   font-size: var(--st-body);
 }

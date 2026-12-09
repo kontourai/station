@@ -191,7 +191,14 @@ function ExactRequestDecisionRow({
   }
 
   const approvalContent = decision.contentPreview ? (
-    <pre className="exact-request__body">{decision.contentPreview}</pre>
+    <pre
+      className="request-inspection-full-content"
+      role="region"
+      aria-label="Full request content"
+      tabIndex={0}
+    >
+      {decision.contentPreview}
+    </pre>
   ) : result?.state === 'open' &&
     result.approvalContentDigest &&
     !decision.canApprove ? (

@@ -481,6 +481,17 @@ for (const viewport of [
         dialog.getByText(/Complete fixture tool content/),
       ).toBeVisible();
       await expect(approve).toBeEnabled();
+      await expect(approve).toBeInViewport();
+      const reviewedContent = dialog.getByRole('region', {
+        name: 'Full request content',
+      });
+      await expect
+        .poll(() =>
+          reviewedContent.evaluate(
+            (element) => element.scrollHeight > element.clientHeight,
+          ),
+        )
+        .toBe(true);
       await capture('ready');
       await approve.click();
       await expect

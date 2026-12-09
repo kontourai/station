@@ -16,11 +16,11 @@ import {
   type SetupIncompleteAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import type { DevicePairingRequest } from '@kontourai/station-contracts/environment-security';
-import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
 import {
   type Notification,
   notificationSessionHref,
+  publishedNotificationApprovalDecisions,
 } from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
@@ -1166,9 +1166,7 @@ export class AttentionProjectionService {
         notificationSource: notification.source,
       },
       actions: notification.actions ?? [],
-      allowedDecisions: readAllowedApprovalDecisions(
-        notification.metadata?.allowedDecisions,
-      ),
+      allowedDecisions: publishedNotificationApprovalDecisions(notification),
       ...(requestReference ? { requestReference } : {}),
     };
   }

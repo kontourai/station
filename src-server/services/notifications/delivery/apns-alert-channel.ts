@@ -385,6 +385,7 @@ export function composeApnsAlertPlaintext(input: {
   const choices = input.notification.source
     ? notificationApprovalDecisionIds({
         source: input.notification.source,
+        title: input.notification.title,
         metadata: input.notification.metadata,
       })
     : undefined;

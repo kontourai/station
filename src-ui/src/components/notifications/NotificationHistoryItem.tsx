@@ -1,4 +1,3 @@
-import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { publishedNotificationActions } from '@kontourai/station-contracts/notification';
 import type { ReactNode } from 'react';
@@ -86,8 +85,7 @@ export function NotificationHistoryItem({
   const openOnly =
     notification.source === 'approval-inbox' &&
     notification.status === 'delivered' &&
-    !readAllowedApprovalDecisions(notification.metadata?.allowedDecisions)
-      ?.length;
+    !actions.length;
   const rowItems: RowMenuItem[] = openOnly
     ? []
     : [
