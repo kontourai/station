@@ -65,11 +65,14 @@ const run = {
 
 describe('GitHub evidence GET recovery', () => {
   it.each([
+    ['GET', 500, 2, 3, true],
+    ['GET', 500, 99, 3, false],
     ['GET', 502, 2, 3, true],
     ['GET', 503, 1, 2, true],
     ['GET', 504, 2, 3, true],
     ['GET', 502, 99, 3, false],
     ['GET', 403, 1, 1, false],
+    ['POST', 500, 1, 1, false],
     ['POST', 502, 1, 1, false],
     ['PATCH', 503, 1, 1, false],
   ] as const)(

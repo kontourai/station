@@ -11,6 +11,7 @@ import { Button } from '../../components/Button';
 import { DetailHeader } from '../../components/DetailHeader';
 import { Skeleton } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
+import { PaneAppAction } from './PaneAppAction';
 import {
   type PluginPermissionEntry,
   PluginPermissionsSection,
@@ -288,8 +289,9 @@ export function PluginDetailPanel({
 
         {/* #1536 G2: manifest chips did not say that a layout arrived, what
             it is called, or how to reach it — installing a starter and then finding nothing to open
-            was the whole complaint. Only a layout gets an action, because a
-            layout is the only contribution the operator has to place. */}
+            was the whole complaint. A layout gets "Add to project", and a pane
+            that needs no project gets "Add to my apps" (#6000); nothing else
+            has to be placed. */}
         {contributions.length > 0 && (
           <div className="detail-panel__section">
             <div className="plugins__contributions-header">What it adds</div>
@@ -316,6 +318,13 @@ export function PluginDetailPanel({
                           ? `Add to ${layoutTargetProjectName}`
                           : 'Add to project…'}
                     </Button>
+                  )}
+                  {contribution.appPaneId && (
+                    <PaneAppAction
+                      pluginName={selected.name}
+                      workspacePaneId={contribution.appPaneId}
+                      paneName={contribution.name}
+                    />
                   )}
                 </li>
               ))}

@@ -200,15 +200,18 @@ for (const theme of ['light', 'dark']) {
       const retryStyle = await page
         .getByRole('button', { name: 'Retry history' })
         .evaluate((node) => {
+          const reference = document.createElement('span');
+          reference.style.fontSize = 'var(--k-text-sm)';
+          node.after(reference);
           const style = getComputedStyle(node);
-          return {
+          const result = {
             top: style.paddingTop,
             right: style.paddingRight,
             fontSize: style.fontSize,
-            textSm: getComputedStyle(document.documentElement)
-              .getPropertyValue('--k-text-sm')
-              .trim(),
+            textSm: getComputedStyle(reference).fontSize,
           };
+          reference.remove();
+          return result;
         });
       expect(retryStyle.top).toBe('6px');
       expect(retryStyle.right).toBe('12px');

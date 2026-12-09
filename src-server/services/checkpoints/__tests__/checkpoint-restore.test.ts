@@ -77,6 +77,61 @@ async function fixture() {
 }
 
 describe('CheckpointRestoreService', () => {
+  test('diffs a turn and only undoes against its settled tree, with a recovery ref', async () => {
+    const { repo, home, refs, index } = await fixture();
+    const tracked = join(repo, 'tracked.txt');
+    await writeFile(tracked, 'baseline bytes');
+    const captured = await refs.capture({
+      repoDir: repo,
+      threadId: 'thread-1',
+      checkpointId: 'cp-baseline',
+      turnId: 'turn-1',
+      kind: 'baseline',
+    });
+    if (captured.status !== 'captured')
+      throw new Error('baseline capture failed');
+    index.recordTurnPhase('thread-1', 'turn-1', () => ({
+      baseline: { status: 'captured', ...captured.checkpoint },
+    }));
+    const service = new CheckpointRestoreService(index, refs, home);
+    const turn = { threadId: 'thread-1', turnId: 'turn-1' };
+    const ownerKey = 'owner-1';
+    const input = { ...turn, phase: 'undo', ownerKey } as const;
+    expect(await service.readTurnDiff(turn)).toContain('+checkpoint bytes');
+    await writeFile(tracked, 'a later edit');
+    await expect(service.preview(input)).rejects.toMatchObject({
+      reason: 'workspace_changed',
+    });
+    await writeFile(tracked, 'checkpoint bytes');
+    const stale = await service.preview(input);
+    await writeFile(tracked, 'edit after confirmation opened');
+    const confirm = (preview: typeof stale) =>
+      service.restore({
+        ...turn,
+        ownerKey,
+        confirmed: true,
+        previewId: preview.previewId,
+        expectedCurrentTreeSha: preview.currentTreeSha,
+      });
+    await expect(confirm(stale)).rejects.toMatchObject({
+      reason: 'workspace_changed',
+    });
+    expect(await readFile(tracked, 'utf8')).toBe(
+      'edit after confirmation opened',
+    );
+    expect(service.listEvents(turn.threadId)).toEqual([]);
+    await writeFile(tracked, 'checkpoint bytes');
+    const receipt = await confirm(await service.preview(input));
+    expect(await readFile(tracked, 'utf8')).toBe('baseline bytes');
+    expect(service.listEvents(turn.threadId)).toMatchObject([
+      { phase: 'baseline', undoTurn: true, recoveryRef: receipt.recoveryRef },
+    ]);
+    const { stdout } = await execGit(
+      ['show', `${receipt.recoveryRef}:tracked.txt`],
+      { cwd: repo },
+    );
+    expect(stdout).toBe('checkpoint bytes');
+  });
   test('restores captured bytes without moving HEAD or changing the user index, audits once, and repeats as a no-op', async () => {
     const { repo, home, refs, index, checkpoint } = await fixture();
     const head = (
