@@ -1,4 +1,5 @@
 import { getAgentColor } from '../monitoring-utils';
+import { monitoringConversationCaption } from './conversationCaption';
 
 export function MonitoringActiveFilters({
   selectedAgents,
@@ -58,7 +59,8 @@ export function MonitoringActiveFilters({
               'color-mix(in srgb, var(--event-agent-start) 15%, var(--bg-tertiary))',
           }}
         >
-          conversation:{selectedConversation.split(':').pop()?.substring(0, 8)}
+          conversation:
+          {monitoringConversationCaption(selectedConversation)}
           <button
             type="button"
             onClick={onClearConversation}

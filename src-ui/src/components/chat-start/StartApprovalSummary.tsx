@@ -26,6 +26,79 @@ const loadComposerModeSheet = () =>
     default: module.ComposerModeSheet,
   }));
 
+export type ApprovalSources = {
+  acpConnections?: readonly {
+    id: string;
+    command?: string | null;
+    stationApprovalRequests?: true;
+  }[];
+  projectDefault?: ProjectChatApprovalDefault;
+  projectDefaultUnavailable?: boolean;
+  pick?: ApprovalMode;
+};
+
+export function startApprovalControl(
+  agent: AgentData | undefined,
+  acpConnections: ApprovalSources['acpConnections'],
+) {
+  const connectionId = agent?.execution?.agentConnectionId;
+  const acp = acpApprovalFor(
+    acpConnections?.find((connection) => connection.id === connectionId),
+  );
+  const engine = acp ? acp.engineId : nonAcpApprovalEngine(connectionId);
+  return {
+    engine,
+    acpControl: acp?.control,
+    supported: approvalModeKnobSupported(engine, acp?.control),
+  };
+}
+
+export function useStartApproval({
+  acpConnections,
+  projectDefault,
+  projectDefaultUnavailable = false,
+  pick,
+}: ApprovalSources) {
+  const account = useAccountPreferences();
+  const managed = useManagedApprovalCeiling();
+  const config = useConfig();
+  const agents = useAgents();
+  return (agentSlug: string) => {
+    const actual = agents.find((entry) => entry.slug === agentSlug);
+    const { engine, acpControl, supported } = startApprovalControl(
+      actual,
+      acpConnections,
+    );
+    const resolved = resolveEffectiveApprovalMode({
+      engineConnectionId: engine ?? undefined,
+      acpControl,
+      sessionOverride: pick,
+      agentDefault: actual?.execution?.approvalMode,
+      projectDefault,
+      projectDefaultUnavailable,
+      personalDefault: personalApprovalMode(account.data?.values, engine),
+      stationDefault: config?.defaultApprovalMode,
+    });
+    // Station clamps inherited permissions. An explicit pick is shown as picked.
+    const startMode =
+      resolved.source === 'session override'
+        ? resolved.mode
+        : managed.clamp(resolved.mode);
+    const label =
+      resolved.source === 'project unavailable'
+        ? 'Set at start'
+        : approvalModeChipLabel(startMode);
+    return {
+      engine,
+      resolved,
+      startMode,
+      label,
+      managed,
+      supported,
+    };
+  };
+}
+
 /**
  * Startup intent; a running session's chip separately reports engine
  * confirmation. With `onPick`, the chip opens the chat composer's approval
@@ -43,56 +116,19 @@ export function StartApprovalSummary({
 }: {
   agent: AgentData;
   executionAgentId?: string;
-  acpConnections?: readonly {
-    id: string;
-    command?: string | null;
-    stationApprovalRequests?: true;
-  }[];
-  /** The selected Project's approval layer, as the server resolved it. */
-  projectDefault?: ProjectChatApprovalDefault;
-  /** A Project is selected but its layer could not be read. */
-  projectDefaultUnavailable?: boolean;
-  /** This start's own pick, if one was made. */
-  pick?: ApprovalMode;
   onPick?: (mode: ApprovalMode) => void;
-}) {
-  const account = useAccountPreferences();
-  const managed = useManagedApprovalCeiling();
+} & ApprovalSources) {
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const config = useConfig();
-  const actual = useAgents().find(
-    (entry) => entry.slug === (executionAgentId ?? agent.slug),
-  );
-  const connectionId = actual?.execution?.agentConnectionId;
-  const acp = acpApprovalFor(
-    acpConnections?.find((connection) => connection.id === connectionId),
-  );
-  const engine = acp ? acp.engineId : nonAcpApprovalEngine(connectionId);
-  const resolved = resolveEffectiveApprovalMode({
-    engineConnectionId: engine ?? undefined,
-    acpControl: acp?.control,
-    sessionOverride: pick,
-    agentDefault: actual?.execution?.approvalMode,
-    projectDefault,
-    projectDefaultUnavailable,
-    personalDefault: personalApprovalMode(account.data?.values, engine),
-    stationDefault: config?.defaultApprovalMode,
-  });
-  if (!approvalModeKnobSupported(engine, acp?.control)) return null;
-  // #4518: an inherited default above the managed ceiling starts the chat at
-  // the ceiling (the server lowers it), so the chip and the open picker show
-  // that. This start's own pick is shown as picked: above the ceiling the
-  // picker does not offer it, and the server refuses it.
-  const startMode =
-    resolved.source === 'session override'
-      ? resolved.mode
-      : managed.clamp(resolved.mode);
+  const { engine, resolved, startMode, label, managed, supported } =
+    useStartApproval({
+      acpConnections,
+      projectDefault,
+      projectDefaultUnavailable,
+      pick,
+    })(executionAgentId ?? agent.slug);
+  if (!supported) return null;
   const lowered = startMode !== resolved.mode;
-  const label =
-    resolved.source === 'project unavailable'
-      ? 'Set at start'
-      : approvalModeChipLabel(startMode);
   const title = `${
     resolved.source === 'session override'
       ? 'Chosen for this chat.'
