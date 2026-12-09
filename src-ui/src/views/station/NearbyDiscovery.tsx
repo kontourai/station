@@ -45,7 +45,7 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
     (!enabled || status.state === 'loopback-only');
   const description =
     status?.localOnly === true
-      ? 'Phones and laptops on the same Wi-Fi see it in their list of nearby Stations. It may share this computer’s tailnet address with the local network, on any Wi-Fi it joins.'
+      ? 'It may share this computer’s tailnet address with the local network, on any Wi-Fi it joins.'
       : 'Phones and laptops on the same Wi-Fi see it in their list of nearby Stations.';
   return (
     <div className="station-nearby">
