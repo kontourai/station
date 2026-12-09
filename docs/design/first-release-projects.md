@@ -227,7 +227,7 @@ On a phone: This screen is phone only.
 | Tasks section and Tasks layout | Simplify | Merged into one Tasks view. |
 | Review layout | Remove | Removed from v1. It renders in a 140px column. Task review status lives in the In review lane. |
 | Session Board | Hide for the first release | Only with a Builder run, as now. Drop it from the Add view catalogue. |
-| Flow console | Keep its deep-link page | The inbox’s gate items and Inspect link here. |
+| Flow console | Keep its deep-link page | Its address stays for the inbox’s gate items and Inspect, which link there. |
 | Panes: Basis, Plugin preview, Trust and Readiness | Hide for the first release | Hidden from the default chooser. They are internal or context-only. |
 | Phone and emulator pane | Hide for the first release | It needs a connected device host most first users lack. It also collides with Station › Devices with access. |
 | Files and connections, Sources | Keep | Kept as the Files tab and removed from Settings. They were the same panel twice. |

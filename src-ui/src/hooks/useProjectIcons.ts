@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { displayableProjectIcon } from '../components/icons/ProjectIcon';
+import { storedProjectIcon } from '../components/icons/ProjectIcon';
 import { useProjects } from '../contexts/ProjectsContext';
 
 const NO_ICONS: ReadonlyMap<string, string> = new Map();
@@ -20,10 +20,7 @@ export function useProjectIcons(): ReadonlyMap<string, string> {
   return useMemo(() => {
     const icons = new Map<string, string>();
     for (const project of projects) {
-      const icon = displayableProjectIcon(
-        project.icon ??
-          (project.iconDisabled ? undefined : project.derivedIcon),
-      );
+      const icon = storedProjectIcon(project);
       if (icon) icons.set(project.slug, icon);
     }
     return icons.size > 0 ? icons : NO_ICONS;

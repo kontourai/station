@@ -62,7 +62,7 @@ import {
   appendDictation,
   useStartDictation,
 } from '../chat-start/useStartDictation';
-import { displayableProjectIcon } from '../icons/ProjectIcon';
+import { storedProjectIcon } from '../icons/ProjectIcon';
 import {
   GLOBAL_CONTEXT,
   NO_PROJECT_LABEL,
@@ -629,14 +629,7 @@ export function HomeStartComposer({
         label: option?.label ?? (isGlobal ? NO_PROJECT_LABEL : context),
         isGlobal,
         accent: isGlobal ? undefined : accents.get(context),
-        icon: selectedProject
-          ? displayableProjectIcon(
-              selectedProject.icon ??
-                (selectedProject.iconDisabled
-                  ? undefined
-                  : selectedProject.derivedIcon),
-            )
-          : undefined,
+        icon: selectedProject ? storedProjectIcon(selectedProject) : undefined,
         folder: workspaceHintText(workspaceHint),
         folderIsHelp: workspaceHint.kind === 'managed',
         folderTitle:
@@ -1177,7 +1170,16 @@ export function HomeStartComposer({
                 viewModel.selectedProject?.defaultEnvironment,
               ) === 'current'
             }
-            icons={icons}
+            icons={
+              new Map(
+                menu.kind === 'project'
+                  ? projects.flatMap((project) => {
+                      const icon = storedProjectIcon(project);
+                      return icon ? [[project.slug, icon] as const] : [];
+                    })
+                  : [],
+              )
+            }
             accents={accents}
           />
         </React.Suspense>

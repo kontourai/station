@@ -275,8 +275,8 @@ Turn-completion records and approval-inbox requests name the session's local
 Project: `source.projectId` on the turn envelope, and `metadata.projectId` on
 the approval record, which `deliveryEnvelopeFor` lifts onto its legacy system
 source. The id is the one the session recorded at its start, resolved by the
-same session-record resolver station-control callers use. The policy applies that Project's
-`perProject` level to those two subsystems only: `attention-only` lets needs-input
+same session-record resolver station-control callers use. During the Project Overview
+preview, the policy applied the `perProject` level to those two subsystems only: `attention-only` lets needs-input
 or approval (`attention`) and `failed` through and keeps finished turns in the
 inbox, and `off` interrupts no surface. The global agent level and every other
 system subsystem are unaffected, and the in-app record is always written. A focus
