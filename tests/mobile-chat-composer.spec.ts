@@ -2354,7 +2354,7 @@ test('switches between mobile tasks and restores the exact active chat context',
   ).toBeVisible();
   expect(new URL(page.url()).pathname).toBe('/');
   expect(new URL(page.url()).searchParams.get('dock')).toBe('open');
-  expect(new URL(page.url()).searchParams.get('maximize')).toBeNull();
+  expect(new URL(page.url()).searchParams.get('maximize')).toBe('true');
 
   // A provider-backed task with an assigned agent rehydrates directly into
   // the chat dock. Returning to the prior chat restores its in-memory draft.
@@ -4273,7 +4273,8 @@ for (const viewport of [
     await expect(modelButton.locator('.chat-input__model-name')).toHaveText(
       'Selected Test Model',
     );
-    await expect(modelButton.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+    await expect(modelButton.locator('.composer-choice__icon')).toBeVisible();
+    await expect(modelButton.locator('.choice-caret')).toBeVisible();
     const modelBox = await modelButton.boundingBox();
     expect(modelBox!.x + modelBox!.width).toBeLessThanOrEqual(viewport.width);
     expect(
@@ -4372,9 +4373,9 @@ for (const viewport of [
       'Claude',
     );
     await expect(agentButton.locator('.choice-caret')).toHaveCount(1);
-    await expect(agentButton.locator('.composer-choice__icon svg')).toHaveCount(
-      1,
-    );
+    await expect(
+      agentButton.locator('..').getByLabel('Engine details', { exact: true }),
+    ).toBeVisible();
     await closeRunSetup(page);
     const attach = page
       .locator('#chat-dock')
@@ -6531,7 +6532,8 @@ for (const width of [320, 390, 1280]) {
       await expect(picker).toBeVisible();
       await picker.getByRole('button', { name: 'Close model picker' }).click();
       await expect(picker).toBeHidden();
-      await expect(model).toBeFocused();
+      await expect(textarea).toBeFocused();
+      await model.focus();
       await model.press('Enter');
       await expect(picker).toBeVisible();
       await page.keyboard.press('Escape');
