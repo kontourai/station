@@ -1214,6 +1214,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         { method: 'POST', headers },
         REMOTE_TAILNET_ENV,
       );
+    const cancel = vi.spyOn(RepositoryAcquisitionService.prototype, 'cancel');
+    const acquire = vi.spyOn(RepositoryAcquisitionService.prototype, 'acquire');
     try {
       expect(h.pairing.deviceHasOwnerStanding(h.paired.device.id)).toBe(true);
       for (const action of ['cancel', 'retry']) {
@@ -1226,6 +1228,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           code: 'repository_operator_required',
         });
       }
+      expect(cancel).not.toHaveBeenCalled();
+      expect(acquire).not.toHaveBeenCalled();
       expect(existsSync(checkoutPath)).toBe(true);
 
       const operator = { Authorization: `Bearer ${h.paired.credential}` };
@@ -1245,6 +1249,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       });
       expect(existsSync(retryCheckout)).toBe(false);
     } finally {
+      cancel.mockRestore();
+      acquire.mockRestore();
       h.membership?.close();
       await h.roomRuntime.close();
     }

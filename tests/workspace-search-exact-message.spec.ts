@@ -353,14 +353,25 @@ for (const width of [1440, 390]) {
         await expect(
           palette.getByRole('listbox').getByText('Partial'),
         ).toHaveCount(0);
-        expect(
-          await contrastRatio(
-            palette
-              .getByRole('option')
-              .first()
-              .getByText('Release checklist 1', { exact: true }),
-          ),
-        ).toBeGreaterThanOrEqual(4.5);
+        const selected = palette.getByRole('option', { selected: true });
+        const edge = await selected.evaluate((row) => {
+          const style = getComputedStyle(row, '::after');
+          return {
+            content: style.content,
+            width: style.borderInlineStartWidth,
+          };
+        });
+        expect(edge).toEqual({ content: '""', width: '2px' });
+        for (const text of [
+          'Release checklist 1',
+          'Task',
+          'Review the deployment checklist before shipping.',
+        ]) {
+          expect(
+            await contrastRatio(selected.getByText(text, { exact: true })),
+            text,
+          ).toBeGreaterThanOrEqual(5);
+        }
         const bounds = await palette.boundingBox();
         expect(bounds!.width).toBeLessThanOrEqual(width);
         if (width === 390) {
@@ -410,6 +421,45 @@ for (const width of [1440, 390]) {
         ).toBeVisible();
         await palette.screenshot({
           path: testInfo.outputPath(`search-unavailable-${width}-${theme}.png`),
+          animations: 'disabled',
+        });
+
+        await page.route('**/api/feature-previews', async (route) => {
+          if (route.request().method() !== 'GET')
+            return rejectUnexpectedFixtureRequest(route);
+          const response = await route.fetch();
+          expect(response.ok()).toBe(true);
+          const catalog = await response.json();
+          const preview = catalog.data.find(
+            (item: { id: string }) => item.id === 'global-find',
+          );
+          expect(preview).toBeDefined();
+          preview.enabled = true;
+          await route.fulfill({ response, json: catalog });
+        });
+        const previewCatalog = page.waitForResponse((response) =>
+          response.url().endsWith('/api/feature-previews'),
+        );
+        const [catalog] = await Promise.all([previewCatalog, page.reload()]);
+        expect(await catalog.finished()).toBeNull();
+        await page.getByRole('button', { name: 'Search', exact: true }).click();
+        const globalFind = page.getByRole('dialog', { name: 'Search project' });
+        const scope = globalFind.getByRole('combobox', {
+          name: 'Project scope',
+        });
+        await expect(
+          scope.getByRole('option', { name: 'All projects', exact: true }),
+        ).toHaveCount(1);
+        await globalFind
+          .getByRole('combobox', { name: 'Search' })
+          .fill('removed scope');
+        await expect(
+          globalFind.getByRole('button', { name: 'Search all projects' }),
+        ).toBeVisible();
+        await globalFind.screenshot({
+          path: testInfo.outputPath(
+            `global-find-unknown-${width}-${theme}.png`,
+          ),
           animations: 'disabled',
         });
       },

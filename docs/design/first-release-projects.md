@@ -100,10 +100,14 @@ control as a new clone. While cancellation is pending, the button says
 **Stopping…**. The dialog then returns to the source form with the confirmed
 cancellation notice.
 
-The selected search row uses the shared text color. A partially available
-source has one **Partial** chip, above the results. Both search palettes show
+The selected search row uses the shared selection background and an edge.
+Its title and supporting text stay legible against that background. A partially
+available source has one **Partial** chip above the results. Both search palettes show
 named Projects for unscoped results and omit the repeated Project name for
 results scoped to one Project. The step list uses the shared status glyphs.
+An unconfirmed creation shows a neutral diamond labeled **Not confirmed** and
+indents the connection warning with the step detail. The × glyph means
+**Didn't finish** where Station knows the step failed.
 
 Round 1 records these six copy decisions.
 
@@ -113,6 +117,14 @@ Round 1 records these six copy decisions.
 - Select project
 - Checking saved setup
 - No matching work in this project / No matching work on this Station
+
+The follow-up records the matching search titles, scope, widening action and
+signed-out message.
+
+- Search project
+- All projects
+- Search all projects
+- Sign in to search Tasks and messages.
 
 ### `projects-06` Brand new project
 

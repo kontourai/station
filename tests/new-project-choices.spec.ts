@@ -3,6 +3,7 @@ import type {
   RepositoryAcquisition,
 } from '@kontourai/station-contracts/project';
 import { expect } from '@playwright/test';
+import { contrastRatio } from './helpers/color-contrast';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 
 test('new project icon choices and Home scope render at desktop and phone widths', async ({
@@ -208,9 +209,10 @@ for (const width of [1440, 390]) {
           animations: 'disabled',
         });
         await recovery.getByRole('button', { name: 'Cancel clone' }).click();
-        await expect(
-          recovery.getByRole('button', { name: 'Stopping…' }),
-        ).toBeDisabled();
+        const stopping = recovery.getByRole('button', { name: 'Stopping…' });
+        await expect(stopping).toBeDisabled();
+        await expect(stopping).toHaveCSS('opacity', '1');
+        expect(await contrastRatio(stopping)).toBeGreaterThanOrEqual(4.5);
         await recovery.screenshot({
           path: testInfo.outputPath(`clone-stopping-${width}-${theme}.png`),
           animations: 'disabled',
@@ -319,7 +321,32 @@ for (const width of [1440, 390]) {
           path: testInfo.outputPath(`clone-failed-${width}-${theme}.png`),
           animations: 'disabled',
         });
-        expect(postCount).toBe(3);
+
+        await form
+          .locator('.new-project-modal__actions')
+          .getByRole('button', { name: 'Try again' })
+          .click();
+        await expect(creating.getByText(/^0:[23]\d$/)).toBeVisible();
+        receipt = {
+          ...receipt!,
+          phase: 'failed',
+          error: 'The repository could not be reached.',
+        };
+        await page.reload();
+        finishClone?.();
+        await expect(
+          recovery.getByText('The repository could not be reached.'),
+        ).toBeVisible();
+        await expect(
+          recovery.getByRole('button', { name: 'Finish setup' }),
+        ).toBeEnabled();
+        await recovery.screenshot({
+          path: testInfo.outputPath(
+            `recovery-clone-failed-${width}-${theme}.png`,
+          ),
+          animations: 'disabled',
+        });
+        expect(postCount).toBe(4);
       } finally {
         finishCancel?.();
         finishClone?.();
@@ -388,6 +415,23 @@ for (const width of [1440, 390]) {
       await expect(
         recovery.getByText("Station couldn't confirm the project was created."),
       ).toBeVisible();
+      const steps = recovery.getByRole('list', { name: 'Project setup steps' });
+      await expect(
+        steps.getByRole('img', { name: 'Not confirmed' }),
+      ).toBeVisible();
+      await expect(
+        steps.getByRole('img', { name: "Didn't finish" }),
+      ).toHaveCount(0);
+      const detail = steps.getByText(
+        "Station couldn't confirm the project was created.",
+      );
+      const warning = steps.getByRole('alert');
+      await expect(warning).toHaveText(
+        'Could not reach Station. Check the connection, then try again.',
+      );
+      expect((await warning.boundingBox())?.x).toBe(
+        (await detail.boundingBox())?.x,
+      );
       await expect(
         recovery.getByRole('button', { name: 'Open project anyway' }),
       ).toHaveCount(0);

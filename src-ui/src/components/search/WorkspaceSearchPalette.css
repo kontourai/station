@@ -38,3 +38,7 @@
   color: var(--st-text-muted);
   font-size: var(--st-meta);
 }
+
+.menu-row--active .workspace-search__metadata {
+  color: color-mix(in srgb, var(--st-text), var(--st-text-muted));
+}

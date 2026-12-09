@@ -389,7 +389,7 @@ const MENUS: readonly {
         <ProfileMenu
           isOpen
           anchor={anchor}
-          isProfileActive={false}
+          isProfileActive={true}
           isSettingsActive={false}
           settingsShortcut="⌘,"
           userInitials="ST"
@@ -666,6 +666,8 @@ function fixtureHtml(): string {
 
 type MeasuredRow = {
   text: string;
+  selected: boolean;
+  edgeWidth: number;
   minHeight: number;
   rowLeft: number;
   height: number;
@@ -754,6 +756,12 @@ async function measure(
                 if (label) range.selectNodeContents(label);
                 return {
                   text: (row.textContent ?? '').trim().slice(0, 40),
+                  selected: row.matches(
+                    '[aria-checked="true"], [aria-pressed="true"], [aria-current="page"], .menu-row--active',
+                  ),
+                  edgeWidth: px(
+                    getComputedStyle(row, '::after').borderInlineStartWidth,
+                  ),
                   minHeight: px(style.minHeight),
                   rowLeft: Math.round(rowRect.left),
                   height: Math.round(rowRect.height),
@@ -838,6 +846,22 @@ describe.skipIf(!chromiumAvailable)(
           padding: 6,
           rowGap: 4,
         });
+      }
+    });
+
+    test('the account and layout menus mark their selected row with an inset edge', () => {
+      for (const name of [
+        'the sidebar account menu',
+        'the breadcrumb’s layout switcher',
+      ]) {
+        const menu = fine.menus.find((entry) => entry.name === name);
+        const selected = menu?.rows.filter((row) => row.selected) ?? [];
+        expect(selected, name).toHaveLength(1);
+        expect(selected[0]?.edgeWidth, name).toBe(2);
+        expect(
+          menu?.rows.filter((row) => !row.selected).map((row) => row.edgeWidth),
+          name,
+        ).toEqual(menu?.rows.filter((row) => !row.selected).map(() => 0));
       }
     });
 

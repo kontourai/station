@@ -404,7 +404,7 @@ export function GlobalFind({
           search.data?.state === 'complete');
   return (
     <Dialog
-      title={projectId ? 'Search Project' : 'Search this Station'}
+      title={projectId ? 'Search project' : 'Search this Station'}
       closeLabel="Close search"
       onClose={onClose}
       initialFocusRef={input}
@@ -479,7 +479,7 @@ export function GlobalFind({
             onProject(event.target.value || undefined);
           }}
         >
-          <option value="">All Projects</option>
+          <option value="">All projects</option>
           {[...projectChoices].map((id) => (
             <option key={id} value={id}>
               {projectName(id)}

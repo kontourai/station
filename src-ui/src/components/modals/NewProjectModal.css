@@ -506,6 +506,11 @@
   flex-basis: 100%;
 }
 
+.new-project-modal__progress-actions .button[aria-busy="true"] {
+  opacity: 1;
+  color: var(--st-text);
+}
+
 .new-project-modal__set-aside {
   margin-inline-end: auto;
 }
@@ -522,8 +527,4 @@
 [data-sheet] .new-project-modal__set-aside {
   margin-inline-end: 0;
   text-align: center;
-}
-
-.new-project-modal__set-aside > .button {
-  min-block-size: var(--touch-target-min, auto);
 }

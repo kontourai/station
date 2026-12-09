@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { StatusGlyph } from '../status/StatusGlyph';
+import {
+  type SetupStepStatus,
+  StatusGlyph,
+  setupStepStatusLabel,
+} from '../status/StatusGlyph';
 
 const steps = [
   { key: 'check', label: 'Check the repository' },
@@ -28,27 +32,23 @@ function CloneElapsed({ startedAt }: { startedAt: string }) {
 export function NewProjectSteps({
   step,
   detail,
+  errorDetail,
   state,
   startedAt,
   includesClone = true,
 }: {
   step: Step;
   detail?: string;
-  state: 'running' | 'failed' | 'done' | 'waiting';
+  errorDetail?: string;
+  state: SetupStepStatus;
   startedAt?: string;
   includesClone?: boolean;
 }) {
   const current = steps.findIndex(({ key }) => key === step);
-  const announcement = {
-    running: 'In progress',
-    done: 'Done',
-    waiting: 'Not started',
-    failed: "Didn't finish",
-  }[state];
   return (
     <>
       <span className="sr-only" role="status">
-        {steps[current]?.label}. {announcement}.
+        {steps[current]?.label}. {setupStepStatusLabel(state)}.
       </span>
       <ol className="new-project-steps" aria-label="Project setup steps">
         {steps.map(({ key, label }, index) => {
@@ -71,6 +71,11 @@ export function NewProjectSteps({
               {index === current && detail && (
                 <p className="new-project-steps__detail" role="status">
                   {detail}
+                </p>
+              )}
+              {index === current && errorDetail && (
+                <p className="new-project-steps__detail" role="alert">
+                  {errorDetail}
                 </p>
               )}
             </li>

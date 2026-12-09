@@ -640,10 +640,11 @@ provider calls and at response-body release.
 `{requestId, sourceUrl, sourceRef?, subdirectory?}`. Retain the UUID `requestId` across uncertain
 responses. This host-local operation uses the operator's Git configuration;
 operator authority is required for every read and write. The operator can start,
-cancel, or retry from their own paired device or tailnet browser. Agent-originated
-internal requests and collaborator or delegated credentials are refused. That refusal is 403 with
-`code: "repository_operator_required"`; other 403s on these paths come from
-request admission (origin, device scope, sign-in) and carry their own codes.
+cancel, or retry from their own paired device or tailnet browser. Project route
+admission returns 404 to members. Agent-originated internal requests that reach
+the acquisition routes receive 403 with `code: "repository_operator_required"`.
+Other request admission refusals, including origin, device scope and sign-in,
+carry their own codes.
 
 The response is `{success:true,data}` where `data.phase` is `acquiring`, `ready`,
 `failed` or `cancelled`. A ready receipt includes `checkoutPath`, `canonicalRemote` and

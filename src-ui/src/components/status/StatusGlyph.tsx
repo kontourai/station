@@ -51,32 +51,33 @@ export function statusGlyphPresentation(
 }
 
 const setupStatus = {
-  done: { state: 'Completed', label: 'Done' },
-  waiting: { state: 'Ready', label: 'Not started' },
-  failed: { state: 'Failed', label: "Didn't finish" },
+  done: STATUS_GLYPH_BY_STATE.Completed,
+  waiting: { ...STATUS_GLYPH_BY_STATE.Ready, ariaLabel: 'Not started' },
+  failed: { ...STATUS_GLYPH_BY_STATE.Failed, ariaLabel: "Didn't finish" },
+  unknown: { ...STATUS_GLYPH_BY_STATE.Draft, ariaLabel: 'Not confirmed' },
 } as const;
 
+export type SetupStepStatus = keyof typeof setupStatus | 'running';
+
+export function setupStepStatusLabel(step: SetupStepStatus): string {
+  return step === 'running' ? 'In progress' : setupStatus[step].ariaLabel;
+}
+
 export function StatusGlyph(
-  props:
-    | { state: SessionStateLabel }
-    | { step: keyof typeof setupStatus | 'running' },
+  props: { state: SessionStateLabel } | { step: SetupStepStatus },
 ) {
-  let state: SessionStateLabel;
-  let label: string | undefined;
-  if ('step' in props) {
-    if (props.step === 'running')
-      return <Spinner size={16} label="In progress" />;
-    ({ state, label } = setupStatus[props.step]);
-  } else {
-    state = props.state;
-  }
-  const presentation = statusGlyphPresentation(state);
+  if ('step' in props && props.step === 'running')
+    return <Spinner size={16} label={setupStepStatusLabel(props.step)} />;
+  const presentation =
+    'step' in props
+      ? setupStatus[props.step]
+      : statusGlyphPresentation(props.state);
   return (
     <span
       className={`status-glyph status-glyph--${presentation.color}`}
-      data-lifecycle-state={state}
+      data-lifecycle-state={'state' in props ? props.state : undefined}
       role="img"
-      aria-label={label ?? presentation.ariaLabel}
+      aria-label={presentation.ariaLabel}
     >
       {presentation.glyph}
     </span>

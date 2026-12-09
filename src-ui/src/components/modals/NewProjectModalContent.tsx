@@ -613,7 +613,13 @@ function NewProjectFrame({
             ) : (
               <NewProjectSteps
                 step="create"
-                state={submission.hasCreatedProject ? 'done' : 'failed'}
+                state={
+                  submission.hasCreatedProject
+                    ? 'done'
+                    : unavailable
+                      ? 'failed'
+                      : 'unknown'
+                }
                 detail={
                   submission.hasCreatedProject
                     ? undefined
@@ -624,9 +630,9 @@ function NewProjectFrame({
                 includesClone={Boolean(
                   submission.recovery.pending?.draft.repositoryAcquisitionId,
                 )}
+                errorDetail={submission.error ?? undefined}
               />
             )}
-            {submission.error && <p role="alert">{submission.error}</p>}
           </div>
           <ResponsiveSurfaceActions className="new-project-modal__actions new-project-modal__progress-actions">
             {running ? (

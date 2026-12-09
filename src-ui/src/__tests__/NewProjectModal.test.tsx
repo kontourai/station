@@ -2733,6 +2733,7 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
     for (const label of ['Check the repository', 'Clone', 'Create the project'])
       expect(within(list).getByText(label)).toBeTruthy();
+    expect(within(list).getByLabelText('In progress')).toBeTruthy();
     expect(await within(list).findByText(/^0:4[4-9]$/)).toBeTruthy();
     expect(
       screen.getByText(
@@ -2871,6 +2872,17 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(
       await screen.findByText('Stopped when Station restarted.'),
     ).toBeTruthy();
+    const steps = screen.getByRole('list', { name: 'Project setup steps' });
+    const glyphs = within(steps).getAllByRole('img');
+    expect(glyphs.map((glyph) => glyph.getAttribute('aria-label'))).toEqual([
+      'Done',
+      "Didn't finish",
+      'Not started',
+    ]);
+    expect(
+      glyphs.every((glyph) => !glyph.hasAttribute('data-lifecycle-state')),
+    ).toBe(true);
+    expect(screen.getByText("Clone. Didn't finish.")).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'Open project anyway' }),
     ).toBeNull();
