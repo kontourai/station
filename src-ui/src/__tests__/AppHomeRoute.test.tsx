@@ -1652,12 +1652,7 @@ describe('App home route resolution', () => {
     },
   );
 
-  /**
-   * #928 coding stack: the built-in Coding layout's centre renders Chat, so
-   * the dock's Chat is suspended — one chat event owner, the centre's — while
-   * the region shells stay mounted for every other pane.
-   */
-  describe('the Coding layout owns Chat in its centre', () => {
+  describe('Chat ownership on the Chats and app View routes', () => {
     const openBottom = () => ({
       ...regionModelStub(),
       regions: {
@@ -1670,8 +1665,8 @@ describe('App home route resolution', () => {
     });
 
     test('on a wide fine-pointer screen: one chat owner, the centre’s, and the region host stays', async () => {
-      window.history.replaceState({}, '', '/projects/demo/layouts/coding');
-      hooks.layout = { data: { type: 'coding' }, isLoading: false };
+      window.history.replaceState({}, '', '/chats?project=demo');
+      hooks.chatWorkspace = true;
       hooks.regionModel = openBottom();
 
       render(<App />);
@@ -1699,7 +1694,7 @@ describe('App home route resolution', () => {
      * pending, and an unknown layout mounts no dock host at all.
      */
     test('while the layout record is pending but idle (a restoring cache), no dock host mounts; it mounts once the record arrives', async () => {
-      window.history.replaceState({}, '', '/projects/demo/layouts/coding');
+      window.history.replaceState({}, '', '/projects/demo/layouts/tooling');
       hooks.layout = { data: undefined, isLoading: false, isPending: true };
       hooks.regionModel = openBottom();
 
@@ -1712,16 +1707,15 @@ describe('App home route resolution', () => {
       expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
 
       hooks.layout = {
-        data: { type: 'coding' },
+        data: { type: 'coding', config: { plugin: 'fixture-plugin' } },
         isLoading: false,
         isPending: false,
       };
       await act(async () => rerender(<App />));
 
-      // The answer releases the gate: the host mounts (for the other
-      // regions), with Chat still the centre's, never the dock's.
+      // The declared app View keeps Chat in the dock.
       expect(registerRegionSurfaceHost).toHaveBeenCalledTimes(1);
-      expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
+      expect(screen.getByTestId('ambient-chat-controller')).toBeTruthy();
     });
 
     /**
@@ -1731,7 +1725,7 @@ describe('App home route resolution', () => {
      * Re-checking a failure must leave the dock host where it is.
      */
     test('re-checking a failed layout read keeps the dock host mounted', async () => {
-      window.history.replaceState({}, '', '/projects/demo/layouts/coding');
+      window.history.replaceState({}, '', '/projects/demo/layouts/tooling');
       const outage = new TypeError('Failed to fetch');
       hooks.layout = {
         data: undefined,
@@ -1776,7 +1770,7 @@ describe('App home route resolution', () => {
     });
 
     test('a plugin layout typed coding keeps Chat in the dock', async () => {
-      window.history.replaceState({}, '', '/projects/demo/layouts/coding');
+      window.history.replaceState({}, '', '/projects/demo/layouts/tooling');
       hooks.layout = {
         data: { type: 'coding', config: { plugin: 'fixture-plugin' } },
         isLoading: false,
@@ -1789,20 +1783,21 @@ describe('App home route resolution', () => {
       expect(screen.getByTestId('ambient-chat-controller')).toBeTruthy();
     });
 
-    test('a phone reads Coding chat in the workbench without a second dock controller', async () => {
+    test('a phone opens Chats without a second dock controller', async () => {
       const width = window.innerWidth;
       Object.defineProperty(window, 'innerWidth', {
         configurable: true,
         value: 390,
       });
       try {
-        window.history.replaceState({}, '', '/projects/demo/layouts/coding');
-        hooks.layout = { data: { type: 'coding' }, isLoading: false };
+        window.history.replaceState({}, '', '/chats?project=demo');
+        hooks.chatWorkspace = true;
         hooks.regionModel = openBottom();
 
         render(<App />);
         await act(async () => undefined);
 
+        expect(screen.getByTestId('fullscreen-chat-controller')).toBeTruthy();
         expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
       } finally {
         Object.defineProperty(window, 'innerWidth', {

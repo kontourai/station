@@ -478,14 +478,14 @@ function App({
   const [homeSurfaceSettledFor, setHomeSurfaceSettledFor] = useState<
     string | null
   >(null);
-  if (homeSurface.status !== 'pending') {
-    const settledFor =
+  useEffect(() => {
+    if (homeSurface.status === 'pending') return;
+    setHomeSurfaceSettledFor(
       homeSurface.status === 'resolved' || homeSurface.status === 'empty'
         ? homeSurfaceIdentity
-        : null;
-    if (settledFor !== homeSurfaceSettledFor)
-      setHomeSurfaceSettledFor(settledFor);
-  }
+        : null,
+    );
+  }, [homeSurface.status, homeSurfaceIdentity]);
   const homeSurfaceSettled = homeSurfaceSettledFor === homeSurfaceIdentity;
 
   const chatsPreviewPending =
