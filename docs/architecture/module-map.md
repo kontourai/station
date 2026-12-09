@@ -24,6 +24,7 @@ Prefer an intent-shaped Interface over storage-shaped operations. Compose requir
 The optional [Durable Station Agent](#durable-station-agent) owner sits above the engine-neutral kernel.
 
 - [Work and projects](modules/work-and-projects.md)
+  - [SetupBundleService](modules/work-and-projects.md#setupbundleservice)
 - [Orchestration and providers](modules/orchestration.md)
 - [Workspace surfaces](modules/workspace-surfaces.md)
 - [Identity, access and remote connections](modules/identity-and-access.md)

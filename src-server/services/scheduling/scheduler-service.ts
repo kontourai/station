@@ -124,6 +124,10 @@ export class SchedulerService {
 
   // ── Aggregated reads ──
 
+  listBuiltinJobs(): Promise<SchedulerJob[]> {
+    return this.builtin.listJobs();
+  }
+
   async listJobs(): Promise<SchedulerJob[]> {
     // A scheduler provider's durable state is authoritative.  In particular,
     // swallowing the built-in ledger's typed unavailable result here would
@@ -280,9 +284,15 @@ export class SchedulerService {
    */
   async createJob(
     opts: AddJobOpts,
+    options: { initiallyDisabled?: true } = {},
   ): Promise<{ readonly output: string; readonly name: string }> {
     const providerId = opts.provider || this.builtin.id;
-    if (providerId === this.builtin.id) return this.builtin.createJob(opts);
+    if (providerId === this.builtin.id)
+      return this.builtin.createJob(opts, options.initiallyDisabled);
+    if (options.initiallyDisabled)
+      throw new Error(
+        'Creating a disabled job requires the built-in scheduler',
+      );
     if (!opts.name) throw new Error('Job name is required');
     return {
       output: await this.getProvider(providerId).addJob(opts),
