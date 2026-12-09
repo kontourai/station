@@ -1154,6 +1154,7 @@ describe('ProjectSidebar live-work badge', () => {
         ],
         pendingCount: 2,
         needsYouCount: 2,
+        needsYouCountByProject: { studio: 2 },
       });
       client.setQueryData<Notification[]>(
         ['notifications', base, 'operator', { inbox: true }],
@@ -1175,7 +1176,7 @@ describe('ProjectSidebar live-work badge', () => {
         screen.getByRole('button', { name: 'Inbox, 2 need you' }),
       );
       expect(
-        screen.getByRole('button', { name: /Studio.*Needs you: 1/i }),
+        screen.getByRole('button', { name: /Studio.*Needs you: 2/i }),
       ).toBeTruthy();
       await screen.findByRole('heading', { name: 'Needs you · 2' });
       expect(screen.getByText('First viewer’s question')).toBeTruthy();

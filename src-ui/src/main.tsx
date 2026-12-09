@@ -325,8 +325,8 @@ function renderApp(): void {
     );
     return;
   }
-  // A notification link loaded cold names its Station: hold its conversation
-  // back from the URL until the opener knows which Station that is. A
+  // Hold cold alert targets back from the URL until the opener verifies
+  // their Station. A
   // navigation before then supersedes it.
   if (!isAccountPath && !isSharedAnswerPath) {
     installNavigationPosition(() => navigationStore.getHistoryIndex());

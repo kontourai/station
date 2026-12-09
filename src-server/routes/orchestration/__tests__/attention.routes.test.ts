@@ -355,7 +355,7 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
 describe('revision-bound Inbox completion and viewer counts', () => {
   const tempDir = trackTempDirs();
 
-  test('Needs you counts only the viewer’s pending decisions across and outside Projects', async () => {
+  test('Needs you total and Project counts include only the viewer’s pending decisions', async () => {
     const home = tempDir('inbox-count-');
     const readerId = 'human:device:inbox-reader';
     const operatorId = 'human:local:operator';
@@ -391,8 +391,16 @@ describe('revision-bound Inbox completion and viewer counts', () => {
         lifecycleState: 'needs_input',
         projectSlug: 'private',
       },
-      { threadId: 'earlier-review', lifecycleState: 'review_pending' },
-      { threadId: 'deferred-question', lifecycleState: 'needs_input' },
+      {
+        threadId: 'earlier-review',
+        lifecycleState: 'review_pending',
+        projectSlug: 'public',
+      },
+      {
+        threadId: 'deferred-question',
+        lifecycleState: 'needs_input',
+        projectSlug: 'public',
+      },
       {
         threadId: 'failed-chat',
         lifecycleState: 'failed',
@@ -474,6 +482,7 @@ describe('revision-bound Inbox completion and viewer counts', () => {
         expect.objectContaining({ id: 'session-failed:failed-chat' }),
       ]),
     });
+    expect(reader.needsYouCountByProject).toEqual({ public: 1 });
     const readerIds = reader.items.map((row: { id: string }) => row.id);
     expect(readerIds).toHaveLength(5);
     const operator = (
@@ -484,6 +493,7 @@ describe('revision-bound Inbox completion and viewer counts', () => {
       )
     ).data;
     expect(operator.needsYouCount).toBe(6);
+    expect(operator.needsYouCountByProject).toEqual({ public: 3, private: 1 });
     expect(operator.items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

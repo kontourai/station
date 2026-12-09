@@ -3,6 +3,7 @@ import {
   type AttentionItem,
   type AttentionProjection,
   type AttentionSourceUnavailable,
+  attentionProjectCounts,
   type DevicePairingAttentionItem,
   type GateReviewAttentionItem,
   isAcknowledgeableAttentionKind,
@@ -573,6 +574,7 @@ export class AttentionProjectionService {
       items,
       pendingCount,
       needsYouCount: items.filter(isNeedsYouAttentionItem).length,
+      needsYouCountByProject: Object.fromEntries(attentionProjectCounts(items)),
       // #2064 review (c): absent when the read covered everything, so a
       // consumer cannot mistake an empty array for "not reported".
       ...(gateReviews.unavailable.length > 0

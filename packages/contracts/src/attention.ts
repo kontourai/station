@@ -767,6 +767,8 @@ export interface AttentionProjection {
   pendingCount: number;
   /** Pending decisions for this viewer. Older Stations omit this field. */
   needsYouCount?: number;
+  /** Pending decisions for this viewer by Project slug. Older Stations omit this field. */
+  needsYouCountByProject?: Record<string, number>;
   /**
    * Absent when the read covered every source, so a consumer cannot read an
    * empty array as "nothing was reported". See {@link AttentionSourceUnavailable}.

@@ -214,10 +214,12 @@ function ProjectSidebarImpl() {
     hostRequestAuthority,
     projects.length > 0,
   );
-  const attentionItems = attention?.items;
   const attentionByProject = useMemo(
-    () => attentionProjectCounts(attentionItems ?? []),
-    [attentionItems],
+    () =>
+      attention?.needsYouCountByProject
+        ? new Map(Object.entries(attention.needsYouCountByProject))
+        : attentionProjectCounts(attention?.items ?? []),
+    [attention],
   );
   const { namespace: durableAuthorityNamespace } = useAuthorityPersistence();
   const reorderProjectsMutation = useReorderProjectsMutation();

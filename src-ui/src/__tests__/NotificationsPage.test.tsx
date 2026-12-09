@@ -16,8 +16,16 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { getLegacyPathRedirect } from '../app-shell/routing';
 import { resetUndoableActionsForTest } from '../components/undo/undoable-actions';
+import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
+import {
+  holdColdNotificationLink,
+  installNotificationOpener,
+  openNotificationTarget,
+  setNotificationOpenNotice,
+} from '../lib/notificationStationOpen';
 import { NotificationsPage } from '../pages/NotificationsPage';
 
 const base = 'https://station.test';
@@ -358,13 +366,75 @@ test('only a visible authorized request can receive focus', () => {
   view.unmount();
 });
 
-test('a foreign Station selector cannot focus a matching local approval', () => {
-  attention.items = [approval('one')];
-  window.history.replaceState({}, '', '/inbox?approval=one&station=other');
-  mount();
-  expect(document.activeElement).not.toBe(screen.getByTestId('attention-item'));
-  expect(genericAction).not.toHaveBeenCalled();
-});
+test.each(['saved', 'unknown'] as const)(
+  'a cold alert from a %s Station cannot focus the local request with the same ID',
+  async (origin) => {
+    const local = {
+      id: 'local',
+      name: 'Local',
+      url: base,
+      environmentId: 'env-local',
+    };
+    const remote = {
+      id: 'remote',
+      name: 'Remote',
+      url: 'https://remote.test',
+      environmentId: 'env-remote',
+    };
+    let active = local;
+    const selection = Promise.withResolvers<void>();
+    const setActiveConnection = vi.fn(async () => {
+      await selection.promise;
+      active = remote;
+    });
+    const link =
+      '/notifications?q=missing&approval=one&openedNotification=one&station=env-remote';
+    window.history.replaceState({}, '', getLegacyPathRedirect(link)!);
+    holdColdNotificationLink(window.location, (params) =>
+      navigationStore.updateParams(params),
+    );
+    let outcome: ReturnType<typeof openNotificationTarget> | undefined;
+    const uninstall = installNotificationOpener((request) => {
+      outcome = openNotificationTarget(request, {
+        connections: () => (origin === 'saved' ? [local, remote] : [local]),
+        active: () => active,
+        committedActiveId: () => active.id,
+        setActiveConnection,
+        navigate: (path, params) => navigationStore.navigate(path, params),
+      });
+    });
+    try {
+      attention.items = [approval('one')];
+      const view = mount();
+      expect(screen.queryByText('Build approval one')).toBeNull();
+      expect(window.location.search).toBe('?q=missing');
+      if (origin === 'unknown') {
+        expect(await outcome).toBe('not-saved');
+        expect(setActiveConnection).not.toHaveBeenCalled();
+        return;
+      }
+      expect(setActiveConnection).toHaveBeenCalledWith(remote.id);
+      await act(async () => {
+        attention.items = [
+          { ...approval('one'), title: 'Remote build approval' },
+        ];
+        principal = 'remote-viewer';
+        selection.resolve();
+        expect(await outcome).toBe('switched');
+        view.refresh();
+      });
+      expect(screen.queryByText('Build approval one')).toBeNull();
+      expect(document.activeElement).toBe(screen.getByTestId('attention-item'));
+      expect(screen.getByText('Remote build approval')).toBeTruthy();
+      expect(
+        new URLSearchParams(window.location.search).get('openedNotification'),
+      ).toBe('one');
+    } finally {
+      uninstall();
+      setNotificationOpenNotice(null);
+    }
+  },
+);
 
 test('Mark all done holds shown updates behind one Undo and leaves requests alone', async () => {
   attention.items = [failed(), approval('one')];
@@ -445,6 +515,33 @@ test('a partial completion reports the number actually saved and refreshes both 
   expect(view.invalidate).toHaveBeenCalledWith({
     queryKey: ['notifications', base, 'operator'],
   });
+});
+
+test('a changed hidden notification does not reduce the number of displayed updates saved', async () => {
+  attention.items = [failed()];
+  notifications = [
+    stored({
+      id: 'mirror',
+      category: 'turn-failed',
+      metadata: { threadId: 'nightly' },
+    }),
+  ];
+  complete.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
+  await settleUndo();
+  expect(complete).toHaveBeenNthCalledWith(
+    2,
+    { kind: 'notification', id: 'mirror', revision: 3 },
+    expect.objectContaining({ authorityKey: 'operator' }),
+  );
+  await waitFor(() =>
+    expect(
+      toastStore.getSnapshot().map((toast) => toast.metadata?.detail),
+    ).toContain(
+      "1 of 1 updates saved. A related notification couldn't be marked done.",
+    ),
+  );
 });
 
 test('the explained failure and the redacted scheduler notice offer their own steps', () => {

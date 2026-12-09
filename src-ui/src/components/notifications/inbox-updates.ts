@@ -110,9 +110,9 @@ export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
       commit: async () => {
         const results = await Promise.allSettled(
           captured.map(async ({ target }) => {
-            if (!authority.isCurrent()) return false;
+            if (!authority.isCurrent()) return { saved: false };
             const saved = await completeInboxUpdate(target, authority);
-            if (!saved || target.kind !== 'attention') return saved;
+            if (!saved || target.kind !== 'attention') return { saved };
             const paired = await Promise.allSettled(
               (pairs.get(target.id) ?? []).flatMap((id) => {
                 const revision = revisions.get(id);
@@ -126,17 +126,29 @@ export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
                   : [];
               }),
             );
-            return paired.every(
-              (result) => result.status === 'fulfilled' && result.value,
-            );
+            return {
+              saved,
+              mirrorFailed: paired.some(
+                (result) => result.status === 'rejected' || !result.value,
+              ),
+            };
           }),
         );
         await inbox.retry();
         if (!authority.isCurrent()) return;
         const saved = results.filter(
-          (result) => result.status === 'fulfilled' && result.value,
+          (result) => result.status === 'fulfilled' && result.value.saved,
         ).length;
-        if (saved !== n) throw new Error(`${saved} of ${n} updates saved.`);
+        const mirrorFailed = results.some(
+          (result) =>
+            result.status === 'fulfilled' && result.value.mirrorFailed,
+        );
+        if (saved !== n || mirrorFailed) {
+          const mirrorDetail = mirrorFailed
+            ? " A related notification couldn't be marked done."
+            : '';
+          throw new Error(`${saved} of ${n} updates saved.${mirrorDetail}`);
+        }
       },
     });
   };
