@@ -51,6 +51,7 @@ import {
   type ProjectLayoutRefusalBody,
 } from '../../routes/projects/project-layout-admission.js';
 import { withPersonalLayoutOperation } from './personal-layout-operation.js';
+import { PLUGIN_PANE_APP_CONFIG_KEY } from './plugin-pane-app-boards.js';
 
 /**
  * The exact storage surface this service reads — narrower than
@@ -282,8 +283,12 @@ export class PersonalLayoutService {
           ...content
         } = source;
         const now = this.#now();
+        const copy = structuredClone(content);
+        // A copy is the person's own Board, not one Add to my apps made, so
+        // removing the plugin never takes it away (#6086).
+        delete copy.config[PLUGIN_PANE_APP_CONFIG_KEY];
         return {
-          ...structuredClone(content),
+          ...copy,
           owner,
           ...(input.subject ? { subject: input.subject } : {}),
           id: this.#newId(),

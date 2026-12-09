@@ -1501,7 +1501,10 @@ export {
 export type {
   PersonalLayoutCreateInput,
   PersonalLayoutUpdateInput,
+  PluginPaneAppBoard,
+  PluginPaneAppBoards,
   PluginPaneAppInput,
+  PluginPaneAppRemoval,
 } from './query-domains/personalLayouts.js';
 export {
   personalLayoutKey,
@@ -1511,8 +1514,11 @@ export {
   useDeletePersonalLayoutMutation,
   usePersonalLayoutQuery,
   usePersonalLayoutsQuery,
+  usePluginPaneAppBoardsQuery,
+  usePluginPaneAppRemovalCapability,
   usePluginPaneAppsCapability,
   usePromotePersonalLayoutMutation,
+  useRemovePluginPaneAppsMutation,
   useUpdatePersonalLayoutMutation,
 } from './query-domains/personalLayouts.js';
 // developerRuntime is intentionally NOT re-exported here. Its hooks are the

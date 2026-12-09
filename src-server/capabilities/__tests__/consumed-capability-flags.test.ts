@@ -1189,6 +1189,63 @@ const CONSUMED_FLAGS: Record<
     });
     return response.status === 201;
   },
+  // GET /api/me/layouts/from-plugin-pane/boards names an app Add to my apps
+  // made, and POST /api/me/layouts/from-plugin-pane/remove takes it away.
+  pluginPaneAppRemoval: async () => {
+    const home = makeTempDir('pane-app-removal-flag-');
+    const routes = createPersonalLayoutRoutes(
+      ownedLayoutStore(new FileStorageAdapter(home)),
+      {
+        resolvePrincipal: () => humanPrincipal('test', 'owner', 'Owner'),
+        listAgents: async () => [],
+        paneAppsEnabled: () => true,
+      },
+    );
+    await routes.request('/layouts', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        slug: 'drops',
+        name: 'Drops',
+        config: {
+          plugin: 'drops',
+          paneApp: {
+            plugin: 'drops',
+            paneId: 'drops-workspace',
+            component: 'drops-workspace',
+            name: 'Drops',
+          },
+          tabs: [
+            {
+              id: 'main',
+              label: 'Drops',
+              component: { kind: 'plugin-component', name: 'drops-workspace' },
+            },
+          ],
+        },
+      }),
+    });
+    const listed = await routes.request(
+      '/layouts/from-plugin-pane/boards?plugin=drops',
+    );
+    const named = (await listed.json()) as {
+      data?: { remove?: { slug: string }[] };
+    };
+    const removal = await routes.request('/layouts/from-plugin-pane/remove', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        plugin: 'drops',
+        slugs: (named.data?.remove ?? []).map((board) => board.slug),
+      }),
+    });
+    const removed = (await removal.json()) as { data?: { removed?: string[] } };
+    return (
+      listed.status === 200 &&
+      removal.status === 200 &&
+      removed.data?.removed?.[0] === 'drops'
+    );
+  },
   // POST /api/diagnostics/troubleshoot/prepare writes a run and answers the
   // seed wherever the runtime mounts it with a troubleshoot service.
   troubleshootPrepare: async () => {
@@ -1324,6 +1381,7 @@ describe('consumed capability flags match what their routes serve', () => {
     newChatDefault: { personal: true, hosted: true },
     pluginAgentEngines: { personal: true, hosted: true },
     pluginPaneApps: { personal: true, hosted: true },
+    pluginPaneAppRemoval: { personal: true, hosted: true },
   };
 
   test('every flag a deployment withdraws has a row', () => {

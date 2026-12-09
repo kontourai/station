@@ -450,6 +450,13 @@
   font-size: var(--st-prose);
   color: var(--text-secondary);
 }
+.plugins__confirm-error {
+  margin-bottom: var(--k-space-4);
+}
+.plugins__confirm-delete:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
 .plugins__confirm-actions {
   display: flex;
   gap: 0.5rem;

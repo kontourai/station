@@ -1302,6 +1302,13 @@ export interface StationCapabilityFlags {
    * plugin's pane that needs no project as the caller's own app.
    */
   pluginPaneApps?: boolean;
+  /**
+   * #6086: `GET /api/me/layouts/from-plugin-pane/boards` names the caller's
+   * apps made from a plugin's panes, and
+   * `POST /api/me/layouts/from-plugin-pane/remove` removes the unchanged ones
+   * once the plugin is removed.
+   */
+  pluginPaneAppRemoval?: boolean;
   peerChatTunnelV1?: boolean;
   delegationLocalConversationV1?: boolean;
   /**

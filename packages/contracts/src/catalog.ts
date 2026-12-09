@@ -1,4 +1,8 @@
 import { layoutUsesRepositoryWorkspace } from './layout.js';
+import {
+  isWorkspacePaneAppScreen,
+  parseWorkspacePaneDescriptor,
+} from './workspace-pane.js';
 
 export interface SkillSourceContext {
   kind: 'agent' | 'plugin' | 'user' | 'asset';
@@ -493,14 +497,18 @@ export function deriveRegistryAppFacts(input: {
       if (requirement.session === true || requirement.run === true)
         worksWith.add('chats-and-agents');
     }
-    const needsProject =
-      requirements.length > 0 &&
-      requirements.every((requirement) => requirement.project === true);
+    // A pane opens as a screen of its own exactly when Library offers Add to
+    // my apps for it: the one rule the server's add route also applies.
+    const descriptor = parseWorkspacePaneDescriptor(pane);
+    const appScreen =
+      descriptor !== null &&
+      descriptor.provenance.pluginId === manifest.name &&
+      isWorkspacePaneAppScreen(descriptor);
     const regions = Array.isArray(pane.placement.supportedRegions)
       ? pane.placement.supportedRegions
       : [];
     if (regions.includes('primary') || regions.includes('standalone'))
-      opensAs.add(needsProject ? 'project-view' : 'screen');
+      opensAs.add(appScreen ? 'screen' : 'project-view');
     if (regions.includes('secondary') || regions.includes('docked'))
       opensAs.add('pane');
     const actions = layoutPromptActions(pane.actions, manifest.name);
