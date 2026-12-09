@@ -1,0 +1,33 @@
+{
+  "revision": "ca581a6381050c5d847d548fa63961ee0a313814",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the automation and webhook service rows and the linked background-services poll flow. Scheduling, transport, normalization and ledger ownership still apply. The poll now persists the partial coverage cursor and passes fresh runs behind it to the ledger. Fixture tests cover polling and intent readback.","inputs":["docs/architecture/module-map.md","src-server/services/automation/automation-intake.ts","src-server/services/automation/github-poll.ts","src-server/services/automation/github-workflow-run.ts","src-server/services/automation/repair-controller.ts","src-server/services/scheduling/external-monitor.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the poll and isolated repair rows. Observation still uses the bounded delivery ledger. The repair controller now compares the event's base repository without regard to ASCII case. Head repository, branch, current grant, profile, review and publication checks still apply.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/services/automation/repair-controller.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the bounded poll and matcher sections against the exported workflow-run normalizer and poll step, Station intake, the intent reader and the ledger. A fork has no branch, the base repository ignores ASCII case, and a partial look saves its coverage cursor. Recorded REST fixtures cover fork intent readback and a fresh run behind that cursor after restart. The user guide gives the same matching rules. No live GitHub or engine run.","inputs":["docs/design/automations.md","src-server/services/automation/automation-intake.ts","src-server/services/automation/github-poll.ts","src-server/services/automation/github-workflow-run.ts","src-server/services/automation/repair-controller.ts","src-server/services/scheduling/external-monitor.ts","packages/contracts/src/automation.ts","src-server/services/automation/automation-intent.ts","src-server/services/automation/automation-ledger.ts","src-server/services/automation/__tests__/github-poll.test.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Automation entry against the contract delta. New workflow-run fields and repository comparison leave the terminology and mode meanings intact. The existing sentence calling GitHub rules a future trigger predates their preview. Current preview behavior is described in the Automation design and user guide.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked isolated repair setup and authority against the repair controller. The base event repository now ignores ASCII case. The local origin and configured execution profile retain their exact checks, and a fork still fails the same-repository and main-branch requirements. No live repair was run.","inputs":["docs/guides/agent-efficiency.md","src-server/services/automation/repair-controller.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the locked package and snapshot delta. Only Telltale 0.1.0 changes to 0.1.3, with the published integrity, unchanged Node floor and an empty dependency snapshot. It adds no lifecycle hook or approval. The existing root esbuild approval expired after December 8 UTC.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the retained isolated-repair maintenance exception. Comparing the event repository without regard to ASCII case does not change preview selection or the exception for settling retained work.","inputs":["docs/guides/feature-previews.md","src-server/services/automation/repair-controller.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the contracts link and client/server compatibility guidance. New optional fields in retained workflow-run intents introduce no endpoint or transport change. The reference explains which events carry the fields.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed the Telltale-only lock delta and poll field changes. The poll keeps the same GitHub endpoint, credential handling and local storage. It retains repository provenance already present in each workflow-run response and drops a fork's branch. The policy makes no claim about individual workflow-run fields.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/api.md","note":"Checked isolated repair status, profile and grant routes against the changed repository check. Route inputs, current operator checks and publication authorization are unaffected. The automation deliveries API already includes both the coverage outcome and optional cursor.","inputs":["docs/reference/api.md","src-server/services/automation/repair-controller.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the workflow-run field list against the package export, retained intent decode, matcher and poll projection. Tests cover new and pre-upgrade intent fields, rejection of an unknown field, ASCII-only matching and the persisted cursor after a partial response.","inputs":["docs/reference/contracts.md","packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed the Telltale-only lock delta. It adds no dependency or data collection in the Android app. Station's host poll still uses the same endpoint and credentials. No device run.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the GitHub automation observations preview and the Settings route for deliveries. The preview, poll interval, bounded private history and in-flight cancellation still apply. Poll records can show a newer cursor together with partial coverage.","inputs":["docs/user/settings.md","src-server/services/automation/github-poll.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the automation reference update against the contracts scope. The workflow-run field list remains a domain declaration and brings no dependency into the contracts package.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

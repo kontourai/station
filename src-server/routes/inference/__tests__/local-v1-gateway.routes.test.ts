@@ -343,6 +343,7 @@ test.each(['openai', 'anthropic'] as const)(
     expect(streaming.headers.get('content-type')).toContain(
       'text/event-stream',
     );
+    expect(streaming.headers.get('x-accel-buffering')).toBe('no');
     const body = await streaming.text();
     expect(body).toContain('"answer"');
     expect(body).toContain(

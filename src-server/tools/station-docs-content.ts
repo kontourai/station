@@ -533,7 +533,7 @@ export const STATION_DOCS_BUNDLE: StationDocsBundle = {
       source: 'docs/learn/atlas.json',
       url: 'https://github.com/kontourai/station/blob/HEAD/docs/learn/atlas.json',
       markdown:
-        "How a Project gives work a durable identity, binds it to files, and carries Tasks from intent to an execution attempt.\n\nThis is a reading path through shipped documentation, not live state or a completed semantic audit.\n\nQuestions:\n- Which record owns the work when no engine is running?\n- Can a workspace move without silently changing the Task's identity?\n- What does a failed or uncertain dispatch leave behind?\n\nRead module topics with get_station_docs_topic:\n- architecture-projectfiletransactions: ProjectFileTransactions\n- architecture-projectidentity: ProjectIdentity\n- architecture-project-tool-defaults: Project tool defaults\n- architecture-taskdispatcher-and-taskgraph: TaskDispatcher and TaskGraph\n- architecture-taskreviewthreads: TaskReviewThreads\n- architecture-whole-task-basis-collection: Whole Task Basis collection\n- architecture-project-session-directory: Project session directory\n- architecture-starterworkregistry: StarterWorkRegistry\n- architecture-project-working-configuration: Project working configuration\n- architecture-project-library: Project Library\n\nCanonical reading:\n- docs/user/concepts.md\n- docs/design/portable-project-identity.md\n- docs/design/task-dispatcher.md\n- docs/reference/task-basis-mcp-app.md\n- docs/learn/walkthroughs.md#projects-and-tasks\n- docs/guides/agent-efficiency.md",
+        "How a Project gives work a durable identity, binds it to files, and carries Tasks from intent to an execution attempt.\n\nThis is a reading path through shipped documentation, not live state or a completed semantic audit.\n\nQuestions:\n- Which record owns the work when no engine is running?\n- Can a workspace move without silently changing the Task's identity?\n- What does a failed or uncertain dispatch leave behind?\n\nRead module topics with get_station_docs_topic:\n- architecture-projectfiletransactions: ProjectFileTransactions\n- architecture-setupbundleservice: SetupBundleService\n- architecture-projectidentity: ProjectIdentity\n- architecture-project-tool-defaults: Project tool defaults\n- architecture-taskdispatcher-and-taskgraph: TaskDispatcher and TaskGraph\n- architecture-taskreviewthreads: TaskReviewThreads\n- architecture-whole-task-basis-collection: Whole Task Basis collection\n- architecture-project-session-directory: Project session directory\n- architecture-starterworkregistry: StarterWorkRegistry\n- architecture-project-working-configuration: Project working configuration\n- architecture-project-library: Project Library\n\nCanonical reading:\n- docs/user/concepts.md\n- docs/design/portable-project-identity.md\n- docs/design/task-dispatcher.md\n- docs/reference/task-basis-mcp-app.md\n- docs/learn/walkthroughs.md#projects-and-tasks\n- docs/guides/agent-efficiency.md",
       summary:
         'How a Project gives work a durable identity, binds it to files, and carries Tasks from intent to an execution attempt.',
       tags: ['architecture', 'work'],
@@ -550,6 +550,19 @@ export const STATION_DOCS_BUNDLE: StationDocsBundle = {
       summary:
         'Interface, composition, invariants, and documented evidence for ProjectFileTransactions.',
       tags: ['architecture', 'work', 'ProjectFileTransactions'],
+      parentId: 'architecture-work',
+    },
+    {
+      id: 'architecture-setupbundleservice',
+      title: 'SetupBundleService',
+      source:
+        'docs/architecture/modules/work-and-projects.md#setupbundleservice',
+      url: 'https://github.com/kontourai/station/blob/HEAD/docs/architecture/modules/work-and-projects.md#setupbundleservice',
+      markdown:
+        'Shipped architecture reference. Source and test links describe evidence to inspect; they do not establish live state or that those tests have been executed for this installation.\n\n## SetupBundleService\n\n[SetupBundleService](../../../src-server/services/setup-bundle/setup-bundle-service.ts)\nreads selected setup through the Project, Agent, Skill and built-in scheduler\nowners. A closed v1 contract and explicit projection exclude machine bindings,\noperator credentials and conversation records. The text scan redacts known\ncredentials in authored fields and refuses recognizable credentials on import.\n\nThe personal operator routes recheck current authority and the preview before\npublication. Preview and apply share one planning pass. Apply refreshes the\nplan against live state and checks an expected preview digest when supplied.\nIt uses the Project and Layout transactions, runtime Agent mutation runner,\nSkill package writer and scheduler ledger. The Agent runner schedules live\nreconciliation after each durable Agent write. Each write\ncommits independently. A write failure stops the batch with the completed\nentries so the operator can preview again. Jobs start disabled in the ledger.\nSee [Setup Bundles](../../reference/cli.md#setup-bundle).',
+      summary:
+        'Interface, composition, invariants, and documented evidence for SetupBundleService.',
+      tags: ['architecture', 'work', 'SetupBundleService'],
       parentId: 'architecture-work',
     },
     {

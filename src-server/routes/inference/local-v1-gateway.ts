@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { type Context, Hono } from 'hono';
-import { streamSSE } from 'hono/streaming';
 import { classifyOperatorCredentialPosition } from '../../security/host-operator-credential.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
@@ -23,6 +22,7 @@ import {
   RequestBodyTooLargeError,
   readRequestText,
 } from '../schemas/schema-validation.js';
+import { streamSSE } from '../sse-response.js';
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const GENERATION_TIMEOUT_MS = 120_000;
