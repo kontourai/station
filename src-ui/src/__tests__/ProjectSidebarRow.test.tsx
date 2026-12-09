@@ -396,7 +396,7 @@ describe('collapsed project view navigation', () => {
   afterEach(() => vi.unstubAllGlobals());
   test('opens views on demand, selects the layout and returns focus on Escape', async () => {
     layoutsQueryMock.mockReturnValue({
-      data: [{ slug: 'coding', name: 'Coding' }],
+      data: [{ slug: 'reports', name: 'Reports' }],
       isPending: false,
       isError: false,
     });
@@ -416,7 +416,7 @@ describe('collapsed project view navigation', () => {
     trigger.focus();
     fireEvent.click(trigger);
     expect(
-      screen.getByRole('dialog', { name: 'Demo Project views in sidebar' }),
+      screen.getByRole('dialog', { name: 'Demo Project views' }),
     ).toBeTruthy();
     expect(setProject).not.toHaveBeenCalled();
     expect(layoutsQueryMock).toHaveBeenLastCalledWith('demo', {
@@ -430,30 +430,30 @@ describe('collapsed project view navigation', () => {
     if (!press.defaultPrevented) act(() => trigger.focus());
     fireEvent.click(trigger);
     expect(
-      screen.queryByRole('dialog', { name: 'Demo Project views in sidebar' }),
+      screen.queryByRole('dialog', { name: 'Demo Project views' }),
     ).toBeNull();
     fireEvent.click(trigger);
     fireEvent.keyDown(
-      screen.getByRole('dialog', { name: 'Demo Project views in sidebar' }),
+      screen.getByRole('dialog', { name: 'Demo Project views' }),
       { key: 'Escape' },
     );
     expect(
-      screen.queryByRole('dialog', { name: 'Demo Project views in sidebar' }),
+      screen.queryByRole('dialog', { name: 'Demo Project views' }),
     ).toBeNull();
     expect(document.activeElement).toBe(trigger);
     fireEvent.click(trigger);
-    fireEvent.click(await screen.findByRole('button', { name: 'Coding' }));
-    expect(setLayout).toHaveBeenCalledWith('demo', 'coding');
+    fireEvent.click(await screen.findByRole('button', { name: 'Reports' }));
+    expect(setLayout).toHaveBeenCalledWith('demo', 'reports');
     expect(onNavigate).toHaveBeenCalledOnce();
     expect(
-      screen.queryByRole('dialog', { name: 'Demo Project views in sidebar' }),
+      screen.queryByRole('dialog', { name: 'Demo Project views' }),
     ).toBeNull();
   });
 
   test('a failed view read offers recovery rather than cached layout navigation', () => {
     const retry = vi.fn();
     layoutsQueryMock.mockReturnValue({
-      data: [{ slug: 'coding', name: 'Coding' }],
+      data: [{ slug: 'reports', name: 'Reports' }],
       isPending: false,
       isError: true,
       refetch: retry,
@@ -470,12 +470,12 @@ describe('collapsed project view navigation', () => {
       screen.getByRole('button', { name: /^Demo Project views/ }),
     );
     const popup = screen.getByRole('dialog', {
-      name: 'Demo Project views in sidebar',
+      name: 'Demo Project views',
     });
     expect(within(popup).getByRole('alert').textContent).toContain(
       "Couldn't load views",
     );
-    expect(within(popup).queryByRole('button', { name: 'Coding' })).toBeNull();
+    expect(within(popup).queryByRole('button', { name: 'Reports' })).toBeNull();
     fireEvent.click(within(popup).getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledOnce();
   });
