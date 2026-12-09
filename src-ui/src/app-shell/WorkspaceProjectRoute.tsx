@@ -1,3 +1,4 @@
+import { BUILTIN_REVIEW_LAYOUT } from '@kontourai/station-contracts/layout';
 import type { MemberProjectView } from '@kontourai/station-contracts/project';
 import { lazy } from 'react';
 import { ErrorState, SkeletonBlock } from '../components/state';
@@ -142,7 +143,7 @@ function ProjectSubpage({
       );
       break;
     case 'layout':
-      if (route.layoutSlug === 'review') {
+      if (route.layoutSlug === BUILTIN_REVIEW_LAYOUT.slug) {
         content = (
           <>
             <button

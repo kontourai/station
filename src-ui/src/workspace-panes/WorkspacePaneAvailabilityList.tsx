@@ -1,14 +1,15 @@
 import type { WorkspacePaneAvailabilityAction } from '@kontourai/station-contracts/workspace-pane-availability';
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import { PlugGlyph } from '../components/icons/Glyph';
+import { PaneChooserRow } from '../components/NavRow';
 import { useStationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
 import { requestTroubleshoot } from '../lib/troubleshootEvents';
-import { PaneChooserRow } from './PaneChooserRow';
 import {
   presentWorkspacePaneAvailability,
   type WorkspacePaneAvailabilityCatalogEntry,
 } from './workspacePaneAvailabilityPresentation';
 import { builtinWorkspacePaneGlyph } from './workspacePaneGlyphs';
+import './RegionEmptyChooser.css';
 import './WorkspacePaneAvailabilityList.css';
 
 export interface WorkspacePaneAvailabilityListProps {

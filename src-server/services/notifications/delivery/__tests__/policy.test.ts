@@ -622,6 +622,20 @@ describe('plan() — per-Project notification settings (#5072)', () => {
     ).toBe('send:nothing-focused');
   });
 
+  test('with Project overrides retired, stored Off follows the Station notification default', () => {
+    const steps = plan(
+      input({
+        env: turn('done'),
+        prefs: prefs({
+          agentNotifications: 'all',
+          perProject: { 'project-a': 'off' },
+        }),
+        projectSettings: false,
+      }),
+    );
+    expect(decision(steps, PHONE)).toBe('send:nothing-focused');
+  });
+
   test('a subsystem that is not a Project’s own work is never muted by its level', () => {
     const pairing: NotificationEnvelopeV1 = {
       ...approval,

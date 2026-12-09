@@ -65,6 +65,7 @@ export async function readTaskPullRequestFacts(input: {
   /** The request's own session read check, per keep's provenance. */
   canRead: (sessionId: string) => boolean;
   providers: () => IPullRequestProvider[];
+  mergeQueueRepository?: string;
   /**
    * A pull request's agent feedback, as this request may see it: undefined
    * unless the preview is on and the reader may read the chat that gets it.
@@ -119,6 +120,7 @@ export async function readTaskPullRequestFacts(input: {
     input.providers,
     input.deadlineMs ?? DEFAULT_DEADLINE_MS,
     now,
+    input.mergeQueueRepository,
   );
 
   // Once per pull request and Task run, read after the provider so it is
@@ -174,6 +176,7 @@ async function readBounded(
   providers: () => IPullRequestProvider[],
   deadlineMs: number,
   now: () => Date,
+  mergeQueueRepository?: string,
 ): Promise<Map<string, Omit<TaskPullRequestFact, keyof Identity>>> {
   const results = new Map<string, Omit<TaskPullRequestFact, keyof Identity>>();
   let next = 0;
@@ -183,6 +186,10 @@ async function readBounded(
       // Never rejects: a provider failure is an `unavailable` read.
       const read = await readPullRequestByIdentity(providers, identity, {
         status: true,
+        includeMergeQueue:
+          identity.provider === 'github' &&
+          `${identity.host}/${identity.repository.owner}/${identity.repository.name}`.toLowerCase() ===
+            mergeQueueRepository,
       });
       results.set(key, toFact(read, identity, now));
     }

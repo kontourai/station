@@ -1,9 +1,22 @@
-import type { LayoutMetadataReadView } from '@kontourai/station-contracts/layout';
+import {
+  BUILTIN_TASKS_LAYOUT,
+  type LayoutMetadataReadView,
+} from '@kontourai/station-contracts/layout';
 
 type ProjectViewPreferences = {
   order?: readonly string[];
   hidden?: readonly string[];
 };
+
+export function projectViewPreferences(project: object) {
+  return 'views' in project
+    ? (project.views as ProjectViewPreferences | undefined)
+    : undefined;
+}
+
+export function sessionBoardPosition(firstView: string | undefined) {
+  return firstView === BUILTIN_TASKS_LAYOUT.slug ? 2 : 1;
+}
 
 export function visibleProjectViews(
   layouts: readonly LayoutMetadataReadView[],

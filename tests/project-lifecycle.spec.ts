@@ -373,12 +373,27 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
 
   await files.click();
   await expect(page).toHaveURL(/\/projects\/demo\/files$/);
-  await expect(page.getByRole('button', { name: 'Add a pane' })).toBeVisible();
+  const addPane = page.getByRole('button', { name: 'Add a pane' });
+  await expect(addPane).toBeVisible();
+  expect((await addPane.boundingBox())?.x).toBeGreaterThanOrEqual(16);
+  await expect(
+    page.locator('.app-toolbar__breadcrumb--project').getByText('Demo Project'),
+  ).toBeVisible();
   await tabs.getByRole('tab', { name: 'Settings' }).click();
   await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
   await expect(page.locator('.project-settings__name-input')).toHaveValue(
     'Demo Project',
   );
+  await expect(
+    page.locator('.app-toolbar__breadcrumb--project').getByText('Demo Project'),
+  ).toBeVisible();
+
+  await test.step('Back leaves the retired Coding address', async () => {
+    await page.goto('/projects/demo/layouts/coding/files');
+    await expect(page).toHaveURL(/\/chats\?project=demo$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
+  });
 });
 
 test.describe('Project lifecycle', () => {

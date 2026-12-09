@@ -210,7 +210,7 @@ export function ProjectSidebarViewRows({
         ref={list}
         className="sidebar__project-views"
         role="toolbar"
-        aria-label={`${projectName} views`}
+        aria-label={`${projectName} views in sidebar`}
         aria-orientation="vertical"
         // Advertised, not just implemented: a chord nothing announces is a
         // chord only its author knows. The reorder handle beside this row

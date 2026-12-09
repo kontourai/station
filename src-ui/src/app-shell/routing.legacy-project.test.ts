@@ -23,6 +23,14 @@ test.each([
   if (next) expect(resolveViewFromPath(next).type).not.toBe('not-found');
 });
 
+test.each([
+  '/projects/docs/layouts/coding',
+  '/projects/docs/layouts/coding/files',
+])('%s resolves directly to project-filtered Chats', (path) => {
+  expect(getLegacyPathRedirect(path)).toBe('/chats?project=docs');
+  expect(getLegacyPathRedirect(`${path}/panes/files`)).toBeNull();
+});
+
 test.each(['%2f%2fexample.test', '%2e%2e', 'one%2ftwo'])(
   'a redirect with the encoded slug %s stays under /projects/',
   (slug) => {

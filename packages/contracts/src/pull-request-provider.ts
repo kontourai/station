@@ -72,6 +72,8 @@ export interface PullRequestRepositoryContext {
  * details, not durable/provider identity.
  */
 export interface PullRequestRepositoryIdentityContext {
+  /** An authorized status surface is showing this repository's queue state. */
+  includeMergeQueue?: true;
   host: string;
   repository: { owner: string; name: string };
 }

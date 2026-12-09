@@ -116,6 +116,16 @@ export function occupiedRegion(
   return REGION_IDS.find((id) => arrangement[id].panes.includes(surfaceId));
 }
 
+export function panePlacementState(
+  arrangement: RegionArrangement,
+  surfaceId: string,
+): 'available' | 'showing' | 'rail' {
+  const region = occupiedRegion(arrangement, surfaceId);
+  if (!region) return 'available';
+  const state = arrangement[region];
+  return state.visible && state.occupant === surfaceId ? 'showing' : 'rail';
+}
+
 /** Whether a region holds no pane. */
 function regionIsEmpty(state: RegionState): boolean {
   return state.panes.length === 0;

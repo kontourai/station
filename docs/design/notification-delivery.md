@@ -282,7 +282,7 @@ inbox, and `off` interrupts no surface. The global agent level and every other
 system subsystem are unaffected, and the in-app record is always written. A focus
 report may also carry `viewingProjectId`. A focused surface showing that Project
 then counts as watching that Project's `done` and `info` records, as if it showed
-the session. Stored per-project levels continue to apply after graduation.
+the session. The graduated Overview uses Station notification settings and the default idle Task period. Settings stored during the preview are retained for compatibility.
 
 
 ## Approval actions in the running client

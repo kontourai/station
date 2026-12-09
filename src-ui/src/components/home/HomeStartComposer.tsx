@@ -31,7 +31,10 @@ import {
   useHomeStartProject,
   useStartSelection,
 } from '../../hooks/useStartSelection';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import {
+  useSurfaceVisibilityFlags,
+  VISUAL_SKILLS_PREVIEW_ID,
+} from '../../hooks/useSurfaceVisibilityFlags';
 import {
   dispatchNewChatIntent,
   type NewChatHandoff,
@@ -69,7 +72,6 @@ import {
   withProjectRunLocations,
   workspaceHintText,
 } from '../modals/new-chat-modal-utils';
-import { VISUAL_SKILLS_PREVIEW_ID } from '../skill-experiences/SkillExperiencePicker';
 import { describeReadFailure, SkeletonList } from '../state';
 import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
 import { useFirstRunStart } from './first-run-start';

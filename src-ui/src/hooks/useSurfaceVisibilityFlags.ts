@@ -18,6 +18,8 @@ import { useDeviceSettings } from '../contexts/DeviceSettingsContext';
  * preview-gated surfaces stay hidden (exactly the pre-existing default-flags
  * behavior), and un-gated surfaces are never affected.
  */
+export const VISUAL_SKILLS_PREVIEW_ID = 'visual-skills';
+
 export function useSurfaceVisibilityFlags(): ReadonlySet<string> {
   return useSurfaceVisibility().flags;
 }

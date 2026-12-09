@@ -12,6 +12,7 @@ import {
 } from '@kontourai/station-contracts/application-session';
 import type { AutomationConfiguration } from '@kontourai/station-contracts/automation';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { normalizeGitOrigin } from '@kontourai/station-contracts/git-remote-identity';
 import { isPersonalTokenScope } from '@kontourai/station-contracts/personal-tokens';
 import { humanPrincipal as deploymentHumanPrincipal } from '@kontourai/station-contracts/principal';
 import { resolveProjectCheckoutStaleThresholds } from '@kontourai/station-contracts/project-checkout-freshness';
@@ -2538,7 +2539,7 @@ export function configureRuntimeRoutes(
       const device = credential
         ? context.environmentSecurityService.identifyDevice(credential)
         : undefined;
-      const binding = device && device.principalBinding;
+      const binding = device?.principalBinding;
       if (
         device?.credentialKind === 'personal-token' ||
         !binding ||
@@ -6314,6 +6315,16 @@ export function configureRuntimeRoutes(
       pullRequestWatch: () => pullRequestFeedback?.watch,
       pullRequestProviders: () =>
         listProviders('pullRequest').map((entry) => entry.provider),
+      mergeQueueRepository: (slug) => {
+        try {
+          const remote = normalizeGitOrigin(
+            context.projectService.getProject(slug).repositoryDisplay,
+          );
+          return remote.startsWith('github.com/') ? remote : undefined;
+        } catch {
+          return undefined;
+        }
+      },
       pullRequestFeedbackFor: (...a) => pullRequestFeedback?.factFor(...a),
       linkedPullRequestSnapshotsEnabled: () =>
         pullRequestFeedback?.linkedSnapshotsEnabled() ?? false,
@@ -11931,7 +11942,8 @@ export function configureRuntimeRoutes(
   // scope below makes this an operator-management surface, never an agent tool.
   registerPullRequestProvider(
     new GitHubPullRequestProvider(undefined, undefined, {
-      readMergeQueue: () => true,
+      readMergeQueue: () =>
+        pullRequestFeedback?.linkedSnapshotsEnabled() ?? false,
     }),
   );
   registerPullRequestProvider(new GitLabPullRequestProvider());
@@ -12697,8 +12709,7 @@ export function configureRuntimeRoutes(
           ? context.projectService.getProject(projectRef.slug)
           : undefined;
         if (
-          !access ||
-          access.kind !== 'granted' ||
+          access?.kind !== 'granted' ||
           !task ||
           !project ||
           project.slug !== request.target.projectSlug ||
@@ -13302,8 +13313,7 @@ export function configureRuntimeRoutes(
       const authority = knowledgeReadAuthorities.get(request);
       const ownerId = root.readPolicy?.ownerId;
       if (
-        !authority ||
-        authority.mode !== 'personal' ||
+        authority?.mode !== 'personal' ||
         !ownerId ||
         !isRuntimeRequestPrincipalCurrent(
           request,
@@ -13368,8 +13378,7 @@ export function configureRuntimeRoutes(
       authority: (request, action) => {
         const scope = currentRequestReadAuthority();
         if (
-          !scope ||
-          scope.mode !== 'personal' ||
+          scope?.mode !== 'personal' ||
           !scope.userId ||
           !isRuntimeRequestPrincipalCurrent(
             request,
@@ -14427,7 +14436,6 @@ export function configureRuntimeRoutes(
     coordinatorWakes: () => coordinatorPlacement,
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,
-    projectNotificationSettingsEnabled: true,
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }
       : {}),

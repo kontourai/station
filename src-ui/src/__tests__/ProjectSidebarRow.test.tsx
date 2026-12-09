@@ -416,7 +416,7 @@ describe('collapsed project view navigation', () => {
     trigger.focus();
     fireEvent.click(trigger);
     expect(
-      screen.getByRole('dialog', { name: 'Demo Project views' }),
+      screen.getByRole('dialog', { name: 'Demo Project views in sidebar' }),
     ).toBeTruthy();
     expect(setProject).not.toHaveBeenCalled();
     expect(layoutsQueryMock).toHaveBeenLastCalledWith('demo', {
@@ -430,15 +430,15 @@ describe('collapsed project view navigation', () => {
     if (!press.defaultPrevented) act(() => trigger.focus());
     fireEvent.click(trigger);
     expect(
-      screen.queryByRole('dialog', { name: 'Demo Project views' }),
+      screen.queryByRole('dialog', { name: 'Demo Project views in sidebar' }),
     ).toBeNull();
     fireEvent.click(trigger);
     fireEvent.keyDown(
-      screen.getByRole('dialog', { name: 'Demo Project views' }),
+      screen.getByRole('dialog', { name: 'Demo Project views in sidebar' }),
       { key: 'Escape' },
     );
     expect(
-      screen.queryByRole('dialog', { name: 'Demo Project views' }),
+      screen.queryByRole('dialog', { name: 'Demo Project views in sidebar' }),
     ).toBeNull();
     expect(document.activeElement).toBe(trigger);
     fireEvent.click(trigger);
@@ -446,7 +446,7 @@ describe('collapsed project view navigation', () => {
     expect(setLayout).toHaveBeenCalledWith('demo', 'coding');
     expect(onNavigate).toHaveBeenCalledOnce();
     expect(
-      screen.queryByRole('dialog', { name: 'Demo Project views' }),
+      screen.queryByRole('dialog', { name: 'Demo Project views in sidebar' }),
     ).toBeNull();
   });
 
@@ -469,7 +469,9 @@ describe('collapsed project view navigation', () => {
     fireEvent.click(
       screen.getByRole('button', { name: /^Demo Project views/ }),
     );
-    const popup = screen.getByRole('dialog', { name: 'Demo Project views' });
+    const popup = screen.getByRole('dialog', {
+      name: 'Demo Project views in sidebar',
+    });
     expect(within(popup).getByRole('alert').textContent).toContain(
       "Couldn't load views",
     );

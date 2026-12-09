@@ -12,7 +12,11 @@ import {
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useLongPress } from '../../hooks/useLongPress';
-import { visibleProjectViews } from '../../lib/project-views';
+import {
+  projectViewPreferences,
+  sessionBoardPosition,
+  visibleProjectViews,
+} from '../../lib/project-views';
 import { getInitials } from '../../utils/layout';
 import { Count } from '../Count';
 import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
@@ -115,10 +119,7 @@ export function ProjectSidebarRow({
   const { data: boardAvailability } = useBoardAvailabilityQuery(project.slug, {
     enabled: showChips && !member,
   });
-  const preferences =
-    'views' in project
-      ? (project.views as Parameters<typeof visibleProjectViews>[1])
-      : undefined;
+  const preferences = projectViewPreferences(project);
   const layoutList = visibleProjectViews(
     Array.isArray(layouts) ? layouts : [],
     preferences,
@@ -166,7 +167,7 @@ export function ProjectSidebarRow({
         }))),
   ];
   if (!member && boardAvailability?.hasBuilderRun) {
-    chips.splice(layoutList[0]?.slug === 'tasks' ? 2 : 1, 0, {
+    chips.splice(sessionBoardPosition(layoutList[0]?.slug), 0, {
       key: BOARD_SHORTCUT_KEY,
       name: 'Session board',
       type: 'session-board',
@@ -282,7 +283,7 @@ export function ProjectSidebarRow({
                   },
                 }
             : {})}
-          title={collapsed ? railLabel : `Open ${project.name} workspace`}
+          title={collapsed ? railLabel : `Open ${project.name}`}
         >
           {collapsed ? (
             <ProjectIcon

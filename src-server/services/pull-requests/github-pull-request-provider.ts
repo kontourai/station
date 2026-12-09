@@ -884,16 +884,19 @@ export class GitHubPullRequestProvider implements IPullRequestProvider {
       '--json',
       GITHUB_PULL_REQUEST_STATUS_FIELDS,
     ];
-    // Only an available answer is retained; a failure is shared in flight.
+    // Keep status-only and queue observations in separate cache entries.
+    const includeMergeQueue = c.includeMergeQueue || this.mergeQueueEnabled();
     const result = await this.statusReads.read(
-      `status ${JSON.stringify(args)}`,
+      `status ${includeMergeQueue ? 'queue' : 'core'} ${JSON.stringify(args)}`,
       repository,
       // Stamped when gh is asked, so a cached answer carries its own age.
       async () => {
         const observedAt = new Date(this.now()).toISOString();
         const read = await this.callByIdentity(c, args);
         return {
-          ...(await this.withMergeQueueLanding(c, ref, read)),
+          ...(includeMergeQueue
+            ? await this.withMergeQueueLanding(c, ref, read)
+            : read),
           observedAt,
         };
       },
@@ -901,6 +904,14 @@ export class GitHubPullRequestProvider implements IPullRequestProvider {
     );
     return structuredClone(result);
   }
+  private mergeQueueEnabled(): boolean {
+    try {
+      return this.readMergeQueue();
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * #5064: completes `landing` for an open pull request auto-merge has not
    * claimed: in the merge queue, or neither. A failed read leaves it absent
@@ -914,11 +925,6 @@ export class GitHubPullRequestProvider implements IPullRequestProvider {
     if (!read.available || !read.data) return read;
     const pullRequest = read.data;
     if (pullRequest.state !== 'OPEN' || pullRequest.landing) return read;
-    try {
-      if (!this.readMergeQueue()) return read;
-    } catch {
-      return read;
-    }
     const host = c.host.toLowerCase();
     if (
       !GITHUB_HOST.test(host) ||

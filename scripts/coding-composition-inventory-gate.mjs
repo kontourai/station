@@ -91,25 +91,12 @@ const expectedDependencies = new Map(
     // the same derivation without importing the host or its renderers. It
     // renders nothing and grants nothing; it is the host's own branch table.
     'src-ui/src/app-shell/project-layout-kind.ts': 'aggregate-host',
-    // #2995: built-in Coding's own composition inside the generic stack host
-    // — the Coding occurrence gate, Files/Diff/Terminal and the evidence
-    // panes through their Workspace Composition controls, and their receipt
-    // trackers — split out of `ProjectLayoutRenderer.tsx`. Part of the
-    // built-in host like it: it composes Coding's panes, granted only to the
-    // built-in record, and runs nothing itself. Leaves with Coding (#3009).
-    'src-ui/src/app-shell/builtinCodingStack.tsx': 'aggregate-host',
     // `LayoutWorkspacePane.tsx` was declared here (#2157, `navigation`) for
     // refusing to dock the built-in Coding host. Since #2995 it refuses the
     // generic `stack` kind — any layout declaring `presentation: 'stack'` —
     // for the same reason (a stack is a whole pane host keyed on the main
     // region's `(projectId, layoutId)`), and names no Coding kind, host or
     // pane. It no longer depends on Coding, so it is not declared.
-    'src-ui/src/app-shell/codingFileCompositionTelemetry.ts':
-      'operation-receipt',
-    'src-ui/src/app-shell/codingDiffCompositionTelemetry.ts':
-      'operation-receipt',
-    'src-ui/src/app-shell/codingEvidenceCompositionTelemetry.ts':
-      'operation-receipt',
     // Arrived with #3158/#3115 (f6aa6568d) without an inventory entry, which
     // left `origin/main` red on this gate for every branch that gated after
     // it. `presentation`, not `operation-receipt`: it is the user-facing

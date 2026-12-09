@@ -19,15 +19,15 @@ A project becomes one page with Overview, Chats, Tasks and Files tabs, creating 
 
 ## Agreed structure
 
-- The sidebar lists Projects (icon, name, attention count, and a menu on hover or right-click). Apps sit below Projects, and project rows never expand into them. Only the project you are in expands, and it shows its views.
-- A project is one page with a bar of tabs: Overview, Chats, Tasks, Files, a plus, and Settings.
+- The sidebar lists Projects (icon, name, attention count, and a menu on hover or right-click). Apps sit below Projects, and project rows never expand into them. Only the project you are in expands, and it shows its views, then its channels and chats.
+- A project is one page with a bar of tabs: Overview, Tasks, app views, Files, a plus, and Settings.
 - Overview has a composer scoped to the project (Chat or Task), Waiting on you, In progress, and Recent chats. The aside shows the folder, "New chats start on", and Views.
-- Chats is today's Coding layout, with the inbox, chat, panes, and a pane rail with "+ Add a pane".
+- A project's chats open in the chat workspace, which keeps the pane rail.
 - Tasks is one view that merges today's Tasks section and Tasks layout. Lanes are task status.
 - Files holds the folder and repositories, documents and knowledge, and the Library when it graduates.
 - Settings has General, Workspace, Chat defaults, Tools and Views, plus Pull requests only with a git remote and People only when the project is shared.
 - A task page has one status button, the engine, branch, an attention line, Share with its reason, and tabs for Overview, Chat, Plan and Details.
-- A View is a named arrangement inside a project: Chats, Tasks, and any of your apps added as a view. It replaces Layout, Workspace view and Starter layout. A Pane is one piece inside a view. A Board is only the Board and List presentation of the Tasks view.
+- A View is a named arrangement inside a project: Tasks and any of your apps added as a view. It replaces Layout, Workspace view and Starter layout. A Pane is one piece inside a view. A Board is only the Board and List presentation of the Tasks view.
 - In New Project the Git host is "Clone from GitHub, GitLab or URL", never "provider".
 
 ## Before and after
@@ -129,7 +129,7 @@ On a phone: Chat is full width. Panes become a chip strip (Chat, Files, Changes,
 1. **The old Coding layout opens the project-filtered Chats workspace.** The chat workspace keeps the rail (owner ruling #5954). _(copy; slice 3.3)_
 2. **The pane rail keeps Files, Changes and Terminal. The plus opens the chooser.** The chooser works well today. _(layout; slice 3.6)_
 3. **The Add a pane chooser is a compact list with state on the right (Showing, In rail, Add).** Replaces a two-column grid of colour blocks where every item said "Available". _(layout; slice 3.6)_
-4. **The phone and emulator pane is offered when the Device developer loop preview is on. Basis, Trust and Readiness appear with Developer tools. Plugin preview appears by default for projects with a plugin manifest.** The phone pane needs a preview turned on and a connected device host, which most first users lack. "Devices with access" on the Station page means something that signs in to Station, so a link there would mislead. Basis is internal, and Plugin preview applies only in a project that is itself a plugin being developed. _(unclassified; slice 3.6)_
+4. **The phone and emulator pane is offered when the Device developer loop preview is on. Basis, Trust and Readiness appear with Developer tools. Trust and Readiness also need their own preview. Plugin preview appears by default for projects with a plugin manifest.** The phone pane needs a preview turned on and a connected device host, which most first users lack. "Devices with access" on the Station page means something that signs in to Station, so a link there would mislead. Basis is internal, and Plugin preview applies only in a project that is itself a plugin being developed. _(unclassified; slice 3.6)_
 5. **"Diff" is renamed "Changes".** A plain word for the same thing. _(copy; slice 3.6)_
 
 ### `projects-10` Tasks view
@@ -221,13 +221,13 @@ On a phone: This screen is phone only.
 | Recovery panel | Keep | Simplified to a step list. It is honest and survives reload. |
 | Folder autocomplete and folder browser | Keep | They work. |
 | GitHub and GitLab repo pickers | Simplify | No ISO timestamps or login. Host chips instead of "provider". |
-| Room and channels | Hide for the first release | Hidden for v1 unless the project is shared. It contradicts itself, duplicates chat for one person, and "Invite people" points at Feature previews. |
+| Room and channels | Keep in the sidebar | `#general` shows once the Room exists, the project is shared, or the coordinator preview is on. |
 | Invite people button | Hide for the first release | Hidden with the Room. |
-| Coding layout | Keep | Kept as the Chats view. It is where work happens. |
+| Coding layout | Replaced by the chat workspace | Old Coding addresses open project-filtered Chats. |
 | Tasks section and Tasks layout | Simplify | Merged into one Tasks view. |
 | Review layout | Remove | Removed from v1. It renders in a 140px column. Task review status lives in the In review lane. |
 | Session Board | Hide for the first release | Only with a Builder run, as now. Drop it from the Add view catalogue. |
-| Flow console | Remove | The route has no inbound link and no tests. |
+| Flow console | Keep its deep-link page | The inbox’s gate items and Inspect link here. |
 | Panes: Basis, Plugin preview, Trust and Readiness | Hide for the first release | Hidden from the default chooser. They are internal or context-only. |
 | Phone and emulator pane | Hide for the first release | It needs a connected device host most first users lack. It also collides with Station › Devices with access. |
 | Files and connections, Sources | Keep | Kept as the Files tab and removed from Settings. They were the same panel twice. |

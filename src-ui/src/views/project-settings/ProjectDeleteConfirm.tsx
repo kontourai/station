@@ -80,6 +80,7 @@ export function ProjectDeleteConfirm({
     <ConfirmModal
       isOpen={open}
       title="Delete Project"
+      overlayClassName="project-delete-confirm"
       message={`Delete "${name}"? This cannot be undone.`}
       details={
         lines ? (

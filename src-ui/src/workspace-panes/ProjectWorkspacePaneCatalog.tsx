@@ -21,7 +21,7 @@ import { Empty, ErrorState, SkeletonList } from '../components/state';
 import { useDeviceSettings } from '../contexts/DeviceSettingsContext';
 import { useRegionModelOptional } from '../contexts/RegionModelContext';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { occupiedRegion } from '../regions/region-model';
+import { panePlacementState } from '../regions/region-model';
 import { regionSurfaceOfDescriptor } from '../regions/region-surface-panes';
 import type { ResolvedWorkspacePaneCatalogEntry } from './resolvedWorkspacePaneCatalog';
 import { WorkspacePaneAvailabilityList } from './WorkspacePaneAvailabilityList';
@@ -92,12 +92,9 @@ function CatalogContents({
     if (isOpen?.(entry)) return 'showing';
     if (!regionModel || !entry.instance) return 'available';
     const surface = regionSurfaceOfDescriptor(entry.descriptor.id);
-    const region = surface
-      ? occupiedRegion(regionModel.regions, surface)
-      : undefined;
-    if (!region) return 'available';
-    const current = regionModel.regions[region];
-    return current.visible && current.occupant === surface ? 'showing' : 'rail';
+    return surface
+      ? panePlacementState(regionModel.regions, surface)
+      : 'available';
   }
   const defaultPanes: ResolvedWorkspacePaneCatalogEntry[] = [];
   const developerPanes: ResolvedWorkspacePaneCatalogEntry[] = [];

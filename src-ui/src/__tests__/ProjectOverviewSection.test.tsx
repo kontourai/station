@@ -11,6 +11,7 @@ const fixture = vi.hoisted(() => ({
   tasks: [] as TaskRecord[],
   sessions: [] as OrchestrationSessionSummary[],
   shape: vi.fn(),
+  readPullRequestFacts: vi.fn(() => ({ data: { tasks: {} } })),
 }));
 vi.mock('@kontourai/station-sdk', async (load) => ({
   ...(await load<typeof import('@kontourai/station-sdk')>()),
@@ -19,7 +20,7 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
     data: fixture.sessions,
     isSuccess: true,
   }),
-  useTaskPullRequestFactsQuery: () => ({ data: { tasks: {} } }),
+  useTaskPullRequestFactsQuery: fixture.readPullRequestFacts,
 }));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../contexts/ConfigContext', () => ({ useConfig: () => ({}) }));
@@ -143,3 +144,28 @@ test('a busy overview offers Review for waiting work, one status per in-progress
   expect(row?.querySelectorAll('.status-pill')).toHaveLength(1);
   expect(screen.getByRole('button', { name: 'Why it failed' })).toBeTruthy();
 });
+
+test.each([
+  [undefined, true, false],
+  ['https://gitlab.example.test/docs/site', true, false],
+  ['git@github.com:docs/site.git', false, false],
+  ['git@github.com:docs/site.git', true, true],
+])(
+  'limits the Overview forge read for %s with visible work %s',
+  (repositoryDisplay, hasWork, enabled) => {
+    fixture.tasks = hasWork ? [task('working')] : [];
+    fixture.sessions = [];
+    fixture.readPullRequestFacts.mockClear();
+    render(
+      <NavigationProvider>
+        <ProjectOverviewSection
+          project={{ ...project, repositoryDisplay }}
+          layouts={[]}
+        />
+      </NavigationProvider>,
+    );
+    expect(fixture.readPullRequestFacts).toHaveBeenLastCalledWith('docs', {
+      enabled,
+    });
+  },
+);

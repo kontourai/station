@@ -8,12 +8,13 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { RegionSurfaceGlyph } from '../components/icons/RegionSurfaceGlyph';
+import { PaneChooserRow } from '../components/NavRow';
 import { useRegionModel } from '../contexts/RegionModelContext';
 import { describeOpenInRegionRefusal } from '../contexts/useOpenInRegion';
 import { useMenuFocus } from '../hooks/useMenuFocus';
 import {
   type DockRegionId,
-  occupiedRegion,
+  panePlacementState,
   type RegisteredSurface,
   regionLabel,
 } from '../regions/region-model';
@@ -21,7 +22,6 @@ import {
   type RegionPaneContext,
   regionSurfacePane,
 } from '../regions/region-surface-panes';
-import { PaneChooserRow } from './PaneChooserRow';
 import './RegionEmptyChooser.css';
 
 /** The gap between the "+" and the panel it opens, above or below. */
@@ -98,15 +98,18 @@ function chooserRows(
     .map((surface) => {
       const pane = regionSurfacePane(surface.id);
       const enabled = pane !== undefined && pane.instance(context) !== null;
-      const held = occupiedRegion(regions, surface.id);
       const detail = enabled ? null : describeOpenInRegionRefusal('unsupplied');
-      const state = !enabled
-        ? undefined
-        : !held
-          ? 'Add'
-          : regions[held].visible && regions[held].occupant === surface.id
-            ? 'Showing'
-            : 'In rail';
+      const placement = panePlacementState(regions, surface.id);
+      const state =
+        (enabled &&
+          (
+            {
+              available: 'Add',
+              showing: 'Showing',
+              rail: 'In rail',
+            } as const
+          )[placement]) ||
+        undefined;
       return { surface, detail, enabled, state };
     });
 }

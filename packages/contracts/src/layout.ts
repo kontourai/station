@@ -680,12 +680,10 @@ export const BUILTIN_TASKS_LAYOUT: AvailableProjectLayout = Object.freeze({
   type: 'tasks',
 });
 
-export const BUILTIN_PROJECT_VIEW_SLUGS = ['tasks'] as const;
-
 export function projectViewLabel(
   layout: Pick<LayoutMetadata, 'slug' | 'name'>,
 ): string {
-  return layout.slug === BUILTIN_PROJECT_VIEW_SLUGS[0]
+  return layout.slug === BUILTIN_TASKS_LAYOUT.slug
     ? BUILTIN_TASKS_LAYOUT.name
     : layout.name;
 }
@@ -715,7 +713,9 @@ export const BUILTIN_SESSION_BOARD_LAYOUT: AvailableProjectLayout =
  *
  * Its `slug` equals its `type`, like every other starter here — the legacy
  * `/review-queue` redirect derives `/projects/<slug>/layouts/review` from that
- * equality, so the two must not drift apart.
+ * equality, so the two must not drift apart. The project-local layout slug
+ * `review` is reserved for these legacy addresses, including for projects
+ * whose plugin catalogue also declares a view named Review.
  */
 export const BUILTIN_REVIEW_LAYOUT: AvailableProjectLayout = Object.freeze({
   source: 'builtin',

@@ -354,12 +354,16 @@ function ProjectOperatorPage({
 
             {page === 'files' && (
               <section aria-label="Files">
-                <Button onClick={() => setShowAddPane(true)}>Add a pane</Button>
                 <ProjectLibrarySection slug={slug} />
                 <ProjectSourcesSection
                   slug={slug}
                   projectId={project.id}
                   showRepositories
+                  actions={
+                    <Button onClick={() => setShowAddPane(true)}>
+                      Add a pane
+                    </Button>
+                  }
                 />
                 {namespacesQuery.isError && (
                   <ErrorState

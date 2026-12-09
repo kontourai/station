@@ -3879,248 +3879,506 @@ function appsLibraryScreens(details = false): Screen[] {
 function projectOverviewScreens(): Screen[] {
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].flatMap((viewport) =>
-      (['setup', 'overview-groups', 'row-actions', 'pane-picker'] as const).map(
-        (surface): Screen => {
-          const phone = viewport === MOBILE;
-          const size = phone ? 'mobile' : 'desktop';
-          const project = {
-            slug: 'billing-platform',
-            name: 'Billing platform',
-            workingDirectory: '/work/billing',
-          };
-          const projectId = `p-${project.slug}`;
-          const path = `/projects/${project.slug}`;
-          const api = `**/api${path}`;
-          const cleanup: (() => Promise<void>)[] = [];
-          return {
-            name: `project-${surface}-${theme}-${size}`,
-            title: `Project ${surface} · ${theme} · ${viewport.width}px`,
-            path: surface === 'pane-picker' ? `${path}/files` : path,
-            viewport,
-            async beforeGoto(page) {
-              const fixtures: [string, (route: Route) => Promise<void>][] = [
-                [
-                  '**/api/projects',
-                  projectsListFixture([
-                    project,
-                    { slug: 'docs-site', name: 'Docs Site' },
-                  ]),
-                ],
-                [api, projectDetailFixture(project)],
-              ];
-              const respond = (data: unknown) => (route: Route) =>
-                route.request().method() === 'GET'
-                  ? route.fulfill({ json: { success: true, data } })
-                  : rejectUnexpectedFixtureRequest(route);
-              fixtures.push(
-                [
-                  `${api}/layouts`,
-                  respond([{ ...BUILTIN_TASKS_LAYOUT, id: 'tasks' }]),
-                ],
-                [
-                  '**/api/coding/git/status?*',
-                  respond({
-                    isRepo: true,
-                    branch: 'main',
-                    changes: ['invoices.ts', 'rates.ts'],
-                  }),
-                ],
-              );
-              const now = new Date().toISOString();
-              const busy = surface !== 'setup';
-              const task = (id: string, title: string) => ({
-                id,
-                projectId: project.slug,
-                title,
-                description: '',
-                priority: 'normal',
-                status: 'in_progress',
-                createdBy: 'user',
-                sessionId: id,
-                createdAt: now,
-                updatedAt: now,
+      (
+        [
+          'setup',
+          'overview-groups',
+          'row-actions',
+          'pane-picker',
+          'delete-confirm',
+          'general-channel',
+          'member',
+          'no-changes',
+          'created',
+          'unknown',
+          'unknown-settings',
+          'legacy-files',
+          'legacy-settings',
+          'legacy-tasks',
+          'legacy-review',
+          'legacy-flow',
+          'legacy-coding',
+          'sidebar-drawer',
+        ] as const
+      ).map((surface): Screen => {
+        const phone = viewport === MOBILE;
+        const size = phone ? 'mobile' : 'desktop';
+        const project = {
+          slug: 'billing-platform',
+          name: 'Billing platform',
+          workingDirectory: '/work/billing',
+        };
+        const projectId = `p-${project.slug}`;
+        const path = `/projects/${project.slug}`;
+        const api = `**/api${path}`;
+        const member = {
+          version: 'station.member-project/v1',
+          kind: 'member-project',
+          id: projectId,
+          slug: project.slug,
+          name: project.name,
+          actions: ['read'],
+        };
+        const addresses: Partial<Record<typeof surface, string>> = {
+          'pane-picker': `${path}/files`,
+          unknown: '/projects/unknown-fixture',
+          'unknown-settings': '/projects/unknown-fixture/settings',
+          'legacy-files': `${path}?section=sources`,
+          'legacy-settings': `${path}/edit?section=workspace`,
+          'legacy-tasks': `${path}?section=tasks&tasksView=list`,
+          'legacy-review': `${path}/layouts/review?receipt=fixture-review`,
+          'legacy-flow': `${path}/flow-console?run=fixture-run`,
+          'legacy-coding': `${path}/layouts/coding/files`,
+        };
+        let created = false;
+        const cleanup: (() => Promise<void>)[] = [];
+        return {
+          name: `project-${surface}-${theme}-${size}`,
+          title: `Project ${surface} · ${theme} · ${viewport.width}px`,
+          path: addresses[surface] ?? path,
+          viewport,
+          async beforeGoto(page) {
+            created = false;
+            const respond = (data: unknown) => (route: Route) =>
+              route.request().method() === 'GET'
+                ? route.fulfill({ json: { success: true, data } })
+                : rejectUnexpectedFixtureRequest(route);
+            const missing = (route: Route) =>
+              route.fulfill({
+                status: 404,
+                json: { success: false, error: 'Project not found' },
               });
-              const session = (
-                threadId: string,
-                title: string,
-                lifecycleState: string,
-              ) => ({
-                threadId,
-                displayTitle: title,
-                lifecycleState,
-                hasActiveTurn: lifecycleState === 'running',
-                provider: 'claude',
-                status: 'ready',
-                projectSlug: project.slug,
-                controlMode: 'station-owned',
-                answerability: { answerable: true },
-                isLoaded: true,
-                isPersisted: true,
-                eventCount: 4,
-                createdAt: now,
-                updatedAt: now,
-              });
-              fixtures.push(
-                [
-                  '**/api/tasks?*',
-                  respond(
-                    busy
-                      ? [
-                          task('review', 'Choose the invoice numbering scheme'),
-                          task('working', 'Refresh the onboarding copy'),
-                        ]
-                      : [],
-                  ),
-                ],
-                [
-                  '**/api/tasks',
-                  respond(
-                    busy
-                      ? [
-                          task('review', 'Choose the invoice numbering scheme'),
-                          task('working', 'Refresh the onboarding copy'),
-                        ]
-                      : [],
-                  ),
-                ],
-                [
-                  '**/api/orchestration/sessions/read-model',
-                  respond(
-                    busy
-                      ? [
-                          session('review', 'Invoice numbering', 'needs_input'),
-                          session('working', 'Onboarding copy', 'running'),
-                          session('failed', 'Check the tax sandbox', 'failed'),
-                        ]
-                      : [],
-                  ),
-                ],
-              );
-              if (surface === 'pane-picker') {
-                const descriptors = [
-                  WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR,
-                  WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR,
-                  WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
-                ];
-                const instances = [
-                  createWorkspaceCodingTerminalPaneInstance(projectId),
-                  createWorkspaceCodingDiffPaneInstance(projectId),
-                  createWorkspaceCodingFileBrowserPaneInstance(projectId),
-                ];
-                fixtures.push([
-                  `${api}/panes`,
-                  respond({
-                    version: '1.0',
-                    projectId,
-                    projectSlug: project.slug,
-                    contributions: [],
-                    descriptors,
-                    instances,
-                    availability: descriptors.map(({ id: descriptorId }) => ({
-                      descriptorId,
-                      input: {
-                        installation: 'ready',
-                        rollout: 'available',
-                        distribution: 'enabled',
-                        configuration: 'present',
-                        context: {
-                          project: 'present',
-                          workspace: 'present',
-                          gitRepository: 'present',
-                        },
+            const fixtures: [string, (route: Route) => Promise<void>][] = [
+              [
+                '**/api/projects',
+                async (route) => {
+                  const method = route.request().method();
+                  if (surface === 'created' && method === 'POST') {
+                    expect(route.request().postDataJSON()).toMatchObject({
+                      name: project.name,
+                    });
+                    created = true;
+                    return route.fulfill({
+                      status: 201,
+                      json: {
+                        success: true,
+                        data: { ...project, id: projectId },
                       },
-                    })),
-                  }),
-                ]);
-              }
-              for (const [pattern, handler] of fixtures)
-                cleanup.push(await withRoute(page, pattern, handler));
-            },
-            async afterGoto(page) {
-              await page.evaluate(
-                (selected) =>
-                  document.documentElement.setAttribute('data-theme', selected),
-                theme,
+                    });
+                  }
+                  if (method !== 'GET')
+                    return rejectUnexpectedFixtureRequest(route);
+                  if (surface === 'member') return respond([member])(route);
+                  if (surface === 'general-channel') {
+                    return respond([
+                      { ...project, id: projectId, sharingEnabled: true },
+                    ])(route);
+                  }
+                  const projects =
+                    surface === 'created' && !created
+                      ? [{ slug: 'docs-site', name: 'Docs Site' }]
+                      : [project, { slug: 'docs-site', name: 'Docs Site' }];
+                  return projectsListFixture(projects)(route);
+                },
+              ],
+              [
+                api,
+                surface === 'member'
+                  ? respond(member)
+                  : projectDetailFixture(project),
+              ],
+              ['**/api/projects/unknown-fixture', missing],
+              [`${api}/shared-work`, respond([])],
+              [`${api}/room/channels`, respond([])],
+              [
+                `${api}/deletion-preview`,
+                respond({
+                  removes: { layouts: 2, knowledgeDocuments: 3, schedules: 1 },
+                  stops: { runningSessions: 1 },
+                  keeps: { tasks: 4, sessions: 5 },
+                }),
+              ],
+              [
+                `${api}/layouts/tasks`,
+                respond({ ...BUILTIN_TASKS_LAYOUT, id: 'tasks', config: {} }),
+              ],
+              [
+                `${api}/identity`,
+                respond({
+                  identity: {
+                    schemaVersion: 1,
+                    id: 'portable-billing',
+                    repos: [
+                      {
+                        kind: 'git',
+                        id: 'github.com/example/billing',
+                        canonicalRemote: 'github.com/example/billing',
+                        role: 'primary',
+                      },
+                    ],
+                    createdAt: '2026-11-05T00:00:00.000Z',
+                    updatedAt: '2026-11-05T00:00:00.000Z',
+                  },
+                  association: {
+                    portableProjectId: 'portable-billing',
+                    localProjectId: projectId,
+                    localProjectSlug: project.slug,
+                  },
+                }),
+              ],
+              [
+                `${api}/resolution`,
+                respond({
+                  posture: 'backing',
+                  primary: {
+                    named: true,
+                    resourceId: 'github.com/example/billing',
+                  },
+                  resources: [
+                    {
+                      state: 'bound',
+                      resourceId: 'github.com/example/billing',
+                      path: '/work/billing',
+                    },
+                  ],
+                }),
+              ],
+            ];
+            fixtures.push(
+              [
+                `${api}/layouts`,
+                respond([{ ...BUILTIN_TASKS_LAYOUT, id: 'tasks' }]),
+              ],
+              [
+                '**/api/coding/git/status?*',
+                surface === 'no-changes' || surface === 'member'
+                  ? (route) =>
+                      route.fulfill({
+                        status: 403,
+                        json: {
+                          success: false,
+                          error:
+                            'This Project is unavailable or your access has changed.',
+                        },
+                      })
+                  : respond({
+                      isRepo: true,
+                      branch: 'main',
+                      changes: ['invoices.ts', 'rates.ts'],
+                    }),
+              ],
+            );
+            const now = new Date().toISOString();
+            const busy = !['setup', 'created', 'member'].includes(surface);
+            const task = (id: string, title: string) => ({
+              id,
+              projectId: project.slug,
+              title,
+              description: '',
+              priority: 'normal',
+              status: 'in_progress',
+              createdBy: 'user',
+              sessionId: id,
+              createdAt: now,
+              updatedAt: now,
+            });
+            const session = (
+              threadId: string,
+              title: string,
+              lifecycleState: string,
+            ) => ({
+              threadId,
+              displayTitle: title,
+              lifecycleState,
+              hasActiveTurn: lifecycleState === 'running',
+              provider: 'claude',
+              status: 'ready',
+              projectSlug: project.slug,
+              controlMode: 'station-owned',
+              answerability: { answerable: true },
+              isLoaded: true,
+              isPersisted: true,
+              eventCount: 4,
+              createdAt: now,
+              updatedAt: now,
+            });
+            fixtures.push(
+              [
+                '**/api/tasks?*',
+                respond(
+                  busy
+                    ? [
+                        task('review', 'Choose the invoice numbering scheme'),
+                        task('working', 'Refresh the onboarding copy'),
+                      ]
+                    : [],
+                ),
+              ],
+              [
+                '**/api/tasks',
+                respond(
+                  busy
+                    ? [
+                        task('review', 'Choose the invoice numbering scheme'),
+                        task('working', 'Refresh the onboarding copy'),
+                      ]
+                    : [],
+                ),
+              ],
+              [
+                '**/api/orchestration/sessions/read-model',
+                respond(
+                  busy
+                    ? [
+                        session('review', 'Invoice numbering', 'needs_input'),
+                        session('working', 'Onboarding copy', 'running'),
+                        session('failed', 'Check the tax sandbox', 'failed'),
+                      ]
+                    : [],
+                ),
+              ],
+            );
+            if (surface === 'pane-picker') {
+              const descriptors = [
+                WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR,
+                WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR,
+                WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
+              ];
+              const instances = [
+                createWorkspaceCodingTerminalPaneInstance(projectId),
+                createWorkspaceCodingDiffPaneInstance(projectId),
+                createWorkspaceCodingFileBrowserPaneInstance(projectId),
+              ];
+              fixtures.push([
+                `${api}/panes`,
+                respond({
+                  version: '1.0',
+                  projectId,
+                  projectSlug: project.slug,
+                  contributions: [],
+                  descriptors,
+                  instances,
+                  availability: descriptors.map(({ id: descriptorId }) => ({
+                    descriptorId,
+                    input: {
+                      installation: 'ready',
+                      rollout: 'available',
+                      distribution: 'enabled',
+                      configuration: 'present',
+                      context: {
+                        project: 'present',
+                        workspace: 'present',
+                        gitRepository: 'present',
+                      },
+                    },
+                  })),
+                }),
+              ]);
+            }
+            for (const [pattern, handler] of fixtures)
+              cleanup.push(await withRoute(page, pattern, handler));
+          },
+          async afterGoto(page) {
+            await page.evaluate(
+              (selected) =>
+                document.documentElement.setAttribute('data-theme', selected),
+              theme,
+            );
+            if (surface === 'unknown' || surface === 'unknown-settings') {
+              await expect(
+                page.getByText("Couldn't load project", { exact: true }),
+              ).toBeVisible();
+              return;
+            }
+            if (surface === 'legacy-coding') {
+              await expect(page).toHaveURL(
+                /\/chats\?project=billing-platform$/,
               );
-              const tabs = page.getByRole('tablist', {
-                name: 'Billing platform views',
+              return;
+            }
+            if (surface === 'legacy-files') {
+              await expect(page).toHaveURL(/\/files$/);
+              await expect(
+                page.getByRole('button', { name: 'Add a pane' }),
+              ).toBeVisible();
+              return;
+            }
+            if (surface === 'legacy-settings') {
+              await expect(page).toHaveURL(/\/settings\?section=workspace$/);
+              await expect(
+                page.getByRole('heading', { name: 'Workspace', exact: true }),
+              ).toBeVisible();
+              return;
+            }
+            if (surface === 'legacy-tasks') {
+              await expect(page).toHaveURL(/\/layouts\/tasks\?view=list$/);
+            }
+            if (surface === 'legacy-review' || surface === 'legacy-flow') {
+              await expect(
+                page.getByRole('button', {
+                  name: surface === 'legacy-review' ? '‹ Tasks' : '‹ Overview',
+                }),
+              ).toBeVisible();
+              return;
+            }
+            const openDrawer = () =>
+              page.getByRole('button', { name: 'Toggle menu' }).click();
+            if (surface === 'created') {
+              if (phone) await openDrawer();
+              await page.locator('[data-new-project-trigger]').click();
+              const form = page.getByRole('dialog', { name: 'New Project' });
+              await form
+                .getByRole('textbox', { name: 'Name', exact: true })
+                .fill(project.name);
+              await form
+                .getByRole('button', { name: 'Create project', exact: true })
+                .click();
+              await expect(page).toHaveURL(/\/projects\/billing-platform$/);
+              const notice = page.getByText('Project created', { exact: true });
+              if (phone) await expect(notice).toHaveCount(0);
+              else await expect(notice).toBeVisible();
+              expect(created).toBe(true);
+              return;
+            }
+            const tabs = page.getByRole('tablist', {
+              name: 'Billing platform views',
+            });
+            await expect(
+              tabs.getByRole('tab', { name: 'Tasks' }),
+            ).toBeVisible();
+            if (surface === 'legacy-tasks') return;
+            if (surface === 'member') {
+              await expect(tabs.getByRole('tab')).toHaveCount(2);
+              if (phone) await openDrawer();
+              await expect(
+                page.locator('.sidebar__project-btn').getByText(project.name),
+              ).toBeVisible();
+              await expect(
+                page.getByRole('button', { name: 'Billing platform actions' }),
+              ).toHaveCount(0);
+            } else if (
+              surface === 'general-channel' ||
+              surface === 'sidebar-drawer'
+            ) {
+              if (phone) await openDrawer();
+              const sidebar = page.getByRole('toolbar', {
+                name: 'Billing platform views in sidebar',
               });
               await expect(
-                tabs.getByRole('tab', { name: 'Tasks' }),
+                sidebar.getByRole('button', { name: /Tasks/ }),
               ).toBeVisible();
-              if (surface === 'setup') {
+              if (surface === 'general-channel') {
                 await expect(
-                  page.getByRole('heading', {
-                    name: 'Billing platform is ready',
-                  }),
+                  page.getByRole('button', { name: '#general', exact: true }),
                 ).toBeVisible();
-                await expect(
-                  page.getByPlaceholder(
-                    'What should we do in Billing platform?',
-                  ),
-                ).toBeVisible();
-              } else if (surface === 'overview-groups') {
-                await expect(
-                  page.getByRole('heading', { name: 'Waiting on you' }),
-                ).toBeVisible();
-                await expect(
-                  page.getByRole('heading', { name: 'In progress' }),
-                ).toBeVisible();
-                await expect(
-                  page.getByRole('button', { name: 'Why it failed' }),
-                ).toBeVisible();
-                await expect(page.getByText('2 files changed')).toHaveCount(1);
-              } else if (surface === 'row-actions') {
-                if (phone)
-                  await page
-                    .getByRole('button', { name: 'Toggle menu' })
-                    .click();
-                const row = page.locator('.sidebar__project-row').filter({
-                  has: page.getByRole('button', {
-                    name: 'Billing platform actions',
-                  }),
+              }
+              const label = page
+                .locator('.sidebar__project-name')
+                .getByText(project.name);
+              await expect(label).toBeVisible();
+              expect(
+                await label.evaluate((el) => el.scrollWidth),
+              ).toBeLessThanOrEqual(
+                await label.evaluate((el) => el.clientWidth),
+              );
+            } else if (surface === 'no-changes') {
+              await expect(
+                page.getByRole('heading', { name: 'Folder', exact: true }),
+              ).toBeAttached();
+              await expect(
+                page.getByText('Changes', { exact: true }),
+              ).toHaveCount(0);
+            } else if (surface === 'setup') {
+              await expect(
+                page.getByRole('heading', {
+                  name: 'Billing platform is ready',
+                }),
+              ).toBeVisible();
+              await expect(
+                page.getByPlaceholder('What should we do in Billing platform?'),
+              ).toBeVisible();
+            } else if (surface === 'overview-groups') {
+              await expect(
+                page.getByRole('heading', { name: 'Waiting on you' }),
+              ).toBeVisible();
+              await expect(
+                page.getByRole('heading', { name: 'In progress' }),
+              ).toBeVisible();
+              await expect(
+                page.getByRole('button', { name: 'Why it failed' }),
+              ).toBeVisible();
+              await expect(page.getByText('2 files changed')).toHaveCount(1);
+            } else if (
+              surface === 'row-actions' ||
+              surface === 'delete-confirm'
+            ) {
+              if (phone)
+                await page.getByRole('button', { name: 'Toggle menu' }).click();
+              const row = page.locator('.sidebar__project-row').filter({
+                has: page.getByRole('button', {
+                  name: 'Billing platform actions',
+                }),
+              });
+              const projectLink = row.locator('.sidebar__project-btn');
+              if (phone) {
+                const release = await pressAndHold(page, projectLink);
+                await release();
+                const archive = page.getByRole('menuitem', {
+                  name: 'Archive',
+                  exact: true,
                 });
-                const projectLink = row.locator('.sidebar__project-btn');
-                if (phone) {
-                  const release = await pressAndHold(page, projectLink);
-                  await release();
-                  const archive = page.getByRole('menuitem', {
+                await expect(archive).toBeVisible();
+                expect(
+                  (await archive.boundingBox())?.height,
+                ).toBeGreaterThanOrEqual(48);
+              } else {
+                await projectLink.click({ button: 'right' });
+                await expect(
+                  page.getByRole('menuitem', {
                     name: 'Archive',
                     exact: true,
-                  });
-                  await expect(archive).toBeVisible();
-                  expect(
-                    (await archive.boundingBox())?.height,
-                  ).toBeGreaterThanOrEqual(48);
-                } else {
-                  await projectLink.click({ button: 'right' });
+                  }),
+                ).toBeVisible();
+              }
+              if (surface === 'delete-confirm') {
+                await page
+                  .getByRole('menuitem', { name: 'Delete…', exact: true })
+                  .click();
+                const confirmation = page.getByRole('alertdialog', {
+                  name: 'Delete Project',
+                });
+                for (const title of ['Removes', 'Stops', 'Keeps']) {
                   await expect(
-                    page.getByRole('menuitem', {
-                      name: 'Archive',
-                      exact: true,
-                    }),
+                    confirmation.getByText(title, { exact: true }),
                   ).toBeVisible();
                 }
-              } else {
-                await page
-                  .getByRole('button', { name: 'Add a pane', exact: true })
-                  .click();
-                const dialog = page.getByRole('dialog', { name: 'Add a pane' });
-                await expect(
-                  dialog.getByRole('button', { name: 'Changes Add' }),
-                ).toBeVisible();
-                const rows = dialog.getByRole('list', {
-                  name: 'Workspace panes',
-                });
-                await expect(rows.getByRole('listitem')).toHaveCount(3);
+                if (phone) {
+                  const rect = await confirmation.boundingBox();
+                  expect(rect && rect.y + rect.height).toBeCloseTo(
+                    viewport.height,
+                    0,
+                  );
+                }
               }
-            },
-            async cleanup() {
-              for (const restore of cleanup.splice(0)) await restore();
-            },
-          };
-        },
-      ),
+            } else {
+              await page
+                .getByRole('button', { name: 'Add a pane', exact: true })
+                .click();
+              const dialog = page.getByRole('dialog', { name: 'Add a pane' });
+              await expect(
+                dialog.getByRole('button', { name: 'Changes Add' }),
+              ).toBeVisible();
+              const rows = dialog.getByRole('list', {
+                name: 'Workspace panes',
+              });
+              await expect(rows.getByRole('listitem')).toHaveCount(3);
+            }
+          },
+          async cleanup() {
+            for (const restore of cleanup.splice(0)) await restore();
+          },
+        };
+      }),
     ),
   );
 }

@@ -1,9 +1,9 @@
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button } from '../../components/Button';
 import { HomeStartComposer } from '../../components/home/HomeStartComposer';
 import { InlineLink } from '../../components/InlineLink';
+import { NavRow } from '../../components/NavRow';
 import { PageSection } from '../../components/PageSection';
 import '../../components/Segmented.css';
 import { useNavigationActions } from '../../contexts/NavigationContext';
@@ -89,18 +89,14 @@ export function ProjectOverviewComposer({
         <PageSection title={`${project.name} is ready`}>
           <ul className="project-overview__next">
             <li>
-              <Button variant="ghost" onClick={() => choose('chat')}>
-                Start a chat
-              </Button>
+              <NavRow label="Start a chat" onClick={() => choose('chat')} />
             </li>
             <li>
-              <Button variant="ghost" onClick={() => choose('task')}>
-                Plan a task
-              </Button>
+              <NavRow label="Plan a task" onClick={() => choose('task')} />
             </li>
             <li>
               <InlineLink
-                className="project-overview__next-link"
+                className="nav-row project-overview__next-link"
                 to={
                   project.workingDirectory
                     ? `${projectPath}/files`

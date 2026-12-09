@@ -241,7 +241,7 @@ function renderSidebar(ui: ReactElement) {
 }
 
 function chipRow() {
-  return screen.getByRole('toolbar', { name: 'Demo views' });
+  return screen.getByRole('toolbar', { name: 'Demo views in sidebar' });
 }
 
 function chip(name: string): HTMLButtonElement {
@@ -266,12 +266,12 @@ describe('project layout chips in the real sidebar (#2063)', () => {
 
   test('the layouts render as one labelled chip row naming their project', async () => {
     renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('toolbar', { name: 'Demo views' });
+    await screen.findByRole('toolbar', { name: 'Demo views in sidebar' });
 
     const row = chipRow();
     // The label names the project, so a reader landing on the row from
     // anywhere in a panel of several projects knows whose layouts these are.
-    expect(row.getAttribute('aria-label')).toBe('Demo views');
+    expect(row.getAttribute('aria-label')).toBe('Demo views in sidebar');
     expect(row.getAttribute('aria-orientation')).toBe('vertical');
     expect(
       Array.from(row.querySelectorAll('button')).map((b) => b.textContent),
@@ -280,7 +280,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
 
   test('the row is one tab stop and arrow keys move between the chips', async () => {
     renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('toolbar', { name: 'Demo views' });
+    await screen.findByRole('toolbar', { name: 'Demo views in sidebar' });
 
     // Exactly one chip is tabbable; the rest are reachable only by arrowing.
     const tabbable = Array.from(chipRow().querySelectorAll('button')).filter(
@@ -311,7 +311,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
     navState.selectedProjectLayout = 'tasks';
     navState.pathname = '/projects/demo/layouts/tasks';
     renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('toolbar', { name: 'Demo views' });
+    await screen.findByRole('toolbar', { name: 'Demo views in sidebar' });
 
     expect(chip('Tasks').getAttribute('aria-current')).toBe('page');
     expect(chip('Notes').getAttribute('aria-current')).toBeNull();
@@ -333,7 +333,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
     navState.selectedProjectLayout = 'notes';
     navState.pathname = '/projects/demo/layouts/notes';
     renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('toolbar', { name: 'Demo views' });
+    await screen.findByRole('toolbar', { name: 'Demo views in sidebar' });
 
     // The reader arrows away from the routed chip, taking the stop with them.
     chip('Notes').focus();
@@ -363,7 +363,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
    */
   test('the Chat chip selects the chat layout, the one App suspends ambient regions for', async () => {
     renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('toolbar', { name: 'Demo views' });
+    await screen.findByRole('toolbar', { name: 'Demo views in sidebar' });
 
     fireEvent.click(chip('Chat'));
 
@@ -376,7 +376,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
 
   test('a plain layout chip selects its own layout', async () => {
     renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('toolbar', { name: 'Demo views' });
+    await screen.findByRole('toolbar', { name: 'Demo views in sidebar' });
 
     fireEvent.click(chip('Notes'));
     expect(setLayout).toHaveBeenCalledWith('demo', 'notes');
@@ -386,7 +386,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
   test('the Board shortcut joins the chips when the server reports a Builder run', async () => {
     boardAvailability.data = { hasBuilderRun: true };
     renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('toolbar', { name: 'Demo views' });
+    await screen.findByRole('toolbar', { name: 'Demo views in sidebar' });
 
     expect(
       Array.from(chipRow().querySelectorAll('button')).map(
@@ -402,7 +402,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
     boardAvailability.data = { hasBuilderRun: true };
     navState.pathname = '/projects/demo/session-board';
     renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('toolbar', { name: 'Demo views' });
+    await screen.findByRole('toolbar', { name: 'Demo views in sidebar' });
 
     expect(chip('Session board').getAttribute('aria-current')).toBe('page');
   });

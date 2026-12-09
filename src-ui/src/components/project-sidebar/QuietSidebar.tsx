@@ -9,6 +9,7 @@ import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { FOCUSABLE_SELECTOR } from '../../utils/focusable';
 import { useCustomizeGroups } from '../../views/customize/useCustomizeGroups';
 import { useCustomizeButtonCurrent } from '../../views/customize/useCustomizePins';
+import { ProjectWaitingOnYouSource } from '../../views/project-page/ProjectWaitingOnYouSource';
 import { NewChatGlyph } from '../icons/Glyph';
 import { UpdatesControl } from '../updates/UpdatesControl';
 import { destinationIcon } from './nav-items';
@@ -189,7 +190,14 @@ export default function QuietSidebarPart({
   ...props
 }: QuietSidebarPartProps) {
   if (part === 'new-chat') return <QuietNewChat {...props} />;
-  if (part === 'apps') return <ProjectSidebarBoards {...props} />;
+  if (part === 'apps') {
+    return (
+      <>
+        <ProjectWaitingOnYouSource />
+        <ProjectSidebarBoards {...props} />
+      </>
+    );
+  }
   if (part === 'footer') return <QuietFooter {...props} />;
   const automations = APP_DESTINATION_REGISTRY.get('schedule');
   if (!automations) return null;

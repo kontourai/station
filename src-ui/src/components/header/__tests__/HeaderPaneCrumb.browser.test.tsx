@@ -27,7 +27,6 @@ const css = [
   '../../../platform/native/WindowsCaption.css',
   '../../control-surfaces.css',
   '../Header.css',
-  '../LayoutSwitcher.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');

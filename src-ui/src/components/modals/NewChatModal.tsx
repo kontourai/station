@@ -55,7 +55,10 @@ import {
   useBindStartProject,
   useStartSelection,
 } from '../../hooks/useStartSelection';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import {
+  useSurfaceVisibilityFlags,
+  VISUAL_SKILLS_PREVIEW_ID,
+} from '../../hooks/useSurfaceVisibilityFlags';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import {
   accountBindingRefusal,
@@ -120,10 +123,7 @@ import { HomeFolderLabel } from '../HomeFolderLabel';
 import { ArrowDownGlyph, WarningGlyph } from '../icons/Glyph';
 import { LayoutIcon } from '../icons/LayoutIcon';
 import { ModelPickerDialogFrame } from '../session/ModelPickerDialogFrame';
-import {
-  SkillExperiencePicker,
-  VISUAL_SKILLS_PREVIEW_ID,
-} from '../skill-experiences/SkillExperiencePicker';
+import { SkillExperiencePicker } from '../skill-experiences/SkillExperiencePicker';
 import { describeReadFailure, Empty, ErrorState, SkeletonList } from '../state';
 import {
   AutomaticEnginePreparation,

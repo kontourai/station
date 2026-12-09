@@ -1,5 +1,13 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { _setApiBase } from '@kontourai/station-sdk';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { ProjectSidebarRow } from '../components/project-sidebar/ProjectSidebarRow';
 import { NavigationProvider } from '../contexts/NavigationContext';
@@ -33,6 +41,8 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
 }));
 afterEach(() => {
   cleanup();
+  _setApiBase('');
+  vi.unstubAllGlobals();
   moveBy.mockReset();
   fixture.mutate.mockClear();
   fixture.scopeRead.mockClear();
@@ -53,30 +63,35 @@ function mount(member = false) {
       ? { kind: 'member-project' }
       : { workingDirectory: '/fixture/docs-site' }),
   };
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   return render(
-    <NavigationProvider>
-      <ProjectSidebarRow
-        project={project}
-        isActive={false}
-        collapsed={false}
-        activeLayout={null}
-        reorder={{
-          count: 2,
-          index: 0,
-          dragging: false,
-          dropEdge: null,
-          moveBy,
-          registerRow: () => {},
-          handleProps: {
-            onPointerDown: () => {},
-            onPointerMove: () => {},
-            onPointerUp: () => {},
-            onPointerCancel: () => {},
-            onKeyDown: () => {},
-          },
-        }}
-      />
-    </NavigationProvider>,
+    <QueryClientProvider client={client}>
+      <NavigationProvider>
+        <ProjectSidebarRow
+          project={project}
+          isActive={false}
+          collapsed={false}
+          activeLayout={null}
+          reorder={{
+            count: 2,
+            index: 0,
+            dragging: false,
+            dropEdge: null,
+            moveBy,
+            registerRow: () => {},
+            handleProps: {
+              onPointerDown: () => {},
+              onPointerMove: () => {},
+              onPointerUp: () => {},
+              onPointerCancel: () => {},
+              onKeyDown: () => {},
+            },
+          }}
+        />
+      </NavigationProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -147,4 +162,50 @@ test('Archive carries the captured Station scope and refuses a stale scope', asy
   fixture.current = false;
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Archive' }));
   expect(fixture.mutate).toHaveBeenCalledTimes(1);
+});
+
+test('Delete… shows Removes and Keeps before confirming', async () => {
+  _setApiBase('https://station.example.test');
+  const request = vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(
+      input instanceof Request ? input.url : input.toString(),
+    );
+    expect(url.pathname).toBe('/api/projects/docs-site/deletion-preview');
+    if (request.mock.calls.length === 1) {
+      return Response.json(
+        { success: false, error: 'Unavailable' },
+        { status: 503 },
+      );
+    }
+    return Response.json({
+      success: true,
+      data: {
+        removes: { layouts: 2, knowledgeDocuments: 3, schedules: 1 },
+        stops: { runningSessions: 1 },
+        keeps: { tasks: 4, sessions: 5 },
+      },
+    });
+  });
+  vi.stubGlobal('fetch', request);
+  mount();
+  fireEvent.contextMenu(screen.getByRole('button', { name: 'Docs Site' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete…' }));
+  const dialog = await screen.findByRole('alertdialog', {
+    name: 'Delete Project',
+  });
+  const confirmation = within(dialog);
+  fireEvent.click(await confirmation.findByRole('button', { name: 'Retry' }));
+  expect(await confirmation.findByText('Removes')).toBeTruthy();
+  expect(confirmation.getByText('Stops')).toBeTruthy();
+  expect(confirmation.getByText('Keeps')).toBeTruthy();
+  expect(
+    confirmation.getByText(/2 Layouts, 3 knowledge documents/),
+  ).toBeTruthy();
+  expect(confirmation.getByText(/4 Tasks, 5 chats/)).toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(2);
+  fireEvent.click(confirmation.getByRole('button', { name: 'Cancel' }));
+  expect(
+    screen.queryByRole('alertdialog', { name: 'Delete Project' }),
+  ).toBeNull();
+  expect(request).toHaveBeenCalledTimes(2);
 });

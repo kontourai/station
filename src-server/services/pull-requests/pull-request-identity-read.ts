@@ -36,7 +36,7 @@ export async function readPullRequestByIdentity(
    * provider offers one (`getPullRequestStatusByIdentity`); otherwise the
    * full read.
    */
-  options: { status?: true } = {},
+  options: { status?: true; includeMergeQueue?: boolean } = {},
 ): Promise<PullRequestIdentityRead> {
   const provider = providers().find(
     (candidate) =>
@@ -50,7 +50,11 @@ export async function readPullRequestByIdentity(
   if (!read) return { kind: 'unsupported' };
   try {
     const result = await read(
-      { host: identity.host, repository: identity.repository },
+      {
+        host: identity.host,
+        repository: identity.repository,
+        ...(options.includeMergeQueue ? { includeMergeQueue: true } : {}),
+      },
       identity.ref,
     );
     return result.available && result.data

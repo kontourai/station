@@ -1,4 +1,7 @@
-import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
+import {
+  BUILTIN_REVIEW_LAYOUT,
+  projectReviewLayoutHref,
+} from '@kontourai/station-contracts/layout';
 import type { RegistryCatalogTab } from '@kontourai/station-sdk';
 import type { DeveloperTab, NavigationView } from '../types';
 import {
@@ -57,6 +60,15 @@ export function getLegacyPathRedirect(path: string): string | null {
   const search = queryIndex >= 0 ? path.slice(queryIndex + 1) : '';
   const preserveSearch = (canonicalPath: string) =>
     `${canonicalPath}${search ? `?${search}` : ''}`;
+  const retiredCoding = pathname.match(
+    /^\/projects\/([^/]+)\/layouts\/coding(?:\/[^/]+)?\/?$/,
+  );
+  if (retiredCoding) {
+    const slug = decodeUrlSelection(retiredCoding[1]);
+    return slug && slug !== '.' && slug !== '..'
+      ? `/chats?project=${encodeURIComponent(slug)}`
+      : '/projects/';
+  }
   const legacyProject = pathname.match(
     /^\/projects\/([^/]+)(?:\/(edit|layouts\/review)(?:\/([^/]+))?)?\/?$/,
   );
@@ -72,7 +84,7 @@ export function getLegacyPathRedirect(path: string): string | null {
     let target: string | undefined;
     if (destination === 'edit') {
       target = `${base}/settings`;
-    } else if (destination === 'layouts/review') {
+    } else if (destination === `layouts/${BUILTIN_REVIEW_LAYOUT.slug}`) {
       if (!['change', 'review', 'receipt'].some((key) => params.get(key))) {
         target = `${base}/layouts/tasks`;
         params.set('lane', 'in-review');

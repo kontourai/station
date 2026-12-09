@@ -6869,6 +6869,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   margin-right: 8px;
 }
 
+.app-toolbar__breadcrumb--project {
+  display: none;
+}
+
 .app-toolbar__breadcrumb-link {
   cursor: pointer;
   color: var(--text-secondary);

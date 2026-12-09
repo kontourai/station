@@ -1,6 +1,7 @@
+import { normalizeGitOrigin } from '@kontourai/station-contracts/git-remote-identity';
 import type { LayoutMetadataReadView } from '@kontourai/station-contracts/layout';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
-import { taskOverviewAutoResolveDays } from '@kontourai/station-contracts/task-overview';
+import { TASK_OVERVIEW_AUTO_RESOLVE_DEFAULT_DAYS } from '@kontourai/station-contracts/task-overview';
 import {
   type OrchestrationSessionSummary,
   useOrchestrationSessionsQuery,
@@ -16,6 +17,7 @@ import { useAgents } from '../../contexts/AgentsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
 import type { useGitStatus } from '../../hooks/useGitStatus';
+import { projectViewPreferences } from '../../lib/project-views';
 import { openSessionFromSummary } from '../../utils/openSession';
 import { sessionRecency, sessionTitle } from '../../utils/sessionDisplay';
 import { sessionWorkStatuses } from '../sessions/sessions-lane-model';
@@ -54,15 +56,15 @@ export function ProjectOverviewSection({
     tasks,
     tasksSettled: tasksRead.isSuccess,
     agents,
-    readPullRequests: true,
+    readPullRequests:
+      normalizeGitOrigin(project.repositoryDisplay).startsWith('github.com/') &&
+      tasks.some(({ status }) => status !== 'done' && status !== 'canceled'),
   });
   const now = Date.now();
   const { groups, placements } = projectOverviewGroups({
     tasks,
     derivations: board.derivations,
-    autoResolveDays: taskOverviewAutoResolveDays(
-      project.overviewAutoResolveDays,
-    ),
+    autoResolveDays: TASK_OVERVIEW_AUTO_RESOLVE_DEFAULT_DAYS,
     now,
   });
   const waiting =
@@ -86,12 +88,7 @@ export function ProjectOverviewSection({
     tasks.length === 0 &&
     sessions.length === 0;
   const settings = `/projects/${encodeURIComponent(slug)}/settings`;
-  const preferences =
-    'views' in project
-      ? (project.views as React.ComponentProps<
-          typeof ProjectViewsCard
-        >['preferences'])
-      : undefined;
+  const preferences = projectViewPreferences(project);
   const openChat = (chat: OrchestrationSessionSummary) =>
     openSessionFromSummary(chat, show);
 

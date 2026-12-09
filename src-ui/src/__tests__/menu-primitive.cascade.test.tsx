@@ -256,7 +256,6 @@ vi.mock('../contexts/NavigationContext', () => {
 import { ChatDockHeaderMoreMenu } from '../components/chat-dock/ChatDockHeaderMoreMenu';
 import { DockPlacementControl } from '../components/chat-dock/DockPlacementControl';
 import { HelpMenu } from '../components/header/HelpMenu';
-import { LayoutSwitcher } from '../components/header/LayoutSwitcher';
 import { OverflowMenu } from '../components/header/OverflowMenu';
 import { ProfileMenu } from '../components/header/ProfileMenu';
 import { RegionToolbarControls } from '../components/header/RegionToolbarControls';
@@ -434,15 +433,6 @@ const MENUS: readonly {
         />,
       );
       fireEvent.click(screen.getByLabelText('More dock actions'));
-    },
-  },
-  {
-    name: 'the breadcrumb’s layout switcher',
-    selector: '.layout-switcher__menu',
-    rowCount: 2,
-    open: () => {
-      render(<LayoutSwitcher projectSlug="demo" layoutSlug="coding" />);
-      fireEvent.click(screen.getByRole('button', { name: 'Switch layout' }));
     },
   },
   {

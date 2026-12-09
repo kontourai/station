@@ -135,6 +135,8 @@ export function getHeaderBreadcrumb(
         paneDescriptorId: view.descriptorId,
       };
     case 'project':
+    case 'project-files':
+    case 'project-edit':
     case 'project-session-board':
     case 'project-flow-console':
       return { projectSlug: view.slug };

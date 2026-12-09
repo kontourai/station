@@ -3,6 +3,14 @@ import { getHelpPrompts } from '../components/header/help-prompts';
 import { getHeaderBreadcrumb } from '../components/header/utils';
 
 describe('header utils', () => {
+  test.each(['project-files', 'project-edit'] as const)(
+    'keeps the project breadcrumb on %s',
+    (type) => {
+      expect(getHeaderBreadcrumb({ type, slug: 'alpha' })).toEqual({
+        projectSlug: 'alpha',
+      });
+    },
+  );
   test('offers concrete reads of this Station and scopes project questions', () => {
     expect(getHelpPrompts()[0].prompt).toContain('list_active_work');
     expect(getHelpPrompts()[1].prompt).toContain('system_status');

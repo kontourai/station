@@ -3,6 +3,11 @@ import { ANSWER_SHARE_PERMALINK_PATH } from '@kontourai/station-contracts/answer
 import { setClientOriginResolver } from '@kontourai/station-sdk/client-origin';
 import React, { lazy } from 'react';
 import ReactDOM from 'react-dom/client';
+// Home still needs these shared projections on cold load after the removal
+// of the sidebar's live-work badge.
+import './views/project-page/project-live-work-model';
+import './components/chat-dock/dockNewChatDraftPresence';
+import './components/state/describeReadFailure';
 import { buildInfo } from './build-info';
 import { BrandingThemeBridge } from './components/BrandingThemeBridge';
 import { CustomAppearanceBridge } from './components/CustomAppearanceBridge';

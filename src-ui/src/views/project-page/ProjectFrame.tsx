@@ -16,7 +16,11 @@ import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
 import { Tag } from '../../components/Tag';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { visibleProjectViews } from '../../lib/project-views';
+import {
+  projectViewPreferences,
+  sessionBoardPosition,
+  visibleProjectViews,
+} from '../../lib/project-views';
 import { ProjectAddLayoutModal } from './ProjectLayoutsSection';
 import { ProjectSearch } from './ProjectSearch';
 import { useProjectSearch } from './project-room-navigation';
@@ -49,10 +53,7 @@ export function ProjectFrame(props: ProjectFrameProps) {
 function OperatorProjectFrame(props: ProjectFrameProps) {
   const { project } = props;
   const { slug } = project;
-  const preferences =
-    'views' in project
-      ? (project.views as Parameters<typeof visibleProjectViews>[1])
-      : undefined;
+  const preferences = projectViewPreferences(project);
   const [addingView, setAddingView] = useState(false);
   const layouts = useProjectLayoutsQuery(slug);
   const failure = useRetainedReadFailure(layouts);
@@ -134,7 +135,10 @@ function ProjectFrameContent({
     ...(member ? [{ key: 'tasks', label: 'Tasks' }] : views),
   ];
   if (hasBuilderRun)
-    items.splice(2, 0, { key: '@session-board', label: 'Session board' });
+    items.splice(sessionBoardPosition(views[0]?.key), 0, {
+      key: '@session-board',
+      label: 'Session board',
+    });
   if (!member) items.push({ key: '@files', label: 'Files' });
   const showSettings = !member || canManageMembers;
   if (phone && showSettings)

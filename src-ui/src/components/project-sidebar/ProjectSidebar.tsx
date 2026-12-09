@@ -69,14 +69,6 @@ const SIDEBAR_DEFAULT_WIDTH = 216;
 const SIDEBAR_MIN_WIDTH = 180;
 const sidebarMaxWidth = () => Math.min(480, window.innerWidth * 0.4);
 
-// #5064: the Waiting on you count runs in its own chunk, only while the
-// project-overview preview is on, so the sidebar's first paint reads no
-// Tasks and carries no Overview rule.
-const loadWaitingOnYouSource = () =>
-  import('../../views/project-page/ProjectWaitingOnYouSource').then(
-    (module) => ({ default: module.ProjectWaitingOnYouSource }),
-  );
-
 // The quiet sidebar's rows (New chat, Automations, Apps and the footer) load
 // in their own chunk, after the frame, the Home row and the Projects list.
 const loadQuietSidebar = () => import('./QuietSidebar');
@@ -616,13 +608,6 @@ function ProjectSidebarImpl() {
             {/* A keyboard reorder is otherwise silent: the rows swap with no
               announcement and no visible change a screen reader can report.
               Keyboard-only — a pointer drag already shows what it did. */}
-            <LazyBoundary
-              key={`waiting-on-you:${durableAuthorityNamespace ?? ''}`}
-              load={loadWaitingOnYouSource}
-              pending={null}
-              unavailable={() => null}
-              componentProps={{}}
-            />
             <LazyBoundary
               key={durableAuthorityNamespace ?? ''}
               load={loadQuietSidebar}

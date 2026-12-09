@@ -1038,10 +1038,6 @@
     "src-ui/src/components/flow/flow-events.css": {
       "legacy-token:--status-error": 2
     },
-    "src-ui/src/components/header/LayoutSwitcher.css": {
-      "legacy-token:--text-md": 1,
-      "legacy-token:--space-2": 1
-    },
     "src-ui/src/components/home/FoundEngines.tsx": {
       "retired-button:variant=\"link\"": 1
     },

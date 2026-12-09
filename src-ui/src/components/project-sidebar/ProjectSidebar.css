@@ -814,6 +814,16 @@
   opacity: 0;
 }
 
+.sidebar__project-row:not(:hover):not(:focus-within)
+  .sidebar__project-actions:not(.sidebar__project-actions--touch):not(
+    .is-active
+  ),
+.sidebar__project-row:not(:hover):not(:focus-within) .sidebar__reorder-handle {
+  position: absolute;
+  inset-inline-end: 0;
+  pointer-events: none;
+}
+
 .sidebar__project-row:hover .sidebar__project-actions,
 .sidebar__project-row:focus-within .sidebar__project-actions,
 .sidebar__project-actions--touch,

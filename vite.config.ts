@@ -332,6 +332,19 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     plugins: [
+      {
+        name: 'station-startup-work-projection',
+        apply: 'build',
+        transform(_code, id) {
+          if (
+            id.endsWith('/views/project-page/project-live-work-model.ts') ||
+            id.endsWith('/components/chat-dock/dockNewChatDraftPresence.ts') ||
+            id.endsWith('/components/state/describeReadFailure.ts')
+          ) {
+            return { moduleSideEffects: 'no-treeshake' };
+          }
+        },
+      },
       // #4519: refuses a non-loopback dev/preview host under the managed
       // policy, whatever layer (CLI `--host` included) set it.
       managedPolicyHost(),

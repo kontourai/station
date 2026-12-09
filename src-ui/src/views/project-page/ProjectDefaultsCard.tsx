@@ -84,7 +84,7 @@ export function ProjectDefaultsCard({
           </dd>
         </dl>
       ) : (
-        <p>Choose an engine in Chat defaults.</p>
+        <p>No engine chosen yet</p>
       )}
     </PageSection>
   );

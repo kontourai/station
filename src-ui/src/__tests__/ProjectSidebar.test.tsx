@@ -1023,12 +1023,16 @@ test('an open project popup is retired when the rail becomes a closed mobile dra
     deviceSettingsStore.set('projectSidebarCollapsed', true);
     renderSidebar(<ProjectSidebar />);
     fireEvent.click(screen.getByRole('button', { name: /^Station views/ }));
-    expect(screen.getByRole('dialog', { name: 'Station views' })).toBeTruthy();
+    expect(
+      screen.getByRole('dialog', { name: 'Station views in sidebar' }),
+    ).toBeTruthy();
     act(() => {
       presentation.isMobile = true;
       deviceSettingsStore.set('theme', 'light');
     });
-    expect(screen.queryByRole('dialog', { name: 'Station views' })).toBeNull();
+    expect(
+      screen.queryByRole('dialog', { name: 'Station views in sidebar' }),
+    ).toBeNull();
     act(() => {
       presentation.isMobile = false;
       deviceSettingsStore.set('theme', 'dark');

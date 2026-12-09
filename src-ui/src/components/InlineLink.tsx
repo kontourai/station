@@ -11,6 +11,7 @@ export function InlineLink({
   className,
   label,
   onNavigate,
+  navigateTo,
   external = false,
   children,
 }: {
@@ -20,6 +21,7 @@ export function InlineLink({
   label?: string;
   /** Runs just before the page changes in place, such as closing a menu. */
   onNavigate?: () => void;
+  navigateTo?: () => void;
   external?: boolean;
   children: ReactNode;
 }) {
@@ -29,7 +31,8 @@ export function InlineLink({
       return;
     event.preventDefault();
     onNavigate?.();
-    navigate(to);
+    if (navigateTo) navigateTo();
+    else navigate(to);
   };
   return (
     <a
