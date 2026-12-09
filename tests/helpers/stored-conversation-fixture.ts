@@ -62,13 +62,16 @@ export async function mockStoredTurnDirectory(page: Page) {
 export async function storeConversation(
   page: Page,
   awaitingApproval = false,
-  newerChat?: { id: string; title: string },
+  {
+    displayTitle,
+    newerChat,
+  }: { displayTitle?: string; newerChat?: { id: string; title: string } } = {},
 ) {
   const lifecycleState = awaitingApproval ? 'review_pending' : 'idle';
   const storedSession = {
     threadId: THREAD_ID,
     conversationId: THREAD_ID,
-    displayTitle: TITLE,
+    displayTitle,
     provider: 'bedrock',
     model: 'model-selected',
     cwd: '/repo/project',

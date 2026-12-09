@@ -3482,7 +3482,9 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, setting
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockChatShell(page);
   await enableChatWorkspacePreview(page);
-  await storeConversation(page);
+  await storeConversation(page, false, {
+    displayTitle: 'Stored pricing review',
+  });
   await openComposer(page, true);
   const dock = page.locator('#chat-dock');
   const more = dock.getByRole('button', { name: 'More', exact: true });
@@ -3559,8 +3561,11 @@ for (const preview of [false, true]) {
       false,
       preview
         ? {
-            id: 'thread-stored-pricing-notes',
-            title: 'Stored pricing notes',
+            displayTitle: 'Stored pricing review',
+            newerChat: {
+              id: 'thread-stored-pricing-notes',
+              title: 'Stored pricing notes',
+            },
           }
         : undefined,
     );
@@ -3568,7 +3573,10 @@ for (const preview of [false, true]) {
     await openComposer(page, true);
     const dock = page.locator('#chat-dock');
     const composer = dock.locator('textarea[placeholder*="Type a message"]');
-    await composer.focus();
+    await (preview
+      ? composer
+      : dock.getByRole('button', { name: 'Chat settings', exact: true })
+    ).focus();
     await page.keyboard.press('ControlOrMeta+o');
     const popup = page.getByRole('dialog', { name: 'Open chat' });
     if (!preview) {
