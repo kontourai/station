@@ -3549,6 +3549,8 @@ function LiveConversationBody({
               queueEditing ? undefined : chatInput.selectAttachmentFiles
             }
             attachmentError={chatInput.attachmentError}
+            refusedAttachments={chatInput.refusedAttachments}
+            onDismissRefusedAttachment={chatInput.dismissRefusedAttachment}
             attachmentStages={queueEditing ? [] : chatInput.attachmentStages}
             attachmentNotice={chatInput.attachmentNotice}
             attachUnavailableReason={chatInput.attachUnavailableReason}

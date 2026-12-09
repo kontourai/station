@@ -1,0 +1,9 @@
+{
+  "revision": "861b29318240ef202d33f3159cfcace1a4c7791a",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Setup Bundle validation uses own-property descriptors for compatibility with ES2020 consumers. The SDK, board pane and examples typechecks and the focused closed-contract tests passed.","inputs":["packages/contracts/src/setup-bundle.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The route tests decode the JSON response as the wire type for each operation. Server-test typechecking and the focused Setup Bundle route tests passed.","inputs":["src-server/runtime/routes/__tests__/setup-bundle.routes.test.ts"]}
+  ]
+}
