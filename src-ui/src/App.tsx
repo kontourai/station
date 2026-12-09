@@ -353,13 +353,14 @@ function App({
   // A `/?project=<name>` deep-link from the `station` launcher (archive#1986) pre-
   // selects a project. Read the selector once at mount (the launcher opens a
   // fresh page with it); an empty value is treated as absent.
-  const requestedProject = useMemo(
-    () =>
+  const requestedProject = useMemo(() => {
+    if (window.location.pathname !== '/') return null;
+    return (
       new URLSearchParams(window.location.search).get(
         PROJECT_SELECT_QUERY_KEY,
-      ) || null,
-    [],
-  );
+      ) || null
+    );
+  }, []);
   // Match the selector against the loaded projects by slug or display name. A
   // matched deep-link is preferred over the persisted `lastProject`; no match
   // falls through to the normal first-project auto-select (never an error).

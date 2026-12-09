@@ -389,7 +389,13 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
   ).toBeVisible();
 
   await test.step('Back leaves the retired Coding address', async () => {
+    const layoutRead = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/projects/demo/layouts',
+    );
     await page.goto('/projects/demo/layouts/coding/files');
+    await layoutRead;
+    await expect(page.locator('#chat-workspace-pane')).toBeVisible();
     await expect(page).toHaveURL(/\/chats\?project=demo$/);
     await page.goBack();
     await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
