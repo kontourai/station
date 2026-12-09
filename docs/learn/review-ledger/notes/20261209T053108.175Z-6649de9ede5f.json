@@ -1,0 +1,15 @@
+{
+  "revision": "44420c3e8701bf85f1048311a975dbec502bde5c",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Inbox and archived request-inspection walkthrough against the settled notification read. Actioned request records stay out of Updates, an explicit settled approval link reports its unavailability, and unresolved requests and scheduler links still use their existing controls.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the Inbox and archived request-inspection walkthrough against the settled notification read. Actioned request records stay out of Updates, an explicit settled approval link reports its unavailability, and unresolved requests and scheduler links still use their existing controls.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the Inbox and archived request-inspection walkthrough against the settled notification read. Actioned request records stay out of Updates, an explicit settled approval link reports its unavailability, and unresolved requests and scheduler links still use their existing controls.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the Inbox and archived request-inspection walkthrough against the settled notification read. Actioned request records stay out of Updates, an explicit settled approval link reports its unavailability, and unresolved requests and scheduler links still use their existing controls.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Inbox and archived request-inspection walkthrough against the settled notification read. Actioned request records stay out of Updates, an explicit settled approval link reports its unavailability, and unresolved requests and scheduler links still use their existing controls.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]}
+  ]
+}
