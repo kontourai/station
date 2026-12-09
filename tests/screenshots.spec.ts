@@ -7,6 +7,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { ACCOUNT_AUTHENTICATION_FAILURE_HEADER } from '@kontourai/station-contracts/application-session';
 import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
 import {
   type DevicePairingAccessRequestResponse,
@@ -7260,6 +7261,40 @@ function pairingReviewScreens(): Screen[] {
   );
 }
 
+// The gallery reuses its browser profile across screens.
+async function clearGalleryPairingRequest(
+  page: Page,
+  options: { endpoint?: string; profileId?: string } = {},
+) {
+  await page.evaluate(async ({ endpoint, profileId }) => {
+    const target = endpoint ?? location.origin;
+    localStorage.removeItem(
+      `station-pairing-pending-exchange:v1:${target}:direct`,
+    );
+    window.dispatchEvent(new Event('station-connect:pending-exchange-change'));
+    await new Promise<void>((resolve, reject) => {
+      const remove = indexedDB.deleteDatabase(
+        'station-pairing-exchange-journal',
+      );
+      remove.onsuccess = () => resolve();
+      remove.onerror = () => reject(remove.error);
+    });
+    localStorage.removeItem(
+      `station-pairing-exchange-journal:v1:${target}:direct`,
+    );
+    if (profileId) {
+      const key = 'station-connect-connections';
+      const profiles: { id: string }[] = JSON.parse(
+        localStorage.getItem(key) ?? '[]',
+      );
+      localStorage.setItem(
+        key,
+        JSON.stringify(profiles.filter(({ id }) => id !== profileId)),
+      );
+    }
+  }, options);
+}
+
 function pairingRequesterScreens(): Screen[] {
   const accessPath = `**${PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH}`;
   const exchangePath = `**${PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH}`;
@@ -7356,47 +7391,10 @@ function pairingRequesterScreens(): Screen[] {
             await page.route(accessPath, requested);
             await page.route(exchangeMatch, exchange);
             cleanup = async () => {
-              // Each capture replaces the mock routes on the same browser page.
-              // A pending or held exchange must not reach the next screen.
-              await page.evaluate(
-                async ({ endpoint, profileId }) => {
-                  const target = endpoint ?? location.origin;
-                  localStorage.removeItem(
-                    `station-pairing-pending-exchange:v1:${target}:direct`,
-                  );
-                  window.dispatchEvent(
-                    new Event('station-connect:pending-exchange-change'),
-                  );
-                  await new Promise<void>((resolve, reject) => {
-                    const remove = indexedDB.deleteDatabase(
-                      'station-pairing-exchange-journal',
-                    );
-                    remove.onsuccess = () => resolve();
-                    remove.onerror = () => reject(remove.error);
-                  });
-                  localStorage.removeItem(
-                    `station-pairing-exchange-journal:v1:${target}:direct`,
-                  );
-                  if (profileId) {
-                    const key = 'station-connect-connections';
-                    const profiles: { id: string }[] = JSON.parse(
-                      localStorage.getItem(key) ?? '[]',
-                    );
-                    localStorage.setItem(
-                      key,
-                      JSON.stringify(
-                        profiles.filter(({ id }) => id !== profileId),
-                      ),
-                    );
-                  }
-                },
-                {
-                  endpoint: chromeMismatch
-                    ? pendingStation.endpoint
-                    : undefined,
-                  profileId: chromeMismatch ? pendingStation.id : undefined,
-                },
-              );
+              await clearGalleryPairingRequest(page, {
+                endpoint: chromeMismatch ? pendingStation.endpoint : undefined,
+                profileId: chromeMismatch ? pendingStation.id : undefined,
+              });
               if (state === 'station-update-required')
                 await page.unroute(handshakePath, oldStation);
               await page.unroute(accessPath, requested);
@@ -7748,7 +7746,8 @@ function peerRequestScreens(): Screen[] {
       (['waiting', 'collapsed', 'mismatch'] as const).map((state): Screen => {
         const device = viewport === MOBILE ? 'mobile' : 'desktop';
         let cleanup: (() => Promise<void>) | undefined;
-        let enrollment: PeerEnrollment | undefined;
+        const enrollments = new Map<string, PeerEnrollment>();
+        const started: string[] = [];
         return {
           name: `connect-station-peer-${state}-${theme}-${device}`,
           title: `Connect a Station, peer approval ${state} (${theme}, ${device})`,
@@ -7756,23 +7755,44 @@ function peerRequestScreens(): Screen[] {
           viewport,
           captureTheme: theme,
           beforeGoto: async (page) => {
+            started.length = 0;
+            enrollments.clear();
             const handshake = (route: Route) =>
               fulfillGalleryStationHandshake(route, false, {}, destinationId);
             const request = (route: Route) => {
-              if (route.request().method() === 'POST') {
+              const pathname = new URL(route.request().url()).pathname;
+              const method = route.request().method();
+              if (method === 'POST' && pathname.endsWith('/enrollments')) {
                 const { id } = route.request().postDataJSON() as {
                   id: string;
                 };
-                enrollment = {
+                expect(route.request().postDataJSON()).toMatchObject({
+                  apiBase: destination,
+                  environmentId: destinationId,
+                });
+                started.push(id);
+                const mismatch = state === 'mismatch' && started.length === 1;
+                const enrollment: PeerEnrollment = {
                   id,
                   apiBase: destination,
                   environmentId: destinationId,
                   label: 'Peer Station',
-                  status: state === 'mismatch' ? 'mismatch' : 'pending',
+                  status: mismatch ? 'mismatch' : 'pending',
                   expiresAt: Date.now() + 300_000,
-                  ...(state === 'mismatch' ? {} : { matchNumber: '482913' }),
+                  ...(!mismatch && {
+                    matchNumber: state === 'mismatch' ? '007120' : '482913',
+                  }),
                 };
+                enrollments.set(id, enrollment);
+                return route.fulfill({
+                  json: { success: true, data: enrollment },
+                });
               }
+              if (method !== 'GET')
+                return rejectUnexpectedFixtureRequest(route);
+              const enrollment = enrollments.get(
+                pathname.split('/').at(-1) ?? '',
+              );
               return enrollment
                 ? route.fulfill({ json: { success: true, data: enrollment } })
                 : route.fulfill({
@@ -7783,6 +7803,18 @@ function peerRequestScreens(): Screen[] {
             await page.route(handshakePath, handshake);
             await page.route(enrollmentPath, request);
             cleanup = async () => {
+              await page.evaluate(
+                ({ destination, destinationId }) => {
+                  for (const key of Object.keys(sessionStorage)) {
+                    if (
+                      key.startsWith('station-peer-enrollment:') &&
+                      key.endsWith(`:${destination}:${destinationId}`)
+                    )
+                      sessionStorage.removeItem(key);
+                  }
+                },
+                { destination, destinationId },
+              );
               await page.unroute(handshakePath, handshake);
               await page.unroute(enrollmentPath, request);
             };
@@ -7814,6 +7846,14 @@ function peerRequestScreens(): Screen[] {
               await expect(alert).toContainText(
                 'Ask again to get a new number.',
               );
+              const peer = dialog.getByRole('region', { name: 'Peer access' });
+              await expect(peer.getByText(/Approval expires/)).toHaveCount(0);
+              await expect(
+                peer.getByRole('group', { name: 'Peer request actions' }),
+              ).toHaveCount(0);
+              await expect(
+                peer.getByRole('button', { name: 'Ask again' }),
+              ).toBeVisible();
               return;
             }
             await expect(
@@ -7833,10 +7873,214 @@ function peerRequestScreens(): Screen[] {
               ).toBeVisible();
             }
           },
+          afterAudit:
+            state === 'mismatch'
+              ? async (page) => {
+                  const peer = page.getByRole('region', {
+                    name: 'Peer access',
+                  });
+                  await peer.getByRole('button', { name: 'Ask again' }).click();
+                  await expect(
+                    peer.getByText('007 120', { exact: true }),
+                  ).toBeVisible();
+                  expect(started).toHaveLength(2);
+                  expect(started[1]).not.toBe(started[0]);
+                }
+              : undefined,
           cleanup: async () => cleanup?.(),
         };
       }),
     ),
+  );
+}
+
+function shareAnswerPairingScreens(): Screen[] {
+  const id = 'gallery-share-answer';
+  const title = 'Review a draft answer';
+  const reply = 'The draft is ready to share with the review team.';
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).map((theme): Screen => {
+      const device = viewport === MOBILE ? 'mobile' : 'desktop';
+      const caseId = `${theme}-${device}`;
+      const sessionId = `${id}-${caseId}`;
+      let cleanups: (() => Promise<void>)[] = [];
+      return {
+        name: `share-answer-pairing-${caseId}`,
+        title: `Share Answer, pairing requested (${theme}, ${device})`,
+        path: `/?dock=open&chat=${sessionId}`,
+        viewport,
+        captureTheme: theme,
+        beforeGoto: async (page) => {
+          await page.addInitScript((id) => {
+            if (new URLSearchParams(location.search).get('chat') !== id) return;
+            const fetchPage = window.fetch.bind(window);
+            window.fetch = async (input, init) => {
+              const url = input instanceof Request ? input.url : String(input);
+              if (
+                new URL(url, location.href).pathname !==
+                '/api/orchestration/events'
+              )
+                return fetchPage(input, init);
+              return new Response(
+                new ReadableStream<Uint8Array>({
+                  start(controller) {
+                    init?.signal?.addEventListener(
+                      'abort',
+                      () => controller.close(),
+                      { once: true },
+                    );
+                  },
+                }),
+                { headers: { 'Content-Type': 'text/event-stream' } },
+              );
+            };
+          }, sessionId);
+          await seedActiveChatSession(page, {
+            conversationId: sessionId,
+            agentSlug: 'demo-agent',
+            title,
+            urlScoped: true,
+          });
+          await mockRuntimeConversation(page, {
+            id: sessionId,
+            agentSlug: 'demo-agent',
+            title,
+            provider: 'claude',
+            model: 'test-model',
+            canContinue: true,
+            turns: () =>
+              buildLongSessionTurns({
+                threadId: sessionId,
+                provider: 'claude',
+                turnCount: 1,
+                promptText: () => 'Prepare a short update for the review team.',
+                replyText: () => reply,
+              }),
+          });
+          cleanups = [
+            () => clearGalleryPairingRequest(page),
+            () => page.evaluate(() => sessionStorage.removeItem('activeChats')),
+            await withRoute(page, '**/.well-known/station/v1', (route) =>
+              fulfillGalleryStationHandshake(route, true),
+            ),
+            await withRoute(
+              page,
+              '**/api/orchestration/sessions/read-model',
+              orchestrationSessionFixture({ threadId: sessionId }),
+            ),
+            await withRoute(page, '**/api/shares', (route) => {
+              if (route.request().method() !== 'POST')
+                return rejectUnexpectedFixtureRequest(route);
+              expect(route.request().postDataJSON()).toMatchObject({
+                sessionId,
+                turnId: 'turn-0',
+              });
+              return route.fulfill({
+                status: 401,
+                headers: { [ACCOUNT_AUTHENTICATION_FAILURE_HEADER]: 'account' },
+                json: { error: { code: 'auth_required' } },
+              });
+            }),
+            await withRoute(
+              page,
+              `**${PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH}`,
+              (route) => {
+                if (route.request().method() !== 'POST')
+                  return rejectUnexpectedFixtureRequest(route);
+                expect(route.request().postDataJSON()).toMatchObject({
+                  deviceName: 'This browser',
+                  showsMatchNumber: true,
+                });
+                return route.fulfill({
+                  status: 202,
+                  json: {
+                    environmentId: GALLERY_ENVIRONMENT_ID,
+                    offerId: 'gallery-share-offer',
+                    requestId: `gallery-share-request-${caseId}`,
+                    proof: 'gallery-share-proof',
+                    matchNumber: '482913',
+                    expiresAt: Date.now() + 300_000,
+                    deviceName: 'This browser',
+                  } satisfies DevicePairingAccessRequestResponse,
+                });
+              },
+            ),
+            await withRoute(
+              page,
+              `**${PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH}`,
+              (route) => {
+                if (route.request().method() !== 'POST')
+                  return rejectUnexpectedFixtureRequest(route);
+                expect(route.request().postDataJSON()).toMatchObject({
+                  requestId: `gallery-share-request-${caseId}`,
+                });
+                return route.fulfill({
+                  status: 409,
+                  json: { error: 'request_not_confirmed' },
+                });
+              },
+            ),
+          ];
+        },
+        afterGoto: async (page) => {
+          await expect(page.getByText(reply, { exact: true })).toBeVisible();
+          if (device === 'desktop') {
+            await page
+              .getByRole('button', { name: 'More answer actions' })
+              .press('Enter');
+            await page
+              .getByRole('menuitem', { name: 'Answer details' })
+              .click();
+          } else {
+            await page
+              .getByRole('button', { name: 'Answer details and actions' })
+              .click();
+            await page.getByRole('button', { name: 'Provenance' }).click();
+          }
+          const dialog = page.getByRole('dialog', { name: 'Provenance' });
+          await dialog
+            .getByRole('button', { name: /Share this answer/ })
+            .click();
+          await dialog
+            .getByRole('button', { name: 'Request pairing for this browser' })
+            .click();
+          const status = dialog
+            .getByRole('status')
+            .filter({ hasText: 'Requested.' });
+          await expect(status).toHaveText(
+            'Requested. Approve this browser in Devices with access, then share again.',
+          );
+          const number = dialog.getByText('482 913', { exact: true });
+          await expect(number).toBeVisible();
+          await expect(
+            dialog.getByText('Whoever approves types this number.'),
+          ).toBeVisible();
+          const devices = dialog.getByRole('button', {
+            name: 'Open Devices with access',
+          });
+          await expect(devices).toBeVisible();
+          await expect(dialog.locator('.share-answer__pairing')).toHaveCSS(
+            'flex-direction',
+            'column',
+          );
+          const statusBox = await status.boundingBox();
+          const numberBox = await number.boundingBox();
+          const devicesBox = await devices.boundingBox();
+          expect(numberBox?.y).toBeGreaterThan(
+            statusBox!.y + statusBox!.height,
+          );
+          expect(devicesBox?.y).toBeGreaterThan(
+            numberBox!.y + numberBox!.height,
+          );
+          await expect(devices).toBeInViewport();
+          await expect(status).toBeInViewport({ ratio: 1 });
+        },
+        cleanup: async () => {
+          for (const cleanup of cleanups) await cleanup();
+          cleanups = [];
+        },
+      };
+    }),
   );
 }
 
@@ -7845,6 +8089,7 @@ const SCREENS: Screen[] = [
   ...pairingRequesterScreens(),
   ...pairingManagerScreens(),
   ...peerRequestScreens(),
+  ...shareAnswerPairingScreens(),
   ...externalHistoryScreens(),
   ...projectCoordinationScreens(),
   ...roomConversationScreens(),

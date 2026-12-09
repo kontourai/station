@@ -1427,6 +1427,30 @@
     "connect-request-station-update-required-dark-desktop": [
       "packages/connect/src/react/DevicePairingPanel.tsx"
     ],
+    "share-answer-pairing-dark-desktop": [
+      "src-ui/src/components/chat/MessageBubble.tsx",
+      "src-ui/src/components/chat/TurnActionsMenu.tsx",
+      "src-ui/src/components/chat/ShareAnswerButton.tsx",
+      "src-ui/src/components/chat/ShareAnswerPairingPrompt.tsx"
+    ],
+    "share-answer-pairing-light-desktop": [
+      "src-ui/src/components/chat/MessageBubble.tsx",
+      "src-ui/src/components/chat/TurnActionsMenu.tsx",
+      "src-ui/src/components/chat/ShareAnswerButton.tsx",
+      "src-ui/src/components/chat/ShareAnswerPairingPrompt.tsx"
+    ],
+    "share-answer-pairing-dark-mobile": [
+      "src-ui/src/components/chat/MessageBubble.tsx",
+      "src-ui/src/components/chat/TurnActionsMenu.tsx",
+      "src-ui/src/components/chat/ShareAnswerButton.tsx",
+      "src-ui/src/components/chat/ShareAnswerPairingPrompt.tsx"
+    ],
+    "share-answer-pairing-light-mobile": [
+      "src-ui/src/components/chat/MessageBubble.tsx",
+      "src-ui/src/components/chat/TurnActionsMenu.tsx",
+      "src-ui/src/components/chat/ShareAnswerButton.tsx",
+      "src-ui/src/components/chat/ShareAnswerPairingPrompt.tsx"
+    ],
     "connections-manager-inline-dark-desktop": [
       "src-ui/src/components/OnboardingGate.tsx",
       "src-ui/src/views/station/StationDevices.tsx"
