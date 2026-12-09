@@ -260,10 +260,25 @@ fn review_in_app(app: &AppHandle, target: &Target, id: &str) {
         let state = watch.state.lock().unwrap_or_else(|e| e.into_inner());
         review_link(state.target.as_ref(), target, id, &pending)
     };
-    match link {
-        Some(link) => crate::notification_feed::open_from_click(app, Some(link)),
-        None => handled_request(app),
+    let Some(link) = link else {
+        handled_request(app);
+        return;
+    };
+    let saved = crate::read_station_profile_contents(app)
+        .and_then(|contents| crate::parse_station_profile_store(&contents))
+        .is_ok_and(|store| {
+            store.profiles.iter().any(|profile| {
+                crate::exact_origin(&profile.endpoint).ok().as_deref() == Some(link.origin.as_str())
+            })
+        });
+    if !saved {
+        app.dialog()
+            .message("Open this Station in the Station app to review it.")
+            .title("Station access")
+            .blocking_show();
+        return;
     }
+    crate::notification_feed::open_from_click(app, Some(link));
 }
 
 fn review(app: AppHandle, target: Target, id: String) {

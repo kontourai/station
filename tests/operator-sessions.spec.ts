@@ -144,16 +144,16 @@ test('paired browser signs in and changes access only after consent-origin passk
             offerId: offer.offerId,
             proof: offer.challenge,
             deviceName: name,
+            showsMatchNumber: true,
           },
         },
       );
       expect(requested.status()).toBe(202);
       const pending = await requested.json();
-      await host(
-        'POST',
-        `/api/pairing/requests/${pending.requestId}/confirm`,
-        {},
-      );
+      expect(pending.matchNumber).toMatch(/^[0-9]{6}$/);
+      await host('POST', `/api/pairing/requests/${pending.requestId}/confirm`, {
+        matchNumber: pending.matchNumber,
+      });
       const exchanged = await context.request.post(
         `${appOrigin}/.well-known/station/v1/pairing/exchange`,
         {
