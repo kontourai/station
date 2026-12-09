@@ -133,7 +133,9 @@ On Claude Code, an authentic built-in Station browser request can offer **Allow 
 
 Claude and Codex offer **Keep them** and **Use only these** for the engine's
 own MCP servers. **Keep them** preserves the engine's configured servers under
-its own approval rules. **Use only these** supplies the Agent's MCP list. The
+its own approval rules. When Claude asks Station to decide, a legacy Station
+wildcard requires consent unless Claude identifies the reviewed tool server
+that Station delivered. **Use only these** supplies the Agent's MCP list. The
 engine keeps its built-in tools. In **Advanced**, Claude offers **Engine
 default**, **Load up front**, and **Find tools as needed** under **Tool
 discovery**. **Find tools as needed** uses Claude's native tool search and

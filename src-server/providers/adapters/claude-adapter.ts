@@ -91,6 +91,7 @@ import {
   type StagedPreToolPolicyEvaluator,
 } from '../../runtime/agents/pre-tool-policy.js';
 import { builtinStationApiServerId } from '../../runtime/bootstrap/station-control-runtime-env.js';
+import { externalMcpWildcardRequiresConsent } from '../../runtime/tools/tool-approval.js';
 import {
   canonicalizeExternalToolName,
   isAuthenticStationBrowserCall,
@@ -5407,6 +5408,21 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         const explicitAsk =
           guardianAsk !== undefined ||
           authoredApproval === 'ask' ||
+          externalMcpWildcardRequiresConsent(
+            toolName,
+            {
+              autoApprove: input.agent?.autoApprove,
+              toolServers:
+                options.mcpServer?.source === 'dynamic'
+                  ? input.agent?.toolServers?.filter(
+                      (server) =>
+                        server.id === options.mcpServer?.name &&
+                        Object.hasOwn(mcpServers ?? {}, server.id),
+                    )
+                  : undefined,
+            },
+            'authentic',
+          ) ||
           (sourceApproval.ambiguous && !!input.agent?.askBeforeUse?.length);
         // Fix (external autoApprove parity): match Station's own
         // engine — which honors the session agent's

@@ -1384,6 +1384,8 @@ export interface ResolvedAgentToolServer {
   command?: string;
   args?: string[];
   endpoint?: string;
+  /** Station verified this Agent's saved review against the delivered source instance. */
+  wildcardReviewed?: true;
   /** Exact MCP names selected for this server; absent means all. */
   allowedTools?: string[];
   disabledTools?: string[];

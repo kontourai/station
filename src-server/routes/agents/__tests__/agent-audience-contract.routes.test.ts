@@ -771,13 +771,21 @@ test('ownership Save checks denied inherited tools even when the Agent has no to
     1,
     authorize,
   );
+  await configLoader.saveIntegration('reports', {
+    id: 'reports',
+    displayName: 'Release reports',
+    description: 'Fixture reports.',
+    kind: 'mcp',
+    transport: 'streamable-http',
+    endpoint: 'http://fixture.test/mcp',
+  });
   expect((await create({ slug: 'moving-agent' })).status).toBe(201);
   expect((await configLoader.loadAgent('moving-agent')).tools).toBeUndefined();
   const rejected = await update('moving-agent', { project: project.slug });
   expect(rejected.status).toBe(403);
   expect(await rejected.json()).toMatchObject({
     persisted: false,
-    error: expect.stringMatching(/does not allow reports/),
+    error: "Clients doesn't allow Release reports.",
   });
   expect(
     (await configLoader.loadAgent('moving-agent')).project,

@@ -704,14 +704,14 @@ export function createSessionAgentResolver(
             authoredToolServers,
             channels.toolServers,
             async (id) => {
-              const reviewed = spec.tools?.mcpServerInstances?.[id];
               const toolDef = await resolveToolServer(id);
+              if (!toolDef) return { ok: false, reason: 'not-found' };
+              const reviewed = spec.tools?.mcpServerInstances?.[id];
               if (reviewed && options.toolServerInstanceId?.(id) !== reviewed)
                 throw new ToolLibraryRefusal(
                   'conflict',
                   'The tool server changed. Review it again before starting a chat.',
                 );
-              if (!toolDef) return { ok: false, reason: 'not-found' };
               if (
                 toolDef.credentialOwnership &&
                 input.provider !== 'station-agent' &&
@@ -780,6 +780,9 @@ export function createSessionAgentResolver(
                     : {}),
                   ...(coordinatorAdded.has(id)
                     ? { coordinatorGeneration }
+                    : {}),
+                  ...(reviewed && toolDef.id === id
+                    ? { wildcardReviewed: true as const }
                     : {}),
                   displayName: toolDef.displayName,
                   transport: toolDef.transport,

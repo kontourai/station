@@ -353,6 +353,7 @@ import {
   composeProjectWorkingRuntime,
   type ProjectWorkingRuntime,
 } from '../project-working-configuration-runtime.js';
+import { externalMcpWildcardRequiresConsent } from '../tools/tool-approval.js';
 import { isAutoApprovedExternalTool } from '../tools/tool-executor.js';
 import { composeLocalMedia } from './local-media-runtime.js';
 
@@ -1767,6 +1768,13 @@ export class StationRuntime {
     generation: PreToolPolicyGeneration,
   ): StagedPreToolPolicyEvaluator {
     const spec = generation.spec;
+    const requiresSourceConsent = (toolName: string) =>
+      externalMcpWildcardRequiresConsent(
+        toolName,
+        input.agent,
+        toolNameProvenance,
+        spec.tools?.unattendedAutoApprove,
+      );
     return createStagedPreToolPolicyEvaluator({
       spec: {
         ...spec,
@@ -1823,7 +1831,12 @@ export class StationRuntime {
       },
       resolveUnattendedGrant: this.resolveUnattendedGrant,
       toolNameMapping: this.toolNameMapping,
+      toolApprovalRules: (tool) =>
+        requiresSourceConsent(tool.toolName)
+          ? { mcpServers: [], askBeforeUse: [tool.toolName] }
+          : undefined,
       isGranted: (tool) =>
+        !requiresSourceConsent(tool.toolName) &&
         isAutoApprovedExternalTool(
           tool.toolName,
           input.agent?.autoApprove,

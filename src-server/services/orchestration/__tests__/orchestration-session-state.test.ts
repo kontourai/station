@@ -153,7 +153,7 @@ test.each([
     }),
   ).rejects.toThrow(
     failure === 'withdrawn source'
-      ? 'does not allow reports'
+      ? "doesn't allow reports"
       : failure === 'corrupt policy'
         ? 'permissions could not be verified'
         : failure === 'missing definition'

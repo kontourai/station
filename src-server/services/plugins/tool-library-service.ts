@@ -288,6 +288,16 @@ export class ToolLibraryRefusal extends ProjectMembershipRefusal {
   }
 }
 
+export class ToolLibrarySourceRefusal extends ToolLibraryRefusal {
+  constructor(
+    projectName: string,
+    readonly sourceId: string,
+    sourceName = sourceId,
+  ) {
+    super('forbidden', `${projectName} doesn't allow ${sourceName}.`);
+  }
+}
+
 export class ToolLibraryService {
   private readonly file: string;
   private readonly store: JsonFileStore<State>;
@@ -370,7 +380,11 @@ export class ToolLibraryService {
         ))
     );
   }
-  assertSources(projectId: string, sources: readonly string[]): void {
+  assertSources(
+    projectId: string,
+    sources: readonly string[],
+    projectName = projectId,
+  ): void {
     const state = this.view(projectId);
     for (const source of sources)
       if (
@@ -382,10 +396,7 @@ export class ToolLibraryService {
             state.pluginServers[id]?.includes(source),
           ))
       )
-        throw new ToolLibraryRefusal(
-          'forbidden',
-          `This Project does not allow ${source}.`,
-        );
+        throw new ToolLibrarySourceRefusal(projectName, source);
   }
   async setShared(
     sourceId: string,
@@ -575,7 +586,7 @@ export class ToolLibraryService {
     )
       throw new ToolLibraryRefusal(
         'forbidden',
-        'This Agent belongs to a different Project incarnation.',
+        "This agent's project changed. Open the agent again.",
       );
     if (!projectId) return;
     this.assertSources(

@@ -27,6 +27,7 @@ import {
   reviewAgentToolSources,
   ToolLibraryRefusal,
   ToolLibraryService,
+  ToolLibrarySourceRefusal,
 } from '../../services/plugins/tool-library-service.js';
 import type { ProjectMembershipAuthority } from '../../services/projects/project-membership-service.js';
 import { resolveProjectMcpServers } from '../../services/projects/project-tools.js';
@@ -39,6 +40,24 @@ export function runtimeToolLibraryDependencies(
   const service = new ToolLibraryService(
     context.configLoader.getProjectHomeDir(),
   );
+  async function assertProjectSources(
+    project: { id: string; name: string },
+    ids: readonly string[],
+  ): Promise<void> {
+    try {
+      service.assertSources(project.id, ids, project.name);
+    } catch (error) {
+      if (!(error instanceof ToolLibrarySourceRefusal)) throw error;
+      const tool = await context.configLoader
+        .loadIntegration(error.sourceId)
+        .catch(() => null);
+      throw new ToolLibrarySourceRefusal(
+        project.name,
+        error.sourceId,
+        tool?.displayName,
+      );
+    }
+  }
   const heldProjects = new WeakMap<
     Request,
     { projectId: string; principalId: string }
@@ -197,7 +216,7 @@ export function runtimeToolLibraryDependencies(
     )
       throw new ToolLibraryRefusal(
         'conflict',
-        'The tool server or owning project changed. Open the agent again.',
+        "The tool server or this agent's project changed. Open the agent again.",
       );
     return { instance, name: source.name };
   }
@@ -384,7 +403,7 @@ export function runtimeToolLibraryDependencies(
       )
         throw new ToolLibraryRefusal(
           'conflict',
-          'This engine cannot enforce Ask me rules. Choose Station or Claude.',
+          `${engineDisplayLabel(chosenEngine) ?? 'Engine'} can't ask before running a tool. Choose Station or Claude Code.`,
         );
       const publicSlug = slug ?? `project-agent-${randomUUID()}`;
       const connectionId =
@@ -414,7 +433,15 @@ export function runtimeToolLibraryDependencies(
         context.applyAgentConfigurationMutation,
         async (begin) => {
           await authorize();
-          service.assertSources(project.id, draft.tools.mcpServers);
+          const currentProject = context.projectService.getProject(
+            project.slug,
+          );
+          if (currentProject.id !== project.id)
+            throw new ToolLibraryRefusal(
+              'forbidden',
+              "This agent's project changed. Open the agent again.",
+            );
+          await assertProjectSources(currentProject, draft.tools.mcpServers);
           const exists = (await context.agentService.listAgents()).some(
             (row) => row.slug === publicSlug,
           );
@@ -512,12 +539,12 @@ export function runtimeToolLibraryDependencies(
         )
           throw new ToolLibraryRefusal(
             'forbidden',
-            'The owning project changed. Open the agent again.',
+            "This agent's project changed. Open the agent again.",
           );
         effectiveServers = [
           ...new Set([...candidate.tools.mcpServers, ...inherited]),
         ].filter((id) => id !== 'station-control');
-        service.assertSources(project.id, effectiveServers);
+        await assertProjectSources(project, effectiveServers);
       }
       const trusted = guardUnreviewedToolGrants(
         {

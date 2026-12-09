@@ -463,7 +463,7 @@ describe('Project tool acquisition and authoring', () => {
     for (const slug of ['analyst', 'existing-agent']) {
       expect(() =>
         h.service.assertAgent(slug, spec, 'project-original'),
-      ).toThrow('does not allow');
+      ).toThrow("doesn't allow");
     }
     expect(() =>
       h.service.assertAgent(
@@ -472,9 +472,9 @@ describe('Project tool acquisition and authoring', () => {
         'project-original',
         ['reports'],
       ),
-    ).toThrow('does not allow');
+    ).toThrow("doesn't allow");
     expect(() => h.service.assertAgent('analyst', spec, 'replacement')).toThrow(
-      'incarnation',
+      "This agent's project changed. Open the agent again.",
     );
   });
 });
