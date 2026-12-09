@@ -2240,10 +2240,14 @@ describe('Kept worktrees in Chat workspace', () => {
       name: 'Other linked checkouts',
     });
     expect(
+      within(unrecorded).getByText('/workspace/other checkout'),
+    ).toBeTruthy();
+    expect(
       within(unrecorded).getByText(
-        "git -C '/workspace' worktree remove -- '/workspace/other checkout'",
+        'Check that nothing uses a checkout before removing it on the Station computer.',
       ),
     ).toBeTruthy();
+    expect(within(unrecorded).queryByText(/git -C/)).toBeNull();
     expect(
       within(unrecorded).queryByRole('button', { name: /Discard/i }),
     ).toBeNull();
@@ -2301,6 +2305,30 @@ describe('Kept worktrees in Chat workspace', () => {
     expect(
       screen.getByText('This Project has no kept worktrees.'),
     ).toBeTruthy();
+  });
+
+  test('shows the inventory limit without checkout suggestions', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          success: true,
+          data: {
+            kept: [],
+            unrecorded: [],
+            repositories: [],
+            inventoryLimited: true,
+          },
+        }),
+      ),
+    );
+    renderProjectSettings('thread-execution', true);
+    expect(
+      await screen.findByText('Station could not check every worktree.'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('heading', { name: 'Other linked checkouts' }),
+    ).toBeNull();
   });
 
   test('names each action and keeps discard decisions and request keys with their chat', async () => {

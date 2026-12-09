@@ -2,8 +2,8 @@
 
 Captured from an isolated Station with two scripted chats in a worktree Project.
 The desktop captures use a 1440 × 900 viewport. The phone captures use 390 × 844.
-Both themes show the kept chat and the other linked checkout. The crops omit
-the sidebar. Gray bars cover local path prefixes in the displayed command.
+Both themes show the kept chat, the removal warning, and the other linked
+checkout. The crops omit the sidebar. Gray bars cover local folder prefixes.
 
 - [Desktop light](desktop-light.png) and [desktop dark](desktop-dark.png)
 - [Phone light](phone-light.png) and [phone dark](phone-dark.png)

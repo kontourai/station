@@ -140,12 +140,16 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
       {!!data?.unrecorded.length && (
         <section aria-labelledby="project-unrecorded-worktrees">
           <h4 id="project-unrecorded-worktrees">Other linked checkouts</h4>
+          <p className="project-kept-worktrees__notice">
+            Check that nothing uses a checkout before removing it on the Station
+            computer.
+          </p>
           {data.unrecorded.map(
             ({ path, branch, folderName, removeCommand }) => (
               <PageRow
                 key={path}
                 title={branch ?? 'Detached worktree'}
-                description={<code dir="ltr">{removeCommand ?? path}</code>}
+                description={<code dir="ltr">{path}</code>}
                 control={
                   removeCommand && (
                     <Button

@@ -540,6 +540,8 @@ export function ensureOrchestrationSessionStateColumns(
     if (!names.has('cwd')) {
       db.exec('ALTER TABLE provider_session_state ADD COLUMN cwd TEXT');
     }
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_provider_session_cwd
+      ON provider_session_state(cwd) WHERE cwd IS NOT NULL`);
     if (!names.has('continuation_source_thread_id')) {
       db.exec(
         'ALTER TABLE provider_session_state ADD COLUMN continuation_source_thread_id TEXT',

@@ -136,14 +136,18 @@ Control callers receive a 404. The response is
   `canDiscard`. The latter reflects the caller's Session mutation authority
   and operate scope. Account-bound devices have read access to this view.
   The folder state is `present`, `missing`, `unread`, or
-  `not-checked` when Git listed more entries than Station checked.
+  `not-checked` when Station reached the Git listing cap or could not find
+  the recorded repository.
   It is newest first. Stopped Sessions still appear while their worktrees are
   kept. Task-owned, isolated delegated writer, and settled worktrees are excluded.
 - `unrecorded` contains `path`, `folderName`, and a nullable `branch` and
   `removeCommand`. Only the owner of a personal Station receives these rows.
-  The main checkout, registered Project checkouts, and Station's review and
-  provisioned worktrees are excluded. A path with control characters has no
-  copyable command.
+  Station excludes the main checkout, Project folders and their nested
+  checkouts, checkouts that contain a chat's recorded working folder, and
+  checkout names used for reviews or provisioned worktrees. Both command
+  paths must use only letters, combining marks, decimal digits, spaces,
+  `. _ + @ , = ~ : / -`, or backslashes on Windows. Other paths appear
+  without a copyable command.
 - `repositories` gives each checked repository's `path`, `truncated` flag,
   and `unread` flag. Station checks up to 256 Git entries per repository. One
   failed repository read leaves its affected rows unreadable and the rest visible.

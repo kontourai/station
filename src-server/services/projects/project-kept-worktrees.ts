@@ -1,8 +1,10 @@
 import { realpath } from 'node:fs/promises';
 import { basename } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import type { ProjectWorktreesRead } from '@kontourai/station-contracts/workspace-isolation';
 import { mapWithConcurrency } from '../../utils/bounded-async.js';
+import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { isCanonicalPathWithin } from '../../utils/path-containment.js';
 import type { EventStore } from '../orchestration/event-store.js';
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
@@ -20,6 +22,12 @@ import { isProvisionedWorktreeName } from './worktree-provisioning-service.js';
 
 type Repository = Extract<ProjectRepositoryForRead, { ok: true }>;
 type Project = { id: string; slug: string; repositoryDirectory?: string };
+type ReadInput = {
+  project: Project;
+  authority: SessionReadAuthority;
+  includeUnrecorded: boolean;
+  mayDiscard: boolean;
+};
 type Listing = Awaited<ReturnType<typeof readVerifiedWorktrees>>;
 type RepositoryRead =
   | { state: 'read'; root: string; commonDir: string; listing: Listing }
@@ -99,12 +107,14 @@ function repositoryReads() {
   };
 }
 
-/** The Station host's shell interprets the command, regardless of the client OS. */
+const UNSAFE_COMMAND_CHARACTER = /[^\p{L}\p{M}\p{Nd} ._+@,=~:/-]/u;
+const REVIEW_WORKTREE_NAME = /^review-[0-9a-f-]{36}$/u;
+
 function worktreeRemoveCommand(repo: string, path: string, windows: boolean) {
-  if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(repo + path)) return null;
-  const quote = (value: string) =>
-    `'${windows ? value.replace(/['‘’‚‛]/gu, '$&$&') : value.replaceAll("'", "'\\''")}'`;
-  return `git -C ${quote(repo)} worktree remove -- ${quote(path)}`;
+  const paths = repo + path;
+  const checked = windows ? paths.replaceAll('\\', '') : paths;
+  if (UNSAFE_COMMAND_CHARACTER.test(checked)) return null;
+  return `git -C '${repo}' worktree remove -- '${path}'`;
 }
 
 function folderState(
@@ -112,7 +122,7 @@ function folderState(
   read: RepositoryRead | undefined,
 ): ProjectWorktreesRead['kept'][number]['folderState'] {
   if (!read || read.state === 'unread') return 'unread';
-  if (read.state === 'absent') return 'missing';
+  if (read.state === 'absent') return 'not-checked';
   if (
     path &&
     read.listing.entries.some((entry) => !entry.main && entry.path === path)
@@ -127,13 +137,14 @@ export function createProjectKeptWorktreeReader(deps: {
     | 'listSessionReadModel'
     | 'firstStartedMetadataOfThread'
     | 'currentConversationSessionId'
-    | 'successorConversationId'
     | 'canUserReadSession'
     | 'canUserMutateSession'
   >;
   eventStore: Pick<
     EventStore,
-    'conversationTitle' | 'listWorktreeStartRecords'
+    | 'conversationTitle'
+    | 'listWorktreeStartRecords'
+    | 'listWorktreeCheckoutDirectories'
   >;
   settlements: Pick<WorktreeOutputSettlementService, 'read'>;
   otherProjectDirectories: (projectId: string) => readonly string[];
@@ -147,163 +158,187 @@ export function createProjectKeptWorktreeReader(deps: {
       | Promise<
           | {
               checkouts: Set<string>;
+              directories: string[];
               projects: string[];
               review: string | undefined;
             }
           | undefined
         >
       | undefined,
-    readers: 0,
   });
-  // Share the physical snapshot only. Each request folds and authorizes its own rows.
-  const inFlight = new Map<string, ReturnType<typeof snapshot>>();
-  const exclusionPaths = async (projectId: string) => {
+  const exclusionPaths = async (project: Project) => {
     const catalog = deps.eventStore.listWorktreeStartRecords();
-    if (catalog.truncated) return undefined;
+    const directories = deps.eventStore.listWorktreeCheckoutDirectories();
+    if (catalog.truncated || !directories) return undefined;
     const paths = [...new Set(catalog.records.flatMap((row) => row.paths))];
     const resolvePaths = async (values: readonly string[]) =>
       (await mapWithConcurrency(values, 16, existingPath)).filter(
         (path) => path !== undefined,
       );
-    const [checkouts, projects, review] = await Promise.all([
+    const projectFolders = [...deps.otherProjectDirectories(project.id)];
+    if (project.repositoryDirectory)
+      projectFolders.push(project.repositoryDirectory);
+    const [checkouts, projects, review, workingFolders] = await Promise.all([
       resolvePaths(paths),
-      resolvePaths(deps.otherProjectDirectories(projectId)),
+      resolvePaths(projectFolders),
       existingPath(deps.reviewWorkspaceDirectory),
+      resolvePaths(directories),
     ]);
-    return { checkouts: new Set(checkouts), projects, review };
+    return {
+      checkouts: new Set(checkouts),
+      projects,
+      review,
+      directories: workingFolders,
+    };
   };
 
-  return async (input: {
-    project: Project;
-    authority: SessionReadAuthority;
-    includeUnrecorded: boolean;
-    mayDiscard: boolean;
-  }): Promise<ProjectWorktreesRead> => {
+  const read = async (
+    input: ReadInput,
+    shared: ReturnType<typeof snapshot>,
+  ): Promise<ProjectWorktreesRead> => {
     const { project, authority, includeUnrecorded, mayDiscard } = input;
-    const key = JSON.stringify([
-      project.id,
-      project.slug,
-      project.repositoryDirectory,
-    ]);
-    let shared = inFlight.get(key);
-    if (!shared) {
-      shared = snapshot(project);
-      inFlight.set(key, shared);
-    }
-    ++shared.readers;
-    try {
-      const orchestration = deps.orchestrationService;
-      const roots = new Set(
-        shared.starts.records.map(
-          ({ threadId }) =>
-            orchestration.successorConversationId(threadId) ?? threadId,
-        ),
-      );
-      const rows =
-        roots.size === 0
-          ? []
-          : await activity.projectWorktrees({
-              project,
-              authority,
-              threadIds: [...roots].map((id) =>
-                orchestration.currentConversationSessionId(id),
-              ),
-              canReadOwner: (id) =>
-                orchestration.canUserReadSession(id, authority),
-            });
-      const open = rows.flatMap((row) => {
-        const settlement = deps.settlements.read(row.conversationId);
-        return settlement?.state === 'settled'
-          ? []
-          : [{ ...row, discardPending: settlement?.state === 'pending' }];
-      });
-      const current =
-        project.repositoryDirectory &&
-        (includeUnrecorded || open.some((row) => !row.repoPath))
-          ? await shared.listings(project.repositoryDirectory)
-          : undefined;
-      const repositories = new Map<
-        string,
-        ProjectWorktreesRead['repositories'][number]
-      >();
-      const recordListing = (read: RepositoryRead | undefined) => {
-        if (!read || read.state === 'absent') return;
-        const key = read.commonDir ?? read.root;
-        if (!repositories.has(key)) {
-          repositories.set(key, {
-            path: read.root,
-            truncated: read.state === 'read' && read.listing.truncated,
-            unread: read.state === 'unread',
+    const orchestration = deps.orchestrationService;
+    const roots = shared.starts.records.map(({ threadId }) => threadId);
+    const rows =
+      roots.length === 0
+        ? []
+        : await activity.projectWorktrees({
+            project,
+            authority,
+            threadIds: roots.map((id) =>
+              orchestration.currentConversationSessionId(id),
+            ),
+            canReadOwner: (id) =>
+              orchestration.canUserReadSession(id, authority),
           });
-        }
-      };
-      recordListing(current);
-      const kept = await mapWithConcurrency(
-        open,
-        8,
-        async ({ repoPath, ...row }) => {
-          const read = repoPath ? await shared.listings(repoPath) : current;
-          recordListing(read);
-          const state = await existingPath(row.path).then(
-            (path) => folderState(path, read),
-            () => 'unread' as const,
-          );
-          return {
-            ...row,
-            folderState: state,
-            canDiscard:
-              mayDiscard &&
-              orchestration.canUserMutateSession(
-                row.conversationId,
-                authority.userId,
-                authority.tenantExecutionContext,
-              ),
-          };
-        },
-      );
-      let inventoryLimited = shared.starts.truncated;
-      let unrecorded: ProjectWorktreesRead['unrecorded'] = [];
-      if (includeUnrecorded && current?.state === 'read') {
-        shared.exclusions ??= exclusionPaths(project.id).catch(() => undefined);
-        const excluded = await shared.exclusions;
-        if (!excluded) inventoryLimited = true;
-        else {
-          unrecorded = current.listing.entries.flatMap(
-            ({ main, path, branch }) =>
-              main ||
-              path === current.root ||
-              excluded.checkouts.has(path) ||
-              excluded.projects.some((projectPath) =>
-                isCanonicalPathWithin(path, projectPath),
-              ) ||
-              (excluded.review &&
-                isCanonicalPathWithin(excluded.review, path)) ||
-              isProvisionedWorktreeName(basename(path)) ||
-              (branch && isProvisionedWorktreeName(basename(branch)))
-                ? []
-                : [
-                    {
-                      path,
-                      branch,
-                      folderName: basename(path),
-                      removeCommand: worktreeRemoveCommand(
-                        current.root,
-                        path,
-                        process.platform === 'win32',
-                      ),
-                    },
-                  ],
-          );
-        }
+    const open = rows.flatMap((row) => {
+      const settlement = deps.settlements.read(row.conversationId);
+      return settlement?.state === 'settled'
+        ? []
+        : [{ ...row, discardPending: settlement?.state === 'pending' }];
+    });
+    const current =
+      project.repositoryDirectory &&
+      (includeUnrecorded || open.some((row) => !row.repoPath))
+        ? await shared.listings(project.repositoryDirectory)
+        : undefined;
+    const repositories = new Map<
+      string,
+      ProjectWorktreesRead['repositories'][number]
+    >();
+    const recordListing = (read: RepositoryRead | undefined) => {
+      if (!read || read.state === 'absent') return;
+      const key = read.commonDir ?? read.root;
+      if (!repositories.has(key)) {
+        repositories.set(key, {
+          path: read.root,
+          truncated: read.state === 'read' && read.listing.truncated,
+          unread: read.state === 'unread',
+        });
       }
-      return {
-        kept,
-        unrecorded,
-        repositories: [...repositories.values()],
-        inventoryLimited,
-      };
-    } finally {
-      if (--shared.readers === 0) inFlight.delete(key);
+    };
+    recordListing(current);
+    const kept = await mapWithConcurrency(
+      open,
+      8,
+      async ({ repoPath, ...row }) => {
+        const read = repoPath ? await shared.listings(repoPath) : current;
+        recordListing(read);
+        const state = await existingPath(row.path).then(
+          (path) => folderState(path, read),
+          () => 'unread' as const,
+        );
+        return {
+          ...row,
+          folderState: state,
+          canDiscard:
+            mayDiscard &&
+            orchestration.canUserMutateSession(
+              row.conversationId,
+              authority.userId,
+              authority.tenantExecutionContext,
+            ),
+        };
+      },
+    );
+    let inventoryLimited = shared.starts.truncated;
+    let unrecorded: ProjectWorktreesRead['unrecorded'] = [];
+    if (includeUnrecorded && current?.state === 'read') {
+      shared.exclusions ??= exclusionPaths(project).catch(() => undefined);
+      const excluded = await shared.exclusions;
+      if (!excluded) inventoryLimited = true;
+      else {
+        unrecorded = current.listing.entries.flatMap(
+          ({ main, path, branch }) =>
+            main ||
+            path === current.root ||
+            excluded.checkouts.has(path) ||
+            excluded.directories.some((cwd) =>
+              isCanonicalPathWithin(path, cwd),
+            ) ||
+            excluded.projects.some(
+              (projectPath) =>
+                isCanonicalPathWithin(path, projectPath) ||
+                isCanonicalPathWithin(projectPath, path),
+            ) ||
+            REVIEW_WORKTREE_NAME.test(basename(path)) ||
+            (excluded.review && isCanonicalPathWithin(excluded.review, path)) ||
+            isProvisionedWorktreeName(basename(path)) ||
+            (branch && isProvisionedWorktreeName(basename(branch)))
+              ? []
+              : [
+                  {
+                    path,
+                    branch,
+                    folderName: basename(path),
+                    removeCommand: worktreeRemoveCommand(
+                      current.root,
+                      path,
+                      process.platform === 'win32',
+                    ),
+                  },
+                ],
+        );
+      }
     }
+    return {
+      kept,
+      unrecorded,
+      repositories: [...repositories.values()],
+      inventoryLimited,
+    };
   };
+
+  type Waiter = {
+    input: ReadInput;
+    resolve: (result: ProjectWorktreesRead) => void;
+    reject: (error: unknown) => void;
+  };
+  const queued = new Map<string, Waiter[]>();
+  const serial = createKeyedSerialQueue();
+
+  return (input: ReadInput): Promise<ProjectWorktreesRead> =>
+    new Promise((resolve, reject) => {
+      const { id, slug, repositoryDirectory } = input.project;
+      const key = JSON.stringify([id, slug, repositoryDirectory]);
+      const waiter = { input, resolve, reject };
+      const waiting = queued.get(key);
+      if (waiting) {
+        waiting.push(waiter);
+        return;
+      }
+      const batch = [waiter];
+      queued.set(key, batch);
+      void serial.run(key, async () => {
+        await setImmediate();
+        // Readers arriving during a scan wait for the next snapshot.
+        queued.delete(key);
+        const shared = Promise.resolve().then(() => snapshot(input.project));
+        await Promise.all(
+          batch.map(({ input, resolve, reject }) =>
+            shared.then((value) => read(input, value)).then(resolve, reject),
+          ),
+        );
+      });
+    });
 }

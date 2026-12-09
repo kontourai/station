@@ -8713,7 +8713,7 @@ export class EventStore {
     return rows.map((row) => row.thread_id);
   }
 
-  /** Indexed candidates. The activity reader checks Project and Session authority. */
+  /** One candidate per owning conversation. The activity reader checks authority. */
   // fallow-ignore-next-line unused-class-member
   listWorktreeStartRecords(projectId?: string) {
     const limit = 1024;
@@ -8723,12 +8723,36 @@ export class EventStore {
         : '';
     const rows = this.db
       .prepare(
-        `SELECT thread_id,
-          json_extract(payload, '$.metadata.worktree.path') AS worktree,
-          json_extract(payload, '$.metadata.workspaceIsolation.path') AS isolation
-        FROM orchestration_events INDEXED BY idx_events_worktree_start_scope
-        WHERE ${WORKTREE_START_PREDICATE} ${projectScope}
-        LIMIT ?`,
+        `WITH starts AS (
+          SELECT e.thread_id,
+            COALESCE(MIN(CASE WHEN e.method = 'session.started' THEN e.sequence END), MIN(e.sequence)) AS sequence,
+            MIN(e.created_at) AS first_activity
+          FROM orchestration_events e INDEXED BY idx_events_worktree_start_scope
+          WHERE ${WORKTREE_START_PREDICATE} ${projectScope}
+            AND NOT EXISTS (
+              SELECT 1 FROM orchestration_conversation_sessions lineage
+              WHERE lineage.session_id = e.thread_id AND lineage.ordinal > 0
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM worktree_output_settlements settlement
+              WHERE settlement.session_id = e.thread_id AND settlement.state = 'settled'
+            )
+          GROUP BY e.thread_id
+        ), recent AS (
+          SELECT starts.*,
+            COALESCE(history.updated_at, session.updated_at, starts.first_activity) AS activity
+          FROM starts
+          LEFT JOIN orchestration_conversation_history history USING (thread_id)
+          LEFT JOIN provider_session_state session USING (thread_id)
+          ORDER BY activity DESC, thread_id DESC
+          LIMIT ?
+        )
+        SELECT recent.thread_id,
+          json_extract(e.payload, '$.metadata.worktree.path') AS worktree,
+          json_extract(e.payload, '$.metadata.workspaceIsolation.path') AS isolation
+        FROM recent
+        JOIN orchestration_events e USING (thread_id, sequence)
+        ORDER BY recent.activity DESC, recent.thread_id DESC`,
       )
       .all(
         ...(projectId === undefined ? [] : [`id:${projectId}`]),
@@ -8749,6 +8773,27 @@ export class EventStore {
         })),
       truncated: rows.length > limit,
     };
+  }
+
+  /** Recorded directories protect the checkout containing each Session's cwd. */
+  // fallow-ignore-next-line unused-class-member
+  listWorktreeCheckoutDirectories(): string[] | undefined {
+    const limit = 4096;
+    const folders = this.readStatement(
+      'SELECT DISTINCT cwd AS path FROM provider_session_state WHERE cwd IS NOT NULL LIMIT ?',
+    ).all(limit + 1);
+    if (folders.length > limit) return undefined;
+    // Kept or released output can keep its registration after the Session row goes away.
+    const retained = this.readStatement(
+      `SELECT DISTINCT worktree_path AS path FROM worktree_output_settlements
+       WHERE state = 'settled' AND outcome IN ('kept', 'released') LIMIT ?`,
+    ).all(limit + 1);
+    const results = new Set(
+      [...folders, ...retained].flatMap(({ path }) =>
+        typeof path === 'string' && path.length > 0 ? [path] : [],
+      ),
+    );
+    return results.size > limit ? undefined : [...results];
   }
 
   /** Scoped metadata candidates only. The grant reader checks each current lineage before admitting it. */
