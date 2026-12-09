@@ -130,6 +130,8 @@
 
     "src-ui/src/views/task-workspace/TaskRoomVerification.tsx",
 
+    "src-server/services/setup-bundle/setup-bundle-service.ts",
+
     "src-ui/src/views/station/StationPage.tsx",
 
     "src-ui/src/views/station/StationFleet.tsx",
