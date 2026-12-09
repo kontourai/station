@@ -26,8 +26,6 @@
 
     "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx",
 
-    "src-ui/src/components/project-sidebar/ProjectLayoutChips.tsx",
-
     "src-ui/src/components/project-sidebar/SidebarPopover.tsx",
 
     "src-ui/src/components/project-sidebar/useProjectSidebarState.ts",
@@ -54,7 +52,9 @@
 
     "src-ui/src/components/conversation/RecordConversationBody.tsx",
 
-    "src-ui/src/__tests__/ConversationReader.test.tsx"
+    "src-ui/src/__tests__/ConversationReader.test.tsx",
+
+    "src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx"
   ],
 
   "checks": [

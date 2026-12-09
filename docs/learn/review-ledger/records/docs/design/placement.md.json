@@ -64,8 +64,6 @@
 
     "src-ui/src/components/project-sidebar/ProjectLayoutChipMenu.tsx",
 
-    "src-ui/src/components/project-sidebar/ProjectLayoutChips.tsx",
-
     "src-ui/src/contexts/__tests__/RegionModelContext-arrangement-record.test.tsx",
 
     "src-ui/src/contexts/__tests__/RegionModelContext-deep-link.test.tsx",
@@ -214,7 +212,9 @@
 
     "src-ui/src/workspace-panes/agents/reportedChildWork.ts",
 
-    "src-ui/src/workspace-panes/agents/useOpenChildWork.ts"
+    "src-ui/src/workspace-panes/agents/useOpenChildWork.ts",
+
+    "src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx"
   ],
 
   "checks": [
