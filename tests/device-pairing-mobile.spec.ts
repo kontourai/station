@@ -308,7 +308,10 @@ async function openPhoneAccessRequest(page: Page): Promise<void> {
 
 async function expectPhoneAwaitingApproval(page: Page): Promise<void> {
   await expect(
-    page.getByRole('dialog').getByText(/Waiting for approval on Default/),
+    page
+      .getByRole('dialog')
+      .getByRole('status')
+      .filter({ hasText: 'Waiting for approval on this Station' }),
   ).toBeVisible({ timeout: 10_000 });
 }
 
