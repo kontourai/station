@@ -94,7 +94,22 @@
 }
 
 .chat-sidebar-group {
-  margin-inline-start: var(--k-space-3);
+  container: chat-sidebar-group / inline-size;
+}
+
+.chat-sidebar-group .inbox-row--chat-list .inbox-row__open {
+  gap: var(--k-space-1);
+}
+
+.chat-sidebar-group .inbox-row--chat-list .inbox-row__title {
+  flex: 1 1 6ch;
+  min-width: 6ch;
+}
+
+@container chat-sidebar-group (width < 260px) {
+  .chat-sidebar-group .inbox-row__time {
+    display: none;
+  }
 }
 
 .chat-sidebar-group__heading {

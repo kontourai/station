@@ -1378,7 +1378,15 @@ export function InboxRow({
           </>
         ) : size === 'slim' ? (
           <>
-            <span className="inbox-row__slim-status" data-tone={status.tone}>
+            <span
+              className="inbox-row__slim-status"
+              data-tone={status.tone}
+              title={
+                chatList && !chatList.option
+                  ? workStatusText(status)
+                  : undefined
+              }
+            >
               {chatList && status.rung === 'running' ? (
                 <span className="button__spinner" aria-hidden="true" />
               ) : (
@@ -1410,8 +1418,8 @@ export function InboxRow({
               id={statusId}
               className={
                 chatList &&
-                status.lane !== 'needsYou' &&
-                status.rung !== 'failed'
+                (!chatList.option ||
+                  (status.lane !== 'needsYou' && status.rung !== 'failed'))
                   ? 'sr-only'
                   : 'inbox-row__slim-word'
               }
