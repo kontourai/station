@@ -481,6 +481,36 @@ test('the explained failure and the redacted scheduler notice offer their own st
   );
 });
 
+test('marking one chat failure done leaves two scheduler runs and the fatigue notice', async () => {
+  attention.items = [failed('shared')];
+  notifications = ['first-run', 'second-run', 'fatigue'].map((id) =>
+    stored({
+      id,
+      source: 'scheduler',
+      category: 'job-failure',
+      title: 'An automation failed',
+      actions: [{ id: 'view-scheduler', label: 'View Automations' }],
+      metadata: { link: '/automations' },
+    }),
+  );
+  mount();
+  expect(screen.getAllByText('An automation failed')).toHaveLength(3);
+  const failedRow = screen
+    .getByText('Nightly build')
+    .closest<HTMLElement>('.notification-history__row');
+  expect(failedRow).not.toBeNull();
+  fireEvent.click(
+    within(failedRow!).getByRole('button', { name: 'More actions' }),
+  );
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark done' }));
+  await settleUndo();
+  expect(complete).toHaveBeenCalledExactlyOnceWith(
+    { kind: 'attention', id: 'session-failed:shared', version: time },
+    expect.objectContaining({ authorityKey: 'operator' }),
+  );
+  expect(screen.getAllByText('An automation failed')).toHaveLength(3);
+});
+
 test('a session reader without sign-in authority can open the chat', () => {
   attention.items = [
     failed('nightly', {
