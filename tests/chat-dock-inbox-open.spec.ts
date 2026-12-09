@@ -291,6 +291,7 @@ for (const [mode, width, theme, decision] of [
   test(`an Inbox row uses the exact approval inspection when ${mode} (${width}, ${theme})`, async ({
     page,
   }, testInfo) => {
+    await page.clock.setFixedTime(Date.parse(UPDATED_AT) + 5 * 60_000);
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.emulateMedia({ colorScheme: theme });
     await mockChatShell(page);
@@ -379,7 +380,10 @@ for (const [mode, width, theme, decision] of [
       ).toHaveCount(0);
       await expect(row.getByText(APPROVAL_BODY)).toHaveCount(0);
       await row
-        .getByRole('button', { name: 'Station session, default', exact: true })
+        .getByRole('button', {
+          name: 'Station session Default Station Needs approval 5m ago',
+          exact: true,
+        })
         .click();
       await expect(page.getByText(ANSWER, { exact: true })).toBeVisible();
       expect(attempted).toBe(0);

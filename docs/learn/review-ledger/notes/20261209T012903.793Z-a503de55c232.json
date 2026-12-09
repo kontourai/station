@@ -1,0 +1,13 @@
+{
+  "revision": "134d909790af07691068e69bf26d0559b554cb4b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the NewChatModal caller and the mounted composer. The existing draft owner now reconciles an untouched Project choice with its updated dock binding. Module ownership and dependencies stay as described.","inputs":["docs/architecture/module-map.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked Project binding and the new browser Back journey. The untouched draft follows the restored dock Project, and an explicit Project or No project choice stays selected. Startup waits for the context change before enabling Start.","inputs":["docs/design/chat-composer.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the setup-return guard around Project selection. Returning setup marks the context as touched, so this resynchronization continues to preserve the user's Project and setup choices.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the New chat start journey. The restored Project is used in a fresh draft, and the Project chip still supports an explicit No project choice. The existing steps remain accurate.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}
