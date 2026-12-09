@@ -1469,9 +1469,13 @@ await manager.closeAll();
 | omitted | inferred as `stdio` if `command` is set |
 
 Stdio children inherit the host process environment plus the definition's
-overrides and optional working directory. Streamable HTTP applies literal
-headers only at the configured origin, lets SDK headers take precedence, and
-refuses redirects. The SSE constructor receives the OAuth provider but not
+overrides and optional working directory. In launch arguments, Station
+expands only references identified as secure by the caller, using the
+definition's resolved environment values. A missing or empty secure value
+stops launch before a child starts.
+
+Streamable HTTP applies literal headers only at the configured origin, lets
+SDK headers take precedence, and refuses redirects. The SSE constructor receives the OAuth provider but not
 `ToolDef.headers`; do not assume the transports have identical header behavior.
 These are low-level transport choices, not installation consent.
 
