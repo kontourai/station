@@ -4,6 +4,7 @@ import {
   humanPrincipal,
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
+import type { ProjectWorktreesRead } from '@kontourai/station-contracts/workspace-isolation';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -18,10 +19,13 @@ import { deploymentAccountPrincipal } from '../../../services/identity/deploymen
 import { loadLocalAccounts } from '../../../services/identity/local-account-runtime.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
+import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { ProjectManifestStore } from '../../../services/projects/project-manifest-store.js';
 import { createProjectMembershipRuntime } from '../../../services/projects/project-membership-runtime.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
+import { WorktreeOutputSettlementService } from '../../../services/projects/worktree-output-settlement-service.js';
+import { WorktreeProvisioningService } from '../../../services/projects/worktree-provisioning-service.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
 import { execGit } from '../../../utils/git-exec.js';
 import { createLogger } from '../../../utils/logger.js';
@@ -74,6 +78,7 @@ async function fixture(
   options: {
     codeReviewCheckout?: boolean;
     legacyConversationRead?: () => Promise<unknown[]>;
+    keptWorktrees?: boolean;
   } = {},
 ) {
   const root = realpathSync(makeTempDir('task-room-members-'));
@@ -136,6 +141,27 @@ async function fixture(
     resolveProjectWorkspace: () => checkout,
   });
   const app = new Hono();
+  const eventBus = new EventBus();
+  const orchestration = options.keptWorktrees
+    ? new OrchestrationService({
+        adapterRegistry: {
+          register() {},
+          get: () => undefined,
+          list: () => [],
+        } as never,
+        eventBus,
+        eventStore: store,
+        logger,
+      })
+    : undefined;
+  if (orchestration) closers.push(() => orchestration.shutdown());
+  const settlements = options.keptWorktrees
+    ? new WorktreeOutputSettlementService({
+        store: store.worktreeOutputSettlementStore(),
+        worktrees: new WorktreeProvisioningService(),
+        pullRequestProviders: () => [],
+      })
+    : undefined;
   const context = deepStub({
     app,
     port: 4321,
@@ -160,7 +186,13 @@ async function fixture(
     taskGraphService: graph,
     orchestrationEventStore: store,
     environmentSecurityService: security,
-    eventBus: new EventBus(),
+    eventBus,
+    ...(orchestration
+      ? {
+          orchestrationService: orchestration,
+          worktreeOutputSettlements: () => settlements,
+        }
+      : {}),
     activeAgents: new Map(),
     agentMetadataMap: new Map(),
     agentFixedTokens: new Map(),
@@ -343,8 +375,73 @@ async function fixture(
     request,
     graph,
     featurePreviews,
+    store,
   };
 }
+
+test('a Project member sees their own chat worktree and no cleanup suggestions for other checkouts', async () => {
+  const f = await fixture({ codeReviewCheckout: true, keptWorktrees: true });
+  for (const [index, person] of f.people.entries()) {
+    const threadId = `member-chat-${index}`;
+    const path = join(f.checkout, '..', threadId);
+    await execGit(['worktree', 'add', '--quiet', '-b', threadId, path], {
+      cwd: f.checkout,
+      timeout: 5000,
+    });
+    const createdAt = new Date().toISOString();
+    f.store.upsertSession({
+      threadId,
+      provider: 'station-agent',
+      status: 'ready',
+      cwd: path,
+      createdAt,
+      updatedAt: createdAt,
+    });
+    f.store.appendEvent({
+      eventId: `${threadId}:started`,
+      threadId,
+      sessionId: threadId,
+      provider: 'station-agent',
+      method: 'session.started',
+      createdAt,
+      initialState: 'created',
+      metadata: {
+        userId: person.principal.id,
+        localProjectId: f.project.id,
+        projectSlug: f.project.slug,
+        worktree: {
+          mode: 'worktree',
+          path,
+          branch: threadId,
+          repoPath: f.checkout,
+        },
+      },
+    });
+  }
+  await execGit(
+    [
+      'worktree',
+      'add',
+      '--quiet',
+      '--detach',
+      join(f.checkout, '..', 'manual'),
+    ],
+    { cwd: f.checkout, timeout: 5000 },
+  );
+  const response = await f.request(
+    f.people[0]!,
+    `/api/projects/${f.project.slug}/worktrees`,
+  );
+  expect(response.status, await response.clone().text()).toBe(200);
+  const { data } = (await response.json()) as { data: ProjectWorktreesRead };
+  expect(data.kept).toEqual([
+    expect.objectContaining({
+      conversationId: 'member-chat-0',
+      canDiscard: false,
+    }),
+  ]);
+  expect(data.unrecorded).toEqual([]);
+});
 
 test('an account contributor with current shared Task access cannot resume it (#4554)', async () => {
   const f = await fixture();

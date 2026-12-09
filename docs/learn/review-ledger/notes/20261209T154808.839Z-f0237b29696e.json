@@ -1,0 +1,7 @@
+{
+  "revision": "16957a5b686aac21f03c38ab4cc1f3af5085a032",
+
+  "notes": [
+    {"path":"docs/design/mcp-ui-host.md","note":"#6087 test-only change: the reserved station-browser route test now uses tracked temp dirs. No MCP UI host claim in this page is affected.","inputs":["src-server/routes/agents/__tests__/tools.routes.test.ts"]}
+  ]
+}
