@@ -456,10 +456,10 @@
 .schedule__cron-label {
   font-weight: 500;
 }
-/* The chips are the answer the preview gives, so they read in secondary text:
-   the row's faint muted text on the chip's tint falls below AA contrast. */
+/* The chips are the answer the preview gives, so they read in muted text:
+   the row's faint text on the chip's tint falls below AA contrast. */
 .schedule__cron-time {
-  color: var(--text-secondary);
+  color: var(--k-text-muted);
   background: color-mix(in srgb, var(--k-text) 5%, transparent);
   padding: 0.2rem 0.5rem;
   border-radius: 0.375rem;
