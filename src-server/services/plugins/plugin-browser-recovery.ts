@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { isCanonicalPluginId } from '@kontourai/station-contracts/plugin';
 import { assertRequiredSlotDefaultMutable } from '@kontourai/station-contracts/required-slots';
 
+export class PluginBrowserRecoveryValidationError extends Error {}
+
 /** Browser admission is separate from the installed package and its grants. */
 export class PluginBrowserRecovery {
   private readonly disabledDirectory: string;
@@ -30,8 +32,14 @@ export class PluginBrowserRecovery {
   }
 
   setEnabled(name: string, enabled: boolean): void {
-    if (!enabled) assertRequiredSlotDefaultMutable(name, 'disable');
-    if (!isCanonicalPluginId(name)) throw new Error('Invalid plugin identity');
+    try {
+      if (!enabled) assertRequiredSlotDefaultMutable(name, 'disable');
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      throw new PluginBrowserRecoveryValidationError(error.message);
+    }
+    if (!isCanonicalPluginId(name))
+      throw new PluginBrowserRecoveryValidationError('Invalid plugin identity');
     const marker = join(this.disabledDirectory, `plugin-${name}`);
     if (enabled) {
       rmSync(marker, { force: true });

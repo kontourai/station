@@ -59,7 +59,10 @@ describe('PluginRegistry authentication and lifecycle', () => {
     );
     vi.stubGlobal('fetch', inventory);
     pluginRegistry.setApiBase(ORIGIN);
-    await expect(pluginRegistry.reload()).resolves.toBe('ready');
+    await expect(pluginRegistry.initialize()).resolves.toBe('paused');
+    expect(pluginRegistry.getLoadStatus().state).toBe('paused');
+    await expect(pluginRegistry.reload()).resolves.toBe('paused');
+    expect(pluginRegistry.getLoadStatus().state).toBe('paused');
     await expect(
       pluginRegistry.loadDraftBundle({
         bundleUrl: `${ORIGIN}/draft/bundle.js`,

@@ -447,6 +447,8 @@ These terms name accepted design in
 - **Safe mode** — a kernel boot state that loads no plugin browser code and
   gives the Station operator access to installed-plugin recovery.
   [Safe mode guide](guides/plugins.md#safe-mode)
+  [`station triage`](../packages/cli/src/commands/triage.ts) passes its own
+  `--safe-mode` flag to the Claude CLI for the triage subprocess.
 - **Layout subject** — the project a Layout is *about*, separate from its
   owner (`LayoutOwner`). A project layout's subject is its project; a Board
   has none; a personal project layout is principal-owned with a project

@@ -5,8 +5,12 @@ import {
 } from '@kontourai/station-contracts/required-slots';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, type ReactNode, Suspense, useLayoutEffect } from 'react';
-import { SkeletonBlock } from '../components/state';
-import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { Button } from '../components/Button';
+import { ErrorState, SkeletonBlock } from '../components/state';
+import {
+  useApiBase,
+  useHostRequestAuthorityScope,
+} from '../contexts/ApiBaseContext';
 import {
   loadBuiltinChat,
   loadBuiltinHome,
@@ -22,7 +26,13 @@ const SafeModeView = lazy(() =>
   })),
 );
 
+// A verified Station can keep its boot decision across credential refreshes,
+// including when the authority provider replaces its query client.
+let admittedConnection: string | undefined;
+
 async function unavailableRequiredSlot(): Promise<RequiredSlot | null> {
+  // Check the actual module imports before admitting plugins, so the recovery
+  // screen can still open in a document that has never run a plugin bundle.
   const defaults = await Promise.allSettled([
     loadBuiltinHome().then(
       (module) =>
@@ -49,8 +59,11 @@ async function unavailableRequiredSlot(): Promise<RequiredSlot | null> {
 }
 
 export function ShellBootBoundary({ children }: { children: ReactNode }) {
+  const { apiBase, connectionId } = useApiBase();
   const scope = useHostRequestAuthorityScope();
-  const recovery = useShellRecovery();
+  const recovery = useShellRecovery(scope);
+  const connection = JSON.stringify([connectionId, apiBase]);
+  const previouslyAdmitted = admittedConnection === connection;
   const explicit = window.location.pathname === SAFE_MODE_PATH;
   const bootRequested =
     recovery.data?.kind === 'supported' && recovery.data.bootRequested;
@@ -58,16 +71,19 @@ export function ShellBootBoundary({ children }: { children: ReactNode }) {
     queryKey: ['required-shell-modules'],
     queryFn: unavailableRequiredSlot,
     staleTime: Infinity,
-    enabled: !explicit && !bootRequested,
+    enabled: !explicit && !bootRequested && !previouslyAdmitted,
   });
   const safeMode = explicit || bootRequested || Boolean(defaults.data);
   const needsFreshDocument = safeMode && shellNeedsCleanRecoveryDocument();
-  const admitBundles = !safeMode && defaults.isSuccess && recovery.isSuccess;
+  const admitBundles =
+    !safeMode &&
+    (previouslyAdmitted || (defaults.isSuccess && recovery.isSuccess));
 
   useLayoutEffect(() => {
+    admittedConnection = admitBundles ? connection : undefined;
     setShellPluginAdmission(admitBundles);
     return () => setShellPluginAdmission(false);
-  }, [admitBundles]);
+  }, [admitBundles, connection]);
 
   useLayoutEffect(() => {
     if (needsFreshDocument) window.location.replace(SAFE_MODE_PATH);
@@ -80,6 +96,16 @@ export function ShellBootBoundary({ children }: { children: ReactNode }) {
       <Suspense fallback={<SkeletonBlock label="Loading Safe mode" />}>
         <SafeModeView failedSlot={defaults.data ?? null} />
       </Suspense>
+    );
+
+  if (previouslyAdmitted) return children;
+
+  if (recovery.isError)
+    return (
+      <ErrorState
+        title="Unable to check Station recovery"
+        action={<Button onClick={() => void recovery.refetch()}>Retry</Button>}
+      />
     );
 
   if ((scope && recovery.isPending) || defaults.isPending)

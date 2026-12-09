@@ -250,9 +250,13 @@ independent security review or hosted release behavior.
 
 Open `/safe-mode` on the Station's web origin, choose **Enter Safe mode**
 under **Settings → System**, or start the Station with
-`station start --safe-mode`. A direct server launch can set
+`station start --safe-mode`. In the desktop app, use **Settings → System**
+for the app window. Opening the web URL opens recovery in the browser.
+A direct server launch can set
 `STATION_SHELL_SAFE_MODE=1`. The startup option stays in effect until an
 operator leaves Safe mode or the server starts without it.
+
+If the initial recovery check fails, choose **Retry** to check again.
 
 The recovery screen uses normal sign-in and Station access checks. The
 operator can see installed packages and choose **Disable browser code**

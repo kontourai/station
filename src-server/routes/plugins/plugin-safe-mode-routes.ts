@@ -1,8 +1,9 @@
-import { isCanonicalPluginId } from '@kontourai/station-contracts/plugin';
-import { assertRequiredSlotDefaultMutable } from '@kontourai/station-contracts/required-slots';
 import type { Hono } from 'hono';
 import { PrincipalUnresolvedError } from '../../services/identity/principal-resolver.js';
-import type { PluginBrowserRecovery } from '../../services/plugins/plugin-browser-recovery.js';
+import {
+  type PluginBrowserRecovery,
+  PluginBrowserRecoveryValidationError,
+} from '../../services/plugins/plugin-browser-recovery.js';
 import { isInstanceOperator } from '../../services/plugins/plugin-visibility-service.js';
 import { errorMessage } from '../schemas/schemas.js';
 import { operatorOnly } from './plugin-identity-enumeration.js';
@@ -48,14 +49,12 @@ export function registerPluginSafeModeRoutes(
           400,
         );
       try {
-        if (!body.enabled)
-          assertRequiredSlotDefaultMutable(body.name, 'disable');
-        if (!isCanonicalPluginId(body.name))
-          throw new Error('Invalid plugin identity');
+        deps.recovery.setEnabled(body.name, body.enabled);
       } catch (error) {
+        if (!(error instanceof PluginBrowserRecoveryValidationError))
+          throw error;
         return c.json({ error: errorMessage(error) }, 400);
       }
-      deps.recovery.setEnabled(body.name, body.enabled);
       return c.json({ success: true });
     }),
   );

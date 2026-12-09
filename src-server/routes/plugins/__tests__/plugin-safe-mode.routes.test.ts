@@ -78,14 +78,19 @@ test('only an operator can resume bundle delivery or change a plugin’s browser
 
   expect((await change(operator, { action: 'leave' })).status).toBe(200);
   expect(await (await app.request(bundle)).text()).toBe('void 0;');
-  expect(
-    (
-      await change(operator, {
-        name: REQUIRED_SLOT_DEFAULTS.chat,
-        enabled: false,
-      })
-    ).status,
-  ).toBe(400);
+  const requiredChat = await change(operator, {
+    name: REQUIRED_SLOT_DEFAULTS.chat,
+    enabled: false,
+  });
+  expect(requiredChat.status).toBe(400);
+  expect(await requiredChat.json()).toEqual({
+    error: `Cannot disable required-slot default filler '${REQUIRED_SLOT_DEFAULTS.chat}'`,
+  });
+  const invalidName = await change(operator, { name: '', enabled: false });
+  expect(invalidName.status).toBe(400);
+  expect(await invalidName.json()).toEqual({
+    error: 'Invalid plugin identity',
+  });
   expect(
     (await change(operator, { name: 'broken-plugin', enabled: false })).status,
   ).toBe(200);

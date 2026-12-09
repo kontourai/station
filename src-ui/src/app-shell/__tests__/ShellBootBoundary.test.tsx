@@ -1,0 +1,179 @@
+/** @vitest-environment jsdom */
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+
+const apiBase = 'http://station.example.test';
+const mocks = vi.hoisted(() => ({
+  fetchRecovery: vi.fn(),
+  replace: vi.fn(),
+  authorityKey: 'initial' as string | undefined,
+}));
+
+vi.mock('../../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase, connectionId: 'station' }),
+  useHostRequestAuthorityScope: () =>
+    mocks.authorityKey
+      ? { apiBase, authorityKey: mocks.authorityKey }
+      : undefined,
+}));
+
+vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
+  authenticatedFetch: mocks.fetchRecovery,
+}));
+
+vi.mock('../../views/HomeView', () => ({
+  HomeView: () => null,
+  isBuiltinHomeSelected: () => true,
+}));
+
+vi.mock('../../components/chat-dock/ChatDock', () => ({
+  ChatWorkspacePane: () => null,
+}));
+
+let ShellBootBoundary: typeof import('../ShellBootBoundary').ShellBootBoundary;
+let admission: typeof import('../shellBootAdmission');
+beforeEach(async () => {
+  // Each case starts a fresh document's module state.
+  vi.resetModules();
+  admission = await import('../shellBootAdmission');
+  ({ ShellBootBoundary } = await import('../ShellBootBoundary'));
+  mocks.authorityKey = 'initial';
+  mocks.fetchRecovery
+    .mockReset()
+    .mockImplementation(() => recoveryResponse(false));
+  mocks.replace.mockReset();
+  vi.stubGlobal('location', {
+    ...window.location,
+    pathname: '/',
+    replace: mocks.replace,
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function recoveryResponse(bootRequested: boolean) {
+  return Response.json({ bootRequested, canManage: false });
+}
+
+function AppProbe() {
+  const [draft, setDraft] = useState('');
+  return (
+    <main>
+      <input
+        aria-label="Draft"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+      />
+    </main>
+  );
+}
+
+function renderShell() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const shell = () => (
+    <QueryClientProvider client={client}>
+      <ShellBootBoundary>
+        <AppProbe />
+      </ShellBootBoundary>
+    </QueryClientProvider>
+  );
+  const view = render(shell());
+  return () => view.rerender(shell());
+}
+
+test('a server boot request opens the standalone Safe mode view', async () => {
+  mocks.fetchRecovery.mockImplementation(() => recoveryResponse(true));
+
+  renderShell();
+
+  await screen.findByRole('heading', { name: 'Safe mode' });
+  expect(screen.getAllByRole('main')).toHaveLength(1);
+  expect(screen.queryByRole('textbox', { name: 'Draft' })).toBeNull();
+  expect(admission.shellAdmitsPluginBundles()).toBe(false);
+});
+
+test('a failed Chat module import opens Safe mode before plugin admission', async () => {
+  vi.spyOn(admission, 'loadBuiltinChat').mockRejectedValue(
+    new Error('Chat chunk unavailable'),
+  );
+
+  renderShell();
+
+  await screen.findByRole('heading', { name: 'Safe mode' });
+  expect(screen.getByText(/Inbox\/Chat could not load/)).toBeTruthy();
+  expect(admission.shellAdmitsPluginBundles()).toBe(false);
+});
+
+test('explicit Safe mode prompts for sign-in when there is no request scope', async () => {
+  mocks.authorityKey = undefined;
+  vi.stubGlobal('location', { ...window.location, pathname: '/safe-mode' });
+
+  renderShell();
+
+  await screen.findByText('Sign in as the Station operator to manage plugins.');
+  expect(mocks.fetchRecovery).not.toHaveBeenCalled();
+});
+
+test('a failed initial recovery read offers a retry before opening the App', async () => {
+  mocks.fetchRecovery.mockResolvedValueOnce(
+    new Response(null, { status: 503 }),
+  );
+
+  renderShell();
+
+  expect(
+    await screen.findByText('Unable to check Station recovery'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('textbox', { name: 'Draft' })).toBeNull();
+  expect(admission.shellAdmitsPluginBundles()).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await screen.findByRole('textbox', { name: 'Draft' });
+  expect(admission.shellAdmitsPluginBundles()).toBe(true);
+});
+
+test('a credential refresh keeps the mounted App and plugin admission', async () => {
+  const rerender = renderShell();
+  const draft = await screen.findByRole('textbox', { name: 'Draft' });
+  fireEvent.change(draft, { target: { value: 'Still editing' } });
+
+  mocks.authorityKey = 'refreshed';
+  mocks.fetchRecovery.mockResolvedValueOnce(
+    new Response(null, { status: 503 }),
+  );
+  rerender();
+
+  expect(screen.getByRole('textbox', { name: 'Draft' })).toBe(draft);
+  expect(admission.shellAdmitsPluginBundles()).toBe(true);
+  await waitFor(() => expect(mocks.fetchRecovery).toHaveBeenCalledTimes(2));
+  expect(screen.getByDisplayValue('Still editing')).toBe(draft);
+});
+
+test('entering Safe mode after plugin admission replaces the document', async () => {
+  const rerender = renderShell();
+  await screen.findByRole('textbox', { name: 'Draft' });
+  expect(admission.shellAdmitsPluginBundles()).toBe(true);
+
+  mocks.authorityKey = 'refreshed';
+  mocks.fetchRecovery.mockImplementation(() => recoveryResponse(true));
+  rerender();
+
+  await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/safe-mode'));
+  expect(admission.shellAdmitsPluginBundles()).toBe(false);
+  expect(screen.queryByRole('heading', { name: 'Safe mode' })).toBeNull();
+});

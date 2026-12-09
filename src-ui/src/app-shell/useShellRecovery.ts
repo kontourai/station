@@ -5,10 +5,11 @@ import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 const SHELL_RECOVERY_QUERY = 'shell-recovery';
 const endpoint = '/api/plugins/safe-mode';
 
-export function useShellRecovery() {
-  const scope = useHostRequestAuthorityScope();
+export function useShellRecovery(
+  scope: ReturnType<typeof useHostRequestAuthorityScope>,
+) {
   return useQuery({
-    queryKey: [SHELL_RECOVERY_QUERY, scope?.authorityKey],
+    queryKey: [SHELL_RECOVERY_QUERY, scope?.apiBase, scope?.authorityKey],
     enabled: Boolean(scope),
     retry: false,
     staleTime: Infinity,

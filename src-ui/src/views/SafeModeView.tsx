@@ -8,6 +8,7 @@ import {
 import { Button } from '../components/Button';
 import { PageFrame } from '../components/page-frame/PageFrame';
 import { Empty, ErrorState, SkeletonList } from '../components/state';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import './page-layout.css';
 
 export function SafeModeView({
@@ -15,7 +16,8 @@ export function SafeModeView({
 }: {
   failedSlot: RequiredSlot | null;
 }) {
-  const recovery = useShellRecovery();
+  const scope = useHostRequestAuthorityScope();
+  const recovery = useShellRecovery(scope);
   const supported = recovery.data?.kind === 'supported' ? recovery.data : null;
   const canManage = supported?.canManage === true;
   const plugins = usePluginsQuery({
@@ -61,7 +63,9 @@ export function SafeModeView({
           )}
           <section aria-labelledby="safe-mode-plugins">
             <h2 id="safe-mode-plugins">Installed plugins</h2>
-            {recovery.isPending ? (
+            {!scope || (supported && !canManage) ? (
+              <p>Sign in as the Station operator to manage plugins.</p>
+            ) : recovery.isPending ? (
               <SkeletonList count={2} label="Checking Station access" />
             ) : recovery.isError ? (
               <ErrorState
@@ -71,11 +75,7 @@ export function SafeModeView({
                 }
               />
             ) : !canManage ? (
-              <p>
-                {supported
-                  ? 'Sign in as the Station operator to manage plugins.'
-                  : 'Update this Station to manage plugins in Safe mode.'}
-              </p>
+              <p>Update this Station to manage plugins in Safe mode.</p>
             ) : plugins.isPending ? (
               <SkeletonList count={2} label="Loading installed plugins" />
             ) : plugins.isError ? (

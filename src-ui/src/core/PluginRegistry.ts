@@ -103,7 +103,11 @@ function prefetchStylesheet(
   };
 }
 
-export type PluginRegistryLoadState = 'loading' | 'ready' | 'degraded';
+export type PluginRegistryLoadState =
+  | 'loading'
+  | 'ready'
+  | 'degraded'
+  | 'paused';
 export type PluginRegistrySettledLoadState = Exclude<
   PluginRegistryLoadState,
   'loading'
@@ -336,7 +340,10 @@ export class PluginRegistry {
   }
 
   async initialize(): Promise<PluginRegistrySettledLoadState> {
-    if (!this.admitsBundles()) return 'ready';
+    if (!this.admitsBundles()) {
+      this.setLoadStatus('paused');
+      return 'paused';
+    }
     const apiBase = this.apiBase;
     const apiBaseGeneration = this.apiBaseGeneration;
     const signal = this.apiBaseAbortController.signal;
@@ -495,7 +502,7 @@ export class PluginRegistry {
   retryUnavailableInventory(): void {
     // Every load clears the flag before its first await, so this also refuses
     // to start a re-read beside a load in flight.
-    if (!this.inventoryRetryable) return;
+    if (!this.admitsBundles() || !this.inventoryRetryable) return;
     if (this.healthyProbesToSkip > 0) {
       this.healthyProbesToSkip -= 1;
       return;
@@ -1018,7 +1025,10 @@ export class PluginRegistry {
 
   /** Reload — re-fetch plugin list and load any new bundles */
   reload(): Promise<PluginRegistrySettledLoadState> {
-    if (!this.admitsBundles()) return Promise.resolve('ready');
+    if (!this.admitsBundles()) {
+      this.setLoadStatus('paused');
+      return Promise.resolve('paused');
+    }
     if (this.reloadInFlight) {
       // Every caller gets a fresh pass behind the running one: its read may
       // predate an install or a recovery. Behind a background re-read, show
@@ -1086,6 +1096,10 @@ export class PluginRegistry {
     // rather than trusting whatever the window holds.
     delete (window as any).__station_ai_plugins;
     const loadState = await this.initialize();
+    if (!this.admitsBundles()) {
+      this.setLoadStatus('paused');
+      return 'paused';
+    }
     if (this.failure !== 'registry-unavailable')
       this.resetHealthyProbeBackoff();
     // A pass queued behind a background re-read reports the outcome; showing
