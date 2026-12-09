@@ -3,7 +3,6 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -43,6 +42,7 @@ const HANDLE_WIDTH = 120;
 const EXPANDED_ATTRIBUTE = 'data-sheet-expanded';
 
 interface UseResponsiveSheetGestureOptions {
+  enabled: boolean;
   startFull?: boolean;
   overlayRef: RefObject<HTMLDivElement | null>;
   panelRef: RefObject<HTMLDivElement | null>;
@@ -118,6 +118,7 @@ function clearInlineGeometry(panel: HTMLElement) {
  * sheet back.
  */
 export function useResponsiveSheetGesture({
+  enabled,
   startFull,
   overlayRef,
   panelRef,
@@ -171,7 +172,7 @@ export function useResponsiveSheetGesture({
   // Track the panel's geometry while the gesture is offered.
   useLayoutEffect(() => {
     const panel = panelRef.current;
-    if (!panel) return;
+    if (!enabled || !panel) return;
     syncHandle();
     if (startFull) {
       overlayRef.current?.setAttribute(EXPANDED_ATTRIBUTE, '');
@@ -188,6 +189,8 @@ export function useResponsiveSheetGesture({
     if (overlayRef.current) observer?.observe(overlayRef.current);
     const overlay = overlayRef.current;
     return () => {
+      cleanupRef.current?.();
+      clearSettleTimer();
       overlay?.removeAttribute(EXPANDED_ATTRIBUTE);
       if (overlay) publishFullHeight(overlay, null);
       clearInlineGeometry(panel);
@@ -195,15 +198,7 @@ export function useResponsiveSheetGesture({
       window.visualViewport?.removeEventListener('resize', syncHandle);
       observer?.disconnect();
     };
-  }, [overlayRef, panelRef, startFull, syncHandle]);
-
-  useEffect(
-    () => () => {
-      cleanupRef.current?.();
-      clearSettleTimer();
-    },
-    [clearSettleTimer],
-  );
+  }, [clearSettleTimer, enabled, overlayRef, panelRef, startFull, syncHandle]);
 
   const settle = useCallback(
     (
@@ -395,7 +390,7 @@ export function useResponsiveSheetGesture({
   );
 
   return {
-    showHandle: docked,
+    showHandle: enabled && docked,
     handleProps: {
       ref: handleRef,
       className: 'responsive-sheet-handle',

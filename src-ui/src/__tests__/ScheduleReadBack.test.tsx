@@ -162,6 +162,52 @@ describe("ScheduleReadBack asks the server in the schedule's zone", () => {
     );
   });
 
+  test.each([
+    ['*/15 * * * *', 'Every 15 minutes'],
+    ['30 */2 * * *', 'Every 2 hours at :30'],
+    ['*/15 9-17 * * 1-5', 'Every 15 min, 9 AM–5 PM, Monday through Friday'],
+    [
+      '30 1,3,5,7,9,11,13,15,17,19,21,23 * * *',
+      'Every 2 hours, including 1:30 AM',
+    ],
+    ['0 9 15 * *', 'At 9:00 AM on day 15 of the month'],
+    ['0 8,11 * * *', 'Custom schedule'],
+  ])('names the zone once before the forecast for %s', (expr, words) => {
+    vi.stubEnv('TZ', DENVER);
+    try {
+      const schedule = {
+        kind: 'cron',
+        expr,
+        timezone: 'Pacific/Chatham',
+      } as const;
+      expect(nextOccurrences(schedule, 1, Date.UTC(2026, 0, 1))).toHaveLength(
+        1,
+      );
+      render(<ScheduleReadBack schedule={schedule} previewEnabled={false} />);
+      expect(screen.getByText(`${words}, Chatham time`)).toBeTruthy();
+      expect(screen.queryByText(/^Next:/)).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  test('keeps the reader’s own zone implicit in a fallback description', () => {
+    vi.stubEnv('TZ', DENVER);
+    try {
+      render(
+        <ScheduleReadBack
+          schedule={{ kind: 'cron', expr: '0 9 15 * *', timezone: DENVER }}
+          previewEnabled={false}
+        />,
+      );
+      expect(
+        screen.getByText('At 9:00 AM on day 15 of the month'),
+      ).toBeTruthy();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   test('sends the zone with the expression', () => {
     render(
       <ScheduleReadBack

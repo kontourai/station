@@ -195,11 +195,6 @@
       "evidence": "src-ui/src/__tests__/ProjectSidebarRow.test.tsx covers focus, pointer dismissal, StrictMode and canonical navigation; ProjectSidebar.test.tsx retires the portal on mobile presentation changes. A nonmodal desktop rail popup; the mobile drawer owns phone navigation."
     },
     {
-      "path": "src-ui/src/components/ResponsiveSheetHandle.tsx",
-      "strategy": "covered",
-      "evidence": "src-ui/src/__tests__/ResponsiveSheet.geometry.test.tsx measures the shared drag handle and tests/schedule.spec.ts exercises the initially full automation sheet"
-    },
-    {
       "path": "src-ui/src/components/review/IndependentReviewRunModal.tsx",
       "strategy": "covered",
       "contract": "ResponsiveDialogSurface",

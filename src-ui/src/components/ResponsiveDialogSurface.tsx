@@ -24,11 +24,9 @@ import { tabStops, wrapTabFocus } from '../utils/focusable';
 import { ComposerTextarea } from './ComposerChoiceSummary';
 import { useDialogHistoryHost } from './DialogHistoryHost';
 import { registerDialogHistory } from './dialog-history';
-import { LazyBoundary } from './LazyBoundary';
 import { type OverlayLayer, OverlayLayerContext } from './overlay-layer';
+import { useResponsiveSheetGesture } from './useResponsiveSheetGesture';
 import './ResponsiveDialogSurface.css';
-
-const loadSheetHandle = () => import('./ResponsiveSheetHandle');
 
 type InitialFocusPolicy = 'always' | 'desktop' | 'panel';
 /**
@@ -281,6 +279,13 @@ export function ResponsiveDialogSurface({
   // opts out.
   const sheetCanDrag =
     sheetGesture && isMobile && open && dismissible && role === 'dialog';
+  const sheetHandle = useResponsiveSheetGesture({
+    enabled: sheetCanDrag,
+    overlayRef,
+    panelRef,
+    startFull,
+    onDismiss: () => onCloseRef.current(),
+  });
 
   useEffect(() => {
     if (
@@ -675,17 +680,10 @@ export function ResponsiveDialogSurface({
             {children}
           </div>
         )}
-        {sheetCanDrag && (
-          <LazyBoundary
-            load={loadSheetHandle}
-            componentProps={{
-              overlayRef,
-              panelRef,
-              onDismiss: () => onCloseRef.current(),
-              startFull,
-            }}
-            pending={null}
-          />
+        {sheetHandle.showHandle && (
+          <div {...sheetHandle.handleProps}>
+            <span className="responsive-sheet-handle__grip" />
+          </div>
         )}
       </OverlayLayerContext.Provider>
     </div>,

@@ -34,7 +34,7 @@ function zoneSuffix(zone: string, readerZone: string | undefined): string {
  * The schedule as a sentence: "Weekdays at 8:00 AM", "Mondays at 9:00 AM",
  * "Every 2 hours". A cron rule reads in the zone it is written in; the zone
  * is named only when it is not the reader's. A rule this cannot say plainly
- * falls back to the longer cron description, which names its zone.
+ * falls back to a longer cron description with the same zone wording.
  */
 export function scheduleSentence(
   schedule: SchedulerSchedule,
@@ -70,10 +70,8 @@ export function scheduleSentence(
                 : null;
     if (days) return `${days} at ${time}${zoneSuffix(zone, readerZone)}`;
   }
-  return (
-    cronToHuman(schedule.expr, { timezone: schedule.timezone }) ??
-    'Custom schedule'
-  );
+  const description = describeCron(schedule.expr) ?? 'Custom schedule';
+  return `${description}${zoneSuffix(zone, readerZone)}`;
 }
 
 /**
@@ -91,6 +89,10 @@ export function cronToHuman(
   cron: string,
   options?: { timezone?: string },
 ): string | null {
+  return describeCron(cron, options?.timezone ?? 'UTC');
+}
+
+function describeCron(cron: string, zoneLabel?: string): string | null {
   const parts = cron.trim().split(/\s+/);
   if (parts.length !== 5) return null;
   if (parts.some((p) => !/^[\d*,\-/]+$/.test(p))) return null;
@@ -121,22 +123,12 @@ export function cronToHuman(
     'December',
   ];
 
-  const zoneLabel = options?.timezone ?? 'UTC';
-  const fmtTime = (h: string, m: string) => {
-    // The cron's hour IS the wall-clock hour in `zoneLabel`, so there is
-    // nothing to convert — only a label to attach. Formatting a UTC-anchored
-    // instant with `timeZone: 'UTC'` reproduces those exact numerals under the
-    // reader's own locale conventions (12h/24h, separator) without importing
-    // the reader's OFFSET, which is what went wrong before.
-    const wallClock = new Date(
-      Date.UTC(2001, 0, 1, parseInt(h, 10), parseInt(m, 10)),
+  const fmtTime = (hour: string, minute: string) => {
+    const time = wallClock(
+      Number.parseInt(hour, 10),
+      Number.parseInt(minute, 10),
     );
-    const time = wallClock.toLocaleTimeString(undefined, {
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZone: 'UTC',
-    });
-    return `${time} · ${zoneLabel}`;
+    return zoneLabel ? `${time} · ${zoneLabel}` : time;
   };
 
   const fmtDow = (d: string) => {
