@@ -7356,6 +7356,47 @@ function pairingRequesterScreens(): Screen[] {
             await page.route(accessPath, requested);
             await page.route(exchangeMatch, exchange);
             cleanup = async () => {
+              // Each capture replaces the mock routes on the same browser page.
+              // A pending or held exchange must not reach the next screen.
+              await page.evaluate(
+                async ({ endpoint, profileId }) => {
+                  const target = endpoint ?? location.origin;
+                  localStorage.removeItem(
+                    `station-pairing-pending-exchange:v1:${target}:direct`,
+                  );
+                  window.dispatchEvent(
+                    new Event('station-connect:pending-exchange-change'),
+                  );
+                  await new Promise<void>((resolve, reject) => {
+                    const remove = indexedDB.deleteDatabase(
+                      'station-pairing-exchange-journal',
+                    );
+                    remove.onsuccess = () => resolve();
+                    remove.onerror = () => reject(remove.error);
+                  });
+                  localStorage.removeItem(
+                    `station-pairing-exchange-journal:v1:${target}:direct`,
+                  );
+                  if (profileId) {
+                    const key = 'station-connect-connections';
+                    const profiles: { id: string }[] = JSON.parse(
+                      localStorage.getItem(key) ?? '[]',
+                    );
+                    localStorage.setItem(
+                      key,
+                      JSON.stringify(
+                        profiles.filter(({ id }) => id !== profileId),
+                      ),
+                    );
+                  }
+                },
+                {
+                  endpoint: chromeMismatch
+                    ? pendingStation.endpoint
+                    : undefined,
+                  profileId: chromeMismatch ? pendingStation.id : undefined,
+                },
+              );
               if (state === 'station-update-required')
                 await page.unroute(handshakePath, oldStation);
               await page.unroute(accessPath, requested);
