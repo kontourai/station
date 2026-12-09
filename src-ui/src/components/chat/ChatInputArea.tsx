@@ -37,6 +37,7 @@ import {
   type SessionApprovalOverride,
 } from '../../utils/approvalMode';
 import { filesFromDataTransfer } from '../../utils/attachment-file-transfer';
+import type { RefusedAttachment } from '../../utils/chatAttachments';
 import {
   type EffectiveModelSource,
   modelResetSourceLabel,
@@ -334,6 +335,8 @@ interface ChatInputAreaProps {
   onClearInput: () => void;
   selectAttachmentFiles?: (files: File[]) => Promise<void>;
   attachmentError?: string | null;
+  refusedAttachments?: RefusedAttachment[];
+  onDismissRefusedAttachment?: (id: string) => void;
   /** Non-blocking attach-time note (e.g. image support not yet confirmed). */
   attachmentNotice?: string;
   /**
@@ -607,6 +610,8 @@ export type ChildImageControls = Pick<
   | 'selectAttachmentFiles'
   | 'modelSupportsAttachments'
   | 'attachmentError'
+  | 'refusedAttachments'
+  | 'onDismissRefusedAttachment'
   | 'onRetryAttachmentStage'
   | 'onCancelAttachmentStage'
   | 'onReplaceAttachmentFile'
@@ -732,6 +737,8 @@ export function ChatInputArea({
   onClearInput,
   selectAttachmentFiles,
   attachmentError = null,
+  refusedAttachments,
+  onDismissRefusedAttachment,
   attachmentNotice,
   sendFailureNotice,
   composerNotice,
@@ -923,6 +930,13 @@ export function ChatInputArea({
   const uploadsInFlight = hasUploadsInFlight(attachmentStages);
   const [sendAfterUploads, setSendAfterUploads] = useState(false);
   const waitingForUploads = sendQueuedForUploads || sendAfterUploads;
+  const refusalReasons = [
+    ...new Set(refusedAttachments?.map(({ reason }) => reason)),
+  ];
+  const otherAttachmentError =
+    attachmentError && !refusalReasons.includes(attachmentError)
+      ? attachmentError
+      : null;
   const submit = async () => {
     if (editingQueue || submitPending.current || sendQueuedForUploads) return;
     if (uploadsInFlight) {
@@ -1654,13 +1668,17 @@ export function ChatInputArea({
 
       <div className="chat-input__capsule">
         <ComposerMessageField>
-          {(attachments.length > 0 || attachmentStages.length > 0) && (
+          {(attachments.length > 0 ||
+            attachmentStages.length > 0 ||
+            Boolean(refusedAttachments?.length)) && (
             <React.Suspense
               fallback={<SkeletonBlock label="Attachment controls" />}
             >
               <ComposerAttachmentStrip
                 attachments={attachments}
                 stages={attachmentStages}
+                refusals={refusedAttachments}
+                onDismissRefusal={onDismissRefusedAttachment}
                 onRemove={removeAttachment}
                 onRetry={onRetryAttachmentStage}
                 onCancel={onCancelAttachmentStage}
@@ -1672,12 +1690,19 @@ export function ChatInputArea({
           {/* Attachment state sits right under the chips it is about, above
               the draft: in a short dock the draft is what shrinks, so the
               reason Send is blocked (and its fix) stays visible. */}
-          {attachmentError && (
-            <div className="chat-input__attachment-error" role="alert">
-              {attachmentError}
+          {refusalReasons.length > 0 && (
+            <div className="chat-input__attachment-notice" role="status">
+              {refusalReasons.map((reason) => (
+                <div key={reason}>{reason}</div>
+              ))}
             </div>
           )}
-          {sendBlockedReason && !attachmentError && (
+          {otherAttachmentError && (
+            <div className="chat-input__attachment-error" role="alert">
+              {otherAttachmentError}
+            </div>
+          )}
+          {sendBlockedReason && !otherAttachmentError && (
             <div
               id={`composer-attachment-send-gate-${sessionId}`}
               className="chat-input__attachment-error"

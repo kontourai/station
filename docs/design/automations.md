@@ -54,12 +54,14 @@ turning it off prevents the next operation without deleting retained history.
 
 A poll reads at most 20 completed runs per workflow file, up to four pinned
 files, or one repository-wide page when rules do not pin that bounded set.
-This is a bounded observation window, not a complete repository history. A
-response advertising additional runs records `partial`, retains the observations
-it actually received, and does not advance the cursor. A complete response may
-advance the cursor through accepted timestamps with a ten-minute overlap.
-Malformed and future-dated timestamps cannot advance it. Long-running work
-outside the returned page is not qualified by this preview.
+The poll records `partial` when a page may have more runs and its oldest
+returned timestamp is newer than both the previous cursor and the freshness
+bound. Complete and partial looks both save the returned coverage cursor
+after recording their observations. The cursor can advance to the newest
+accepted timestamp or the freshness bound. Fresh valid runs that later
+appear on the page are considered even if they are older than the cursor.
+The ten-minute overlap filters repeated refusals. Malformed and future-dated
+timestamps cannot advance the cursor. Coverage is limited to the pages returned.
 
 `station automation deliveries --limit=50` returns an `AutomationDeliveryPage`:
 `deliveries` contains bounded, payload-free records; `polls` shows each observed
@@ -1064,10 +1066,10 @@ directory under [`src-server/services/`](../../src-server/services/).
 - `AutomationEvent` is `{ schemaVersion: 1; eventId; sourceId; sourceKind;
   type (for example `'github.workflow_run.completed'`); deliveryId?;
   semanticKey; occurredAt; receivedAt; fields: Readonly<Record<string,
-  string | number>> }`. Fields are allow-listed and normalized only.
+  string>> }`. Fields are allow-listed and normalized only.
 - `AutomationMatcher` is `{ type; where: Record<string, string | readonly
-  string[]> }`. Matching is exact equality only: no regex and no
-  expressions.
+  string[]> }`. Each entry compares a string or any member of a string list.
+  The base `repository` ignores ASCII case. Other fields compare exactly.
 - `AutomationAction` is `{ kind: 'dispatch-task'; projectId; agentId;
   instructions; approvalMode?: 'ask' | 'auto'; budget: AutomationBudget;
   steps?: AutomationStep[] }` or `{ kind: 'isolated-repair'; … }`. (A
@@ -1149,19 +1151,35 @@ normalizer. It needs no ingress.
 
 Station's scheduler tick still owns timing, preview gating and the ledger's
 poll state; the listing goes through the external monitor's transport and
-credential path. Telltale owns the rest: `githubPollStep` picks the runs in
-the window and the next cursor, and `normalizeGitHubWorkflowRun` checks each
-run. Overlap re-reads still reach Station's ledger, which records them as
-`duplicate`. Handing timing to Telltale's own `github-poll` source is a
-later slice.
+credential path. Telltale's `githubPollStep` returns fresh valid runs and
+the next coverage cursor. Station's ledger dedupes repeated runs by source,
+run ID and attempt across restarts. Retention for accepted deliveries is
+seven days, which exceeds the 72-hour freshness window.
+
+Telltale keeps GitHub's spelling of the base `repository`. Source checks and
+rule conditions on that field ignore ASCII letter case. A source configured
+as `Owner/Repo` now admits runs for `owner/repo`. Earlier versions refused
+those runs as `wrong_repository`. A matching live rule can now start a Task
+when its action preview and grants allow it. Configure isolated repairs with
+GitHub's exact spelling in the source, profiles and Project origin.
+Execution requires the profile to match the source and the Project origin
+exactly. Publication also checks the exact spelling returned by GitHub.
+
+Telltale adds
+`run.head_repository_id` as a decimal string when GitHub supplies a valid ID.
+`run.cross_repository` is the string `"false"` only when the head and base
+repository IDs and names establish that they are the same repository. Fork
+runs and runs with unproven provenance carry `"true"` and omit
+`run.head_branch`. A branch rule therefore misses fork runs even if the fork
+uses the same branch name.
 
 ### The qualification rule
 
 - `workflow.path` is `.github/workflows/main-qualification.yml`. Match the
   path, not the name.
 - `run.head_branch` is `main`.
-- `run.head_repository` equals the source repository. Otherwise a fork's
-  `main` would match.
+- The existing rule also checks that `run.head_repository` equals the
+  source repository.
 - `run.event` is one of `schedule`, `workflow_dispatch`.
 - `run.conclusion` is one of `failure`, `timed_out`.
 - `closeOn` is the same matcher with `conclusion` `success`.
@@ -1281,6 +1299,12 @@ episode.
 - The episode key is `ruleId` plus the `keyFields` values
   (`repo|workflow.path|main`). The episode id is the first failing
   `run.id`, the same as CI's issue marker.
+- When a rule keys an episode on `run.head_branch` and still matches a fork
+  run, the branch value is absent. Intake opens a separate episode for
+  that run attempt. Each matching fork run can start its own action within
+  the rule's rate limit. The rule's `closeOn` matcher cannot close these
+  fallback episodes because it needs the episode key. A fork run named
+  `main` also cannot close the real `main` episode.
 - While an episode is open, further red runs are recorded (counted and
   shown) but start nothing.
 - One active Task per episode:
