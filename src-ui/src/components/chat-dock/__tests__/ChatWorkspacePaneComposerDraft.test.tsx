@@ -1133,7 +1133,7 @@ test('Back to Chats on a linked fragment leaves distinct Back steps for both cha
   await flushHistory();
   expect(window.location.href).toBe(`${linkedUrl}#anything`);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Chats', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: /^Chats$/ }));
   await screen.findByRole('region', { name: 'Chats' });
 
   act(() => window.history.back());
