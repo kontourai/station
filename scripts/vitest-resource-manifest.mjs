@@ -1414,6 +1414,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // throwaway fixture repositories through execFileSync, alongside removal,
   // grant revocation and consent-listener approval over one Station home.
   'src-server/routes/plugins/__tests__/plugin-command-effect-lifecycle.test.ts',
+  // #6085: drives the real legacy Git update route against a throwaway
+  // fixture repository through execFileSync to check the engine an update
+  // gives an Agent it adds.
+  'src-server/routes/plugins/__tests__/plugin-agent-engine-registry-update.routes.test.ts',
   // station#2923: builds and restores real Git fixture repositories through
   // the transitive execGit process helper, not a direct test-file import.
   'src-server/services/checkpoints/__tests__/checkpoint-restore.test.ts',

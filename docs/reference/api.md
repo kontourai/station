@@ -6395,6 +6395,12 @@ and 503 `plugin-trust-records-unavailable`. A registry update answers registry
 refusals as install does too, such as 409 `agent-catalog-ambiguous` or 503
 `agent-catalog-unavailable`.
 
+The update takes no engine choice. With the `plugin-agent-engine-choice`
+Feature Preview on, it gives an Agent that the new version adds, and whose
+definition names no engine, the engine Station's default Agent uses, recorded
+as at [install](#install-plugin). Agents the previous version declared are left
+as they were, and a recorded engine choice is never replaced.
+
 The legacy path can still use git/registry update with a backup and restoration
 on failure. Before either path it runs the install trust migration (#2998); when
 that cannot read or update the trust records it returns 503 with
@@ -6758,6 +6764,15 @@ Install trust refusals keep the direct install's status and `code` (409
 `plugin-install-trust-refused` or `plugin-trust-record-newer`, 503
 `plugin-trust-records-unavailable`); this route's text is in `message`. The same
 holds when `POST /api/registry/agents/install` resolves a plugin.
+
+Optional `agentEngines` works as on [install](#install-plugin): with the
+`plugin-agent-engine-choice` Feature Preview on, it picks the engine for each
+contributed Agent the preview (`POST /api/plugins/preview` with `registryId`)
+marked with `engine`, and an Agent without an entry gets `defaultConnectionId`.
+An unknown connection id returns 400 with the reason in `message` before
+anything is installed. Clients send it only when the host advertises
+`pluginRegistryAgentEngines`; a host with only `pluginAgentEngines` drops it
+here.
 
 ### Uninstall Plugin from Registry
 
@@ -9246,6 +9261,38 @@ addresses. Hosted deployments answer `404` and the handshake omits the
 saved Station and still checks each against the public handshake before use
 ([Station routes](../design/station-routes.md),
 [service](../../src-server/services/connections/station-routes.ts)).
+
+Behind the `host-reachability` Feature Preview (otherwise a typed `404`; removal
+stays available while it is off), three pairing leaves explain and fix a
+missing HTTPS route
+([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device),
+[service](../../src-server/services/connections/tailscale-serve-exposure.ts)).
+They carry the authority of creating an invitation: the operator credential, or
+a current credential held on this computer (the desktop local grant or a
+`station open` browser), never an agent; any other caller is `403`.
+
+- `GET /api/pairing/reachability` answers `StationReachability`: `code`
+  (`reachable`, `no-tailscale`, `magicdns-off`, `serve-elsewhere`,
+  `not-published` or `lan-http-only`), an optional `detail`, `listener`
+  (`loopback` or `network`), `tailnetHost`, this Station's `published` Serve
+  origins and `canPublish`. Under managed policy it answers
+  `managedPolicy: true, canPublish: false` without running Tailscale.
+- `POST /api/pairing/reachability/tailnet` maps the first free HTTPS Serve port
+  (443, 8443, 8444, …) to the API port, or reuses a mapping that already proxies
+  to it, then waits until `/.well-known/station/v1` at the new origin reports
+  this `environmentId` (dialling this node's Tailscale address under its
+  MagicDNS name). It answers `201` (or `200` when reused) with
+  `{ origin, configured }`. It never changes a mapping that proxies elsewhere,
+  never enables Funnel, and removes its own mapping when the probe fails.
+  Refusals: `managed_policy` (403); `tailscale_unavailable`, `magicdns_off`,
+  `no_free_port`, `port_taken` and `probe_mismatch` (409); `serve_failed`,
+  `serve_unverified` and `remove_failed` (502); `probe_unreachable` (504). The
+  last two of the 502s mean the address may still be shared and carry
+  `origin` and `teardown`, the command that removes it by hand.
+- `POST /api/pairing/reachability/tailnet/remove` with `{ origin }` turns off a
+  Serve listener that proxies to this Station (`{ status: "removed", origin }`);
+  any other origin is 409 `not_owned`, and a removal Tailscale refuses is 502
+  `remove_failed` with `origin` and `teardown`.
 
 
 `POST /api/pairing/offers` accepts `endpoint`, optional `scope`, and optional

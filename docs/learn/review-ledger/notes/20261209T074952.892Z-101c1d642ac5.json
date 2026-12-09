@@ -1,0 +1,53 @@
+{
+  "revision": "c8eae86e028410845774c0f0043fb4351f46d43e",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the registered device status preference and its default. The Chat workspace filters persist through the same device settings store used by chat scope, and the legacy inbox still has its local status state.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the dock composer focus handoff and the Project sidebar additions against the Board entry and chat draft paths. The new filter controls belong to the workspace preview.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the responsive action inventory against the shared overflow menu, the palette keyboard controls and the compact sidebar rows.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the updated responsive action inventory and confirmed that filtering and focus stay on the client. Stored conversation activation uses the existing request and stream contracts.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the Inbox owner guidance against the sidebar and mobile callers. Both still use useInboxPanelController and share the registered status preference when the preview is enabled.","inputs":["src-ui/AGENTS.md","src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the workspace lists, the named fallback groups, the shared persisted status and the palette activation and cancellation flow against their runtime owners.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/ChatPalette.tsx","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx","src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the chat workspace instructions against the desktop filter menu and phone Inbox. Both use the same saved status. Keyboard selection opens the stored chat through the existing activation path.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the stored-chat palette browser journey, including the shortcut, grouped results and highlighting, ArrowDown and Enter, Escape focus restoration, and Ctrl+Enter re-opening the dock. The E2E project typechecks on Windows.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked that removing the App-local chat status provider does not change the existing push registration, delivery or navigation wiring.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked that the new workspace filters and focus handoff preserve Project, Task and direct-chat ownership. Selecting a stored chat opens its existing conversation.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the sidebar filter trigger and wider touch targets against the responsive action inventory. Sidebar rows keep the shared color tokens and use width to preserve their title and status glyph.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/strategy/veritas/brownfield-gap-log.md","note":"Checked the new entry against the pinned 1.12.2 diff inventory and the observed forbidden-pattern report stack for ChatSwitcher.tsx.","inputs":["docs/strategy/veritas/brownfield-gap-log.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the filter button and options, hover and focus behavior for New chat, and the sidebar-only compact title and time rules. The phone retains its separate Inbox layout.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the added device preference definition against starter-work navigation. It filters the chat inventory and does not change draft dispatch or default workspace selection.","inputs":["docs/guides/starter-work.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Checked the changed project-row disclosure, portal slots and hover action against the current sidebar. The audit packet retains its original evidence at the recorded build.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the named groups for unavailable projects, persisted status preference, saved scopes, picker routing, and the composer-focus handoff on both Enter paths.","inputs":["docs/design/chat-composer.md","packages/contracts/src/device-settings.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/ChatPalette.tsx","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx","src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked App shortcut registration and the startup provider composition after removing the App-local chat status state. Developer navigation and the dock-cycle shortcut keep their owners.","inputs":["docs/design/developer-surface.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked palette activation against the chat placement controller. The same focus handoff runs after both standard activation and the requested dock placement.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed dock navigation and device preferences against the preview changes. The status preference affects visible work groups, and dock selection retains existing placement actions.","inputs":["docs/design/placement.md","packages/contracts/src/device-settings.ts","src-ui/src/App.tsx","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the device setting registry and its status enum. The preference is device-scoped with All statuses as the default and is consumed by the Chat workspace preview.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked that the project row still owns the layouts and channels and hosts preview chat slots. Unlisted chats remain reachable in a titled group.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked that the dock focus callback does not change stored conversation requests, engine settings or attachment recovery.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked selection authority and cancellation in the Inbox controller. Closing the palette cancels a pending focus claim without changing the owning Station.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the preview changes against the current inventory and stored conversation-open contracts. Keyboard focus and status filtering remain client concerns.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}
