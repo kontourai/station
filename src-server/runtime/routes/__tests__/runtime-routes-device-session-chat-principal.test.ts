@@ -3125,12 +3125,27 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         REMOTE_TAILNET_ENV,
       );
       expect(response.status).toBe(200);
-      const window = await response.json();
+      const window = z
+        .object({
+          data: z.object({
+            events: z.array(
+              z.object({
+                event: z.object({
+                  eventId: z.string(),
+                  payload: z.unknown(),
+                }),
+              }),
+            ),
+          }),
+        })
+        .parse(await response.json());
       const opened = window.data.events.find(
-        ({ event }: { event: { eventId: string } }) =>
-          event.eventId === 'fixture-sign-in',
+        ({ event }) => event.eventId === 'fixture-sign-in',
       );
-      expect(opened?.event.payload.inputRequest.body).toEqual({
+      const { inputRequest } = z
+        .object({ inputRequest: z.object({ body: z.unknown() }) })
+        .parse(opened?.event.payload);
+      expect(inputRequest.body).toEqual({
         kind: 'url',
         purpose: 'mcp-sign-in',
         url,
