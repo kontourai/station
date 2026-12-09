@@ -7,7 +7,11 @@ import type {
   ReviewPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   fireEvent,
   render,
@@ -82,7 +86,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     isPending: false,
   }),
   useOrchestrationSessionsQuery: () => ({ data: [], isSuccess: true }),
-  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useQueryClient,
   sendOrchestrationTurn: (...args: unknown[]) => sendTurn(...args),
   useClearNotificationActivityMutation: () => ({ mutate: vi.fn() }),
   useDismissNotificationMutation: () => ({ isPending: false, mutate: vi.fn() }),
@@ -189,9 +193,8 @@ describe('Notifications inbox: a paired-Station approval', () => {
       },
       { requestScope: scope },
     );
-    await waitFor(() =>
-      expect(screen.queryByTestId('attention-item')).toBeNull(),
-    );
+    expect(await within(card()).findByText('Allowed.')).toBeTruthy();
+    expect(within(card()).queryByRole('button', { name: 'Allow' })).toBeNull();
   });
 
   test('Deny sends decline', async () => {
