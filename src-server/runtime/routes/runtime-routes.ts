@@ -1,6 +1,9 @@
 import { hostname } from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
-import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import {
+  type EngineConnectionId,
+  engineConnectionId,
+} from '@kontourai/station-contracts/agent-identity';
 import {
   APPLICATION_SESSION_HEADER,
   APPLICATION_SESSION_NATIVE_HEADER,
@@ -1602,6 +1605,11 @@ export interface ConfigureRuntimeRoutesContext {
   // `builtinAgentEngineConnectionId` — Voice is deliberately NOT rebound
   // (speech-to-speech, not a chat engine). Threaded to `createConfigRoutes`.
   rebindBuiltinAgents?: () => Promise<void>;
+  /** #5995: the engine a plugin install gives an Agent that names none. */
+  describePluginAgentEngineChoice?: () => Promise<{
+    defaultConnectionId: EngineConnectionId | null;
+    connectionIds: EngineConnectionId[];
+  }>;
 }
 
 interface ConfigureRuntimeRoutesResult {
@@ -4749,6 +4757,19 @@ export function configureRuntimeRoutes(
           description:
             'List retained plugin recovery material and manual recovery guidance.',
         }),
+        ...(context.describePluginAgentEngineChoice
+          ? {
+              agentEngineChoice: {
+                preview: context.featurePreviews.bind({
+                  id: 'plugin-agent-engine-choice',
+                  label: 'Plugin Agent engine choice',
+                  description:
+                    "Installing a plugin puts each of its Agents that names no engine on the engine your Station's Agent uses, and lets you pick another first.",
+                }),
+                describe: context.describePluginAgentEngineChoice,
+              },
+            }
+          : {}),
         onTelemetryRemoval: async (publisher, reason) => {
           return context
             .getUsageTelemetry?.()
@@ -11557,6 +11578,10 @@ export function configureRuntimeRoutes(
           { success: false, error: 'Terminal access refused' },
           403,
         );
+      conversationRequestAuthorities.set(
+        request,
+        conversationReadAuthorityForContext(c),
+      );
       const ticket = terminalTickets.mint(request, terminalIdentity(request));
       return ticket
         ? c.json({ success: true, data: ticket })

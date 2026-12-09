@@ -1,0 +1,7 @@
+{
+  "revision": "6ca069b6c0a2e54cf34bcd2f3ef052cbec1ed76c",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Traced the Project form, Project lifecycle, registry phone catalogue, and root-route restore setups to the shared Safe mode status response. The new route answers the shell boot read so those cases can reach their existing navigation, form, layout, and containment assertions. This review covers fixture routing and assertion ownership.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-forms.spec.ts","tests/project-lifecycle.spec.ts","tests/registry.spec.ts","tests/root-route-restore.spec.ts"]}
+  ]
+}

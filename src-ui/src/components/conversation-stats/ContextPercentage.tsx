@@ -1,7 +1,9 @@
-import { useEffect } from 'react';
+import { createContext, type ReactNode, useContext, useEffect } from 'react';
+import type { StationConnection } from '../../connections/station-connection';
 import type { ChatLiveUsage } from '../../contexts/active-chats-state';
 import { useStats } from '../../contexts/StatsContext';
 import { Button } from '../Button';
+import { ErrorState, SkeletonList } from '../state';
 import { formatReportedCost, getContextWindowColor } from './utils';
 import './ContextPercentage.css';
 
@@ -60,18 +62,31 @@ export function useContextPercentage(
  * then from the conversation's stats, so a reopened conversation (whose live
  * state is empty) still shows the credits its engine reported.
  */
-function useContextMeter({
-  agentSlug,
-  conversationId,
-  apiBase,
-  messageCount,
-  liveUsage,
-}: ContextPercentageSource): {
+function useContextMeter(
+  {
+    agentSlug = '',
+    conversationId = '',
+    apiBase,
+    messageCount,
+    liveUsage,
+  }: Partial<ContextPercentageSource>,
+  readTarget?: StationConnection | null,
+): {
   percentage: number | null;
   reportedCost: ChatLiveUsage['reportedCost'] | undefined;
   stats: ReturnType<typeof useStats>['stats'];
+  loading: boolean;
+  error: ReturnType<typeof useStats>['error'];
+  refetch: ReturnType<typeof useStats>['refetch'];
 } {
-  const { stats, refetch } = useStats(agentSlug, conversationId, apiBase, true);
+  const { stats, refetch, loading, error } = useStats(
+    agentSlug,
+    conversationId,
+    apiBase,
+    Boolean(conversationId),
+    undefined,
+    readTarget,
+  );
   useEffect(() => {
     if (messageCount !== undefined && messageCount > 0) {
       refetch();
@@ -94,16 +109,51 @@ function useContextMeter({
     (stored
       ? { amount: stored.amount, unit: stored.unit, scope: 'session' as const }
       : undefined);
-  return { percentage, reportedCost, stats };
+  return { percentage, reportedCost, stats, loading, error, refetch };
 }
 
-export function ChatDetailsUsage(source: ContextPercentageSource) {
-  const { percentage, stats } = useContextMeter(source);
+const ChatUsageContext = createContext<{
+  source: ContextPercentageSource;
+  meter: ReturnType<typeof useContextMeter>;
+} | null>(null);
+
+export function SharedChatUsage({
+  source,
+  readTarget,
+  children,
+}: {
+  source?: ContextPercentageSource;
+  readTarget: StationConnection | null;
+  children: ReactNode;
+}) {
+  const meter = useContextMeter(source ?? {}, readTarget);
+  return (
+    <ChatUsageContext.Provider value={source ? { source, meter } : null}>
+      {children}
+    </ChatUsageContext.Provider>
+  );
+}
+
+export function ChatDetailsUsage() {
+  const usage = useContext(ChatUsageContext)?.meter;
+  if (!usage) return <>Usage unavailable</>;
+  const { percentage, stats, loading, error, refetch } = usage;
+  if (percentage === null && !stats && loading)
+    return <SkeletonList count={1} label="Loading chat usage" />;
+  if (percentage === null && !stats && error)
+    return (
+      <ErrorState
+        variant="compact"
+        title="Could not load chat usage"
+        action={<Button onClick={() => void refetch()}>Retry</Button>}
+      />
+    );
   if (percentage === null && !stats) return <>Usage unavailable</>;
   return (
     <>
       {percentage !== null && (
         <div className="chat-details-usage__context">
+          <span>Context</span>
           <meter
             min={0}
             max={100}
@@ -147,24 +197,33 @@ function reportedCostLabel(
  * Context usage beside Send. The ring contains the rounded percentage;
  * its tooltip names the exact share and activation opens conversation stats.
  */
-export function ContextPercentage({
-  agentSlug,
-  conversationId,
-  apiBase,
-  messageCount,
-  liveUsage,
+export function ContextPercentage(props: ContextPercentageProps) {
+  const shared = useContext(ChatUsageContext);
+  return shared?.source.conversationId === props.conversationId &&
+    shared.source.agentSlug === props.agentSlug &&
+    shared.source.apiBase === props.apiBase ? (
+    <ContextPercentageButton {...props} meter={shared.meter} />
+  ) : (
+    <ContextPercentageRead {...props} />
+  );
+}
+
+function ContextPercentageRead(props: ContextPercentageProps) {
+  const meter = useContextMeter(props);
+  return <ContextPercentageButton {...props} meter={meter} />;
+}
+
+function ContextPercentageButton({
+  meter: { percentage, reportedCost },
   onClick,
   showContextCache,
   compaction,
-}: ContextPercentageProps) {
-  const { percentage, reportedCost } = useContextMeter({
-    agentSlug,
-    conversationId,
-    apiBase,
-    messageCount,
-    liveUsage,
-  });
-
+}: Pick<
+  ContextPercentageProps,
+  'onClick' | 'showContextCache' | 'compaction'
+> & {
+  meter: ReturnType<typeof useContextMeter>;
+}) {
   if (percentage === null)
     return showContextCache && onClick ? (
       <Button variant="ghost" className="context-meter" onClick={onClick}>

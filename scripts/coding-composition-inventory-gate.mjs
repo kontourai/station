@@ -132,6 +132,10 @@ const expectedDependencies = new Map(
     // with the same viewer used by Coding and pull request review.
     'src-ui/src/components/chat/TurnChanges.tsx': 'presentation',
     'src-ui/src/components/chat-dock/useChatDockViewModel.ts': 'navigation',
+    'src-ui/src/components/coding-layout/ChatCodingInspectorPanel.css':
+      'presentation',
+    'src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx':
+      'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.css':
       'presentation',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.tsx':

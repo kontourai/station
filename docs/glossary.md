@@ -425,12 +425,10 @@ retired names.
 > tab groups and splits; a pane or page may hold **panels**. The user's choices
 > across all of that are the **arrangement**.
 
-## Shell kernel and distribution manifests (designed, not built)
+## Shell kernel and distribution manifests
 
 These terms name accepted design in
 [design/shell-plugins-distributions.md](design/shell-plugins-distributions.md).
-Nothing computes them yet except where an entry says so. Use them only for
-that design until their slices ship.
 
 - **Distribution** — always qualify it. **Release distribution** is how Station
   binaries reach users: trains and channels
@@ -451,9 +449,10 @@ that design until their slices ship.
   default filler. Today's Home-role grant is the existing partial case
   ([`workspace-home-role.ts`](../packages/contracts/src/workspace-home-role.ts)).
 - **Safe mode** — a kernel boot state that loads no plugin browser code and
-  shows sign-in, Settings and the plugin manager. It is not built. It is
-  unrelated to the `--safe-mode` flag that `station triage` passes to the
-  Claude CLI.
+  gives the Station operator access to installed-plugin recovery.
+  [Safe mode guide](guides/plugins.md#safe-mode)
+  [`station triage`](../packages/cli/src/commands/triage.ts) passes its own
+  `--safe-mode` flag to the Claude CLI for the triage subprocess.
 - **Layout subject** — the project a Layout is *about*, separate from its
   owner (`LayoutOwner`). A project layout's subject is its project; a Board
   has none; a personal project layout is principal-owned with a project

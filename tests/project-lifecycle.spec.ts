@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 function json(body: unknown, status = 200) {
@@ -353,6 +354,7 @@ async function seedProjectRoutes(page: Page) {
 
     await route.fulfill(json({ success: true, data: [] }));
   });
+  await mockShellRecoveryStatus(page);
 }
 
 test('project header path suggestions dismiss before an outside navigation action on mobile', async ({

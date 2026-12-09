@@ -133,6 +133,14 @@ async function clickButton(driver: DirectWebDriver, text: string) {
   await driver.clickElement(elementId);
 }
 
+async function buttonLabels(driver: DirectWebDriver) {
+  return driver.execute(() =>
+    Array.from(document.querySelectorAll('button')).map(
+      (button) => button.textContent?.trim() ?? '',
+    ),
+  );
+}
+
 function custodyAccount(reference: string) {
   const prefix = 'credential-custody:v2';
   const parts = [Buffer.from(`${prefix}\0`)];
@@ -369,6 +377,16 @@ async function main() {
       { status: 'unavailable', candidates: [] },
       'Direct IPC must not bypass the default-off preview',
     );
+    // The dialog asked the selected Station when it opened; with the preview
+    // off it offers no Nearby entry point at all.
+    await driver.waitUntil(
+      async () => (await buttonLabels(driver)).includes('Station address'),
+      { timeout: 30_000, timeoutMsg: 'Connect a Station did not open' },
+    );
+    assert.ok(
+      !(await buttonLabels(driver)).includes('Nearby Stations'),
+      'A refused desktop-nearby admission must hide Nearby Stations',
+    );
     const local = original.profiles.find((profile) => profile.name === 'local');
     assert.ok(local);
     const preview = await fetch(
@@ -388,6 +406,15 @@ async function main() {
       (await ipc(driver, 'plugin:station-discovery|prepare')).status,
       'ready',
     );
+    // Visibility is asked when the surface opens: reopen it to see the
+    // newly admitted preview.
+    const closeBeforeNearby = await driver.findElement(
+      'button[aria-label="Close Station setup"]',
+    );
+    assert.ok(closeBeforeNearby);
+    await driver.clickElement(closeBeforeNearby);
+    await clickButton(driver, 'Add computer');
+    await clickButton(driver, 'Connect a Station');
     await clickButton(driver, 'Nearby Stations');
     await driver.waitUntil(
       async () =>

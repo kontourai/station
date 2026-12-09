@@ -1,0 +1,9 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"settings.md changed only the desktop-nearby preview row (Windows or macOS). Checked citing pages: agent-efficiency and feature-previews references to other settings are unaffected.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"settings.md changed only the desktop-nearby preview row (Windows or macOS). Checked citing pages: agent-efficiency and feature-previews references to other settings are unaffected.","inputs":["docs/user/settings.md"]}
+  ]
+}

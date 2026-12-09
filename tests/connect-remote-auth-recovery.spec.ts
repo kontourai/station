@@ -559,14 +559,30 @@ for (const fixture of [
         ),
       });
     });
-    // A remote plugin's CODE is the thing that must never reach this webview.
-    // Registered after the list route above, so it wins for bundle URLs only.
+    // Treat unexpected plugin asset requests as leaks into this webview.
+    // The recovery status read has its own authenticated route below.
     await page.route('**/api/plugins/**', (route) => {
       const url = new URL(route.request().url());
       if (url.hostname.endsWith('.example.test'))
         remotePluginBundleRequests.push(url.pathname);
       return route.fulfill({ status: 404, body: '' });
     });
+    await page.route(
+      'https://station-*.example.test/api/plugins/safe-mode',
+      async (route) => {
+        const request = route.request();
+        if (request.method() !== 'GET')
+          return rejectUnexpectedFixtureRequest(route);
+        if (request.headers().authorization !== `Bearer ${CREDENTIAL}`) {
+          return route.fulfill({
+            status: 401,
+            json: { error: 'authentication_required' },
+          });
+        }
+        if (!(await fulfillStationShellRead(route)))
+          return rejectUnexpectedFixtureRequest(route);
+      },
+    );
     await page.route('**/api/coding/repos**', (route) => {
       const authorization = route.request().headers().authorization ?? null;
       codingRepoAuthorizations.push(authorization);

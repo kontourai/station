@@ -1,0 +1,7 @@
+{
+  "revision": "d9a69cc993931dfdc884b524b060fb79ca94745b",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"#5995 change to this source is additive: an optional plugin-install engine choice (contract field PluginComponent.engine, pluginAgentEngines flag, install-route dep, runtime describePluginAgentEngineChoice reusing the built-in binding resolution without adoption, SDK hook). Searched citing pages for capability-flag enumerations, plugin preview/install claims and built-in engine adoption claims; none is contradicted, so prose is unchanged.","inputs":["packages/sdk/src/query-domains/plugin-mutations.ts"]}
+  ]
+}

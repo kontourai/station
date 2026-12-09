@@ -206,6 +206,11 @@
       "evidence": "tests/schedule-runs.spec.ts"
     },
     {
+      "path": "src-ui/src/components/session/ChatModelPopover.tsx",
+      "strategy": "covered",
+      "evidence": "ChatInputArea owns the ResponsiveDialogSurface. ChatInputArea.test.tsx opens the preview picker and checks same-engine selections and disabled external models. The Windows Chromium fixture shows the desktop popover and the 390px phone sheet."
+    },
+    {
       "path": "src-ui/src/components/status/ChatAgentsSheet.tsx",
       "strategy": "covered",
       "contract": "ResponsiveDialogSurface",

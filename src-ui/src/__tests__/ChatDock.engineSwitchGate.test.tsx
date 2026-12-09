@@ -293,7 +293,7 @@ describe('ChatWorkspacePane engine-switch gate', () => {
   // screen (owner decision, replacing "restore to a peek" in every case): a
   // chat maximized from its bar goes back to the bar, and one that was
   // already open returns to the level it was on.
-  test('a collapsed phone chat goes full screen and restores to its bar; an open one restores to its dock', async () => {
+  test('a collapsed phone chat goes full screen and restores open; an open one restores to its dock', async () => {
     vi.stubGlobal(
       'matchMedia',
       vi.fn((query: string) => ({
@@ -314,16 +314,14 @@ describe('ChatWorkspacePane engine-switch gate', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Restore chat size' }),
     );
-    // Back in its bar: full screen is offered again and no body is showing.
+    // Restore never closes the dock: a chat maximized from its bar comes
+    // back open, with full screen offered again.
     expect(
       screen.getByRole('button', { name: 'Full screen chat' }),
     ).toBeTruthy();
-    expect(screen.queryByTestId('content-area')).toBeNull();
-
-    // Opened from the bar (to Half), then full screen: Restore comes back to
-    // the open dock.
-    fireEvent.click(screen.getByRole('button', { name: 'Chats' }));
     expect(await screen.findByTestId('content-area')).toBeTruthy();
+
+    // Full screen again from the open dock: Restore comes back to it.
     fireEvent.click(screen.getByRole('button', { name: 'Full screen chat' }));
     fireEvent.click(
       await screen.findByRole('button', { name: 'Restore chat size' }),

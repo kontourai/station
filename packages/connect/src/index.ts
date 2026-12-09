@@ -35,6 +35,7 @@ export {
   ConnectionCandidateProviderError,
   connectionCandidateProviderCount,
   connectionCandidateProviderRevision,
+  countAvailableConnectionCandidateProviders,
   discoverConnectionCandidates,
   registerConnectionCandidateProvider,
   subscribeConnectionCandidateProviders,
@@ -245,7 +246,10 @@ export {
   type RequestAuthorityScopeOptions,
   requestAuthorityScopeFromCredentialEvidence,
 } from './react/request-authority';
-export type { UseConnectionCandidatesResult } from './react/useConnectionCandidates';
+export type {
+  UseConnectionCandidatesOptions,
+  UseConnectionCandidatesResult,
+} from './react/useConnectionCandidates';
 export { useConnectionCandidates } from './react/useConnectionCandidates';
 export type {
   ConnectionStatusResult,

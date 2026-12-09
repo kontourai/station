@@ -108,7 +108,7 @@ const stubSeams: Plugin = {
             ? STUB_CONTEXT
             : args.path === 'chats'
               ? 'export function useActiveChatIds() { return []; }'
-              : 'export function useNavigationActions() { return { navigate() {} }; }',
+              : 'export function useNavigationActions() { return { navigate() {} }; }\nexport function useNavigation() { return { navigate() {} }; }',
       loader: 'js',
       resolveDir: REPO_ROOT,
     }));
@@ -221,6 +221,8 @@ async function installReleaseFixtures(page: Page, longNotes = false) {
   );
 }
 
+const HARNESS_ORIGIN = 'http://updates-harness.test/';
+
 async function mount(
   page: Page,
   theme: 'light' | 'dark',
@@ -230,10 +232,16 @@ async function mount(
 ) {
   await installReleaseFixtures(page, scene === 'long-notes');
   await page.setViewportSize(VIEWPORTS[viewport]);
-  await page.setContent(
-    `<!doctype html><html data-theme="${theme}"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+  // A real (fulfilled) origin: modules such as the navigation store read
+  // localStorage at load, which about:blank refuses.
+  await page.route(HARNESS_ORIGIN, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><html data-theme="${theme}"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="margin:0;background:var(--bg-primary);color:var(--text-primary)"><div id="root"></div></body></html>`,
+    }),
   );
+  await page.goto(HARNESS_ORIGIN);
   await page.addStyleTag({ content: harnessStyles });
 
   await page.evaluate(
@@ -259,6 +267,19 @@ async function expectNoHorizontalScroll(page: Page) {
 }
 
 const OLDER = 'Server is older than this app (0.1.11-nightly.2465).';
+
+/** Release notes have one entry point in Updates: a fold that loads on open. */
+async function openReleaseNotes(page: Page) {
+  const panel = page.getByRole('dialog', { name: 'Updates', exact: true });
+  const toggle = panel.getByRole('button', {
+    name: 'Release notes',
+    exact: true,
+  });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  return panel.getByRole('combobox', { name: 'Version', exact: true });
+}
 
 for (const theme of ['light', 'dark'] as const) {
   for (const viewport of ['desktop', 'phone'] as const) {
@@ -340,6 +361,10 @@ for (const theme of ['light', 'dark'] as const) {
       const panel = page.getByRole('dialog', { name: 'Updates', exact: true });
       await expect(
         panel.getByText('Available server improvements.'),
+      ).toHaveCount(0);
+      const version = await openReleaseNotes(page);
+      await expect(
+        panel.getByText('Available server improvements.'),
       ).toBeVisible();
       // Retain the panel before the installed-note assertion for failure diagnosis.
       await page.screenshot({
@@ -347,12 +372,13 @@ for (const theme of ['light', 'dark'] as const) {
           `changelog-readiness-${theme}-${viewport}.png`,
         ),
       });
+      await version.selectOption('version:0.1.11-nightly.246303');
       await expect(
         panel.getByText('Shows the installed server changelog.'),
       ).toBeVisible();
       await expect(
         panel.getByText('Available server improvements.'),
-      ).toBeVisible();
+      ).toHaveCount(0);
       await expect(
         panel.getByText('Installation', { exact: true }),
       ).toHaveCount(0);
@@ -396,29 +422,24 @@ for (const capture of [
     page.on('pageerror', (error) => errors.push(error.message));
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mount(page, capture.theme, capture.viewport, 'update', capture.scene);
-    if (capture.scene !== 'notes') {
+    if (capture.scene === 'notes') {
+      await expect(
+        page.getByText('Shows the installed server changelog.'),
+      ).toBeVisible();
+    } else {
       await page
         .getByRole('button', { name: 'Review updates', exact: true })
         .click();
       await expect(
-        page.getByText('Available server improvements.'),
+        page.getByRole('button', { name: 'Update server', exact: true }),
       ).toBeVisible();
     }
-    await expect(
-      page.getByText('Shows the installed server changelog.'),
-    ).toBeVisible();
     if (capture.scene === 'history') {
-      await page
-        .getByRole('button', {
-          name: 'Previous versions and changelogs',
-          exact: true,
-        })
-        .click();
-      const release = page.getByRole('combobox', {
-        name: 'Release',
-        exact: true,
-      });
-      await release.selectOption('v0.1.10');
+      const release = await openReleaseNotes(page);
+      await expect(
+        page.getByText('Available server improvements.'),
+      ).toBeVisible();
+      await release.selectOption('tag:v0.1.10');
       await expect(page.getByText('Earlier server changes.')).toBeVisible();
       await release.scrollIntoViewIfNeeded();
       const box = await release.boundingBox();
@@ -500,6 +521,7 @@ for (const theme of ['light', 'dark'] as const) {
         .getByRole('button', { name: 'Review updates', exact: true })
         .click();
       const panel = page.getByRole('dialog', { name: 'Updates', exact: true });
+      await openReleaseNotes(page);
       await expect(
         panel.getByText('Release notes unavailable').first(),
       ).toBeVisible();
@@ -521,6 +543,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page
         .getByRole('button', { name: 'Review updates', exact: true })
         .click();
+      await openReleaseNotes(page);
       await expect(
         page.getByText('Release improvement 50', { exact: true }),
       ).toBeVisible();

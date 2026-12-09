@@ -108,9 +108,25 @@ export function ConnectStationDialog({
   const [method, setMethod] = useState<'address' | 'code' | 'scan' | 'nearby'>(
     'address',
   );
-  const discovery = useConnectionCandidates();
+  // Ask checked providers (desktop Nearby admission) each time the dialog
+  // opens and whenever the selected Station changes; closed asks nothing.
+  const discovery = useConnectionCandidates({
+    availabilityKey: isOpen ? (connections.activeConnection?.id ?? '') : null,
+  });
   const identificationInFlight = useRef(false);
-  const { refresh: refreshCandidates, cancel: cancelCandidates } = discovery;
+  const {
+    refresh: refreshCandidates,
+    cancel: cancelCandidates,
+    clear: clearCandidates,
+  } = discovery;
+  const nearbyOffered = discovery.providerCount > 0;
+  // Reopening or another selected Station withdraws Nearby until it is
+  // admitted again: leave the method and drop the earlier Station's results.
+  useEffect(() => {
+    if (nearbyOffered) return;
+    clearCandidates();
+    setMethod((current) => (current === 'nearby' ? 'address' : current));
+  }, [nearbyOffered, clearCandidates]);
   // Offer scanning only where this browser can have a camera; a capture that
   // finds none also withdraws it.
   const [cameraUnavailable, setCameraUnavailable] = useState(
@@ -125,10 +141,17 @@ export function ConnectStationDialog({
   }, [method, fellBackToTyping]);
   const [destination, setDestination] = useState<Destination | null>(null);
   useEffect(() => {
-    if (!isOpen || method !== 'nearby' || destination) return;
+    if (!isOpen || method !== 'nearby' || destination || !nearbyOffered) return;
     refreshCandidates();
     return cancelCandidates;
-  }, [isOpen, method, destination, refreshCandidates, cancelCandidates]);
+  }, [
+    isOpen,
+    method,
+    destination,
+    nearbyOffered,
+    refreshCandidates,
+    cancelCandidates,
+  ]);
   const [pairingPayload, setPairingPayload] = useState<string>();
   const [peerInvitation, setPeerInvitation] = useState(false);
   const [manualPairingCode, setManualPairingCode] = useState<string>();

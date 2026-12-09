@@ -222,6 +222,13 @@ versions before Android 14 offer QR and manual address entry instead. Browser
 clients do not browse the local network. Choose **Enter Station address** to
 type an address when discovery is unavailable or finds nothing.
 
+The Windows and macOS desktop apps can also **Find nearby Stations** when the
+selected Station has **Desktop Nearby discovery** turned on under
+**Settings → Advanced → Feature previews**. It is off by default; without it,
+the desktop app does not show the option and keeps QR and address entry. After
+turning it on, reopen the Stations dialog. On macOS, allow Station when the
+system asks for local network access.
+
 If an exchange loses its response or cannot save approved access, Station holds
 the attempt instead of sending the one-time proof again. Choose **Connect again** to
 send a fresh request; approving it replaces any access the held attempt left
@@ -827,8 +834,10 @@ answer to fork from, neither is offered; **New chat from this message** remains.
 ### Open a side chat
 
 With the **Side chats** [Feature Preview](settings.md#feature-previews) on, you
-can ask about the work in a chat without adding to that chat. Choose **Open a
-side chat** in the composer's **+** menu. Station opens an empty side chat with
+can ask about the work in a chat without adding to that chat. With **Chat
+workspace** enabled, choose **Open a side chat** in the chat header's **More**
+menu under **This chat**. The composer's **+** menu offers the action when
+**Chat workspace** is off. Station opens an empty side chat with
 the same Agent, in the same Project (a side chat never goes to another
 Project), and you ask your question there. There is no slash
 command for it yet: typing `/side` is handled exactly as it is with the preview
@@ -852,9 +861,9 @@ which cannot have one of its own, and not in a chat until Station has said
 whether it is one. A chat has at most 50 side chats.
 
 The side chat takes the chat's place on screen. **Back to …** in its header
-returns to the chat it was asked from (on a phone, **Back to parent chat** in
-the chat's **⋯** sheet). It is there when you reopen an older side chat from a
-link too, whether or not its chat is in the lists you have loaded.
+returns to the chat it was asked from. On a phone with **Chat workspace** off,
+choose **Back to parent chat** in the chat's **⋯** sheet. The return action is
+also available when you reopen an older side chat from a link.
 
 In Home, the Inbox and the **Open chat** picker a side chat is an ordinary
 row, as an ordinary fork is, in the lane its own work puts it in. Only History
@@ -1257,7 +1266,7 @@ transfer execution authority.
 The sidebar **Updates** control opens one panel for the app and connected server.
 Their actions remain separate. The desktop app update includes its built-in
 server; a separately installed server keeps its own update and restart steps.
-Update policies remain in Settings.
+The app's download policy is in the panel; server policies remain in Settings.
 
 Toasts report short outcomes. Hovering, focusing, or opening their details pauses
 the reading time, as does leaving the app. Extra messages wait behind **View all**.
@@ -1731,6 +1740,20 @@ Rows can show **Directory · …/parent/folder** when a working folder is record
 without a Project label. The label provides folder context and leaves Project
 membership unchanged. A reopened delegated chat can show **CLI (reported)**
 when Station's accepted start receipt records a CLI caller.
+
+When a Project gives each chat its own worktree, Station keeps that worktree
+and its branch until you discard them. Open the chat's details and choose
+**Discard** on the **Worktree** row. Station first lists what you would lose:
+changes that are not committed, commits that are not on the branch the
+worktree started from, and files Git ignores, such as build output and local
+settings. Discarding removes the folder and the branch, and the chat cannot
+continue afterwards. Station does not discard while a turn is running in the
+worktree or while another folder has its branch checked out. If a discard
+cannot finish, for example because a file in the folder is open in another
+program, Station says what to check and the row reads **Discard did not
+finish**. If part of the folder is left behind, Station shows you its path:
+delete that folder yourself, then discard again. Station does not delete a
+folder it can no longer check with Git.
 
 A conversation keeps its Project after its worktree is removed. If its Project
 is deleted while other Projects remain, it moves to **No project**. A conversation inside a git submodule
