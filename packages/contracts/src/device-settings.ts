@@ -77,6 +77,16 @@ export const NOTIFICATION_SOUND_VALUES = [
  */
 export const INBOX_SCOPE_CURRENT_PROJECT = 'current-project';
 
+export const INBOX_STATUSES = [
+  'All statuses',
+  'Needs attention',
+  'Running',
+  'Waiting',
+  'Open',
+  'Finished',
+] as const;
+export type InboxStatusFilter = (typeof INBOX_STATUSES)[number];
+
 export const INBOX_SECTION_IDS = [
   'pinned',
   'needsYou',
@@ -409,6 +419,7 @@ export interface DeviceSettings {
    * `INBOX_SCOPE_CURRENT_PROJECT` (the project page on screen, else all work).
    */
   inboxScope: string;
+  chatWorkspaceStatus: InboxStatusFilter;
   inboxOpen: boolean;
   inboxSections: InboxSectionsState;
   /** archive#3314: sidebar "Open chats"/"Drafts" collapse + removal state. */
@@ -997,6 +1008,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     description: 'Selected Project or Station filter for Chats.',
     // Unchosen follows the route; persisted explicit choices still win.
     defaultValue: INBOX_SCOPE_CURRENT_PROJECT,
+  }),
+  defineDeviceSetting({
+    key: 'chatWorkspaceStatus',
+    scope: 'device',
+    descriptor: { kind: 'enum', values: INBOX_STATUSES },
+    label: 'Status for Chats',
+    help: 'Remember the Chat workspace status filter on this device.',
+    description: 'Selected status filter for the Chat workspace.',
+    defaultValue: 'All statuses',
   }),
   defineDeviceSetting({
     key: 'inboxOpen',

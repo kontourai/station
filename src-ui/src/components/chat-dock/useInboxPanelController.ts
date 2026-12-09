@@ -1,4 +1,5 @@
 import { linkedPullRequestMatches } from '@kontourai/station-contracts/conversation-pull-request-links';
+import type { InboxStatusFilter } from '@kontourai/station-contracts/device-settings';
 import {
   type RefObject,
   useCallback,
@@ -37,15 +38,10 @@ import {
 } from './mobile-activity-groups';
 import { useInboxGroups } from './useInboxGroups';
 
-export const INBOX_STATUSES = [
-  'All statuses',
-  'Needs attention',
-  'Running',
-  'Waiting',
-  'Open',
-  'Finished',
-] as const;
-export type InboxStatusFilter = (typeof INBOX_STATUSES)[number];
+export {
+  INBOX_STATUSES,
+  type InboxStatusFilter,
+} from '@kontourai/station-contracts/device-settings';
 
 export interface InboxPanelControllerOptions extends WorkItemOpenHandlers {
   items: HomeWorkItem[];

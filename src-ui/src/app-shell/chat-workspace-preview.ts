@@ -1,5 +1,9 @@
+import type { InboxStatusFilter } from '@kontourai/station-contracts/device-settings';
 import { createContext, useContext } from 'react';
-import type { InboxPanelControllerOptions } from '../components/chat-dock/useInboxPanelController';
+import {
+  useDeviceSettings,
+  useDeviceSettingsActions,
+} from '../contexts/DeviceSettingsContext';
 
 export const MIN_SIDE_DOCK_WIDTH = 280;
 export const MAX_SIDE_DOCK_WIDTH_FRACTION = 0.6;
@@ -27,9 +31,16 @@ export const DEFAULT_CHAT_WORKSPACE_PREVIEW: ChatWorkspacePreview = {
 export const ChatWorkspacePreviewContext = createContext(
   DEFAULT_CHAT_WORKSPACE_PREVIEW,
 );
-export const ChatWorkspaceStatusContext =
-  createContext<InboxPanelControllerOptions['status']>(undefined);
-
 export function useChatWorkspacePreview() {
   return useContext(ChatWorkspacePreviewContext);
+}
+
+export function useChatWorkspaceStatus() {
+  const { chatWorkspaceStatus } = useDeviceSettings();
+  const { setDeviceSetting } = useDeviceSettingsActions();
+  return {
+    statusFilter: chatWorkspaceStatus,
+    setStatusFilter: (status: InboxStatusFilter) =>
+      setDeviceSetting('chatWorkspaceStatus', status),
+  };
 }

@@ -17,7 +17,6 @@ import { LayoutChatPlacementContext } from './app-shell/chat-placement';
 import {
   type ChatWorkspacePreview,
   ChatWorkspacePreviewContext,
-  ChatWorkspaceStatusContext,
   DEFAULT_CHAT_WORKSPACE_PREVIEW,
 } from './app-shell/chat-workspace-preview';
 import { HomeRoutePendingSkeleton } from './app-shell/HomeRoutePendingSkeleton';
@@ -38,7 +37,6 @@ import {
   isDockOwnedViewType,
   isMobileDockFullscreen as isMobileDockFullscreenState,
 } from './components/chat-dock/mobile-chrome';
-import type { InboxStatusFilter } from './components/chat-dock/useInboxPanelController';
 import { DetailFooterSlot } from './components/DetailFooterSlot';
 import { DialogHistoryHostBoundary } from './components/DialogHistoryHost';
 import { Header } from './components/header/Header';
@@ -1032,18 +1030,10 @@ function HomeRouteError({
 }
 
 function AppWithStationConnections(props: Parameters<typeof App>[0]) {
-  const [statusFilter, setStatusFilter] =
-    useState<InboxStatusFilter>('All statuses');
-  const status = useMemo(
-    () => ({ statusFilter, setStatusFilter }),
-    [statusFilter],
-  );
   return (
     <StationConnectionsProvider>
       <ChatSidebarSlotsProvider>
-        <ChatWorkspaceStatusContext.Provider value={status}>
-          <App {...props} />
-        </ChatWorkspaceStatusContext.Provider>
+        <App {...props} />
       </ChatSidebarSlotsProvider>
     </StationConnectionsProvider>
   );

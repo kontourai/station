@@ -72,7 +72,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { ChatWorkspaceStatusContext } from '../../app-shell/chat-workspace-preview';
+import { useChatWorkspaceStatus } from '../../app-shell/chat-workspace-preview';
 import {
   activeChatsStore,
   useActiveChatActions,
@@ -3912,7 +3912,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const paletteId = useId();
   const paletteAnchorRef = useRef<HTMLDivElement>(null);
   const paletteReturnTo = useRef<HTMLElement[]>([]);
-  const workspaceStatus = useContext(ChatWorkspaceStatusContext);
+  const workspaceStatus = useChatWorkspaceStatus();
   useEffect(() => {
     if (!chatWorkspace) setPaletteOpen(false);
   }, [chatWorkspace]);
