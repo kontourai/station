@@ -100,7 +100,7 @@ export async function listVerifiedWorktrees(
 export async function readVerifiedWorktrees(
   repository: Extract<ProjectRepositoryForRead, { ok: true }>,
   timeoutMs: number,
-  verify = leadsBackTo,
+  verify?: (path: string, common: string) => Promise<LeadBack>,
   signal?: AbortSignal,
 ): Promise<{
   entries: Array<{ path: string; branch: string | null; main: boolean }>;
@@ -130,7 +130,11 @@ export async function readVerifiedWorktrees(
     .slice(0, WORKTREE_LIST_LIMIT)
     .entries()) {
     signal?.throwIfAborted();
-    const result = await verify(entry.path, repository.commonDir);
+    if (entry.prunable && !verify) continue;
+    const result = await (verify ?? leadsBackTo)(
+      entry.path,
+      repository.commonDir,
+    );
     if (result.state === 'leads-back' && !entry.prunable)
       verified.push({
         path: result.path,

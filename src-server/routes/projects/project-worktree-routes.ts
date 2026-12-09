@@ -59,7 +59,7 @@ export function createProjectWorktreeRoutes(deps: {
             PAIRING_SCOPE_ORCHESTRATION_OPERATE,
           ),
       })
-      .catch(() => undefined);
+      .catch(() => null);
     if (
       !deps.current(request) ||
       (includeUnrecorded && !deps.canReadUnrecorded(request))
@@ -67,7 +67,11 @@ export function createProjectWorktreeRoutes(deps: {
       return notFound();
     if (!result)
       return c.json(
-        { success: false, error: CHECK_TIMEOUT_COPY },
+        {
+          success: false,
+          error:
+            result === null ? 'Could not list worktrees.' : CHECK_TIMEOUT_COPY,
+        },
         503,
         NO_STORE,
       );
