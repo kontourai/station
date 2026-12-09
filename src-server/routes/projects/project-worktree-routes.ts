@@ -109,11 +109,7 @@ export function createProjectWorktreeRoutes(deps: {
     } catch (error) {
       if (error instanceof FeaturePreviewDisabledError)
         return c.json(error.refusal, 404, NO_STORE);
-      return c.json(
-        { success: false, error: CHECK_TIMEOUT_COPY },
-        503,
-        NO_STORE,
-      );
+      throw error;
     }
   });
   return app;

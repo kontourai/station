@@ -172,6 +172,7 @@ test.skipIf(process.platform !== 'win32')(
         encoding: 'utf8',
         env: { ...process.env, PATH: `${cwd};${process.env.PATH ?? ''}` },
         windowsHide: true,
+        windowsVerbatimArguments: shell === 'cmd.exe',
       });
       expect(JSON.parse(output.trim())).toEqual(args);
     }

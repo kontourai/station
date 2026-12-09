@@ -3094,6 +3094,7 @@ export function configureRuntimeRoutes(
     '/api/orchestration/sessions/:threadId/goal',
     '/api/orchestration/sessions/:threadId/worktree-settlement',
     '/api/projects/:slug/worktrees',
+    '/api/projects/:slug/worktrees/sizes',
     '/integrations/:serverId/ui/:toolName/initial-result',
     '/tool-approval/:approvalId',
     '/api/shares',

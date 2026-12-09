@@ -2185,10 +2185,11 @@ describe('Kept worktrees in Chat workspace', () => {
         return;
       }
       await waitFor(() => expect(sizeRequests).toBe(1));
-      expect(screen.getAllByText('Measuring…')).toHaveLength(3);
-      expect(
-        screen.getAllByText('Measuring…')[0]?.getAttribute('aria-busy'),
-      ).toBe('true');
+      const measuring = screen.getAllByText('Measuring…', {
+        selector: '.project-kept-worktrees__size',
+      });
+      expect(measuring).toHaveLength(3);
+      expect(measuring[0]?.getAttribute('aria-busy')).toBe('true');
       sendSizes(
         Response.json({
           success: true,
