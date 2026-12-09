@@ -56,6 +56,7 @@ const REPAIR_PROJECT = {
 async function fixture(
   options: {
     failure?: 'protected' | 'authority' | 'stopped' | 'case';
+    repository?: string;
     publishBranch?: boolean;
     /** #4519: the runtime's listener admission. */
     listenerAdmission?: ManagedListenerAdmission;
@@ -72,6 +73,7 @@ async function fixture(
   } = {},
 ) {
   const home = temporary('isolated-repair-caller-');
+  const repository = options.repository ?? 'kontourai/station';
   const repo = join(home, 'repository');
   mkdirSync(repo);
   const git = (...args: string[]) =>
@@ -90,7 +92,7 @@ async function fixture(
   writeFileSync(join(repo, 'empty-remove.txt'), '');
   git('add', '.');
   git('commit', '-qm', 'fixture');
-  git('remote', 'add', 'origin', 'https://github.com/kontourai/station.git');
+  git('remote', 'add', 'origin', `https://github.com/${repository}.git`);
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   const baseSha = git('rev-parse', 'HEAD');
   const baseTree = git('rev-parse', 'HEAD^{tree}');
@@ -330,7 +332,7 @@ async function fixture(
         kind: 'execution',
         projectId: projectRef,
         agentId: 'repairer',
-        repository: 'kontourai/station',
+        repository,
         repositoryId: 19,
         image,
         model: 'synthetic-model',
@@ -370,7 +372,7 @@ async function fixture(
   const sourceInput = {
     kind: 'github-poll',
     name: 'fixture',
-    repository: 'kontourai/station',
+    repository,
     grants: [
       {
         projectId: projectRef,
@@ -610,6 +612,15 @@ test('normalized observation creates one real Task and exact source proposal; a 
     (await context.controller.artifact(context.retained.runId, operator))
       .publication?.outcome,
   ).toBe('published');
+});
+
+test('a repair reaches a proposal when the event repository differs from its source only in letter case', async () => {
+  const context = await fixture({ repository: 'KontourAI/Station' });
+  expect(context.retained.intent.event.fields.repository).toBe(
+    'kontourai/station',
+  );
+  expect(context.worker).toHaveBeenCalledOnce();
+  expect(context.controller.list()[0]?.phase).toBe('proposed');
 });
 
 test.each(['protected', 'authority', 'stopped'] as const)(

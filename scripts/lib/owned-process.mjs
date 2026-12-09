@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { setImmediate as nextCheckPhase } from 'node:timers/promises';
 import {
+  describeRecentProcessBirthProbeFailures,
   isWindowsRoundTripUtcIso,
   resolveOwnProcessIdentity,
 } from '../../packages/shared/src/process-identity.mjs';
@@ -488,15 +489,25 @@ export function executeOwnedCommand(
     resolveInner = resolveCompletion;
   });
   const callerOnSpawn = spawnOptions.onSpawn;
-  const parent = (
-    spawnOptions.resolveParentIdentity ?? resolveCoordinatorIdentity
-  )(process.pid);
-  if (!parent)
+  let attempts = 0;
+  const parent = spawnOptions.resolveParentIdentity
+    ? spawnOptions.resolveParentIdentity(process.pid)
+    : resolveCoordinatorIdentity(process.pid, {
+        platform: runtime.platform,
+        onAttempt: (attempt) => {
+          attempts = attempt;
+        },
+      });
+  if (!parent) {
+    const details = attempts
+      ? ` after ${attempts} probe attempt(s): ${describeRecentProcessBirthProbeFailures(process.pid) || 'no birth timestamp returned'}`
+      : '';
     return failedExecution(
       new Error(
-        'Windows owned command cannot start without an exact round-trip UTC coordinator CreationDate identity',
+        `Windows owned command cannot start without an exact round-trip UTC coordinator CreationDate identity${details}`,
       ),
     );
+  }
   settlementEvidence.identities.coordinator = settlementIdentity(parent);
   let guard;
   try {
