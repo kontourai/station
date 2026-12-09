@@ -146,6 +146,7 @@
 
 .chat-workspace-header .chat-workspace-header__status[data-compact] {
   padding-inline: 0;
+  border-color: transparent;
   background: transparent;
 }
 
