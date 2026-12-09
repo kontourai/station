@@ -1,0 +1,13 @@
+{
+  "revision": "427edd219e062190a8ad1d83fc2c4cdeb6a84f2c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Added a regression test pinning a resumed init's folder to the launch folder; no documented claim changes.","inputs":["src-server/providers/__tests__/claude-adapter-events.test.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Added a regression test pinning a resumed init's folder to the launch folder; no documented claim changes.","inputs":["src-server/providers/__tests__/claude-adapter-events.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Added a regression test pinning a resumed init's folder to the launch folder; no documented claim changes.","inputs":["src-server/providers/__tests__/claude-adapter-events.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Added a regression test pinning a resumed init's folder to the launch folder; no documented claim changes.","inputs":["src-server/providers/__tests__/claude-adapter-events.test.ts"]}
+  ]
+}

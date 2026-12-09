@@ -76,6 +76,73 @@ const mockLogger = {
 };
 
 describe('Config Routes', () => {
+  test('provider failover config requires a human operator, an enabled preview, and Model Connections', async () => {
+    const saved = { primary: ['fallback'] };
+    const loader = createMockConfigLoader({ modelConnectionFallbacks: saved });
+    let enabled = false;
+    const args: Parameters<typeof createConfigRoutes> = [
+      loader as never,
+      mockLogger,
+    ];
+    args[17] = {
+      enabled: () => enabled,
+      listConnections: () => [
+        { id: 'primary', capabilities: ['llm'] },
+        { id: 'fallback', capabilities: ['llm'] },
+        { id: 'alternate', capabilities: ['llm'] },
+        { id: 'speech-only', capabilities: [] },
+      ],
+    };
+    const routes = createConfigRoutes(...args);
+    const agent = new Hono();
+    agent.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind: 'internal',
+        credential: 'internal-test',
+        authority: 'operator-credential',
+        source: 'bearer',
+      });
+      await next();
+    });
+    agent.route('/', routes);
+    const operator = withOperatorPrincipal(routes);
+    const write = (app: Hono, fallbacks: Record<string, string[]>) =>
+      app.request('/app', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ modelConnectionFallbacks: fallbacks }),
+      });
+    const reordered = { primary: ['alternate', 'fallback'] };
+    expect((await write(agent, reordered)).status).toBe(403);
+    const disabled = await write(operator, reordered);
+    expect(disabled.status).toBe(404);
+    expect(await json(disabled)).toMatchObject({
+      code: 'feature_preview_disabled',
+      previewId: 'provider-failover',
+    });
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+    expect((await write(operator, saved)).status).toBe(200);
+    expect((await loader.loadAppConfig()).modelConnectionFallbacks).toEqual(
+      saved,
+    );
+
+    enabled = true;
+    for (const invalid of ['missing', 'speech-only']) {
+      const rejected = await write(operator, { primary: [invalid] });
+      expect(rejected.status).toBe(400);
+      expect((await json(rejected)).error).toContain(
+        'existing Model Connections',
+      );
+    }
+    expect((await loader.loadAppConfig()).modelConnectionFallbacks).toEqual(
+      saved,
+    );
+    expect((await write(operator, reordered)).status).toBe(200);
+    expect((await loader.loadAppConfig()).modelConnectionFallbacks).toEqual(
+      reordered,
+    );
+  });
+
   test('approval origin changes require the bound operator and reject noncanonical origins', async () => {
     const loader = createMockConfigLoader();
     const activateConfiguration = vi.fn(async () => {

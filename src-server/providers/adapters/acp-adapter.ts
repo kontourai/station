@@ -1546,6 +1546,7 @@ export class AcpAdapter implements ProviderAdapterShape {
     continuity: { resume: 'none', fork: 'none', rewind: 'none' },
     builtin: true,
     engineId: engineId('acp'),
+    privateMemoryFirstTurn: true as const,
     // A fresh ACP session can advertise a model config option and confirm an
     // applied value through session/set_config_option, or list `models` and
     // accept session/set_model (#352). Resume and per-turn lack the fresh

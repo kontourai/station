@@ -6,6 +6,7 @@ import { SpanStatusCode } from '@opentelemetry/api';
 import type { Context } from 'hono';
 import { stream } from 'hono/streaming';
 import { STATION_ENGINE_PROVIDER } from '../../../src-shared/monitoring-keys.js';
+import { withMemoryPitfallCheck } from '../../knowledge-store/memory-pitfall.js';
 import {
   prepareDurableForegroundHandoff,
   releaseDurableForeground,
@@ -157,6 +158,10 @@ interface StreamPrimaryAgentChatArgs {
    * so their registry notification is known to be on the agent-activity card.
    */
   orchestrationThreadId?: string;
+  memoryPitfall?: {
+    sessionId: string;
+    check: import('../../knowledge-store/memory-pitfall.js').MemoryPitfallCheck;
+  };
   /** Private native-output capability from the authenticated internal relay. */
   nativeOutputGrant?: NativeOutputTurnContext;
   nativeForeground?: NativeForegroundRelayCompanion;
@@ -222,6 +227,7 @@ export function streamPrimaryAgentChat({
   turnCorrelation,
   mcpPromptOrigin,
   orchestrationThreadId,
+  memoryPitfall,
   nativeOutputGrant,
   nativeForeground,
   nativeWorkspace,
@@ -979,7 +985,14 @@ export function streamPrimaryAgentChat({
   return stream(c, (streamWriter) => {
     const write = async () => {
       try {
-        return await writeStream(streamWriter);
+        const run = () => writeStream(streamWriter);
+        return await (memoryPitfall
+          ? withMemoryPitfallCheck(
+              memoryPitfall.sessionId,
+              memoryPitfall.check,
+              run,
+            )
+          : run());
       } finally {
         releaseDurableForeground(streamWriter, () =>
           releaseForegroundScopes(nativeForeground, nativeWorkspace),
