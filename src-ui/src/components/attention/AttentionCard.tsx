@@ -1267,19 +1267,26 @@ function GateRouteBackDetail({ item }: { item: GateRouteBackAttentionItem }) {
  * uses (so the run history is identical), plus a link to the Flow run console
  * while the Flow preview is on.
  */
-function GateReEvaluateAction({
+export function GateReEvaluateAction({
   item,
+  showConsoleLink = true,
+  authority,
 }: {
   item: GateRouteBackAttentionItem | GateBlockedAttentionItem;
+  showConsoleLink?: boolean;
+  authority?: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: () =>
-      evaluateFlowGate({
-        projectSlug: item.source.projectSlug,
-        runId: item.source.runId,
-        gate: item.source.gateId,
-      }),
+      evaluateFlowGate(
+        {
+          projectSlug: item.source.projectSlug,
+          runId: item.source.runId,
+          gate: item.source.gateId,
+        },
+        authority,
+      ),
     onSuccess: () => invalidateGateQueries(queryClient, item.source),
   });
   return (
@@ -1289,12 +1296,14 @@ function GateReEvaluateAction({
           type="button"
           className="notice-action--secondary"
           disabled={mutation.isPending}
-          onClick={() => mutation.mutate()}
+          onClick={() => {
+            if (!authority || authority.isCurrent()) mutation.mutate();
+          }}
         >
           Re-evaluate
         </NoticeAction>
       </div>
-      <OpenFlowConsoleLink href={item.openHref} />
+      {showConsoleLink && <OpenFlowConsoleLink href={item.openHref} />}
       <MutationError error={mutation.error} />
       {mutation.data?.reopened && (
         <div className="attention-item__detail" role="status">

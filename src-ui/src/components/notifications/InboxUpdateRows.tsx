@@ -11,6 +11,8 @@ import {
   explainSessionFailure,
   isFlowGateKind,
 } from '../../utils/attention';
+import { navigateToAttentionTarget } from '../../utils/attentionOpen';
+import { GateReEvaluateAction } from '../attention/AttentionCard';
 import { Button } from '../Button';
 import { undoPendingAction } from '../undo/undoable-actions';
 import type { InboxUpdate, useInboxUpdateCompletion } from './inbox-updates';
@@ -129,6 +131,19 @@ export function InboxUpdateRows({
       );
     }
     const item = row.item;
+    const canReevaluate =
+      item.kind === 'gate-route-back' || item.kind === 'gate-blocked';
+    if (canReevaluate && flow) {
+      menuItems.unshift({
+        id: 'open-flow',
+        label: 'Open flow console',
+        onSelect: () => {
+          if (!authority.isCurrent()) return;
+          navigateToAttentionTarget(item.openHref);
+          onOpen?.();
+        },
+      });
+    }
     const failure =
       item.kind === 'session-failed' ? explainSessionFailure(item) : undefined;
     const chat =
@@ -166,7 +181,13 @@ export function InboxUpdateRows({
         }
         updatedAt={item.updatedAt}
         openAction={
-          failure?.signInEngine ? (
+          canReevaluate ? (
+            <GateReEvaluateAction
+              item={item}
+              showConsoleLink={false}
+              authority={authority}
+            />
+          ) : failure?.signInEngine ? (
             <EngineSignInStep
               engine={failure.signInEngine}
               authority={authority}

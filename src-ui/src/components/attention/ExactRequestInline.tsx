@@ -277,9 +277,9 @@ function ExactDecisionControls({
         <p className="exact-request__body">{detail.body}</p>
       ) : null}
       {state}
+      <GuardianApprovalReason reason={detail.guardianReason} />
       {details && (
         <div className="exact-request__details" id={detailsId}>
-          <GuardianApprovalReason reason={detail.guardianReason} />
           <p className="exact-request__meta">
             Asked by {engineDisplayLabel(detail.provider) ?? detail.provider} ·{' '}
             {new Date(detail.openedAt).toLocaleString([], {
