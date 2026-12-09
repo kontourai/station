@@ -151,6 +151,9 @@ test.describe('Keyboard shortcuts cheatsheet', () => {
 
     await expect(page).toHaveURL(/\/settings$/);
     await expect(search).toBeFocused();
+    await expect(search).toHaveValue('');
+    await page.keyboard.type('theme');
+    await expect(search).toHaveValue('theme');
   });
 
   test('Escape closes the dock menu and keeps the project route on the next press', async ({

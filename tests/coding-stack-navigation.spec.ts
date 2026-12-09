@@ -1162,6 +1162,27 @@ test.describe('Coding stack — wide (1440px): links, reloads and the Terminal a
     const link = centreChat(page).getByRole('link', { name: 'app.ts' });
     await expect(link).toBeVisible();
     const length = await historyLength(page);
+    const preview = page.getByRole('region', {
+      name: 'File preview',
+      exact: true,
+    });
+    const source = preview.getByRole('region', {
+      name: 'src/app.ts source',
+      exact: true,
+    });
+    const expectPreviewBesideChat = async () => {
+      await expect(preview).toHaveCount(1);
+      await expect(preview.getByText('app.ts', { exact: true })).toBeVisible();
+      await expect(source).toContainText('export const app = true;');
+      await expect(centreChat(page)).toBeVisible();
+      const chatBox = (await centreChat(page).boundingBox())!;
+      const previewBox = (await preview.boundingBox())!;
+      expect(previewBox.x).toBeGreaterThanOrEqual(
+        chatBox.x + chatBox.width - 1,
+      );
+      expect(await historyLength(page)).toBe(length);
+      await expect(page).not.toHaveURL(/previewPath=/);
+    };
 
     // Diff beside Chat.
     await openCodingView(page, 'Diff');
@@ -1169,34 +1190,27 @@ test.describe('Coding stack — wide (1440px): links, reloads and the Terminal a
       sidePanel(page).getByRole('heading', { name: 'Diff' }),
     ).toBeVisible();
     await link.click();
+    await expectPreviewBesideChat();
     await expect(
-      sidePanel(page).getByRole('heading', { name: 'app.ts' }),
+      sidePanel(page).getByRole('heading', { name: 'Diff' }),
     ).toBeVisible();
-    await expect(centreChat(page)).toBeVisible();
-    expect(await historyLength(page)).toBe(length);
-    await expect(page).not.toHaveURL(/previewPath=/);
-    await expect(codingViewItem(page, 'app.ts')).toHaveCount(1);
 
     // Files beside Chat: a link is not the pane's own row; the preview that
     // is already open is shown, not opened again.
     await openCodingView(page, 'Files');
     await expect(sidePanel(page).locator('.file-tree-panel')).toBeVisible();
     await link.click();
-    await expect(
-      sidePanel(page).getByRole('heading', { name: 'app.ts' }),
-    ).toBeVisible();
-    await expect(codingViewItem(page, 'app.ts')).toHaveCount(1);
-    expect(await historyLength(page)).toBe(length);
+    await expectPreviewBesideChat();
+    await expect(sidePanel(page).locator('.file-tree-panel')).toBeVisible();
 
     // Nothing beside Chat.
-    await codingViewItem(page, 'app.ts').click();
+    await preview.getByRole('button', { name: 'Hide File preview' }).click();
+    await expect(preview).toBeHidden();
+    await codingViewItem(page, 'Files').click();
     await expect(sidePanel(page)).toBeHidden();
     await link.click();
-    await expect(sidePanel(page)).toBeVisible();
-    await expect(
-      sidePanel(page).getByRole('heading', { name: 'app.ts' }),
-    ).toBeVisible();
-    expect(await historyLength(page)).toBe(length);
+    await expectPreviewBesideChat();
+    await expect(sidePanel(page)).toBeHidden();
   });
 
   test('a fold the layout made comes back after a reload once the tool closes, and after leaving and returning', async ({

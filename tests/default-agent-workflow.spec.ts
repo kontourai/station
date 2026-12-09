@@ -654,9 +654,7 @@ test.describe('Default agent workflow', () => {
     await sendButton.click();
     await expect(clearedNotices).toHaveCount(2);
 
-    await page
-      .getByRole('button', { name: 'Browse all conversations', exact: true })
-      .click();
+    await page.getByRole('button', { name: 'History', exact: true }).click();
     await expect(page.locator('.conversation-history')).toContainText(
       'History · 1',
     );
@@ -956,17 +954,12 @@ test.describe('Default agent workflow', () => {
     });
     await page.goto('/?dock=open');
     await expect(
-      page.getByRole('button', {
-        name: 'Browse all conversations',
-        exact: true,
-      }),
+      page.getByRole('button', { name: 'History', exact: true }),
     ).toBeVisible({
       timeout: 15_000,
     });
 
-    await page
-      .getByRole('button', { name: 'Browse all conversations', exact: true })
-      .click();
+    await page.getByRole('button', { name: 'History', exact: true }).click();
     await expect(page.locator('.conversation-history')).toContainText(
       'Failed Chat',
     );

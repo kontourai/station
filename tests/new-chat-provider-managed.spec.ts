@@ -646,6 +646,9 @@ test('new chat preserves context, search, keyboard, pointer, and close interacti
   expect(await rows.count()).toBeGreaterThanOrEqual(2);
   const listSearch = agents.getByRole('textbox', { name: 'Search agents' });
   await listSearch.fill('Station');
+  await expect(
+    agents.getByRole('button', { name: 'Station', exact: true }),
+  ).toBeVisible();
   await listSearch.clear();
   await expect(rows.nth(0)).toHaveClass(/new-chat-modal__agent--selected/);
   await listSearch.press('ArrowDown');
@@ -691,65 +694,78 @@ test('new chat preserves context, search, keyboard, pointer, and close interacti
   await expect(page.locator('.new-chat-modal')).toHaveCount(0);
 });
 
-test('a project dock seeds New chat on direct load and after Back', async ({
-  page,
-}) => {
-  await seedRoutes(page);
-  await enableChatWorkspacePreview(page);
-  const otherProject = {
-    ...PROJECTS[0],
-    id: 'p2',
-    slug: 'other-project',
-    name: 'Other Project',
-  };
-  await page.route('**/api/projects', (route) =>
-    route.fulfill({
-      json: { success: true, data: [...PROJECTS, otherProject] },
-    }),
-  );
-  await page.route('**/api/projects/other-project', (route) =>
-    route.fulfill({
-      json: { success: true, data: otherProject },
-    }),
-  );
-  await page.goto('/projects/my-project?dock=open');
-  const dock = page.locator('#chat-dock');
-  await expect(
-    dock.getByRole('button', { name: 'More', exact: true }),
-  ).toBeVisible();
-  const dockToggle = page.getByRole('button', {
-    name: 'Bottom region',
-    exact: true,
+for (const preview of [false, true]) {
+  test(`a project dock seeds New chat on direct load and after Back with Chat workspace ${preview ? 'on' : 'off'}`, async ({
+    page,
+  }) => {
+    await seedRoutes(page);
+    if (preview) await enableChatWorkspacePreview(page);
+    const otherProject = {
+      ...PROJECTS[0],
+      id: 'p2',
+      slug: 'other-project',
+      name: 'Other Project',
+    };
+    await page.route('**/api/projects', (route) =>
+      route.fulfill({
+        json: { success: true, data: [...PROJECTS, otherProject] },
+      }),
+    );
+    await page.route('**/api/projects/other-project', (route) =>
+      route.fulfill({
+        json: { success: true, data: otherProject },
+      }),
+    );
+    await page.goto('/projects/my-project?dock=open');
+    const dock = page.locator('#chat-dock');
+    const more = dock.getByRole('button', { name: 'More', exact: true });
+    if (preview) await expect(more).toBeVisible();
+    else await openNewChatForViewport(page);
+    const dockToggle = page.getByRole('button', {
+      name: 'Bottom region',
+      exact: true,
+    });
+    await expect(startComposer(page)).toBeVisible();
+    const projectChip = startComposer(page).getByRole('button', {
+      name: /^Project: /,
+    });
+    await expect(projectChip).toHaveAccessibleName('Project: My Project');
+    await dockToggle.click();
+    await expect(page).not.toHaveURL(/dock=open/);
+    await page
+      .getByRole('button', { name: 'Other Project', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/projects\/other-project/);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            JSON.parse(
+              localStorage.getItem('station-device-settings-v1') ?? '{}',
+            ).values?.chatDockProjectSlug,
+        ),
+      )
+      .toBe('other-project');
+    await page.goBack();
+    await expect(page).toHaveURL(/\/projects\/my-project/);
+    await dockToggle.click();
+    if (preview) {
+      await more.click();
+      await page
+        .getByRole('menuitem', { name: 'New chat', exact: true })
+        .click();
+    } else {
+      await openNewChatForViewport(page);
+    }
+    await expect(projectChip).toHaveAccessibleName('Project: My Project');
+    await chooseProject(page, /^No project/);
+    await expect(projectChip).toHaveAccessibleName('Project: No project');
+    await startComposer(page)
+      .getByRole('textbox', { name: 'What would you like done?' })
+      .press('Escape');
+    await expect(startComposer(page)).toBeHidden();
   });
-  await expect(startComposer(page)).toBeVisible();
-  const projectChip = startComposer(page).getByRole('button', {
-    name: /^Project: /,
-  });
-  await expect(projectChip).toHaveAccessibleName('Project: My Project');
-  await dockToggle.click();
-  await expect(page).not.toHaveURL(/dock=open/);
-  await page
-    .getByRole('button', { name: 'Other Project', exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/projects\/other-project/);
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          JSON.parse(localStorage.getItem('station-device-settings-v1') ?? '{}')
-            .values?.chatDockProjectSlug,
-      ),
-    )
-    .toBe('other-project');
-  await page.goBack();
-  await expect(page).toHaveURL(/\/projects\/my-project/);
-  await dockToggle.click();
-  await dock.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'New chat', exact: true }).click();
-  await expect(projectChip).toHaveAccessibleName('Project: My Project');
-  await chooseProject(page, /^No project/);
-  await expect(projectChip).toHaveAccessibleName('Project: No project');
-});
+}
 
 test('new chat selected and hovered rows meet contrast in light and dark themes', async ({
   page,
@@ -1316,6 +1332,9 @@ test('new chat shows Station when the Station Agent matches the capability set',
 
   await expect(startComposer(page)).toBeVisible({ timeout: 3000 });
   const dialog = await openAgentList(page);
+  await expect(dialog.locator('.new-chat-modal__group-label')).toHaveText([
+    'Station',
+  ]);
   await expect(dialog.getByText('Your agents')).toHaveCount(0);
   await expect(
     dialog.getByRole('button', { name: 'Station', exact: true }),

@@ -639,6 +639,7 @@ async function selectDelayedWorkingChat(page: Page, readOnly = false) {
       'placeholder',
       /^Start typing\. You can send once this chat opens/,
     );
+    await expect(composer).toBeEditable();
   } catch (error) {
     release();
     throw error;
@@ -653,6 +654,7 @@ async function finishDelayedOpen(
 ) {
   release();
   await expect(composer).toHaveAttribute('placeholder', /^Write a message/);
+  await expect(composer).toBeEditable();
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
@@ -666,6 +668,11 @@ test('delayed working chat selection preserves deliberate Station home focus', a
 }) => {
   const { composer, release } = await selectDelayedWorkingChat(page);
   try {
+    const send = page.getByRole('button', {
+      name: /^(Send|Queue for next turn)$/,
+    });
+    await composer.fill('Keep this draft while the chat opens');
+    await expect(send).toBeDisabled();
     const home = page.getByRole('button', {
       name: 'Station home',
       exact: true,
@@ -674,6 +681,8 @@ test('delayed working chat selection preserves deliberate Station home focus', a
     await expect(home).toBeFocused();
     await finishDelayedOpen(page, composer, release);
     await expect(home).toBeFocused();
+    await expect(composer).toHaveValue('Keep this draft while the chat opens');
+    await expect(send).toBeEnabled();
   } finally {
     release();
   }

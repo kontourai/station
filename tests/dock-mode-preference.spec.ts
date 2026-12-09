@@ -15,6 +15,7 @@ import {
   installE2EWorkspacePaneCatalog,
 } from './helpers/current-station-contract';
 import { chooseChatRegionRow, dragDockTo } from './helpers/region-placement';
+import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 
 const STATUS_READY = JSON.stringify({
   ready: true,
@@ -226,23 +227,28 @@ test.describe('Dock Mode Preference', () => {
       page.locator('.chat-dock__header').getByText('Start a chat'),
     ).toHaveCount(0);
 
-    await page.locator('.chat-dock__header').click();
-    await settleDock(page);
+    await enableChatWorkspacePreview(page);
+    await page.goto('/?dock=open');
+    const dock = page.getByRole('region', { name: 'Dock', exact: true });
+    const more = dock.getByRole('button', { name: 'More', exact: true });
+    const hide = dock.getByRole('button', { name: 'Hide chat', exact: true });
+    await expect(more).toBeVisible();
+    await expect(hide).toBeVisible();
 
-    const header = page.locator('#chat-dock .chat-dock__header');
-    const settings = header.getByRole('button', { name: 'Chat settings' });
-    const more = header.getByRole('button', { name: /^More dock actions/ });
-
-    const heights = await Promise.all(
-      [settings, more].map(
-        async (button) => (await button.boundingBox())!.height,
-      ),
+    const boxes = await Promise.all(
+      [more, hide].map((button) => button.boundingBox()),
     );
-    for (const height of heights) {
-      expect(height).toBeGreaterThanOrEqual(24);
-      expect(height).toBeLessThanOrEqual(32);
+    for (const box of boxes) {
+      expect(box!.width).toBeGreaterThanOrEqual(28);
+      expect(box!.height).toBeGreaterThanOrEqual(28);
+      expect(box!.height).toBeLessThanOrEqual(32);
     }
+    const heights = boxes.map((box) => box!.height);
     expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+    await more.click();
+    await expect(
+      page.getByRole('menuitem', { name: 'New chat', exact: true }),
+    ).toBeVisible();
   });
 
   // The current inbox toggle contract unmounts the panel when closed and

@@ -699,6 +699,9 @@ for (const [width, viewport] of [
           await openFromNotifications(page, 'Finished: Release notes');
           await hold.reached;
           await expect(openingStatus(page)).toBeVisible();
+          await expect(
+            page.getByText('Opening conversation', { exact: true }),
+          ).toHaveCount(1);
           await expect(headerTitle(page, phone)).toHaveText('Chat');
           await expect(
             page.getByRole('log', { name: 'Conversation transcript' }),

@@ -9,6 +9,7 @@ import {
   seedOrchestrationRoutes,
 } from './helpers/orchestration';
 import { dragDockTo } from './helpers/region-placement';
+import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 
 /**
  * #4401: the dock's chrome stays inside its own bounds.
@@ -16,8 +17,8 @@ import { dragDockTo } from './helpers/region-placement';
  * - A30: a crowded dock bar (the narrowest side region) keeps the chat title
  *   readable and no control lies over another; the × in particular used to
  *   slide under the status chip once the title had shrunk to nothing.
- * - A31: a hidden side region keeps its contents off the page and can be
- *   reopened from the toolbar.
+ * - A31: the preview folds a narrow side region to a rail. Its controls stay
+ *   inside the rail, and unfolding it restores the chat title.
  * - The Coding bar’s "Chats" crumb is never the one that truncates.
  * - A32: a rail item's tooltip follows the pointer and the keyboard, not
  *   focus that a mouse-driven close hands back to the item.
@@ -216,18 +217,44 @@ test.describe('Dock bar bounds (#4401)', () => {
   });
 
   for (const region of ['right', 'left'] as const) {
-    test(`a hidden ${region} region keeps Chat off the page and reopens from the toolbar`, async ({
+    test(`a folded ${region} region contains its rail controls and unfolds to Chat`, async ({
       page,
     }) => {
-      const dock = await openDockOnRight(page);
-      if (region === 'left') {
-        await dragDockTo(page, 'left');
-        await expect(dock).toHaveClass(/chat-dock--left/);
+      await enableChatWorkspacePreview(page);
+      await page.goto('/projects/dev?chat=conv-1&dock=open');
+      const dock = page.locator('#chat-dock');
+      const title = dock.getByRole('button', {
+        name: `Switch chat: ${LONG_TITLE}`,
+        exact: true,
+      });
+      await expect(title).toBeVisible();
+      await dock.getByRole('button', { name: 'More', exact: true }).click();
+      await page
+        .getByRole('menuitemradio', { name: `Move to ${region}` })
+        .click();
+      await expect(dock).toHaveAttribute('data-region', region);
+      await page.setViewportSize({ width: 900, height: 800 });
+      const unfold = dock.getByRole('button', {
+        name: 'Unfold Dock',
+        exact: true,
+      });
+      await expect(unfold).toBeVisible();
+      await expect(title).toBeHidden();
+      await expect
+        .poll(async () => Math.round((await dock.boundingBox())!.width))
+        .toBe(44);
+      const railButtons = dock.getByRole('button');
+      expect(await railButtons.count()).toBeGreaterThanOrEqual(2);
+      const railBox = (await dock.boundingBox())!;
+      for (const button of await railButtons.all()) {
+        const box = (await button.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(railBox.x - 0.5);
+        expect(box.x + box.width).toBeLessThanOrEqual(
+          railBox.x + railBox.width + 0.5,
+        );
       }
-      await hideAndReopenSideDock(page, region);
-      await expect(
-        dock.locator('.chat-dock__active-identity-title'),
-      ).toHaveText(LONG_TITLE);
+      await unfold.click();
+      await expect(title).toBeVisible();
     });
   }
 
@@ -238,8 +265,12 @@ test.describe('Dock bar bounds (#4401)', () => {
     await dock.getByRole('button', { name: /^More dock actions/ }).hover();
     await dock.getByRole('button', { name: 'Close chat' }).click();
     await expect(page).not.toHaveURL(/chat=conv-1/);
+    await expect(dock.getByText(LONG_TITLE, { exact: true })).toBeHidden();
     await hideAndReopenSideDock(page, 'right');
-    await expect(dock.getByRole('button', { name: /^New chat/ })).toBeVisible();
+    await dock.getByRole('button', { name: /^New chat/ }).click();
+    await expect(
+      dock.getByRole('region', { name: 'New chat', exact: true }),
+    ).toBeVisible();
   });
 });
 
