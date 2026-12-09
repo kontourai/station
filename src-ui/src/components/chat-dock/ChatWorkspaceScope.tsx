@@ -3,13 +3,14 @@ import type { useInboxScope } from './InboxScopeFilter';
 
 export type ChatWorkspaceScopeProps = Pick<
   ReturnType<typeof useInboxScope>,
-  'value' | 'followPageHidden' | 'onChange'
+  'value' | 'followPageHidden' | 'onChange' | 'options'
 >;
 
 export function ChatWorkspaceScope({
   value,
   followPageHidden,
   onChange,
+  options,
 }: ChatWorkspaceScopeProps) {
   const followsProject =
     value === INBOX_SCOPE_CURRENT_PROJECT && !followPageHidden;
@@ -33,6 +34,15 @@ export function ChatWorkspaceScope({
       >
         This project
       </button>
+      {value !== 'all' && value !== INBOX_SCOPE_CURRENT_PROJECT && (
+        <button
+          type="button"
+          aria-pressed="true"
+          onClick={() => onChange(value)}
+        >
+          {options.get(value)}
+        </button>
+      )}
     </fieldset>
   );
 }
