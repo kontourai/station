@@ -1,4 +1,7 @@
-import type { AttentionProjection } from '@kontourai/station-contracts/attention';
+import type {
+  AttentionItem,
+  AttentionProjection,
+} from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { LIVE_NOTIFICATION_STATUSES } from '@kontourai/station-sdk';
 import type { QueryClient } from '@tanstack/react-query';
@@ -37,9 +40,16 @@ function createEvidence(
     { inbox: true },
   ];
   let snapshot = empty;
-  let lastProjection = new Map<
+  let projection: AttentionProjection | undefined;
+  let notices: readonly Notification[] | undefined;
+  const settled = new Set<string>();
+  const links = new Set<string>();
+  const decisions = new Map<
     string,
-    { identity: InboxRequestIdentity; rowId: string }
+    {
+      identity: InboxRequestIdentity;
+      revision: string | undefined;
+    }
   >();
   const listeners = new Set<() => void>();
   let detach: (() => void) | undefined;
@@ -52,82 +62,93 @@ function createEvidence(
         ([id, identity]) => snapshot.mirrors.get(id)?.key === identity.key,
       ) &&
       snapshot.settled.size === next.settled.size &&
-      snapshot.links.size === next.links.size
+      [...next.settled].every((key) => snapshot.settled.has(key)) &&
+      snapshot.links.size === next.links.size &&
+      [...next.links].every((link) => snapshot.links.has(link))
     )
       return;
     snapshot = next;
     for (const listener of listeners) listener();
   }
 
-  function addSettled(
-    identity: InboxRequestIdentity,
-    settled: Set<string>,
-    links: Set<string>,
-  ) {
-    settled.add(identity.key);
-    if (identity.link) links.add(identity.link);
+  function update(mirrors = snapshot.mirrors, seen = snapshot.seen) {
+    const terminalKeys = new Set(settled);
+    const terminalLinks = new Set(links);
+    for (const [key, { identity, revision }] of decisions) {
+      const item = projection?.items.find(
+        (candidate) => attentionRequestIdentity(candidate)?.key === key,
+      );
+      const matchingNotice = notices?.find(
+        (candidate) =>
+          notificationRequestIdentity(candidate, mirrors)?.key === key,
+      );
+      if (
+        settled.has(key) ||
+        (item && revision && item.updatedAt > revision) ||
+        (projection &&
+          !projection.unavailableSources?.length &&
+          notices &&
+          !item &&
+          !matchingNotice)
+      ) {
+        decisions.delete(key);
+        continue;
+      }
+      terminalKeys.add(key);
+      if (identity.link) terminalLinks.add(identity.link);
+    }
+    publish({ mirrors, seen, settled: terminalKeys, links: terminalLinks });
   }
 
-  function settle(identity: InboxRequestIdentity) {
-    const settled = new Set(snapshot.settled);
-    const links = new Set(snapshot.links);
-    addSettled(identity, settled, links);
-    publish({ ...snapshot, settled, links });
+  function capture(request: AttentionItem | string) {
+    const item =
+      typeof request === 'string'
+        ? projection?.items.find(
+            (candidate) => attentionRequestIdentity(candidate)?.key === request,
+          )
+        : request;
+    const identity = item
+      ? attentionRequestIdentity(item)
+      : typeof request === 'string'
+        ? { key: request }
+        : undefined;
+    const revision = item?.updatedAt;
+    return () => {
+      if (!identity) return;
+      decisions.set(identity.key, { identity, revision });
+      update();
+    };
   }
 
-  function observeProjection(projection: AttentionProjection | undefined) {
-    if (!projection) return;
+  function observeProjection(next: AttentionProjection | undefined) {
+    if (!next) return;
+    projection = next;
     const mirrors = new Map(snapshot.mirrors);
     const seen = new Set(snapshot.seen);
-    const settled = new Set(snapshot.settled);
-    const links = new Set(snapshot.links);
-    const next = new Map<
-      string,
-      { identity: InboxRequestIdentity; rowId: string }
-    >();
-    const byRow = new Map<string, InboxRequestIdentity>();
-    const liveLinks = new Set<string>();
-    for (const item of projection.items ?? []) {
+    for (const item of next.items ?? []) {
       const identity = attentionRequestIdentity(item);
       if (!identity) continue;
-      next.set(identity.key, { identity, rowId: item.id });
-      byRow.set(item.id, identity);
       seen.add(identity.key);
-      if (identity.link) liveLinks.add(identity.link);
       if (identity.notificationId)
         mirrors.set(identity.notificationId, identity);
     }
-    for (const [key, previous] of lastProjection) {
-      if (next.has(key)) continue;
-      const { identity, rowId } = previous;
-      const replacement = byRow.get(rowId);
-      if (key === identity.link && liveLinks.has(key)) continue;
-      if (
-        projection.unavailableSources?.length ||
-        (replacement && !replacement.exact)
-      ) {
-        next.set(key, previous);
-      } else {
-        addSettled(identity, settled, links);
-      }
-    }
-    lastProjection = next;
-    publish({ mirrors, seen, settled, links });
+    update(mirrors, seen);
   }
 
   function observeStored(stored: readonly Notification[] | undefined) {
     if (!stored) return;
-    const settled = new Set(snapshot.settled);
-    const links = new Set(snapshot.links);
+    notices = stored;
     for (const notification of stored) {
       const identity = notificationRequestIdentity(
         notification,
         snapshot.mirrors,
       );
-      if (identity && !LIVE_NOTIFICATION_STATUSES.includes(notification.status))
-        addSettled(identity, settled, links);
+      if (!identity || LIVE_NOTIFICATION_STATUSES.includes(notification.status))
+        continue;
+      settled.add(identity.key);
+      if (identity.link) links.add(identity.link);
     }
-    publish({ ...snapshot, settled, links });
+    update();
   }
 
   function readCached() {
@@ -139,7 +160,7 @@ function createEvidence(
     snapshot: () => snapshot,
     observeProjection,
     observeStored,
-    settle,
+    capture,
     subscribe(listener: () => void) {
       listeners.add(listener);
       if (listeners.size === 1) {
@@ -151,8 +172,16 @@ function createEvidence(
             origin === apiBase &&
             viewer === authorityKey &&
             (domain === 'attention' || domain === 'notifications')
-          )
-            readCached();
+          ) {
+            if (domain === 'attention')
+              observeProjection(
+                client.getQueryData<AttentionProjection>(attentionKey),
+              );
+            else
+              observeStored(
+                client.getQueryData<Notification[]>(notificationKey),
+              );
+          }
         });
         readCached();
       }

@@ -59,8 +59,7 @@ export function useAttentionInbox() {
       );
     },
     settle: (item: AttentionItem) => {
-      const identity = attentionRequestIdentity(item);
-      if (identity && authority?.isCurrent()) store?.settle(identity);
+      if (authority?.isCurrent()) store?.capture(item)();
     },
     unavailableSources: attention?.unavailableSources ?? [],
     notifications,

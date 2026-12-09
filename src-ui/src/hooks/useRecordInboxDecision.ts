@@ -1,0 +1,31 @@
+import type { AttentionItem } from '@kontourai/station-contracts/attention';
+import { QueryClientContext } from '@tanstack/react-query';
+import { useCallback, useContext } from 'react';
+import { scopedInboxEvidence } from '../components/notifications/inbox-request-evidence';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+
+type Scope = ReturnType<typeof useHostRequestAuthorityScope>;
+
+export function useCaptureInboxDecision() {
+  const client = useContext(QueryClientContext);
+  return useCallback(
+    (request: AttentionItem | string, scope: Scope) => {
+      if (!client || !scope?.isCurrent()) return () => {};
+      const commit = scopedInboxEvidence(
+        client,
+        scope.apiBase,
+        scope.authorityKey,
+      ).capture(request);
+      return () => {
+        if (scope.isCurrent()) commit();
+      };
+    },
+    [client],
+  );
+}
+
+export function useRecordInboxDecision() {
+  const capture = useCaptureInboxDecision();
+  const scope = useHostRequestAuthorityScope();
+  return (request: AttentionItem | string) => capture(request, scope);
+}

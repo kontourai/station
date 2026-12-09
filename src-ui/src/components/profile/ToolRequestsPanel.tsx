@@ -5,6 +5,7 @@ import {
   useToolRequests,
 } from '@kontourai/station-sdk/tool-library';
 import { lazy, Suspense, useState } from 'react';
+import { useRecordInboxDecision } from '../../hooks/useRecordInboxDecision';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { AgentToolConnection } from '../../views/agent-editor/AgentToolDiscovery';
 import { useToolLibraryClient } from '../../views/agent-editor/ToolLibraryContext';
@@ -21,6 +22,7 @@ const Registry = lazy(() =>
   })),
 );
 export function ToolRequestsPanel({ requestId }: { requestId?: string }) {
+  const recordDecision = useRecordInboxDecision();
   const client = useToolLibraryClient();
   const access = useOwnToolAccess(client);
   const requests = useToolRequests(
@@ -49,6 +51,7 @@ export function ToolRequestsPanel({ requestId }: { requestId?: string }) {
     ) ?? [];
   async function act(request: ToolAccessRequest, action: string) {
     if (!access.data) return;
+    const record = recordDecision(`tool-request:${request.id}`);
     const result = await change.mutateAsync({
       path: `/requests/${encodeURIComponent(request.id)}/${action}`,
       body: { expectedActor: access.data.principalId },
@@ -58,7 +61,8 @@ export function ToolRequestsPanel({ requestId }: { requestId?: string }) {
       typeof result === 'object' &&
       'status' in result &&
       result.status === 'available';
-    if (action !== 'decline' && !complete) {
+    if (action === 'decline' || complete) record();
+    else {
       if (request.sourceKind === 'plugin') setPlugin(request);
       else setConnection(request);
     }

@@ -46,6 +46,7 @@ import {
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
+import { useRecordInboxDecision } from '../../hooks/useRecordInboxDecision';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { openApprovalConversation } from '../../lib/openApprovalConversation';
 import {
@@ -116,6 +117,8 @@ const loadNeedsInputReply = () =>
     default: module.NeedsInputReply,
   }));
 
+export type InboxCardConfirmation = ExactRequestDecision | 'answered';
+
 export function AttentionCard({
   item,
   focused = false,
@@ -144,9 +147,9 @@ export function AttentionCard({
    */
   onMarkDone?: (item: AttentionItem) => void;
   onOpen?: () => void;
-  confirmedDecision?: ExactRequestDecision;
+  confirmedDecision?: InboxCardConfirmation;
   onDecisionConfirmed?: (
-    decision: ExactRequestDecision,
+    decision: InboxCardConfirmation,
     hadFocus: boolean,
   ) => void;
 }) {
@@ -312,9 +315,11 @@ function AttentionAction({
   onOpen?: () => void;
   /** The card's dismiss lives in its ⋯ menu; render none here. */
   dismissInMenu: boolean;
-  confirmedDecision?: ExactRequestDecision;
-  onDecisionConfirmed?: (decision: ExactRequestDecision) => void;
+  confirmedDecision?: InboxCardConfirmation;
+  onDecisionConfirmed?: (decision: InboxCardConfirmation) => void;
 }) {
+  if (confirmedDecision === 'answered')
+    return <p role="status">Answer sent.</p>;
   // A task running on a paired Station: its thread id here names only the
   // local lifecycle record, so a reply or request inspection would address
   // nothing. Same rule, and same note, as the Activity detail's peer branch.
@@ -347,7 +352,15 @@ function AttentionAction({
         <ApprovalActions item={item} />
       );
     case 'needs_input':
-      return <NeedsInputAction item={item} onOpen={onOpen} />;
+      return (
+        <NeedsInputAction
+          item={item}
+          onOpen={onOpen}
+          onAnswered={
+            onDecisionConfirmed && (() => onDecisionConfirmed('answered'))
+          }
+        />
+      );
     case 'review_pending':
       return dismissInMenu ? (
         <InboxApprovalDecision
@@ -543,6 +556,7 @@ function DevicePairingActions({
   inline: boolean;
 }) {
   useDecisionSurface('device-pairing-review');
+  const recordDecision = useRecordInboxDecision();
   const confirmMutation = useConfirmDevicePairingRequestMutation();
   const denyMutation = useDenyDevicePairingRequestMutation();
   const busy = confirmMutation.isPending || denyMutation.isPending;
@@ -591,6 +605,7 @@ function DevicePairingActions({
           className="notice-action--primary"
           disabled={busy}
           onClick={() => {
+            const record = recordDecision(item);
             const scope = requestedScope
               ? keptScopeForApproval(requestedScope, kept)
               : undefined;
@@ -602,6 +617,7 @@ function DevicePairingActions({
               // until the item refreshes away.
               {
                 onSuccess: () => {
+                  record();
                   setReviewing(false);
                   setDecided(true);
                 },
@@ -617,14 +633,16 @@ function DevicePairingActions({
           type="button"
           className="notice-action--danger"
           disabled={busy}
-          onClick={() =>
+          onClick={() => {
+            const record = recordDecision(item);
             denyMutation.mutate(item.source.requestId, {
               onSuccess: () => {
+                record();
                 setReviewing(false);
                 setDecided(true);
               },
-            })
-          }
+            });
+          }}
         >
           Deny
         </NoticeAction>
@@ -886,6 +904,7 @@ function ApprovalActions({
   item: ApprovalAttentionItem;
   dismissInMenu?: boolean;
 }) {
+  const recordDecision = useRecordInboxDecision();
   const mutation = useNotificationActionMutation();
   const dismissMutation = useDismissNotificationMutation();
   const livePending = isApprovalLivePending(item);
@@ -896,11 +915,13 @@ function ApprovalActions({
   const dismiss = () => dismissMutation.mutate(item.source.notificationId);
   const lastAction = useRef<string | null>(null);
   const decide = (actionId: string) => {
+    const record = recordDecision(item);
     lastAction.current = actionId;
     mutation.mutate(
       { actionId, id: item.source.notificationId },
       {
         onSuccess: () => {
+          record();
           if (item.openHref) openApprovalConversation(item.openHref);
         },
       },
@@ -1132,14 +1153,17 @@ function PeerInputAnswer({
 function NeedsInputAction({
   item,
   onOpen,
+  onAnswered,
 }: {
   item: NeedsInputAttentionItem;
   onOpen?: () => void;
+  onAnswered?: () => void;
 }) {
   return item.requestType === 'input' && item.inputReference ? (
     <ScopedInputReply
       item={{ ...item, inputReference: item.inputReference }}
       onOpen={onOpen}
+      onAnswered={onAnswered}
     />
   ) : (
     <LegacyNeedsInputAction item={item} />
@@ -1148,8 +1172,10 @@ function NeedsInputAction({
 function ScopedInputReply({
   item,
   onOpen,
+  onAnswered,
 }: {
   onOpen?: () => void;
+  onAnswered?: () => void;
   item: NeedsInputAttentionItem & { inputReference: AttentionRequestReference };
 }) {
   const scope = useHostRequestAuthorityScope();
@@ -1159,7 +1185,7 @@ function ScopedInputReply({
         <LazyBoundary
           key={`${scope.apiBase}:${scope.authorityKey}:${item.source.threadId}`}
           load={loadNeedsInputReply}
-          componentProps={{ item, scope }}
+          componentProps={{ item, scope, onAnswered }}
           pending={
             <div className="attention-answer">
               <SkeletonList count={1} label="Loading answer controls" />
@@ -1350,16 +1376,21 @@ export function GateReEvaluateAction({
  */
 function GateExceptionAction({ item }: { item: GateExceptionAttentionItem }) {
   const [isOpen, setIsOpen] = useState(false);
+  const recordDecision = useRecordInboxDecision();
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: (input: { reason: string; authority: string }) =>
-      acceptFlowException({
+    mutationFn: async (input: { reason: string; authority: string }) => {
+      const record = recordDecision(item);
+      const result = await acceptFlowException({
         projectSlug: item.source.projectSlug,
         runId: item.source.runId,
         gate: item.source.gateId,
         reason: input.reason,
         authority: input.authority,
-      }),
+      });
+      record();
+      return result;
+    },
     onSuccess: () => {
       invalidateGateQueries(queryClient, item.source);
       setIsOpen(false);

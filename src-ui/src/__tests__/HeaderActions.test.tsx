@@ -65,6 +65,7 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   // #4519: the connected Station has no managed policy.
   useManagedPolicyStatusQuery: () => ({ data: { state: 'none' } }),
+  useNotificationsQuery: () => ({ isLoading: false }),
   useAttentionQuery: () => ({
     data: {
       items: attentionItems,

@@ -1,5 +1,6 @@
 import {
   type AttentionItem,
+  type AttentionPeerRequestReference,
   type AttentionProjection,
   isNeedsYouAttentionItem,
 } from '@kontourai/station-contracts/attention';
@@ -20,8 +21,20 @@ export interface InboxTerminalEvidence {
   links: ReadonlySet<string>;
 }
 
-function exactKey(threadId: string, requestId: string, eventId: string) {
+export function exactKey(threadId: string, requestId: string, eventId: string) {
   return JSON.stringify(['request', threadId, requestId, eventId]);
+}
+
+export function peerInboxRequestKey(peer: AttentionPeerRequestReference) {
+  if (peer.threadId && peer.requestEventId)
+    return JSON.stringify([
+      'peer-request',
+      peer.environmentId,
+      peer.taskId,
+      peer.threadId,
+      peer.requestId,
+      peer.requestEventId,
+    ]);
 }
 
 export function attentionRequestIdentity(
@@ -53,19 +66,8 @@ export function attentionRequestIdentity(
     case 'needs_input': {
       const peer =
         item.environmentKind === 'peer' ? item.peerRequestReference : undefined;
-      if (peer?.threadId && peer.requestEventId) {
-        return {
-          key: JSON.stringify([
-            'peer-request',
-            peer.environmentId,
-            peer.taskId,
-            peer.threadId,
-            peer.requestId,
-            peer.requestEventId,
-          ]),
-          exact: true,
-        };
-      }
+      const key = peer && peerInboxRequestKey(peer);
+      if (key) return { key, exact: true };
       const ref =
         item.environmentKind === 'peer'
           ? undefined
@@ -83,7 +85,7 @@ export function attentionRequestIdentity(
     case 'plugin-lifecycle-proposal':
     case 'gate-review':
     case 'gate-exception':
-      return { key: JSON.stringify([item.kind, item.id, item.updatedAt]) };
+      return { key: item.id };
     case 'session-failed':
     case 'setup-incomplete':
     case 'gate-route-back':

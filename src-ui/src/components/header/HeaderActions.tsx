@@ -7,6 +7,7 @@ import {
   useConnections,
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
+import { useNotificationsQuery } from '@kontourai/station-sdk';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
@@ -259,14 +260,25 @@ export function HeaderActions({
     failureStreak: connFailureStreak,
   });
   const authority = useHostRequestAuthorityScope();
-  const { attention, evidence } = useScopedAttention(authority);
+  const notices = useNotificationsQuery(
+    { inbox: true },
+    { enabled: !!authority?.isCurrent() },
+    authority,
+  );
+  const { attention, evidence } = useScopedAttention(
+    authority,
+    true,
+    notices.data,
+  );
   const notificationDestination = APP_DESTINATION_REGISTRY.get('notifications');
   if (!notificationDestination) {
     throw new Error('Notifications destination is not registered');
   }
   const notificationLabel = notificationDestination.label();
   const notificationBadge = notificationDestination.badge?.({
-    attentionCount: inboxAttentionCount(attention, evidence),
+    attentionCount: notices.isLoading
+      ? 0
+      : inboxAttentionCount(attention, evidence),
   });
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.

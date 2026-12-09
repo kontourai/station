@@ -5,7 +5,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { Button } from '../Button';
-import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
+import {
+  isAcceptedRequestReceipt,
+  useApprovalAnswering,
+} from '../conversation/useApprovalAnswering';
 import { Dialog } from '../Dialog';
 import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
 import {
@@ -157,17 +160,9 @@ export function useExactRequestDecision(
           'Station authorization changed. Close and inspect the request again.',
         );
       const result = await answer.exact(reference, decision, authority);
-      const receipt = result.receipt;
       if (
         requireConfirmedReceipt &&
-        (!receipt ||
-          typeof receipt !== 'object' ||
-          !('status' in receipt) ||
-          receipt.status !== 'accepted' ||
-          !('threadId' in receipt) ||
-          receipt.threadId !== reference.threadId ||
-          !('commandType' in receipt) ||
-          receipt.commandType !== 'respondToRequest')
+        !isAcceptedRequestReceipt(result.receipt, reference.threadId)
       )
         throw new Error('Check the chat for the request outcome.');
       return result;

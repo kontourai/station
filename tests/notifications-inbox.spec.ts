@@ -1137,8 +1137,15 @@ test('a terminal lifecycle approval clears both bell controls and the badge befo
     ],
   });
 
+  const scopedRead = page.waitForResponse((response) =>
+    response.url().endsWith('/notifications?inbox=1'),
+  );
   await page.goto('/automations');
-  await page.getByRole('button', { name: 'Inbox, 1 needs you' }).click();
+  await scopedRead;
+  await expect(page.locator('.notification-history')).toHaveCount(0);
+  const badge = page.getByRole('button', { name: 'Inbox', exact: true });
+  await expect(badge).toBeVisible();
+  await badge.click();
   const bell = page.locator('.notification-history');
   await expect(bell.getByText('Report outline')).toBeVisible();
   await expect(bell.getByText('Check the expired report change')).toHaveCount(

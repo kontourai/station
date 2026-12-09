@@ -12,9 +12,12 @@ import {
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
-import { AttentionCard } from '../attention/AttentionCard';
+import {
+  AttentionCard,
+  type InboxCardConfirmation,
+} from '../attention/AttentionCard';
 import { UnavailableAttentionSources } from '../attention/AttentionSection';
-import type { ExactRequestDecision } from '../attention/RequestInspectionDialog';
+
 import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
@@ -96,7 +99,7 @@ function NotificationHistoryPanel({
     () =>
       new Map<
         string,
-        { item: AttentionItem; decision: ExactRequestDecision; index: number }
+        { item: AttentionItem; decision: InboxCardConfirmation; index: number }
       >(),
   );
   const contextFor = useInboxContext();
@@ -114,11 +117,18 @@ function NotificationHistoryPanel({
   const authority = inbox.authority;
   const current = authority?.isCurrent();
   const retained = current
-    ? [...confirmed].sort(([, a], [, b]) => a.index - b.index)
+    ? [...confirmed]
+        .filter(
+          ([key, { item }]) =>
+            inbox.isSettled(item) ||
+            !needsYou.some((row) => requestRowKey(row) === key),
+        )
+        .sort(([, a], [, b]) => a.index - b.index)
     : [];
+  const receiptKeys = new Set(retained.map(([key]) => key));
   const requestRows = needsYou
     .map((item) => [requestRowKey(item), item] as const)
-    .filter(([key]) => !confirmed.has(key));
+    .filter(([key]) => !receiptKeys.has(key));
   for (const [key, { index, item }] of retained)
     requestRows.splice(index, 0, [key, item]);
   const paired = new Set(
@@ -195,7 +205,11 @@ function NotificationHistoryPanel({
                 item={item}
                 context={contextFor.forAttention(item)}
                 onOpen={onClose}
-                confirmedDecision={confirmed.get(key)?.decision}
+                confirmedDecision={
+                  receiptKeys.has(key)
+                    ? confirmed.get(key)?.decision
+                    : undefined
+                }
                 onDecisionConfirmed={(decision, hadFocus) => {
                   if (hadFocus) holdFocus();
                   setConfirmed((previous) =>
@@ -204,7 +218,7 @@ function NotificationHistoryPanel({
                   inbox.settle(item);
                 }}
                 menuItems={
-                  snooze.enabled && !confirmed.has(key)
+                  snooze.enabled && !receiptKeys.has(key)
                     ? snoozeMenuItems(
                         (until) => snooze.attention(item, until),
                         snooze.pending,

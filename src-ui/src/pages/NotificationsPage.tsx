@@ -6,11 +6,11 @@ import type { Notification } from '@kontourai/station-contracts/notification';
 import type { AttentionItem } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
 import { useEffect, useRef, useState } from 'react';
+import type { InboxCardConfirmation } from '../components/attention/AttentionCard';
 import {
   AttentionSection,
   UnavailableAttentionSources,
 } from '../components/attention/AttentionSection';
-import type { ExactRequestDecision } from '../components/attention/RequestInspectionDialog';
 import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { SearchGlyph, SettingsGlyph } from '../components/icons/Glyph';
@@ -76,7 +76,7 @@ export function NotificationsPage() {
   const [confirmed, setConfirmed] = useState<
     {
       item: AttentionItem;
-      decision: ExactRequestDecision;
+      decision: InboxCardConfirmation;
       index: number;
       scope: typeof inbox.authority;
       linkedFrom?: string;
@@ -210,6 +210,7 @@ export function NotificationsPage() {
     ({ item, scope, linkedFrom }) =>
       scope?.isCurrent() &&
       inbox.hasProjection(item) &&
+      inbox.isSettled(item) &&
       ((linkedFrom !== undefined && linkedFrom === linkKey) ||
         filterNotificationHistory([item], [], filters).items.length > 0),
   );

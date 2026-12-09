@@ -65,7 +65,11 @@ export function reconcileInboxRequests(
   }
 
   for (const { notification, identity } of notices) {
-    if (!identity || requestIsSettled(identity, terminal)) continue;
+    if (!identity) continue;
+    if (requestIsSettled(identity, terminal)) {
+      if (identity.link) requests.set(identity.link, { state: 'settled' });
+      continue;
+    }
     const request: InboxRequest =
       mirrors.has(notification.id) ||
       evidence.seen.has(identity.key) ||

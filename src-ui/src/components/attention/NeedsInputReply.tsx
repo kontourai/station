@@ -20,6 +20,7 @@ import { useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useModelImageSupport } from '../../contexts/ModelCapabilitiesContext';
 import { useComposerAttachments } from '../../hooks/useComposerAttachments';
+import { useCaptureInboxDecision } from '../../hooks/useRecordInboxDecision';
 import { inlineComposerAttachments } from '../../lib/attachment-staging-queue';
 import type {
   ComposerAttachmentStageSnapshot,
@@ -38,9 +39,11 @@ type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 export function NeedsInputReply({
   item,
   scope,
+  onAnswered,
 }: {
   item: NeedsInputAttentionItem & { inputReference: AttentionRequestReference };
   scope: Scope;
+  onAnswered?: () => void;
 }) {
   useDecisionSurface('needs-input-reply');
   const [reference] = useState(item.inputReference);
@@ -53,6 +56,7 @@ export function NeedsInputReply({
   const textarea = useRef<HTMLTextAreaElement>(null);
   const replyRef = useRef<HTMLFormElement>(null);
   const client = useQueryClient();
+  const captureDecision = useCaptureInboxDecision();
   const changed =
     reference.threadId !== item.inputReference.threadId ||
     reference.requestId !== item.inputReference.requestId ||
@@ -123,9 +127,11 @@ export function NeedsInputReply({
         throw new Error(
           'This request or your Station access changed. Open the chat before answering.',
         );
-      return sendExecutionMessage(scope.apiBase, input, {
+      const record = captureDecision(item, scope);
+      await sendExecutionMessage(scope.apiBase, input, {
         requestScope: scope,
       });
+      return record;
     },
     onSettled: () => {
       submitting.current = false;
@@ -138,9 +144,11 @@ export function NeedsInputReply({
       )
         setAttempt(null);
     },
-    onSuccess: async () => {
+    onSuccess: async (record) => {
       if (!scope.isCurrent()) return;
       setSent(true);
+      onAnswered?.();
+      record();
       setText('');
       setAttachments([]);
       setStages([]);

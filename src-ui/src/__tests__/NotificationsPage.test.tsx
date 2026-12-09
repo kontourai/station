@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import type {
   AttentionItem,
   AttentionProjection,
@@ -7,7 +8,12 @@ import {
   NOTIFICATION_STATUSES,
   type Notification,
 } from '@kontourai/station-contracts/notification';
-import { LIVE_NOTIFICATION_STATUSES } from '@kontourai/station-sdk';
+import {
+  _setApiBase,
+  LIVE_NOTIFICATION_STATUSES,
+  setClientCredentialResolver,
+  useClearNotificationActivityMutation,
+} from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -20,6 +26,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { foregroundMessageReceiptEnvelope } from '../../../tests/helpers/execution-receipt';
 import { getLegacyPathRedirect } from '../app-shell/routing';
 import { NotificationHistory } from '../components/notifications/NotificationHistory';
 import { resetUndoableActionsForTest } from '../components/undo/undoable-actions';
@@ -55,6 +62,7 @@ const confirmPairing = vi.fn();
 const denyPairing = vi.fn();
 const genericAction = vi.fn();
 const wake = vi.fn();
+let matrixTransport = false;
 const sendFeedback = vi.fn();
 
 vi.mock('../lib/startup-presentation', async (importOriginal) => ({
@@ -94,26 +102,38 @@ vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
       : undefined;
   },
 }));
-vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useAttentionQuery: () => ({ data: attention, isLoading: false }),
-  useNotificationsQuery: () => ({
-    data: noticesReadable ? notifications : undefined,
-    error: noticeError,
-    isLoading: false,
-  }),
-  useFeaturePreviewsQuery: () => ({ data: previews }),
-  useOrchestrationSessionsQuery: () => ({ data: [], isSuccess: true }),
-  useDevicePresentation: () => undefined,
-  usePersonNotificationsQuery: () => ({ data: [], isSuccess: true }),
-  useMarkPersonNotificationReadMutation: () => ({}),
-  useConfirmDevicePairingRequestMutation: () => ({ mutate: confirmPairing }),
-  useDenyDevicePairingRequestMutation: () => ({ mutate: denyPairing }),
-  useSystemStatusForApiBaseQuery: () => ({ data: undefined }),
-  useUnsnoozeAttentionItemMutation: () => ({ mutate: wake, mutateAsync: wake }),
-  completeInboxUpdate: (...args: unknown[]) => complete(...args),
-  useNotificationActionMutation: () => ({ mutate: genericAction }),
-}));
+vi.mock('@kontourai/station-sdk', async (importOriginal) => {
+  const sdk = await importOriginal<typeof import('@kontourai/station-sdk')>();
+  return {
+    ...sdk,
+    useAttentionQuery: () => ({ data: attention, isLoading: false }),
+    useNotificationsQuery: () => ({
+      data: noticesReadable ? notifications : undefined,
+      error: noticeError,
+      isLoading: false,
+    }),
+    useFeaturePreviewsQuery: () => ({ data: previews }),
+    useOrchestrationSessionsQuery: () => ({ data: [], isSuccess: true }),
+    useDevicePresentation: () => undefined,
+    usePersonNotificationsQuery: () => ({ data: [], isSuccess: true }),
+    useMarkPersonNotificationReadMutation: () => ({}),
+    useConfirmDevicePairingRequestMutation: () => {
+      const mutation = sdk.useConfirmDevicePairingRequestMutation();
+      return matrixTransport ? mutation : { mutate: confirmPairing };
+    },
+    useDenyDevicePairingRequestMutation: () => {
+      const mutation = sdk.useDenyDevicePairingRequestMutation();
+      return matrixTransport ? mutation : { mutate: denyPairing };
+    },
+    useSystemStatusForApiBaseQuery: () => ({ data: undefined }),
+    useUnsnoozeAttentionItemMutation: (apiBase?: string) => {
+      const mutation = sdk.useUnsnoozeAttentionItemMutation(apiBase);
+      return matrixTransport ? mutation : { mutate: wake, mutateAsync: wake };
+    },
+    completeInboxUpdate: (...args: unknown[]) => complete(...args),
+    useNotificationActionMutation: () => ({ mutate: genericAction }),
+  };
+});
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: () => ({
     data: {
@@ -184,7 +204,16 @@ function stored(addition: Partial<Notification> = {}): Notification {
   };
 }
 
-function mount(withBell = false) {
+function ClearResolvedActivity() {
+  const clear = useClearNotificationActivityMutation();
+  return (
+    <button type="button" onClick={() => clear.mutate()}>
+      Clear resolved activity
+    </button>
+  );
+}
+
+function mount(withBell = false, withActivity = false) {
   const query = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -192,6 +221,7 @@ function mount(withBell = false) {
   const page = () => (
     <QueryClientProvider client={query}>
       <NotificationsPage />
+      {withActivity && <ClearResolvedActivity />}
       {withBell && (
         <NotificationHistory isOpen onClose={() => {}} onViewAll={() => {}} />
       )}
@@ -232,6 +262,10 @@ afterEach(() => {
   resetUndoableActionsForTest();
   toastStore.clear();
   toastStore.clearHistory();
+  matrixTransport = false;
+  vi.unstubAllGlobals();
+  setClientCredentialResolver(undefined);
+  _setApiBase('');
 });
 
 test('a filter matching only Updates uses the Inbox empty label in Needs you', () => {
@@ -655,6 +689,7 @@ const matrixMirror = stored({
   source: 'approval-inbox',
   category: 'approval-request',
   title: 'Matrix stored request',
+  completionRevision: undefined,
 });
 const lifecycleMirror = {
   ...matrixMirror,
@@ -666,6 +701,71 @@ const gateSource = {
   gateId: 'fixture-gate',
   projectSlug: 'alpha',
 };
+test('the same exact approval and link recover when its provider returns', async () => {
+  matrixServer();
+  const row = { ...approval('paused'), requestReference: lifecycleReference };
+  notifications = [
+    {
+      ...lifecycleMirror,
+      id: 'paused',
+      metadata: { ...lifecycleMirror.metadata, requestKey: 'fixture-request' },
+    },
+  ];
+  attention.items = [row];
+  window.history.replaceState({}, '', '/inbox?approval=paused');
+  const view = mount(true);
+  const unavailable = 'That approval request is no longer available.';
+  expect(screen.getAllByText(row.title)).toHaveLength(2);
+
+  attention.items = [];
+  view.refresh();
+  expect(screen.getByText(unavailable)).toBeTruthy();
+  expect(screen.queryByText(lifecycleMirror.title)).toBeNull();
+
+  attention.items = [row];
+  view.refresh();
+  expect(screen.queryByText(unavailable)).toBeNull();
+  expect(screen.getAllByText(row.title)).toHaveLength(2);
+  expect(
+    await screen.findAllByRole('button', { name: 'Allow once' }),
+  ).toHaveLength(2);
+  expect(screen.getAllByRole('button', { name: 'Deny' })).toHaveLength(2);
+});
+
+test('a pairing approval retires both mounted rows before either read changes', () => {
+  const pairing: AttentionItem = {
+    ...matrixRow,
+    snoozedUntil: undefined,
+    kind: 'device-pairing',
+    deviceName: 'Fixture device',
+    source: { requestId: 'pairing', notificationId: 'pairing-notice' },
+    viewerCanDecide: true,
+  };
+  attention.items = [pairing];
+  confirmPairing.mockImplementationOnce((_id, callbacks) =>
+    callbacks.onSuccess(),
+  );
+  const view = mount(true);
+  const page = within(
+    document.querySelector('.notifications-page') as HTMLElement,
+  );
+  const bell = within(
+    document.querySelector('.notification-history') as HTMLElement,
+  );
+  expect(bell.getByRole('button', { name: 'Approve' })).toBeTruthy();
+  fireEvent.click(page.getByRole('button', { name: 'Approve' }));
+  expect(confirmPairing).toHaveBeenCalledOnce();
+  expect(bell.queryByRole('button', { name: 'Approve' })).toBeNull();
+  expect(bell.queryByRole('button', { name: 'Deny' })).toBeNull();
+  view.refresh();
+  expect(page.queryByRole('button', { name: 'Approve' })).toBeNull();
+
+  attention.items = [{ ...pairing, updatedAt: later }];
+  view.refresh();
+  expect(page.getByRole('button', { name: 'Approve' })).toBeTruthy();
+  expect(bell.getByRole('button', { name: 'Approve' })).toBeTruthy();
+});
+
 test('an earlier exact notification does not retire a later exact event at the same link', () => {
   window.history.replaceState({}, '', '/inbox?approval=paused');
   attention.items = [];
@@ -736,10 +836,30 @@ const matrixRequests = [
       kind: 'review_pending',
       source: { threadId: lifecycleReference.threadId },
       environmentKind: 'peer',
+      viewerCanRespond: true,
       peerRequestReference: {
         environmentId: 'fixture-peer',
         taskId: 'fixture-task',
         ...lifecycleReference,
+        requestType: 'approval',
+        callerCanRespond: true,
+      },
+    },
+  },
+  {
+    label: 'peer input',
+    item: {
+      ...matrixRow,
+      kind: 'needs_input',
+      source: { threadId: lifecycleReference.threadId },
+      environmentKind: 'peer',
+      viewerCanRespond: true,
+      peerRequestReference: {
+        environmentId: 'fixture-peer',
+        taskId: 'fixture-task',
+        ...lifecycleReference,
+        requestType: 'input',
+        callerCanRespond: true,
       },
     },
   },
@@ -771,6 +891,7 @@ const matrixRequests = [
     label: 'proposed change',
     item: {
       ...matrixRow,
+      id: 'proposed-change:fixture-change',
       kind: 'proposed-change',
       path: 'fixture.md',
       contentKind: 'text',
@@ -782,6 +903,7 @@ const matrixRequests = [
     label: 'plugin proposal',
     item: {
       ...matrixRow,
+      id: 'plugin-lifecycle-proposal:fixture-proposal',
       kind: 'plugin-lifecycle-proposal',
       proposalKind: 'install',
       rationale: 'Fixture proposal',
@@ -822,92 +944,331 @@ const matrixRequests = [
   mirror?: Notification;
 }[];
 
-const matrixCases = matrixRequests.flatMap(({ label, item, mirror }) => [
-  ...(item
-    ? [
-        {
-          label,
-          item,
-          mirror,
-          first: 'attention' as const,
-          status: 'actioned' as const,
-        },
-      ]
-    : []),
-  ...(mirror
-    ? (['actioned', 'expired'] as const).map((status) => ({
-        label,
-        item,
-        mirror,
-        first: 'notifications' as const,
-        status,
-      }))
-    : []),
-]);
+const matrixActions = [
+  'decide',
+  'snooze',
+  'wake',
+  'mark done',
+  'clear resolved activity',
+  'undo',
+  'refresh',
+] as const;
+const decideButtons: Record<string, string> = {
+  'exact approval': 'Allow once',
+  'lifecycle review': 'Allow once',
+  question: 'Send answer',
+  'peer review': 'Allow',
+  'peer input': 'Send answer',
+  'device pairing': 'Approve',
+  'tool request': 'Decline',
+  'proposed change': 'Reject',
+  'plugin proposal': 'Dismiss',
+  'gate exception': 'Accept exception…',
+};
+
+function matrixServer() {
+  matrixTransport = true;
+  _setApiBase(base);
+  setClientCredentialResolver(() => ({
+    origin: base,
+    credential: 'fixture',
+    requestAuthority: {
+      apiBase: base,
+      authorityKey: 'operator',
+      isCurrent: () => true,
+    },
+  }));
+  const writes: { path: string; method: string; body?: unknown }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const path = new URL(input).pathname;
+      const method = init?.method ?? 'GET';
+      const reply = (data?: unknown) => Response.json({ success: true, data });
+      if (method === 'GET') {
+        if (path.includes('/input-requests/'))
+          return reply({
+            state: 'open',
+            reference: lifecycleReference,
+            provider: 'claude',
+            engineId: 'claude',
+            agentId: 'reviewer',
+            conversationId: lifecycleReference.threadId,
+            capabilities: [],
+          });
+        if (
+          path.startsWith('/api/orchestration/sessions/') &&
+          path.includes('/requests/')
+        )
+          return reply({
+            state: 'open',
+            reference: lifecycleReference,
+            requestType: 'approval',
+            provider: 'codex',
+            title: 'Inspect report',
+            decisionBody: 'cat reports/weekly.txt',
+            openedAt: time,
+            canRespond: true,
+            answerability: { answerable: true },
+          });
+        if (path.endsWith('/tool-library/access'))
+          return reply({
+            principalId: 'operator',
+            station: { operator: true },
+            projects: [],
+          });
+        if (path.endsWith('/tool-library/requests'))
+          return reply([
+            {
+              id: 'fixture-tool',
+              sourceName: 'Fixture tool',
+              sourceKind: 'plugin',
+              status: 'pending',
+              createdAt: time,
+              updatedAt: time,
+            },
+          ]);
+        return reply([]);
+      }
+      writes.push({
+        path,
+        method,
+        body:
+          typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      });
+      if (path.endsWith('/api/orchestration/commands'))
+        return Response.json({
+          success: true,
+          receipt: {
+            status: 'accepted',
+            commandType: 'respondToRequest',
+            commandId: 'accepted',
+            threadId: lifecycleReference.threadId,
+            createdAt: time,
+          },
+        });
+      if (path.endsWith('/api/orchestration/chat'))
+        return Response.json(
+          foregroundMessageReceiptEnvelope({
+            conversationId: lifecycleReference.threadId,
+            agent: 'reviewer',
+          }),
+        );
+      if (path.includes('/delegations/'))
+        return reply({
+          taskId: 'fixture-task',
+          sessionId: lifecycleReference.threadId,
+          conversationId: lifecycleReference.threadId,
+          currentSessionId: lifecycleReference.threadId,
+          status: 'resolved',
+          requestId: lifecycleReference.requestId,
+          environment: { id: 'fixture-peer' },
+        });
+      if (path.endsWith('/snooze') && method === 'POST')
+        return reply({ snoozedUntil: later });
+      return reply({ status: 'declined' });
+    }),
+  );
+  return writes;
+}
+
+const matrixCases = matrixRequests.flatMap(({ label, item, mirror }) =>
+  matrixActions
+    .filter(
+      (action) =>
+        item || !['snooze', 'wake', 'undo', 'decide'].includes(action),
+    )
+    .flatMap((action) => [
+      ...(item
+        ? [
+            {
+              label,
+              item,
+              mirror,
+              action,
+              first: 'attention' as const,
+              status: 'expired' as const,
+            },
+          ]
+        : []),
+      ...(mirror
+        ? (action === 'decide' ? (['actioned'] as const) : settledStatuses).map(
+            (status) => ({
+              label,
+              item,
+              mirror,
+              action,
+              first: 'notifications' as const,
+              status,
+            }),
+          )
+        : []),
+    ]),
+);
 
 test.each(matrixCases)(
-  '$label stays settled when $first first signals $status and local actions refresh either source',
-  ({ item, mirror, first, status }) => {
+  '$label invokes $action from fresh state before $first reports $status',
+  async ({ label, item, mirror, action, first, status }) => {
+    const writes = matrixServer();
     previews = [{ id: 'attention-snooze', enabled: true }];
-    if (item) window.history.replaceState({}, '', '/inbox?tab=snoozed');
     const independent = stored();
-    const live = item && { ...item, snoozedUntil: undefined };
-    const stale = mirror ? [mirror, independent] : [independent];
+    const live = item && {
+      ...item,
+      snoozedUntil: action === 'wake' ? later : undefined,
+    };
+    attention = { items: live ? [live] : [], pendingCount: live ? 1 : 0 };
+    notifications = mirror ? [mirror, independent] : [independent];
+    if (action === 'wake')
+      window.history.replaceState({}, '', '/inbox?tab=snoozed');
+    if (action === 'refresh') noticeError = new TypeError('Failed to fetch');
+    const view = mount(true, action === 'clear resolved activity');
+    const page = within(
+      document.querySelector('.notifications-page') as HTMLElement,
+    );
+    const bell = within(
+      document.querySelector('.notification-history') as HTMLElement,
+    );
+    const scopedRow = () => page.getByTestId('attention-item');
+
     const terminal = mirror
       ? [{ ...mirror, status }, independent]
       : [independent];
-    attention.items = item ? [item] : [];
-    notifications = stale;
-    const view = mount(true);
-    if (item) {
-      expect(screen.getByText('Matrix request')).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Wake now' })).toBeTruthy();
-    } else {
-      expect(
-        screen.getAllByText('Matrix stored request').length,
-      ).toBeGreaterThan(0);
-    }
-
-    if (first === 'attention') attention.items = [];
-    else notifications = terminal;
-    view.refresh();
-
-    // Each response can leave the other read behind or replay its old row.
-    const actionReads = [
-      { action: 'decide', item: live, notices: terminal },
-      { action: 'snooze', item, notices: stale },
-      { action: 'wake', item: live, notices: stale },
-      { action: 'mark done', item: live, notices: mirror ? [mirror] : [] },
-      { action: 'clear resolved activity', item, notices: [independent] },
-      { action: 'undo', item, notices: stale },
-      { action: 'refresh', item: live, notices: stale },
-    ];
-    for (const { action, item: replay, notices } of actionReads) {
-      attention.items = replay ? [replay] : [];
-      notifications = notices;
+    const refresh = (source: 'attention' | 'notifications') => {
+      if (source === 'attention') attention.items = [];
+      else notifications = terminal;
       view.refresh();
-      for (const tab of ['All', /^Needs you/, /^Snoozed/] as const) {
-        fireEvent.click(screen.getByRole('tab', { name: tab }));
-        expect
-          .soft(screen.queryAllByText('Matrix request'), action)
-          .toHaveLength(0);
-        expect
-          .soft(screen.queryAllByText('Matrix stored request'), action)
-          .toHaveLength(0);
-        expect
-          .soft(
-            screen.queryAllByRole('button', {
-              name: /^(Allow once|Allow|Deny|Approve|Reject|Accept exception…|Wake now|Send answer)$/,
-            }),
-            action,
-          )
-          .toHaveLength(0);
+      expect(bell.queryByText(matrixRow.title)).toBeNull();
+      expect(screen.queryByText(matrixMirror.title)).toBeNull();
+      for (const name of ['All', /^Needs you/, /^Snoozed/] as const) {
+        fireEvent.click(page.getByRole('tab', { name }));
+        expect(
+          page.queryByRole('button', {
+            name: /^(Allow once|Allow|Deny|Approve|Reject|Accept exception…|Wake now|Send answer)$/,
+          }),
+        ).toBeNull();
       }
+    };
+    if (action === 'snooze' || action === 'undo') {
+      fireEvent.click(
+        within(scopedRow()).getByRole('button', { name: 'More actions' }),
+      );
+      fireEvent.click(screen.getByRole('menuitem', { name: /In 1 hour/ }));
+      await waitFor(() =>
+        expect(
+          writes.some(
+            ({ path, method }) => path.endsWith('/snooze') && method === 'POST',
+          ),
+        ).toBe(true),
+      );
+      if (action === 'undo') {
+        refresh(first);
+        const offer = await waitFor(() => {
+          const toast = toastStore
+            .getSnapshot()
+            .find((entry) =>
+              entry.actions?.some((button) => button.label === 'Undo'),
+            );
+          expect(toast).toBeDefined();
+          if (!toast) throw new Error('Missing snooze Undo');
+          return toast;
+        });
+        await act(async () => toastStore.runAction(offer.id, 0));
+        expect(
+          writes.some(
+            ({ path, method }) =>
+              path.endsWith('/snooze') && method === 'DELETE',
+          ),
+        ).toBe(true);
+      }
+    } else if (action === 'wake') {
+      fireEvent.click(page.getByRole('button', { name: 'Wake now' }));
+      await waitFor(() =>
+        expect(
+          writes.some(
+            ({ path, method }) =>
+              path.endsWith('/snooze') && method === 'DELETE',
+          ),
+        ).toBe(true),
+      );
+    } else if (action === 'mark done') {
+      fireEvent.click(page.getByRole('button', { name: 'Mark all done' }));
+      await settleUndo();
+      expect(complete.mock.calls.map(([target]) => target.id)).toEqual([
+        independent.id,
+      ]);
+    } else if (action === 'clear resolved activity') {
+      refresh(first);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Clear resolved activity' }),
+      );
+      await waitFor(() =>
+        expect(writes).toContainEqual({
+          path: '/notifications/activity',
+          method: 'DELETE',
+          body: undefined,
+        }),
+      );
+      if (first === 'notifications') {
+        notifications = [independent];
+        view.refresh();
+        expect(bell.queryByText(matrixRow.title)).toBeNull();
+        expect(page.queryByRole('button', { name: 'Wake now' })).toBeNull();
+      }
+    } else if (action === 'refresh') {
+      fireEvent.click(page.getByRole('button', { name: 'Retry' }));
+      expect(view.invalidate).toHaveBeenCalledWith({
+        queryKey: ['attention', base, 'operator'],
+      });
+      noticeError = undefined;
+    } else if (decideButtons[label]) {
+      const control = decideButtons[label];
+      if (control === 'Send answer') {
+        const textbox = await within(scopedRow()).findByRole('textbox');
+        await waitFor(() =>
+          expect(textbox.hasAttribute('disabled')).toBe(false),
+        );
+        fireEvent.change(textbox, { target: { value: 'The weekly report' } });
+      }
+      fireEvent.click(
+        await within(scopedRow()).findByRole('button', { name: control }),
+      );
+      if (label === 'gate exception') {
+        fireEvent.change(screen.getByLabelText('Reason'), {
+          target: { value: 'Reviewed' },
+        });
+        fireEvent.change(screen.getByLabelText('Authority'), {
+          target: { value: 'Operator' },
+        });
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Accept exception' }),
+        );
+      }
+      await waitFor(() => {
+        expect(writes).toHaveLength(1);
+        expect(bell.queryByText(matrixRow.title)).toBeNull();
+      });
+    } else {
+      // These rows only open the owning surface. No decision is issued in Inbox.
+      const link = within(scopedRow()).getByRole('link', {
+        name: /Open chat|Open review/,
+      });
+      expect(link.getAttribute('href')).toBeTruthy();
+      expect(writes).toHaveLength(0);
     }
-    fireEvent.click(screen.getByRole('tab', { name: 'All' }));
-    expect(screen.getAllByText('Finished the report').length).toBeGreaterThan(
-      0,
-    );
+
+    if (action !== 'clear resolved activity' && action !== 'undo')
+      refresh(first);
+    refresh(first === 'attention' ? 'notifications' : 'attention');
+
+    // Replaying the old projection after observing a terminal notice must not
+    // restore its controls even if clearing activity also removes that notice.
+    if (mirror) {
+      notifications = [independent];
+      attention.items = live ? [live] : [];
+      view.refresh();
+      expect(bell.queryByText(matrixRow.title)).toBeNull();
+      expect(page.queryByRole('button', { name: 'Wake now' })).toBeNull();
+    }
   },
 );
 

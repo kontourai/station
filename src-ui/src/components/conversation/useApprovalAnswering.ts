@@ -16,7 +16,12 @@ import { useActiveChatActions } from '../../contexts/ActiveChatsContext';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { useToast } from '../../contexts/ToastContext';
+import { useCaptureInboxDecision } from '../../hooks/useRecordInboxDecision';
 import type { ToolApprovalOutcome } from '../chat/ToolCallDisplay';
+import {
+  exactKey,
+  peerInboxRequestKey,
+} from '../notifications/inbox-request-identity';
 import { useOptionalConversationConnection } from './ConversationConnectionContext';
 import { createTaskConversationActions } from './task-conversation-actions';
 
@@ -30,6 +35,19 @@ type ToolApprovalAction =
 type CapturedApprovalAuthority = NonNullable<
   ReturnType<typeof useHostRequestAuthorityScope>
 >;
+
+export function isAcceptedRequestReceipt(receipt: unknown, threadId: string) {
+  return (
+    !!receipt &&
+    typeof receipt === 'object' &&
+    'status' in receipt &&
+    receipt.status === 'accepted' &&
+    'threadId' in receipt &&
+    receipt.threadId === threadId &&
+    'commandType' in receipt &&
+    receipt.commandType === 'respondToRequest'
+  );
+}
 
 /** The decision an orchestration adapter's `respondToRequest` understands. */
 function orchestrationDecisionForToolApproval(
@@ -81,6 +99,7 @@ export function useApprovalAnswering(apiBase: string) {
   const target = useOptionalConversationConnection();
   apiBase = target?.apiBase ?? apiBase;
   const actions = useActiveChatActions(true);
+  const capture = useCaptureInboxDecision();
   const updateChat = actions?.updateChat ?? activeChatsStore.updateChat;
   const toast = useToast(true);
   const dismissToast = toast?.dismissToast;
@@ -132,6 +151,14 @@ export function useApprovalAnswering(apiBase: string) {
       scope: CapturedApprovalAuthority,
     ) => {
       assert(scope, 'approvalAnswer');
+      const record = capture(
+        exactKey(
+          reference.threadId,
+          reference.requestId,
+          reference.requestEventId,
+        ),
+        scope,
+      );
       const result = await respondToRequest(
         target?.apiBase ?? scope.apiBase,
         {
@@ -143,9 +170,11 @@ export function useApprovalAnswering(apiBase: string) {
         { requestScope: scope },
       );
       assert(scope, 'approvalAnswer');
+      if (isAcceptedRequestReceipt(result.receipt, reference.threadId))
+        record();
       return result;
     },
-    [assert, target],
+    [assert, capture, target],
   );
   const inspectionKey = useCallback(
     (reference: AttentionRequestReference, scope: CapturedApprovalAuthority) =>
@@ -156,13 +185,15 @@ export function useApprovalAnswering(apiBase: string) {
     [target],
   );
   const task = useCallback(
-    (
+    async (
       reference: AttentionPeerRequestReference,
       decision: 'accept' | 'decline',
       scope: CapturedApprovalAuthority,
     ) => {
       if (!scope.isCurrent()) throw new StationRequestAuthorityError();
-      return createTaskConversationActions({
+      const key = peerInboxRequestKey(reference);
+      const record = key ? capture(key, scope) : undefined;
+      const result = await createTaskConversationActions({
         apiBase: scope.apiBase,
         requestScope: scope,
         capabilities: {
@@ -174,19 +205,29 @@ export function useApprovalAnswering(apiBase: string) {
         environmentId: reference.environmentId,
         decision,
       });
+      record?.();
+      return result;
     },
-    [],
+    [capture],
   );
 
   const input = useCallback(
-    (
+    async (
       reference: AttentionRequestReference,
       decision: 'accept' | 'decline' | 'cancel',
       content: Parameters<typeof respondToRequest>[1]['content'],
       scope: CapturedApprovalAuthority,
     ) => {
       assert(scope, 'inputAnswer');
-      return respondToRequest(
+      const record = capture(
+        exactKey(
+          reference.threadId,
+          reference.requestId,
+          reference.requestEventId,
+        ),
+        scope,
+      );
+      const result = await respondToRequest(
         target?.apiBase ?? scope.apiBase,
         {
           threadId: reference.threadId,
@@ -197,11 +238,14 @@ export function useApprovalAnswering(apiBase: string) {
         },
         { requestScope: scope },
       );
+      if (isAcceptedRequestReceipt(result.receipt, reference.threadId))
+        record();
+      return result;
     },
-    [assert, target],
+    [assert, capture, target],
   );
   const taskInput = useCallback(
-    (
+    async (
       reference: AttentionPeerRequestReference & {
         threadId: string;
         requestEventId: string;
@@ -210,7 +254,9 @@ export function useApprovalAnswering(apiBase: string) {
       scope: CapturedApprovalAuthority,
     ) => {
       if (!scope.isCurrent()) throw new StationRequestAuthorityError();
-      return createTaskConversationActions({
+      const key = peerInboxRequestKey(reference);
+      const record = key ? capture(key, scope) : undefined;
+      const result = await createTaskConversationActions({
         apiBase: scope.apiBase,
         requestScope: scope,
         capabilities: {
@@ -227,8 +273,10 @@ export function useApprovalAnswering(apiBase: string) {
           requestEventId: reference.requestEventId,
         },
       });
+      record?.();
+      return result;
     },
-    [],
+    [capture],
   );
 
   const answer = useCallback(
@@ -262,6 +310,12 @@ export function useApprovalAnswering(apiBase: string) {
       let outcome: ToolApprovalOutcome = 'answered';
 
       if (approvalThreadId) {
+        const record = approvalEventId
+          ? capture(
+              exactKey(approvalThreadId, approvalId, approvalEventId),
+              target?.requestScope,
+            )
+          : undefined;
         // Loaded on demand (entry-chunk budget); a failed load rejects, which
         // the card reports as a decision that did not land.
         const { answerOrchestrationRequest } = await import(
@@ -283,6 +337,7 @@ export function useApprovalAnswering(apiBase: string) {
                 ? { sessionGrantScope: 'all' }
                 : {}),
         });
+        if (outcome === 'answered') record?.();
       } else {
         if (station && station.routeKind !== 'host')
           throw new Error('This approval needs a current request reference.');
@@ -381,7 +436,7 @@ export function useApprovalAnswering(apiBase: string) {
       }
       return outcome;
     },
-    [apiBase, target, updateChat, dismissToast],
+    [apiBase, capture, target, updateChat, dismissToast],
   );
   return Object.assign(answer, {
     inspect,

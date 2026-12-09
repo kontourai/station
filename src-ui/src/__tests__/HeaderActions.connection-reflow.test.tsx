@@ -145,6 +145,7 @@ vi.mock(
 );
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useNotificationsQuery: () => ({ isLoading: false }),
   useAttentionQuery: () => ({
     data: {
       items: [],

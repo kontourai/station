@@ -8,8 +8,7 @@ import { useInboxContext } from '../notifications/inboxContext';
 import { snoozeMenuItems, useInboxSnooze } from '../notifications/snooze';
 import { PageSection } from '../PageSection';
 import { Empty } from '../state';
-import { AttentionCard } from './AttentionCard';
-import type { ExactRequestDecision } from './RequestInspectionDialog';
+import { AttentionCard, type InboxCardConfirmation } from './AttentionCard';
 
 function unavailableSourcesNotice(
   sources: readonly AttentionSourceUnavailable[],
@@ -53,9 +52,9 @@ export function AttentionSection({
   focusedItemId?: string;
   onDecisionConfirmed?: (
     item: AttentionItem,
-    decision: ExactRequestDecision,
+    decision: InboxCardConfirmation,
   ) => void;
-  confirmations?: ReadonlyMap<string, ExactRequestDecision>;
+  confirmations?: ReadonlyMap<string, InboxCardConfirmation>;
   /** The page's Mark done, held behind an Undo (see `AttentionCard`). */
   onMarkDone?: (item: AttentionItem) => void;
 }) {

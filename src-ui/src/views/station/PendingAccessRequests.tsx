@@ -19,6 +19,7 @@ import {
 import { Button } from '../../components/Button';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useThisStationName } from '../../hooks/useActiveStationName';
+import { useRecordInboxDecision } from '../../hooks/useRecordInboxDecision';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { consentReviewUrl } from '../../utils/consentReviewUrl';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -90,6 +91,7 @@ export function PendingAccessRequests() {
   const requests = usePendingDeviceRequests().filter(
     (request) => request.viewerCanDecide,
   );
+  const recordDecision = useRecordInboxDecision();
   const confirm = useConfirmDevicePairingRequestMutation();
   const deny = useDenyDevicePairingRequestMutation();
   if (requests.length === 0) return null;
@@ -185,7 +187,9 @@ export function PendingAccessRequests() {
                     disabled={busy}
                     onClick={() => {
                       confirm.reset();
-                      deny.mutate(requestId);
+                      deny.mutate(requestId, {
+                        onSuccess: recordDecision(request),
+                      });
                     }}
                   >
                     Deny
@@ -200,7 +204,10 @@ export function PendingAccessRequests() {
                       deny.reset();
                       if (request.requiresAccountBinding)
                         openConnectionsModal({ mode: 'pair-host' });
-                      else confirm.mutate(requestId);
+                      else
+                        confirm.mutate(requestId, {
+                          onSuccess: recordDecision(request),
+                        });
                     }}
                   >
                     {request.requiresAccountBinding ? 'Review' : 'Approve'}
