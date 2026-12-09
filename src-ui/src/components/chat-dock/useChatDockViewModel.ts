@@ -97,6 +97,7 @@ function ensureActiveModelOption(
 interface UseChatDockViewModelArgs {
   connection?: StationConnection;
   activeSessionId: string | null;
+  readSessionGit?: boolean;
   availableModels: ModelOption[];
   globalModelsLoading?: boolean;
   globalModelsLiveConfirmed?: boolean;
@@ -132,6 +133,7 @@ interface UseChatDockViewModelArgs {
 export function useChatDockViewModel({
   connection,
   activeSessionId,
+  readSessionGit = false,
   availableModels,
   globalModelsLoading = false,
   globalModelsLiveConfirmed = false,
@@ -215,12 +217,6 @@ export function useChatDockViewModel({
     activeSessionForHook?.projectName ??
     sessionProjectSlug ??
     null;
-  // station#1146: git stays bound to the PROJECT's directory, deliberately —
-  // see `sessionDisplayCwd` below for the split and its reasoning.
-  const { data: gitStatus } = useGitStatus(
-    remote ? null : sessionProjectSlug,
-    remote ? null : sessionWorkingDir,
-  );
   // station#1146: the dock reports on a session that has ALREADY started, so
   // the directory it names must be the one that session was started in, not
   // the one this project would hand a NEW chat. A chat on an engine
@@ -291,8 +287,8 @@ export function useChatDockViewModel({
    *    still correct as a statement about what an unbound chat gets, and
    *    still only reached when nothing better is known.
    *
-   * Deliberately NOT moved with it: `useGitStatus` above, and therefore the
-   * git badge on this same row, the composer "+" menu's file count, the
+   * In the original workspace the project's directory still owns
+   * the git badge, the composer "+" menu's file count, the
    * mobile header's branch, and the Files panel. Those all emit or consume
    * repo-RELATIVE paths that the Workspace File Preview pane resolves against
    * the PROJECT's
@@ -306,6 +302,10 @@ export function useChatDockViewModel({
    * state, and they stay that way.
    */
   const sessionDisplayCwd = sessionCwd || sessionWorkingDir;
+  const { data: gitStatus } = useGitStatus(
+    remote ? null : sessionProjectSlug,
+    remote ? null : readSessionGit ? sessionDisplayCwd : sessionWorkingDir,
+  );
   // Whether that directory is a folder Station made for this chat rather than
   // one the user chose — the server's call (`cwdManagedWorkspace`), read only
   // when the label above is showing that session's own `cwd`.
@@ -608,6 +608,7 @@ export function useChatDockViewModel({
     effectiveModels,
     executionSummary,
     gitStatus,
+    sessionWorkingDir,
     fileAttachmentsSupported,
     imageAttachmentCaveat,
     imageAttachmentRefusal,

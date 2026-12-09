@@ -826,8 +826,10 @@ answer to fork from, neither is offered; **New chat from this message** remains.
 ### Open a side chat
 
 With the **Side chats** [Feature Preview](settings.md#feature-previews) on, you
-can ask about the work in a chat without adding to that chat. Choose **Open a
-side chat** in the composer's **+** menu. Station opens an empty side chat with
+can ask about the work in a chat without adding to that chat. With **Chat
+workspace** enabled, choose **Open a side chat** in the chat header's **More**
+menu under **This chat**. The composer's **+** menu offers the action when
+**Chat workspace** is off. Station opens an empty side chat with
 the same Agent, in the same Project (a side chat never goes to another
 Project), and you ask your question there. There is no slash
 command for it yet: typing `/side` is handled exactly as it is with the preview
@@ -851,9 +853,9 @@ which cannot have one of its own, and not in a chat until Station has said
 whether it is one. A chat has at most 50 side chats.
 
 The side chat takes the chat's place on screen. **Back to …** in its header
-returns to the chat it was asked from (on a phone, **Back to parent chat** in
-the chat's **⋯** sheet). It is there when you reopen an older side chat from a
-link too, whether or not its chat is in the lists you have loaded.
+returns to the chat it was asked from. On a phone with **Chat workspace** off,
+choose **Back to parent chat** in the chat's **⋯** sheet. The return action is
+also available when you reopen an older side chat from a link.
 
 In Home, the Inbox and the **Open chat** picker a side chat is an ordinary
 row, as an ordinary fork is, in the lane its own work puts it in. Only History

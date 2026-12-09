@@ -11539,6 +11539,10 @@ export function configureRuntimeRoutes(
           { success: false, error: 'Terminal access refused' },
           403,
         );
+      conversationRequestAuthorities.set(
+        request,
+        conversationReadAuthorityForContext(c),
+      );
       const ticket = terminalTickets.mint(request, terminalIdentity(request));
       return ticket
         ? c.json({ success: true, data: ticket })
