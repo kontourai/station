@@ -6,6 +6,7 @@ import { isExternalEngineBoundAgent } from '../../runtime/agents/agent-engine-cl
 import type { RuntimeContext } from '../../runtime/types.js';
 import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
 import { toolDefinitionOps } from '../../telemetry/metrics.js';
+import { isUnloadedBuiltinBrowserEntry } from '../../tools/station-browser-policy.js';
 import {
   addToolSchema,
   errorMessage,
@@ -291,6 +292,7 @@ export function createAgentToolRoutes(ctx: RuntimeContext) {
       for (const entry of spec.tools.mcpServers) {
         const id = entry;
         const status = ctx.mcpConnectionStatus.get(id);
+        if (isUnloadedBuiltinBrowserEntry(id, status)) continue;
         const metadata = ctx.integrationMetadata.get(id);
         const agentTools = ctx.agentTools.get(runtimeSlug) || [];
         const serverTools = agentTools

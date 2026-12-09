@@ -1,0 +1,15 @@
+{
+  "revision": "8e491aaafb60f2cd5fb2360951ca286e985fc7da",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Added 'Let a pane be an app of its own' and the after-install path for pane-only plugins; checked against isWorkspacePaneAppScreen (contracts workspace-pane.ts), POST /api/me/layouts/from-plugin-pane in personal-layouts.ts (eligibility, idempotence by plugin+component, 404 for hidden/missing, preview refusal), the pane-apps bind and pluginPaneApps flag, and PaneAppAction in Apps > Library. Verified live on an isolated Station with a local Drops copy whose mode needs no project.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/settings.md","note":"Added the pane-apps (Plugin apps) row; matches the runtime-routes.ts bind label/description, the route's off-state refusal, per-person Board creation, plugin visibility and that added apps remain when turned off (nothing deletes them).","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Added the plugin app Board paragraph; checked PersonalBoardView hides Build dashboard when config.plugin is set and that the Board lists under Apps via /api/me/layouts. Rest of page unchanged.","inputs":["docs/user/personal-boards.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added usePluginPaneAppsCapability and useAddPluginPaneAppMutation; checked query-domains/personalLayouts.ts (handshake read, null on unreadable, invalidates ['me','layouts']), client addPluginPaneApp path and the barrel/Pane-subpath exports including isWorkspacePaneAppScreen.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/api.md","note":"Added POST /api/me/layouts/from-plugin-pane; every status, body field, slug numbering and refusal code checked against personal-layouts.ts and its route tests.","inputs":["docs/reference/api.md"]}
+  ]
+}

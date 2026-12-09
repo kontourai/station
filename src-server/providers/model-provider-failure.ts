@@ -70,6 +70,20 @@ export function modelProviderFailureKind(error: unknown): ProviderFailureKind {
   return 'rate_limited';
 }
 
+/** An explicit upstream rejection before a model response is accepted. */
+export function modelProviderMayFailOver(error: unknown): boolean {
+  if (!APICallError.isInstance(error) || !error.isRetryable) return false;
+  const status = modelProviderHttpStatus(error.statusCode);
+  if (status === undefined) return false;
+  const kind = modelProviderFailureKind(error);
+  return (
+    kind === 'rate_limited' ||
+    kind === 'quota_exhausted' ||
+    status === 503 ||
+    status === 529
+  );
+}
+
 /**
  * Wording avoids the words `classifyAgentRunFailure`
  * (orchestration-session-state.ts) reads from a `runtime.error` message —

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
+import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   captureLoggerLines,
@@ -50,6 +51,41 @@ function createMockStorageAdapter() {
 }
 
 describe('ProviderService', () => {
+  test('keeps configured failover order for usable accounts of the same provider', async () => {
+    const storage = new FileStorageAdapter(makeTempDir('station-failovers-'));
+    const backup = (
+      id: string,
+      baseUrl?: string,
+    ): ProviderConnectionConfig => ({
+      id,
+      name: id,
+      type: 'openai-compat',
+      enabled: true,
+      capabilities: ['llm'],
+      config: { defaultModel: 'shared-model', ...(baseUrl ? { baseUrl } : {}) },
+    });
+    const first = backup('first', 'https://first.example/v1');
+    const second = backup('second', 'https://second.example/v1');
+    // Read a legacy stored record that predates required server URLs.
+    await storage.saveProviderConnection(backup('missing-address'));
+    await storage.saveProviderConnection(second);
+    await storage.saveProviderConnection(first);
+
+    const service = new ProviderService(storage, async () => ({
+      defaultModel: 'shared-model',
+      invokeModel: 'shared-model',
+      structureModel: 'shared-model',
+      modelConnectionFallbacks: {
+        primary: ['missing-address', 'first', 'second'],
+      },
+    }));
+
+    expect(await service.resolveModelFailovers('primary')).toEqual([
+      { connection: first, modelId: 'shared-model' },
+      { connection: second, modelId: 'shared-model' },
+    ]);
+  });
+
   test('saves, updates, lists and deletes connections through real file storage', async () => {
     const svc = new ProviderService(
       new FileStorageAdapter(makeTempDir('station-provider-service-')),

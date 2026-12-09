@@ -385,6 +385,93 @@ test('a layer opened again under the same id over a fragment entry it stamped be
   }
 });
 
+test('jumping two entries back onto an older fragment dismisses the dialog', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture);
+  try {
+    await page.evaluate(() => {
+      (window as unknown as { handoff: Handoff }).handoff.replacementAt = -1;
+      location.hash = 'old';
+    });
+    await page.waitForURL('http://station.test/inventory#old');
+    await page.evaluate(() => {
+      location.hash = 'current';
+    });
+    await page.waitForURL('http://station.test/inventory#current');
+    await page.getByRole('button', { name: 'Actions', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Actions', exact: true });
+    await dialog.waitFor();
+    await page.evaluate(() => history.go(-2));
+    await page.waitForURL('http://station.test/inventory#old');
+    await dialog.waitFor({ state: 'detached' });
+    expect(await page.evaluate(() => history.state)).toBeNull();
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Forward keeps skipping a dismissed layer at the end of history', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture);
+  try {
+    await page.evaluate(() => {
+      (window as unknown as { handoff: Handoff }).handoff.replacementAt = -1;
+    });
+    await page.getByRole('button', { name: 'Actions', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Actions', exact: true });
+    await dialog.waitFor();
+    await page.evaluate(() => history.back());
+    await dialog.waitFor({ state: 'detached' });
+
+    for (const expectedPops of [3, 5]) {
+      await page.evaluate(() => history.forward());
+      await page.waitForFunction(
+        (count) =>
+          (window as unknown as { handoff: Handoff }).handoff.pops === count,
+        expectedPops,
+      );
+      expect(await readHandoff(page)).toMatchObject({
+        marker: null,
+        pathname: '/inventory',
+      });
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Back and Forward skip a closed dialog between the page and its fragment', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture);
+  try {
+    await page.evaluate(() => {
+      (window as unknown as { handoff: Handoff }).handoff.replacementAt = -1;
+    });
+    await page.getByRole('button', { name: 'Actions', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Actions', exact: true });
+    await dialog.waitFor();
+    await page.evaluate(() => {
+      location.hash = 'section';
+    });
+    await page.waitForURL('http://station.test/inventory#section');
+    await page.getByRole('button', { name: 'Show inventory' }).click();
+    await dialog.waitFor({ state: 'detached' });
+    const { pops } = await readHandoff(page);
+    await page.evaluate(() => history.back());
+    await page.waitForFunction(
+      (count) =>
+        (window as unknown as { handoff: Handoff }).handoff.pops === count,
+      pops + 2,
+    );
+    expect((await readHandoff(page)).marker).toBeNull();
+    expect(new URL(page.url()).hash).toBe('');
+    await page.evaluate(() => history.forward());
+    await page.waitForURL('http://station.test/inventory#section');
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('live replacements publish in order after cleanup and Back closes each once', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture);
   try {

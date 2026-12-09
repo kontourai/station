@@ -858,6 +858,7 @@ import {
 import { TrustBundleService } from '../../services/evidence/trust-bundle-service.js';
 import { VeritasReadinessService } from '../../services/evidence/veritas-readiness-service.js';
 import { WorkflowSidecarService } from '../../services/evidence/workflow-sidecar-service.js';
+import { requireFeaturePreview } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { createFeedbackRatingTarget } from '../../services/feedback/feedback-target.js';
@@ -1579,6 +1580,7 @@ export interface ConfigureRuntimeRoutesContext {
   getPluginFrameOrigin?: () => string | undefined;
   featurePreviews: FeaturePreviewRegistry;
   localV1GatewayPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  providerFailoverEnabled?: () => boolean;
   stationAgentPromptPolicy?: import('../bootstrap/runtime-initialize.js').InitializeRuntimeDeps['stationAgentPromptPolicy'];
   timers?: NodeJS.Timeout[];
   /** #3628: bound by the runtime, absent on a hosted Station. */
@@ -7310,6 +7312,18 @@ export function configureRuntimeRoutes(
   // turn-checkpoint-capture.ts). The read-only list route stays available
   // at any flag state; it serves the index truthfully (empty when capture
   // never ran).
+  const parallelWorktreePreview = context.featurePreviews.bind({
+    id: 'parallel-worktree',
+    label: 'Parallel worktree changes',
+    description:
+      'Check active worktrees for overlapping files and review or undo a turn’s workspace changes.',
+  });
+  const requireParallelWorktreePreview = () =>
+    requireFeaturePreview(
+      parallelWorktreePreview,
+      'parallel-worktree',
+      'Parallel worktree changes',
+    );
   const checkpointHome = context.configLoader.getProjectHomeDir();
   const checkpointIndexStore = new CheckpointIndexStore(checkpointHome);
   const checkpointRefStore = new CheckpointRefStore();
@@ -8515,19 +8529,52 @@ export function configureRuntimeRoutes(
           checkpointRefStore,
           threadId,
         ),
-      previewThreadCheckpointRestore: (input) =>
-        checkpointRestoreService.preview(input),
+      workspaceCollisionWarnings: async (threadId, authority) => {
+        requireParallelWorktreePreview();
+        const warnings =
+          await context.orchestrationService.readWorkspaceFileCollisionWarnings(
+            threadId,
+            authority,
+          );
+        requireParallelWorktreePreview();
+        return warnings;
+      },
+      readTurnCheckpointDiff: async (input) => {
+        requireParallelWorktreePreview();
+        const patch = await checkpointRestoreService.readTurnDiff(input);
+        requireParallelWorktreePreview();
+        return patch;
+      },
+      previewThreadCheckpointRestore: async (input) => {
+        if (input.phase === 'undo') requireParallelWorktreePreview();
+        const preview = await checkpointRestoreService.preview(input);
+        if (preview.undoTurn) requireParallelWorktreePreview();
+        return preview;
+      },
       restoreThreadCheckpoint: async (input) => {
-        const workspace = checkpointRestoreService.workspaceForPreview(
+        const { repoRoot, undoTurn } = checkpointRestoreService.restoreBinding(
           input.previewId,
           input.ownerKey,
         );
-        const identity = await resolveWorkspaceIdentity(workspace);
+        if (undoTurn) requireParallelWorktreePreview();
+        const identity = await resolveWorkspaceIdentity(repoRoot);
         if (identity.kind !== 'git')
           throw new Error('workspace_checkpoint_unsupported');
         return context.orchestrationService.runWorkspaceRestore(
           identity.key,
-          () => checkpointRestoreService.restore(input),
+          () => {
+            if (undoTurn) requireParallelWorktreePreview();
+            return checkpointRestoreService.restore({
+              ...input,
+              isAuthorized: () =>
+                input.isAuthorized?.() !== false &&
+                (!undoTurn ||
+                  parallelWorktreePreview.select({
+                    enabled: () => true,
+                    disabled: () => false,
+                  })),
+            });
+          },
         );
       },
       listCheckpointRestoreEvents: (threadId) =>
@@ -11067,6 +11114,13 @@ export function configureRuntimeRoutes(
   );
   const personalLayoutResolver =
     buildProjectResolutionRouteDeps(context).resolver;
+  // #6000: adding an installed plugin's pane as a person's own app.
+  const paneAppsPreview = context.featurePreviews.bind({
+    id: 'pane-apps',
+    label: 'Plugin apps',
+    description:
+      'Add a plugin screen that needs no project to your apps in the sidebar.',
+  });
   context.app.route(
     '/api/me',
     createPersonalLayoutRoutes(ownedLayoutStore(context.storageAdapter), {
@@ -11133,6 +11187,10 @@ export function configureRuntimeRoutes(
       // plugin this person cannot see answer with the same causeless
       // placeholder instead of "not installed or registered".
       canSeePlugin: canSeePluginForRequest,
+      listPluginPanes: () =>
+        layoutCatalog.listPluginWorkspacePaneContributions(),
+      paneAppsEnabled: () =>
+        paneAppsPreview.select({ enabled: () => true, disabled: () => false }),
     }),
   );
   // #3276: `GET /api/projects` and `/api/boot`'s `projects` section answer
@@ -13645,6 +13703,11 @@ export function configureRuntimeRoutes(
               [project]: grant.extraGitWritePaths[project] ?? [],
             },
           }));
+      },
+      {
+        enabled: () => context.providerFailoverEnabled?.() === true,
+        listConnections: () =>
+          context.providerService.listProviderConnections(),
       },
     ),
   );

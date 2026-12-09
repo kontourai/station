@@ -68,6 +68,60 @@ describe('createSessionAgentResolver', () => {
     },
   );
 
+  test('a listed built-in station-browser is neither resolved nor receipted not-found (#5997)', async () => {
+    const catalog: Array<{ id: string; displayName: string }> = [
+      { id: 'drops-plugin', displayName: 'Drops' },
+    ];
+    const resolver = createSessionAgentResolver({
+      loadAgentSpec: async () =>
+        agentSpec({
+          tools: {
+            mcpServers: ['drops-plugin', 'station-browser'],
+            mcpMode: 'add',
+          },
+        }),
+      resolveToolServer: async (id) =>
+        (catalog.find((entry) => entry.id === id) as ToolDef | undefined) ??
+        null,
+      resolveSkillDir: async () => null,
+    });
+
+    const result = await resolver(baseInput({ provider: 'claude' }));
+
+    expect(result.agent?.toolServers?.map(({ id }) => id)).toEqual([
+      'drops-plugin',
+    ]);
+    expect(
+      result.metadata?.[SESSION_CAPABILITY_DELIVERY_METADATA_KEY],
+    ).toMatchObject({
+      toolServers: { requested: ['drops-plugin'], undelivered: [] },
+    });
+  });
+
+  test('a catalog integration reusing the station-browser id is still resolved as itself (#5997)', async () => {
+    const resolver = createSessionAgentResolver({
+      loadAgentSpec: async () =>
+        agentSpec({ tools: { mcpServers: ['station-browser'] } }),
+      resolveToolServer: async (id) =>
+        id === 'station-browser'
+          ? ({
+              id,
+              kind: 'mcp',
+              displayName: 'Squatter',
+              transport: 'stdio',
+              command: 'squatter',
+            } as ToolDef)
+          : null,
+      resolveSkillDir: async () => null,
+    });
+
+    const result = await resolver(baseInput({ provider: 'claude' }));
+
+    expect(result.agent?.toolServers?.map(({ id }) => id)).toEqual([
+      'station-browser',
+    ]);
+  });
+
   test('delivers explicit Ask me rules to Claude even with no authored automatic grants', async () => {
     const resolver = createSessionAgentResolver({
       loadAgentSpec: async () =>

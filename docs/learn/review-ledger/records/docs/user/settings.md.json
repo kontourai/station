@@ -126,9 +126,7 @@
 
     "src-ui/src/views/station/NearbyDiscovery.tsx",
 
-    "src-server/routes/inference/local-v1-gateway.ts",
-
-    "src-server/runtime/tools/lsp-tools.ts"
+    "src-ui/src/views/task-workspace/TaskRoomVerification.tsx"
   ],
 
   "checks": [

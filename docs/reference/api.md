@@ -2268,6 +2268,12 @@ PUT /agents/:slug
 Updates use the same HTTP `202` `configurationActivation` receipt described
 under Create Agent when persistence completes before runtime activation.
 
+On a plugin-owned Agent, a changed engine selection, `model`, approval default
+or tool grant is recorded outside the plugin's Agent directory, and the
+response and later reads show it; a plugin update keeps it. Other fields are
+the plugin's and an update replaces them; see
+[Agent configuration](../guides/agent-configuration.md#mcp-tool-configuration).
+
 
 ---
 
@@ -2303,7 +2309,9 @@ This [handler](../../src-server/routes/agents/agent-tools.ts) inspects Stationâ€
 active Agent/model/memory and recorded MCP status. It does not run a fresh
 provider turn. An external engine can be usable through orchestration without
 appearing in this active-Agent map. Missing identities return 404; known inactive
-ones return 409; pending activation returns 503.
+ones return 409; pending activation returns 503. A listed built-in
+`station-browser` entry with no recorded status is left out of `integrations`
+rather than reported disconnected.
 
 ```http
 GET /agents/:slug/health
@@ -2824,6 +2832,32 @@ clients must still select writable fields. The returned verdict is recomputed.
 `DELETE /api/me/layouts/:layoutSlug` returns `{success: true}` or 404 when absent.
 The authenticated owner can delete their own record even when Project policy
 or access hides it from reads.
+
+### Add a plugin pane as an app
+
+```http
+POST /api/me/layouts/from-plugin-pane
+```
+
+```json
+{ "plugin": "drops", "paneId": "pane:plugin%3Adrops:drops:workspace" }
+```
+
+Creates the caller's own Board for an installed, enabled plugin pane that can
+be an app screen (`isWorkspacePaneAppScreen`: a `plugin-component` renderer
+the plugin attributes to itself, a `primary` or `standalone` region, and a
+mode that needs no host context). The Board has no subject, takes the pane's
+name, icon and description, and holds one tab, `main`, whose component is the
+pane's renderer. It answers `201` with the Board, or `200` with the Board the
+caller already has for that plugin and component, so adding twice makes one
+Board. A slug another Board uses is numbered past (`drops-2`).
+
+A plugin the caller cannot see and a pane that is not installed share one 404.
+A pane whose every mode needs a project, task or other context answers 400 with
+`code: "pane_needs_context"`. Extra body fields answer 400. While the
+`pane-apps` Feature Preview is off, the route answers 404 with
+`code: "feature_preview_disabled"` and writes nothing. Hosts that serve it
+advertise the `pluginPaneApps` capability flag.
 
 ### Promote a Board into a project
 

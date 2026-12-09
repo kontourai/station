@@ -11,19 +11,36 @@ const VERDICT_TITLES: Record<FlowGateVerdictInfo['verdict'], string> = {
   'not-evaluated': 'No gate evaluation',
 };
 
+export function describeFlowGateVerdict(
+  verdict: FlowGateVerdictInfo,
+  historical = false,
+) {
+  const observed = isUnevaluatedFlowGateObservation(verdict)
+    ? 'not-evaluated'
+    : verdict.verdict;
+  const title = VERDICT_TITLES[observed];
+  return {
+    observed,
+    title: historical ? `Original verdict · ${title}` : title,
+  };
+}
+
 interface FlowGateVerdictCardProps {
   verdict: FlowGateVerdictInfo;
   onCopy?: (text: string) => void;
+  historical?: boolean;
+  recordedExceptionId?: string;
 }
 
 export function FlowGateVerdictCard({
   verdict,
   onCopy,
+  historical,
+  recordedExceptionId,
 }: FlowGateVerdictCardProps) {
-  const unevaluated = isUnevaluatedFlowGateObservation(verdict);
-  const observed = unevaluated ? 'not-evaluated' : verdict.verdict;
+  const { observed, title } = describeFlowGateVerdict(verdict, historical);
   const summary =
-    unevaluated && verdict.verdict === 'pass'
+    observed === 'not-evaluated' && verdict.verdict === 'pass'
       ? 'No gate outcome was recorded.'
       : verdict.summary;
   const attemptLabel =
@@ -35,13 +52,15 @@ export function FlowGateVerdictCard({
 
   return (
     <section
-      className={`flow-gate-card flow-gate-card--${observed}`}
+      className={
+        historical && observed === 'pass'
+          ? 'flow-gate-card'
+          : `flow-gate-card flow-gate-card--${observed}`
+      }
       aria-label={`Flow gate verdict: ${observed}`}
     >
       <div className="flow-gate-card__header">
-        <span className="flow-gate-card__title">
-          {VERDICT_TITLES[observed]}
-        </span>
+        <span className="flow-gate-card__title">{title}</span>
         {verdict.verdict === 'route-back' && attemptLabel && (
           <span className="flow-gate-card__attempt">{attemptLabel}</span>
         )}
@@ -64,10 +83,16 @@ export function FlowGateVerdictCard({
         </>
       )}
 
-      {verdict.verdict === 'block' && (
+      {recordedExceptionId ? (
         <p className="flow-gate-card__exception">
-          A human-accepted exception is required to proceed.
+          Recorded exception <code>{recordedExceptionId}</code>
         </p>
+      ) : (
+        verdict.verdict === 'block' && (
+          <p className="flow-gate-card__exception">
+            A human-accepted exception is required to proceed.
+          </p>
+        )
       )}
 
       {verdict.verdict === 'wait' &&
@@ -120,15 +145,17 @@ function ReportPathRow({
       <span className="flow-gate-card__report-path" title={label}>
         {path}
       </span>
-      <button
-        type="button"
-        className="flow-gate-card__copy-btn"
-        onClick={() => onCopy?.(path)}
-        title={`Copy ${label} path`}
-        aria-label={`Copy ${label} path`}
-      >
-        Copy path
-      </button>
+      {onCopy && (
+        <button
+          type="button"
+          className="flow-gate-card__copy-btn"
+          onClick={() => onCopy(path)}
+          title={`Copy ${label} path`}
+          aria-label={`Copy ${label} path`}
+        >
+          Copy path
+        </button>
+      )}
     </div>
   );
 }

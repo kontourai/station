@@ -1,0 +1,9 @@
+{
+  "revision": "e1728b30dd2c7c4c5426b2cf3d461e0bb740c27d",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the missing code revision text after adopting the shared responsive controls in the proof drawer. Task room requests, authority and navigation retain the reviewed behavior.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the missing code revision text after adopting the shared responsive controls in the proof drawer. Task room requests, authority and navigation retain the reviewed behavior.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]}
+  ]
+}

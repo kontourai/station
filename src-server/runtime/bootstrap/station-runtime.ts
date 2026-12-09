@@ -545,6 +545,7 @@ import { buildRuntimeContext as createRuntimeContext } from '../agents/runtime-c
 import { bootstrapRuntimeDefaultAgent } from '../agents/runtime-default-agent.js';
 import { replaceRuntimeTemplateVariables } from '../agents/runtime-template-variables.js';
 import { bootstrapRuntimeVoiceAgent } from '../agents/runtime-voice-agent.js';
+import { currentAuthorizedTurnCorrelation } from '../conversation/authorized-turn-correlation.js';
 import { RuntimeEventLog } from '../conversation/runtime-event-log.js';
 import type { StrandsFramework } from '../frameworks/strands-adapter.js';
 import { VoltAgentFramework } from '../frameworks/voltagent-adapter.js';
@@ -1440,6 +1441,12 @@ export class StationRuntime {
   };
   /** Bound during composition, then selected at the fleet-routing branch. */
   private fleetConsumerProbesPreview!: FeaturePreviewSelector;
+  private providerFailoverPreview?: FeaturePreviewSelector;
+  private readonly providerFailoverEnabled = () =>
+    this.providerFailoverPreview?.select({
+      enabled: () => true,
+      disabled: () => false,
+    }) === true;
   private chatHostImagesPreview!: FeaturePreviewSelector;
   private memberPasskeysPreview!: FeaturePreviewSelector;
   /** #4305: gates the Settings control, not deployment configuration. */
@@ -2168,6 +2175,17 @@ export class StationRuntime {
         });
       }
       this.bindFleetConsumerProbesPreview();
+      if (
+        !isHostedTenantExecutionRequired() &&
+        !loadHostedTenantRegistryFromEnvironment()
+      ) {
+        this.providerFailoverPreview = this.featurePreviews.bind({
+          id: 'provider-failover',
+          label: 'Provider failover',
+          description:
+            'Try another Model Connection after an explicit availability refusal. The next connection receives the request and may incur charges.',
+        });
+      }
       this.bindChatHostImagesPreview();
       this.bindMemberPasskeysPreview();
       this.bindAccountSharingSettingPreview();
@@ -6064,6 +6082,7 @@ export class StationRuntime {
       getPluginFrameOrigin: () => this.mcpUiFrameServer?.origin,
       featurePreviews: this.featurePreviews,
       localV1GatewayPreview: this.localV1GatewayPreview,
+      providerFailoverEnabled: this.providerFailoverEnabled,
       stationAgentPromptPolicy: this.stationAgentPromptPolicy,
       timers: this.timers,
       coordinatorSessionPreview: this.coordinatorSessionPreview,
@@ -6362,6 +6381,45 @@ export class StationRuntime {
    */
   private dispatchEvidenceSource(): DispatchEvidenceSource {
     return {
+      modelConnectionFailover: {
+        enabled: () =>
+          this.providerFailoverEnabled() &&
+          !!currentAuthorizedTurnCorrelation(),
+        candidates: (primaryId) =>
+          this.providerService.resolveModelFailovers(primaryId),
+        accepted: (primaryId, { connection, modelId }) => {
+          const turn = currentAuthorizedTurnCorrelation();
+          if (!turn) return;
+          const recorded = this.orchestrationService.publishDurableStationEvent(
+            {
+              eventId: crypto.randomUUID(),
+              createdAt: new Date().toISOString(),
+              provider: 'station-agent',
+              threadId: turn.sessionId,
+              turnId: turn.turnId,
+              method: 'runtime.warning',
+              severity: 'warning',
+              code: 'model_connection_failover',
+              message: 'An alternate Model Connection accepted the request.',
+              details: {
+                primaryId,
+                connectionId: connection.id,
+                providerType: connection.type,
+                modelId,
+              },
+            },
+          );
+          if (!recorded)
+            this.logger.warn(
+              'Model connection failover event could not be stored',
+              {
+                threadId: turn.sessionId,
+                turnId: turn.turnId,
+                connectionId: connection.id,
+              },
+            );
+        },
+      },
       getConnectionReadinessEvidence: async (connectionIds) => {
         const wanted = new Set(connectionIds);
         const evidence = new Map<string, ConnectionReadinessEvidence>();

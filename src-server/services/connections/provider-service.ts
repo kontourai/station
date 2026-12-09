@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { AppConfig } from '@kontourai/station-contracts/config';
+import { isConnectionUsable } from '@kontourai/station-contracts/connection-usability';
 import {
   AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
   classifyManagedModelBinding,
@@ -70,6 +71,29 @@ export class ProviderService {
 
   listProviderConnections(): ProviderConnectionConfig[] {
     return this.storageAdapter.listProviderConnections();
+  }
+
+  async resolveModelFailovers(primaryId: string) {
+    const configured = (await this.getAppConfig()).modelConnectionFallbacks;
+    const ids =
+      configured && Object.hasOwn(configured, primaryId)
+        ? configured[primaryId]
+        : undefined;
+    if (!Array.isArray(ids)) return [];
+    const connections = new Map(
+      this.listProviderConnections().map((entry) => [entry.id, entry]),
+    );
+    return [...new Set(ids.slice(0, 8))].flatMap((id) => {
+      const connection = id !== primaryId ? connections.get(id) : undefined;
+      const modelId = connection?.config.defaultModel;
+      return connection?.enabled &&
+        connection.capabilities.includes('llm') &&
+        isConnectionUsable(connection) &&
+        typeof modelId === 'string' &&
+        modelId.trim()
+        ? [{ connection, modelId: modelId.trim() }]
+        : [];
+    });
   }
 
   async saveProviderConnection(

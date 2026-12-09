@@ -1,0 +1,7 @@
+{
+  "revision": "b065963f6d094c737f23a379a4960be4a6b379b6",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Checked the Session detail citation against the collision notice guard. The notice requires a current captured Station scope and stays hidden when that scope cannot confirm its authority. Session navigation, pane fences, and transcript ownership retain the documented behavior.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/session-detail/SessionDetail.tsx"]}
+  ]
+}

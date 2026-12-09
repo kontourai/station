@@ -130,6 +130,7 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // UX audit RT-02 — the durable first-run record for this home.
         'firstRun',
         'fleetContribution',
+        'modelConnectionFallbacks',
         // #5401 — the default for new chats; its own route writes it.
         'newChatDefault',
         'projectParallelWriterPolicies',

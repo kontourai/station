@@ -123,6 +123,51 @@ describe('PersonalBoardView (#2062, #2082)', () => {
     expect(rendered.canLaunchPrompts).toBe(false);
   });
 
+  test('a plugin pane added as an app renders its plugin tab with no dashboard builder (#6000)', () => {
+    const tab = {
+      id: 'main',
+      label: 'Drops',
+      component: { kind: 'plugin-component', name: 'drops-workspace' },
+    };
+    boardQuery.state = {
+      data: {
+        slug: 'drops',
+        name: 'Drops',
+        config: { plugin: 'drops', tabs: [tab] },
+      },
+      isLoading: false,
+      error: undefined,
+    };
+    rendered.layout = undefined;
+
+    render(<PersonalBoardView boardSlug="drops" />);
+
+    expect(rendered.layout).toMatchObject({ slug: 'drops', tabs: [tab] });
+    expect(
+      screen.queryByRole('button', { name: 'Build dashboard' }),
+    ).toBeNull();
+  });
+
+  test("a person's own Board with tabs still offers Build dashboard", () => {
+    boardQuery.state = {
+      data: {
+        slug: 'daily',
+        name: 'Daily brief',
+        config: {
+          tabs: [{ id: 'overview', label: 'Overview', component: 'standard' }],
+        },
+      },
+      isLoading: false,
+      error: undefined,
+    };
+
+    render(<PersonalBoardView boardSlug="daily" />);
+
+    expect(
+      screen.getByRole('button', { name: 'Build dashboard' }),
+    ).toBeTruthy();
+  });
+
   test('a 404 reads as a missing Board, with no retry to offer', () => {
     boardQuery.state = {
       data: undefined,
