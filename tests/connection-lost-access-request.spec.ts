@@ -142,70 +142,30 @@ function protectedRouteStatus(page: Page) {
 }
 
 /**
- * Opens the connections dialog from the shell's own disclosure of lost access.
- *
- * The blocked banner's `Request access` action is the route a person takes,
- * and it is deliberately the one used here — reaching the row another way
- * would leave that action unproven. It keys on the ACTION and on the banner
- * naming the Station, not on one message: which sentence appears depends on
- * how the connection recorded the refusal (measured on a live revoke: "Revoked
- * Station answered, but not as a Station", not the plainer "Request access to
- * reconnect to …"), and this spec's subject is the row, not that wording.
- *
- * The window is deliberately long, and the wait is real rather than a sleep.
- * Nothing in this app refetches on window focus (`main.tsx` turns it off), so
- * the trigger is the shell's own polling query hitting a 401 — and
- * `RuntimeAuthFailureLimiter` counts refusals per PEER over a fixed 60s window
- * (10 failures), which every context of a local run shares. The second
- * viewport's revoke can therefore land while the first viewport's refusals
- * still hold the budget, and a 429 is not a 401 and never reaches
- * `reportUnauthorized`. Waiting out that window is what makes the second run
- * honest instead of flaky.
+ * Reach the saved Station row through the workspace's notice. The original
+ * browser session stays mounted while the real application requests discover
+ * that its Device access has been revoked.
  */
 async function openConnectionsFromLostAccessBanner(page: Page) {
-  // The shell is STILL UP. This is the whole difference from the unpaired
-  // scenario: a device with no working credential cannot rebuild the shell
-  // from scratch, so a reload here would correctly land on the onboarding gate
-  // and prove the opposite (measured).
-  // `#station-main` is the shell's own route outlet (App.tsx, archive#3656). The
-  // onboarding gate renders INSTEAD of its children, so this element exists in
-  // exactly one of the two states and is the same marker at every viewport —
-  // the sidebar's Home control is not (it is collapsed at 390).
   await expect(
     page.locator('main#station-main'),
     'the shell must survive losing access — this row belongs to a live session',
   ).toBeAttached({ timeout: 15_000 });
-  const requestAccess = page.getByRole('button', {
-    name: 'Request access',
-    exact: true,
-  });
-  await expect
-    .poll(() => requestAccess.count(), {
+  const notice = page.getByRole('status').filter({ hasText: CONNECTION_LABEL });
+  await notice
+    .getByRole('button', { name: 'Review Station', exact: true })
+    .click({
       timeout: 120_000,
-      intervals: [2_000],
-      message: 'losing access must be disclosed in the shell, not silently',
-    })
-    .toBeGreaterThan(0);
-  // `visible=true`, not `.first()`: the label also appears in collapsed banner
-  // detail and in the toolbar chip's truncated text, and the first match in DOM
-  // order is not necessarily one a person can read (measured at 390).
-  await expect
-    .poll(
-      () =>
-        page
-          .getByText(new RegExp(CONNECTION_LABEL))
-          .locator('visible=true')
-          .count(),
-      {
-        timeout: 15_000,
-        message:
-          'the disclosure must name the Station this device lost access to',
-      },
-    )
-    .toBeGreaterThan(0);
-  await requestAccess.first().click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible({ timeout: 15_000 });
+    });
+  const details = page.getByRole('dialog', { name: 'Station details' });
+  await expect(
+    details.getByText(CONNECTION_LABEL, { exact: true }).first(),
+  ).toBeVisible();
+  await details
+    .getByRole('button', { name: 'Manage Stations', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Stations', exact: true });
+  await expect(dialog).toBeVisible();
   return dialog;
 }
 
@@ -314,11 +274,8 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         }
 
         // DENY. The request is made FROM THE ROW, and the owner refuses it.
-        // Submitting closes the dialog by design — the wait and its outcome
-        // belong to the shell from here — so the refusal is read from the
-        // shell's own banner, and it is the DEVICE-subject decline
-        // (archive#3849's second named id), not the request-subject one the
-        // dialog would have shown.
+        // The open dialog shows the requester number. Denial settles the
+        // pending request and the workspace notice reports the outcome.
         await rowRequest.click();
         const denied = await requestAccessFromPanel(page, deviceName);
         const deniedResponse = await authenticatedRequest.delete(
@@ -328,11 +285,22 @@ test.describe('a paired connection that lost access (station#3850)', () => {
           200,
         );
         await expect(
-          page.getByText(
+          page.getByRole('dialog', { name: 'Request Access' }),
+        ).toBeHidden({
+          timeout: 45_000,
+        });
+        await page
+          .getByRole('status')
+          .filter({ hasText: CONNECTION_LABEL })
+          .getByRole('button', { name: 'Review Station', exact: true })
+          .click();
+        const details = page.getByRole('dialog', { name: 'Station details' });
+        await expect(
+          details.getByText(
             new RegExp(`${CONNECTION_LABEL} declined this device`),
           ),
           'a refusal must be reported to the device that asked, naming the Station that refused it',
-        ).toBeVisible({ timeout: 45_000 });
+        ).toBeVisible();
         await page.screenshot({
           path: testInfo.outputPath(`lost-access-denied-${label}.png`),
         });
@@ -340,9 +308,8 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         // ASK AGAIN. The refusal's own action reopens the connection list, and
         // the row is offered a second time — the affordance has to survive its
         // own refusal, or a declined device has no way back at all.
-        await page
-          .getByRole('button', { name: 'Request access again' })
-          .first()
+        await details
+          .getByRole('button', { name: 'Request access again', exact: true })
           .click();
         await expect(
           rowRequest,
@@ -385,11 +352,9 @@ test.describe('a paired connection that lost access (station#3850)', () => {
           )
           .toBe('device-session');
         await expect(
-          page.getByText(
-            new RegExp(`${CONNECTION_LABEL} declined this device`),
-          ),
-          'the refusal must stop being reported once it has been superseded',
-        ).toHaveCount(0, { timeout: 30_000 });
+          page.getByTestId('app-toolbar-connection'),
+          'the toolbar must stop reporting lost access after approval',
+        ).not.toHaveAccessibleName(/Needs access/, { timeout: 30_000 });
         await page.screenshot({
           path: testInfo.outputPath(`lost-access-restored-${label}.png`),
         });
