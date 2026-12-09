@@ -994,6 +994,8 @@ export class StationRuntime {
       this.isClaudeCoordinatorSession(threadId),
     resolveCoordinatorStationControl: async (threadId) =>
       this.orchestrationService?.resolveCoordinatorStationControl(threadId),
+    resolveAgentStationControl: async (threadId) =>
+      this.orchestrationService?.resolveAgentStationControl(threadId),
     coordinatorGenerationForSession: (threadId) =>
       coordinatorGeneration(
         this.orchestrationEventStore.conversationForSession(threadId)
@@ -1456,6 +1458,7 @@ export class StationRuntime {
     );
   }
   private coordinatorSessionPreview?: FeaturePreviewSelector;
+  private chatStationToolsPreview?: FeaturePreviewSelector;
   /** #5062/#5065/#5068: the `project-coordination` preview's composition. */
   /**
    * Composed with the services; absent until then, so every reader below
@@ -2168,6 +2171,12 @@ export class StationRuntime {
       this.bindMemberPasskeysPreview();
       this.bindAccountSharingSettingPreview();
       this.bindCoordinatorSessionPreview();
+      this.chatStationToolsPreview = this.featurePreviews.bind({
+        id: 'chat-station-tools',
+        label: 'Station tools from chat',
+        description:
+          "Add Station tools to a chat's Agent from the chat menu. A running Claude chat gains them before its next message; they load on demand.",
+      });
       this.openCodeNativeEnginePreview = this.featurePreviews.bind({
         id: 'opencode-native-engine',
         label: 'OpenCode native engine',
@@ -4988,6 +4997,7 @@ export class StationRuntime {
           orchestrationEventStore: this.orchestrationEventStore,
           hostImagesPreview: this.chatHostImagesPreview,
           coordinatorSessionPreview: this.coordinatorSessionPreview,
+          chatStationToolsPreview: this.chatStationToolsPreview,
           projectSessionContext: this.projectCoordination?.sessionContext,
           projectCoordinatorEffort: (projectSlug) => {
             if (this.projectCoordination?.enabled() !== true) return undefined;

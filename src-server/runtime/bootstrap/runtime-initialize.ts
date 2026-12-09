@@ -283,6 +283,8 @@ export interface InitializeRuntimeDeps {
   hostImagesPreview?: FeaturePreviewSelector;
   /** #3628: absent on a hosted Station, where no chat is a coordinator. */
   coordinatorSessionPreview?: FeaturePreviewSelector;
+  /** Station tools from chat: a running Session gains its Agent's Station Control. */
+  chatStationToolsPreview?: FeaturePreviewSelector;
   stationAgentPromptPolicy?: ConstructorParameters<
     typeof VoltAgentFramework
   >[0];
@@ -929,6 +931,11 @@ export async function initializeRuntime(
     workflowSidecarService: new WorkflowSidecarService({ logger }),
     resolveSessionAgent,
     coordinatorEnabled,
+    chatStationToolsEnabled: () =>
+      deps.chatStationToolsPreview?.select({
+        enabled: () => true,
+        disabled: () => false,
+      }) === true,
     coordinatorGenerationForSession: (threadId) =>
       coordinatorGeneration(
         orchestrationEventStore.conversationForSession(threadId)
