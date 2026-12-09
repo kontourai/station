@@ -68,3 +68,32 @@ test('cancelling started calls retains their slots and returns capacity as each 
   expect(entered).toHaveBeenCalledTimes(3);
   expect(budget.busy()).toBe(false);
 });
+
+test('a throwing capacity listener leaves the next listener and the filesystem result intact', async () => {
+  const budget = createWorktreeFilesystemBudget();
+  const first = held();
+  const second = held();
+  const a = new AbortController();
+  const b = new AbortController();
+  const result = budget.run(async () => {
+    await first.promise;
+    return 'original result';
+  }, a.signal);
+  const other = budget.run(() => second.promise, b.signal);
+  a.abort();
+  b.abort();
+  budget.onAvailable(() => {
+    throw new Error('subscriber failed');
+  });
+  const listener = vi.fn();
+  budget.onAvailable(listener);
+  try {
+    first.resolve();
+    await expect(result).resolves.toBe('original result');
+    expect(listener).toHaveBeenCalledTimes(1);
+  } finally {
+    first.resolve();
+    second.resolve();
+    await other;
+  }
+});

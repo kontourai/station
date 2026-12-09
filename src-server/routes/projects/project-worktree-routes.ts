@@ -99,21 +99,15 @@ export function createProjectWorktreeRoutes(deps: {
       if (!result) return c.json(listFailure(result), 503, NO_STORE);
       if (request.signal.aborted)
         return c.json(listFailure(undefined), 503, NO_STORE);
+      const unread = result.inventory.kept.flatMap(
+        ({ conversationId, folderState }) =>
+          folderState === 'unread' ? [conversationId] : [],
+      );
       const data = deps.worktreeSizes.read(
         JSON.stringify([project.id, authority.mode, authority.userId]),
         result.present,
-        { projectId: project.id, retry: c.req.query('retry') === '1' },
+        { projectId: project.id, retry: c.req.query('retry') === '1', unread },
       );
-      for (const row of result.inventory.kept) {
-        if (row.folderState !== 'unread') continue;
-        data.sizes.push({
-          conversationId: row.conversationId,
-          size: {
-            state: 'not-measured',
-            reason: 'busy',
-          },
-        });
-      }
       return c.json({ success: true, data }, 200, NO_STORE);
     } catch (error) {
       if (error instanceof FeaturePreviewDisabledError)

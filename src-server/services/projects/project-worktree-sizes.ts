@@ -21,7 +21,7 @@ const DIRECTORY_QUEUE_BYTES = 16 * 1024 * 1024;
 const YIELD_EVERY_ENTRIES = 256;
 const IDLE_MS = 5 * 60_000;
 const CACHE_MS = 24 * 60 * 60_000;
-const TIME_CUTOFF_CACHE_MS = 60 * 60_000;
+const PARTIAL_CACHE_MS = 60 * 60_000;
 const UNAVAILABLE_CACHE_MS = 30_000;
 const CACHE_LIMIT = 512;
 const QUEUE_LIMIT = 1024;
@@ -243,11 +243,8 @@ function startWalk(
 }
 
 function cacheLifetime(size: ProjectWorktreeSize): number {
-  if (size.state === 'unreadable' || size.state === 'not-measured')
-    return UNAVAILABLE_CACHE_MS;
-  return size.state === 'partial' && size.stoppedBy === 'time'
-    ? TIME_CUTOFF_CACHE_MS
-    : CACHE_MS;
+  if (size.state === 'not-measured') return UNAVAILABLE_CACHE_MS;
+  return size.state === 'partial' ? PARTIAL_CACHE_MS : CACHE_MS;
 }
 
 /** The runtime owns one reader and its cancellation for the life of the Station. */
@@ -342,6 +339,7 @@ export function createProjectWorktreeSizer(
   async function measure(job: Job) {
     const controller = new AbortController();
     let deadline: NodeJS.Timeout | undefined;
+    let cutoff: MeasuredSize | undefined;
     try {
       if (settling.has(job.path) || isRunning(job.conversationId)) return;
       const walk = startWalk(
@@ -357,16 +355,21 @@ export function createProjectWorktreeSizer(
         schedule();
       });
       deadline = setTimeout(() => {
-        remember(job, walk.timeout());
+        cutoff = walk.timeout();
         controller.abort();
       }, FOLDER_MS);
       deadline.unref();
       active = { job, controller, deadline };
-      const size = await raceWithSignal(settled, controller.signal);
-      if (size && !controller.signal.aborted && !isRunning(job.conversationId))
+      const size = await raceWithSignal(settled, controller.signal).catch(
+        (error: unknown) => {
+          if (!controller.signal.aborted) throw error;
+          return cutoff;
+        },
+      );
+      if (size && !stopped && !isRunning(job.conversationId))
         remember(job, size);
     } catch {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted || cutoff) {
         remember(job, wait('busy'));
         logger.warn('A kept worktree measurement could not run.');
       }
@@ -385,7 +388,6 @@ export function createProjectWorktreeSizer(
       const job = takeJob();
       if (job) void measure(job);
     });
-    next.unref();
   }
   const unsubscribeBudget = budget.onAvailable(schedule);
 
@@ -403,15 +405,44 @@ export function createProjectWorktreeSizer(
   function read(
     scope: string,
     rows: readonly Worktree[],
-    { projectId = scope, retry = false } = {},
+    {
+      projectId = scope,
+      retry = false,
+      unread = [],
+    }: {
+      projectId?: string;
+      retry?: boolean;
+      unread?: readonly string[];
+    } = {},
   ): ProjectWorktreeSizesRead {
     if (retry && !stopped) refreshIdle();
     const paths = new Set(rows.map(({ path }) => path));
-    prune(projectId, (job) => job.scope === scope && !paths.has(job.path));
+    const blocked = new Set(budget.busy() ? unread : []);
+    prune(
+      projectId,
+      (job) =>
+        job.scope === scope &&
+        !paths.has(job.path) &&
+        !blocked.has(job.conversationId),
+    );
     const sizes = rows.map((row) => ({
       conversationId: row.conversationId,
       size: sizeFor(projectId, scope, row, retry),
     }));
+    const pending = new Set<string>();
+    if (blocked.size) {
+      for (const job of projects.get(projectId)?.values() ?? []) {
+        if (job.scope === scope) pending.add(job.conversationId);
+      }
+      if (active?.job.scope === scope && !active.controller.signal.aborted)
+        pending.add(active.job.conversationId);
+    }
+    for (const conversationId of unread) {
+      sizes.push({
+        conversationId,
+        size: wait(pending.has(conversationId) ? 'queued' : 'busy'),
+      });
+    }
     schedule();
     return {
       sizes,
@@ -430,33 +461,38 @@ export function createProjectWorktreeSizer(
     const { path, lastActivityAt, conversationId } = row;
     if (row.turnRunning) {
       cancelConversation(conversationId);
-      cache.delete(path);
+      if (cache.get(path)?.size.state !== 'unreadable') cache.delete(path);
       return wait('turn-running');
     }
     const cached = cache.get(path);
+    if (!retry && cached?.size.state === 'unreadable') return cached.size;
     if (
       cached?.activity === lastActivityAt &&
-      Date.now() - cached.at < cacheLifetime(cached.size)
-    ) {
-      if (
-        !retry ||
-        (cached.size.state !== 'unreadable' &&
-          cached.size.state !== 'not-measured')
-      )
-        return cached.size;
-    }
+      Date.now() - cached.at < cacheLifetime(cached.size) &&
+      (!retry || cached.size.state === 'measured')
+    )
+      return cached.size;
     cache.delete(path);
-    if (stopped || budget.busy()) return wait('busy');
+    if (stopped) return wait('busy');
     if (active?.job.path === path) {
-      if (active.job.lastActivityAt === lastActivityAt) return wait('queued');
+      if (
+        !active.controller.signal.aborted &&
+        active.job.lastActivityAt === lastActivityAt
+      )
+        return wait('queued');
       cancelActive();
     }
-    if (settling.has(path) || (!retry && paused.get(path) === lastActivityAt))
-      return wait('busy');
-    paused.delete(path);
+    if (settling.has(path)) return wait('settling');
     const jobs = projects.get(projectId) ?? new Map<string, Job>();
     const existing = jobs.get(path);
-    if (!existing && queuedCount >= QUEUE_LIMIT) return wait('busy');
+    if (
+      !existing &&
+      (budget.busy() ||
+        queuedCount >= QUEUE_LIMIT ||
+        (!retry && paused.get(path) === lastActivityAt))
+    )
+      return wait('busy');
+    paused.delete(path);
     if (existing?.lastActivityAt !== lastActivityAt) refreshIdle();
     if (!existing) queuedCount++;
     jobs.set(path, { ...row, scope });

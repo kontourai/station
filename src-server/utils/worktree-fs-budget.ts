@@ -53,7 +53,15 @@ export function createWorktreeFilesystemBudget() {
       if (overdue) hung--;
       active--;
       wake();
-      if (wasBusy) for (const notify of available) notify();
+      if (wasBusy) {
+        for (const notify of available) {
+          try {
+            notify();
+          } catch {
+            // A subscriber cannot change the filesystem call's result.
+          }
+        }
+      }
     }
   }
 

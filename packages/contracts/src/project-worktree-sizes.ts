@@ -13,7 +13,10 @@ export type ProjectWorktreeSize =
         | 'directory-limit';
     }
   | { state: 'unreadable' }
-  | { state: 'not-measured'; reason: 'queued' | 'turn-running' | 'busy' };
+  | {
+      state: 'not-measured';
+      reason: 'queued' | 'turn-running' | 'settling' | 'busy';
+    };
 
 export interface ProjectWorktreeSizesRead {
   sizes: Array<{ conversationId: string; size: ProjectWorktreeSize }>;

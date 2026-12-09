@@ -172,10 +172,12 @@ The response is
 `size` is `measured` with `bytes` and `measuredAt`, `partial` with
 `atLeastBytes` and `stoppedBy` (`time`, `entries`, `other-device`, `changed`,
 `links-changed`, `link-limit`, or `directory-limit`), `unreadable`, or
-`not-measured` with a `reason` of `queued`, `turn-running`, or `busy`.
+`not-measured` with a `reason` of `queued`, `turn-running`, `settling`, or `busy`.
 Every visible present or unread folder has an answer. A folder whose
-verification could not complete is `busy`. A person-triggered `?retry=1`
-rechecks unreadable and busy results and can restart an idle measurement.
+verification could not complete is `busy` unless it already has queued work
+waiting for the shared budget. `settling` means an earlier filesystem call
+is still outstanding. A person-triggered `?retry=1` rechecks partial,
+unreadable and busy results and can restart an idle measurement.
 `complete` is false while a reported folder is queued. The list read has
 five seconds and returns the same 503 as the list route when it fails.
 The request does not wait for the size reader.

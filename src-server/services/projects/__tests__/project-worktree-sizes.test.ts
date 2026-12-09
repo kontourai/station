@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import type { BigIntStats } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import { join } from 'node:path';
@@ -111,25 +112,29 @@ test.skipIf(windows)(
   },
 );
 
-test('caches the lower bound reached at the entry limit', async () => {
+test('caches a partial for an hour and allows a new measurement on retry', async () => {
   const { path, row } = await fixture();
   const first = join(path, 'first');
   const second = join(path, 'second');
   await fs.writeFile(first, Buffer.alloc(8 * 1024, 1));
   await fs.writeFile(second, Buffer.alloc(8 * 1024, 1));
-  const stat = vi.fn((path: string, options: { bigint: true }) =>
-    fs.lstat(path, options),
-  );
-  const size = worker({ entryLimit: 1, fs: { ...fs, lstat: stat } });
+  const opendir = vi.fn(fs.opendir);
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(1);
+  const size = worker({ entryLimit: 1, fs: { ...fs, opendir } });
   const result = await measured(size, row);
   expect(result.sizes[0]?.size).toEqual({
     state: 'partial',
     atLeastBytes: await allocated(path, first),
     stoppedBy: 'entries',
   });
-  stat.mockClear();
   expect(size.read('project', [row])).toEqual(result);
-  expect(stat).not.toHaveBeenCalled();
+  expect(opendir).toHaveBeenCalledTimes(1);
+  clock.mockReturnValue(3_600_001);
+  expect(size.read('project', [row]).complete).toBe(false);
+  expect(await measured(size, row)).toEqual(result);
+  expect(size.read('project', [row], { retry: true }).complete).toBe(false);
+  expect(await measured(size, row)).toEqual(result);
+  expect(opendir).toHaveBeenCalledTimes(3);
 });
 
 test('measures a second folder after the first times out while its lstat remains hung', async () => {
@@ -176,7 +181,10 @@ test('measures a second folder after the first times out while its lstat remains
       stoppedBy: 'time',
     });
     expect(size.read('project', rows)).toEqual(results);
-    expect(size.read('project', rows, { retry: true })).toEqual(results);
+    expect(size.read('project', rows, { retry: true }).sizes[0]?.size).toEqual({
+      state: 'not-measured',
+      reason: 'settling',
+    });
     expect(opendir.mock.calls.map(([dir]) => dir)).toEqual([path, other.path]);
   } finally {
     blocked.finish();
@@ -228,25 +236,36 @@ test('keeps both hung slots occupied after two cutoffs and resumes queued folder
     expect(results.sizes.map(({ size }) => size)).toEqual([
       expect.objectContaining({ state: 'partial', stoppedBy: 'time' }),
       expect.objectContaining({ state: 'partial', stoppedBy: 'time' }),
-      { state: 'not-measured', reason: 'busy' },
+      { state: 'not-measured', reason: 'queued' },
     ]);
     expect(size.read('project', rows)).toEqual(results);
     expect(budget.busy()).toBe(true);
     expect(opendir.mock.calls.map(([dir]) => dir)).toEqual(
       rows.slice(0, 2).map(({ path }) => path),
     );
+    const unread = size.read('project', [], {
+      unread: ['first', 'second', 'next'],
+    });
+    expect(unread.complete).toBe(false);
+    expect(unread.sizes[2]?.size).toEqual({
+      state: 'not-measured',
+      reason: 'queued',
+    });
+    vi.setSystemTime(Date.now() + 3_600_001);
+    expect(size.read('project', rows).sizes.map(({ size }) => size)).toEqual([
+      { state: 'not-measured', reason: 'settling' },
+      { state: 'not-measured', reason: 'settling' },
+      { state: 'not-measured', reason: 'queued' },
+    ]);
     hung[0]!.release.finish();
     await vi.waitFor(() =>
       expect(opendir).toHaveBeenCalledWith(rows[2]!.path, expect.any(Object)),
     );
     await vi.waitFor(() => {
-      expect(size.read('project', rows).sizes[2]?.size).toMatchObject({
+      expect(size.read('project', [rows[2]!]).sizes[0]?.size).toMatchObject({
         state: 'measured',
       });
     });
-    expect(size.read('project', rows).sizes.slice(0, 2)).toEqual(
-      results.sizes.slice(0, 2),
-    );
     expect(opendir).toHaveBeenCalledTimes(3);
   } finally {
     for (const { release } of hung) release.finish();
@@ -266,6 +285,7 @@ test.skipIf(windows || process.getuid?.() === 0)(
         state: 'unreadable',
       });
       await fs.chmod(child, 0o700);
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2 * 24 * 3_600_000);
       expect(size.read('project', [row]).sizes[0]?.size).toEqual({
         state: 'unreadable',
       });
@@ -721,5 +741,188 @@ test('rotates across Projects while taking the oldest eligible folder within eac
   expect(opendir.mock.calls.map(([dir]) => dir)).toEqual([
     ...folders.map((project) => project[1]!.path),
     ...folders.map((project) => project[0]!.path),
+  ]);
+});
+
+test('opens the next folder promptly after a real deadline with no unrelated wakeup', () => {
+  const script = `
+    import { createProjectWorktreeSizer } from './src-server/services/projects/project-worktree-sizes.ts';
+    import { createWorktreeFilesystemBudget } from './src-server/utils/worktree-fs-budget.ts';
+    const realTimeout = globalThis.setTimeout;
+    let deadlineAt;
+    globalThis.setTimeout = (callback, delay, ...args) => {
+      if (delay !== 60_000) return realTimeout(callback, delay, ...args);
+      const timer = realTimeout(() => {
+        deadlineAt = performance.now();
+        callback(...args);
+      }, 40);
+      // Keep the deadline alive. Once it fires, only the next job can keep the loop awake.
+      timer.unref = () => timer;
+      return timer;
+    };
+    const directory = { dev: 1n, ino: 1n, blocks: 1n, size: 512n, isDirectory: () => true };
+    const reader = createProjectWorktreeSizer(createWorktreeFilesystemBudget(), () => false, { fs: {
+      realpath: async path => path,
+      lstat: async path => path.endsWith('held-file') ? new Promise(() => {}) : directory,
+      opendir: async path => {
+        if (path === '/next') {
+          console.log(performance.now() - deadlineAt);
+          reader.stop();
+        }
+        return { read: async () => ({ name: 'held-file' }), close: async () => {} };
+      },
+    } });
+    reader.read('project', ['/first', '/next'].map(path => ({
+      path, conversationId: path, lastActivityAt: '2026-01-01T00:00:00.000Z', turnRunning: false,
+    })));
+  `;
+  const stdout = execFileSync(
+    process.execPath,
+    ['--import', 'tsx', '--input-type=module', '--eval', script],
+    {
+      encoding: 'utf8',
+      timeout: 20_000,
+      windowsHide: true,
+    },
+  );
+  expect(stdout.trim()).not.toBe('');
+  expect(Number(stdout.trim())).toBeLessThan(65);
+}, 25_000);
+
+test('starts a queued folder when an unrelated filesystem call returns without another read', async () => {
+  const { path, row } = await fixture();
+  const budget = createWorktreeFilesystemBudget();
+  const opendir = vi.fn(fs.opendir);
+  const size = worker({ fs: { ...fs, opendir } }, () => false, budget);
+  expect(size.read('project', [row]).complete).toBe(false);
+  const first = hold();
+  const second = hold();
+  const controls = [new AbortController(), new AbortController()];
+  const calls = [
+    budget.run(() => first.wait, controls[0]!.signal),
+    budget.run(() => second.wait, controls[1]!.signal),
+  ];
+  for (const controller of controls) controller.abort();
+  try {
+    await nextTick();
+    expect(opendir).not.toHaveBeenCalled();
+    first.finish();
+    await vi.waitFor(() =>
+      expect(opendir).toHaveBeenCalledWith(path, expect.any(Object)),
+    );
+  } finally {
+    first.finish();
+    second.finish();
+    await Promise.all(calls);
+  }
+});
+
+test.each([false, true])(
+  'retains a returning cutoff only if the turn stayed stopped (%s)',
+  async (turnStarted) => {
+    const { path, row } = await fixture();
+    const child = join(path, 'held');
+    await fs.writeFile(child, 'held');
+    const entered = hold();
+    const release = hold();
+    const closed = hold();
+    let running = false;
+    const opendir = vi.fn(async (...args: Parameters<typeof fs.opendir>) => {
+      const dir = await fs.opendir(...args);
+      const close = dir.close.bind(dir);
+      vi.spyOn(dir, 'close').mockImplementationOnce(async () => {
+        await close();
+        closed.finish();
+      });
+      return dir;
+    });
+    const size = worker(
+      {
+        fs: {
+          ...fs,
+          opendir,
+          lstat: async (candidate, options) => {
+            if (candidate === child) {
+              entered.finish();
+              await release.wait;
+            }
+            return fs.lstat(candidate, options);
+          },
+        },
+      },
+      () => running,
+    );
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    size.read('project', [row]);
+    try {
+      await entered.wait;
+      running = turnStarted;
+      await vi.advanceTimersByTimeAsync(60_000);
+    } finally {
+      release.finish();
+    }
+    await closed.wait;
+    await nextTick();
+    running = false;
+    const result = size.read('project', [row]);
+    expect(result.sizes[0]?.size).toMatchObject(
+      turnStarted
+        ? { state: 'not-measured', reason: 'queued' }
+        : { state: 'partial', stoppedBy: 'time' },
+    );
+    expect(opendir).toHaveBeenCalledTimes(1);
+    if (turnStarted)
+      expect((await measured(size, row)).sizes[0]?.size).toMatchObject({
+        state: 'measured',
+      });
+    else {
+      await nextTick();
+      expect(size.read('project', [row])).toEqual(result);
+      expect(opendir).toHaveBeenCalledTimes(1);
+    }
+  },
+);
+
+test('evicts the oldest idle pause once 1,025 folders have been paused', async () => {
+  const { parent, row } = await fixture();
+  const rows = Array.from({ length: 1025 }, (_, index) => ({
+    ...row,
+    conversationId: String(index),
+    path: join(parent, `idle-${index}`),
+  }));
+  const budget = createWorktreeFilesystemBudget();
+  const size = worker(undefined, () => false, budget);
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  for (const jobs of [rows.slice(0, 1024), rows.slice(1024)]) {
+    expect(
+      size
+        .read('project', jobs)
+        .sizes.every(
+          ({ size }) =>
+            size.state === 'not-measured' && size.reason === 'queued',
+        ),
+    ).toBe(true);
+    const held = [hold(), hold()];
+    const controllers = held.map(() => new AbortController());
+    const calls = held.map(({ wait }, index) =>
+      budget.run(() => wait, controllers[index]!.signal),
+    );
+    for (const controller of controllers) controller.abort();
+    try {
+      await nextTick();
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+    } finally {
+      for (const { finish } of held) finish();
+      await Promise.all(calls);
+    }
+  }
+  expect(
+    size
+      .read('project', [rows[0]!, rows[1]!, rows[1024]!])
+      .sizes.map(({ size }) => size),
+  ).toEqual([
+    { state: 'not-measured', reason: 'queued' },
+    { state: 'not-measured', reason: 'busy' },
+    { state: 'not-measured', reason: 'busy' },
   ]);
 });

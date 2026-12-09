@@ -39,12 +39,14 @@ const SIZE_STOP_DESCRIPTION = {
   'directory-limit': 'Reached the folder limit.',
 };
 const SIZE_POLL_MS = 3_000;
-const TURN_POLL_MS = 15_000;
-const SIZE_POLL_LIMIT_MS = 3 * 60_000;
+const SLOW_POLL_MS = 15_000;
+const SIZE_FAST_POLL_WINDOW_MS = 3 * 60_000;
 const queuedSize = (size: ProjectWorktreeSize | undefined) =>
   size?.state === 'not-measured' && size.reason === 'queued';
 const pausedSize = (size: ProjectWorktreeSize | undefined) =>
   size?.state === 'not-measured' && size.reason === 'turn-running';
+const settlingSize = (size: ProjectWorktreeSize | undefined) =>
+  size?.state === 'not-measured' && size.reason === 'settling';
 
 function WorktreeSize({
   id,
@@ -72,7 +74,9 @@ function WorktreeSize({
         ? 'Measuring…'
         : pausedSize(size)
           ? 'Measuring paused during turn'
-          : 'Not measured';
+          : settlingSize(size)
+            ? 'Waiting for folder check'
+            : 'Not measured';
   }
   return (
     <span
@@ -130,7 +134,7 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
   const present = data?.kept.filter(
     ({ folderState }) => folderState === 'present',
   );
-  const [poll, setPoll] = useState({ attempt: 0, expired: false });
+  const [poll, setPoll] = useState({ attempt: 0, slow: false });
   const retryNextSizeRead = useRef(false);
   const sizes = useQuery({
     queryKey: [
@@ -160,22 +164,21 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
     refetchOnWindowFocus: false,
     refetchInterval: ({ state }) => {
       if (state.error) return false;
-      if (
-        !poll.expired &&
-        state.data?.sizes.some(({ size }) => queuedSize(size))
+      if (state.data?.sizes.some(({ size }) => queuedSize(size)))
+        return poll.slow ? SLOW_POLL_MS : SIZE_POLL_MS;
+      return state.data?.sizes.some(
+        ({ size }) => pausedSize(size) || settlingSize(size),
       )
-        return SIZE_POLL_MS;
-      return state.data?.sizes.some(({ size }) => pausedSize(size))
-        ? TURN_POLL_MS
+        ? SLOW_POLL_MS
         : false;
     },
   });
   const anyQueued = sizes.data?.sizes.some(({ size }) => queuedSize(size));
   useEffect(() => {
-    if (!sizesEnabled || !anyQueued || poll.expired) return;
+    if (!sizesEnabled || !anyQueued || poll.slow) return;
     const timer = setTimeout(() => {
-      setPoll((current) => ({ ...current, expired: true }));
-    }, SIZE_POLL_LIMIT_MS);
+      setPoll((current) => ({ ...current, slow: true }));
+    }, SIZE_FAST_POLL_WINDOW_MS);
     return () => clearTimeout(timer);
   }, [sizesEnabled, anyQueued, poll]);
   const showSizes =
@@ -192,9 +195,7 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
       (row.turnRunning
         ? { state: 'not-measured', reason: 'turn-running' }
         : undefined);
-    return queuedSize(size) && (poll.expired || sizes.isError)
-      ? undefined
-      : size;
+    return queuedSize(size) && sizes.isError ? undefined : size;
   };
   const canRetrySizes =
     showSizes &&
@@ -204,6 +205,7 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
       return (
         !size ||
         size.state === 'unreadable' ||
+        size.state === 'partial' ||
         (size.state === 'not-measured' && size.reason === 'busy')
       );
     });
@@ -244,7 +246,7 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
             retryNextSizeRead.current = true;
             setPoll(({ attempt }) => ({
               attempt: attempt + 1,
-              expired: false,
+              slow: false,
             }));
           }}
         >

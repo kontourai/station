@@ -2403,7 +2403,7 @@ describe('Kept worktrees in Chat workspace', () => {
     }
   });
 
-  test('polls only in a visible page, then clears the queued announcement and offers retry', async () => {
+  test('keeps queued text after three minutes, slows polling and stops it while hidden or unmounted', async () => {
     vi.useFakeTimers();
     focusManager.setFocused(true);
     const { sizeRead, view } = mountSizeRows(() =>
@@ -2435,21 +2435,58 @@ describe('Kept worktrees in Chat workspace', () => {
       focusManager.setFocused(false);
       await act(async () => vi.advanceTimersByTimeAsync(177_000));
       expect(sizeRead).toHaveBeenCalledTimes(2);
-      expect(screen.queryByText('Measuring…')).toBeNull();
+      expect(screen.getByText('Measuring…')).toBeTruthy();
       expect(
         screen.getByRole('button', {
           name: 'Kept chat',
-          description: 'Not measured',
+          description: 'Measuring…',
         }),
       ).toBeTruthy();
       expect(
-        screen.getByRole('button', { name: 'Retry worktree sizes' }),
-      ).toBeTruthy();
+        screen.queryByRole('button', { name: 'Retry worktree sizes' }),
+      ).toBeNull();
+      focusManager.setFocused(true);
+      await act(async () => vi.advanceTimersByTimeAsync(14_000));
+      expect(sizeRead).toHaveBeenCalledTimes(2);
+      await act(async () => vi.advanceTimersByTimeAsync(1_000));
+      expect(sizeRead).toHaveBeenCalledTimes(3);
+      view.unmount();
+      await act(async () => vi.advanceTimersByTimeAsync(30_000));
+      expect(sizeRead).toHaveBeenCalledTimes(3);
     } finally {
       view.unmount();
       focusManager.setFocused(undefined);
       vi.useRealTimers();
     }
+  });
+
+  test('offers a retry for a partial size and shows no retry while its previous call settles', async () => {
+    const { sizeRead } = mountSizeRows((search) =>
+      oneSize(
+        search === '?retry=1'
+          ? { state: 'not-measured', reason: 'settling' }
+          : { state: 'partial', atLeastBytes: 1024, stoppedBy: 'changed' },
+      ),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: 'Kept chat',
+        description: 'At least 1.0 KB Folder changed while counting.',
+      }),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry worktree sizes' }),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: 'Kept chat',
+        description: 'Waiting for folder check',
+      }),
+    ).toBeTruthy();
+    expect(sizeRead).toHaveBeenLastCalledWith('?retry=1');
+    expect(
+      screen.queryByRole('button', { name: 'Retry worktree sizes' }),
+    ).toBeNull();
   });
 
   test('shows chat activity and the read-only checkout and removes a discarded chat from the list', async () => {

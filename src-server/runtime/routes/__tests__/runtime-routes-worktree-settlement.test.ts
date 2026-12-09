@@ -775,7 +775,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
             sizes: expect.arrayContaining([
               {
                 conversationId: 'kept',
-                size: { state: 'not-measured', reason: 'busy' },
+                size: { state: 'not-measured', reason: 'queued' },
               },
               {
                 conversationId: 'other',

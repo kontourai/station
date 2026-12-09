@@ -252,9 +252,11 @@ discard and when the window regains focus. If the repository changes during
 the read, Station tries again once. Each caller waits up to eight seconds.
 Each worktree path probe waits up to two seconds and is reused until its
 filesystem call returns. The list's worktree path probes and the size
-reader share two outstanding filesystem slots. A hung call holds its slot.
-When both slots are hung, the list reports affected folders as unread and
-the size route reports them as busy. Git discovery and repository confinement
+reader share two outstanding filesystem slots so worktree checks leave room
+in Node's shared filesystem thread pool. A dead mount can take both slots
+when the walker hangs below the mount and a list probe hangs on its root.
+Until a call returns, affected rows across Projects can read **Could not check
+folder** and new size jobs report busy. Admitted size jobs stay queued. Git discovery and repository confinement
 have separate checks. A Git registration whose lead-back check could not be read
 shows **Could not check folder**. A personal Station's owner can also see
 other linked checkouts. Station leaves out the main checkout, Project folders
@@ -277,14 +279,17 @@ estimate counts more than once. Its number describes the folder's estimated
 size, and the space reclaimed can differ. Station limits each walk to one
 minute, one million entries, 250,000 hard-link groups, and 16 MiB of pending
 directory paths. The five-second request budget covers its list read only.
-A timed-out walk keeps its partial count for one hour. Unreadable results
-can be retried immediately and otherwise expire after 30 seconds. Other
-results stay in memory for up to 24 hours. The cache holds 512 entries and
-activity changes invalidate a result. A turn starting cancels that chat's
+A partial result stays in memory for one hour and can be retried. If the
+previous filesystem call is still outstanding, the row waits for that call.
+An unreadable result is checked again only when someone retries it while it
+remains cached. Complete sizes stay in memory for up to 24 hours. The cache
+holds 512 entries and activity changes invalidate sizes. A turn starting cancels that chat's
 measurement. Turning off the preview, stopping Station, or five minutes
 without a new queue entry or explicit retry stops queued and active work.
 An aborted walk releases the reader. Its pending filesystem call still holds
 one of the two shared slots until it returns.
+The visible panel polls queued jobs every three seconds, slowing to 15 seconds
+after three minutes. Leaving or hiding the panel stops those requests.
 
 An ephemeral start
 (a webhook delivery) is hidden and never continued, so it keeps the cleanup
