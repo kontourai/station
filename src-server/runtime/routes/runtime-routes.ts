@@ -16077,7 +16077,7 @@ export function configureDevicePairingPublicRoutes(
       options.audit?.({
         event: 'station.pairing.approved',
         approver: 'ui-bootstrap',
-        source: request.source,
+        source: 'same-origin',
         timestamp: Date.now(),
       });
       deviceSessionExchanges.add(1, { outcome: 'issued', replacement });
@@ -16103,9 +16103,6 @@ export function configureDevicePairingPublicRoutes(
         delivery: DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
       });
     } catch (error) {
-      // A refused exchange leaves a confirmed bootstrap request behind. It is
-      // never useful without the launcher-owned offer, so cancel it before
-      // returning: repeated quota retries must not consume offer capacity.
       return c.json(
         { error: pairingErrorCode(error) },
         pairingErrorStatus(error),

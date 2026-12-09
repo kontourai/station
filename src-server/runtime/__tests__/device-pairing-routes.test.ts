@@ -4544,6 +4544,14 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
       );
 
       expect(bootstrap.status).toBe(200);
+      expect(harness.auditRecords).toEqual([
+        {
+          event: 'station.pairing.approved',
+          approver: 'ui-bootstrap',
+          source: 'same-origin',
+          timestamp: expect.any(Number),
+        },
+      ]);
       const credential =
         /(?:__Host-)?station-device(?:-[a-f0-9]{16})?=([^;]+)/.exec(
           bootstrap.headers.get('set-cookie') ?? '',
