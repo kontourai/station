@@ -8,6 +8,7 @@ import {
   adoptDialogFragmentEntry,
   DIALOG_HISTORY_KEY,
   DIALOG_INDEXED_KEY,
+  MOBILE_READER_HISTORY_PREFIX,
   setCollapsedDialogEntryAdopter,
   withoutDialogStamps,
 } from '../components/dialog-history';
@@ -1084,7 +1085,7 @@ class NavigationStore {
     if (
       !options?.transcriptChatLink ||
       typeof marker !== 'string' ||
-      !marker.startsWith('station-mobile-reader:')
+      !marker.startsWith(MOBILE_READER_HISTORY_PREFIX)
     ) {
       delete nextHistoryState[DIALOG_HISTORY_KEY];
     } else if (

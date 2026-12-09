@@ -1,6 +1,7 @@
 export const DIALOG_HISTORY_KEY = '__stationDialog';
 /** A navigation entry that shares a layer's marker and has its own index. */
 export const DIALOG_INDEXED_KEY = '__stationDialogIndexed';
+export const MOBILE_READER_HISTORY_PREFIX = 'station-mobile-reader:';
 /**
  * Stamped on the entry a layer is pushed over (#5876): the entry's own state
  * says it is one of ours, so a browser-made fragment entry, which has no state
@@ -467,6 +468,7 @@ export function adoptDialogFragmentEntry(
     !event.isTrusted ||
     suppressNextPop ||
     !top?.published ||
+    !top.id.startsWith(MOBILE_READER_HISTORY_PREFIX) ||
     window.history.state != null ||
     window.location.search !== sourceUrl.search ||
     markerFromState(source) !== top.id

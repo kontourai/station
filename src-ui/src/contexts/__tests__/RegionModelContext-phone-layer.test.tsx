@@ -1132,26 +1132,31 @@ describe('fragment navigation in the phone chat reader', () => {
     }
   });
 
-  test('a dialog over a linked reader keeps its fragment without adopting it for the reader', async () => {
-    await openReader();
-    await followTranscriptLink();
-    const index = navigationStore.getHistoryIndex();
-    const closeDialog = vi.fn();
-    const release = registerDialogHistory('reader-settings', closeDialog);
-    try {
-      await addFragment();
-      expect(closeDialog).not.toHaveBeenCalled();
-      expect(isTranscriptChatLinkEntry()).toBe(false);
-      expect(navigationStore.getHistoryIndex()).toBe(index);
-      expect(screen.queryByRole('heading', { name: 'Chat B' })).toBeNull();
-      await back();
-      expect(closeDialog).not.toHaveBeenCalled();
-      expect(isTranscriptChatLinkEntry()).toBe(true);
-    } finally {
-      release();
-      await flushHistoryTraversals();
-    }
-  });
+  test.each([false, true])(
+    'a dialog over a linked reader keeps its own fragment (query rewritten: %s)',
+    async (rewrite) => {
+      await openReader();
+      await followTranscriptLink();
+      const index = navigationStore.getHistoryIndex();
+      const closeDialog = vi.fn();
+      const release = registerDialogHistory('reader-settings', closeDialog);
+      try {
+        if (rewrite)
+          act(() => navigationStore.updateParams({ fontSize: '18' }));
+        await addFragment();
+        expect(closeDialog).not.toHaveBeenCalled();
+        expect(isTranscriptChatLinkEntry()).toBe(false);
+        expect(navigationStore.getHistoryIndex()).toBe(index);
+        expect(screen.queryByRole('heading', { name: 'Chat B' })).toBeNull();
+        await back();
+        expect(closeDialog).not.toHaveBeenCalled();
+        expect(isTranscriptChatLinkEntry()).toBe(true);
+      } finally {
+        release();
+        await flushHistoryTraversals();
+      }
+    },
+  );
 
   test('an ordinary reader keeps its fragment without adopting a navigation entry', async () => {
     await openReader();
