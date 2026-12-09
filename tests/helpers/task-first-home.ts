@@ -194,7 +194,8 @@ export async function mockTaskFirstHome(
    */
   await page.route('**/config/app', (route) => route.fulfill(json(APP_CONFIG)));
   await page.route('**/api/**', async (route) => {
-    const path = new URL(route.request().url()).pathname;
+    const requestUrl = new URL(route.request().url());
+    const path = requestUrl.pathname;
     if (
       route.request().method() === 'GET' &&
       path === '/api/browser/projects/station/access'
@@ -663,11 +664,16 @@ export async function mockTaskFirstHome(
       })(route);
       return;
     }
+    const historyInventory = path.match(
+      /^\/api\/orchestration\/sessions\/history-(\d+)\/inventory$/,
+    );
     if (
-      path === '/api/orchestration/sessions/task-first-home/inventory' &&
+      (path === '/api/orchestration/sessions/task-first-home/inventory' ||
+        (historyInventory &&
+          Number(historyInventory[1]) < (options.historyCount ?? 0))) &&
       route.request().method() === 'GET' &&
-      new URL(route.request().url()).searchParams.get('scope') ===
-        'whole-session'
+      requestUrl.searchParams.get('scope') === 'whole-session' &&
+      !requestUrl.searchParams.has('turnId')
     ) {
       await route.fulfill({
         status: 503,
