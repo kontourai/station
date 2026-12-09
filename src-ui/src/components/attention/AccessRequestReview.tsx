@@ -232,8 +232,11 @@ export function AccessRequestReview({
             That number didn’t match
           </h2>
           <p>
-            The request from {request.deviceName} was turned down. If it’s your
-            device, ask for access again on it. It will show a new number.
+            The request from {request.deviceName} was turned down.
+          </p>
+          <p>
+            If it’s your device, ask for access again on it. It will show a new
+            number.
           </p>
         </PageCallout>
       ) : result === 'stale' ? (
