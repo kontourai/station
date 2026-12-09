@@ -4,8 +4,7 @@
  * tailnet, the Feature Preview gate, the managed-policy refusal, and that a
  * refused request never runs Tailscale.
  */
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { HttpBindings } from '@hono/node-server';
 import {
@@ -20,7 +19,8 @@ import {
   STATION_TAILNET_UNPUBLISH_PATH,
 } from '@kontourai/station-contracts/station-routes';
 import { Hono } from 'hono';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import type { TailscaleRunResult } from '../../services/connections/tailscale-serve-exposure.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
@@ -75,11 +75,7 @@ type TestBindings = HttpBindings & {
   };
 };
 
-const homes: string[] = [];
-afterEach(() => {
-  for (const home of homes.splice(0))
-    rmSync(home, { recursive: true, force: true });
-});
+const makeTempDir = trackTempDirs();
 
 function preview(enabled: () => boolean): FeaturePreviewSelector {
   return {
@@ -130,8 +126,7 @@ function createHarness(
     ) => Promise<'same-station' | 'different-station' | 'unreachable'>;
   } = {},
 ) {
-  const homeDir = mkdtempSync(join(tmpdir(), 'station-reachability-routes-'));
-  homes.push(homeDir);
+  const homeDir = makeTempDir('station-reachability-routes-');
   mkdirSync(join(homeDir, 'security'), { mode: 0o700 });
   const pairing = new DevicePairingService({
     homeDir,
