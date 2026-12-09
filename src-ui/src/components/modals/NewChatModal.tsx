@@ -2768,7 +2768,7 @@ export function NewChatModal({
                 'Write a message to start these chats.'
               ) : startSeveral && draftAgent ? (
                 <>
-                  <div>
+                  <span>
                     {[
                       draftModel && startModelLabel(draftModel, mainEffort),
                       ...addedModels.map((model) =>
@@ -2777,7 +2777,8 @@ export function NewChatModal({
                     ]
                       .filter(Boolean)
                       .join(', ')}
-                  </div>
+                  </span>
+                  <br />
                   Station checks each worktree before the next start. Each chat
                   bills separately.
                   <SeveralModelApprovalSummary

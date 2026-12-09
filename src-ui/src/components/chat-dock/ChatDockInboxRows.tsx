@@ -708,7 +708,7 @@ function ComparedChatModelLabel({
   const previews = useSurfaceVisibilityFlags();
   const label = comparisonModelLabel(model, effort);
   return previews.has('several-model-start') && label ? (
-    <span className="inbox-row__agent">{label}</span>
+    <span className="inbox-row__comparison-model">{label}</span>
   ) : null;
 }
 
@@ -1218,7 +1218,6 @@ export function InboxRow({
         (agentText !== contextLabel || identity.marks.length === 0) ? (
         <span className="inbox-row__agent">{agentText}</span>
       ) : null}
-      <ComparedChatModel item={item} />
     </InboxRowProjectLine>
   );
   const spokenContext = [
@@ -1442,7 +1441,6 @@ export function InboxRow({
               pinned={pinned}
               match={chatList?.option?.match}
             />{' '}
-            <ComparedChatModel item={item} />
             {hasUnsentDraft && <DraftMarker />}
             {/* Provenance survives the one-line size: a remote row must
                 never read as local work. */}
@@ -1509,6 +1507,7 @@ export function InboxRow({
             <InboxRowChips chips={chips} />
           </>
         )}
+        <ComparedChatModel item={item} />
         {spokenContext && (
           <>
             {' '}
