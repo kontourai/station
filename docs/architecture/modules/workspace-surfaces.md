@@ -1234,7 +1234,11 @@ of cross-process coordination.
 The [personal routes](../../../src-server/routes/me/personal-layouts.ts) resolve the
 request's authenticated principal. Behind the `pane-apps` preview,
 `POST /api/me/layouts/from-plugin-pane` adds a visible installed plugin pane
-that needs no project as one such Board, idempotently. Agent tools can list,
+that needs no project as one such Board, idempotently, recording
+`config.paneApp`. `GET .../from-plugin-pane/boards` and
+`POST .../from-plugin-pane/remove` name and delete the caller's unchanged ones
+after the plugin is removed
+([helper](../../../src-server/services/layouts/plugin-pane-app-boards.ts)). Agent tools can list,
 read and propose through
 [dedicated tools](../../../src-server/tools/station-control-personal-board-tools.ts)
 and the canonical SDK transport. Agent-originated requests cannot publish.

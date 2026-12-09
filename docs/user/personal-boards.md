@@ -132,7 +132,8 @@ dashboard. A plugin pane you added with **Add to my apps** (the **Plugin apps**
 preview; see [plugins](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md#let-a-pane-be-an-app-of-its-own))
 is a Board with one tab that renders the pane and no Project. It is listed
 under **Apps** like any Board and offers no **Build dashboard**, because the
-screen is the plugin's. Arbitrary plugin-pane composition still follows the existing Layout
+screen is the plugin's. Removing that plugin also removes the app, unless you
+renamed it or added tabs. Arbitrary plugin-pane composition still follows the existing Layout
 and Workspace Pane contracts; the dashboard editor offers the bounded built-in
 sections above. Instance-wide shared Boards are not part of this feature.
 
