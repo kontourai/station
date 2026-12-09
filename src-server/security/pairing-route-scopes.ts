@@ -5955,6 +5955,10 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // only the operator credential, so a paired device that reaches it with
     // the family read scope is refused there; the scope is the floor.
     { method: 'GET', path: '/api/plugins/recovery-backups' },
+    // The plugin family scope admits the request. The recovery handler checks
+    // the caller and reserves changes to browser admission for the operator.
+    { method: 'GET', path: '/api/plugins/safe-mode' },
+    { method: 'PUT', path: '/api/plugins/safe-mode' },
     // archive#3677 PR 3: locality-gated in-handler (see the family comment
     // on PAIRING_SCOPE_DOMAIN_PREFIXES) — the scope tier is deliberately the
     // family default, and the home-possession check is the authority.

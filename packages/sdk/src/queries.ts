@@ -534,6 +534,7 @@ export {
   useAddLayoutFromPluginMutation,
   useAddProjectLayoutFromPluginMutation,
   useDismissPluginLifecycleProposalMutation,
+  usePluginAgentEnginesCapability,
   usePluginChangelogQuery,
   usePluginInstallMutation,
   usePluginLifecycleProposalQuery,

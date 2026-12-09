@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "identifier": "windows-discovery",
+  "identifier": "desktop-discovery",
   "description": "User-invoked foreground Station DNS-SD browsing. Suggestions require the existing access flow.",
   "windows": ["main"],
-  "platforms": ["windows"],
+  "platforms": ["windows", "macOS"],
   "permissions": ["station-discovery:default"]
 }

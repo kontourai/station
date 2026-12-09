@@ -1,0 +1,7 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Checked the provider paragraph against PlatformProfileContext (Windows and macOS desktop register), desktop.rs bounds and desktop_discovery.rs admission; Linux desktop is not registered.","inputs":["docs/reference/connect.md"]}
+  ]
+}

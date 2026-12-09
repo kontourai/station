@@ -1,0 +1,11 @@
+{
+  "revision": "52bd8ba79d17dabf833f832c73a17068a70e1023",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the idle Help import rejection path at the time the import settles and through the later React error commit. A failure while the popover is closed receives one open-time attempt with the documented skeleton. A failure during that attempt offers the ordinary error actions.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/HeaderActionsDeferredMenus.test.tsx","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/header/HelpMenuController.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the updated header loader alongside the Station button, local Details dialog, and connection actions. The import retry belongs to Help and leaves those connection owners and their recovery paths eager.","inputs":["docs/guides/connections.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked the current Help retry capture and pending portal against the historical focus evidence. The successful controller and the unavailable menu still use the existing Help surface for focus. The addendum continues to describe its original run.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]}
+  ]
+}

@@ -908,7 +908,13 @@
 
     "packages/contracts/src/delegation-group.ts",
 
-    "packages/sdk/src/client/project-worktrees.ts"
+    "packages/sdk/src/query-domains/projectLayoutCatalog.ts",
+
+    "packages/sdk/src/query-domains/monitoring.ts",
+
+    "packages/sdk/src/monitoring-queries.ts",
+
+    "packages/sdk/src/system-request-helpers.ts"
   ],
 
   "checks": [

@@ -31,6 +31,18 @@ const HomeRolePane = lazy(() =>
   })),
 );
 
+export function isBuiltinHomeSelected(mcpAppsEnabled: boolean): boolean {
+  const selection = selectClientWorkspacePaneRenderer(
+    WORKSPACE_HOME_PANE_DESCRIPTOR,
+    { mcpAppsEnabled, instance: WORKSPACE_HOME_PANE_INSTANCE },
+  );
+  return (
+    selection.state === 'selected' &&
+    selection.candidate.source === 'primary' &&
+    selection.candidate.renderer.kind === 'builtin-component'
+  );
+}
+
 /**
  * Home's host.
  *
@@ -75,13 +87,6 @@ export function HomeView({
 }) {
   const model = useHomeViewModel(onNavigate);
   const config = useConfig();
-  const selection = selectClientWorkspacePaneRenderer(
-    WORKSPACE_HOME_PANE_DESCRIPTOR,
-    {
-      mcpAppsEnabled: config?.mcpUiHost !== false,
-      instance: WORKSPACE_HOME_PANE_INSTANCE,
-    },
-  );
   // The built-in is mounted directly rather than looked up through
   // `getBuiltinWorkspacePaneRenderer`, and only that lookup is skipped —
   // the authorization above is the shared one. The registry's component
@@ -90,10 +95,7 @@ export function HomeView({
   // download to render Home. `HomeWorkspacePane` is registered there under
   // the same renderer name, and a test pins that the registry resolves
   // Home's descriptor so the two cannot silently diverge.
-  const builtinSelected =
-    selection.state === 'selected' &&
-    selection.candidate.source === 'primary' &&
-    selection.candidate.renderer.kind === 'builtin-component';
+  const builtinSelected = isBuiltinHomeSelected(config?.mcpUiHost !== false);
 
   // The un-removable floor (archive#3122): built once, used by both
   // branches below, so the granted path can only ever ADD a Pane above it —

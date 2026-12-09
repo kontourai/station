@@ -1,3 +1,5 @@
+import { PluginManifestValidationError } from './plugin-manifest-loader.js';
+
 /**
  * Plugin identities Station's own routes already occupy at the `{plugin}`
  * position under `/api/plugins`, and the install-time refusal that keeps a
@@ -46,6 +48,7 @@ export const STATION_RESERVED_PLUGIN_IDENTITIES = Object.freeze([
   // #3483 mounts `GET /api/plugins/recovery-backups` (plugin-install-routes.ts).
   'recovery-backups',
   'reload',
+  'safe-mode',
   // #2323 S1 mounted `POST /api/plugins/validate` (plugin-validate-routes.ts).
   'validate',
   // #2095 mounted `/api/plugins/visibility` (plugin-visibility-routes.ts) and
@@ -75,7 +78,8 @@ function isReservedPluginIdentity(pluginName: string): boolean {
  */
 export function assertPluginIdentityAvailable(pluginName: string): void {
   if (isReservedPluginIdentity(pluginName)) {
-    throw new Error(
+    throw new PluginManifestValidationError(
+      'reserved-plugin-name',
       `Plugin name '${pluginName}' is reserved: Station mounts its own routes at /api/plugins/${pluginName}, so a plugin installed under this name cannot own that namespace. Rename the plugin in its manifest.`,
     );
   }

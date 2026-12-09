@@ -1293,6 +1293,11 @@ export interface StationCapabilityFlags {
    */
   newChatDefault?: boolean;
   /**
+   * #5995: `POST /api/plugins/install` accepts `agentEngines`, the engine
+   * each contributed Agent runs on, offered by the preview's `engine` field.
+   */
+  pluginAgentEngines?: boolean;
+  /**
    * #6000: `POST /api/me/layouts/from-plugin-pane` adds an installed
    * plugin's pane that needs no project as the caller's own app.
    */

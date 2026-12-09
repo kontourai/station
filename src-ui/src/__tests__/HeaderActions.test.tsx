@@ -242,7 +242,6 @@ function renderHeader(
 ) {
   render(
     <HeaderActions
-      helpPrompts={[]}
       showHelp={false}
       showNotifications={false}
       showOverflow={false}
@@ -250,7 +249,6 @@ function renderHeader(
       onCloseHelp={vi.fn()}
       onCloseNotifications={vi.fn()}
       onCloseOverflow={vi.fn()}
-      onHelpPrompt={vi.fn()}
       onOpenConnections={onOpenConnections}
       onOpenStation={onOpenStation}
       onOpenProfile={vi.fn()}
