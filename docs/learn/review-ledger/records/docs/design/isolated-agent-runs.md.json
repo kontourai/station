@@ -38,7 +38,11 @@
 
     "src-server/services/projects/project-worktree-sizes.ts",
 
-    "src-server/services/projects/verified-worktrees.ts"
+    "src-server/services/projects/verified-worktrees.ts",
+
+    "src-server/utils/worktree-fs-budget.ts",
+
+    "src-server/services/projects/__tests__/project-worktree-sizes.test.ts"
   ],
 
   "checks": [
