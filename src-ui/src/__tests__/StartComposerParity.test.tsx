@@ -745,6 +745,9 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
         requestAuthority: authority,
       }));
       vi.stubGlobal('fetch', fetchDefaults);
+      const visibility = vi
+        .spyOn(document, 'visibilityState', 'get')
+        .mockReturnValue('visible');
       try {
         const ui = renderBoth(undefined, { only: surface });
         const composer = surface === 'home' ? ui.home() : within(ui.dock());
@@ -777,6 +780,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
         expect(fetchDefaults).toHaveBeenCalledTimes(2);
       } finally {
         cleanup();
+        visibility.mockRestore();
         sdk.setClientCredentialResolver(undefined);
         vi.unstubAllGlobals();
       }
@@ -812,6 +816,9 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
         requestAuthority: authority,
       }));
       vi.stubGlobal('fetch', fetchDefaults);
+      const visibility = vi
+        .spyOn(document, 'visibilityState', 'get')
+        .mockReturnValue('visible');
       try {
         renderBoth(undefined, {
           only: surface === 'collapsed dock' ? 'dock' : 'home',
@@ -824,6 +831,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
         expect(fetchDefaults).toHaveBeenCalledTimes(1);
       } finally {
         cleanup();
+        visibility.mockRestore();
         sdk.setClientCredentialResolver(undefined);
         vi.unstubAllGlobals();
       }
