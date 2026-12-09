@@ -86,6 +86,7 @@ interface DialogProps {
   role?: ResponsiveDialogSurfaceProps['role'];
   dismissible?: boolean;
   historyMode?: ResponsiveDialogSurfaceProps['historyMode'];
+  startFull?: boolean;
   initialFocusRef?: RefObject<HTMLElement | null>;
   initialFocusPolicy?: ResponsiveDialogSurfaceProps['initialFocusPolicy'];
   returnFocusTarget?: ResponsiveDialogSurfaceProps['returnFocusTarget'];
@@ -147,6 +148,7 @@ export function Dialog({
   role,
   dismissible,
   historyMode,
+  startFull,
   initialFocusRef,
   initialFocusPolicy,
   returnFocusTarget,
@@ -168,10 +170,11 @@ export function Dialog({
       ariaLabelledBy={titleId}
       dismissible={dismissible}
       historyMode={historyMode}
+      startFull={startFull}
       initialFocusRef={initialFocusRef}
       initialFocusPolicy={initialFocusPolicy}
       returnFocusTarget={returnFocusTarget}
-      overlayClassName={`station-dialog__overlay ${overlayClassName}`.trim()}
+      overlayClassName={`station-dialog__overlay ${startFull ? 'responsive-sheet ' : ''}${overlayClassName}`.trim()}
       panelClassName={`station-dialog station-dialog--${size} ${panelClassName}`.trim()}
     >
       <div className="station-dialog__header">

@@ -13,6 +13,7 @@ import {
 import { Tag } from '../../components/Tag';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { scheduleSentence } from '../../lib/scheduleSentence';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { RunNowOutcome } from './AutomationActions';
 import {
@@ -24,7 +25,6 @@ import {
   lastOutcomeText,
   nextRunText,
   outcomesSummary,
-  scheduleSentence,
 } from './automationRow';
 import './automations-list.css';
 import { useRunNow } from './useRunNow';

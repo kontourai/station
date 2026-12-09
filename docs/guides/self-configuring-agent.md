@@ -1008,7 +1008,7 @@ propose the job instead:
 
 ```json
 {
-  "name": "nightly-digest",
+  "displayName": "Daily digest",
   "schedule": { "kind": "cron", "expr": "0 9 * * *", "timezone": "Europe/Berlin" },
   "prompt": "Summarize yesterday's activity.",
   "agent": "writer",
@@ -1016,37 +1016,34 @@ propose the job instead:
 }
 ```
 
-`propose_job` takes the scheduler's own create fields for an ordinary job:
-`name`, `schedule` (cron, every, or at), `prompt` and an optional `agent`. A
-job that trusts every tool is never proposable (`station_control_person_only`).
-Station records the proposing chat as the job's `target`: once approved, each
-run is a turn in this chat, on its own engine, so a Claude Code or Codex chat
-can propose work for itself. With `projectId` (a Project's id) the proposal is
-a Project schedule instead: each run starts a new Task in that Project, and no
-`target` is recorded. That needs the chat to be able to start work in the
-Project itself (`job_proposal_project_out_of_scope`) and the
-`project-schedules` Feature Preview to be on
-(`job_proposal_project_unavailable`).
+`propose_job` takes a `name` or `displayName`, a `schedule` (cron, every, or
+at), a `prompt`, and an optional `agent`. When only `displayName` is supplied,
+the scheduler chooses an available slug on approval. A job that trusts every
+tool is never proposable (`station_control_person_only`). Station records the
+proposing chat as the job's `target`. Each approved run is a turn in that chat,
+on its own engine. With `projectId` (a Project's id), each run starts a new Task
+in the Project. That needs the chat to be able to start work there
+(`job_proposal_project_out_of_scope`) and the `project-schedules` Feature
+Preview to be on (`job_proposal_project_unavailable`).
 The agent learns only the proposal's id and `open`. A conversation holds at
 most 3 open proposals (`job_proposal_limit_reached`).
 
-The person sees an approval card in the chat with the job's name, its
-schedule in local time, the agent and the prompt. Approve is the person's
-own `POST /scheduler/jobs`, naming the proposal: the scheduler creates the
-job only when the body is exactly the proposed job, under the person's own
-credential, and then records the proposal approved. A request that may be an
-agent's cannot approve (`person-approval-required`). Decline records the
-proposal declined and creates nothing.
+The card in chat shows the display name, the schedule and its time zone, where
+the job runs, the instructions, and the reason when supplied. **Create
+automation** submits the exact proposed job under the person's own credential.
+**Edit first** opens the form. An unchanged submission approves the proposal.
+**Create edited copy** needs the same destination permission as any ordinary
+create and leaves the proposal open. **Not now** records it as declined.
 
-Approve claims the proposal before the job is created and records it
-approved after, or gives it back if creating the job failed, so a Decline
-that races an Approve never leaves a job behind a declined proposal. An
-Approve that a restart cut short is open again after the restart. A
-proposal's `agent` must be in the chat's own scope, as for a dispatch
-(`job_proposal_agent_out_of_scope`); a conversation may create at most 10
-proposals an hour (`job_proposal_rate_limited`); and a hosted Station, which
-has no scheduler to approve with, refuses proposals
-(`job_proposal_unavailable`).
+Station claims the proposal before scheduling the job. A decline that races a
+claimed approval leaves the claim in place. With the built-in scheduler, the
+person can check a lost reply using the same approval key and body. The stored
+receipt identifies that proposal and its job, and Station checks access to the
+proposing chat and destination again. A request that may be an agent's cannot
+approve (`person-approval-required`). A proposal's `agent` must be in the
+chat's own scope (`job_proposal_agent_out_of_scope`). A conversation may create
+at most 10 proposals an hour (`job_proposal_rate_limited`). A hosted Station
+without a scheduler refuses proposals (`job_proposal_unavailable`).
 
 The refusal an agent gets from `add_job` names both tools.
 

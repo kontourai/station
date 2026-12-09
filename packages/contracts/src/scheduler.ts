@@ -4,6 +4,8 @@ export type SchedulerCapability =
   | 'daemon'
   | 'working-dir'
   | 'command'
+  | 'create-paused'
+  | 'proposal-approval-replay'
   /**
    * A create or a manual run sent again under the same `requestKey` is
    * answered with the first one, so a client may safely resend it after a
@@ -421,8 +423,6 @@ export interface SchedulerJob {
     reasonsDiffered?: boolean;
   }>;
   enabled: boolean;
-  /** Accepted for compatibility and ignored: Station sends no start notice. */
-  notifyStart?: boolean;
   retryCount?: number;
   retryDelaySecs?: number;
   lastRun?: string;
@@ -480,6 +480,8 @@ export interface AddJobOpts {
   cron?: string;
   schedule?: SchedulerSchedule;
   prompt: string;
+  /** Whether automatic runs begin enabled. Defaults to true. */
+  enabled?: boolean;
   agent?: string;
   target?: SchedulerAutomationTarget;
   /** See {@link SchedulerJob.projectId}. */
@@ -492,7 +494,6 @@ export interface AddJobOpts {
    * that timed out can be retried without a duplicate.
    */
   requestKey?: string;
-  notifyStart?: boolean;
   trustAllTools?: boolean;
   retryCount?: number;
   retryDelaySecs?: number;
@@ -520,7 +521,6 @@ export interface UpdateJobOpts {
   /** `null` removes the target, returning the job to a legacy file run. */
   target?: SchedulerAutomationTarget | null;
   enabled?: boolean;
-  notifyStart?: boolean;
   trustAllTools?: boolean;
   retryCount?: number;
   retryDelaySecs?: number;
@@ -591,6 +591,8 @@ export type SchedulerMutationResponse = Readonly<{ output: string }>;
 export type SchedulerCreateResponse = Readonly<{
   output: string;
   name?: string;
+  /** Stable identity of a job created by exact proposal approval. */
+  jobId?: string;
   /** The create repeated a request key and was answered with its first job. */
   replayed?: true;
 }>;

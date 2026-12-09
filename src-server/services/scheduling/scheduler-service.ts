@@ -34,7 +34,14 @@ import {
   type BuiltinSchedulerOptions,
   type PreparedStarterScheduledRun,
   SchedulerJobNotFoundError,
+  type SchedulerProposalCreate,
 } from './builtin-scheduler.js';
+
+export class SchedulerPausedCreateUnsupportedError extends Error {
+  constructor() {
+    super('This scheduler cannot create a paused automation.');
+  }
+}
 
 export interface SchedulerServiceOptions {
   logger: Logger;
@@ -278,6 +285,8 @@ export class SchedulerService {
 
   async addJob(opts: AddJobOpts): Promise<string> {
     const providerId = opts.provider || this.builtin.id;
+    if (opts.enabled === false && providerId !== this.builtin.id)
+      throw new SchedulerPausedCreateUnsupportedError();
     return this.getProvider(providerId).addJob(opts);
   }
 
@@ -286,24 +295,27 @@ export class SchedulerService {
    * scheduler may pick one from the display name. Another provider stores
    * the slug it was given.
    */
+  readProposalReceipt(proposalId: string, personId: string, key: string) {
+    return this.builtin.readProposalReceipt(proposalId, personId, key);
+  }
+
   async createJob(
     opts: AddJobOpts,
-    options: { initiallyDisabled?: true } = {},
+    approval?: SchedulerProposalCreate,
   ): Promise<{
     readonly output: string;
     readonly name: string;
+    readonly jobId?: string;
     readonly replayed?: true;
   }> {
     const providerId = opts.provider || this.builtin.id;
     if (providerId === this.builtin.id)
-      return this.builtin.createJob(opts, options.initiallyDisabled);
-    if (options.initiallyDisabled)
-      throw new Error(
-        'Creating a disabled job requires the built-in scheduler',
-      );
+      return this.builtin.createJob(opts, approval);
+    if (opts.enabled === false)
+      throw new SchedulerPausedCreateUnsupportedError();
     if (!opts.name) throw new Error('Job name is required');
     return {
-      output: await this.getProvider(providerId).addJob(opts),
+      output: await this.addJob(opts),
       name: opts.name,
     };
   }

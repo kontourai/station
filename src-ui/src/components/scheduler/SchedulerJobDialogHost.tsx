@@ -1,12 +1,14 @@
 import { useAgentsQuery } from '@kontourai/station-sdk';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useProjects } from '../../contexts/ProjectsContext';
 import {
   type SchedulerJobDialogRequest,
   schedulerJobDialogStore,
 } from '../../contexts/scheduler-job-dialog-store';
 import { useReconcilingCatalogRefresh } from '../../hooks/useNewChatSelectionModel';
 import { useSchedulerProviders } from '../../hooks/useScheduler';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { StationUiError } from '../../utils/StationUiError';
 import { useNewChatSetupReturn } from '../modals/useNewChatSetupReturn';
 import { JobFormModal } from './JobFormModal';
@@ -48,16 +50,42 @@ function SchedulerJobDialog({
     readyToResume: ready && !checkingSetup && !agents.isError,
     allowedPaths: SETUP_PATHS,
   });
+  const { projects } = useProjects();
+  const preview = useSurfaceVisibilityFlags();
+  const projectId =
+    request.job?.projectId ?? request.prefill?.proposal?.record.job.projectId;
+  const project = projectId
+    ? {
+        id: projectId,
+        name:
+          projects.find(({ id }) => id === projectId)?.name ?? 'its project',
+      }
+    : undefined;
+  const projectProposalOff = Boolean(
+    request.prefill?.proposal && projectId && !preview.has('project-schedules'),
+  );
   return (
     <JobFormModal
       job={request.job}
+      editIdentity={
+        request.jobId
+          ? { jobId: request.jobId, scope: request.authority }
+          : undefined
+      }
       prefill={request.prefill}
+      project={project}
       providers={providers}
       onClose={setup.close}
       hidden={setup.suspended}
-      setupError={setupError}
+      setupError={
+        projectProposalOff
+          ? new StationUiError(
+              'Turn on Project schedules to create this automation.',
+            )
+          : setupError
+      }
       checkingSetup={checkingSetup}
-      interactionDisabled={setup.pending}
+      interactionDisabled={setup.pending || projectProposalOff}
       onReadinessChange={setReady}
       onSetupAgent={(target) => {
         setSetupError(undefined);

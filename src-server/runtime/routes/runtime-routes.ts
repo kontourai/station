@@ -8223,6 +8223,11 @@ export function configureRuntimeRoutes(
     // Read when a chat asks, after the scheduler below exists.
     ...(hostedTenantRegistry === undefined
       ? {
+          readProposalReceipt: (
+            proposalId: string,
+            personId: string,
+            key: string,
+          ) => schedulerService.readProposalReceipt(proposalId, personId, key),
           conversationAutomations: async (conversationId: string, c: Context) =>
             conversationAutomationsFrom(
               await createSchedulerReadProjection(

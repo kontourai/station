@@ -6844,6 +6844,12 @@ A body with `displayName` and no `name` gets the first unused slug of
 `schedulerJobSlugCandidates` (the slug the name suggests, then `-2` up to
 `SCHEDULER_JOB_SLUG_ATTEMPTS`), checked against every job, including those
 the caller cannot list; when all are taken it is 409 `job_name_taken`.
+Send `enabled: false` to create a paused automation on the built-in
+scheduler. The provider advertises `create-paused` in
+`GET /scheduler/providers`. Other providers refuse paused creation with
+`scheduler_paused_create_unsupported` before storing a job. Automatic runs
+stay paused until enabled. **Run now** remains a separately authorized action.
+
 Hosts that support this advertise the
 `schedulerJobDisplayName` capability flag. Use either legacy
 `cron` or the `schedule` union, not both. Other schedule variants are
@@ -6863,7 +6869,7 @@ same person, for the same request, is answered with the first job
 (`replayed: true` in `data`) and stores no second one, so a client that lost the
 answer to a timeout may send it again. "The same request" is read as what the
 job will do: a field left out and the same field sent at its default
-(`notifyStart: false`, `retryCount: 0`, `retryDelaySecs: 0`,
+(`enabled: true`, `retryCount: 0`, `retryDelaySecs: 0`,
 `trustAllTools: false`) are one request, and the name and display name are
 compared trimmed. The same key with a different request is refused 409
 `code: "request_key_reused"` with `persisted: false`, and nothing is stored. The
@@ -6873,10 +6879,18 @@ returned by any read. It is removed when the job is deleted, by the route or by
 any older build that enforces foreign keys. A job made by an earlier build that
 stored its key inside the job's own data has that key moved into the table the
 first time this build opens the ledger, under a fingerprint that matches any
-request: that key answers its job whatever it is sent with, and creates no
-second one. A Station that does not know the field ignores it, so a client
+ordinary enabled request: that key answers its job and creates no
+second one. It cannot prove a proposal approval or a paused create. A Station that does not know the field ignores it, so a client
 sends a key again only when `GET /scheduler/providers` lists the
 `request-key-replay` capability.
+
+Exact approval of a chat proposal also supplies `proposalId`. Only a person
+who can act in the proposing conversation and the job’s destination can
+approve. An altered body must go through ordinary creation. The built-in
+provider advertises `proposal-approval-replay`. With that capability, the
+same person can replay the same approval with its request key. The approval
+receipt includes the actual job’s `name` and `jobId` and remains tied to it
+after deletion. A current access check applies before replay.
 
 A refusal this route makes before it stores anything carries
 `persisted: false`: `job_name_taken` (409), `request_key_reused` (409), and a

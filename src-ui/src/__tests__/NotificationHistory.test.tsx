@@ -121,9 +121,9 @@ vi.mock('@kontourai/station-sdk', () => ({
 
 const phone = vi.hoisted(() => ({ isMobile: false }));
 const swipePreview = vi.hoisted(() => ({ on: false }));
-vi.mock('../components/useResponsiveSheetGesture', async (importOriginal) => ({
+vi.mock('../hooks/useSheetGesturesPreview', async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import('../components/useResponsiveSheetGesture')
+    typeof import('../hooks/useSheetGesturesPreview')
   >()),
   useSheetGesturesPreview: () => swipePreview.on,
 }));

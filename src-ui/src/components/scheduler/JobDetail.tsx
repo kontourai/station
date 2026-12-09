@@ -94,7 +94,7 @@ export function relTime(iso: string | null) {
  * An INSTANT, in the reader's own zone.
  *
  * #1536 R1: one convention for instants across the schedule panel — this and
- * `CronPreview`'s occurrence list both render in the reader's zone with a short
+ * the occurrence list both render their timestamps with a short
  * zone label, so "Next Fire" here and "Next fires" there cannot be read as
  * disagreeing. The zone label is the part that was missing: an unlabelled local
  * time beside a rule stated in ANOTHER zone (the schedule's) invited exactly

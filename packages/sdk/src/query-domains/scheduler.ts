@@ -6,6 +6,7 @@ import type { AddJobOpts } from '@kontourai/station-contracts/scheduler';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { hasCapability } from '../capability';
+import type { ApiRequestScope } from '../client/http';
 import { readPublicStationCapabilities } from '../client/publicStationCapabilities';
 import { getRun, listRuns } from '../client/runs';
 import {
@@ -191,18 +192,24 @@ export function useRunJob() {
     // A job's name, or its name with the key this press carries and the id of
     // the job it was made for.
     mutationFn: async (
-      input: string | { target: string; requestKey: string; jobId?: string },
+      input:
+        | string
+        | {
+            target: string;
+            requestKey: string;
+            jobId?: string;
+            requestScope?: ApiRequestScope;
+          },
     ) => {
-      const apiBase = await _getApiBase();
-      return typeof input === 'string'
-        ? runJob(apiBase, input)
-        : runJob(
-            apiBase,
-            input.target,
-            undefined,
-            input.requestKey,
-            input.jobId,
-          );
+      if (typeof input === 'string') return runJob(await _getApiBase(), input);
+      const { target, requestKey, jobId, requestScope } = input;
+      return runJob(
+        requestScope?.apiBase ?? (await _getApiBase()),
+        target,
+        requestScope ? { requestScope } : undefined,
+        requestKey,
+        jobId,
+      );
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['scheduler'] });
@@ -244,12 +251,22 @@ export function useToggleJob() {
     mutationFn: async ({
       target,
       enabled,
+      jobId,
+      requestScope,
     }: {
       target: string;
       enabled: boolean;
+      jobId?: string;
+      requestScope?: ApiRequestScope;
     }) => {
-      const apiBase = await _getApiBase();
-      return enabled ? enableJob(apiBase, target) : disableJob(apiBase, target);
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
+      const action = enabled ? enableJob : disableJob;
+      return action(
+        apiBase,
+        target,
+        requestScope ? { requestScope } : undefined,
+        jobId,
+      );
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scheduler'] }),
   });
@@ -269,11 +286,22 @@ export function useEditJob() {
   return useMutation({
     mutationFn: async ({
       target,
+      jobId,
+      requestScope,
       ...options
     }: {
       target: string;
+      jobId?: string;
+      requestScope?: ApiRequestScope;
       [key: string]: unknown;
-    }) => updateJob(await _getApiBase(), target, options),
+    }) =>
+      updateJob(
+        requestScope?.apiBase ?? (await _getApiBase()),
+        target,
+        options,
+        requestScope ? { requestScope } : undefined,
+        jobId,
+      ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scheduler'] }),
   });
 }
