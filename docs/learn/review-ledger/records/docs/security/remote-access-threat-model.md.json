@@ -200,7 +200,13 @@
 
     "src-desktop/src/native_route_authorization.rs",
 
-    "src-server/services/connections/route-publications.ts"
+    "src-server/services/connections/route-publications.ts",
+
+    "src-server/routes/inference/local-v1-gateway.ts",
+
+    "src-server/runtime/tools/lsp-tools.ts",
+
+    "src-server/services/lsp/lsp-pool-service.ts"
   ],
 
   "checks": [

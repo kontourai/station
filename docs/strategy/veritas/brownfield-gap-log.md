@@ -72,3 +72,10 @@ This log tracks what work-agent reveals about introducing Veritas into an existi
 - **Evidence:** in published `@kontourai/veritas@1.5.0`, `docs/reference/cli.md` still documents `veritas apply governance-blocks`, and the package contains its runner, but the public binary does not dispatch `apply` (usage lists init/readiness/explain/attest/claim/setup/plugin/feedback/recommendation/integrations). The package root now exports only `./src/engine.mjs`, so the previously documented `applyGovernanceBlocks` library fallback is not a public import either. A live attempt returned usage with exit 1; `veritas explain --file AGENTS.md` and `proof:repo-governance` independently confirmed Station's existing marker block is canonical.
 - **Decision:** do not reach into Veritas package internals. Preserve the canonical marker block, keep Station-specific guidance outside it, and verify with `veritas explain` plus the governed proof lane until the public apply path exists.
 - **Follow-up:** publish a Veritas release whose CLI matches the reference docs and whose package exports match its intended public library surface, or trim the docs to the shipped contract.
+
+### 2026-12-09 — Readiness follows deleted paths into content rules
+
+- **Category** — Readiness report generation.
+- **Evidence** — `@kontourai/veritas@1.12.2` includes deletions in its change inventory through `--diff-filter=ACMRDT`. A content rule then reads the deleted path from the worktree. Readiness for Station PR #6066 reached report generation and raised `ENOENT` while reading the retired `ChatSwitcher.tsx`.
+- **Decision** — Record this run as not verified because of the known ENOENT on deleted files. Preserve the existing content rules and normal push gates.
+- **Follow-up** — Upstream should retain deletion entries for change classification and evaluate content rules only where the target revision still has readable content. Add a report regression for deletion of a file matched by a content rule.

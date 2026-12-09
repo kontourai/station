@@ -165,6 +165,45 @@ describe('dock shortcut guard', () => {
     );
   });
 
+  test('allows Open chat from the composer only with the workspace preview', () => {
+    const workspace = document.createElement('div');
+    const composer = document.createElement('div');
+    composer.dataset.surface = 'composer';
+    const draft = document.createElement('textarea');
+    const otherField = document.createElement('input');
+    composer.append(draft);
+    workspace.append(composer, otherField);
+    document.body.append(workspace);
+    const openChat = { ...shortcut('dock.openConversation'), key: 'o' };
+    const commandFrom = (target: HTMLElement, key = 'o') => {
+      const event = new KeyboardEvent('keydown', { key });
+      Object.defineProperty(event, 'target', { value: target });
+      return event;
+    };
+
+    try {
+      expect(shouldIgnoreShortcut(openChat, commandFrom(draft))).toBe(true);
+      workspace.dataset.chatWorkspace = 'true';
+      expect(shouldIgnoreShortcut(openChat, commandFrom(draft))).toBe(false);
+      expect(shouldIgnoreShortcut(openChat, commandFrom(otherField))).toBe(
+        true,
+      );
+      expect(
+        shouldIgnoreShortcut(
+          { ...openChat, key: 'c' },
+          commandFrom(draft, 'c'),
+        ),
+      ).toBe(true);
+
+      const modal = document.createElement('div');
+      modal.setAttribute('aria-modal', 'true');
+      workspace.append(modal);
+      expect(shouldIgnoreShortcut(openChat, commandFrom(draft))).toBe(true);
+    } finally {
+      workspace.remove();
+    }
+  });
+
   test('blocks the launcher while a modal is open, then allows it from editable active chat', () => {
     const modal = document.createElement('div');
     modal.setAttribute('aria-modal', 'true');

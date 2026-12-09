@@ -117,6 +117,7 @@ export function usePluginCatalogInstall({
 
   const confirmPluginInstall = async (
     installAgainWhileInactive = false,
+    agentEngines?: Record<string, string | null>,
     placement?: AppPlacement,
   ) => {
     const preview = pluginInstallPreview;
@@ -153,7 +154,8 @@ export function usePluginCatalogInstall({
           },
           {
             label: 'Install again anyway',
-            onClick: () => void confirmPluginInstall(true, placement),
+            onClick: () =>
+              void confirmPluginInstall(true, agentEngines, placement),
           },
         ],
         'warning',
@@ -338,6 +340,8 @@ export function usePluginCatalogInstall({
           : {}),
       },
       skip: Array.from(previewSkips),
+      // #6085: the engine picked for each contributed Agent in the preview.
+      ...(agentEngines ? { agentEngines } : {}),
     };
     pluginMutation.mutate(variables, callbacks);
   };
@@ -362,8 +366,9 @@ export function usePluginCatalogInstall({
           return next;
         })
       }
-      onConfirm={(_dataPolicy, _agentEngines, placement) =>
-        void confirmPluginInstall(false, placement)
+      installRoute="registry"
+      onConfirm={(_dataPolicy, agentEngines, placement) =>
+        void confirmPluginInstall(false, agentEngines, placement)
       }
     />
   ) : null;

@@ -1,4 +1,7 @@
 export const DIALOG_HISTORY_KEY = '__stationDialog';
+/** A navigation entry that shares a layer's marker and has its own index. */
+export const DIALOG_INDEXED_KEY = '__stationDialogIndexed';
+export const MOBILE_READER_HISTORY_PREFIX = 'station-mobile-reader:';
 /**
  * Stamped on the entry a layer is pushed over (#5876): the entry's own state
  * says it is one of ours, so a browser-made fragment entry, which has no state
@@ -28,12 +31,14 @@ const DIALOG_CLOSED_KEY = '__stationDialogClosed';
 /**
  * A history state without this module's entry stamps. A new route's entry is
  * made from the state of the entry it leaves; it must not inherit the stamp
- * that identifies the entry beneath a layer, a fragment, or a closed layer.
+ * that identifies an indexed layer continuation, an entry beneath a layer,
+ * a fragment, or a closed layer.
  */
 export function withoutDialogStamps(
   state: Record<string, unknown>,
 ): Record<string, unknown> {
   const {
+    [DIALOG_INDEXED_KEY]: _i,
     [DIALOG_BENEATH_KEY]: _b,
     [DIALOG_FRAGMENT_KEY]: _f,
     [DIALOG_CLOSED_KEY]: _c,
@@ -94,40 +99,20 @@ interface DialogHistoryEntry {
 let registrations = 0;
 
 /**
- * Stamps the entry a collapsed dialog layer leaves behind as a navigable entry
- * of the navigation store's own — see `collapseDialogLayer` below for why the
- * residue needs an identity rather than the one it inherited.
- *
- * A hook rather than a direct call because the navigation store imports THIS
- * module for `DIALOG_HISTORY_KEY`; importing it back would close a cycle. The
- * store installs this at module init, so the unregistered fallback describes a
- * build — or an isolated test — that has not loaded the store.
- *
- * Adoption is two-phase on purpose. The adopter only DERIVES the residue's
- * state; the `commit` it hands back is what moves the store's own bookkeeping,
- * and the caller runs it strictly after the history write returns. A store that
- * advanced while producing the state would be left permanently one ahead of
- * history if that write threw — WebKit rate-limits history mutations with a
- * SecurityError — and every later traversal delta would be wrong.
+ * The store derives state for a collapsed layer or a linked reader fragment.
+ * Its commit runs after the history write succeeds, so a rejected write
+ * leaves the store's index in place.
  */
-interface CollapsedEntryAdoption {
-  state: Record<string, unknown>;
-  commit: () => void;
-}
+type EntryAdopter = (state: Record<string, unknown>) => () => void;
 
-type CollapsedEntryAdopter = (
-  state: Record<string, unknown>,
-) => CollapsedEntryAdoption;
-
-let adoptCollapsedEntry: CollapsedEntryAdopter | null = null;
+let adoptCollapsedEntry: EntryAdopter | null = null;
 
 /**
- * Last registration wins and there is no unregister: the adopter is a single
- * slot, not a subscriber list. Passing `null` clears it back to the fallback.
+ * The store installs the collapse adopter at startup to avoid an import cycle.
+ * Passing null clears it. For fragments the store calls the layer directly
+ * and passes the adopter with the call.
  */
-export function setCollapsedDialogEntryAdopter(
-  adopter: CollapsedEntryAdopter | null,
-) {
+export function setCollapsedDialogEntryAdopter(adopter: EntryAdopter | null) {
   adoptCollapsedEntry = adopter;
 }
 
@@ -217,8 +202,21 @@ function pushDialogEntry(id: string, token: string): boolean {
 
 /** The state of an entry without the marker that makes it a layer's own. */
 function withoutLayerMarker(state: unknown): Record<string, unknown> {
-  const { [DIALOG_HISTORY_KEY]: _marker, ...kept } = plainState(state) ?? {};
+  const {
+    [DIALOG_HISTORY_KEY]: _marker,
+    [DIALOG_INDEXED_KEY]: _indexed,
+    ...kept
+  } = plainState(state) ?? {};
   return kept;
+}
+
+function replaceAdoptedEntry(
+  state: Record<string, unknown>,
+  adopt?: EntryAdopter | null,
+) {
+  const commit = adopt?.(state);
+  window.history.replaceState(state, '', window.location.href);
+  commit?.();
 }
 
 /**
@@ -231,22 +229,15 @@ function withoutLayerMarker(state: unknown): Record<string, unknown> {
  * index it already found — so leaving it untouched makes the store read a
  * delta of 0 on the next Back and skip `runNavigationGuards` entirely, which
  * would let a Back off this entry abandon a dirty editor without asking. The
- * store assigns the index a `pushState` of its own would have.
+ * store assigns the index a `pushState` of its own would have. A linked
+ * reader entry already has its own index and keeps it on close.
  */
-function collapseDialogLayer() {
+function collapseDialogLayer(indexed: boolean) {
   // `markerFromState` matched, so the live state is an object carrying this
   // layer's id; that is all it derives, and all this needs.
   const kept = withoutLayerMarker(window.history.state);
   delete kept[DIALOG_BENEATH_KEY];
-  const adoption = adoptCollapsedEntry?.(kept);
-  window.history.replaceState(
-    adoption?.state ?? kept,
-    '',
-    window.location.href,
-  );
-  // Only once the entry really carries the index: a throwing `replaceState`
-  // must leave the store's bookkeeping where it was, not one ahead of history.
-  adoption?.commit();
+  replaceAdoptedEntry(kept, indexed ? null : adoptCollapsedEntry);
 }
 
 /**
@@ -395,10 +386,11 @@ function skipClosedEntry(
  * reload, or a rejected `replaceState`) falls back to the address it was
  * pushed at: an entry there is the one beneath it.
  *
- * A Back from the fragment entry then returns to the layer's own entry, which
- * undoes the fragment change and keeps the layer; the next Back closes it.
+ * Back from the fragment undoes the change and keeps the layer. A linked
+ * reader fragment returns to the linked chat's entry first. Back past the
+ * layer's own entry closes it.
  */
-function landedOnFragmentEntry(layer: DialogHistoryEntry) {
+function landedOnFragmentEntry(layer: DialogHistoryEntry, sourceUrl?: URL) {
   // The entry this layer sits over carries its beneath stamp. It is the entry
   // a Back off the layer lands on, whatever else it carries: a fragment stamp
   // an earlier registration of the same layer left on it does not make it a
@@ -411,10 +403,10 @@ function landedOnFragmentEntry(layer: DialogHistoryEntry) {
     return true;
   if (window.history.state != null) return false;
   if (!layer.stamped && window.location.href === layer.pushedUrl) return false;
-  const pushed = new URL(layer.pushedUrl, window.location.href);
+  const page = sourceUrl ?? new URL(layer.pushedUrl, window.location.href);
   return (
-    window.location.origin === pushed.origin &&
-    window.location.pathname === pushed.pathname
+    window.location.origin === page.origin &&
+    window.location.pathname === page.pathname
   );
 }
 
@@ -432,6 +424,54 @@ function layersLeftBehind(landed: number | undefined): DialogHistoryEntry[] {
     return own !== undefined && landed < own;
   });
   return lowest < 0 ? [] : entries.slice(lowest);
+}
+
+function stampFragmentEntry(layer: DialogHistoryEntry, adopt?: EntryAdopter) {
+  const state: Record<string, unknown> = {
+    [DIALOG_FRAGMENT_KEY]: layer.token,
+  };
+  if (adopt) {
+    state[DIALOG_HISTORY_KEY] = layer.id;
+    state[DIALOG_INDEXED_KEY] = true;
+  }
+  try {
+    replaceAdoptedEntry(state, adopt);
+  } catch {
+    // A rejected write leaves the entry recognizable by its lack of state.
+  }
+}
+
+/** Lets the store adopt a fragment before any of its subscribers read it. */
+export function adoptDialogFragmentEntry(
+  event: PopStateEvent,
+  source: unknown,
+  sourceUrl: URL,
+  adopt: EntryAdopter,
+) {
+  const top = entries.at(-1);
+  if (
+    !event.isTrusted ||
+    suppressNextPop ||
+    !top?.published ||
+    !top.id.startsWith(MOBILE_READER_HISTORY_PREFIX) ||
+    window.history.state != null ||
+    window.location.search !== sourceUrl.search ||
+    markerFromState(source) !== top.id
+  )
+    return;
+
+  const departed = positionOfEntry(departedKey);
+  const landed = positionOfEntry(currentEntryKey());
+  if (
+    (departed !== undefined &&
+      landed !== undefined &&
+      landed !== departed + 1) ||
+    layersLeftBehind(landed).length > 0 ||
+    !landedOnFragmentEntry(top, sourceUrl)
+  )
+    return;
+
+  stampFragmentEntry(top, adopt);
 }
 
 function handlePopState(event: PopStateEvent) {
@@ -462,17 +502,7 @@ function handlePopState(event: PopStateEvent) {
   if (left.length === 0 && event.isTrusted && landedOnFragmentEntry(top)) {
     // Remember it: the app may give it state later (a query rewrite), and
     // Back or Forward onto it must still read as a fragment entry.
-    if (window.history.state == null) {
-      try {
-        window.history.replaceState(
-          { [DIALOG_FRAGMENT_KEY]: top.token },
-          '',
-          window.location.href,
-        );
-      } catch {
-        // Without the stamp it is told apart by having no state, as before.
-      }
-    }
+    if (window.history.state == null) stampFragmentEntry(top);
     return;
   }
   const closing = !event.isTrusted
@@ -496,6 +526,8 @@ function ensureListener() {
   window.navigation?.addEventListener?.('navigate', (event) => {
     if (event.navigationType === 'traverse') departedKey = currentEntryKey();
   });
+  // The store listens from module initialization. It must see the empty
+  // linked fragment entry before this listener gives ordinary fragments state.
   window.addEventListener('popstate', handlePopState);
   listening = true;
 }
@@ -583,7 +615,9 @@ export function registerDialogHistory(
         return;
       }
 
-      if (window.location.href === entry.pushedUrl) {
+      const indexed =
+        plainState(window.history.state)?.[DIALOG_INDEXED_KEY] === true;
+      if (!indexed && window.location.href === entry.pushedUrl) {
         markOrphaned(id);
         if (entry.host?.removed) {
           strandedLayer = { id, url: entry.pushedUrl };
@@ -619,7 +653,7 @@ export function registerDialogHistory(
       // second press to close the outer dialog, while a registered guard's
       // restore/replay bounce closes it on the first. Unreachable today — no
       // nested dialog writes the URL.
-      collapseDialogLayer();
+      collapseDialogLayer(indexed);
     });
   };
 }

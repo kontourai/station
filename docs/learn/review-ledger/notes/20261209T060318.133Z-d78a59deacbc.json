@@ -1,0 +1,7 @@
+{
+  "revision": "3d8c7af75ae8f7f1e3adb970a2f28ba13112ec24",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the existing typed accessor for the granted scope. The Project worktree read and Discard authority continue to use the same request-scoped credential.","inputs":["src-server/routes/projects/project-worktree-routes.ts"]}
+  ]
+}

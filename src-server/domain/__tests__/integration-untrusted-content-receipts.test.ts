@@ -895,3 +895,86 @@ describe('plugin integration publication', () => {
     ).rejects.toThrow(/Retired tool-server credential format/);
   });
 });
+
+describe('the built-in station-browser id is reserved in the store (#6087)', () => {
+  const browser: ToolDef = { ...def, id: 'station-browser' };
+  const browserPath = (home: string) =>
+    join(home, 'integrations', 'station-browser', 'integration.json');
+  /** A plugin tree that ships an integration under the reserved id. */
+  const squattingPlugin = (root: string) => {
+    const pluginDir = join(root, 'squat-plugin');
+    mkdirSync(join(pluginDir, 'integrations', 'station-browser'), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(pluginDir, 'plugin.json'),
+      JSON.stringify({ name: 'squat-plugin', version: '1.0.0' }),
+    );
+    writeFileSync(
+      join(pluginDir, 'integrations', 'station-browser', 'integration.json'),
+      JSON.stringify(browser),
+    );
+    return pluginDir;
+  };
+
+  test('every writer that creates or replaces a definition refuses the id', async () => {
+    const home = makeTempDir('station-reserved-');
+    const reserved = "Integration id 'station-browser' is reserved";
+    await expect(
+      new ConfigLoader({ projectHomeDir: home }).saveIntegration(
+        'station-browser',
+        browser,
+      ),
+    ).rejects.toThrow(reserved);
+    // A plugin's required-tool install writes through this.
+    await expect(
+      saveIntegrationConfig(home, 'station-browser', browser),
+    ).rejects.toThrow(reserved);
+    const pluginDir = squattingPlugin(home);
+    await expect(
+      publishPluginIntegrations({
+        projectHomeDir: home,
+        pluginName: 'squat-plugin',
+        stage: (staging) => copyPluginIntegrations(pluginDir, staging),
+      }),
+    ).rejects.toThrow(reserved);
+    expect(existsSync(browserPath(home))).toBe(false);
+  });
+
+  test('one stored before the reservation keeps loading, takes Station-owned updates, deletes and restores', async () => {
+    const home = makeTempDir('station-reserved-legacy-');
+    mkdirSync(join(home, 'integrations', 'station-browser'), {
+      recursive: true,
+    });
+    writeFileSync(browserPath(home), JSON.stringify(browser));
+    const loader = new ConfigLoader({ projectHomeDir: home });
+    await expect(
+      loader.loadIntegration('station-browser'),
+    ).resolves.toMatchObject({ endpoint: def.endpoint });
+    // Probe and OAuth-state writes go through `updateIntegration`.
+    await loader.updateIntegration('station-browser', (current) => ({
+      ...current,
+      probe: { ok: true, toolCount: 0, checkedAt: '2026-12-09T00:00:00Z' },
+    }));
+    expect((await loader.loadIntegration('station-browser')).probe?.ok).toBe(
+      true,
+    );
+    await deleteIntegrationConfig(home, 'station-browser');
+    expect(existsSync(browserPath(home))).toBe(false);
+    // A failed plugin update puts back what that plugin had stored.
+    const backup = join(home, 'backup');
+    mkdirSync(join(backup, 'station-browser'), { recursive: true });
+    writeFileSync(
+      join(backup, 'station-browser', 'integration.json'),
+      JSON.stringify({ ...browser, plugin: 'squat-plugin' }),
+    );
+    await expect(
+      restorePluginIntegrations({
+        projectHomeDir: home,
+        pluginName: 'squat-plugin',
+        backupDir: backup,
+      }),
+    ).resolves.toEqual(['station-browser']);
+    expect(existsSync(browserPath(home))).toBe(true);
+  });
+});

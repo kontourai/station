@@ -77,6 +77,16 @@ export const NOTIFICATION_SOUND_VALUES = [
  */
 export const INBOX_SCOPE_CURRENT_PROJECT = 'current-project';
 
+export const INBOX_STATUSES = [
+  'All statuses',
+  'Needs attention',
+  'Running',
+  'Waiting',
+  'Open',
+  'Finished',
+] as const;
+export type InboxStatusFilter = (typeof INBOX_STATUSES)[number];
+
 export const INBOX_SECTION_IDS = [
   'pinned',
   'needsYou',
@@ -409,6 +419,7 @@ export interface DeviceSettings {
    * `INBOX_SCOPE_CURRENT_PROJECT` (the project page on screen, else all work).
    */
   inboxScope: string;
+  inboxStatus: InboxStatusFilter;
   inboxOpen: boolean;
   inboxSections: InboxSectionsState;
   /** archive#3314: sidebar "Open chats"/"Drafts" collapse + removal state. */
@@ -999,6 +1010,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: INBOX_SCOPE_CURRENT_PROJECT,
   }),
   defineDeviceSetting({
+    key: 'inboxStatus',
+    scope: 'device',
+    descriptor: { kind: 'enum', values: INBOX_STATUSES },
+    label: 'Chat status',
+    help: 'Filter Chats by status on this device.',
+    description: 'Saved Chat status filter.',
+    defaultValue: 'All statuses',
+  }),
+  defineDeviceSetting({
     key: 'inboxOpen',
     scope: 'device',
     descriptor: { kind: 'boolean' },
@@ -1496,6 +1516,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'chatDockAutoHide',
   'diffStyle',
   'diffWrap',
+  'inboxStatus',
   'sidebarSections',
   'shortcutOverrides',
   'skillShortcuts',
