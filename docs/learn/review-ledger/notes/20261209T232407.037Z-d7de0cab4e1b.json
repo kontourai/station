@@ -1,16 +1,16 @@
 {
-  "revision": "dc01d04ce1fe35a81147d9fdb87aa8b846af613e",
+  "revision": "6284f721ce5727da784dd30c7966207081116d42",
 
   "notes": [
-    {"path":"docs/architecture/module-map.md","note":"Reviewed the routes and workspace declarations for Review reads and notification policy. The project Review remains in the workspace route and notification delivery remains server owned.","inputs":["docs/architecture/module-map.md","src-ui/src/components/review/ReviewLayout.tsx","src-server/runtime/routes/runtime-route-support.ts"]},
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the routes and workspace declarations for Review reads and notification policy. The project Review remains in the workspace route and notification delivery remains server owned.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/runtime-route-support.ts","src-ui/src/components/review/ReviewLayout.tsx"]},
 
     {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked source ownership for the scoped Chats handoff. The shell preview gate now restores the project dock when the Chats workspace is off.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/App.tsx"]},
 
-    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked Review evidence and the retired notification preview switch. Evidence and authorization inputs are unchanged, and a stale link now leaves the Project review list visible.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-ui/src/components/review/ReviewLayout.tsx","src-server/runtime/routes/runtime-route-support.ts"]},
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked Review evidence and the retired notification preview switch. Evidence and authorization inputs are unchanged, and a stale link now leaves the Project review list visible.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-server/runtime/routes/runtime-route-support.ts","src-ui/src/components/review/ReviewLayout.tsx"]},
 
-    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the operations wiring and Project review projections. The same service owns delivery policy, and Review retains its project-scoped reads.","inputs":["docs/contexts/operations/CONTEXT.md","src-ui/src/components/review/ReviewLayout.tsx","src-server/runtime/routes/runtime-route-support.ts"]},
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the operations wiring and Project review projections. The same service owns delivery policy, and Review retains its project-scoped reads.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/runtime/routes/runtime-route-support.ts","src-ui/src/components/review/ReviewLayout.tsx"]},
 
-    {"path":"docs/design/automations.md","note":"Checked the use of delivery policy. Automation notification sources keep their existing rules, while the retired Project override is no longer threaded through runtime wiring.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md","docs/security/remote-access-threat-model.md","src-server/runtime/routes/runtime-route-support.ts"]},
+    {"path":"docs/design/automations.md","note":"Checked the use of delivery policy. Automation notification sources keep their existing rules, while the retired Project override is no longer threaded through runtime wiring.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md","src-server/runtime/routes/runtime-route-support.ts"]},
 
     {"path":"docs/design/developer-surface.md","note":"The shell change affects project-scoped Chats redirects. It does not change the developer entry points or flags in the cited shell.","inputs":["docs/design/developer-surface.md","src-ui/src/App.tsx"]},
 
@@ -48,7 +48,7 @@
 
     {"path":"docs/guides/testing.md","note":"Checked gallery setup and capture sequencing. New Project variants assert theme and targeted visual differences using the existing fixture runner.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
 
-    {"path":"docs/guides/web-push-notifications.md","note":"Checked notification routing and planner scope. Station defaults govern finished-chat and approval records. Project agent mutes continue to apply before channel selection.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/notification-delivery-wiring.ts","src-server/services/notifications/delivery/policy.ts","src-server/services/notifications/delivery/router.ts","src-server/runtime/routes/runtime-route-support.ts","src-ui/src/App.tsx"]},
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked notification routing and planner scope. Station defaults govern finished-chat and approval records. Project agent mutes continue to apply before channel selection.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/notification-delivery-wiring.ts","src-server/runtime/routes/runtime-route-support.ts","src-server/services/notifications/delivery/policy.ts","src-server/services/notifications/delivery/router.ts","src-ui/src/App.tsx"]},
 
     {"path":"docs/learn/walkthroughs.md","note":"Checked the retained Project walkthrough against the new Flow and Review detail wrapper. The Project Overview and Tasks examples still apply.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProjectPage.css"]},
 
@@ -56,9 +56,9 @@
 
     {"path":"docs/reference/outside-agent-oauth.md","note":"The Vite main-chunk assertion concerns local Home projections. Outside Agent OAuth configuration, callback and exchange are untouched.","inputs":["docs/reference/outside-agent-oauth.md","vite.config.ts"]},
 
-    {"path":"docs/reference/sdk.md","note":"The member shared-work refresh still uses the same scoped read and existing Retry path. The retired policy flag was internal to the server.","inputs":["docs/reference/sdk.md","src-ui/src/views/project-page/MemberProjectPage.tsx","src-server/routes/projects/coding.ts","src-server/runtime/routes/runtime-route-support.ts"]},
+    {"path":"docs/reference/sdk.md","note":"The member shared-work refresh still uses the same scoped read and existing Retry path. The retired policy flag was internal to the server.","inputs":["docs/reference/sdk.md","src-server/runtime/routes/runtime-route-support.ts","src-ui/src/views/project-page/MemberProjectPage.tsx"]},
 
-    {"path":"docs/reference/shared.md","note":"Checked that the route tags and preference payload shapes are unchanged. The agent mute action now names the same write scope it has in delivery.","inputs":["docs/reference/shared.md","packages/contracts/src/layout.ts","src-ui/src/components/notifications/NotificationEnvelopeControls.tsx","tests/screenshots.spec.ts"]},
+    {"path":"docs/reference/shared.md","note":"Checked that the route tags and preference payload shapes are unchanged. The agent mute action now names the same write scope it has in delivery.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts","packages/contracts/src/layout.ts","src-ui/src/components/notifications/NotificationEnvelopeControls.tsx"]},
 
     {"path":"docs/reference/usage-telemetry.md","note":"The gallery change affects Project-theme fixture setup and verification. Telemetry controls, fixture choices and delivery are unchanged.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
 
