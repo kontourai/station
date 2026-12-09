@@ -16,7 +16,10 @@ import {
 } from '@kontourai/station-connect';
 import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts';
 import type { PeerEnrollment } from '@kontourai/station-contracts/environment-security';
-import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
+import {
+  pairingApprovalCopy,
+  pairingStateCopy,
+} from '@kontourai/station-contracts/pairing-copy';
 import {
   useCancelPeerEnrollmentMutation,
   useCompletePeerEnrollmentMutation,
@@ -331,21 +334,25 @@ export function ConnectStationDialog({
       },
     });
   };
+  const start = useStartPeerEnrollmentMutation(controller.apiBase, scope);
   const peerStatus = usePeerEnrollmentQuery(
     controller.apiBase,
     reservation,
     scope,
     {
-      enabled: Boolean(reservation) && peerAvailable,
-      refetchInterval:
-        enrollment?.status === 'connected' || enrollment?.status === 'cancelled'
-          ? undefined
-          : 3_000,
+      enabled: Boolean(reservation) && peerAvailable && !start.isPending,
+      refetchInterval: (query) => {
+        const status = query.state.data?.status ?? enrollment?.status;
+        return status === 'connected' ||
+          status === 'cancelled' ||
+          status === 'mismatch'
+          ? false
+          : 3_000;
+      },
     },
   );
   const observed =
     stale || peerStatus.isError ? undefined : (peerStatus.data ?? enrollment);
-  const start = useStartPeerEnrollmentMutation(controller.apiBase, scope);
   const complete = useCompletePeerEnrollmentMutation(controller.apiBase, scope);
   const cancel = useCancelPeerEnrollmentMutation(controller.apiBase, scope);
   const acceptEnrollment = (result: PeerEnrollment) => {
@@ -354,14 +361,13 @@ export function ConnectStationDialog({
     complete.reset();
     cancel.reset();
   };
-  const requestPeer = () => {
+  const requestPeer = (id = reservation ?? randomCorrelationId()) => {
     if (!destination || !peerAvailable) {
       setError(
         'Station access changed. Reopen setup from the original Station.',
       );
       return;
     }
-    const id = reservation ?? randomCorrelationId();
     try {
       sessionStorage.setItem(
         reservationKey(destination),
@@ -373,6 +379,7 @@ export function ConnectStationDialog({
       );
       return;
     }
+    if (id !== reservation) setEnrollment(undefined);
     setReservation(id);
     start.mutate(
       {
@@ -803,7 +810,7 @@ export function ConnectStationDialog({
                   <>
                     <MatchNumber
                       value={peerNumber}
-                      note="Whoever approves types this number."
+                      note={pairingApprovalCopy.numberNote}
                     />
                     <MatchNumberApprovalLocations
                       stationName={destination.label}
@@ -819,7 +826,7 @@ export function ConnectStationDialog({
                     operator session on {controller.name}.
                   </p>
                 ) : null}
-                {observed && !peerAuthorityRefused ? (
+                {observed && !peerMismatch && !peerAuthorityRefused ? (
                   <p>Approval expires: {formatDateTime(observed.expiresAt)}</p>
                 ) : null}
                 {peerNeedsRetry && !peerAuthorityRefused ? (
@@ -835,7 +842,17 @@ export function ConnectStationDialog({
                     request.
                   </p>
                 ) : null}
-                {status !== 'connected' && status !== 'cancelled' ? (
+                {peerMismatch ? (
+                  <Button
+                    variant="primary"
+                    disabled={
+                      peerBusy || !peerAvailable || peerAuthorityRefused
+                    }
+                    onClick={() => requestPeer(randomCorrelationId())}
+                  >
+                    Ask again
+                  </Button>
+                ) : status !== 'connected' && status !== 'cancelled' ? (
                   <ActionRow
                     label="Peer request actions"
                     overflowLabel="More peer request actions"
@@ -843,7 +860,7 @@ export function ConnectStationDialog({
                       peerNeedsRetry ? (
                         <Button
                           disabled={peerBusy || !peerAvailable}
-                          onClick={requestPeer}
+                          onClick={() => requestPeer()}
                         >
                           Retry this same request
                         </Button>

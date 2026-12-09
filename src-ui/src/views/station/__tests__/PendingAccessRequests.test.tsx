@@ -346,6 +346,28 @@ describe('a device asking for access, at the top of the page', () => {
     });
   });
 
+  it('opens the exact account request selected from the Devices rows', () => {
+    state.requests = [
+      request({ requiresAccountBinding: true }),
+      request({
+        deviceName: 'Another browser',
+        source: { requestId: 'req-2' },
+        requiresAccountBinding: true,
+      }),
+    ];
+    render(<PendingAccessRequests />);
+    const row = screen
+      .getAllByRole('listitem')
+      .find((item) => within(item).queryByText(/Another browser/));
+    expect(row).toBeDefined();
+    fireEvent.click(within(row!).getByRole('button', { name: 'Review' }));
+    expect(consumePendingConnectionsModal()).toEqual({
+      mode: 'pair-host',
+      focusRequestId: 'req-2',
+    });
+    expect(state.confirm).not.toHaveBeenCalled();
+  });
+
   it('lists every device that is asking, each with its own decision', () => {
     state.requests = [
       request(),

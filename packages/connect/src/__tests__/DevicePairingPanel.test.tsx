@@ -3782,6 +3782,67 @@ describe('explicit verified-person pairing consent', () => {
     },
   );
 
+  test('names inline number fields by device when several requests are listed', async () => {
+    const target = {
+      requestId: 'phone-request',
+      offerId: 'phone-offer',
+      deviceName: 'Phone',
+      status: 'pending',
+      scope: 'orchestration:read',
+      expiresAt: Date.now() + 60_000,
+    };
+    const other = {
+      ...target,
+      requestId: 'laptop-request',
+      offerId: 'laptop-offer',
+      deviceName: 'Laptop',
+    };
+    const request = vi.fn<typeof fetch>(async (input) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/api/pairing/requests')
+        return response({ requests: [target, other] });
+      if (path === '/api/pairing/devices') return response({ devices: [] });
+      if (path === '/api/pairing/requests/laptop-request/confirm')
+        return response({ ...other, status: 'confirmed' });
+      return response({ error: 'unexpected' }, 500);
+    });
+    render(
+      <HostDevicePairingPanel
+        apiBase="https://station.example.test"
+        publicEndpoint="https://station.example.test"
+        getCredential={() => 'operator-credential'}
+        request={request}
+        onCancel={vi.fn()}
+      />,
+    );
+    const laptop = await screen.findByRole('textbox', {
+      name: 'Number shown on the device for Laptop',
+    });
+    const phone = screen.getByRole('textbox', {
+      name: 'Number shown on the device for Phone',
+    });
+    for (const input of [laptop, phone]) {
+      expect((input as HTMLInputElement).labels?.[0]?.textContent).toBe(
+        'Number shown on the device',
+      );
+    }
+    fireEvent.change(laptop, { target: { value: MATCH_NUMBER } });
+    expect((phone as HTMLInputElement).value).toBe('');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[1]!);
+    await waitFor(() =>
+      expect(
+        request.mock.calls
+          .filter(([, init]) => init?.method === 'POST')
+          .map(([url, init]) => [new URL(String(url)).pathname, init?.body]),
+      ).toEqual([
+        [
+          '/api/pairing/requests/laptop-request/confirm',
+          JSON.stringify({ matchNumber: MATCH_NUMBER }),
+        ],
+      ]),
+    );
+  });
+
   test('focused account review offers only the requested browser and posts its exact request', async () => {
     const base = 'https://station.example.test';
     const target = {

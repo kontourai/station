@@ -7,6 +7,7 @@ import {
   useConnections,
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
+import { pairingApprovalCopy } from '@kontourai/station-contracts/pairing-copy';
 import { useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -127,16 +128,16 @@ export function ShareAnswerPairingPrompt() {
       {state.phase === 'requested' && (
         <>
           <span className="share-answer__status" role="status">
-            Requested.
-            {matchNumber && (
-              <MatchNumber
-                value={matchNumber}
-                note="Whoever approves on this Station types it."
-                compact
-              />
-            )}{' '}
-            Approve this browser in Devices with access, then share again.
+            Requested. Approve this browser in Devices with access, then share
+            again.
           </span>
+          {matchNumber && (
+            <MatchNumber
+              value={matchNumber}
+              note={pairingApprovalCopy.numberNote}
+              compact
+            />
+          )}
           <button
             type="button"
             className="share-answer__button"

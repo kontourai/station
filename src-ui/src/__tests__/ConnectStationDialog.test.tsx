@@ -577,6 +577,72 @@ describe('Connect Station grant composition', () => {
     expect(actions.getAllByRole('button')).toHaveLength(2);
   });
 
+  test('a peer mismatch starts a new reservation and shows its new number', async () => {
+    wire.start.mockImplementation(async (_base, input: PeerEnrollmentInput) =>
+      wire.start.mock.calls.length === 1
+        ? { ...pending, id: input.id, status: 'mismatch' }
+        : { ...pending, id: input.id, matchNumber: '007120' },
+    );
+    wire.get.mockImplementation(async (_base, id) =>
+      id === wire.start.mock.calls[0]?.[1].id
+        ? { ...pending, id, status: 'mismatch' }
+        : { ...pending, id, matchNumber: '007120' },
+    );
+    mount();
+    await identify();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    const peer = screen.getByRole('region', { name: 'Peer access' });
+    expect(await within(peer).findByText('Number didn’t match')).toBeTruthy();
+    expect(within(peer).queryByText(/Approval expires/)).toBeNull();
+    expect(
+      within(peer).queryByRole('group', { name: 'Peer request actions' }),
+    ).toBeNull();
+    const firstId = wire.start.mock.calls[0]?.[1].id;
+    fireEvent.click(within(peer).getByRole('button', { name: 'Ask again' }));
+    expect(await within(peer).findByText('007 120')).toBeTruthy();
+    expect(wire.start).toHaveBeenCalledTimes(2);
+    const secondId = wire.start.mock.calls[1]?.[1].id;
+    expect(secondId).not.toBe(firstId);
+    expect(wire.start.mock.calls[1]?.[1]).toMatchObject({
+      apiBase: 'https://destination.test',
+      environmentId: 'remote-station',
+    });
+    expect(
+      sessionStorage.getItem(
+        'station-peer-enrollment:https://controller.test:controller-authority:https://destination.test:remote-station',
+      ),
+    ).toContain(secondId);
+    expect(wire.complete).not.toHaveBeenCalled();
+    expect(wire.cancel).not.toHaveBeenCalled();
+  });
+
+  test('starting a peer request waits for its reservation before reading status', async () => {
+    const start = Promise.withResolvers<PeerEnrollment>();
+    wire.start.mockReturnValueOnce(start.promise);
+    wire.get.mockImplementation(async (_base, id) => ({
+      ...pending,
+      id,
+      status: 'mismatch',
+    }));
+    mount();
+    await identify();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    await waitFor(() => expect(wire.start).toHaveBeenCalledOnce());
+    expect(wire.get).not.toHaveBeenCalled();
+    const id = wire.start.mock.calls[0]?.[1].id;
+    await act(async () =>
+      start.resolve({ ...pending, id, status: 'mismatch' }),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Ask again' }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Couldn't read the request status/)).toBeNull();
+  });
+
   test('an operator refusal keeps the peer reference while Device pairing remains available', async () => {
     wire.start.mockRejectedValue(
       new StationHttpError(403, 'insufficient_scope'),

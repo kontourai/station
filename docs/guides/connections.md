@@ -453,8 +453,9 @@ default picker.
 
 Once the sending Station confirms a peer request, **Check approval** completes
 that existing enrollment. Before confirmation, **Retry this same request** keeps
-its retained identity and destination. Each state offers cancellation separately;
-retry does not create a replacement automatically. If an exchange outcome is unknown, inspect or
+its retained identity and destination. The live request offers cancellation.
+If the number didn’t match, **Ask again** creates a new request for the same
+Station and shows its new number. If an exchange outcome is unknown, inspect or
 revoke the receiver's grant before starting again. Cancelling a local pending
 request does not revoke an already approved receiver grant. After confirmed
 cancellation, **Choose another Station** returns to destination selection.

@@ -14,6 +14,7 @@ export const pairingApprovalCopy = {
   incomplete: 'Type all six digits.',
   overlong: 'That’s more than six digits.',
   numberLabel: 'Number shown on the device',
+  numberNote: 'Whoever approves types this number.',
   numberHelp: (deviceName: string) =>
     `Type the six digits “${deviceName}” shows. A different number turns the request down.`,
 };

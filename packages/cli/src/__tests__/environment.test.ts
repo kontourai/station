@@ -630,6 +630,27 @@ describe('environment CLI commands', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  test('an explicitly selected request already missing from the list uses the shared decision copy', async () => {
+    const request = makeAccessApi([]);
+    await expect(
+      runEnvironmentCommand(
+        ['access', 'approve', 'decided-request', '--number=731904', '--force'],
+        {
+          createService: () => makeService(),
+          projectHome: '/tmp/station-home',
+          request,
+          stdout,
+          stderr,
+        },
+      ),
+    ).rejects.toThrow(
+      'That request has already been decided or has expired. Nothing was changed.',
+    );
+    expect(
+      request.mock.calls.some(([, path]) => String(path).endsWith('/confirm')),
+    ).toBe(false);
+  });
+
   test.each([
     {
       status: 409,

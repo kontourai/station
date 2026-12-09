@@ -4,6 +4,7 @@
 
 import {
   ConnectionStore,
+  ConnectionsProvider,
   type PendingPairingExchange,
   type SavedConnection,
 } from '@kontourai/station-connect';
@@ -58,6 +59,7 @@ let connections: unknown[] = [];
 let renderHostConnectionDetails:
   | ((connection: SavedConnection) => ReactNode)
   | undefined;
+let renderRealConnectionManager = false;
 let configData: any;
 let bundledStatus: BundledServerStatus | null = null;
 let platformProfile = {
@@ -259,27 +261,22 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
     attemptLocalSelfProvisionOnce: (
       ...args: Parameters<typeof attemptLocalSelfProvisionOnceMock>
     ) => attemptLocalSelfProvisionOnceMock(...args),
-    ConnectionManagerModal: ({
-      isOpen,
-      initialPanel,
-      initialPairingPayload,
-      pairingLinkError,
-      listFooterContent,
-      onRestartInjectedConnection,
-      onPairingSucceeded,
-      renderConnectionDetails,
-      onApprovalPending,
-    }: {
-      onApprovalPending?: (pending: PendingPairingExchange) => void;
-      isOpen: boolean;
-      renderConnectionDetails?: (connection: SavedConnection) => ReactNode;
-      initialPanel?: string;
-      initialPairingPayload?: string;
-      pairingLinkError?: string;
-      listFooterContent?: ReactNode;
-      onRestartInjectedConnection?: () => void;
-      onPairingSucceeded?: () => void;
-    }) => {
+    ConnectionManagerModal: (
+      props: React.ComponentProps<typeof actual.ConnectionManagerModal>,
+    ) => {
+      if (renderRealConnectionManager)
+        return <actual.ConnectionManagerModal {...props} />;
+      const {
+        isOpen,
+        initialPanel,
+        initialPairingPayload,
+        pairingLinkError,
+        listFooterContent,
+        onRestartInjectedConnection,
+        onPairingSucceeded,
+        renderConnectionDetails,
+        onApprovalPending,
+      } = props;
       renderHostConnectionDetails = renderConnectionDetails;
       return isOpen ? (
         <div data-testid="connection-manager">
@@ -293,7 +290,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
             <button
               type="button"
               data-testid="cm-restart-injected"
-              onClick={() => onRestartInjectedConnection()}
+              onClick={onRestartInjectedConnection as () => void}
             >
               restart
             </button>
@@ -311,7 +308,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
             <button
               type="button"
               data-testid="cm-pairing-succeeded"
-              onClick={() => onPairingSucceeded()}
+              onClick={onPairingSucceeded as () => void}
             >
               pairing succeeded
             </button>
@@ -531,6 +528,7 @@ function createStatus(overrides: Partial<SystemStatus> = {}): SystemStatus {
 
 describe('OnboardingGate', () => {
   beforeEach(() => {
+    renderRealConnectionManager = false;
     realTelemetryDisclosure = false;
     resetUsageTelemetryDisclosureDismissal();
     bannerStore.reset();
@@ -959,6 +957,66 @@ describe('OnboardingGate', () => {
     );
 
     expect(screen.getByText('Connection manager: pair-device')).toBeTruthy();
+  });
+
+  test('opens only the account request named by the Connections event', async () => {
+    currentStatus = chatReadyStatus();
+    renderRealConnectionManager = true;
+    const target = {
+      requestId: 'target-request',
+      offerId: 'target-offer',
+      deviceName: 'Selected browser',
+      status: 'pending',
+      source: 'same-origin',
+      requireAccountBinding: true,
+      expiresAt: Date.now() + 60_000,
+    };
+    const fetchFixture = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input) => {
+        const path = new URL(String(input)).pathname;
+        if (path === '/api/pairing/requests')
+          return Response.json({
+            requests: [
+              {
+                ...target,
+                requestId: 'other-request',
+                deviceName: 'Other browser',
+              },
+              target,
+            ],
+          });
+        if (path === '/api/pairing/devices')
+          return Response.json({ devices: [] });
+        return Response.json(
+          { error: 'unexpected fixture request' },
+          { status: 500 },
+        );
+      });
+    const view = render(
+      <ConnectionsProvider defaultUrl={activeConnectionUrl}>
+        <OnboardingGate>
+          <div>App</div>
+        </OnboardingGate>
+      </ConnectionsProvider>,
+    );
+    try {
+      act(() =>
+        openConnectionsModal({
+          mode: 'pair-host',
+          focusRequestId: target.requestId,
+        }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      const requests = await within(dialog).findByRole('region', {
+        name: 'Device access requests',
+      });
+      expect(await within(requests).findByText(target.deviceName)).toBeTruthy();
+      expect(within(requests).queryByText('Other browser')).toBeNull();
+    } finally {
+      view.unmount();
+      fetchFixture.mockRestore();
+    }
   });
 
   test('keeps a reviewed pairing offer open with a rejected link remedy', () => {

@@ -3,7 +3,7 @@ import {
   clearPendingExchange,
   loadPendingExchange,
 } from '@kontourai/station-connect';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -78,7 +78,25 @@ describe('ShareAnswerPairingPrompt', () => {
       endpoint: 'http://station.test:3141',
       deviceName: 'This browser',
     });
-    expect(await screen.findByText('482 913')).toBeTruthy();
+    const number = await screen.findByText('482 913');
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe(
+      'Requested. Approve this browser in Devices with access, then share again.',
+    );
+    expect(within(status).queryByText('482 913')).toBeNull();
+    expect(
+      screen.getByText('Whoever approves types this number.'),
+    ).toBeTruthy();
+    const openDevices = screen.getByRole('button', {
+      name: 'Open Devices with access',
+    });
+    expect(
+      status.compareDocumentPosition(number) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      number.compareDocumentPosition(openDevices) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(
       loadPendingExchange('http://station.test:3141', 'direct'),
     ).toMatchObject({

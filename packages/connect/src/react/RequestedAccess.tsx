@@ -201,6 +201,7 @@ export function MatchNumberApprovalLocations({
 
 export function MatchNumberField({
   deviceName,
+  includeDeviceName,
   value,
   onChange,
   error,
@@ -209,6 +210,7 @@ export function MatchNumberField({
   disabled,
 }: {
   deviceName: string;
+  includeDeviceName?: boolean;
   value: string;
   onChange: (value: string) => void;
   error: string | null;
@@ -241,6 +243,9 @@ export function MatchNumberField({
           autoCapitalize: 'off',
           spellCheck: false,
           enterKeyHint: 'done',
+          'aria-label': includeDeviceName
+            ? `${pairingApprovalCopy.numberLabel} for ${deviceName}`
+            : undefined,
           'aria-describedby': error ? helpId + ' ' + errorId : helpId,
           'aria-invalid': error ? true : undefined,
           onChange: (event) => {

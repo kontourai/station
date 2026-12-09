@@ -1313,7 +1313,7 @@ export function JoinDevicePairingPanel({
           <>
             <MatchNumber
               value={matchNumber}
-              note="Whoever approves types this number."
+              note={pairingApprovalCopy.numberNote}
             />
             <MatchNumberApprovalLocations stationName={target} />
           </>
@@ -2993,6 +2993,7 @@ export function HostDevicePairingPanel({
                 ) : (
                   <MatchNumberField
                     deviceName={request.deviceName}
+                    includeDeviceName={visibleRequests.length > 1}
                     value={entryFor(request).value}
                     error={entryFor(request).error}
                     onChange={(value) => setEntry(request, { value })}

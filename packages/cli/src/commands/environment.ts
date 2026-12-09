@@ -2317,10 +2317,7 @@ async function runLocalAccessCommand(
         : undefined;
   if (!selected) {
     if (explicitId) {
-      if (action === 'approve')
-        throw new Error(
-          'That request was already decided or has expired. Nothing was changed.',
-        );
+      if (action === 'approve') throw new Error(pairingApprovalCopy.decided);
       throw new Error(`No actionable access request matches ${explicitId}.`);
     }
     if (actionable.length === 0) {
