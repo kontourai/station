@@ -116,8 +116,10 @@ interface ChangedPath {
 }
 
 /** Every path `commit` would record: staged, unstaged and untracked. */
-async function changedPaths(root: string): Promise<ChangedPath[]> {
-  const output = await git(root, [
+export async function readWorkspaceChangedPaths(
+  runGit: (args: string[]) => Promise<string>,
+): Promise<ChangedPath[]> {
+  const output = await runGit([
     'status',
     '--porcelain=v1',
     '-z',
@@ -322,7 +324,7 @@ export async function commitRepository(
   const checked = await refuseByConfig(root, scope?.projectRoot);
   if ('refusal' in checked) return { ok: false, refusal: checked.refusal };
 
-  const changes = await changedPaths(root);
+  const changes = await readWorkspaceChangedPaths((args) => git(root, args));
   if (changes.length === 0) {
     return { ok: false, refusal: { code: 'nothing-to-commit' } };
   }

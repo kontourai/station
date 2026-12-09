@@ -1228,7 +1228,10 @@ This serializes one running Station process over its store; it is not a claim
 of cross-process coordination.
 
 The [personal routes](../../../src-server/routes/me/personal-layouts.ts) resolve the
-request's authenticated principal. Agent tools can list, read and propose through
+request's authenticated principal. Behind the `pane-apps` preview,
+`POST /api/me/layouts/from-plugin-pane` adds a visible installed plugin pane
+that needs no project as one such Board, idempotently. Agent tools can list,
+read and propose through
 [dedicated tools](../../../src-server/tools/station-control-personal-board-tools.ts)
 and the canonical SDK transport. Agent-originated requests cannot publish.
 The [runtime schema](../../../packages/sdk/src/personal-board.ts) bounds section

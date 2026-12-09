@@ -111,7 +111,7 @@ import {
 } from './framework-model-factory.js';
 import {
   inheritDirectModelIdentity,
-  modelConnectionConfigurationDigest,
+  modelConnectionBinding,
   modelGenerationIdentity,
   observeDirectModelIdentity,
 } from './model-generation-identity.js';
@@ -1606,19 +1606,17 @@ export class VoltAgentFramework {
     if (dispatchModel) return dispatchModel;
     const model = await createVoltAgentManagedModel({
       providerConnection: binding.providerConnection,
+      modelConnectionFailover:
+        config.dispatchEvidenceSource?.modelConnectionFailover,
       modelId: binding.modelId,
       spec,
       appConfig: config.appConfig,
     });
     if (typeof model === 'object' && model !== null)
-      return observeDirectModelIdentity(model, {
-        connectionId: binding.providerConnection.id,
-        modelId: binding.modelId,
-        providerType: binding.providerConnection.type,
-        configurationDigest: modelConnectionConfigurationDigest(
-          binding.providerConnection,
-        ),
-      });
+      return observeDirectModelIdentity(
+        model,
+        modelConnectionBinding(binding.providerConnection, binding.modelId),
+      );
     return model;
   }
 

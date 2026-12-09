@@ -1,0 +1,25 @@
+{
+  "revision": "427edd219e062190a8ad1d83fc2c4cdeb6a84f2c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"upsertSession now keeps a row's first non-null cwd; checked each citing page: none describes provider_session_state cwd being rewritten by an engine report, and session-api's 'a bound continuation preserves the workspace' claim is what this enforces.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"upsertSession now keeps a row's first non-null cwd; checked each citing page: none describes provider_session_state cwd being rewritten by an engine report, and session-api's 'a bound continuation preserves the workspace' claim is what this enforces.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"upsertSession now keeps a row's first non-null cwd; checked each citing page: none describes provider_session_state cwd being rewritten by an engine report, and session-api's 'a bound continuation preserves the workspace' claim is what this enforces.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"upsertSession now keeps a row's first non-null cwd; checked each citing page: none describes provider_session_state cwd being rewritten by an engine report, and session-api's 'a bound continuation preserves the workspace' claim is what this enforces.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"upsertSession now keeps a row's first non-null cwd; checked each citing page: none describes provider_session_state cwd being rewritten by an engine report, and session-api's 'a bound continuation preserves the workspace' claim is what this enforces.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"upsertSession now keeps a row's first non-null cwd; checked each citing page: none describes provider_session_state cwd being rewritten by an engine report, and session-api's 'a bound continuation preserves the workspace' claim is what this enforces.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"upsertSession now keeps a row's first non-null cwd; checked each citing page: none describes provider_session_state cwd being rewritten by an engine report, and session-api's 'a bound continuation preserves the workspace' claim is what this enforces.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"upsertSession now keeps a row's first non-null cwd; checked each citing page: none describes provider_session_state cwd being rewritten by an engine report, and session-api's 'a bound continuation preserves the workspace' claim is what this enforces.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"upsertSession now keeps a row's first non-null cwd; checked each citing page: none describes provider_session_state cwd being rewritten by an engine report, and session-api's 'a bound continuation preserves the workspace' claim is what this enforces.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"upsertSession now keeps a row's first non-null cwd; checked each citing page: none describes provider_session_state cwd being rewritten by an engine report, and session-api's 'a bound continuation preserves the workspace' claim is what this enforces.","inputs":["src-server/services/orchestration/event-store.ts"]}
+  ]
+}

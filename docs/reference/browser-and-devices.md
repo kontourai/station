@@ -158,7 +158,11 @@ satisfy that caller contract. A tool-supplied Session or Project ID cannot
 create authority.
 
 Claude Agents receive `station-browser` in-process unless the Agent switches it
-off. With the **Codex browser and device tools** Feature Preview enabled, a
+off. Listing `station-browser` in an Agent's `tools.mcpServers` is redundant:
+with no tool server of that id in the catalog, the entry names this built-in,
+so nothing is loaded or reported missing for it, and it does not give the
+browser to an engine that does not otherwise receive it (Station's own
+engine). A catalog tool server that reuses the id still loads as itself. With the **Codex browser and device tools** Feature Preview enabled, a
 Codex Agent can receive the same registrations through its Session's dynamic
 tool stream; a new Session whose Agent has Station Control also gets that whole
 catalog there, at `bound`, and no header token. On resume, Station accepts

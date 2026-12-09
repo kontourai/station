@@ -821,6 +821,16 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: {},
   }),
   defineSetting({
+    key: 'modelConnectionFallbacks',
+    scope: 'station',
+    descriptor: { kind: 'composite' },
+    label: 'Provider fallback order',
+    help: 'Choose the providers to try after a retryable refusal.',
+    description:
+      'Ordered fallback providers for each primary provider in the Provider failover preview.',
+    userFacing: false,
+  }),
+  defineSetting({
     key: 'providerAllowanceReceipts',
     scope: 'station',
     descriptor: { kind: 'composite' },
