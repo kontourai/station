@@ -31,7 +31,7 @@ export function createProjectWorktreeRoutes(deps: {
   canReachDiscard(request: Request): boolean;
   readWorktrees: ReadWorktrees;
   sizesPreview: FeaturePreviewSelector;
-  measureSizes: ReturnType<typeof createProjectWorktreeSizer>;
+  worktreeSizes: ReturnType<typeof createProjectWorktreeSizer>;
 }) {
   const app = new Hono();
   const mayRead = (request: Request) =>
@@ -39,6 +39,10 @@ export function createProjectWorktreeRoutes(deps: {
     getRuntimeAuthenticatedRequestPrincipal(request)?.kind === 'credential' &&
     stationControlRequestAuthority(request) === undefined &&
     !isNonPersonCaller(request);
+  const listFailure = (result: null | undefined) => ({
+    success: false,
+    error: result === null ? 'Could not list worktrees.' : CHECK_TIMEOUT_COPY,
+  });
   app.get('/:slug/worktrees', async (c) => {
     const request = c.req.raw;
     const notFound = () =>
@@ -65,20 +69,10 @@ export function createProjectWorktreeRoutes(deps: {
       (includeUnrecorded && !deps.canReadUnrecorded(request))
     )
       return notFound();
-    if (!result)
-      return c.json(
-        {
-          success: false,
-          error:
-            result === null ? 'Could not list worktrees.' : CHECK_TIMEOUT_COPY,
-        },
-        503,
-        NO_STORE,
-      );
+    if (!result) return c.json(listFailure(result), 503, NO_STORE);
     return c.json({ success: true, data: result.inventory }, 200, NO_STORE);
   });
   app.get('/:slug/worktrees/sizes', async (c) => {
-    const deadline = performance.now() + SIZE_REQUEST_MS;
     const request = c.req.raw;
     const notFound = () =>
       c.json({ success: false, error: 'Project not found' }, 404, NO_STORE);
@@ -93,27 +87,43 @@ export function createProjectWorktreeRoutes(deps: {
       requireSizesPreview();
       const project = deps.project(c.req.param('slug'));
       if (!project) return notFound();
-      const result = await deps.readWorktrees(
-        {
-          project,
-          authority: deps.authority(request),
-          includeUnrecorded: false,
-          mayDiscard: false,
-        },
-        deadline - performance.now(),
+      const authority = deps.authority(request);
+      const result = await deps
+        .readWorktrees(
+          { project, authority, includeUnrecorded: false, mayDiscard: false },
+          SIZE_REQUEST_MS,
+        )
+        .catch(() => null);
+      if (!deps.current(request)) return notFound();
+      requireSizesPreview();
+      if (!result) return c.json(listFailure(result), 503, NO_STORE);
+      if (request.signal.aborted)
+        return c.json(listFailure(undefined), 503, NO_STORE);
+      const data = deps.worktreeSizes.read(
+        JSON.stringify([project.id, authority.mode, authority.userId]),
+        result.present,
       );
-      if (!deps.current(request)) return notFound();
-      requireSizesPreview();
-      const data = result
-        ? await deps.measureSizes(result.present, deadline - performance.now())
-        : { sizes: [], complete: false };
-      if (!deps.current(request)) return notFound();
-      requireSizesPreview();
+      if (deps.worktreeSizes.busy()) {
+        const answered = new Set(
+          data.sizes.map(({ conversationId }) => conversationId),
+        );
+        for (const row of result.inventory.kept) {
+          if (answered.has(row.conversationId) || row.folderState !== 'unread')
+            continue;
+          data.sizes.push({
+            conversationId: row.conversationId,
+            size: {
+              state: 'not-measured',
+              reason: row.turnRunning ? 'turn-running' : 'busy',
+            },
+          });
+        }
+      }
       return c.json({ success: true, data }, 200, NO_STORE);
     } catch (error) {
       if (error instanceof FeaturePreviewDisabledError)
         return c.json(error.refusal, 404, NO_STORE);
-      throw error;
+      return c.json(listFailure(null), 503, NO_STORE);
     }
   });
   return app;

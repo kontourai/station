@@ -1758,8 +1758,12 @@ folder it can no longer check with Git.
 You can also open **Project settings → Chat workspace → Kept worktrees** to
 see which chats have kept folders. Turn on **Kept worktree sizes** in
 **Settings → Advanced → Feature previews** to see the size of each folder
-Station can check. **More than** means Station stopped before counting every
-entry. **Size unknown** means Station could not finish reading the folder.
+Station can check. Station measures one folder in the background at a time,
+starting with the least recently active chat. The number estimates the
+folder's size. Removing a folder with shared storage can free less space.
+**More than** shows the amount Station counted before reaching a limit or
+after skipping entries. **Size unknown** means Station could not read the
+folder. If a folder shows **Not measured**, use **Retry worktree sizes**.
 From the list you can open a chat or discard its worktree. Other linked
 checkouts leave out Project
 folders and checkouts where chats run directly. For paths with

@@ -3,10 +3,16 @@ export type ProjectWorktreeSize =
   | {
       state: 'partial';
       atLeastBytes: number;
-      stoppedBy: 'time' | 'entries' | 'other-device';
+      stoppedBy:
+        | 'time'
+        | 'entries'
+        | 'other-device'
+        | 'links-changed'
+        | 'link-limit'
+        | 'directory-limit';
     }
   | { state: 'unreadable' }
-  | { state: 'not-measured' };
+  | { state: 'not-measured'; reason: 'queued' | 'turn-running' | 'busy' };
 
 export interface ProjectWorktreeSizesRead {
   sizes: Array<{ conversationId: string; size: ProjectWorktreeSize }>;

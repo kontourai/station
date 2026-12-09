@@ -250,8 +250,12 @@ its first Session. Requests for the same Project share a Git worktree listing
 when they arrive before the read starts. The view refreshes after a
 discard and when the window regains focus. If the repository changes during
 the read, Station tries again once. Each caller waits up to eight seconds.
-Each path probe waits up to two seconds and is reused until its filesystem
-call returns. A Git registration whose lead-back check could not be read
+Each worktree path probe waits up to two seconds and is reused until its
+filesystem call returns. The list's worktree path probes and the size
+reader share two outstanding filesystem slots. A hung call holds its slot.
+When both slots are hung, the list reports affected folders as unread and
+the size route reports them as busy. Git discovery and repository confinement
+have separate checks. A Git registration whose lead-back check could not be read
 shows **Could not check folder**. A personal Station's owner can also see
 other linked checkouts. Station leaves out the main checkout, Project folders
 and their nested checkouts, and checkouts containing a chat's recorded working
@@ -261,17 +265,22 @@ names used for chats, Tasks or reviews are excluded. Station
 shows the folder path and offers Copy only for paths with the safe characters
 listed in the [API reference](../reference/api.md#kept-project-worktrees).
 
-The **Kept worktree sizes** preview adds a separate, bounded metadata read.
-It walks the whole verified folder without following symbolic links or
+The **Kept worktree sizes** preview queues a separate background metadata
+read after listing verified folders. The request can return before the
+walk starts. A single reader measures the least recently active folder
+first. It walks without following symbolic links or
 descending onto another device. POSIX sizes use allocated blocks and Windows
 sizes use logical bytes. Shared hard-linked bytes count only when every link
 was found in the folder. Windows volumes without enough link metadata can
 report an unknown size. Copy-on-write clones can share blocks that the
-estimate counts more than once. Station measures one folder at a time, with
-a two-second or 100,000-entry folder budget and five seconds per request.
-A timed-out filesystem call still occupies one of two outstanding slots.
-Up to 512 results stay in memory for 15 minutes. Later chat activity
-invalidates the result, and a running turn defers measurement.
+estimate counts more than once. Its number describes the folder's estimated
+size, and the space reclaimed can differ. Station limits each walk to one
+minute, one million entries, 250,000 hard-link groups, and 16 MiB of pending
+directory paths. The five-second request budget covers its list read only.
+A timed-out walk can report its partial count once. Up to 512 completed
+results stay in memory for 24 hours or until chat activity changes. A turn
+starting cancels that chat's measurement. Turning off the preview, stopping
+Station, or five minutes without a size request stops queued and active work.
 
 An ephemeral start
 (a webhook delivery) is hidden and never continued, so it keeps the cleanup

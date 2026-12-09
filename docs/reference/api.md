@@ -160,17 +160,22 @@ Control callers receive a 404. The response is
 
 Use the Session settlement route to inspect or discard a recorded worktree.
 Each list caller can wait up to eight seconds, after which the route returns
-503. Path probes have a two-second deadline and are reused while outstanding.
+503. Worktree path probes have a two-second deadline and are reused while
+outstanding. These probes share two filesystem slots with the size reader.
 
 `GET /api/projects/:slug/worktrees/sizes` has the same person-only Project
 and Session read checks. It returns a typed `feature_preview_disabled` 404
 before starting the worktree read when **Kept worktree sizes** is off. It
-measures only visible, verified kept folders. The response is
+returns cached results and queues only visible, verified kept folders.
+The response is
 `{success: true, data: {sizes: [{conversationId, size}], complete}}`.
 `size` is `measured` with `bytes` and `measuredAt`, `partial` with
-`atLeastBytes` and `stoppedBy` (`time`, `entries`, or `other-device`),
-`unreadable`, or `not-measured`. An incomplete response can leave rows for a
-later request. The size request has five seconds including folder verification.
+`atLeastBytes` and `stoppedBy` (`time`, `entries`, `other-device`,
+`links-changed`, `link-limit`, or `directory-limit`), `unreadable`, or
+`not-measured` with a `reason` of `queued`, `turn-running`, or `busy`.
+`complete` is false while a reported folder is queued. The list read has
+five seconds and returns the same 503 as the list route when it fails.
+The request does not wait for the size reader.
 
 ### Session worktree settlement
 

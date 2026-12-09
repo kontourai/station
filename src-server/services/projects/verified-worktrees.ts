@@ -2,6 +2,11 @@ import { lstat, realpath } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { withinDeadline } from '../../utils/bounded-async.js';
 import { execGit } from '../../utils/git-exec.js';
+import { isMissingPathError } from '../../utils/path-containment.js';
+import {
+  WORKTREE_PROBE_MS,
+  type WorktreeFilesystemBudget,
+} from '../../utils/worktree-fs-budget.js';
 import { readSmallRegularFile } from './git-directory-confinement.js';
 import {
   type ProjectRepositoryForRead,
@@ -11,28 +16,32 @@ import { parseWorktreeList } from './worktree-list-porcelain.js';
 
 /** Enough for any real set of session worktrees; bounds a hostile one. */
 const WORKTREE_LIST_LIMIT = 256;
-const PATH_PROBE_MS = 2_000;
 
 export class WorktreeListingChangedError extends Error {}
 
 function memoizePathProbe<T>() {
   const inFlight = new Map<string, Promise<T>>();
-  return (key: string, probe: () => Promise<T>, onTimeout: () => T) => {
+  return (
+    key: string,
+    probe: (signal: AbortSignal) => Promise<T>,
+    onTimeout: () => T,
+  ) => {
     const pending = inFlight.get(key);
     if (pending) return pending;
-    const physical = probe().finally(() => inFlight.delete(key));
-    const answer = withinDeadline(physical, PATH_PROBE_MS, onTimeout);
+    const controller = new AbortController();
+    const physical = probe(controller.signal).finally(() =>
+      inFlight.delete(key),
+    );
+    const answer = withinDeadline(physical, WORKTREE_PROBE_MS, () => {
+      controller.abort();
+      return onTimeout();
+    });
     inFlight.set(key, answer);
     return answer;
   };
 }
 
-export function isMissingWorktreePath(error: unknown): boolean {
-  const code = (error as NodeJS.ErrnoException).code;
-  return code === 'ENOENT' || code === 'ENOTDIR';
-}
-
-export function createWorktreePathProbes() {
+export function createWorktreePathProbes(budget: WorktreeFilesystemBudget) {
   const paths = memoizePathProbe<string>();
   const stats = memoizePathProbe<Awaited<ReturnType<typeof lstat>>>();
   const verifications = memoizePathProbe<LeadBack>();
@@ -42,14 +51,30 @@ export function createWorktreePathProbes() {
   const probeKey = (path: string) =>
     process.platform === 'win32' ? path.replaceAll('/', '\\') : path;
   const resolvePath = (path: string) =>
-    paths(probeKey(path), () => realpath(path), timedOut);
+    paths(
+      probeKey(path),
+      (signal) => budget.run(() => realpath(path), signal),
+      timedOut,
+    );
   return {
     realpath: resolvePath,
-    lstat: (path: string) => stats(probeKey(path), () => lstat(path), timedOut),
+    lstat: (path: string) =>
+      stats(
+        probeKey(path),
+        (signal) => budget.run(() => lstat(path), signal),
+        timedOut,
+      ),
     verify: (path: string, common: string) =>
       verifications(
         JSON.stringify([path, common]),
-        () => leadsBackTo(path, common, resolvePath),
+        (signal) =>
+          leadsBackTo(
+            path,
+            common,
+            resolvePath,
+            (call) => budget.run(call, signal),
+            signal,
+          ),
         () => ({ state: 'unreadable', path }),
       ),
   };
@@ -166,28 +191,35 @@ async function leadsBackTo(
   path: string,
   common: string,
   resolvePath: (path: string) => Promise<string> = realpath,
+  read: <T>(operation: () => Promise<T>) => Promise<T> = (operation) =>
+    operation(),
+  signal?: AbortSignal,
 ): Promise<LeadBack> {
   let checkout = path;
   try {
     checkout = await resolvePath(path);
     const dotGit = join(checkout, '.git');
-    const stats = await lstat(dotGit);
+    const stats = await read(() => lstat(dotGit));
     if (stats.isDirectory()) {
+      signal?.throwIfAborted();
       return (await resolvePath(dotGit)) === common
         ? { state: 'leads-back', path: checkout }
         : { state: 'not' };
     }
     if (!stats.isFile()) return { state: 'not' };
     const pointer = /^gitdir: ([^\r\n]+)/.exec(
-      (await readSmallRegularFile(dotGit, 8 * 1024))?.toString('utf8') ?? '',
+      (await read(() => readSmallRegularFile(dotGit, 8 * 1024)))?.toString(
+        'utf8',
+      ) ?? '',
     );
     if (!pointer) return { state: 'not' };
+    signal?.throwIfAborted();
     const gitdir = await resolvePath(resolve(checkout, pointer[1].trim()));
     return dirname(gitdir) === join(common, 'worktrees')
       ? { state: 'leads-back', path: checkout }
       : { state: 'not' };
   } catch (error) {
-    return isMissingWorktreePath(error)
+    return isMissingPathError(error)
       ? { state: 'not' }
       : { state: 'unreadable', path: checkout };
   }

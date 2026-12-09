@@ -6,7 +6,7 @@ import {
   getProjectWorktrees,
 } from '@kontourai/station-sdk/project-worktrees';
 import { useQuery } from '@tanstack/react-query';
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Count } from '../../components/Count';
 import { WorktreeDiscardControl } from '../../components/chat-dock/WorktreeDiscardControl';
@@ -30,10 +30,18 @@ const FOLDER_STATE_LABEL = {
 } as const;
 
 const SIZE_STOP_DESCRIPTION = {
-  time: 'Station stopped counting after 2 seconds.',
-  entries: 'Station stopped counting after 100,000 files.',
-  'other-device': 'Station stopped counting at a folder on another drive.',
+  time: 'Station stopped counting after one minute.',
+  entries: 'Station stopped counting after one million entries.',
+  'other-device': 'Station skipped a folder on another drive.',
+  'links-changed':
+    'Station skipped files whose hard links changed while counting.',
+  'link-limit': 'Station reached its hard-link limit.',
+  'directory-limit': 'Station reached its folder limit.',
 };
+const SIZE_POLL_MS = 3_000;
+const SIZE_POLL_LIMIT_MS = 3 * 60_000;
+const queuedSize = (size: ProjectWorktreeSize | undefined) =>
+  size?.state === 'not-measured' && size.reason === 'queued';
 
 function WorktreeSize({
   id,
@@ -47,6 +55,7 @@ function WorktreeSize({
   switch (size?.state) {
     case 'measured':
       label = formatBytes(size.bytes);
+      description = 'Estimated folder size. Shared files can free less space.';
       break;
     case 'partial':
       label = `More than ${formatBytes(size.atLeastBytes)}`;
@@ -57,13 +66,17 @@ function WorktreeSize({
       description = 'Station could not read this folder.';
       break;
     default:
-      label = 'Measuring…';
+      label = queuedSize(size)
+        ? 'Measuring…'
+        : size?.reason === 'turn-running'
+          ? 'Measuring paused during turn'
+          : 'Not measured';
   }
   return (
     <>
       <span
         className="project-kept-worktrees__size"
-        aria-busy={!size || size.state === 'not-measured' || undefined}
+        aria-busy={queuedSize(size) || undefined}
         title={description}
       >
         {label}
@@ -109,12 +122,14 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
   const present = data?.kept.filter(
     ({ folderState }) => folderState === 'present',
   );
+  const [poll, setPoll] = useState({ attempt: 0, expired: false });
   const sizes = useQuery({
     queryKey: [
       'project-worktree-sizes',
       scope?.apiBase,
       scope?.authorityKey,
       slug,
+      poll.attempt,
       present?.map(({ conversationId, lastActivityAt, turnRunning }) => [
         conversationId,
         lastActivityAt,
@@ -128,19 +143,46 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
       }),
     enabled: !!scope?.isCurrent() && !!sizesEnabled && !!present?.length,
     retry: false,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
     refetchInterval: ({ state }) =>
+      !poll.expired &&
       !state.error &&
-      state.data?.complete === false &&
-      state.dataUpdateCount <= 5
-        ? 2_000
+      state.data?.sizes.some(({ size }) => queuedSize(size))
+        ? SIZE_POLL_MS
         : false,
   });
+  const anyQueued = sizes.data?.sizes.some(({ size }) => queuedSize(size));
+  useEffect(() => {
+    if (!sizesEnabled || !anyQueued || poll.expired) return;
+    const timer = setTimeout(() => {
+      setPoll((current) => ({ ...current, expired: true }));
+    }, SIZE_POLL_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [sizesEnabled, anyQueued, poll]);
   const showSizes =
     sizesEnabled &&
     !(sizes.error instanceof StationHttpError && sizes.error.status === 404);
   const sizeByConversation = new Map(
     sizes.data?.sizes.map(({ conversationId, size }) => [conversationId, size]),
   );
+  const sizeFor = (
+    row: NonNullable<typeof present>[number],
+  ): ProjectWorktreeSize | undefined => {
+    if (row.turnRunning)
+      return { state: 'not-measured', reason: 'turn-running' };
+    const size = sizeByConversation.get(row.conversationId);
+    return queuedSize(size) && (poll.expired || sizes.isError)
+      ? undefined
+      : size;
+  };
+  const canRetrySizes =
+    showSizes &&
+    !sizes.isFetching &&
+    present?.some((row) => {
+      const size = sizeFor(row);
+      return !size || (size.state === 'not-measured' && size.reason === 'busy');
+    });
   const now = useCoarseNow(undefined, { enabled: !!data?.kept.length });
   const unsupported =
     !data &&
@@ -165,6 +207,16 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
       <h3 id="project-kept-worktrees">
         Kept worktrees {data && <Count value={data.kept.length} />}
       </h3>
+      {canRetrySizes && (
+        <Button
+          variant="ghost"
+          onClick={() =>
+            setPoll(({ attempt }) => ({ attempt: attempt + 1, expired: false }))
+          }
+        >
+          Retry worktree sizes
+        </Button>
+      )}
       {result.isPending && <SkeletonList count={2} label="Loading worktrees" />}
       {result.isError && (
         <ErrorState
@@ -228,15 +280,7 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
                   {relativeTimeAgoFromIso(row.lastActivityAt, now)}
                 </time>
                 {descriptionId && (
-                  <WorktreeSize
-                    id={descriptionId}
-                    size={
-                      sizeByConversation.get(row.conversationId) ??
-                      (sizes.isError || sizes.data?.complete
-                        ? { state: 'unreadable' }
-                        : undefined)
-                    }
-                  />
+                  <WorktreeSize id={descriptionId} size={sizeFor(row)} />
                 )}
               </>
             }

@@ -1,4 +1,4 @@
-import { basename, dirname, join } from 'node:path';
+import { basename } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import type { ProjectWorktreesRead } from '@kontourai/station-contracts/workspace-isolation';
@@ -7,8 +7,12 @@ import {
   withinDeadline,
 } from '../../utils/bounded-async.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
-import { isCanonicalPathWithin } from '../../utils/path-containment.js';
-import { expandTilde } from '../../utils/paths.js';
+import {
+  canonicalPathThroughExistingAncestorAsync,
+  isCanonicalPathWithin,
+  isMissingPathError,
+} from '../../utils/path-containment.js';
+import type { WorktreeFilesystemBudget } from '../../utils/worktree-fs-budget.js';
 import type { EventStore } from '../orchestration/event-store.js';
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
 import { createSessionActivityReader } from '../orchestration/session-activity-reader.js';
@@ -18,7 +22,6 @@ import {
 } from './git-read-repository.js';
 import {
   createWorktreePathProbes,
-  isMissingWorktreePath,
   readVerifiedWorktrees,
   WorktreeListingChangedError,
 } from './verified-worktrees.js';
@@ -157,6 +160,7 @@ function folderState(
 }
 
 export function createProjectKeptWorktreeReader(deps: {
+  filesystemBudget: WorktreeFilesystemBudget;
   orchestrationService: Pick<
     OrchestrationService,
     | 'listSessionReadModel'
@@ -176,30 +180,12 @@ export function createProjectKeptWorktreeReader(deps: {
   stationDirectories: readonly string[];
   reviewWorkspaceDirectory: string;
 }) {
-  const probes = createWorktreePathProbes();
+  const probes = createWorktreePathProbes(deps.filesystemBudget);
   const existingPath = (path: string) =>
     probes.realpath(path).catch((error: unknown) => {
-      if (isMissingWorktreePath(error)) return undefined;
+      if (isMissingPathError(error)) return undefined;
       throw error;
     });
-  const canonicalAncestor = async (path: string, signal: AbortSignal) => {
-    let existing = expandTilde(path);
-    const missing: string[] = [];
-    while (true) {
-      signal.throwIfAborted();
-      try {
-        await probes.lstat(existing);
-      } catch (error) {
-        if (!isMissingWorktreePath(error)) throw error;
-        const parent = dirname(existing);
-        if (parent === existing) throw new Error('no existing ancestor');
-        missing.unshift(basename(existing));
-        existing = parent;
-        continue;
-      }
-      return join(await probes.realpath(existing), ...missing);
-    }
-  };
   const activity = createSessionActivityReader(deps);
   const snapshot = (project: Project, signal: AbortSignal) => ({
     starts: deps.eventStore.listWorktreeStartRecords(project.id),
@@ -237,7 +223,8 @@ export function createProjectKeptWorktreeReader(deps: {
         [...new Set([...directories, ...deps.stationDirectories])],
         16,
         async (path) =>
-          (await existingPath(path)) ?? canonicalAncestor(path, signal),
+          (await existingPath(path)) ??
+          canonicalPathThroughExistingAncestorAsync(path, probes, signal),
         signal,
       ),
     ]);

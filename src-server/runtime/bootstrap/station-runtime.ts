@@ -910,6 +910,7 @@ export class StationRuntime {
   private kitLifecycleReady: Promise<void> = Promise.resolve();
   private notificationService?: NotificationService;
   private projectTaskRoomRuntime?: ProjectTaskRoomRuntime;
+  private stopWorktreeSizes?: () => void;
   /** #90 Browser pane (personal hosts only); its Chromium processes stop with us. */
   private browserService?: BrowserService;
   private taskRecordings?: TaskBrowserRecording;
@@ -5976,6 +5977,7 @@ export class StationRuntime {
       kitLifecycleReady,
       projectTaskRoomRuntime,
       projectRoomRuntime,
+      stopWorktreeSizes,
       browserService,
       taskRecordings,
       deviceToolchainService,
@@ -6154,6 +6156,7 @@ export class StationRuntime {
     this.notificationService = notificationService;
     this.kitLifecycleReady = kitLifecycleReady;
     this.projectTaskRoomRuntime = projectTaskRoomRuntime;
+    this.stopWorktreeSizes = stopWorktreeSizes;
     this.projectRoomRuntime = projectRoomRuntime;
     this.browserService = browserService;
     this.taskRecordings = taskRecordings;
@@ -6857,6 +6860,8 @@ export class StationRuntime {
   }
 
   private async runShutdown(): Promise<void> {
+    this.stopWorktreeSizes?.();
+    this.stopWorktreeSizes = undefined;
     this.stopConversationTitleGeneration?.();
     this.stopConversationTitleGeneration = undefined;
     if (this.taskRecordings && !this.taskRecordingsShutdown) {
