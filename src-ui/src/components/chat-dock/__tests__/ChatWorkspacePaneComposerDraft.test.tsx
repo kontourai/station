@@ -37,6 +37,7 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { flushHistoryTraversals as flushHistory } from '../../../__tests__/fixtures/history-traversals';
 import { ActiveChatsProvider } from '../../../contexts/ActiveChatsContext';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
 import { ConversationsProvider } from '../../../contexts/ConversationsContext';
@@ -1057,6 +1058,56 @@ test.each([
   },
 );
 
+test('closing a linked phone reader after a fragment does not replay the opening slide', async () => {
+  dockProbe.mobile = true;
+  openChatA();
+  navigationStore.navigate('/', { chat: 'chat-a', dock: 'open' });
+  renderDockedPane();
+  await screen.findByRole('textbox', { name: 'Chat composer' });
+
+  const animate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+  const slide = vi.fn();
+  Object.defineProperty(Element.prototype, 'animate', {
+    configurable: true,
+    value(this: Element, frames: Keyframe[]) {
+      if (this.matches('.chat-dock__conversation-surface'))
+        slide(frames[0].translate);
+      return { cancel() {} };
+    },
+  });
+  try {
+    act(() =>
+      navigationStore.navigate(
+        '/',
+        { surface: 'chat', session: 'imported-thread' },
+        { transcriptChatLink: true },
+      ),
+    );
+    await waitFor(() =>
+      expect(slide).toHaveBeenCalledWith('var(--k-space-2) 0'),
+    );
+    slide.mockClear();
+
+    act(() => {
+      window.location.hash = 'anything';
+    });
+    await flushHistory();
+    const mac = /mac/i.test(navigator.platform);
+    fireEvent.keyDown(document.body, { key: 'x', metaKey: mac, ctrlKey: !mac });
+    expect(
+      new URLSearchParams(window.location.search).get('surface'),
+    ).toBeNull();
+    await screen.findByRole('textbox', { name: 'Chat composer' });
+    await act(
+      () => new Promise<void>((done) => requestAnimationFrame(() => done())),
+    );
+    expect(slide).not.toHaveBeenCalled();
+  } finally {
+    if (animate) Object.defineProperty(Element.prototype, 'animate', animate);
+    else Reflect.deleteProperty(Element.prototype, 'animate');
+  }
+});
+
 test.each([true, false])(
   'send admission promotes only an on-screen chat (%s) without losing the open draft',
   async (onScreen) => {
@@ -1870,12 +1921,6 @@ test('collapsing and reopening the dock keeps the same draft and never re-runs i
   expect(pickerMounts).toHaveLength(mounts);
   expect(autoStarts).toEqual(['Go once']);
 });
-
-/** jsdom runs `history.back()` as chained 0ms tasks; let queued ones land. */
-async function flushHistory() {
-  for (let turn = 0; turn < 4; turn += 1)
-    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-}
 
 // Wiring only: a collapsed dock passes `historyActive: false` to its hidden
 // draft. The mocked draft holds no Back entry, so the Back half below cannot

@@ -100,7 +100,7 @@ import {
 } from '../../contexts/NavigationContext';
 import {
   isTranscriptChatLinkEntry,
-  navigationEntryIndex,
+  readerNavigationEntryIndex,
 } from '../../contexts/navigation-store';
 import {
   type ChatFocusTarget,
@@ -1207,7 +1207,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     [activeChat, allSessions],
   );
   const transcriptChatLink = isTranscriptChatLinkEntry();
-  const readerEntry = navigationEntryIndex(window.history.state);
+  const readerEntry = readerNavigationEntryIndex(window.history.state);
   const workingParentPending =
     requestedChatKey !== undefined && activeSessionId === null;
   const {

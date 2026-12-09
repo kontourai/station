@@ -277,12 +277,21 @@ every other route. These rules make it a region rather than a special case
     When a fragment change follows a transcript chat link in that same phone
     reader, the navigation store asks the layer to recognize the new entry
     against the linked chat's page before notifying subscribers. One history
-    write adds the fragment stamp,
-    the transcript-link flag, and the next navigation index. The store
-    advances its index after that write succeeds. Back removes the fragment
-    and keeps the linked chat. Further Back presses return to the originating
-    chat and then to Inbox. Fragments on ordinary reader entries get the
-    layer stamp alone.
+    write gives the entry the reader's marker, a fragment stamp, the
+    transcript-link flag and its own navigation index. The store advances
+    its index and drops discarded Forward destinations after the write
+    succeeds. Back removes the fragment and keeps the linked chat. Further
+    Back presses return to the originating chat and then to Inbox. The marker
+    lets another transcript link continue the same reader and lets a reload
+    reattach on the fragment. Closing the reader on either the link or the
+    fragment removes the marker and preserves that entry's index. The dock
+    uses the linked chat's index to choose the slide direction, so a fragment
+    change alone does not leave a slide pending.
+
+    Fragments on ordinary reader entries get the layer stamp alone. The same
+    applies when another dialog is stacked over a linked reader. The dialog
+    stays open, and the fragment carries no transcript-link flag, so the
+    reader underneath can fall back to the source chat.
 
     Where the browser reports where entries sit (the Navigation API), two more
     rules apply. A traversal that lands below a layer's own entry (a jump of
