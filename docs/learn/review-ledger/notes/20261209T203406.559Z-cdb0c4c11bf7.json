@@ -1,0 +1,7 @@
+{
+  "revision": "21155ad507ebf906931a3ec16fc9cfdd7e4bc963",
+
+  "notes": [
+    {"path":"packages/contracts/AGENTS.md","note":"The contracts reference changed only in its automation paragraphs; this scope file's pointer to it and its helper rules still hold, and the new hasOwnKey helper follows them (pure, no Node built-ins).","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}
