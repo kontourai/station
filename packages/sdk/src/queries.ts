@@ -543,6 +543,7 @@ export {
   usePluginProviderToggleMutation,
   usePluginRecoveryMutation,
   usePluginRecoveryPreviewQuery,
+  usePluginRegistryAgentEnginesCapability,
   usePluginRegistryInstallMutation,
   usePluginRegistryPreviewMutation,
   usePluginRemoveMutation,
