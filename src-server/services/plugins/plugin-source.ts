@@ -432,6 +432,9 @@ function unsupportedDependencyFeatures(
   if (manifest.operationalEventSubscriptions?.length) {
     unsupported.push('operationalEventSubscriptions');
   }
+  if (manifest.chatChannels?.length) unsupported.push('chatChannels');
+  if (manifest.automationTriggers?.length)
+    unsupported.push('automationTriggers');
   if (manifest.providers?.length && !lifecycle) unsupported.push('providers');
   if (manifest.integrations?.required?.length) unsupported.push('integrations');
   if (manifest.tools?.required?.length) unsupported.push('tools');

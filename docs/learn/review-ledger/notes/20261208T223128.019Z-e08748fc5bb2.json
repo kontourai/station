@@ -1,0 +1,7 @@
+{
+  "revision": "a4b569e940e818ea42b861df9814fa2c2340228e",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed the New automation form redesign: Instructions, Agent, Run in, Repeats (On days / Every / Once / Custom), then Name; zone stated once in the summary; footer names what is missing; Agent picker on the shared popover surface with its filter focused on desktop. Setup actions, draft retention through setup, Run in options and engine rules are unchanged. Checked by JobFormModal/ScheduleModeEditor/AgentPicker tests, fault injection, and a live 1280px and 393px check in both themes.","inputs":["src-ui/src/components/scheduler/JobFormModal.tsx"]}
+  ]
+}

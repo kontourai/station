@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { orchestrationStorePath } from '@kontourai/station-shared/sqlite-store-integrity';
 import { CHAT_APPS_MIGRATION } from '../../domain/migrations/025-chat-apps.js';
+import { widenChatChannelAdapterTables } from '../../domain/migrations/032-chat-channel-adapters.js';
 import { applyWalJournalMode } from '../../utils/sqlite-wal.js';
 
 /** Short-lived handles avoid giving each transport another runtime shutdown owner. */
@@ -24,6 +25,7 @@ export class ChatAppStore {
         db.exec('BEGIN IMMEDIATE');
         try {
           db.exec(CHAT_APPS_MIGRATION);
+          widenChatChannelAdapterTables(db);
           db.exec('COMMIT');
           this.initialized = true;
         } catch (error) {
