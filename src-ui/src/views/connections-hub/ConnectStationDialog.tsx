@@ -856,6 +856,7 @@ export function ConnectStationDialog({
                 {peerMismatch ? (
                   <Button
                     variant="primary"
+                    className="connect-station-peer-retry"
                     disabled={
                       peerBusy || !peerAvailable || peerAuthorityRefused
                     }

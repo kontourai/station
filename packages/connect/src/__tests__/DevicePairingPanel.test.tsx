@@ -3784,7 +3784,7 @@ describe('explicit verified-person pairing consent', () => {
     },
   );
 
-  test('names inline number fields by device when several requests are listed', async () => {
+  test('names number fields and Approve buttons by device when several requests are listed', async () => {
     const target = {
       requestId: 'phone-request',
       offerId: 'phone-offer',
@@ -3830,7 +3830,14 @@ describe('explicit verified-person pairing consent', () => {
     }
     fireEvent.change(laptop, { target: { value: MATCH_NUMBER } });
     expect((phone as HTMLInputElement).value).toBe('');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[1]!);
+    expect(
+      screen.getByRole('button', { name: 'Approve Phone' }).textContent,
+    ).toBe('Approve');
+    const approveLaptop = screen.getByRole('button', {
+      name: 'Approve Laptop',
+    });
+    expect(approveLaptop.textContent).toBe('Approve');
+    fireEvent.click(approveLaptop);
     await waitFor(() =>
       expect(
         request.mock.calls

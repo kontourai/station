@@ -3337,6 +3337,11 @@ export function HostDevicePairingPanel({
                 >
                   <button
                     type="button"
+                    aria-label={
+                      visibleRequests.length > 1 && !needsPasskeyPage(request)
+                        ? `Approve ${request.deviceName}`
+                        : undefined
+                    }
                     style={{
                       ...primaryBtnStyle,
                       ...(request.accountCandidate !== undefined &&

@@ -7851,9 +7851,20 @@ function peerRequestScreens(): Screen[] {
               await expect(
                 peer.getByRole('group', { name: 'Peer request actions' }),
               ).toHaveCount(0);
-              await expect(
-                peer.getByRole('button', { name: 'Ask again' }),
-              ).toBeVisible();
+              const askAgain = peer.getByRole('button', { name: 'Ask again' });
+              await expect(askAgain).toBeVisible();
+              if (device === 'desktop') {
+                const retry = await askAgain.boundingBox();
+                const deviceAction = await dialog
+                  .getByRole('button', {
+                    name: 'Request access for this device',
+                  })
+                  .boundingBox();
+                expect(retry).not.toBeNull();
+                expect(deviceAction).not.toBeNull();
+                expect(retry!.width).toBeLessThan(deviceAction!.width);
+                expect(retry!.x).toBeCloseTo(deviceAction!.x, 0);
+              }
               return;
             }
             await expect(

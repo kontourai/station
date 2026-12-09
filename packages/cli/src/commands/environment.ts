@@ -1482,7 +1482,7 @@ export async function pairSavedStation(
     [
       `Asked ${origin} for access as ${JSON.stringify(terminalSafeText(access.deviceName ?? deviceName))}.`,
       `Your number: ${formatMatchNumber(matchNumber).visual}`,
-      'Whoever approves types this number. On that Station, open Notifications or',
+      `${pairingApprovalCopy.numberNote} On that Station, open Notifications or`,
       'Station › Devices with access, or run there:',
       `  ${knownOperatorCli(access.operatorCli) ?? 'station'} environment access approve ${requestId}`,
       'It asks for the number.',
