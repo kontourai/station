@@ -161,7 +161,7 @@ type LeadBack =
 async function leadsBackTo(
   path: string,
   common: string,
-  resolvePath = realpath,
+  resolvePath: (path: string) => Promise<string> = realpath,
 ): Promise<LeadBack> {
   let checkout = path;
   try {

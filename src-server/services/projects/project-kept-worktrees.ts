@@ -400,7 +400,12 @@ export function createProjectKeptWorktreeReader(deps: {
   const serial = createKeyedSerialQueue();
 
   return (input: ReadInput, timeoutMs = SCAN_TIMEOUT_MS) => {
-    const { promise, resolve, reject } = Promise.withResolvers<Answer>();
+    let resolve!: Waiter['resolve'];
+    let reject!: Waiter['reject'];
+    const promise = new Promise<Answer>((done, fail) => {
+      resolve = done;
+      reject = fail;
+    });
     let expired = false;
     const answer = withinDeadline(promise, timeoutMs, () => {
       expired = true;

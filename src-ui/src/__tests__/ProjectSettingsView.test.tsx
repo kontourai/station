@@ -2148,7 +2148,10 @@ describe('Kept worktrees in Chat workspace', () => {
           discardPending: false,
         }),
       );
-      const pending = Promise.withResolvers<Response>();
+      let sendSizes!: (response: Response) => void;
+      const pending = new Promise<Response>((resolve) => {
+        sendSizes = resolve;
+      });
       let sizeRequests = 0;
       vi.stubGlobal(
         'fetch',
@@ -2166,7 +2169,7 @@ describe('Kept worktrees in Chat workspace', () => {
               });
             case '/api/projects/demo/worktrees/sizes':
               sizeRequests++;
-              return pending.promise;
+              return pending;
             default:
               throw new Error(`Unexpected request: ${input}`);
           }
@@ -2186,7 +2189,7 @@ describe('Kept worktrees in Chat workspace', () => {
       expect(
         screen.getAllByText('Measuring…')[0]?.getAttribute('aria-busy'),
       ).toBe('true');
-      pending.resolve(
+      sendSizes(
         Response.json({
           success: true,
           data: {
