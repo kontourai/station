@@ -69,13 +69,21 @@ function makeJob(
 }
 
 async function seedScheduleCrudApi(page: Page) {
+  const fixtureNow = Date.now();
+  const reportSchedule = { kind: 'cron', expr: '0 9 * * *' } as const;
+  const reportTimes = nextOccurrences(reportSchedule, 7, fixtureNow).map(
+    (time) => new Date(time).toISOString(),
+  );
   const jobs = new Map<string, ScheduleJobRecord>([
     [
       'daily-report',
       makeJob({
         name: 'daily-report',
+        schedule: reportSchedule,
         prompt: 'Generate the daily report',
         agent: 'codex',
+        lastRun: undefined,
+        nextRun: reportTimes[0],
       }),
     ],
   ]);
@@ -211,12 +219,38 @@ async function seedScheduleCrudApi(page: Page) {
     const times = nextOccurrences(
       { kind: 'cron', expr, timezone },
       count,
-      Date.UTC(2026, 11, 8, 14, 30),
+      fixtureNow,
     );
     return route.fulfill({
       json: {
         success: true,
         data: times.map((time) => new Date(time).toISOString()),
+      },
+    });
+  });
+  await page.route('**/scheduler/jobs?weekStart=*', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const weekStart = params.get('weekStart') ?? '';
+    const weekEnd = new Date(Date.parse(weekStart) + 7 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const dateKey = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: params.get('displayZone') ?? 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const report = jobs.get('daily-report');
+    const times = reportTimes.filter((time) => {
+      const day = dateKey.format(new Date(time));
+      return weekStart <= day && day < weekEnd;
+    });
+    return route.fulfill({
+      json: {
+        success: true,
+        data: report?.enabled
+          ? [{ ...report, weekOccurrences: { times, truncated: false } }]
+          : [],
       },
     });
   });
@@ -788,6 +822,13 @@ for (const viewport of [
     await capture('automation-page', page.getByRole('main'));
     await page.goto('/automations');
     await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
+    const upcoming = viewport.width === 390 ? 'Next up' : 'Next 7 days';
+    await expect(
+      page
+        .getByRole('list', { name: upcoming })
+        .getByText('daily-report')
+        .first(),
+    ).toBeVisible();
     await capture('automations-list', page.getByRole('main'));
     await page
       .getByRole('button', { name: 'New automation', exact: true })
@@ -833,6 +874,12 @@ for (const viewport of [
     await expect(
       form.getByRole('link', { name: 'Change in Customize › Agents' }),
     ).toHaveClass('inline-link');
+    await form.locator('.station-dialog__body').evaluate((body) => {
+      body.scrollTop = 0;
+    });
+    await expect(
+      form.getByText('What should it do?', { exact: true }),
+    ).toBeInViewport();
     await capture('automation-form', form);
     await form.getByRole('button', { name: 'Cancel', exact: true }).click();
 
