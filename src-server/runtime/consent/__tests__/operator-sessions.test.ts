@@ -1996,15 +1996,21 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
         {},
       );
       const review = await reviewChange(h, signed, transaction.id);
-      const verified = Promise.withResolvers<void>();
-      const resume = Promise.withResolvers<void>();
+      let markVerified!: () => void;
+      let release!: () => void;
+      const verified = new Promise<void>((resolve) => {
+        markVerified = resolve;
+      });
+      const resume = new Promise<void>((resolve) => {
+        release = resolve;
+      });
       const verify = h.sessionService.verifyStepUp.bind(h.sessionService);
       const assertion = vi
         .spyOn(h.sessionService, 'verifyStepUp')
         .mockImplementationOnce(async (...args) => {
           const key = await verify(...args);
-          verified.resolve();
-          await resume.promise;
+          markVerified();
+          await resume;
           return key;
         });
       const committing = commitChange(
@@ -2018,7 +2024,7 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
       );
       try {
         await Promise.race([
-          verified.promise,
+          verified,
           committing.then((response) => {
             throw new Error(
               `Consent ended before the assertion was verified (HTTP ${response.status}).`,
@@ -2058,7 +2064,7 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
           }
         }
       } finally {
-        resume.resolve();
+        release();
         assertion.mockRestore();
       }
       const result = await committing;
