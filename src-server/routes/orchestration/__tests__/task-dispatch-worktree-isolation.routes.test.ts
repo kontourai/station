@@ -16,6 +16,7 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -389,6 +390,67 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
     if (!start) throw new Error(`No engine start for ${sessionId}`);
     return start;
   }
+
+  test('a Task dispatch reports the old worktree path when Git holds submodule data', async () => {
+    installCurrentStation(workspace, 'worktree');
+    const { app, claude } = compose();
+    const taskId = await createTask(app, 'Task with previous submodule data');
+    const source = makeTempDir('task-submodule-source-');
+    git(source, 'init', '--quiet');
+    git(source, 'commit', '--quiet', '--allow-empty', '-m', 'submodule');
+    git(
+      workspace,
+      '-c',
+      'protocol.file.allow=always',
+      'submodule',
+      'add',
+      source,
+      'sub',
+    );
+    git(workspace, 'commit', '--quiet', '-m', 'add submodule');
+    const { metadata } =
+      await new WorktreeProvisioningService().provisionForTask({
+        repoPath: workspace,
+        taskId,
+        providerKind: 'claude',
+        isolation: {
+          mode: 'worktree',
+          policy: { worktreeBaseDir: makeTempDir('old-task-worktrees-') },
+        },
+      });
+    git(
+      metadata.path,
+      '-c',
+      'protocol.file.allow=always',
+      'submodule',
+      'update',
+      '--init',
+      '--quiet',
+    );
+    const subGitDir = git(
+      join(metadata.path, 'sub'),
+      'rev-parse',
+      '--absolute-git-dir',
+    ).trim();
+    rmSync(metadata.path, { recursive: true });
+
+    const response = await app.request(`/${taskId}/dispatch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        agentId: 'task-lead',
+        sourceSurface: 'project-page',
+      }),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: 'task-worktree-has-submodules',
+      error: expect.stringContaining('Git still holds submodule data'),
+      details: { worktreePath: metadata.path },
+    });
+    expect(claude.startSession).not.toHaveBeenCalled();
+    expect(existsSync(subGitDir)).toBe(true);
+  });
 
   test('two concurrent dispatches of different Tasks get distinct checkouts', async () => {
     installCurrentStation(workspace, 'worktree');

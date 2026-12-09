@@ -149,7 +149,10 @@ export function createProjectKeptWorktreeReader(deps: {
     | 'listWorktreeStartRecords'
     | 'listWorktreeCheckoutDirectories'
   >;
-  settlements: Pick<WorktreeOutputSettlementService, 'read'>;
+  settlements: Pick<
+    WorktreeOutputSettlementService,
+    'read' | 'readCleanupPreservation'
+  >;
   otherProjectDirectories: (projectId: string) => readonly string[];
   stationDirectories: readonly string[];
   reviewWorkspaceDirectory: string;
@@ -260,6 +263,9 @@ export function createProjectKeptWorktreeReader(deps: {
         );
         return {
           ...row,
+          cleanupPreservedReason: deps.settlements.readCleanupPreservation(
+            row.conversationId,
+          ),
           folderState: state,
           canDiscard:
             mayDiscard &&

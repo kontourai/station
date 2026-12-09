@@ -109,7 +109,7 @@ export type DispatchIntent = TaskDispatchInput & {
 export type DispatchOutcome =
   | { kind: 'dispatched'; result: TaskDispatchResult }
   | { kind: 'not-found' | 'contended' | 'terminal'; reason: string }
-  | { kind: 'failed'; reason: string }
+  | { kind: 'failed'; reason: string; worktreePath?: string }
   | {
       kind: 'forbidden';
       code: typeof APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE;
@@ -246,7 +246,7 @@ export interface TaskDispatchRemoteSessions {
     intent: DispatchIntent,
   ): Promise<
     | { kind: 'ready'; agentStart?: TaskDispatchAgentStart }
-    | { kind: 'refused'; reason: string }
+    | { kind: 'refused'; reason: string; worktreePath?: string }
     | { kind: 'unavailable'; reason: string }
   >;
   startOrSeed(
@@ -358,8 +358,7 @@ class TaskDispatcherImplementation implements TaskDispatcher {
         return { kind: 'aborted', reason: error.message, retryable: true };
       prepared = { kind: 'refused', reason: errorMessage(error) };
     }
-    if (prepared?.kind === 'refused')
-      return { kind: 'failed', reason: prepared.reason };
+    if (prepared?.kind === 'refused') return { ...prepared, kind: 'failed' };
     if (prepared?.kind === 'unavailable')
       return { kind: 'unavailable', reason: prepared.reason, retryable: true };
     const agentStart = prepared?.agentStart;
@@ -532,9 +531,13 @@ class TaskDispatcherImplementation implements TaskDispatcher {
           reason: errorMessage(error),
           retryable: true,
         };
+      if (blocked) return { kind: 'contended', reason: errorMessage(error) };
       return {
-        kind: blocked ? 'contended' : 'failed',
+        kind: 'failed',
         reason: errorMessage(error),
+        ...(startRefused && error.worktreePath
+          ? { worktreePath: error.worktreePath }
+          : {}),
       };
     } finally {
       if (execution && !executionHandled) finishExecution(false);
@@ -605,6 +608,7 @@ export class TaskDispatchStartRefusedError extends Error {
   constructor(
     message: string,
     readonly code?: string,
+    readonly worktreePath?: string,
   ) {
     super(message);
     this.name = 'TaskDispatchStartRefusedError';

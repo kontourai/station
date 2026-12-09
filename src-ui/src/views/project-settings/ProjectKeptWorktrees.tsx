@@ -130,6 +130,9 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
               <>
                 {row.turnRunning && <StatusChip running>Running</StatusChip>}
                 {status && <StatusChip tone="caution">{status}</StatusChip>}
+                {row.cleanupPreservedReason === 'submodules' && (
+                  <StatusChip>Kept for submodules</StatusChip>
+                )}
               </>
             }
             control={

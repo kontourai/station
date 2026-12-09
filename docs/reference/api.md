@@ -133,7 +133,9 @@ Control callers receive a 404. The response is
 
 - `kept` contains `conversationId`, `title`, `branch`, `path`,
   `lastActivityAt`, `turnRunning`, `folderState`, `discardPending`, and
-  `canDiscard`. The latter reflects the caller's Session mutation authority
+  `canDiscard`, with `cleanupPreservedReason: 'submodules'` when Session
+  cleanup kept the worktree for its Git-stored submodule repositories.
+  `canDiscard` reflects the caller's Session mutation authority
   and operate scope. Account-bound devices have read access to this view.
   The folder state is `present`, `missing`, `unread`, or
   `not-checked` when Station reached the Git listing cap or could not find
@@ -169,7 +171,7 @@ authority and the orchestration read scope. With `?inspect=1`, for a person
 and while no settlement is settled (none, or a discard that did not finish),
 `data.inspection` says what a discard would lose now
 (`WorktreeDiscardInspection`): `missing`, `left-behind` for a folder still on
-disk after a failed discard, `unreadable` with a detail, or
+disk without its Git record, `unreadable` with a detail, or
 `present` with the branch `head`, `uncommittedChanges`, `ignoredFiles` (the
 ignored paths a removal deletes), `commitsNotOnBase` (`null` when the branch
 has commits and the base names no branch to compare with), `baseBranch`,
@@ -225,7 +227,7 @@ own worktree, or `authority-changed`) with a `code` such as
 `already-settled`, `request-key-mismatch`, `settlement-pending`,
 `session-running`, `uncommitted-changes`, `worktree-has-submodules`,
 `branch-checked-out-elsewhere`,
-`branch-moved`, `removal-failed`, `folder-left-behind`,
+`branch-moved`, `branch-unreadable`, `removal-failed`, `folder-left-behind`,
 `worktree-path-not-a-directory`, `worktree-replaced`,
 `repository-missing`, `base-detached`, `base-is-session-branch`,
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or

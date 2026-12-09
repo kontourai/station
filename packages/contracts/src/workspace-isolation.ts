@@ -35,6 +35,8 @@ export function resolveWorkspaceIsolationMode(
 
 export type WorktreeCleanupPolicy = 'cleanup' | 'preserve';
 
+export type WorktreeCleanupPreservedReason = 'submodules';
+
 export interface WorktreeIsolationPolicy {
   branchPrefix?: string;
   cleanupOnCompletion?: boolean;
@@ -239,6 +241,7 @@ export interface ProjectWorktreesRead {
     turnRunning: boolean;
     folderState: 'present' | 'missing' | 'unread' | 'not-checked';
     discardPending: boolean;
+    cleanupPreservedReason?: WorktreeCleanupPreservedReason;
     canDiscard: boolean;
   }>;
   unrecorded: Array<{
@@ -273,11 +276,10 @@ export type WorktreeDiscardInspection =
       branchCheckedOutElsewhere?: boolean;
     }
   /**
-   * A discard began and its folder is still on disk, no longer listed by Git
-   * as this Session's worktree. A discard is refused
-   * (`folder-left-behind`) until a person deletes the folder.
+   * A folder is still on disk and Git no longer lists it as this Session's
+   * worktree. A discard is refused until a person deals with that folder.
    */
-  | { state: 'left-behind' }
+  | { state: 'left-behind'; blockedDetail?: string }
   | { state: 'unreadable'; detail: string }
   | {
       state: 'present';
@@ -339,6 +341,7 @@ export type WorktreeOutputSettlementRefusal =
   | 'uncommitted-changes'
   | 'worktree-has-submodules'
   | 'branch-moved'
+  | 'branch-unreadable'
   /**
    * Git did not remove the worktree, and the answer's sentence says which
    * way: it is locked, Git refused, Git could not finish, or Git was

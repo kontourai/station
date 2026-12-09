@@ -112,6 +112,7 @@ const DISCARD_REFUSAL_COPY: Partial<
 function discardBlocker(
   inspection: WorktreeDiscardInspection,
 ): WorktreeOutputSettlementRefusal | undefined {
+  if (inspection.state === 'left-behind') return 'folder-left-behind';
   if (inspection.state !== 'present' && inspection.state !== 'missing')
     return undefined;
   if (inspection.state === 'missing' && inspection.nothingLeftToDiscard)
@@ -142,6 +143,7 @@ const REFUSAL_STATUS: Record<WorktreeOutputSettlementRefusal, 404 | 409> = {
   'uncommitted-changes': 409,
   'worktree-has-submodules': 409,
   'branch-moved': 409,
+  'branch-unreadable': 409,
   'removal-failed': 409,
   'folder-left-behind': 409,
   'no-new-commits': 409,

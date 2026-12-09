@@ -322,6 +322,11 @@
 }
 
 .project-page__task-list,
+.project-page__task-dispatch-error {
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+
 .project-page__task-detail {
   min-height: 180px;
   border: 1px solid var(--border-primary);

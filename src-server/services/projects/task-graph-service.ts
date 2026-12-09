@@ -148,6 +148,7 @@ import {
 } from './task-worktree-store.js';
 import {
   defaultTaskWorktreePath,
+  TaskWorktreeSubmodulesError,
   WorktreeProvisioningService,
   type WorktreeTerminalState,
 } from './worktree-provisioning-service.js';
@@ -4910,7 +4911,13 @@ export class TaskGraphService {
           } catch (error) {
             return {
               kind: 'refused' as const,
-              reason: `The Task's worktree could not be prepared: ${errorMessage(error)}`,
+              reason:
+                error instanceof TaskWorktreeSubmodulesError
+                  ? error.message
+                  : `The Task's worktree could not be prepared: ${errorMessage(error)}`,
+              ...(error instanceof TaskWorktreeSubmodulesError
+                ? { worktreePath: error.worktreePath }
+                : {}),
             };
           }
           agentStart = {
@@ -4949,7 +4956,13 @@ export class TaskGraphService {
                 metadata: { ...agentStart.metadata, worktree },
               };
             } catch (error) {
-              throw new TaskDispatchStartRefusedError(errorMessage(error));
+              throw new TaskDispatchStartRefusedError(
+                errorMessage(error),
+                undefined,
+                error instanceof TaskWorktreeSubmodulesError
+                  ? error.worktreePath
+                  : undefined,
+              );
             }
           }
           const taskSlug = this.resolveDispatchTaskSlug(

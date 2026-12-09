@@ -4,12 +4,17 @@
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
+import {
+  STATION_ENVELOPE_HEADER,
+  STATION_ENVELOPE_HEADER_VALUE,
+} from '@kontourai/station-contracts/http';
 import type {
   ProjectConfig,
   ProjectIconCandidate,
 } from '@kontourai/station-contracts/project';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import type { ProjectCheckoutFreshness } from '@kontourai/station-contracts/project-checkout-freshness';
+import { WORKTREE_DISCARD_REFUSAL_DETAIL } from '@kontourai/station-contracts/workspace-isolation';
 import type {
   useIntegrationsQuery,
   useKnowledgeRootsQuery,
@@ -2142,13 +2147,16 @@ describe('Kept worktrees in Chat workspace', () => {
       folderState: 'present',
       canDiscard: true,
       discardPending: false,
+      cleanupPreservedReason: 'submodules',
     };
     let kept = [row];
     let folderRemovedByPerson = false;
     const discards: Array<{ requestKey: string }> = [];
     const worktree = { ...row, baseRef: 'main', createdAt: row.lastActivityAt };
     const removalError =
-      'Git removed part of this worktree and stopped, because a file is in use or a folder is read-only. Delete what is left of the folder, then discard again.';
+      'Git could not finish removing this worktree. If the folder is still there, check that it is writable and close any programs using it.';
+    const leftBehind =
+      'A folder is still at this worktree’s path. Unless you use it for something else, delete it, then discard again.';
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string, init?: RequestInit) => {
@@ -2191,8 +2199,14 @@ describe('Kept worktrees in Chat workspace', () => {
                   success: false,
                   code: 'removal-failed',
                   error: removalError,
+                  details: { kind: WORKTREE_DISCARD_REFUSAL_DETAIL },
                 },
-                { status: 409 },
+                {
+                  status: 409,
+                  headers: {
+                    [STATION_ENVELOPE_HEADER]: STATION_ENVELOPE_HEADER_VALUE,
+                  },
+                },
               );
             }
             kept = [];
@@ -2207,7 +2221,13 @@ describe('Kept worktrees in Chat workspace', () => {
               worktree,
               settlement: discards.length ? { state: 'pending' } : null,
               inspection: discards.length
-                ? { state: folderRemovedByPerson ? 'missing' : 'left-behind' }
+                ? folderRemovedByPerson
+                  ? {
+                      state: 'missing',
+                      folderMissing: true,
+                      head: 'a'.repeat(40),
+                    }
+                  : { state: 'left-behind', blockedDetail: leftBehind }
                 : {
                     state: 'present',
                     head: 'a'.repeat(40),
@@ -2231,6 +2251,7 @@ describe('Kept worktrees in Chat workspace', () => {
     ).toBeTruthy();
     expect(screen.getByText('chat/release-plan')).toBeTruthy();
     expect(screen.getByText('Running')).toBeTruthy();
+    expect(screen.getByText('Kept for submodules')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Plan the release' }));
     expect(navigationMocks.navigate).toHaveBeenCalledWith(expect.any(String), {
       chat: 'kept-chat',
@@ -2268,9 +2289,7 @@ describe('Kept worktrees in Chat workspace', () => {
 
     expect(await screen.findByText('Discard did not finish')).toBeTruthy();
     await within(dialog).findByText(removalError);
-    await within(dialog).findByText(
-      'Unless you use that folder for something else, delete it, then discard again.',
-    );
+    await within(dialog).findByText(leftBehind);
     expect(within(dialog).getByText(row.path)).toBeTruthy();
     expect(confirm).toHaveProperty('disabled', true);
     expect(document.activeElement).toBe(
@@ -2288,7 +2307,7 @@ describe('Kept worktrees in Chat workspace', () => {
     );
     const retryDialog = await screen.findByRole('alertdialog');
     await within(retryDialog).findByText(
-      'The folder is already gone. Discarding finishes the removal.',
+      'The folder is already gone. Station cannot tell whether it held uncommitted changes.',
     );
     fireEvent.click(
       within(retryDialog).getByRole('button', { name: 'Discard worktree' }),
@@ -2298,7 +2317,7 @@ describe('Kept worktrees in Chat workspace', () => {
       await screen.findByRole('heading', { name: 'Kept worktrees 0' }),
     ).toBeTruthy();
     expect(discards).toHaveLength(2);
-    expect(discards[1]).not.toHaveProperty('expectedHead');
+    expect(discards[1]).toHaveProperty('expectedHead', 'a'.repeat(40));
     expect(discards[1]).not.toHaveProperty('acceptUncommittedLoss');
     expect(discards[1]?.requestKey).not.toBe(discards[0]?.requestKey);
     expect(screen.queryByText('Plan the release')).toBeNull();

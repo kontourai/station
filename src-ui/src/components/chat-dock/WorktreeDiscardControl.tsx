@@ -19,15 +19,7 @@ function discardLosses(
   blocked: boolean;
 } {
   if (!inspection) return { lines: [], blocked: true };
-  // Station deletes no folder Git will not vouch for: the person does.
-  if (inspection.state === 'left-behind')
-    return {
-      lines: [
-        'Part of the folder is still on disk, and Git no longer lists it as this chat’s worktree.',
-        'Unless you use that folder for something else, delete it, then discard again.',
-      ],
-      blocked: true,
-    };
+  if (inspection.state === 'left-behind') return { lines: [], blocked: true };
   if (inspection.state === 'unreadable')
     return { lines: [inspection.detail], blocked: true };
   if (
@@ -47,7 +39,7 @@ function discardLosses(
           ],
           blocked: !missingHead,
         }
-      : { lines: ['The folder or its branch is already gone.'], blocked: true };
+      : { lines: [], blocked: true };
   const lines = [
     ...(inspection.uncommittedChanges
       ? ['Changes that are not committed']
@@ -95,8 +87,13 @@ export function WorktreeDiscardControl({
   const missing =
     read?.state === 'missing' && (read.folderMissing || missingHead);
   const blockedDetail =
-    read?.state === 'present' || read?.state === 'missing'
-      ? read.blockedDetail
+    read && 'blockedDetail' in read ? read.blockedDetail : undefined;
+  const genericBlocked =
+    read &&
+    read.state !== 'unreadable' &&
+    losses.blocked &&
+    losses.lines.length === 0
+      ? 'Station cannot discard this worktree right now.'
       : undefined;
   const close = () => {
     setDeciding(false);
@@ -120,9 +117,10 @@ export function WorktreeDiscardControl({
           blockedDetail ??
           (read?.state === 'missing' && read.nothingLeftToDiscard
             ? 'The folder and its branch are already gone. There is nothing left to discard.'
-            : missing
-              ? 'Discarding can remove commits that exist only on this branch. The chat cannot continue afterwards.'
-              : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.')
+            : (genericBlocked ??
+              (missing
+                ? 'Discarding can remove commits that exist only on this branch. The chat cannot continue afterwards.'
+                : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.')))
         }
         details={
           inspection.isPending ? (

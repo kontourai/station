@@ -340,11 +340,79 @@ describe('automatic worktree operations with local submodule commits', () => {
     expect(existsSync(gitDir)).toBe(true);
     expect(git(sub, 'rev-parse', 'refs/heads/keepme')).toBe(head);
     expect(service.read('session-a')).toBeUndefined();
+    expect(service.readCleanupPreservation('session-a')).toBe('submodules');
     expect(await settlementRoute(service, a.metadata).inspect()).toMatchObject({
       state: 'present',
       containsSubmodules: true,
     });
   });
+
+  test('checks every stale Task worktree before forgetting any record', async () => {
+    const { parent, repo } = fixture();
+    addSubmodule(parent, repo);
+    const provisioning = new WorktreeProvisioningService();
+    const provisionAt = (worktreeBaseDir: string) =>
+      provisioning.provisionForTask({
+        repoPath: repo,
+        taskId: 'task-a',
+        providerKind: 'codex',
+        isolation: { mode: 'worktree', policy: { worktreeBaseDir } },
+      });
+    const { metadata } = await provisionAt(join(parent, 'previous'));
+    const plain = join(parent, 'aaa-plain');
+    git(repo, 'worktree', 'add', '--force', plain, metadata.branch);
+    const firstRecord = git(plain, 'rev-parse', '--absolute-git-dir');
+    const { gitDir, head } = initializeSubmodule(metadata.path);
+    const listed = git(repo, 'worktree', 'list', '--porcelain');
+    expect(listed.indexOf(plain)).toBeLessThan(listed.indexOf(metadata.path));
+    rmSync(plain, { recursive: true });
+    rmSync(metadata.path, { recursive: true });
+
+    await expect(provisionAt(join(parent, 'new'))).rejects.toThrow(
+      'Git still holds submodule data',
+    );
+    expect(existsSync(firstRecord)).toBe(true);
+    expect(
+      git(
+        repo,
+        '--git-dir',
+        gitDir,
+        '--work-tree',
+        repo,
+        'rev-parse',
+        'refs/heads/keepme',
+      ),
+    ).toBe(head);
+  });
+
+  test.each([false, true])(
+    'replaces a stale Task record with a missing folder (locked: %s)',
+    async (locked) => {
+      const { parent, repo } = fixture();
+      const worktrees = new WorktreeProvisioningService();
+      const provisionAt = (worktreeBaseDir: string) =>
+        worktrees.provisionForTask({
+          repoPath: repo,
+          taskId: 'task-a',
+          providerKind: 'codex',
+          isolation: { mode: 'worktree', policy: { worktreeBaseDir } },
+        });
+      const { metadata } = await provisionAt(join(parent, 'previous'));
+      if (locked) git(repo, 'worktree', 'lock', metadata.path);
+      rmSync(metadata.path, { recursive: true });
+
+      const result = await provisionAt(join(parent, 'next'));
+      expect(result.provenance).toBe('created');
+      expect(result.metadata.path).not.toBe(metadata.path);
+      expect(git(result.metadata.path, 'branch', '--show-current')).toBe(
+        metadata.branch,
+      );
+      const records = git(repo, 'worktree', 'list', '--porcelain');
+      expect(records).not.toContain(metadata.path);
+      expect(records).toContain(result.metadata.path);
+      expect(records).not.toContain('locked');
+    },
+  );
 
   test.each(['previous', 'current'])(
     'Task reprovisioning preserves Git-stored submodule data at a missing checkout (requested base: %s)',
@@ -369,9 +437,14 @@ describe('automatic worktree operations with local submodule commits', () => {
       ).toBe('');
       rmSync(metadata.path, { recursive: true });
 
-      await expect(provisionAt(join(parent, requestedBase))).rejects.toThrow(
-        'Git still holds submodule data for the previous Task worktree.',
-      );
+      await expect(
+        provisionAt(join(parent, requestedBase)),
+      ).rejects.toMatchObject({
+        message: expect.stringContaining(
+          'Git still holds submodule data for the previous Task worktree.',
+        ),
+        worktreePath: metadata.path,
+      });
       expect(existsSync(metadata.path)).toBe(false);
       expect(
         git(
@@ -497,6 +570,40 @@ describe('discard through the Session route (#6049)', () => {
       'status',
       409,
     );
+    expect(service.read('session-a')).toBeUndefined();
+  });
+
+  test('a broken Session branch is unreadable even after the folder and Git record are gone', async () => {
+    const { repo, service } = fixture();
+    const a = await sessionWorktree(repo, 'session-a');
+    git(repo, 'worktree', 'remove', a.metadata.path);
+    writeFileSync(
+      join(repo, '.git', 'refs', 'heads', a.metadata.branch),
+      `${'f'.repeat(40)}\n`,
+    );
+
+    const route = settlementRoute(service, a.metadata);
+    expect(await route.inspect()).toMatchObject({
+      state: 'unreadable',
+      detail: 'Git could not read this worktree’s branch.',
+    });
+    expect((await route.discard('broken-branch', a.head)).status).toBe(409);
+    expect(service.read('session-a')).toBeUndefined();
+  });
+
+  test('inspection says a folder without its Git record is still on disk before any discard', async () => {
+    const { repo, service } = fixture();
+    const a = await sessionWorktree(repo, 'session-a');
+    const record = git(a.metadata.path, 'rev-parse', '--absolute-git-dir');
+    rmSync(record, { recursive: true });
+    const route = settlementRoute(service, a.metadata);
+    expect(await route.inspect()).toMatchObject({
+      state: 'left-behind',
+      blockedDetail: expect.stringContaining(
+        'A folder is still at this worktree’s path.',
+      ),
+    });
+    expect(existsSync(a.metadata.path)).toBe(true);
     expect(service.read('session-a')).toBeUndefined();
   });
 
@@ -1669,18 +1776,6 @@ describe('a crash between the Git effect and the record converges (#4771)', () =
       expect(git(a.metadata.path, 'symbolic-ref', '--short', 'HEAD')).toBe(
         'someone-elses-work',
       );
-    });
-
-    test('before any discard began, such a folder is simply not a worktree', async () => {
-      const { repo, service } = fixture();
-      const a = await sessionWorktree(repo, 'session-a');
-      rmSync(join(repo, '.git', 'worktrees'), { recursive: true, force: true });
-      expect(
-        await service.inspectForDiscard({
-          sessionId: 'session-a',
-          metadata: a.metadata,
-        }),
-      ).toEqual({ state: 'missing' });
     });
   });
 

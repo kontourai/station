@@ -120,6 +120,7 @@ const INSPECTION_REFUSAL: Record<
   WorktreeOutputSettlementRefusal
 > = {
   'unsafe-config': 'unsafe-repository-config',
+  'branch-unreadable': 'branch-unreadable',
   'not-a-directory': 'worktree-path-not-a-directory',
   replaced: 'worktree-replaced',
   'repository-missing': 'repository-missing',
@@ -309,9 +310,10 @@ export class WorktreeOutputSettlementService {
         const refusal = inspection.result;
         if (refusal.kind !== 'refused') return { state: 'missing' };
         if (
-          this.deps.store.read(input.sessionId)?.record.state === 'pending' &&
-          (refusal.reason === 'worktree-missing' ||
-            refusal.reason === 'worktree-replaced')
+          refusal.reason === 'folder-left-behind' ||
+          (this.deps.store.read(input.sessionId)?.record.state === 'pending' &&
+            (refusal.reason === 'worktree-missing' ||
+              refusal.reason === 'worktree-replaced'))
         )
           return { state: 'left-behind' };
         return refusal.reason === 'worktree-missing'
@@ -383,11 +385,19 @@ export class WorktreeOutputSettlementService {
         : await this.deps.worktrees
             .readSessionBranchHead(input.metadata)
             .catch(() => undefined);
-      const result = await this.deps.worktrees.finalize(input);
+      const result = await this.deps.worktrees.finalize({
+        ...input,
+        onPreserved: (reason) =>
+          this.deps.store.recordCleanupPreservation(input.sessionId, reason),
+      });
       if (result === 'removed' && !decided)
         await this.recordCleanup(input, head);
       return result;
     });
+  }
+
+  readCleanupPreservation(sessionId: string) {
+    return this.deps.store.readCleanupPreservation(sessionId);
   }
 
   private async recordCleanup(
@@ -743,6 +753,8 @@ export class WorktreeOutputSettlementService {
       input.sessionId,
       allowMissingFolder,
     );
+    if (inspection.kind === 'unregistered-folder')
+      return { kind: 'refused', result: refused('folder-left-behind') };
     if (inspection.kind === 'missing')
       return {
         kind: 'refused',

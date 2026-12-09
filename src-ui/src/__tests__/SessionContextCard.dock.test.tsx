@@ -1349,12 +1349,16 @@ describe('the chat’s own worktree', () => {
       ...kept,
       settlement: { state: 'pending', outcome: 'discarded' },
     };
-    fixture.worktreeInspection = { state: 'left-behind' };
+    fixture.worktreeInspection = {
+      state: 'left-behind',
+      blockedDetail:
+        'A folder is still at this worktree’s path. Unless you use it for something else, delete it, then discard again.',
+    };
     const row = await worktreeRow();
     fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
     const dialog = await screen.findByRole('alertdialog');
     await within(dialog).findByText(
-      'Unless you use that folder for something else, delete it, then discard again.',
+      /A folder is still at this worktree’s path/,
     );
     within(dialog).getByText('/work/demo-worktrees/thread-1');
     const discardButton = within(dialog).getByRole('button', {
@@ -1364,6 +1368,44 @@ describe('the chat’s own worktree', () => {
     fireEvent.click(discardButton);
     expect(fixture.discards).toHaveLength(0);
   });
+
+  test.each([
+    [
+      'a folder without its Git record',
+      {
+        state: 'left-behind',
+        blockedDetail:
+          'A folder is still at this worktree’s path. Unless you use it for something else, delete it, then discard again.',
+      },
+      /A folder is still at this worktree’s path/,
+    ],
+    [
+      'an older host without a reason',
+      {
+        ...present,
+        turnRunning: true,
+      },
+      'Station cannot discard this worktree right now.',
+    ],
+  ] as const)(
+    'explains blocked discard for %s before any request',
+    async (_state, inspection, message) => {
+      fixture.authority = AUTHORITY;
+      fixture.worktree = kept;
+      fixture.worktreeInspection = inspection;
+      const row = await worktreeRow();
+      fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+      const dialog = await screen.findByRole('alertdialog');
+      await within(dialog).findByText(message);
+      expect(
+        within(dialog).getByRole('button', { name: 'Discard worktree' }),
+      ).toHaveProperty('disabled', true);
+      expect(dialog.textContent).not.toContain(
+        'The folder or its branch is already gone.',
+      );
+      expect(fixture.discards).toHaveLength(0);
+    },
+  );
 
   test('a worktree that is already gone, with no discard started, cannot be discarded', async () => {
     fixture.authority = AUTHORITY;

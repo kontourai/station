@@ -1790,6 +1790,13 @@ git -C "/path/to/repository" worktree remove --force "/path/to/worktree"
 
 Open **Discard** again to remove the chat's branch and record the discard.
 
+If a Session's cleanup keeps a worktree for its submodule repositories,
+**Kept worktrees** labels it **Kept for submodules**. A Task can also refuse
+dispatch when its previous worktree folder is gone but Git still has
+submodule repositories for it. The dispatch message shows the previous
+worktree path. Save that submodule work, use the Git command above with
+the shown path, and then dispatch the Task again.
+
 You can also open **Project settings → Chat workspace → Kept worktrees** to
 open a chat or discard its worktree. Other linked checkouts leave out Project
 folders and checkouts where chats run directly. For paths with

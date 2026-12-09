@@ -26,6 +26,7 @@ import {
   useWorkItemClaimQuery,
   useWorkItemsQuery,
 } from '@kontourai/station-sdk';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import type { FormEvent } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
@@ -487,11 +488,33 @@ export function ProjectTasksSection({
     };
   }
 
+  const selectedDispatchError =
+    dispatchTaskMutation.variables?.taskId === selectedTask?.id
+      ? dispatchTaskMutation.error
+      : undefined;
+  const previousWorktree =
+    selectedDispatchError instanceof StationHttpError &&
+    selectedDispatchError.code === 'task-worktree-has-submodules' &&
+    selectedDispatchError.details &&
+    typeof selectedDispatchError.details === 'object' &&
+    'worktreePath' in selectedDispatchError.details &&
+    typeof selectedDispatchError.details.worktreePath === 'string'
+      ? {
+          path: selectedDispatchError.details.worktreePath,
+          message: selectedDispatchError.message,
+        }
+      : undefined;
+
   async function dispatchSelectedTask() {
     if (!selectedTask?.agentId?.trim()) return;
-    const result = await dispatchTaskMutation.mutateAsync(
-      dispatchInput({ ...selectedTask, agentId: selectedTask.agentId }),
-    );
+    let result: Awaited<ReturnType<typeof dispatchTaskMutation.mutateAsync>>;
+    try {
+      result = await dispatchTaskMutation.mutateAsync(
+        dispatchInput({ ...selectedTask, agentId: selectedTask.agentId }),
+      );
+    } catch {
+      return; // The selected Task displays the mutation's refusal below.
+    }
     selectLocalTask(result.task.id);
     await invalidateTasks(result.task.id);
   }
@@ -1211,6 +1234,18 @@ export function ProjectTasksSection({
                   </button>
                 </div>
               </div>
+              {selectedDispatchError && (
+                <div className="project-page__task-dispatch-error" role="alert">
+                  {previousWorktree ? (
+                    <>
+                      <div>{previousWorktree.message}</div>
+                      <code dir="ltr">{previousWorktree.path}</code>
+                    </>
+                  ) : (
+                    describeReadFailure(selectedDispatchError)
+                  )}
+                </div>
+              )}
               <details className="project-page__task-record-details">
                 <summary>Details</summary>
                 <dl className="project-page__task-binding">
