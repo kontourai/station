@@ -499,7 +499,7 @@ test('reads its own Station through a cookie session without requiring an enroll
   renderPage();
 
   expect(
-    await screen.findByRole('heading', { name: project.name }),
+    await screen.findByRole('tablist', { name: `${project.name} views` }),
   ).toBeTruthy();
   expect(sdk.projectOptions[0]).toMatchObject({ requireCredential: false });
 });
@@ -516,7 +516,7 @@ test('still requires the enrolled credential over a relay route', async () => {
   renderPage();
 
   expect(
-    await screen.findByRole('heading', { name: project.name }),
+    await screen.findByRole('tablist', { name: `${project.name} views` }),
   ).toBeTruthy();
   expect(sdk.projectOptions[0]).toMatchObject({ requireCredential: true });
 });
