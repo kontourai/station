@@ -21,7 +21,7 @@ Agents, Skills and Tools become items in the Customize page. An agent is one obj
 
 - Agents, Skills and Tools are items in the Customize page's grouped left list: Your agents (Agents, Skills) and What they can reach (Tools). Each one can be pinned to the sidebar.
 - Customize › Agents is a list (yours first, then "Ready-made", one per set-up engine), then an agent page. The agent's sections are tabs across the top: Overview, Instructions, Skills, Tools, Runs on, Permissions, Advanced. A "New agent" dialog asks for a name only. Agents has no Browse in v1.
-- "Available in" shows on the agent's Overview and is edited under Permissions. On a phone the tabs become a list of rows that push one page each.
+- "Available in" shows on the agent's Overview and in Permissions, with links to each project's settings. On a phone the tabs become a list of rows that push one page each.
 - Customize › Skills has two tabs. Your skills is a list beside a detail view, with chips All, Written by you, Added from Browse, From apps, Has a command. Browse is the shared catalogue filtered to skills, shown in place. Apps › Discover is the full catalogue.
 - "New skill" offers Write one, Import a .md file, Import from Codex… and Browse published skills. The Commands tab goes away, and the command word is a field on the skill.
 - Customize › Tools shows a list with honest status and "Used by", a server page, and one "Add tool server" dialog with "From the list" (the same catalogue filtered to tool servers) and "Your own".
@@ -60,6 +60,10 @@ On a phone: The tabs become a list of section rows, each pushing its own page. D
 2. **A "What PR reviewer is made of" diagram.** It draws agent, instructions, skills and tools once, so a first-time user can tell the three apart. _(layout; slice 5.2)_
 3. **A "Runs on" strip shows engine, provider and account, model, and the week's usage.** An agent can pin an account. The meter appears only for Claude and Codex subscriptions. _(layout; slice 5.2)_
 4. **"Where it's used": Available in, Automations, and Who can use it.** The Automations list needs a lookup from automation to agent, which needs a backend check. _(server work, backend check first; slice 5.2)_
+
+The usage meter shows the account’s weekly allowance. Automations lists jobs that explicitly name the agent. Jobs targeting an existing chat use that chat’s agent. Project availability follows each project’s selection, with an owned agent available in its own project.
+
+Instructions, Skills and Tools hold the agent’s authored content. Runs on holds the engine, provider, account and model. Permissions holds approvals and project ownership. Advanced holds identity details and engine-specific controls. Rename from the title.
 
 ### `agents-skills-tools-03` Agent: Tools tab
 
@@ -180,7 +184,7 @@ On a phone: The same, with the waiting line wrapping.
 | Delegated-child denials (9 built-in) | Hide for the first release | Behind Permissions › Advanced. Expert-only, and the built-ins are not editable. |
 | Workflow files | Hide for the first release | Depends on a feature that is not installable yet. |
 | Per-agent slash commands | Hide for the first release | They duplicate skill command words. |
-| Agent "who can use it" setting | Keep | Read-only on Overview and edited under Available in. |
+| Agent "who can use it" setting | Keep | Read-only in Overview and Permissions. Ownership is also read-only for agents available to project members. |
 | Skills page | Keep | The route is renamed from /guidance to /skills. |
 | Commands tab | Remove | It is the same object as a skill with a command word. A "Has a command" filter replaces it. |
 | "Commands only" filter | Simplify | Becomes a chip. |

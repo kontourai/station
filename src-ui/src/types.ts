@@ -34,6 +34,7 @@ import type {
   ToolRequestServerGrant,
   ToolRequestSessionGrant,
 } from '@kontourai/station-shared/tool-request-preview';
+import type { AgentPageTab } from './app-shell/agent-routes';
 import type { ChatStationBindingV1 } from './connections/station-connection';
 import type {
   ChatActivityHint,
@@ -629,7 +630,7 @@ export type NavigationView =
   | {
       type: 'agent-edit';
       slug: string;
-      initialTab?: 'basic' | 'tools' | 'commands' | 'skills' | 'connection';
+      tab?: AgentPageTab;
     }
   | {
       type: 'guidance';

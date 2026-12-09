@@ -6,6 +6,7 @@ import type { AddJobOpts } from '@kontourai/station-contracts/scheduler';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { hasCapability } from '../capability';
+import type { ApiRequestScope } from '../client/http';
 import { readPublicStationCapabilities } from '../client/publicStationCapabilities';
 import { getRun, listRuns } from '../client/runs';
 import {
@@ -45,16 +46,29 @@ export const runsQueries = {
   }),
 };
 
-export function useSchedulerJobs(weekStart?: string, displayZone?: string) {
-  return useApiQuery(
+export function useSchedulerJobs(
+  weekStart?: string,
+  displayZone?: string,
+  scope?: { apiBase: string; requestScope?: ApiRequestScope },
+) {
+  const key =
     weekStart === undefined
       ? ['scheduler', 'jobs']
-      : ['scheduler', 'jobs', weekStart, displayZone ?? 'UTC'],
-    async () => {
-      const apiBase = await _getApiBase();
-      return listJobs(apiBase, undefined, weekStart, displayZone);
+      : ['scheduler', 'jobs', weekStart, displayZone ?? 'UTC'];
+  return useApiQuery(
+    scope
+      ? [...key, scope.apiBase, scope.requestScope?.authorityKey ?? null]
+      : key,
+    async (signal) => {
+      const apiBase = scope?.apiBase ?? (await _getApiBase());
+      return listJobs(
+        apiBase,
+        { requestScope: scope?.requestScope, signal },
+        weekStart,
+        displayZone,
+      );
     },
-    { staleTime: 30_000 },
+    { staleTime: 30_000, enabled: !scope || !!scope.requestScope },
   );
 }
 

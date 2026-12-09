@@ -53,7 +53,7 @@ export function AgentEditorPromptTab({
             type="button"
             className="editor-enrich-btn"
             disabled={isEnriching || !form.name || locked}
-            aria-label="Generate system instructions"
+            aria-label="Draft it for me"
             onClick={async () => {
               const text = await enrich(buildSystemPromptPrompt(form));
               if (text) {
@@ -61,7 +61,7 @@ export function AgentEditorPromptTab({
               }
             }}
           >
-            {isEnriching ? 'Generating…' : 'Generate'}
+            {isEnriching ? 'Generating…' : 'Draft it for me'}
           </button>
         </div>
         <textarea

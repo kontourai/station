@@ -2,6 +2,7 @@
  * Agent Routes - CRUD operations for agents
  */
 
+import { isDeepStrictEqual } from 'node:util';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import {
   type AgentEngineValidationFinding,
@@ -59,9 +60,9 @@ function validateSkills(
 }
 
 /** Carries the refusal out of the serialized mutation without writing. */
-class GrantWideningRefused extends Error {
+class AgentWriteRefused extends Error {
   constructor(readonly response: Response) {
-    super('plugin tool grant widening refused');
+    super('Agent write refused');
   }
 }
 
@@ -558,7 +559,7 @@ export function createAgentRoutes(
   app.put('/:slug', validate(agentUpdateSchema), async (c) => {
     try {
       const slug = param(c, 'slug');
-      const updates = getBody(c);
+      const { editorSave, ...updates } = getBody(c);
       // #2436: only RAISING an Agent's effective default to full access needs
       // the authority; an edit that leaves an existing full-access default
       // as it is (a client resending the whole execution block) does not. A
@@ -616,14 +617,56 @@ export function createAgentRoutes(
           applyAgentConfigurationMutation,
           async (beginMutation) => {
             const refused = await refuseWidenedGrants();
-            if (refused) throw new GrantWideningRefused(refused);
+            if (refused) throw new AgentWriteRefused(refused);
+            if (
+              Object.hasOwn(updates, 'project') ||
+              editorSave?.expectedTools !== undefined
+            ) {
+              const previous = await agentService.getAgent(slug);
+              if (
+                previous.audience &&
+                previous.audience.kind !== 'operator' &&
+                Object.hasOwn(updates, 'project') &&
+                (updates.project ?? undefined) !== previous.project
+              ) {
+                throw new AgentWriteRefused(
+                  c.json(
+                    {
+                      success: false,
+                      error:
+                        'An agent available to project members stays in its owning project.',
+                    },
+                    409,
+                  ),
+                );
+              }
+              if (
+                Object.hasOwn(updates, 'tools') &&
+                editorSave?.expectedTools !== undefined &&
+                !isDeepStrictEqual(
+                  editorSave.expectedTools,
+                  previous.tools ?? null,
+                )
+              ) {
+                throw new AgentWriteRefused(
+                  c.json(
+                    {
+                      success: false,
+                      error:
+                        'This agent’s tools changed. Reload the agent before saving tool changes.',
+                    },
+                    409,
+                  ),
+                );
+              }
+            }
             beginMutation();
             return agentService.updateAgent(slug, updates);
           },
           { resolveAgentSlug: () => slug, activationMode: 'defer' },
         );
       } catch (error) {
-        if (error instanceof GrantWideningRefused) return error.response;
+        if (error instanceof AgentWriteRefused) return error.response;
         throw error;
       }
       agentOps.add(1, { op: 'update' });

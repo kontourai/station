@@ -55,12 +55,14 @@ export function AgentEditorModelSection({
   isLocked,
   modelChoices,
   maxStepsError,
+  part = 'all',
 }: Pick<
   AgentEditorFormProps,
   'form' | 'setForm' | 'appConfig' | 'locked' | 'isPlugin' | 'isLocked'
 > & {
   modelChoices: Array<{ id: string; name: string }>;
   maxStepsError?: string;
+  part?: 'route' | 'advanced' | 'all';
 }) {
   const { data: modelConnections = [] } = useModelConnectionsQuery() as {
     data?: ConnectionConfig[];
@@ -97,215 +99,228 @@ export function AgentEditorModelSection({
 
   return (
     <>
-      <div className="editor-field">
-        <label className="editor-label" htmlFor="ae-model-connection">
-          Provider
-        </label>
-        <select
-          id="ae-model-connection"
-          aria-describedby="ae-model-connection-hint"
-          className="editor-select"
-          value={form.execution.modelConnectionId}
-          disabled={disabled}
-          onChange={(event) =>
-            setForm((current) => ({
-              ...current,
-              execution: {
-                ...current.execution,
-                modelConnectionId: event.target.value,
-              },
-            }))
-          }
-        >
-          <option value="">
-            {binding.kind === 'resolved' && !binding.explicit
-              ? `Use the app default (${binding.connection.name})`
-              : 'Use the app default'}
-          </option>
-          {modelConnectionOptions.map((connection) => (
-            <option
-              key={connection.id}
-              value={connection.id}
-              disabled={connection.status !== 'ready'}
+      {part !== 'advanced' && (
+        <>
+          <div className="editor-field">
+            <label className="editor-label" htmlFor="ae-model-connection">
+              Provider
+            </label>
+            <select
+              id="ae-model-connection"
+              aria-describedby="ae-model-connection-hint"
+              className="editor-select"
+              value={form.execution.modelConnectionId}
+              disabled={disabled}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  execution: {
+                    ...current.execution,
+                    modelConnectionId: event.target.value,
+                  },
+                }))
+              }
             >
-              {connection.name} — {connectionStatusLabel(connection.status)}
-            </option>
-          ))}
-        </select>
-        <span className="editor-hint" id="ae-model-connection-hint">
-          The provider Station&apos;s engine uses for this agent.
-        </span>
-      </div>
-
-      {modelConnectionOptions
-        .filter((connection) => connection.status !== 'ready')
-        .map((connection) => (
-          <div
-            className="agent-editor__capability-banner"
-            role="status"
-            key={connection.id}
-          >
-            {connection.readinessEvidence?.summary ??
-              `${connection.name} is ${connectionStatusLabel(connection.status)}.`}{' '}
-            <button
-              type="button"
-              className="agent-editor__capability-banner-action"
-              onClick={() => navigationStore.navigate('/customize/providers')}
-            >
-              Fix {connection.name}
-            </button>
+              <option value="">
+                {binding.kind === 'resolved' && !binding.explicit
+                  ? `Use the app default (${binding.connection.name})`
+                  : 'Use the app default'}
+              </option>
+              {modelConnectionOptions.map((connection) => (
+                <option
+                  key={connection.id}
+                  value={connection.id}
+                  disabled={connection.status !== 'ready'}
+                >
+                  {connection.name} — {connectionStatusLabel(connection.status)}
+                </option>
+              ))}
+            </select>
+            <span className="editor-hint" id="ae-model-connection-hint">
+              The provider Station&apos;s engine uses for this agent.
+            </span>
           </div>
-        ))}
 
-      {binding.kind === 'unresolved' && (
-        <div className="agent-editor__capability-banner" role="status">
-          {binding.reason}{' '}
-          <button
-            type="button"
-            className="agent-editor__capability-banner-action"
-            onClick={() => navigationStore.navigate('/customize/providers')}
-          >
-            {modelConnectionOptions.length === 0
-              ? // archive#4521 LOW-1: matches CONNECTION_SECTIONS' own
-                // `addLabel` for the models section (connection-sections.ts)
-                // — the canonical copy for this action, not a second wording
-                // this file invented.
-                'Add provider'
-              : 'Open providers'}
-          </button>
-        </div>
+          {modelConnectionOptions
+            .filter((connection) => connection.status !== 'ready')
+            .map((connection) => (
+              <div
+                className="agent-editor__capability-banner"
+                role="status"
+                key={connection.id}
+              >
+                {connection.readinessEvidence?.summary ??
+                  `${connection.name} is ${connectionStatusLabel(connection.status)}.`}{' '}
+                <button
+                  type="button"
+                  className="agent-editor__capability-banner-action"
+                  onClick={() =>
+                    navigationStore.navigate('/customize/providers')
+                  }
+                >
+                  Fix {connection.name}
+                </button>
+              </div>
+            ))}
+
+          {binding.kind === 'unresolved' && (
+            <div className="agent-editor__capability-banner" role="status">
+              {binding.reason}{' '}
+              <button
+                type="button"
+                className="agent-editor__capability-banner-action"
+                onClick={() => navigationStore.navigate('/customize/providers')}
+              >
+                {modelConnectionOptions.length === 0
+                  ? // archive#4521 LOW-1: matches CONNECTION_SECTIONS' own
+                    // `addLabel` for the models section (connection-sections.ts)
+                    // — the canonical copy for this action, not a second wording
+                    // this file invented.
+                    'Add provider'
+                  : 'Open providers'}
+              </button>
+            </div>
+          )}
+
+          <DefaultModelField
+            id="ae-model-id"
+            label="Model"
+            value={form.modelId}
+            options={modelOptions}
+            placeholder="Model id"
+            hint="Leave blank to use the provider's own default."
+            hintPlacement="tooltip"
+            onChange={(modelId) =>
+              setForm((current) => ({ ...current, modelId }))
+            }
+          />
+        </>
       )}
+      {part !== 'route' && (
+        <>
+          <ProviderRegionField
+            id="ae-region"
+            hintPlacement="tooltip"
+            value={form.region}
+            hint={
+              appConfig?.region
+                ? `Leave blank to use ${appConfig.region}.`
+                : 'Leave blank to use the connection’s region.'
+            }
+            disabled={disabled}
+            onChange={(region) =>
+              setForm((current) => ({ ...current, region }))
+            }
+          />
 
-      <DefaultModelField
-        id="ae-model-id"
-        label="Model"
-        value={form.modelId}
-        options={modelOptions}
-        placeholder="Model id"
-        hint="Leave blank to use the provider's own default."
-        hintPlacement="tooltip"
-        onChange={(modelId) => setForm((current) => ({ ...current, modelId }))}
-      />
+          <div className="editor-field">
+            <div className="editor-label-row">
+              <label className="editor-label" htmlFor="ae-temperature">
+                Temperature
+              </label>
+              <InfoTip label="Temperature">
+                How varied the replies are. Higher is more varied.
+              </InfoTip>
+            </div>
+            <input
+              id="ae-temperature"
+              type="number"
+              className="editor-input"
+              min="0"
+              max="1"
+              step="0.1"
+              value={form.guardrails?.temperature ?? ''}
+              placeholder={String(DEFAULT_GUARDRAILS.temperature ?? 0.7)}
+              disabled={disabled}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  guardrails: normalizeGuardrails({
+                    ...(current.guardrails ?? {}),
+                    temperature: event.target.value
+                      ? parseFloat(event.target.value)
+                      : undefined,
+                  }),
+                }))
+              }
+            />
+          </div>
 
-      <ProviderRegionField
-        id="ae-region"
-        hintPlacement="tooltip"
-        value={form.region}
-        hint={
-          appConfig?.region
-            ? `Leave blank to use ${appConfig.region}.`
-            : 'Leave blank to use the connection’s region.'
-        }
-        disabled={disabled}
-        onChange={(region) => setForm((current) => ({ ...current, region }))}
-      />
+          <div className="editor-field">
+            <div className="editor-label-row">
+              <label className="editor-label" htmlFor="ae-max-tokens">
+                Longest reply
+              </label>
+              <InfoTip label="Longest reply">
+                The most tokens one reply may use.
+              </InfoTip>
+            </div>
+            <input
+              id="ae-max-tokens"
+              type="number"
+              className="editor-input"
+              min="1"
+              value={form.guardrails?.maxTokens ?? ''}
+              placeholder={String(DEFAULT_GUARDRAILS.maxTokens)}
+              disabled={disabled}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  guardrails: normalizeGuardrails({
+                    ...(current.guardrails ?? {}),
+                    maxTokens: event.target.value
+                      ? parseInt(event.target.value, 10)
+                      : undefined,
+                  }),
+                }))
+              }
+            />
+          </div>
 
-      <div className="editor-field">
-        <div className="editor-label-row">
-          <label className="editor-label" htmlFor="ae-temperature">
-            Temperature
-          </label>
-          <InfoTip label="Temperature">
-            How varied the replies are. Higher is more varied.
-          </InfoTip>
-        </div>
-        <input
-          id="ae-temperature"
-          type="number"
-          className="editor-input"
-          min="0"
-          max="1"
-          step="0.1"
-          value={form.guardrails?.temperature ?? ''}
-          placeholder={String(DEFAULT_GUARDRAILS.temperature ?? 0.7)}
-          disabled={disabled}
-          onChange={(event) =>
-            setForm((current) => ({
-              ...current,
-              guardrails: normalizeGuardrails({
-                ...(current.guardrails ?? {}),
-                temperature: event.target.value
-                  ? parseFloat(event.target.value)
-                  : undefined,
-              }),
-            }))
-          }
-        />
-      </div>
-
-      <div className="editor-field">
-        <div className="editor-label-row">
-          <label className="editor-label" htmlFor="ae-max-tokens">
-            Longest reply
-          </label>
-          <InfoTip label="Longest reply">
-            The most tokens one reply may use.
-          </InfoTip>
-        </div>
-        <input
-          id="ae-max-tokens"
-          type="number"
-          className="editor-input"
-          min="1"
-          value={form.guardrails?.maxTokens ?? ''}
-          placeholder={String(DEFAULT_GUARDRAILS.maxTokens)}
-          disabled={disabled}
-          onChange={(event) =>
-            setForm((current) => ({
-              ...current,
-              guardrails: normalizeGuardrails({
-                ...(current.guardrails ?? {}),
-                maxTokens: event.target.value
-                  ? parseInt(event.target.value, 10)
-                  : undefined,
-              }),
-            }))
-          }
-        />
-      </div>
-
-      <div className="editor-field">
-        <div className="editor-label-row">
-          <label className="editor-label" htmlFor="ae-maxsteps">
-            Steps per turn
-          </label>
-          <InfoTip label="Steps per turn">
-            Limits model steps per VoltAgent turn. Strands and external engines
-            use their own limits.
-          </InfoTip>
-        </div>
-        <input
-          id="ae-maxsteps"
-          type="number"
-          aria-invalid={!!maxStepsError}
-          aria-describedby={maxStepsError ? 'ae-maxsteps-error' : undefined}
-          min="1"
-          max="100"
-          step="1"
-          className="editor-input"
-          name="maxSteps"
-          value={form.maxSteps}
-          placeholder={
-            appConfig?.runtime === 'strands'
-              ? 'Unavailable on Strands'
-              : builtin
-                ? 'Set in Agent runs settings'
-                : 'Use fallback'
-          }
-          disabled={disabled || builtin || appConfig?.runtime === 'strands'}
-          onChange={(event) =>
-            setForm((current) => ({
-              ...current,
-              maxSteps: event.target.value,
-            }))
-          }
-        />
-        {maxStepsError && (
-          <span id="ae-maxsteps-error" className="editor-error">
-            {maxStepsError}
-          </span>
-        )}
-      </div>
+          <div className="editor-field">
+            <div className="editor-label-row">
+              <label className="editor-label" htmlFor="ae-maxsteps">
+                Steps per turn
+              </label>
+              <InfoTip label="Steps per turn">
+                Limits model steps per VoltAgent turn. Strands and external
+                engines use their own limits.
+              </InfoTip>
+            </div>
+            <input
+              id="ae-maxsteps"
+              type="number"
+              aria-invalid={!!maxStepsError}
+              aria-describedby={maxStepsError ? 'ae-maxsteps-error' : undefined}
+              min="1"
+              max="100"
+              step="1"
+              className="editor-input"
+              name="maxSteps"
+              value={form.maxSteps}
+              placeholder={
+                appConfig?.runtime === 'strands'
+                  ? 'Unavailable on Strands'
+                  : builtin
+                    ? 'Set in Agent runs settings'
+                    : 'Use fallback'
+              }
+              disabled={disabled || builtin || appConfig?.runtime === 'strands'}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  maxSteps: event.target.value,
+                }))
+              }
+            />
+            {maxStepsError && (
+              <span id="ae-maxsteps-error" className="editor-error">
+                {maxStepsError}
+              </span>
+            )}
+          </div>
+        </>
+      )}
     </>
   );
 }

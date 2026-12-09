@@ -9,6 +9,7 @@
  * down; everywhere else it is the page's own subject and renders at page level.
  * A view cannot override this — that is the point.
  */
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useDetailFooterSlot } from './DetailFooterSlot';
 import { useSubjectHeadingLevel } from './detail-pane-context';
@@ -53,7 +54,6 @@ export function DetailHeader({
   variant = 'page',
 }: DetailHeaderProps) {
   const Title = useSubjectHeadingLevel() === 'item' ? 'h3' : 'h2';
-  const footerSlot = useDetailFooterSlot();
   return (
     <>
       <header
@@ -90,12 +90,19 @@ export function DetailHeader({
         </div>
         {children && <div className="detail-header__actions">{children}</div>}
       </header>
-      {mobileFooter && footerSlot
-        ? createPortal(
-            <div className="detail-header__mobile-footer">{mobileFooter}</div>,
-            footerSlot,
-          )
-        : null}
+      {mobileFooter && (
+        <DetailFooterActions>{mobileFooter}</DetailFooterActions>
+      )}
     </>
   );
+}
+
+export function DetailFooterActions({ children }: { children: ReactNode }) {
+  const slot = useDetailFooterSlot();
+  return slot && children
+    ? createPortal(
+        <div className="detail-header__mobile-footer">{children}</div>,
+        slot,
+      )
+    : null;
 }

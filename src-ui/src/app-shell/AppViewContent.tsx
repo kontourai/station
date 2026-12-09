@@ -329,6 +329,7 @@ function AppViewContentBody({
   ) {
     return (
       <AgentsView
+        route={currentView}
         agents={agents}
         apiBase={apiBase}
         availableModels={availableModels}

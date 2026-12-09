@@ -28,7 +28,10 @@ export function AgentEditorApprovalDefault({
   form,
   setForm,
   locked,
-}: Pick<AgentEditorFormProps, 'form' | 'setForm' | 'locked'>) {
+  settingsMode,
+}: Pick<AgentEditorFormProps, 'form' | 'setForm' | 'locked'> & {
+  settingsMode?: ApprovalMode;
+}) {
   useDecisionSurface('agent-approval-default');
   const { data: acpConnections = [] } = useACPConnections();
   const { aboveCeiling, ceiling } = useManagedApprovalCeiling();
@@ -51,9 +54,9 @@ export function AgentEditorApprovalDefault({
     <div className="editor-field">
       <div className="editor-label-row">
         <label className="editor-label" htmlFor="ae-approval-default">
-          Default approval mode
+          Approval mode
         </label>
-        <InfoTip label="Default approval mode">
+        <InfoTip label="Approval mode">
           The approval mode a chat with this agent starts in, and what picking
           Default in a chat returns to. A chat can still pick its own.
         </InfoTip>
@@ -83,7 +86,15 @@ export function AgentEditorApprovalDefault({
           }))
         }
       >
-        <option value="">Use this Station&apos;s default</option>
+        <option value="">
+          Same as Settings (
+          {
+            APPROVAL_MODE_OPTIONS.find(
+              (option) => option.value === (settingsMode ?? 'ask'),
+            )?.label
+          }
+          )
+        </option>
         {APPROVAL_MODE_OPTIONS.filter(
           (option) => option.value !== 'connection-default',
         ).map((option) => {

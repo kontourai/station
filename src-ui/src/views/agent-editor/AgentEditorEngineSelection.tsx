@@ -1,18 +1,11 @@
 import { isStationAgentIdentity } from '@kontourai/station-contracts/agent-identity';
-import {
-  ENGINE_CAPABILITY_MATRICES,
-  resolveEngineCapabilityMatrix,
-} from '@kontourai/station-contracts/engine-capability-matrix';
+import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { EngineCapabilitySummary } from '../../components/acp-connections/EngineCapabilitySummary';
-import { EngineChip } from '../../components/badges/EngineChip';
 import { InfoTip } from '../../components/InfoTip';
 import { navigationStore } from '../../contexts/navigation-store';
-import {
-  connectionStatusLabel,
-  isAgentConnectionSelectable,
-} from '../../utils/execution';
+import { connectionStatusLabel } from '../../utils/execution';
 import { settingsDeepLinkUrl } from '../settings/settings-deep-link';
 import type { AgentEditorFormProps, AgentFormData } from './types';
 
@@ -49,9 +42,7 @@ export function AgentEditorEngineSelection({
   setForm,
   locked,
   agentConnections,
-  engineKind,
   onEngineKindChange,
-  stationConnectionId,
 }: Pick<AgentEditorFormProps, 'form' | 'setForm' | 'locked'> & {
   agentConnections: ConnectionConfig[];
   engineKind: EngineKind;
@@ -72,45 +63,23 @@ export function AgentEditorEngineSelection({
     resolveEngineCapabilityMatrix(boundConnectionId, boundConnection)
       .engineId === 'station';
   const cliOptions = externalEngineOptions(agentConnections);
-  const engineDescriptor = (connection: ConnectionConfig) => {
-    const engineId = resolveEngineCapabilityMatrix(
-      connection.id,
-      connection,
-    ).engineId;
-    return {
-      name:
-        engineId === 'acp'
-          ? connection.name
-          : (engineDisplayLabel(engineId) ?? connection.name),
-    };
-  };
+  const selected = isStationBound ? '' : boundConnectionId;
 
-  const bindEngine = (value: string) => {
-    setForm((current: AgentFormData) => {
-      if (!value) {
-        // Station is represented by the ABSENCE of a connection, never by a
-        // managed-runtime connection id: that id is one Station-engine
-        // connection among several, while the record's meaning is simply
-        // "Station's own engine runs this".
-        return {
-          ...current,
-          execution: { ...current.execution, agentConnectionId: '' },
-        };
-      }
-      const changed = value !== current.execution.agentConnectionId;
-      return {
-        ...current,
-        execution: {
-          ...current.execution,
-          agentConnectionId: value,
-          modelConnectionId: '',
-          // §3.2: engine-owned values reset to the new engine's defaults.
-          runtimeOptions: changed ? {} : current.execution.runtimeOptions,
-          modelOptions: changed ? {} : current.execution.modelOptions,
-        },
-      };
-    });
-  };
+  function bindEngine(value: string) {
+    onEngineKindChange(value ? 'cli' : 'model');
+    setForm((current: AgentFormData) => ({
+      ...current,
+      modelId: '',
+      execution: {
+        ...current.execution,
+        agentConnectionId: value,
+        modelConnectionId: '',
+        credentialProfileRef: undefined,
+        runtimeOptions: {},
+        modelOptions: {},
+      },
+    }));
+  }
 
   /**
    * The built-in Station Agent's engine is NOT an Agent field.
@@ -187,104 +156,28 @@ export function AgentEditorEngineSelection({
 
   return (
     <div className="editor-field">
-      <div className="editor-label-row">
-        <h3 id="agent-engine" className="agent-editor__section-title">
-          Engine
-        </h3>
-        {(engineKind === 'model' || boundConnectionId) && (
-          <InfoTip label="Engine capabilities">
-            {engineKind === 'model' ? (
-              <EngineCapabilitySummary
-                matrix={ENGINE_CAPABILITY_MATRICES.station}
-                connectionName="Station"
-              />
-            ) : boundConnectionId ? (
-              <EngineCapabilitySummary
-                matrix={resolveEngineCapabilityMatrix(
-                  boundConnectionId,
-                  boundConnection,
-                )}
-                connectionName={boundConnection?.name ?? 'this engine'}
-              />
-            ) : null}
-          </InfoTip>
-        )}
-      </div>
-      <div
-        className="agent-engine-choices"
-        role="radiogroup"
-        aria-label="Engine choice"
+      <label className="editor-label" htmlFor="ae-engine-selection">
+        Engine
+      </label>
+      <select
+        id="ae-engine-selection"
+        className="editor-select"
+        value={selected}
+        disabled={locked}
+        onChange={(event) => bindEngine(event.target.value)}
       >
-        <label className="agent-engine-choice">
-          <input
-            type="radio"
-            name="ae-engine"
-            checked={engineKind === 'model'}
-            disabled={locked}
-            onChange={() => {
-              onEngineKindChange('model');
-              bindEngine(stationConnectionId);
-            }}
-          />
-          <span>
-            <EngineChip engine={{ name: 'Station' }} />
-          </span>
-        </label>
-        {cliOptions.length === 0
-          ? engineKind === 'cli' && (
-              <p className="editor-hint">
-                No external engine is enabled on this machine yet.{' '}
-                <button
-                  type="button"
-                  className="agent-editor__capability-banner-action"
-                  onClick={() => navigationStore.navigate('/customize/engines')}
-                >
-                  Set one up
-                </button>
-              </p>
-            )
-          : cliOptions.map((connection) => (
-              <label className="agent-engine-choice" key={connection.id}>
-                <input
-                  type="radio"
-                  name="ae-engine"
-                  checked={
-                    engineKind === 'cli' && boundConnectionId === connection.id
-                  }
-                  disabled={locked || !isAgentConnectionSelectable(connection)}
-                  onChange={() => {
-                    onEngineKindChange('cli');
-                    bindEngine(connection.id);
-                  }}
-                />
-                <span>
-                  <EngineChip engine={engineDescriptor(connection)} />
-                  {/* The SERVER's readiness sentence (archive#3649 evidence), not
-                      the evidence KIND — "Catalog: Live" is internal
-                      vocabulary (Y5). */}
-                  {!isAgentConnectionSelectable(connection) && (
-                    <small>
-                      {connection.readinessEvidence?.summary ??
-                        connectionStatusLabel(connection.status)}
-                    </small>
-                  )}
-                  {!isAgentConnectionSelectable(connection) && (
-                    <button
-                      type="button"
-                      className="agent-editor__capability-banner-action"
-                      onClick={() =>
-                        navigationStore.navigate(
-                          `/customize/engines/${encodeURIComponent(connection.id)}`,
-                        )
-                      }
-                    >
-                      Set up {connection.name}
-                    </button>
-                  )}
-                </span>
-              </label>
-            ))}
-      </div>
+        <option value="">Station</option>
+        {selected && !cliOptions.some(({ id }) => id === selected) && (
+          <option value={selected}>
+            {boundConnection?.name ?? 'Unavailable engine'}
+          </option>
+        )}
+        {cliOptions.map((connection) => (
+          <option key={connection.id} value={connection.id}>
+            {connection.name} · {connectionStatusLabel(connection.status)}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

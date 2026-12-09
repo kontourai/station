@@ -332,6 +332,7 @@ export interface ProjectMetadata {
    */
   runsAt?: ProjectRunsAt;
   actions?: readonly ProjectMemberAction[];
+  agents?: AgentId[];
 }
 
 export interface ProjectConfig extends ProjectMetadata {
@@ -355,7 +356,6 @@ export interface ProjectConfig extends ProjectMetadata {
   defaultEmbeddingModel?: string;
   similarityThreshold?: number;
   topK?: number;
-  agents?: AgentId[];
   /** See `ProjectConfig` in `@kontourai/station-contracts/project`. */
   overviewAutoResolveDays?: number;
   pullRequestWatch?: ProjectPullRequestWatchSettings;

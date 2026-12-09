@@ -1,5 +1,6 @@
 import { GLOBAL_CONTEXT } from '../components/modals/new-chat-modal-utils';
 import { type AgentData } from '../contexts/AgentsContext';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { dispatchNewChatIntent } from '../lib/newChatIntent';
 import type { NavigationView } from '../types';
 import { AgentsListPage } from './agent-editor/AgentsListPage';
@@ -14,9 +15,31 @@ interface AgentsViewProps {
   availableModels: Array<{ id: string; name: string }>;
   defaultModel?: string;
   onNavigate: (view: NavigationView) => void;
+  route?: NavigationView;
 }
 
-export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
+export function AgentsView(props: AgentsViewProps) {
+  const authority = useHostRequestAuthorityScope();
+  return (
+    <AgentsViewForStation
+      key={JSON.stringify([
+        authority?.apiBase ?? props.apiBase,
+        authority?.authorityKey,
+      ])}
+      {...props}
+      authority={authority}
+    />
+  );
+}
+
+function AgentsViewForStation({
+  agents,
+  onNavigate,
+  route,
+  authority,
+}: AgentsViewProps & {
+  authority: ReturnType<typeof useHostRequestAuthorityScope>;
+}) {
   const {
     DiscardModal,
     appConfig,
@@ -72,7 +95,7 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
     createdNotice,
     stationConnectionId,
     validationErrors,
-  } = useAgentsViewModel({ agents, onNavigate });
+  } = useAgentsViewModel({ agents, onNavigate, route, authority });
 
   return (
     <>
@@ -82,6 +105,7 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
           // own state — an open overflow menu or delete confirmation — is
           // scoped to the record here instead.
           key={editorId ?? 'none'}
+          tab={route?.type === 'agent-edit' ? route.tab : undefined}
           isLoading={isLoading}
           notFound={notFound}
           loadError={loadError}

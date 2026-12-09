@@ -19,9 +19,8 @@ import type { NavigationView } from '../types';
  *   `/developer/telemetry`), its own palette entry, and swaps the whole
  *   surface. Reaching one is a navigation.
  *
- * - EXCLUDED — everything incidental: `agent-edit.initialTab` (the seed for a
- *   tab the editor owns from then on; re-keying on it would remount an editor
- *   mid-edit), `guidance.selectedId` (choosing a row in a split pane's list,
+ * - EXCLUDED — `agent-edit.tab` shares one draft and frame across the
+ *   agent's sections. `guidance.selectedId` (choosing a row in a split pane's list,
  *   not leaving the surface), `guidance.redirectFromAlias` (provenance of how
  *   the URL was reached). A same-route rerender must never replay the
  *   entrance, so anything that changes without the user having navigated

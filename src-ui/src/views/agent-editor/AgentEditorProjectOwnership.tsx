@@ -25,7 +25,7 @@ export function AgentEditorProjectOwnership({
       <div className="editor-field">
         <div className="editor-label-row">
           <label className="editor-label" htmlFor="ae-project">
-            Project
+            Belongs to project
           </label>
           <InfoTip label="Project">
             An agent owned by a Project is available only inside that Project.
@@ -41,7 +41,7 @@ export function AgentEditorProjectOwnership({
             setForm((current) => ({ ...current, project }));
           }}
         >
-          <option value="">Global (available to every project)</option>
+          <option value="">Global</option>
           {projects.map((project) => (
             <option key={project.slug} value={project.slug}>
               {project.name}

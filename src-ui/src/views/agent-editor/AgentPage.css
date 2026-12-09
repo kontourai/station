@@ -1,0 +1,40 @@
+.agent-page__name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  min-width: 0;
+}
+
+.agent-page__name > span {
+  overflow-wrap: anywhere;
+}
+
+.agent-page__name > input {
+  width: min(100%, 22rem);
+  font: inherit;
+}
+
+.agent-page__summary {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agent-overview__parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--k-space-3);
+}
+
+.agent-overview__part {
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-md);
+}
+
+.agent-overview__part-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}

@@ -1,5 +1,6 @@
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
 import {
+  type ApiRequestScope,
   useAgentsQuery,
   useCreateAgentDetailedMutation,
   useDeleteAgentMutation,
@@ -125,11 +126,14 @@ export function useAgentActions() {
       agent: Partial<Omit<AgentData, 'project' | 'execution'>> & {
         project?: string | null;
         execution?: AgentData['execution'] | null;
+        editorSave?: { expectedTools?: AgentData['toolsConfig'] | null };
       },
+      requestScope?: ApiRequestScope,
     ) =>
       updateMutation.mutateAsync({
         slug,
         agent: agent as Record<string, unknown>,
+        requestScope,
       }),
     deleteAgent: (slug: string) => deleteMutation.mutateAsync(slug),
   };

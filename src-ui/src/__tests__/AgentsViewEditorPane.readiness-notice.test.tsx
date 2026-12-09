@@ -1,36 +1,17 @@
-/**
- * @vitest-environment jsdom
- *
- * archive#4521: the agent editor's "NEEDS" readiness notice, the "Agent
- * actions" popover's anchoring, and the mobile save-affordance duplication.
- *
- * 1/2 — the header used to render the full server reason ("Needs: No
- *       enabled LLM provider connection is configured.") in the same
- *       all-caps mono `StatusBadge` chip the list/picker use for short state
- *       words, and the banner beneath it had no route for exactly this
- *       reason (a Station-engine agent with no `agentConnectionId` to point
- *       "Configure in Connections" at). The chip now shows the SHORT,
- *       chip-native form ("Not set up") instead of the full sentence —
- *       dropping it entirely (this fix's first pass) lost at-a-glance
- *       severity, so a caution row must still read caution, just not as a
- *       paragraph — via `AgentReadinessCell`'s own `compact` prop
- *       (`agentReadinessCompactState`), never a decision this pane
- *       re-derives; and the banner gains the missing "Add model connection"
- *       repair.
- * 3   — the popover had no overlay/panel classes, so it inherited no
- *       anchored-popover geometry at all (covered by the anchoring/geometry
- *       assertions below at the unit layer: the CSS classes and
- *       `anchorRef` wiring are present; real pixel placement is a
- *       real-Chromium concern, covered separately).
- * 4   — the header row's own Save/Create button rendered unconditionally
- *       alongside the mobile sticky footer's, showing Save twice on a
- *       touch/narrow surface.
- */
+// @vitest-environment jsdom
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render as renderComponent,
+  screen,
+  within,
+} from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { DetailFooterSlot } from '../components/DetailFooterSlot';
+import { PageFrame } from '../components/page-frame';
 import type { AgentData } from '../contexts/AgentsContext';
+import { NavigationProvider } from '../contexts/NavigationContext';
 import { AgentsViewEditorPane } from '../views/agent-editor/AgentsViewEditorPane';
 import { createEmptyAgentForm } from '../views/agent-editor/agentsViewUtils';
 
@@ -52,6 +33,7 @@ vi.mock('../hooks/useIsMobile', async (importOriginal) => ({
 vi.mock('@kontourai/station-sdk', () => ({
   useEngineConnectionsQuery: () => ({ data: [] }),
   useModelConnectionsQuery: () => ({ data: [] }),
+  useIntegrationsQuery: () => ({ data: [] }),
   useProjectsQuery: () => ({ data: [] }),
   useReconnectIntegrationMutation: () => ({
     mutate: vi.fn(),
@@ -77,6 +59,22 @@ vi.mock('@kontourai/station-sdk', () => ({
   // none are registered here, exercised in AgentEditorApprovalDefault.test.tsx.
   useACPConnectionsQuery: () => ({ data: [] }),
 }));
+
+vi.mock('../views/agent-editor/AgentOverview', () => ({
+  AgentOverview: () => null,
+  AgentProjectAvailability: () => null,
+  audienceWords: () => 'Only you',
+}));
+
+function render(children: ReactNode) {
+  return renderComponent(
+    <NavigationProvider>
+      <PageFrame spec={{ title: 'Agent' }} routeIdentity="agent-edit:station">
+        {children}
+      </PageFrame>
+    </NavigationProvider>,
+  );
+}
 
 vi.mock('../components/icons/AgentIcon', () => ({
   AgentIcon: () => <div>icon</div>,
@@ -175,20 +173,11 @@ describe('AgentsViewEditorPane — readiness notice (station#4521 items 1/2)', (
     isMobile = false;
   });
 
-  test('the header title row keeps a caution chip, but shortened to chip-native vocabulary, not the full server reason', () => {
+  test('the title shows the short caution state for an unavailable agent', () => {
     render(<AgentsViewEditorPane {...(baseProps() as any)} />);
-    // Design ruling (arbiter, archive#4521 2): dropping the
-    // chip entirely for a caution agent lost at-a-glance severity — the row
-    // read as merely informational. The chip stays, shortened to "Not set
-    // up" (the SAME short label the neutral/`enable` case already uses) so
-    // it reads instantly rather than as a paragraph; the full sentence
-    // stays in the banner beneath the header, asserted separately below.
-    const titleRow = screen.getByRole('heading', { name: 'Station' })
-      .parentElement as HTMLElement;
-    const chip = titleRow.querySelector('.agent-readiness__status');
-    expect(chip).not.toBeNull();
-    expect(chip?.textContent).toBe('Not set up');
-    expect(chip?.textContent).not.toContain('No enabled LLM provider');
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(within(title).getByText("Can't start")).toBeTruthy();
+    expect(within(title).queryByText(/No enabled LLM provider/)).toBeNull();
   });
 
   test('a Ready agent still gets its short state chip in the header', () => {
@@ -206,9 +195,6 @@ describe('AgentsViewEditorPane — readiness notice (station#4521 items 1/2)', (
         }) as any)}
       />,
     );
-    const titleRow = screen.getByRole('heading', { name: 'Station' })
-      .parentElement as HTMLElement;
-    expect(titleRow.querySelector('.agent-readiness__status')).not.toBeNull();
     expect(screen.getByText('Ready')).toBeTruthy();
   });
 
@@ -291,17 +277,15 @@ describe('AgentsViewEditorPane — Agent actions popover anchoring (station#4521
     isMobile = false;
   });
 
-  test('the popover carries the anchored-popover classes and its own trigger ref', () => {
-    render(<AgentsViewEditorPane {...(baseProps() as any)} />);
+  test('the ready-made Station agent offers Duplicate and protects its identity from Delete', () => {
+    const onDuplicate = vi.fn();
+    render(<AgentsViewEditorPane {...(baseProps({ onDuplicate }) as any)} />);
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-    const dialog = screen.getByRole('dialog', { name: 'Agent actions' });
-    // The overlay is the dialog's own containing element.
-    const overlay = dialog.parentElement as HTMLElement;
-    expect(overlay.className).toContain('agent-actions-overlay');
-    expect(dialog.className).toContain('agent-actions-panel');
-    // Not the un-anchored `station-dialog`/`Dialog` centered chrome, and not
-    // bare with no positioning class at all (the original bug).
-    expect(overlay.className).not.toContain('station-dialog__overlay');
+    expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }));
+    expect(onDuplicate).toHaveBeenCalledWith(
+      stationAgentNeedingModelConnection(),
+    );
   });
 
   test('a route with no authoritative Agent detail exposes no mutation menu', () => {
@@ -325,7 +309,7 @@ describe('AgentsViewEditorPane — one save affordance on mobile (station#4521 i
     const { container } = render(
       <AgentsViewEditorPane {...(baseProps() as any)} />,
     );
-    const header = container.querySelector('header.detail-header');
+    const header = container.querySelector('.page__header');
     expect(header).not.toBeNull();
     expect(header?.matches('button, a, [role="button"], [role="link"]')).toBe(
       false,

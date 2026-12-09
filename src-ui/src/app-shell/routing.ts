@@ -10,6 +10,7 @@ import {
   parseStationPath,
   stationSectionPath,
 } from '../views/station/station-sections';
+import { agentPagePath, isAgentPageTab } from './agent-routes';
 import { boardPath, parseBoardPath } from './board-route';
 import { APP_DESTINATION_REGISTRY } from './destination-registry';
 
@@ -154,9 +155,7 @@ export function getLegacyPathRedirect(path: string): string | null {
       `/customize/tools/${pathname.slice('/developer/mcp/'.length)}`,
     );
   }
-  const legacyAgentPath = pathname.match(
-    /^\/agents\/([^/]+)\/(?:tools|workflows)$/,
-  );
+  const legacyAgentPath = pathname.match(/^\/agents\/([^/]+)\/workflows$/);
   if (legacyAgentPath) {
     return preserveSearch(`/agents/${legacyAgentPath[1]}`);
   }
@@ -339,23 +338,19 @@ export function resolveViewFromPath(
   if (exactDestination) return exactDestination;
 
   if (path.startsWith('/agents/')) {
-    // Preserve the historically accepted trailing-slash spelling while the
-    // registry owns the canonical exact route.
     if (path === '/agents/') return { type: 'agents' };
-    if (path === '/agents/new') {
-      return { type: 'agent-new' };
-    }
-    if (path.endsWith('/edit')) {
-      const slug = path.split('/')[2];
-      return { type: 'agent-edit', slug };
-    }
-    if (path !== '/agents') {
-      const slug = path.split('/')[2];
-      if (slug) {
-        return { type: 'agent-edit', slug };
-      }
-    }
-    return { type: 'not-found', path };
+    const [encodedSlug, segment, ...extra] = path
+      .slice('/agents/'.length)
+      .replace(/\/$/, '')
+      .split('/');
+    const slug = decodeUrlSelection(encodedSlug);
+    if (!slug || extra.length > 0) return { type: 'not-found', path };
+    if (slug === 'new')
+      return segment ? { type: 'not-found', path } : { type: 'agent-new' };
+    if (!segment || segment === 'edit') return { type: 'agent-edit', slug };
+    return isAgentPageTab(segment)
+      ? { type: 'agent-edit', slug, tab: segment }
+      : { type: 'not-found', path };
   }
 
   if (path === '/guidance' || path.startsWith('/guidance/')) {
@@ -683,7 +678,7 @@ export function getPathForView(view: NavigationView): string | null {
     case 'agent-new':
       return '/agents/new';
     case 'agent-edit':
-      return `/agents/${view.slug}`;
+      return agentPagePath(view.slug, view.tab);
     case 'project-new':
       return '/projects/new';
     case 'task':

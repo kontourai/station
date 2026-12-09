@@ -6,7 +6,6 @@ import { Dialog } from '../../components/Dialog';
 import { PlusGlyph, SettingsGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { Toggle } from '../../components/Toggle';
-import { AgentEditorWorkflows } from './AgentEditorWorkflows';
 import { AgentToolPicker } from './AgentToolPicker';
 import type { AgentEditorFormProps } from './types';
 import { removeIntegration } from './utils';
@@ -20,6 +19,7 @@ export function AgentEditorToolsTab({
   finding,
   engineDefaultToolsHint,
   engineId = 'station',
+  showToolDiscovery = true,
 }: Pick<
   AgentEditorFormProps,
   | 'form'
@@ -35,6 +35,7 @@ export function AgentEditorToolsTab({
   finding?: AgentEngineValidationFinding;
   engineDefaultToolsHint?: number;
   engineId?: string;
+  showToolDiscovery?: boolean;
 }) {
   const [browsing, setBrowsing] = useState(false);
   const [initialSourceId, setInitialSourceId] = useState<string>();
@@ -105,7 +106,7 @@ export function AgentEditorToolsTab({
                         }
                       />
                     </div>
-                    {engineId === 'claude' && (
+                    {showToolDiscovery && engineId === 'claude' && (
                       <label className="agent-tools__loading">
                         Discovery
                         <select
@@ -267,10 +268,6 @@ export function AgentEditorToolsTab({
             : 'Browser access works only with Claude Code.'}
         </p>
       </div>
-      <details className="agent-tools__advanced">
-        <summary>Workflow files</summary>
-        <AgentEditorWorkflows slug={form.slug} locked={locked} />
-      </details>
     </div>
   );
 }

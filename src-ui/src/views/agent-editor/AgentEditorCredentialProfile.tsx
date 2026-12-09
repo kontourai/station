@@ -99,8 +99,8 @@ export function AgentEditorCredentialProfile({
   // with accounts, the tooltip only explains the choice.
   const noAccounts = profiles.length === 0;
   const describeFallback = connectionActiveRef
-    ? `Uses the connection's account (${connectionActiveRef}).`
-    : "Uses the connection's account.";
+    ? `Use the engine's account (${connectionActiveRef})`
+    : "Use the engine's account";
 
   return (
     <div className="editor-field">

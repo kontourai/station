@@ -471,6 +471,41 @@ export function buildAgentPayload(
   };
 }
 
+/** Only the fields edited during this visit belong in the update. */
+export function buildAgentUpdatePayload(
+  form: AgentFormData,
+  saved: AgentFormData,
+) {
+  const previous = buildAgentPayload(saved);
+  const next = buildAgentPayload(form, { previousMaxSteps: saved.maxSteps });
+  const { slug: _slug, ...fields } = next;
+  const patch = Object.fromEntries(
+    Object.entries(fields)
+      .filter(
+        ([key, value]) =>
+          JSON.stringify(previous[key as keyof typeof previous]) !==
+          JSON.stringify(value),
+      )
+      .map(([key, value]) => [
+        key,
+        value ??
+          (key === 'skills'
+            ? []
+            : key === 'tools'
+              ? {}
+              : value === null
+                ? null
+                : ''),
+      ]),
+  );
+  return {
+    ...patch,
+    ...(Object.hasOwn(patch, 'tools')
+      ? { editorSave: { expectedTools: saved.toolsOriginal ?? null } }
+      : {}),
+  };
+}
+
 export function groupAgentToolsByServer(agentTools: Tool[]) {
   const grouped: Record<string, Tool[]> = {};
   for (const tool of agentTools) {

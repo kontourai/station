@@ -54,7 +54,13 @@ function fixture() {
     });
     return { status: res.status, body: (await res.json()) as any };
   };
-  return { home, configLoader, create };
+  const update = (slug: string, patch: Record<string, unknown>) =>
+    app.request(`/api/agents/${slug}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+  return { home, configLoader, create, update };
 }
 
 describe('Agent audience at the server boundary (#3276 R1)', () => {
@@ -84,6 +90,79 @@ describe('Agent audience at the server boundary (#3276 R1)', () => {
       },
     });
     expect(roles.status).toBe(201);
+  });
+
+  test.each([
+    { kind: 'project-permission', permission: 'discuss' },
+    { kind: 'project-roles', roles: ['viewer', 'contributor'] },
+  ])(
+    'an unrelated save keeps the member audience and owning project ($kind)',
+    async (fields) => {
+      const { configLoader, create, update } = fixture();
+      const audience = { version: AGENT_AUDIENCE_VERSION, ...fields };
+      expect(
+        (await create({ slug: 'concierge', project: 'clients', audience }))
+          .status,
+      ).toBe(201);
+      expect(
+        (await update('concierge', { description: 'Updated description' }))
+          .status,
+      ).toBe(200);
+      expect(await configLoader.loadAgent('concierge')).toMatchObject({
+        audience,
+        project: 'clients',
+        description: 'Updated description',
+      });
+    },
+  );
+
+  test('a normal save cannot move an agent that project members can use', async () => {
+    const { home, configLoader, create, update } = fixture();
+    mkdirSync(join(home, 'projects', 'receiving'), { recursive: true });
+    writeFileSync(
+      join(home, 'projects', 'receiving', 'project.json'),
+      JSON.stringify({ name: 'Receiving', slug: 'receiving' }),
+    );
+    expect(
+      (
+        await create({
+          slug: 'concierge',
+          project: 'clients',
+          audience: {
+            version: AGENT_AUDIENCE_VERSION,
+            kind: 'project-permission',
+            permission: 'discuss',
+          },
+        })
+      ).status,
+    ).toBe(201);
+    const refusal = await update('concierge', { project: 'receiving' });
+    expect(refusal.status).toBe(409);
+    expect((await refusal.json()).error).toContain('owning project');
+    expect((await configLoader.loadAgent('concierge')).project).toBe('clients');
+  });
+
+  test('an unrelated patch preserves a fresh tool change and stale tool saves cannot overwrite it', async () => {
+    const { configLoader, create, update } = fixture();
+    expect(
+      (await create({ slug: 'concierge', tools: { browser: true } })).status,
+    ).toBe(201);
+    expect(
+      (await update('concierge', { tools: { browser: false } })).status,
+    ).toBe(200);
+    expect(
+      (await update('concierge', { description: 'Kept the newer policy' }))
+        .status,
+    ).toBe(200);
+    const stale = await update('concierge', {
+      tools: { browser: true, stationInstructions: true },
+      editorSave: { expectedTools: { browser: true } },
+    });
+    expect(stale.status).toBe(409);
+    expect(await configLoader.loadAgent('concierge')).toMatchObject({
+      description: 'Kept the newer policy',
+      tools: { browser: false },
+    });
   });
 
   test.each([

@@ -41,6 +41,7 @@ import { resolveAgentEditorReadState } from './agentEditorReadState';
 import {
   agentSaveErrorMessage,
   buildAgentPayload,
+  buildAgentUpdatePayload,
   cloneableAgentFields,
   createEmptyAgentForm,
   createEngineIsReady,
@@ -57,6 +58,12 @@ import type { AgentFormData } from './types';
 interface UseAgentsViewModelArgs {
   agents: AgentData[];
   onNavigate: (view: NavigationView) => void;
+  route?: NavigationView;
+  authority?: {
+    apiBase: string;
+    authorityKey: string;
+    isCurrent: () => boolean;
+  };
 }
 
 export function resolveAuthoritativeLoadedAgent(
@@ -98,6 +105,8 @@ function navigateFix(agent: AgentData, route: AgentFixRoute) {
 export function useAgentsViewModel({
   agents,
   onNavigate,
+  route,
+  authority,
 }: UseAgentsViewModelArgs) {
   const liveAgents = useAgents();
   const readinessKnown = !useAgentCatalogReconciling();
@@ -105,11 +114,12 @@ export function useAgentsViewModel({
   const { createAgent, updateAgent, deleteAgent } = useAgentActions();
   const { enrich, isEnriching } = useAIEnrich();
   const {
-    selectedId: urlSlug,
+    selectedId: selection,
     select: urlSelect,
     deselect: urlDeselect,
   } = useUrlSelection('/agents');
 
+  const urlSlug = route?.type === 'agent-edit' ? route.slug : selection;
   const selectedSlug = urlSlug === 'new' ? null : urlSlug;
   const selectedAgentSlug = selectedSlug ?? undefined;
   const [isCreating, setIsCreating] = useState(urlSlug === 'new');
@@ -476,7 +486,14 @@ export function useAgentsViewModel({
   };
 
   const dirty = isAgentFormDirty(form, savedForm);
-  const { guard, DiscardModal } = useUnsavedGuard(dirty);
+  const { guard, DiscardModal } = useUnsavedGuard(
+    dirty,
+    undefined,
+    (destination) =>
+      destination.type === 'agent-edit' &&
+      destination.slug === selectedSlug &&
+      (authority?.isCurrent() ?? true),
+  );
 
   // See `handleDuplicate`: the prepared copy goes to /agents/new once the
   // form it replaced no longer needs guarding.
@@ -613,7 +630,11 @@ export function useAgentsViewModel({
   async function handleSave() {
     // Existing writes require the detail read for this exact route. A list
     // row alone cannot authorize a blank or mismatched form to overwrite it.
-    if (!isCreating && !authoritativeLoadedAgent) return;
+    if (
+      !isCreating &&
+      (!authoritativeLoadedAgent || (authority && !authority.isCurrent()))
+    )
+      return;
     // Keyboard/form submission reaches this handler without consulting the
     // disabled button. Do not create an Agent on an explicitly unready
     // connection just because another connection happens to be ready.
@@ -626,11 +647,8 @@ export function useAgentsViewModel({
       setIsSaving(true);
       setActionError(null);
       const savedSnapshot = structuredClone(form);
-      const payload = buildAgentPayload(form, {
-        isCreating,
-        previousMaxSteps: isCreating ? undefined : savedForm.maxSteps,
-      });
       if (isCreating) {
+        const payload = buildAgentPayload(savedSnapshot, { isCreating: true });
         // Select the slug the SERVER assigned, not the one typed into the
         // form: the create response carries the persisted identity, and the
         // mutation has already invalidated the agents query — so the list
@@ -656,7 +674,10 @@ export function useAgentsViewModel({
         // where the form is clean, so the guard has nothing to intercept.
         setPendingCreatedSlug(createdSlug);
       } else {
-        await updateAgent(selectedSlug!, payload);
+        const patch = buildAgentUpdatePayload(savedSnapshot, savedForm);
+        if (Object.keys(patch).length === 0) return;
+        if (authority) await updateAgent(selectedSlug!, patch, authority);
+        else await updateAgent(selectedSlug!, patch);
         // A snapshot of the record just left would make the one now on
         // screen read dirty against a form it never had.
         if (!stillOnSavedRecord()) return;
@@ -688,8 +709,8 @@ export function useAgentsViewModel({
   // the same plugin/engineConnectionType facts as the collection, so ACP and
   // plugin Agents remain locked; a missing or mismatched detail fails closed.
   const selectedAgent =
-    allAgents.find((agent) => agent.slug === selectedSlug) ??
-    authoritativeLoadedAgent;
+    authoritativeLoadedAgent ??
+    allAgents.find((agent) => agent.slug === selectedSlug);
   const isPlugin = !!selectedAgent?.plugin && !isCreating;
   const isAcp = selectedAgent?.engineConnectionType === 'acp';
   // (archive#3027 follow-up): `engineDefault` is NOT a lock any more.
@@ -743,7 +764,8 @@ export function useAgentsViewModel({
   // different state from "still activating" and from a plain unavailable row:
   // it has a cause and a retry, and the pane owes the user both.
   const activationFailure = !isCreating
-    ? selectedAgent?.activationFailure
+    ? (selectedCatalogAgent?.activationFailure ??
+      selectedAgent?.activationFailure)
     : undefined;
 
   const selectedRunnability: AgentRunnability | undefined =
