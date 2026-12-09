@@ -7,7 +7,7 @@ import type { FetchSseConnection, fetchSSE } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 
 const host = vi.hoisted(() => ({ current: true }));
@@ -67,8 +67,6 @@ import {
   useServerEvents,
 } from '../hooks/useServerEvents';
 
-afterEach(() => vi.dynamicImportSettled());
-
 describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () => {
   beforeEach(() => {
     show.mockReset();
@@ -80,7 +78,7 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
     });
   });
 
-  test('a job-failure delivery shows a toast bounded to the fixed display duration, not the 24h record TTL', async () => {
+  test('a job-failure delivery shows a toast bounded to the fixed display duration, not the 24h record TTL', () => {
     const featureSettings = deviceSettingsStore.get('featureSettings');
     deviceSettingsStore.set('featureSettings', {
       ...featureSettings,
@@ -108,7 +106,6 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
     expect(duration).toBeLessThan(60_000); // sanity: nowhere near 24h
     expect(actions).toBeUndefined();
     expect(metadata).toEqual({ link: '/schedule?job=nightly-sync' });
-    await vi.dynamicImportSettled();
     expect(playDeliveredNotificationSound).toHaveBeenCalledWith(
       'job-failure',
       expect.objectContaining({ 'job-failure': 'bell' }),
@@ -131,7 +128,7 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
   // of the user. The server record must not add a second toast.
   test.each(['turn-completed', 'turn-failed', 'turn-stopped'])(
     'a turn-completion %s delivery is not toasted but still chimes',
-    async (category) => {
+    (category) => {
       handleNotificationDeliveredToast({
         source: 'turn-completion',
         category,
@@ -141,7 +138,6 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
       });
 
       expect(show).not.toHaveBeenCalled();
-      await vi.dynamicImportSettled();
       expect(playDeliveredNotificationSound).toHaveBeenCalledWith(
         category,
         expect.any(Object),
@@ -226,7 +222,6 @@ describe('handleNotificationDeliveredToast for an enveloped delivery (#2587)', (
     expect(show.mock.calls.map(([title]) => title)).toEqual([
       'Other chat failed',
     ]);
-    await vi.dynamicImportSettled();
     expect(playDeliveredNotificationSound).toHaveBeenCalledTimes(1);
   });
 
