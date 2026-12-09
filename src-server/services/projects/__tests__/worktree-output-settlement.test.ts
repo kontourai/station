@@ -750,16 +750,18 @@ describe('a crash between the Git effect and the record converges (#4771)', () =
         ['-e', "process.stdout.write('ready'); setInterval(() => {}, 1000);"],
         { cwd: folder, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true },
       );
+      const exited = new Promise<void>((resolve) =>
+        holder.once('exit', () => resolve()),
+      );
       await new Promise<void>((resolve, reject) => {
         holder.once('error', reject);
         holder.stdout.once('data', () => resolve());
+        // A holder that died before it was ready must not hang the test.
+        void exited.then(() => reject(new Error('the holder exited early')));
       });
       return async () => {
-        const gone = new Promise<void>((resolve) =>
-          holder.once('exit', () => resolve()),
-        );
         holder.kill();
-        await gone;
+        await exited;
       };
     }
 

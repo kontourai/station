@@ -438,7 +438,7 @@ describe('worktree output settlement route (#4771)', () => {
     expect(response.status).toBe(409);
     const body = (await response.json()) as { code: string; error: string };
     expect(body.code).toBe('removal-failed');
-    expect(body.error).toContain('open in another program');
+    expect(body.error).toContain('Delete what is left of the folder');
     // Git's own text is not the person's to read.
     expect(body.error).not.toContain('denied');
   });
@@ -477,7 +477,7 @@ describe('worktree output settlement route (#4771)', () => {
     const body = (await response.json()) as { code: string; error: string };
     expect(body.code).toBe('removal-failed');
     expect(body.error).toContain('Git refused to remove this worktree');
-    expect(body.error).not.toContain('open in another program');
+    expect(body.error).not.toContain('Delete what is left');
     expect(body.error).not.toContain('submodules');
   });
 

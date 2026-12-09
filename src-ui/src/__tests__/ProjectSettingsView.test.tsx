@@ -2135,6 +2135,8 @@ describe('Kept worktrees in Chat workspace', () => {
     let folderRemovedByPerson = false;
     const discards: Array<{ requestKey: string }> = [];
     const worktree = { ...row, baseRef: 'main', createdAt: row.lastActivityAt };
+    const removalError =
+      'Git removed part of this worktree and stopped, because a file is in use or a folder is read-only. Delete what is left of the folder, then discard again.';
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string, init?: RequestInit) => {
@@ -2168,7 +2170,7 @@ describe('Kept worktrees in Chat workspace', () => {
                 {
                   success: false,
                   code: 'removal-failed',
-                  error: 'Could not remove the worktree.',
+                  error: removalError,
                 },
                 { status: 409 },
               );
@@ -2236,6 +2238,7 @@ describe('Kept worktrees in Chat workspace', () => {
     fireEvent.click(confirm);
 
     expect(await screen.findByText('Discard did not finish')).toBeTruthy();
+    await within(dialog).findByText(removalError);
     await within(dialog).findByText(
       'Unless you use that folder for something else, delete it, then discard again.',
     );

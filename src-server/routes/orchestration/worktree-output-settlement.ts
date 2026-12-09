@@ -72,16 +72,16 @@ const settlementRequestSchema = z.discriminatedUnion('outcome', [
 ]);
 
 /**
- * What a person can do about each way `git worktree remove` fails. Git's
- * own text is not theirs to read.
+ * What a person can do about each way `git worktree remove` fails; the
+ * dialog shows this sentence as it is. Git's own text is not theirs to read.
  */
 const REMOVAL_FAILED: Record<WorktreeRemovalFailure, string> = {
   locked:
     'This worktree is locked in Git. Unlock it with git worktree unlock, then discard again.',
   incomplete:
-    'Git removed part of this worktree and stopped. A file in it may be open in another program, or a folder in it may be read-only. Delete what is left of the folder yourself, then discard again.',
+    'Git removed part of this worktree and stopped, because a file is in use or a folder is read-only. Delete what is left of the folder, then discard again.',
   refused:
-    'Git refused to remove this worktree. Run git worktree remove on it yourself to see why, then discard again.',
+    'Git refused to remove this worktree. Run git worktree remove on it yourself to see why.',
 };
 
 const REFUSAL_STATUS: Record<WorktreeOutputSettlementRefusal, 404 | 409> = {
