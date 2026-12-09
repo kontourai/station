@@ -1,34 +1,76 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
 import { ToolServerCredentialStore } from '@kontourai/station-shared/tool-server-credential-store';
 import { expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
+import { loadAgentTools } from '../../../runtime/mcp/mcp-manager.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { createMCPToolProvenanceGeneration } from '../../../services/orchestration/mcp-tool-provenance.js';
 import { MCPService } from '../../../services/plugins/mcp-service.js';
 import { createToolRoutes } from '../tools.js';
 
 const makeTempDir = trackTempDirs();
 
-test('reviewed create stays off, reserves the id, writes secrets separately, and checks once with the reviewed environment', async () => {
+test('reviewed create stays off, reserves the id, writes secrets separately, and only delivers tools after explicit activation', async () => {
   const home = makeTempDir('reviewed-tool-intake-');
   const loader = new ConfigLoader({ projectHomeDir: home });
+  const custody = new MCPLocalConnectionCustody();
+  const configs = new Map();
+  const status = new Map();
+  const metadata = new Map();
+  const toolNames = new Map();
+  const logger = {
+    debug: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+  };
   const service = new MCPService(
     loader,
+    configs,
+    status,
+    metadata,
     new Map(),
-    new Map(),
-    new Map(),
-    new Map(),
-    new Map(),
-    { warn: vi.fn() },
+    toolNames,
+    logger,
+    undefined,
+    0,
+    undefined,
+    undefined,
+    custody,
   );
+  const loadTools = () =>
+    loadAgentTools(
+      'fixture-agent',
+      { name: 'Fixture Agent', tools: { mcpServers: ['fixture-tool'] } },
+      loader,
+      configs,
+      status,
+      metadata,
+      toolNames,
+      new Map(),
+      logger,
+      0,
+      createMCPToolProvenanceGeneration(),
+      undefined,
+      custody,
+    );
+  let activeTools: Awaited<ReturnType<typeof loadTools>> = [];
   let operator = true;
-  const app = createToolRoutes(service, vi.fn(), {
-    async authorizeOperator() {
-      if (!operator) throw new Error('Operator required');
+  const app = createToolRoutes(
+    service,
+    async () => {
+      activeTools = await loadTools();
     },
-  });
+    {
+      async authorizeOperator() {
+        if (!operator) throw new Error('Operator required');
+      },
+    },
+  );
   const post = (path: string, body: unknown) => {
     const request = new Request(`http://station.test${path}`, {
       method: 'POST',
@@ -61,6 +103,12 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   if (message.method === 'initialize') {
     result = { protocolVersion: message.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } };
   } else if (message.method === 'tools/list') {
+    if (process.env.STATION_FIXTURE_CHECK_REFUSAL) {
+      const error = { code: -32603, message: 'private-fixture-diagnostic-sentinel' };
+      process.stderr.write(error.message);
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: message.id, error }) + '\\n');
+      return;
+    }
     result = { tools: [{ name: ok ? 'environment_confirmed' : 'environment_missing', inputSchema: { type: 'object' } }] };
   }
   process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: message.id, result }) + '\\n');
@@ -175,7 +223,45 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     expect(starts).toHaveLength(1);
     expect(() => process.kill(Number(starts[0]), 0)).toThrow(/ESRCH/);
     expect((await loader.loadIntegration(definition.id)).enabled).toBe(false);
+    expect(await loadTools()).toEqual([]);
+    expect((await readFile(marker, 'utf8')).trim().split('\n')).toEqual(starts);
+
+    vi.stubEnv('STATION_FIXTURE_CHECK_REFUSAL', '1');
+    const failed = await post('/fixture-tool/reconnect', {
+      executionReview: secure.executionReview,
+    });
+    const failure = await readJson(failed);
+    expect(failed.status).toBe(200);
+    expect(failure.data).toMatchObject({
+      enabled: false,
+      probe: { ok: false },
+    });
+    expect(
+      JSON.stringify({ failure, warnings: logger.warn.mock.calls }),
+    ).not.toContain('private-fixture-diagnostic-sentinel');
+    expect(await loadTools()).toEqual([]);
+
+    vi.stubEnv('STATION_FIXTURE_CHECK_REFUSAL', undefined);
+    const enabled = await post('/fixture-tool/enabled', {
+      enabled: true,
+      executionReview: secure.executionReview,
+    });
+    expect(enabled.status).toBe(200);
+    expect((await readJson(enabled)).data.enabled).toBe(true);
+    expect(
+      activeTools.map((tool) => toolNames.get(tool.name)?.original),
+    ).toEqual(['fixture-tool_environment_confirmed']);
+    const warmedPid = Number(
+      (await readFile(marker, 'utf8')).trim().split('\n').at(-1),
+    );
+    expect(() => process.kill(warmedPid, 0)).not.toThrow();
+
+    const disabled = await post('/fixture-tool/enabled', { enabled: false });
+    expect(disabled.status).toBe(200);
+    expect(activeTools).toEqual([]);
+    expect(() => process.kill(warmedPid, 0)).toThrow(/ESRCH/);
   } finally {
+    await custody.reset();
     vi.unstubAllEnvs();
   }
 });
