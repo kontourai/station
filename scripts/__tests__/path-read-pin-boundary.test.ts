@@ -716,6 +716,9 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'git ls-files inside the temporary project it creates',
   'src-server/runtime/conversation/__tests__/runtime-event-log.test.ts':
     WRAPS_FS,
+  // Snapshots the three coding checkouts created under trackTempDirs.
+  'src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts':
+    TEMP_VIA_FIXTURE,
   'src-server/services/plugins/__tests__/example-manifest-fields.test.ts':
     'walks examples/; its examples/** edge selects it',
   'src-server/services/projects/__tests__/plugin-publish-service.test.ts':
