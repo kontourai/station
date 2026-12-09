@@ -595,6 +595,24 @@ describe('oversized event content through the live adapter loop', () => {
             expect(
               await notifications.action(oldNotification.id, 'accept'),
             ).toBe('not-actionable');
+            adapter.events.push({
+              eventId: 'fixture-log-tool-started',
+              threadId,
+              turnId: 'turn-1',
+              provider: 'claude',
+              createdAt: at(),
+              method: 'tool.started',
+              toolCallId: 'fixture-log-call',
+              toolName: 'read_logs',
+              arguments: {},
+            });
+            await vi.waitFor(() =>
+              expect(
+                frames.some(
+                  (event) => event.eventId === 'fixture-log-tool-started',
+                ),
+              ).toBe(true),
+            );
             const waiting = service.requestServerLogRead(
               threadId,
               'Fixture warnings',

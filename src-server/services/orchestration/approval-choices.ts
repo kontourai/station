@@ -93,19 +93,21 @@ export function approvalChoicesForViewer<
 }
 
 export function approvalMessagesForViewer(
-  messages: ConversationMessage[],
+  messages: readonly ConversationMessage[],
   ownerChat: boolean,
 ): ConversationMessage[] {
-  return ownerChat
-    ? messages
-    : messages.map((message) => ({
-        ...message,
-        parts: message.parts.map((part) =>
-          part.type === 'tool-invocation'
-            ? approvalChoicesForViewer(part, false)
-            : part,
-        ),
-      }));
+  return messages.map((message) =>
+    ownerChat
+      ? message
+      : {
+          ...message,
+          parts: message.parts.map((part) =>
+            part.type === 'tool-invocation'
+              ? approvalChoicesForViewer(part, false)
+              : part,
+          ),
+        },
+  );
 }
 
 export function approvalEventForViewer(
