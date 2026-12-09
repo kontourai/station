@@ -3554,7 +3554,16 @@ for (const preview of [false, true]) {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockChatShell(page);
-    await storeConversation(page);
+    await storeConversation(
+      page,
+      false,
+      preview
+        ? {
+            id: 'thread-stored-pricing-notes',
+            title: 'Stored pricing notes',
+          }
+        : undefined,
+    );
     if (preview) await enableChatWorkspacePreview(page);
     await openComposer(page, true);
     const dock = page.locator('#chat-dock');
@@ -3571,16 +3580,42 @@ for (const preview of [false, true]) {
     }
     const search = popup.getByRole('combobox', { name: 'Search chats' });
     await expect(search).toBeFocused();
+    await search.fill('Stored pricing');
+    const project = popup.getByRole('group', { name: 'Default' });
+    const newest = project.getByRole('option', {
+      name: /Stored pricing notes/,
+    });
+    const selected = project.getByRole('option', {
+      name: /Stored pricing review/,
+    });
+    await expect(newest.locator('mark')).toHaveText('Stored pricing');
+    await expect(selected.locator('mark')).toHaveText('Stored pricing');
+    await expect(newest).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowDown');
+    await expect(selected).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Enter');
+    await expect(popup).toBeHidden();
+    await expect(
+      dock.getByText('The stored answer is back on screen.'),
+    ).toBeVisible();
+    await expect(composer).toBeFocused();
+
+    await page.keyboard.press('ControlOrMeta+o');
+    await expect(search).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(popup).toBeHidden();
     await expect(composer).toBeFocused();
+
+    await dock.getByRole('button', { name: 'Hide chat', exact: true }).click();
+    await expect(dock).toHaveClass(/is-collapsed/);
     await page.keyboard.press('ControlOrMeta+o');
     await search.fill('Stored pricing review');
     await expect(
       popup.getByRole('option', { name: /Stored pricing review/ }),
     ).toBeVisible();
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('ControlOrMeta+Enter');
     await expect(popup).toBeHidden();
+    await expect(dock).not.toHaveClass(/is-collapsed/);
     await expect(
       dock.getByText('The stored answer is back on screen.'),
     ).toBeVisible();

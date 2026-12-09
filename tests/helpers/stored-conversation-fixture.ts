@@ -59,7 +59,46 @@ export async function mockStoredTurnDirectory(page: Page) {
   );
 }
 
-export async function storeConversation(page: Page, awaitingApproval = false) {
+export async function storeConversation(
+  page: Page,
+  awaitingApproval = false,
+  newerChat?: { id: string; title: string },
+) {
+  const lifecycleState = awaitingApproval ? 'review_pending' : 'idle';
+  const storedSession = {
+    threadId: THREAD_ID,
+    conversationId: THREAD_ID,
+    displayTitle: TITLE,
+    provider: 'bedrock',
+    model: 'model-selected',
+    cwd: '/repo/project',
+    projectSlug: 'default',
+    assignedAgentSlug: 'station',
+    status: 'ready',
+    lifecycleState,
+    answerability: { answerable: true },
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+    isLoaded: true,
+    isPersisted: true,
+    eventCount: 2,
+  };
+  const storedConversation = {
+    id: THREAD_ID,
+    source: 'runtime',
+    lifecycleState,
+    agentSlug: 'station',
+    provider: 'bedrock',
+    model: 'model-selected',
+    projectSlug: 'default',
+    title: TITLE,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
+    messageCount: 2,
+    mutable: true,
+    answerability: { answerable: true },
+  };
+  const newerUpdatedAt = new Date(Date.parse(UPDATED_AT) + 1000).toISOString();
   // The inbox row is the Station's session; nothing in this browser has a
   // chat open for it.
   await page.route('**/api/orchestration/sessions/read-model', (route) =>
@@ -67,23 +106,18 @@ export async function storeConversation(page: Page, awaitingApproval = false) {
       json({
         success: true,
         data: [
-          {
-            threadId: THREAD_ID,
-            conversationId: THREAD_ID,
-            provider: 'bedrock',
-            model: 'model-selected',
-            cwd: '/repo/project',
-            projectSlug: 'default',
-            assignedAgentSlug: 'station',
-            status: 'ready',
-            lifecycleState: awaitingApproval ? 'review_pending' : 'idle',
-            answerability: { answerable: true },
-            createdAt: CREATED_AT,
-            updatedAt: UPDATED_AT,
-            isLoaded: true,
-            isPersisted: true,
-            eventCount: 2,
-          },
+          storedSession,
+          ...(newerChat
+            ? [
+                {
+                  ...storedSession,
+                  threadId: newerChat.id,
+                  conversationId: newerChat.id,
+                  displayTitle: newerChat.title,
+                  updatedAt: newerUpdatedAt,
+                },
+              ]
+            : []),
         ],
       }),
     ),
@@ -94,21 +128,16 @@ export async function storeConversation(page: Page, awaitingApproval = false) {
         success: true,
         data: {
           items: [
-            {
-              id: THREAD_ID,
-              source: 'runtime',
-              lifecycleState: awaitingApproval ? 'review_pending' : 'idle',
-              agentSlug: 'station',
-              provider: 'bedrock',
-              model: 'model-selected',
-              projectSlug: 'default',
-              title: TITLE,
-              createdAt: CREATED_AT,
-              updatedAt: UPDATED_AT,
-              messageCount: 2,
-              mutable: true,
-              answerability: { answerable: true },
-            },
+            storedConversation,
+            ...(newerChat
+              ? [
+                  {
+                    ...storedConversation,
+                    ...newerChat,
+                    updatedAt: newerUpdatedAt,
+                  },
+                ]
+              : []),
           ],
           hasMore: false,
         },
