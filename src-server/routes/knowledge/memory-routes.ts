@@ -106,6 +106,13 @@ const decisionInput = z
     correctedValue: z.string().max(2000).optional(),
     rationale: z.string().max(1000).optional(),
     requestKey: z.string().min(1).max(128).optional(),
+    fileAnchors: z
+      .object({
+        projectSlug: z.string().min(1).max(128),
+        paths: z.array(z.string().min(1).max(240)).max(4),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
