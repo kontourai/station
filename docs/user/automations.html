@@ -43,9 +43,21 @@
 <p><strong>Delete</strong> says &quot;It won't run again. Its chat and past results stay where they are.&quot; and offers <strong>Pause instead</strong> under the message; deleting cannot be undone, pausing can. Deleting removes only the automation. Its chat and the messages in it are not touched, so the results stay there. The list of its runs is no longer shown once it is deleted.</p>
 <p>A filter appears once you have more than 15 automations. If the scheduler is stopped, or has stopped checking for due runs on time, the page says so above the list; otherwise it says nothing about the scheduler.</p>
 <p>A job whose stored record needs repair appears separately for the Station operator, with a job ID for recovery. Healthy automations remain available.</p>
-<h2 id="name-and-one-time-runs">Name and one-time runs</h2>
+<h2 id="creating-an-automation">Creating an automation</h2>
+<p>The form asks what the agent should do, which agent does it, where results go, when it repeats, and last, its name. Until it can be created, the footer says what is still missing, such as &quot;Add instructions&quot;.</p>
+<p><strong>Repeats</strong> is one choice:</p>
+<ul>
+<li><strong>On days</strong> runs on the weekdays you pick, at one time of day.
+</li>
+<li><strong>Every</strong> runs at a fixed interval, hourly unless you change it.
+</li>
+<li><strong>Once</strong> runs one time, at 9:00 AM tomorrow unless you pick another time. <strong>Remove it after it runs</strong> starts unticked, so the automation stays in the list with its run.
+</li>
+<li><strong>Custom</strong> takes a cron expression. An automation whose schedule the day picker cannot show opens here, unchanged.
+</li>
+</ul>
+<p>The summary under the schedule reads it back with its time zone, and lists the next three runs.</p>
 <p>Give an automation a name in plain words, such as &quot;Daily briefing&quot;. You can rename it later in <strong>Edit</strong>; its runs and history stay with it.</p>
-<p><strong>One time</strong> runs an automation once, at 9:00 AM tomorrow unless you pick another time. <strong>Remove it after it runs</strong> starts unticked, so the automation stays in the list with its run.</p>
 <h2 id="where-an-automation-runs">Where an automation runs</h2>
 <p>Choose <strong>Run in</strong> when you create one:</p>
 <ul>
