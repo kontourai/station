@@ -12,6 +12,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import {
   acceptedArguments,
   argumentRuleRepresentatives,
+  unparsedFixtureUrlArgument,
 } from '../../../packages/contracts/src/__tests__/tool-server-arguments.fixture';
 import curation from '../../../packages/shared/src/curated/station-mcp-subregistry.json';
 import type { RegistryItem } from '../components/registry/registryCatalogModel';
@@ -357,6 +358,27 @@ test('an advisory argument can be kept or moved before the requests', async () =
         .map((item) => item.state.variables),
     ),
   ).not.toContain(opaque);
+});
+
+test('the Add form accepts a URL-like argument with trailing text and submits it verbatim', async () => {
+  const { calls } = mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Fill in a form' }));
+  fireEvent.change(screen.getByLabelText('Name'), {
+    target: { value: 'Reports' },
+  });
+  fireEvent.change(screen.getByLabelText('Command'), {
+    target: { value: 'fixture-reader' },
+  });
+  const input = screen.getByLabelText<HTMLTextAreaElement>('Arguments');
+  fireEvent.change(input, { target: { value: unparsedFixtureUrlArgument } });
+  expect(input.value).toBe(unparsedFixtureUrlArgument);
+  expect(screen.queryByRole('alert')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Add and run a check' }));
+  await waitFor(() =>
+    expect(
+      calls.find(({ path }) => path === '/integrations/reviewed')?.body,
+    ).toMatchObject({ args: [unparsedFixtureUrlArgument] }),
+  );
 });
 
 test('preserves the local form and clears only secret values when creation fails', async () => {

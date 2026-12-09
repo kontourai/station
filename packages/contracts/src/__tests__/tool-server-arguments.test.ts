@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { toolServerConfigIssue } from '../tool.js';
 import {
   classifyToolServerLaunch,
@@ -12,6 +12,7 @@ import {
   acceptedArguments,
   argumentRefusals,
   fixtureArgumentSecret,
+  unparsedFixtureUrlArgument,
 } from './tool-server-arguments.fixture.js';
 
 test.each(argumentRefusals)(
@@ -63,6 +64,73 @@ test.each([
     expect(toolServerArgumentSuggestions(args, [])).toEqual([suggestion]);
   },
 );
+
+test('classifies arbitrary strings without throwing in writes, reads or suggestions', () => {
+  const samples = [
+    '',
+    unparsedFixtureUrlArgument,
+    'https://exa mple.test',
+    'mongodb://h1:1,h2:2 x',
+    'https://[?x=%ZZ',
+    ' https://列.example/?雪 ',
+    'x+odd://[:::]',
+    '--endpoint=https://example.test\u00a0--x',
+  ];
+  const fragments = [
+    ' ',
+    '\t',
+    '\u0000',
+    '\u200b',
+    '\ud800',
+    '雪',
+    '😀',
+    '/',
+    '?',
+    '%E0%A4',
+    '[]',
+    '#',
+    ':"',
+    '@',
+    'a1',
+    '$' + '{KEY}',
+  ];
+  const prefixes = ['', 'https://', 'mongodb://', 'x+odd:', '--endpoint='];
+  let seed = 7127;
+  for (let sample = 0; sample < 512; sample++) {
+    let value = prefixes[sample % prefixes.length];
+    for (let i = 0; i < sample % 20; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      value += fragments[seed >>> 28];
+    }
+    samples.push(sample % 3 === 0 ? JSON.stringify({ url: value }) : value);
+  }
+
+  for (const value of samples) {
+    expect(() => classifyToolServerLaunch({ command: value })).not.toThrow();
+    expect(() => classifyToolServerLaunch({ args: [value] })).not.toThrow();
+    expect(() => hideRefusedArguments([value], [])).not.toThrow();
+    expect(() => toolServerArgumentSuggestions([value], [])).not.toThrow();
+  }
+});
+
+test('unexpected classifier failures return no finding and log only a fixed warning', () => {
+  const parser = vi.spyOn(URLSearchParams.prototype, Symbol.iterator);
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    parser.mockImplementationOnce(() => {
+      throw new Error(fixtureArgumentSecret);
+    });
+    expect(
+      classifyToolServerLaunch({ args: ['https://example.test?x=1'] }).refusal,
+    ).toBeUndefined();
+    expect(warning.mock.calls).toEqual([
+      ['Could not classify tool server arguments.'],
+    ]);
+  } finally {
+    parser.mockRestore();
+    warning.mockRestore();
+  }
+});
 
 test('expands whole and embedded child references once, leaving ambient references and input unchanged', () => {
   const args = Object.freeze(['${T}', 'Before ${T} after ${X}', '${HOME}']);

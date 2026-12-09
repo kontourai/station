@@ -23,7 +23,7 @@ const SHELL_WORD = /(?:[^\s"';|&]+|"[^"]*"|'[^']*')+|[;&|]/g;
 
 export const HIDDEN_ARGUMENT = '[Hidden tool-server argument]';
 export const MISSING_TOOL_SERVER_ARGUMENT_VALUE =
-  'A secure field used in the tool server arguments has no value.';
+  'A secure field used in the tool server arguments has no value. Open the tool server and fill in the missing secure field.';
 
 export type ToolServerArgumentRule =
   | 'R1'
@@ -119,6 +119,14 @@ function schemeWithMaterial(value: string, names: readonly string[]): boolean {
   );
 }
 
+function launchArgumentUrl(value: string, base?: string): URL | undefined {
+  try {
+    return new URL(value, base);
+  } catch {
+    return;
+  }
+}
+
 function urlRule(
   value: string,
   names: readonly string[],
@@ -126,57 +134,52 @@ function urlRule(
   const raw = unquote(value);
   const absolute = URL_AUTHORITY.exec(raw);
   if (!absolute && !/^(?:\/(?!\/)|[?#])[^\s]*[?#]|^[?#]/.test(raw)) return;
-  let url: URL;
-  let rawAuthority = absolute?.[2] ?? '';
-  let rawUser: string;
-  let rawPassword: string;
-  try {
-    url = absolute ? new URL(raw) : new URL(raw, 'https://tool-server.invalid');
-    rawUser = url.username;
-    rawPassword = url.password;
-  } catch {
+  const base = 'https://tool-server.invalid';
+  let url = launchArgumentUrl(raw, absolute ? undefined : base);
+  const authority = absolute?.[2] ?? '';
+  const userinfoEnd = authority.lastIndexOf('@');
+  let user = decode(url?.username ?? '');
+  let password = decode(url?.password ?? '');
+  if (!url) {
     if (!absolute || !CREDENTIAL_URL_SCHEME.test(absolute[1])) return;
     // The standard parser rejects MongoDB replica sets with multiple ports.
-    const userinfoEnd = rawAuthority.lastIndexOf('@');
-    const userinfo = userinfoEnd < 0 ? '' : rawAuthority.slice(0, userinfoEnd);
-    rawAuthority = rawAuthority.slice(userinfoEnd + 1);
+    const userinfo = userinfoEnd < 0 ? '' : authority.slice(0, userinfoEnd);
     const passwordStart = userinfo.indexOf(':');
-    rawUser = passwordStart < 0 ? userinfo : userinfo.slice(0, passwordStart);
-    rawPassword = passwordStart < 0 ? '' : userinfo.slice(passwordStart + 1);
-    url = new URL(
-      'https://tool-server.invalid' + raw.slice(absolute[0].length),
+    user = decode(
+      passwordStart < 0 ? userinfo : userinfo.slice(0, passwordStart),
+    );
+    password = decode(
+      passwordStart < 0 ? '' : userinfo.slice(passwordStart + 1),
     );
   }
-  const user = decode(rawUser);
-  const password = decode(rawPassword);
-  const query = [...url.searchParams];
-  const fragment = [
-    ...new URLSearchParams(url.hash.slice(1).replace(/^\?/, '')),
-  ];
+  // An invalid URL tail does not invalidate the userinfo.
+  const userinfoHasMaterial =
+    material(password, names) ||
+    (material(user, names) &&
+      !secureReferenceNames([password]).some((name) => names.includes(name)));
+  if (!url && absolute)
+    url = launchArgumentUrl(base + raw.slice(absolute[0].length));
+
+  const query = url ? [...url.searchParams] : [];
+  const fragment = url
+    ? [...new URLSearchParams(url.hash.slice(1).replace(/^\?/, ''))]
+    : [];
   if (
     [
       user,
       password,
       decode(
-        absolute
-          ? rawAuthority.slice(rawAuthority.lastIndexOf('@') + 1)
-          : url.hostname,
+        absolute ? authority.slice(userinfoEnd + 1) : (url?.hostname ?? ''),
       ),
-      decode(url.pathname),
-      decode(url.hash),
+      decode(url?.pathname ?? ''),
+      decode(url?.hash ?? ''),
       ...[...query, ...fragment].flat(),
     ].some((component) =>
       TOKEN_PREFIX.test(withoutSecureReferences(component, names)),
     )
   )
     return 'R1';
-  // A username paired with a secure password reference names the account.
-  if (
-    material(password, names) ||
-    (material(user, names) &&
-      !secureReferenceNames([password]).some((name) => names.includes(name)))
-  )
-    return 'R4';
+  if (userinfoHasMaterial) return 'R4';
   for (const [name, val] of [...query, ...fragment]) {
     if (
       material(val, names) &&
@@ -263,7 +266,7 @@ function headerEntries(args: readonly string[], index: number) {
   ];
 }
 
-function classifyArguments(
+function classifyArgumentList(
   args: readonly string[],
   names: readonly string[],
   command = false,
@@ -318,22 +321,39 @@ function classifyArguments(
   return [...results.values()].sort((a, b) => a.index - b.index);
 }
 
+function classifyArguments(
+  args: readonly string[],
+  names: readonly string[],
+  command?: string,
+): ToolServerArgumentRefusal[] {
+  try {
+    if (command) {
+      if (TOKEN_PREFIX.test(command)) return [{ rule: 'R1', index: -1 }];
+      const tokens = (command.match(SHELL_WORD) ?? []).map((token) =>
+        token.replace(/(["'])(.*?)\1/g, '$2'),
+      );
+      const first = classifyArgumentList(tokens, [], true)[0];
+      if (first) return [{ rule: first.rule, index: -1 }];
+    }
+    return classifyArgumentList(args, names);
+  } catch {
+    console.warn('Could not classify tool server arguments.');
+    return [];
+  }
+}
+
 export function classifyToolServerLaunch(input: {
   command?: string;
   args?: readonly string[];
   secureEnvNames?: readonly string[];
 }): { refusal?: ToolServerArgumentRefusal } {
-  const names = input.secureEnvNames ?? [];
-  if (input.command) {
-    if (TOKEN_PREFIX.test(input.command))
-      return { refusal: { rule: 'R1', index: -1 } };
-    const tokens = (input.command.match(SHELL_WORD) ?? []).map((token) =>
-      token.replace(/(["'])(.*?)\1/g, '$2'),
-    );
-    const first = classifyArguments(tokens, [], true)[0];
-    if (first) return { refusal: { rule: first.rule, index: -1 } };
-  }
-  return { refusal: classifyArguments(input.args ?? [], names)[0] };
+  return {
+    refusal: classifyArguments(
+      input.args ?? [],
+      input.secureEnvNames ?? [],
+      input.command,
+    )[0],
+  };
 }
 
 export function hideRefusedArguments(

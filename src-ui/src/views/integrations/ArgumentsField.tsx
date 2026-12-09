@@ -50,10 +50,12 @@ export function HiddenArgumentRows({
     <div className="content-stack">
       {moves.map(({ index, name }) => (
         <div className="content-stack" key={index}>
-          <span className="editor-label">Argument {index + 1}</span>
-          <p className="editor-field-hint">
-            Hidden: this argument holds a credential.
-          </p>
+          <div>
+            <span className="editor-label">Argument {index + 1}</span>
+            <p className="editor-field-hint">
+              Hidden: this argument holds a credential.
+            </p>
+          </div>
           {onMove && (
             <label className="editor-field">
               <span className="editor-label">Secure field name</span>
@@ -237,10 +239,12 @@ export function ArgumentsField({
       </div>
       {suggestions.map(({ index }) => (
         <div className="content-stack" key={index}>
-          <span className="editor-label">Argument {index + 1}</span>
-          <p className="editor-field-hint">
-            This might be a secret. Move it to a secure field?
-          </p>
+          <div>
+            <span className="editor-label">Argument {index + 1}</span>
+            <p className="editor-field-hint">
+              This might be a secret. Move it to a secure field?
+            </p>
+          </div>
           <ActionRow
             label={'Argument ' + (index + 1)}
             overflowLabel="More suggestion actions"

@@ -1,6 +1,8 @@
 import type { ToolServerArgumentRule } from '../tool-server-arguments.js';
 
 export const fixtureArgumentSecret = 'fx-0paque-Value-123';
+export const unparsedFixtureUrlArgument =
+  'https://example.test --transport sse';
 const v = fixtureArgumentSecret;
 const prefixed = 'ghp_fixtureprefix123';
 
@@ -335,6 +337,18 @@ export const argumentRefusals: RefusalCase[] = [
     ],
   },
   {
+    shape: 'MongoDB userinfo with an unparseable URL tail',
+    rule: 'R4',
+    index: 0,
+    args: ['mongodb://app:' + v + '@h1:1,h2:2 x'],
+  },
+  {
+    shape: 'credential header following an unparseable URL argument',
+    rule: 'R3',
+    index: 1,
+    args: [unparsedFixtureUrlArgument, 'X-API-Key: ' + v],
+  },
+  {
     shape: 'percent-decoded MongoDB multi-host URL password in an inline flag',
     rule: 'R4',
     index: 0,
@@ -365,6 +379,11 @@ export const acceptedArguments: {
     ['--sku', 'SK-ABCDEFGH1'],
     ['--env=PASSWORD_FILE=/run/secrets/x'],
     ['mongodb://h1:27017,h2:27017/db?replicaSet=rs0'],
+    [unparsedFixtureUrlArgument],
+    ['https://exa mple.test'],
+    ['mongodb://h1:1,h2:2 x'],
+    ['--url=https://example.test --x'],
+    ['{"u":"https://example.test x"}'],
     ['--max-tokens', '1000'],
     ['--maxTokens=1000'],
     ['--token-limit', '4000'],

@@ -10,6 +10,7 @@ import {
   argumentRefusals,
   argumentRuleRepresentatives,
   fixtureArgumentSecret,
+  unparsedFixtureUrlArgument,
 } from '../../../../packages/contracts/src/__tests__/tool-server-arguments.fixture.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -1220,7 +1221,7 @@ describe('Tool Routes', () => {
     },
   );
 
-  test('list and detail hide only the legacy credential-bearing argument', async () => {
+  test('list and detail keep an unparseable URL argument and hide its neighboring credential', async () => {
     const home = makeTempDir('legacy-tool-arguments-');
     const id = 'old-reports';
     const folder = join(home, 'integrations', id);
@@ -1233,7 +1234,7 @@ describe('Tool Routes', () => {
         kind: 'mcp',
         transport: 'stdio',
         command: 'fixture-bridge',
-        args: ['--before', 'X-API-Key: ' + secret, '--after'],
+        args: [unparsedFixtureUrlArgument, 'X-API-Key: ' + secret, '--after'],
         enabled: false,
       }),
     );
@@ -1255,7 +1256,7 @@ describe('Tool Routes', () => {
     expect(row).toBeDefined();
     expect(row).toMatchObject({
       command: 'fixture-bridge',
-      args: ['--before', HIDDEN_ARGUMENT, '--after'],
+      args: [unparsedFixtureUrlArgument, HIDDEN_ARGUMENT, '--after'],
       hiddenArgumentIndexes: [1],
     });
     expect(JSON.stringify(listBody)).not.toContain(secret);
@@ -1266,7 +1267,7 @@ describe('Tool Routes', () => {
     expect(detailBody.data).toMatchObject({ id, enabled: false });
     expect(detailBody.data).toMatchObject({
       command: 'fixture-bridge',
-      args: ['--before', HIDDEN_ARGUMENT, '--after'],
+      args: [unparsedFixtureUrlArgument, HIDDEN_ARGUMENT, '--after'],
       hiddenArgumentIndexes: [1],
     });
     expect(JSON.stringify(detailBody)).not.toContain(secret);
