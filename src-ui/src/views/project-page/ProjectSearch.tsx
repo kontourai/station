@@ -36,7 +36,7 @@ export function ProjectSearch({ slug }: { slug: string }) {
           }}
           pending={
             <Dialog
-              title="Search Project"
+              title="Search project"
               closeLabel="Close search"
               onClose={() => setOpen(false)}
             >
@@ -45,7 +45,7 @@ export function ProjectSearch({ slug }: { slug: string }) {
           }
           unavailable={(retry) => (
             <Dialog
-              title="Search Project"
+              title="Search project"
               closeLabel="Close search"
               onClose={() => setOpen(false)}
             >

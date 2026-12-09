@@ -1993,7 +1993,7 @@ button:hover:where(:not(:disabled)) {
 .menu-row[aria-current="page"],
 .menu-row--active {
   background: var(--bg-selected);
-  color: var(--accent-primary);
+  color: var(--st-text);
 }
 
 .menu-row:disabled {

@@ -68,6 +68,14 @@ const recordSchema = z
 export class RepositoryAcquisitionConflict extends Error {}
 export class RepositoryAcquisitionInputError extends Error {}
 
+function isOwnedRequestDirectory(
+  stat: Awaited<ReturnType<typeof lstat>>,
+  resolved: string,
+  expected: string,
+) {
+  return stat.isDirectory() && !stat.isSymbolicLink() && resolved === expected;
+}
+
 function validateSource(
   request: Pick<
     RepositoryAcquisitionRequest,
@@ -353,14 +361,12 @@ export class RepositoryAcquisitionService {
   ): Promise<boolean> {
     requestIdSchema.parse(id);
     if (!Number.isSafeInteger(attempt) || attempt < 1) return false;
-    const directory = join(this.root, id);
-    const checkout = join(directory, `checkout-${attempt}`);
     const rootReal = await realpath(this.root);
+    const directory = join(rootReal, id);
+    const checkout = join(directory, `checkout-${attempt}`);
     const requestDir = await lstat(directory);
     if (
-      requestDir.isSymbolicLink() ||
-      !requestDir.isDirectory() ||
-      (await realpath(directory)) !== join(rootReal, id)
+      !isOwnedRequestDirectory(requestDir, await realpath(directory), directory)
     )
       return false;
 
@@ -393,9 +399,25 @@ export class RepositoryAcquisitionService {
           if (missingPath(error)) return null;
           throw error;
         });
-        if (projectReal && isCanonicalPathWithin(checkoutReal, projectReal))
+        if (
+          projectReal &&
+          (isCanonicalPathWithin(checkoutReal, projectReal) ||
+            (isCanonicalPathWithin(rootReal, projectReal) &&
+              isCanonicalPathWithin(projectReal, checkoutReal)))
+        )
           return false;
       }
+      const currentDir = await lstat(directory);
+      if (
+        !isOwnedRequestDirectory(
+          currentDir,
+          await realpath(directory),
+          directory,
+        ) ||
+        currentDir.dev !== requestDir.dev ||
+        currentDir.ino !== requestDir.ino
+      )
+        return false;
       assertCurrent();
       await rm(checkout, {
         recursive: true,
@@ -705,12 +727,14 @@ export class RepositoryAcquisitionService {
         return previous;
       const attempt = (previous?.attempt ?? 0) + 1;
       const checkoutPath = join(directory, `checkout-${attempt}`);
+      const canonicalRemote = normalizeGitOrigin(request.sourceUrl);
       const acquiring: RepositoryAcquisition = {
         schemaVersion: 1,
         request,
         phase: 'acquiring',
         attempt,
         checkoutPath,
+        ...(canonicalRemote ? { canonicalRemote } : {}),
         updatedAt: new Date().toISOString(),
       };
       const admitted = await this.publish(acquiring, assertCurrent);
@@ -752,7 +776,6 @@ export class RepositoryAcquisitionService {
         if (afterClone?.phase === 'cancelled') return afterClone;
         const remotes = await readCheckoutRemotes(checkoutPath);
         assertCurrent();
-        const canonicalRemote = normalizeGitOrigin(request.sourceUrl);
         if (
           !remotes.ok ||
           !remotes.remotes.some(

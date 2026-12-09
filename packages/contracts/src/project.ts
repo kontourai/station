@@ -610,7 +610,7 @@ export interface RepositoryAcquisition {
   request: RepositoryAcquisitionRequest;
   phase: 'acquiring' | 'ready' | 'failed' | 'cancelled';
   attempt: number;
-  /** Owned directory. Removed after a cancel or interruption; retained after a failure for diagnosis. */
+  /** Owned directory. Failures retain it for diagnosis until explicitly cancelled. Cancellation and interruption request cleanup. */
   checkoutPath: string;
   /** Verified starting directory within the owned checkout. */
   workingDirectory?: string;

@@ -1,3 +1,4 @@
+import { Spinner } from '@kontourai/ui/react';
 import './StatusGlyph.css';
 import type { SessionStateLabel } from '../../utils/session-state';
 
@@ -49,14 +50,33 @@ export function statusGlyphPresentation(
   return STATUS_GLYPH_BY_STATE[state];
 }
 
-export function StatusGlyph({ state }: { state: SessionStateLabel }) {
+const setupStatus = {
+  done: { state: 'Completed', label: 'Done' },
+  waiting: { state: 'Ready', label: 'Not started' },
+  failed: { state: 'Failed', label: "Didn't finish" },
+} as const;
+
+export function StatusGlyph(
+  props:
+    | { state: SessionStateLabel }
+    | { step: keyof typeof setupStatus | 'running' },
+) {
+  let state: SessionStateLabel;
+  let label: string | undefined;
+  if ('step' in props) {
+    if (props.step === 'running')
+      return <Spinner size={16} label="In progress" />;
+    ({ state, label } = setupStatus[props.step]);
+  } else {
+    state = props.state;
+  }
   const presentation = statusGlyphPresentation(state);
   return (
     <span
       className={`status-glyph status-glyph--${presentation.color}`}
       data-lifecycle-state={state}
       role="img"
-      aria-label={presentation.ariaLabel}
+      aria-label={label ?? presentation.ariaLabel}
     >
       {presentation.glyph}
     </span>

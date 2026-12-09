@@ -1,10 +1,10 @@
-import { normalizeGitOrigin } from '@kontourai/station-contracts/git-remote-identity';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { useNewProjectClone } from '../../hooks/useNewProjectClone';
 import type { NewProjectSource } from '../../hooks/useNewProjectDraft';
 import { useNewProjectFormSubmit } from '../../hooks/useNewProjectFormSubmit';
@@ -406,7 +406,6 @@ function NewProjectForm({
 
 const KEEP_OPEN =
   'Keep this window open until setup finishes. If it closes early, New project offers to finish the setup next time.';
-const RESTARTED = 'Stopped when Station restarted.';
 const UNCONFIRMED = "Station couldn't confirm the project was created.";
 
 type FrameProps = {
@@ -431,6 +430,7 @@ function NewProjectFrame({
 }) {
   const nameRef = useRef<HTMLInputElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
+  const isSheet = useIsMobile();
   const profile = usePlatformProfile();
   const offerFolder = hasLocalStationForProfile(profile);
   const { draft, submission } = state;
@@ -463,9 +463,7 @@ function NewProjectFrame({
     : showLiveSteps
       ? `Creating ${draft.resolvedName}`
       : 'New project';
-  const source = showLiveSteps
-    ? normalizeGitOrigin(record?.canonicalRemote ?? draft.cloneUrl)
-    : '';
+  const source = showLiveSteps ? record?.canonicalRemote : undefined;
   const readFailed =
     submission.recovery.corrupt ||
     submission.recovery.operation.isError ||
@@ -496,6 +494,66 @@ function NewProjectFrame({
     if (clone?.recovering) clone.acquisition.clear();
   }
 
+  const steps = clone?.steps(creatingCloneProject);
+  const progressActions = (
+    <>
+      <p className="new-project-modal__hint">{KEEP_OPEN}</p>
+      {clone &&
+        !creatingCloneProject &&
+        record?.phase !== 'ready' &&
+        (clone.cloning || (cloneRecovery && record?.phase === 'acquiring')) && (
+          <Button
+            variant="secondary"
+            pending={clone.stopRequested}
+            pendingLabel="Stopping…"
+            onClick={clone.cancel}
+          >
+            Cancel clone
+          </Button>
+        )}
+    </>
+  );
+  const tryAgain = (
+    <Button variant="primary" onClick={clone?.create}>
+      Try again
+    </Button>
+  );
+  const setAsideAction = (
+    <div className="new-project-modal__set-aside">
+      <Button variant="ghost" tone="link" onClick={setAside}>
+        Set this aside
+      </Button>
+      <p>Anything already created is kept.</p>
+    </div>
+  );
+  const canFinish = !readFailed && !submission.recoveryBusy && !unavailable;
+  const finishSetup = canFinish && (!cloneRecovery || record) && (
+    <Button
+      variant="primary"
+      onClick={() => {
+        if (cloneRecovery) clone.create();
+        else void formSubmit.submit(NO_EVENT);
+      }}
+    >
+      {submission.hasCreatedProject && historyMode === 'entry'
+        ? 'Select project'
+        : 'Finish setup'}
+    </Button>
+  );
+  const recoveryAlternative = canFinish && (
+    <>
+      {cloneRecovery && record?.phase === 'failed' && chooseFolder}
+      {submission.hasCreatedProject && historyMode !== 'entry' && (
+        <Button
+          variant="secondary"
+          onClick={() => void formSubmit.submit(NO_EVENT)}
+        >
+          Open project anyway
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <ResponsiveDialogSurface
       layer="dialog"
@@ -524,45 +582,21 @@ function NewProjectFrame({
         <div className="new-project-modal__form" ref={progressRef}>
           <div className="new-project-modal__draft-scroll">
             <NewProjectSteps
-              step={
-                creatingCloneProject || record?.phase === 'ready'
-                  ? 'create'
-                  : clone?.interrupted
-                    ? 'clone'
-                    : (clone?.cloneStep ?? 'check')
-              }
-              state={
-                clone?.interrupted && !clone.cloning ? 'failed' : 'running'
-              }
-              detail={
-                clone?.interrupted && !clone.cloning ? RESTARTED : undefined
-              }
-              startedAt={record?.updatedAt}
+              {...(steps ?? { step: 'create', state: 'running' })}
             />
           </div>
           <ResponsiveSurfaceActions className="new-project-modal__actions new-project-modal__progress-actions">
             {running ? (
+              progressActions
+            ) : isSheet ? (
               <>
-                <p className="new-project-modal__hint">{KEEP_OPEN}</p>
-                {clone?.cloning &&
-                  !creatingCloneProject &&
-                  record?.phase !== 'ready' && (
-                    <Button
-                      variant="secondary"
-                      pending={clone.stopRequested}
-                      pendingLabel="Stopping…"
-                      onClick={clone.cancel}
-                    >
-                      Cancel clone
-                    </Button>
-                  )}
+                {tryAgain}
+                {chooseFolder}
               </>
             ) : (
               <>
                 {chooseFolder}
-                <Button variant="primary" onClick={clone?.create}>
-                  Try again
-                </Button>
+                {tryAgain}
               </>
             )}
           </ResponsiveSurfaceActions>
@@ -574,33 +608,8 @@ function NewProjectFrame({
               <p role="alert">Couldn't read the saved setup.</p>
             ) : submission.recoveryBusy || (cloneRecovery && !record) ? (
               <SkeletonBlock label="Checking saved setup" />
-            ) : cloneRecovery ? (
-              <NewProjectSteps
-                step={
-                  record?.phase === 'ready'
-                    ? 'create'
-                    : clone.cloning
-                      ? clone.cloneStep
-                      : 'clone'
-                }
-                state={
-                  record?.phase === 'acquiring' || clone.cloning
-                    ? 'running'
-                    : record?.phase === 'ready'
-                      ? 'waiting'
-                      : 'failed'
-                }
-                detail={
-                  record?.phase === 'acquiring'
-                    ? 'This window closed before the clone finished.'
-                    : !clone.cloning && record?.interrupted
-                      ? RESTARTED
-                      : !clone.cloning && record?.phase === 'failed'
-                        ? "Station couldn't clone this repository."
-                        : undefined
-                }
-                startedAt={record?.updatedAt}
-              />
+            ) : cloneRecovery && steps ? (
+              <NewProjectSteps {...steps} />
             ) : (
               <NewProjectSteps
                 step="create"
@@ -609,7 +618,7 @@ function NewProjectFrame({
                   submission.hasCreatedProject
                     ? undefined
                     : unavailable
-                      ? 'The original Project is no longer available.'
+                      ? 'The original project is no longer available.'
                       : UNCONFIRMED
                 }
                 includesClone={Boolean(
@@ -619,42 +628,23 @@ function NewProjectFrame({
             )}
             {submission.error && <p role="alert">{submission.error}</p>}
           </div>
-          {!running && (
-            <ResponsiveSurfaceActions className="new-project-modal__actions new-project-modal__progress-actions">
-              <div className="new-project-modal__set-aside">
-                <Button variant="ghost" tone="link" onClick={setAside}>
-                  Set this aside
-                </Button>
-                <p>Anything already created is kept.</p>
-              </div>
-              {!readFailed && !submission.recoveryBusy && !unavailable && (
-                <>
-                  {cloneRecovery && record?.phase === 'failed' && chooseFolder}
-                  {submission.hasCreatedProject && historyMode !== 'entry' && (
-                    <Button
-                      variant="secondary"
-                      onClick={() => void formSubmit.submit(NO_EVENT)}
-                    >
-                      Open project anyway
-                    </Button>
-                  )}
-                  {(!cloneRecovery || record) && (
-                    <Button
-                      variant="primary"
-                      onClick={() => {
-                        if (cloneRecovery) clone.create();
-                        else void formSubmit.submit(NO_EVENT);
-                      }}
-                    >
-                      {submission.hasCreatedProject && historyMode === 'entry'
-                        ? 'Select project'
-                        : 'Finish setup'}
-                    </Button>
-                  )}
-                </>
-              )}
-            </ResponsiveSurfaceActions>
-          )}
+          <ResponsiveSurfaceActions className="new-project-modal__actions new-project-modal__progress-actions">
+            {running ? (
+              progressActions
+            ) : isSheet ? (
+              <>
+                {finishSetup}
+                {recoveryAlternative}
+                {setAsideAction}
+              </>
+            ) : (
+              <>
+                {setAsideAction}
+                {recoveryAlternative}
+                {finishSetup}
+              </>
+            )}
+          </ResponsiveSurfaceActions>
         </div>
       ) : (
         <NewProjectForm

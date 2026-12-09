@@ -1,5 +1,5 @@
-import { Spinner } from '@kontourai/ui/react';
 import { useEffect, useState } from 'react';
+import { StatusGlyph } from '../status/StatusGlyph';
 
 const steps = [
   { key: 'check', label: 'Check the repository' },
@@ -8,12 +8,6 @@ const steps = [
 ] as const;
 
 type Step = (typeof steps)[number]['key'];
-
-const glyphs = {
-  done: { label: 'Done', glyph: '✓' },
-  waiting: { label: 'Not started', glyph: '○' },
-  failed: { label: "Didn't finish", glyph: '✕' },
-};
 
 function CloneElapsed({ startedAt }: { startedAt: string }) {
   const [now, setNow] = useState(Date.now);
@@ -45,35 +39,44 @@ export function NewProjectSteps({
   includesClone?: boolean;
 }) {
   const current = steps.findIndex(({ key }) => key === step);
+  const announcement = {
+    running: 'In progress',
+    done: 'Done',
+    waiting: 'Not started',
+    failed: "Didn't finish",
+  }[state];
   return (
-    <ol className="new-project-steps" aria-label="Project setup steps">
-      {steps.map(({ key, label }, index) => {
-        if (!includesClone && key !== 'create') return null;
-        const status =
-          index < current ? 'done' : index === current ? state : 'waiting';
-        return (
-          <li className="new-project-steps__step" key={key} data-state={status}>
-            <div className="new-project-steps__row">
-              {status === 'running' ? (
-                <Spinner size={16} label="In progress" />
-              ) : (
-                <span role="img" aria-label={glyphs[status].label}>
-                  {glyphs[status].glyph}
-                </span>
+    <>
+      <span className="sr-only" role="status">
+        {steps[current]?.label}. {announcement}.
+      </span>
+      <ol className="new-project-steps" aria-label="Project setup steps">
+        {steps.map(({ key, label }, index) => {
+          if (!includesClone && key !== 'create') return null;
+          const status =
+            index < current ? 'done' : index === current ? state : 'waiting';
+          return (
+            <li
+              className="new-project-steps__step"
+              key={key}
+              data-state={status}
+            >
+              <div className="new-project-steps__row">
+                <StatusGlyph step={status} />
+                <span>{label}</span>
+                {status === 'running' && key === 'clone' && startedAt && (
+                  <CloneElapsed startedAt={startedAt} />
+                )}
+              </div>
+              {index === current && detail && (
+                <p className="new-project-steps__detail" role="status">
+                  {detail}
+                </p>
               )}
-              <span>{label}</span>
-              {status === 'running' && key === 'clone' && startedAt && (
-                <CloneElapsed startedAt={startedAt} />
-              )}
-            </div>
-            {index === current && detail && (
-              <p className="new-project-steps__detail" role="status">
-                {detail}
-              </p>
-            )}
-          </li>
-        );
-      })}
-    </ol>
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }

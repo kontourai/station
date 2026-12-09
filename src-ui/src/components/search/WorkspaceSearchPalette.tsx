@@ -24,20 +24,21 @@ import {
   type GlobalFindShell,
 } from './GlobalFind';
 
+import {
+  buildWorkSearchRow,
+  type WorkSearchProject,
+  workSearchSourceLabel,
+} from './work-search-row';
+
 export type { GlobalFindShell } from './GlobalFind';
 
-const sourceLabel = (id: string) =>
-  id === 'station.tasks'
-    ? 'Tasks'
-    : id === 'station.messages'
-      ? 'Messages'
-      : 'Unsupported source';
 export default function WorkspaceSearchPalette({
   query,
   onQueryChange,
   onClose,
   onCommands,
   projectId: initialProject,
+  projects = [],
   find,
 }: {
   query: string;
@@ -48,6 +49,7 @@ export default function WorkspaceSearchPalette({
   /** The Project slug to scope Tasks and messages to. */
   projectId?: string;
   find?: GlobalFindShell;
+  projects?: readonly WorkSearchProject[];
 }) {
   const [projectId, setProjectId] = useState(initialProject);
   const stationName = useActiveStationName() ?? 'this Station';
@@ -127,6 +129,13 @@ export default function WorkspaceSearchPalette({
       <ErrorState
         variant="compact"
         title="Can't find that project on this Station."
+        action={
+          find && (
+            <Button variant="ghost" onClick={() => setProjectId(undefined)}>
+              Search all projects
+            </Button>
+          )
+        }
       />
     ) : search.isError || search.data?.state === 'unavailable' ? (
       <ErrorState
@@ -139,11 +148,6 @@ export default function WorkspaceSearchPalette({
         }
       />
     ) : null);
-  const partialSources = new Set(
-    search.data?.sources
-      .filter(({ state }) => state === 'partial')
-      .map(({ providerId }) => providerId),
-  );
   const current = (
     captured: NonNullable<typeof scope>,
     controller: AbortController,
@@ -318,7 +322,7 @@ export default function WorkspaceSearchPalette({
   if (inspector) return inspector;
   return (
     <Dialog
-      title={projectId ? 'Search Project' : 'Search this Station'}
+      title={projectId ? 'Search project' : 'Search this Station'}
       initialFocusRef={inputRef}
       initialFocusPolicy="always"
       closeLabel="Close search"
@@ -344,7 +348,7 @@ export default function WorkspaceSearchPalette({
         <Field
           label={
             projectId
-              ? "Search this Project's work"
+              ? "Search this project's work"
               : "Search this Station's work"
           }
           htmlFor={searchInputId}
@@ -393,7 +397,7 @@ export default function WorkspaceSearchPalette({
       {!scope?.isCurrent() ? (
         <ErrorState
           title="Search unavailable"
-          description="Sign in to this Station to search its work."
+          description="Sign in to search Tasks and messages."
         />
       ) : (
         failure ||
@@ -407,11 +411,6 @@ export default function WorkspaceSearchPalette({
       {ready &&
         search.data?.sources.map((source) => {
           if (source.state === 'available') return null;
-          if (
-            source.state === 'partial' &&
-            rows.some((row) => row.providerId === source.providerId)
-          )
-            return null;
           return (
             <div
               className="workspace-search__source"
@@ -420,11 +419,11 @@ export default function WorkspaceSearchPalette({
             >
               {source.state === 'partial' ? (
                 <>
-                  {sourceLabel(source.providerId)}{' '}
+                  {workSearchSourceLabel(source.providerId)}{' '}
                   <StatusChip tone="caution">Partial</StatusChip>
                 </>
               ) : (
-                `${sourceLabel(source.providerId)}: ${source.state}`
+                `${workSearchSourceLabel(source.providerId)}: ${source.state}`
               )}
             </div>
           );
@@ -439,7 +438,7 @@ export default function WorkspaceSearchPalette({
             variant="compact"
             label={
               projectId
-                ? 'No matching work in this Project'
+                ? 'No matching work in this project'
                 : 'No matching work on this Station'
             }
           />
@@ -450,39 +449,35 @@ export default function WorkspaceSearchPalette({
         role="listbox"
         aria-label="Workspace search results"
       >
-        {rows.map((row, index) => (
-          <button
-            type="button"
-            className={`menu-row${index === Math.min(active, rows.length - 1) ? ' menu-row--active' : ''}`}
-            tabIndex={-1}
-            role="option"
-            aria-selected={index === Math.min(active, rows.length - 1)}
-            id={`workspace-result-${index}`}
-            key={row.key}
-            disabled={opening}
-            onClick={() => void activate(row.openIntent)}
-          >
-            <span className="workspace-search__result">
-              <span>{row.title}</span>
-              <span className="workspace-search__metadata">
-                {sourceLabel(row.providerId)}
-                {row.scope?.projectId
-                  ? ` · Project ${row.scope.projectId}`
-                  : ''}
-                {row.currentness.state !== 'current' &&
-                  ` · ${row.currentness.state}`}
+        {rows.map((row, index) => {
+          const { title, group, detail } = buildWorkSearchRow(
+            row,
+            projects,
+            projectId,
+          );
+          const selected = index === Math.min(active, rows.length - 1);
+          return (
+            <button
+              type="button"
+              className={`menu-row${selected ? ' menu-row--active' : ''}`}
+              tabIndex={-1}
+              role="option"
+              aria-selected={selected}
+              id={`workspace-result-${index}`}
+              key={row.key}
+              disabled={opening}
+              onClick={() => void activate(row.openIntent)}
+            >
+              <span className="workspace-search__result">
+                <span>{title}</span>
+                <span className="workspace-search__metadata">{group}</span>
+                {detail && (
+                  <span className="workspace-search__metadata">{detail}</span>
+                )}
               </span>
-              {row.snippet && (
-                <span className="workspace-search__metadata">
-                  {row.snippet}
-                </span>
-              )}
-            </span>
-            {partialSources.has(row.providerId) && (
-              <StatusChip tone="caution">Partial</StatusChip>
-            )}
-          </button>
-        ))}
+            </button>
+          );
+        })}
       </div>
     </Dialog>
   );

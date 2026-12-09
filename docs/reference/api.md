@@ -639,9 +639,9 @@ provider calls and at response-body release.
 `POST /api/projects/repository-acquisitions` accepts
 `{requestId, sourceUrl, sourceRef?, subdirectory?}`. Retain the UUID `requestId` across uncertain
 responses. This host-local operation uses the operator's Git configuration;
-operator authority is required for every read and write. Agent-originated
-internal requests and delegated or paired-device credentials are refused, even
-when the device can run commands. That refusal is 403 with
+operator authority is required for every read and write. The operator can start,
+cancel, or retry from their own paired device or tailnet browser. Agent-originated
+internal requests and collaborator or delegated credentials are refused. That refusal is 403 with
 `code: "repository_operator_required"`; other 403s on these paths come from
 request admission (origin, device scope, sign-in) and carry their own codes.
 
@@ -705,7 +705,8 @@ Cancellation and terminal publication share a cross-process lock.
 
 At startup an abandoned `acquiring` receipt becomes `failed` with
 `interrupted: true` and a fixed restart message. The sweep tries partial
-checkout cleanup and any pending cleanup. A verified checkout, a corrupt
+checkout cleanup, pending cleanup, and unclaimed checkouts from older cancelled
+acquisitions. A verified checkout, a corrupt
 receipt and a record locked by a live process are kept.
 
 The request retains an explicit clone transport rather than deriving one from a

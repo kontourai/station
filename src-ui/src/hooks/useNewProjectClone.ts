@@ -1,4 +1,7 @@
-import type { RepositoryAcquisitionRequest } from '@kontourai/station-contracts/project';
+import type {
+  RepositoryAcquisition,
+  RepositoryAcquisitionRequest,
+} from '@kontourai/station-contracts/project';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   looksLikeGitUrl,
@@ -35,6 +38,43 @@ interface CloneFailure {
 }
 
 const COULDNT_CLONE = "Station couldn't clone this repository.";
+
+function deriveCloneSetupSteps(
+  record: RepositoryAcquisition | undefined,
+  cloning: boolean,
+  interrupted: boolean,
+  recovering: boolean,
+  creatingProject: boolean,
+) {
+  const startedAt = record?.updatedAt;
+  if (creatingProject || record?.phase === 'ready')
+    return {
+      step: 'create',
+      state: creatingProject || !recovering ? 'running' : 'waiting',
+    } as const;
+  if (record?.phase === 'acquiring')
+    return {
+      step: 'clone',
+      state: 'running',
+      detail: recovering
+        ? 'This window closed before the clone finished.'
+        : undefined,
+      startedAt,
+    } as const;
+  if (cloning) return { step: 'check', state: 'running' } as const;
+  if (interrupted)
+    return {
+      step: 'clone',
+      state: 'failed',
+      detail: 'Stopped when Station restarted.',
+    } as const;
+  return {
+    step: 'clone',
+    state: 'failed',
+    detail:
+      record?.phase === 'failed' ? record.error || COULDNT_CLONE : undefined,
+  } as const;
+}
 
 /**
  * The clone behind New Project's "Clone from Git": one Create that clones the
@@ -283,8 +323,6 @@ export function useNewProjectClone({
         !failure &&
         !record?.interrupted &&
         record?.phase !== 'cancelled'));
-  const cloneStep: 'check' | 'clone' =
-    record?.phase === 'acquiring' ? 'clone' : 'check';
   const interrupted =
     active &&
     !acquisition.acquire.isPending &&
@@ -377,7 +415,14 @@ export function useNewProjectClone({
     cancel,
     changeSource,
     checkUrl,
-    cloneStep,
+    steps: (creatingProject: boolean) =>
+      deriveCloneSetupSteps(
+        record,
+        cloning,
+        interrupted,
+        recovering,
+        creatingProject,
+      ),
     cloning,
     create,
     failure,

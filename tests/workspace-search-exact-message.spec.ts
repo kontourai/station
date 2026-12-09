@@ -6,6 +6,7 @@ import { getOrchestrationDatabasePath } from '../src-server/domain/migrations/00
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../src-server/services/identity/principal-resolver';
 import { EventStore } from '../src-server/services/orchestration/event-store';
 import { expect, test } from './helpers/authenticated-request';
+import { contrastRatio } from './helpers/color-contrast';
 import { resolveE2EApiBase } from './helpers/e2e-target';
 import {
   test as fixtureTest,
@@ -283,6 +284,13 @@ for (const width of [1440, 390]) {
             });
             return;
           }
+          if (request.query === 'unavailable fixture') {
+            await route.fulfill({
+              status: 503,
+              json: { success: false, error: 'Search unavailable' },
+            });
+            return;
+          }
           const version = 'station.unified-search/v1';
           const providerId = 'station.tasks';
           const owner = { kind: 'station', stationId: 'fixture-station' };
@@ -291,33 +299,43 @@ for (const width of [1440, 390]) {
               success: true,
               data: {
                 version,
-                state: 'partial',
-                sources: [{ providerId, owner, state: 'partial' }],
-                results: Array.from({ length: 12 }, (_, index) => ({
-                  version,
-                  owner,
-                  providerId,
-                  id: `fixture-task-${index}`,
-                  key: `fixture-key-${index}`,
-                  kind: 'task',
-                  title: `Release checklist ${index + 1}`,
-                  snippet: 'Review the deployment checklist before shipping.',
-                  scope: {
-                    projectId: 'sample',
-                    taskId: `fixture-task-${index}`,
+                state: request.query === 'no matches' ? 'complete' : 'partial',
+                sources: [
+                  {
+                    providerId,
+                    owner,
+                    state:
+                      request.query === 'no matches' ? 'available' : 'partial',
                   },
-                  matchedFields: ['title'],
-                  currentness: {
-                    state: 'current',
-                    observedAt: '2026-01-01T00:00:00.000Z',
-                  },
-                  relevance: 1,
-                  openIntent: {
+                ],
+                results: Array.from(
+                  { length: request.query === 'no matches' ? 0 : 12 },
+                  (_, index) => ({
+                    version,
+                    owner,
+                    providerId,
+                    id: `fixture-task-${index}`,
+                    key: `fixture-key-${index}`,
                     kind: 'task',
-                    projectId: 'sample',
-                    taskId: `fixture-task-${index}`,
-                  },
-                })),
+                    title: `Release checklist ${index + 1}`,
+                    snippet: 'Review the deployment checklist before shipping.',
+                    scope: {
+                      projectId: 'sample',
+                      taskId: `fixture-task-${index}`,
+                    },
+                    matchedFields: ['title'],
+                    currentness: {
+                      state: 'current',
+                      observedAt: '2026-01-01T00:00:00.000Z',
+                    },
+                    relevance: 1,
+                    openIntent: {
+                      kind: 'task',
+                      projectId: 'sample',
+                      taskId: `fixture-task-${index}`,
+                    },
+                  }),
+                ),
               },
             },
           });
@@ -325,13 +343,24 @@ for (const width of [1440, 390]) {
 
         await page.goto(`/projects/${slug}`);
         await page.getByRole('button', { name: 'Search', exact: true }).click();
-        const palette = page.getByRole('dialog', { name: 'Search Project' });
+        const palette = page.getByRole('dialog', { name: 'Search project' });
         const input = palette.getByRole('combobox');
         await input.fill('release');
         await expect(palette.getByRole('option')).toHaveCount(12);
+        await expect(palette.getByText('Partial', { exact: true })).toHaveCount(
+          1,
+        );
         await expect(
-          palette.getByRole('option').first().getByText('Partial'),
-        ).toBeVisible();
+          palette.getByRole('listbox').getByText('Partial'),
+        ).toHaveCount(0);
+        expect(
+          await contrastRatio(
+            palette
+              .getByRole('option')
+              .first()
+              .getByText('Release checklist 1', { exact: true }),
+          ),
+        ).toBeGreaterThanOrEqual(4.5);
         const bounds = await palette.boundingBox();
         expect(bounds!.width).toBeLessThanOrEqual(width);
         if (width === 390) {
@@ -362,6 +391,27 @@ for (const width of [1440, 390]) {
         await expect(
           palette.getByRole('button', { name: 'Retry' }),
         ).toHaveCount(0);
+        await palette.screenshot({
+          path: testInfo.outputPath(`search-unknown-${width}-${theme}.png`),
+          animations: 'disabled',
+        });
+        await input.fill('no matches');
+        await expect(
+          palette.getByText('No matching work in this project'),
+        ).toBeVisible();
+        await palette.screenshot({
+          path: testInfo.outputPath(`search-empty-${width}-${theme}.png`),
+          animations: 'disabled',
+        });
+        await input.fill('unavailable fixture');
+        await expect(palette.getByText(/^Couldn't search /)).toBeVisible();
+        await expect(
+          palette.getByRole('button', { name: 'Retry' }),
+        ).toBeVisible();
+        await palette.screenshot({
+          path: testInfo.outputPath(`search-unavailable-${width}-${theme}.png`),
+          animations: 'disabled',
+        });
       },
     );
   }

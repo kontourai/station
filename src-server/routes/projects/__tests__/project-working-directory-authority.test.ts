@@ -185,7 +185,6 @@ async function fixture(
     createProjectRoutes(projects as never, storage as never, projectHome, {
       listAgents: async () => [],
       repositoryDiscoveryCurrent,
-      repositoryControlCurrent: repositoryDiscoveryCurrent,
       ...(withIdentity
         ? {
             resolution: {

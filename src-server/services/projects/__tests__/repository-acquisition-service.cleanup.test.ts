@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -15,7 +16,10 @@ import { RepositoryAcquisitionService } from '../repository-acquisition-service.
 
 const temp = trackTempDirs();
 
-function receipt(home: string, phase: 'acquiring' | 'ready' = 'acquiring') {
+function receipt(
+  home: string,
+  phase: 'acquiring' | 'ready' | 'cancelled' = 'acquiring',
+) {
   const id = randomUUID();
   const directory = join(home, 'repository-acquisitions', id);
   const checkout = join(directory, 'checkout-1');
@@ -110,6 +114,49 @@ test('a Project folder inside the checkout survives cancel and the sweep retries
   await service.reconcileInterrupted();
   expect(existsSync(current.checkout)).toBe(false);
   expect(service.get(current.id)?.cleanup).toBeUndefined();
+});
+
+test('cancel rechecks the request directory after resolving Project folders', async () => {
+  const home = temp('acquisition-root-');
+  const outside = temp('acquisition-outside-');
+  const current = receipt(home);
+  const moved = join(home, 'moved');
+  const outsideCheckout = join(outside, 'checkout-1');
+  mkdirSync(outsideCheckout);
+  const sentinel = join(outsideCheckout, 'keep');
+  writeFileSync(sentinel, 'outside bytes');
+  const service = new RepositoryAcquisitionService(home, () => {
+    renameSync(current.directory, moved);
+    symlinkSync(outside, current.directory, 'junction');
+    return [];
+  });
+  await service.cancel(current.id);
+  expect(readFileSync(sentinel, 'utf8')).toBe('outside bytes');
+  expect(existsSync(join(moved, 'checkout-1'))).toBe(true);
+});
+
+test('startup preserves a checkout inside an owning Project within the acquisition root', async () => {
+  const home = temp('acquisition-root-');
+  const current = receipt(home);
+  const service = new RepositoryAcquisitionService(home, () => [
+    { workingDirectory: current.directory },
+  ]);
+  await service.reconcileInterrupted();
+  expect(service.get(current.id)).toMatchObject({
+    phase: 'failed',
+    interrupted: true,
+    cleanup: 'pending',
+  });
+  expect(existsSync(current.checkout)).toBe(true);
+});
+
+test('startup cleans unclaimed checkouts recorded as cancelled by an older Station', async () => {
+  const home = temp('acquisition-root-');
+  const current = receipt(home, 'cancelled');
+  const service = new RepositoryAcquisitionService(home);
+  await service.reconcileInterrupted();
+  expect(service.get(current.id)?.phase).toBe('cancelled');
+  expect(existsSync(current.checkout)).toBe(false);
 });
 
 test('ready, corrupt and live-locked checkouts are kept by startup', async () => {

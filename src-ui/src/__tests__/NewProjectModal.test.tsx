@@ -2679,6 +2679,7 @@ describe('NewProjectModal: one question, three sources', () => {
       ) => {
         repositoryFixture.records.set(request.requestId, {
           phase: 'acquiring',
+          canonicalRemote: 'git.example.com/acme/notes-api',
           request,
           updatedAt: new Date(Date.now() - 44000).toISOString(),
         });
@@ -2698,9 +2699,24 @@ describe('NewProjectModal: one question, three sources', () => {
       await screen.findByRole('dialog', { name: 'Creating Notes API' }),
     ).toBeTruthy();
     expect(
-      screen.getByText('from git.example.com/acme/notes-api'),
+      await screen.findByText('from git.example.com/acme/notes-api'),
     ).toBeTruthy();
     expect(screen.queryByText(/git@|ssh:\/\//)).toBeNull();
+    view.unmount();
+    pending.resolve(Response.json({ success: false }, { status: 503 }));
+  });
+
+  test('the creating dialog waits for a Station-verified repository address', async () => {
+    const pending = deferred<Response>();
+    repositoryFixture.mutate.mockImplementationOnce(() => pending.promise);
+    const view = render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('ssh://git@draft.example.com/acme/notes-api.git');
+    fireEvent.click(createProjectButton());
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Creating Notes API',
+    });
+    expect(within(dialog).queryByText(/draft.example.com|git@/)).toBeNull();
     view.unmount();
     pending.resolve(Response.json({ success: false }, { status: 503 }));
   });
@@ -2759,6 +2775,41 @@ describe('NewProjectModal: one question, three sources', () => {
       'value',
       url,
     );
+    expect(createProjectMock).not.toHaveBeenCalled();
+  });
+
+  test('reopening a running clone keeps Cancel clone available through Stopping', async () => {
+    const pending = holdClone();
+    const first = render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://git.example.com/acme/notes-api.git');
+    fireEvent.click(createProjectButton());
+    await screen.findByText('from git.example.com/acme/notes-api');
+    const [id, record] = [...repositoryFixture.records][0]!;
+    first.unmount();
+    sessionStorage.clear();
+    pending.resolve(Response.json({ success: false }, { status: 503 }));
+    const stopping = deferred<Response>();
+    repositoryFixture.mutate.mockImplementationOnce((url: string) => {
+      expect(url.endsWith(`/${id}/cancel`)).toBe(true);
+      return stopping.promise;
+    });
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    await screen.findByText('This window closed before the clone finished.');
+    expect(
+      screen.getByText(/Keep this window open until setup finishes/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Finish setup' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel clone' }));
+    expect(
+      await screen.findByRole('button', { name: 'Stopping…' }),
+    ).toHaveProperty('disabled', true);
+    const cancelled = { ...(record as object), phase: 'cancelled' };
+    repositoryFixture.records.set(id, cancelled);
+    stopping.resolve(Response.json({ success: true, data: cancelled }));
+    expect(
+      await screen.findByText('Clone stopped. Nothing was created.'),
+    ).toBeTruthy();
     expect(createProjectMock).not.toHaveBeenCalled();
   });
 

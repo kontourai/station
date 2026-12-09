@@ -2247,14 +2247,16 @@ clone and clears its partial checkout. A verified checkout remains available.
 If the window closes before setup finishes, reopen **New project** to check the
 saved operation. If Station restarted during the clone, **Finish setup** starts
 another attempt of the same acquisition. While a clone from a previous window is
-still running, Station checks its progress until it settles.
+still running, Station checks its progress and offers **Cancel clone**.
 
 In Project settings, **Check operation** reads the recorded result and
 **Retry acquisition** explicitly starts a new attempt of a failed operation in a
 different owned directory. **Cancel acquisition** stops the Station's tracked
 clone and removes its partial copy after the operation has settled. If a Project
 uses the folder or cleanup needs to wait, Station keeps the folder and checks
-again on startup. The acquisition remains cancelled. **Choose another source**
+again on startup. The acquisition remains cancelled. Startup also clears
+unclaimed checkouts from older Station versions that kept cancelled clones.
+Failed clones keep their checkout for diagnosis until the operator cancels. **Choose another source**
 clears the browser selection and keeps the working copy.
 
 For the Station operator, **Create project** saves the immutable Project draft

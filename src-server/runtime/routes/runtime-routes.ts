@@ -5916,6 +5916,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/search',
     createSearchRoutes(context.runtimeSearch, {
+      listProjects: () => context.projectService.listProjects(),
       readAuthorityForRequest: conversationReadAuthorityForRequest,
       isRequestPrincipalCurrent,
       usesOperatorProjectRules: async (request) =>
@@ -11764,9 +11765,6 @@ export function configureRuntimeRoutes(
         },
         repositoryDiscoveryCurrent: (request) =>
           isOperatorInPersonNotAgent(request) &&
-          isRequestPrincipalCurrent(request),
-        repositoryControlCurrent: (request) =>
-          isOperatorAtHostNotAgent(request) &&
           isRequestPrincipalCurrent(request),
         layoutCatalog,
         kitObservabilityRegistry,

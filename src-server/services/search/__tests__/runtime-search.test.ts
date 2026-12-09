@@ -31,6 +31,10 @@ async function fixture(
   hosted = false,
   options: {
     logger?: Parameters<typeof createRuntimeSearch>[0]['logger'];
+    memberCatalog?: {
+      readable: { id: string; slug: string }[];
+      hidden: { id: string; slug: string }[];
+    };
   } = {},
 ) {
   const home = mkdtempSync(join(tmpdir(), 'station-search-routes-'));
@@ -70,17 +74,22 @@ async function fixture(
   const tasks = createTasks.mock.results[0].value;
   let authority = sessionReadAuthorityFromRequest('user', undefined, undefined);
   let current = true;
+  const projects = [
+    { id: 'project-alpha', slug: 'alpha' },
+    { id: 'project-alpha-site', slug: 'alpha-site' },
+    { id: 'project-other', slug: 'other' },
+  ];
   const app = new Hono().route(
     '/api/search',
     createSearchRoutes(search, {
       readAuthorityForRequest: () => authority,
       isRequestPrincipalCurrent: () => current,
-      usesOperatorProjectRules: async () => true,
-      readableProjects: async () => [
-        { id: 'project-alpha', slug: 'alpha' },
-        { id: 'project-alpha-site', slug: 'alpha-site' },
-        { id: 'project-other', slug: 'other' },
-      ],
+      usesOperatorProjectRules: async () => !options.memberCatalog,
+      listProjects: () =>
+        options.memberCatalog
+          ? [...options.memberCatalog.readable, ...options.memberCatalog.hidden]
+          : projects,
+      readableProjects: async () => options.memberCatalog?.readable ?? projects,
     }),
   );
   cleanup.push(async () => {
@@ -460,6 +469,47 @@ describe('runtime search HTTP composition', () => {
         });
       }
     }
+  });
+
+  test('a readable slug that shadows a hidden Project id cannot expose its Tasks', async () => {
+    const shared = { id: 'shared-id', slug: 'hidden-id' };
+    const hidden = { id: 'hidden-id', slug: 'hidden-project' };
+    const f = await fixture(false, {
+      memberCatalog: { readable: [shared], hidden: [hidden] },
+    });
+    const visibleTask = await f.graph.createTask({
+      projectId: shared.id,
+      title: 'cobalt shared',
+    });
+    const hiddenTask = await f.graph.createTask({
+      projectId: hidden.id,
+      title: 'cobalt private',
+    });
+    for (const filters of [
+      { kinds: ['task'] },
+      { kinds: ['task'], projectId: shared.id },
+    ]) {
+      const response = await f.request({ ...query, filters });
+      const data = (
+        await readJson<{ data: { results: Array<{ id: string }> } }>(response)
+      ).data;
+      expect(data.results.map(({ id }) => id)).toEqual([visibleTask.id]);
+    }
+    const refResponse = async (projectId: string) => {
+      const response = await f.request({ ...query, filters: { projectId } });
+      return [response.status, [...response.headers], await response.text()];
+    };
+    expect(await refResponse(shared.slug)).toEqual(
+      await refResponse('missing'),
+    );
+    const open = (taskId: string) =>
+      f.request(
+        { kind: 'task', projectId: shared.slug, taskId },
+        '/resolve-open',
+      );
+    expect(await (await open(hiddenTask.id)).text()).toBe(
+      await (await open('missing')).text(),
+    );
   });
 
   test('an unknown projectId answers 400 project_not_found', async () => {

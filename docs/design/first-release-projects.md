@@ -90,6 +90,30 @@ On a phone: No separate phone layout is specified. It is the same sheet as New p
 2. **Primary "Finish setup", plus "Open project anyway". "Set this aside" stays as a link.** The same actions as today, named for what they do. _(copy; slice 3.2)_
 3. **Recovery covers an interrupted clone or a project creation that Station could not confirm.** An interrupted clone leaves no reusable checkout. Reuse for earlier verified checkouts stays in Project settings. _(backend check first; slice 3.2)_
 
+#### Round 1 amendment
+
+On the phone, recovery reads and tabs from **Finish setup** to the secondary
+action and then **Set this aside**. The final link has a 44 px touch target.
+The interrupted form puts **Try again** before **Use a folder instead**. A
+saved clone that is still running shows the same hint and **Cancel clone**
+control as a new clone. While cancellation is pending, the button says
+**Stopping…**. The dialog then returns to the source form with the confirmed
+cancellation notice.
+
+The selected search row uses the shared text color. A partially available
+source has one **Partial** chip, above the results. Both search palettes show
+named Projects for unscoped results and omit the repeated Project name for
+results scoped to one Project. The step list uses the shared status glyphs.
+
+Round 1 records these six copy decisions.
+
+- The clone finished before it could be stopped. No project was created.
+- Station couldn't confirm the clone stopped.
+- The original project is no longer available.
+- Select project
+- Checking saved setup
+- No matching work in this project / No matching work on this Station
+
 ### `projects-06` Brand new project
 
 On a phone: The project bar drops the duplicate name and becomes a scrolling tab strip with Settings as a tab. The aside cards stack under the main column.

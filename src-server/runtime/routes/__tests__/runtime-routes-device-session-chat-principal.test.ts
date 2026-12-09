@@ -126,7 +126,6 @@ import { OrchestrationService } from '../../../services/orchestration/orchestrat
 import { ProjectManifestStore } from '../../../services/projects/project-manifest-store.js';
 import { createProjectMembershipRuntime } from '../../../services/projects/project-membership-runtime.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
-import { RepositoryAcquisitionService } from '../../../services/projects/repository-acquisition-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { createRuntimeSearch } from '../../../services/search/runtime-search.js';
 import {
@@ -1182,7 +1181,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     }
   });
 
-  test('repository cancel and retry refuse an owner-standing paired device and an agent without effects', async () => {
+  test('the paired operator can cancel and retry on the tailnet while an agent is refused', async () => {
     const h = await setup('device', false, undefined, true, false, {
       ownerDeviceStanding: true,
     });
@@ -1194,52 +1193,49 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       join(folder, 'operation.json'),
       JSON.stringify({
         schemaVersion: 1,
-        request: { requestId: id, sourceUrl: join(h.roomHomeDir, 'mirror') },
+        request: {
+          requestId: id,
+          sourceUrl: join(h.roomHomeDir, 'missing-mirror'),
+        },
         phase: 'failed',
         attempt: 1,
         checkoutPath,
         updatedAt: '2026-01-01T00:00:00.000Z',
       }),
     );
-    const cancel = vi.spyOn(RepositoryAcquisitionService.prototype, 'cancel');
-    const acquire = vi.spyOn(RepositoryAcquisitionService.prototype, 'acquire');
+    const control = (action: string, headers: Record<string, string>) =>
+      h.app.request(
+        `/api/projects/repository-acquisitions/${id}/${action}`,
+        { method: 'POST', headers },
+        REMOTE_TAILNET_ENV,
+      );
     try {
       expect(h.pairing.deviceHasOwnerStanding(h.paired.device.id)).toBe(true);
       for (const action of ['cancel', 'retry']) {
-        for (const [headers, environment] of [
-          [
-            { Authorization: `Bearer ${h.paired.credential}` },
-            REMOTE_TAILNET_ENV,
-          ],
-          [
-            {
-              Authorization: `Bearer ${OPERATOR_SECRET}`,
-              [STATION_CONTROL_ORIGIN_HEADER]:
-                STATION_CONTROL_ORIGIN_AGENT_TOOL,
-            },
-            REMOTE_TAILNET_ENV,
-          ],
-        ] as const) {
-          const response = await h.app.request(
-            `/api/projects/repository-acquisitions/${id}/${action}`,
-            {
-              method: 'POST',
-              headers,
-            },
-            environment,
-          );
-          expect(response.status, await response.clone().text()).toBe(403);
-          expect(await response.json()).toMatchObject({
-            code: 'repository_operator_required',
-          });
-        }
+        const refused = await control(action, {
+          Authorization: `Bearer ${OPERATOR_SECRET}`,
+          [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL,
+        });
+        expect(refused.status).toBe(403);
+        expect(await refused.json()).toMatchObject({
+          code: 'repository_operator_required',
+        });
       }
-      expect(cancel).not.toHaveBeenCalled();
-      expect(acquire).not.toHaveBeenCalled();
       expect(existsSync(checkoutPath)).toBe(true);
+
+      const operator = { Authorization: `Bearer ${h.paired.credential}` };
+      const retried = await control('retry', operator);
+      expect(retried.status, await retried.clone().text()).toBe(200);
+      expect(await retried.json()).toMatchObject({
+        data: { phase: 'failed', attempt: 2 },
+      });
+
+      const cancelled = await control('cancel', operator);
+      expect(cancelled.status, await cancelled.clone().text()).toBe(200);
+      expect(await cancelled.json()).toMatchObject({
+        data: { phase: 'cancelled', attempt: 2 },
+      });
     } finally {
-      cancel.mockRestore();
-      acquire.mockRestore();
       h.membership?.close();
       await h.roomRuntime.close();
     }

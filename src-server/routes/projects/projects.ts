@@ -299,7 +299,6 @@ async function registerPluginNamespaces(
 interface ProjectRouteDeps {
   repositoryAcquisitions?: RepositoryAcquisitionService;
   repositoryDiscoveryCurrent?: (request: Request) => boolean;
-  repositoryControlCurrent?: (request: Request) => boolean;
   identityMutationCurrent?: (
     request: Request,
     choosingDirectory: boolean,
@@ -674,8 +673,6 @@ export function createProjectRoutes(
     createRepositoryAcquisitionRoutes(
       acquisitions,
       deps.repositoryDiscoveryCurrent,
-      undefined,
-      deps.repositoryControlCurrent,
     ),
   );
   const resolution = deps.resolution;

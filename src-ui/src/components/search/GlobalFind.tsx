@@ -34,7 +34,14 @@ import {
   linkedPullRequestDescription,
   matchLinkedPullRequests,
 } from '../pull-requests/linked-pull-request-search';
+import { StatusChip } from '../StatusChip';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
+import {
+  buildWorkSearchRow,
+  type WorkSearchProject,
+  workSearchProjectName,
+  workSearchSourceLabel,
+} from './work-search-row';
 import '../CommandPalette.css';
 import './GlobalFind.css';
 
@@ -46,7 +53,7 @@ export interface GlobalFindShell {
   runCommand: (command: PaletteCommand, options?: { beside?: boolean }) => void;
   ask?: PaletteCommand;
   keyboardLegend?: ReactNode;
-  projects: readonly { slug: string; name?: string }[];
+  projects: readonly WorkSearchProject[];
   selectedProject?: string | null;
   connectedSearch: () => void;
   notice: string | null;
@@ -150,7 +157,7 @@ export function GlobalFind({
     cancelWhenInactive: true,
   });
   const projectName = (id: string) =>
-    shell.projects.find((project) => project.slug === id)?.name || id;
+    workSearchProjectName(shell.projects, id) ?? id;
   const projectChoices = new Set(shell.projects.map((project) => project.slug));
   if (projectId) projectChoices.add(projectId);
   if (shell.selectedProject) projectChoices.add(shell.selectedProject);
@@ -298,20 +305,8 @@ export function GlobalFind({
   }
   for (const row of rows) {
     candidates.push({
-      id: row.key,
+      ...buildWorkSearchRow(row, shell.projects, projectId),
       workMatch: true,
-      exactId:
-        row.openIntent.kind === 'task' ? row.openIntent.taskId : undefined,
-      title: row.title,
-      detail: row.snippet,
-      group: [
-        row.kind === 'message' ? 'Message' : 'Task',
-        row.scope?.projectId && projectName(row.scope.projectId),
-        row.currentness.state !== 'current' && row.currentness.state,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      action: row.kind === 'message' ? 'Read matched message' : 'Open Task',
       activate: () => void activate(row.openIntent),
     });
   }
@@ -573,9 +568,17 @@ export function GlobalFind({
         search.data?.sources
           .filter((source) => source.state !== 'available')
           .map((source) => (
-            <p role="status" key={source.providerId}>
-              {source.providerId === 'station.tasks' ? 'Tasks' : 'Messages'}:{' '}
-              {source.state === 'partial' ? 'first results only' : source.state}
+            <p
+              className="workspace-search__source"
+              role="status"
+              key={source.providerId}
+            >
+              {workSearchSourceLabel(source.providerId)}
+              {source.state === 'partial' ? (
+                <StatusChip tone="caution">Partial</StatusChip>
+              ) : (
+                source.state
+              )}
             </p>
           ))}
       {((!needle && kind === 'Messages') ||

@@ -458,7 +458,7 @@ test('matching retained checkouts are explicitly reverified without cloning and 
 function mounted(f: ReturnType<typeof fixture>, current: () => boolean) {
   const app = new Hono().route(
     '/',
-    createRepositoryAcquisitionRoutes(f.service, current, undefined, current),
+    createRepositoryAcquisitionRoutes(f.service, current),
   );
   return {
     app,

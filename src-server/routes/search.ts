@@ -76,6 +76,30 @@ function findProject(
   return id && slug ? { id, slug } : undefined;
 }
 
+function findReadableProject(
+  catalogue: readonly ReadableProject[],
+  readable: readonly ReadableProject[],
+  identity: string,
+) {
+  const project = findProject(catalogue, identity);
+  return project &&
+    readable.some(({ id, slug }) => id === project.id && slug === project.slug)
+    ? project
+    : undefined;
+}
+
+function readableTaskRefs(
+  catalogue: readonly ReadableProject[],
+  projects: readonly ReadableProject[],
+) {
+  const ids = new Set(catalogue.map(({ id }) => id));
+  return [
+    ...new Set(
+      projects.flatMap(({ id, slug }) => (ids.has(slug) ? [id] : [id, slug])),
+    ),
+  ];
+}
+
 function unknownProject(c: Context) {
   return c.json(
     { success: false, error: 'Unknown project', code: 'project_not_found' },
@@ -93,6 +117,7 @@ export function createSearchRoutes(
   options: {
     readAuthorityForRequest: (request: Request) => SessionReadAuthority;
     isRequestPrincipalCurrent: (request: Request) => boolean;
+    listProjects: () => readonly ReadableProject[];
     readableProjects: (request: Request) => Promise<readonly ReadableProject[]>;
     usesOperatorProjectRules: (request: Request) => Promise<boolean>;
   },
@@ -150,17 +175,20 @@ export function createSearchRoutes(
           projectIdentity === undefined && operator
             ? []
             : await options.readableProjects(raw);
+        const catalogue =
+          projectIdentity === undefined && operator
+            ? []
+            : options.listProjects();
         const project =
           projectIdentity === undefined
             ? undefined
-            : findProject(projects, projectIdentity);
+            : findReadableProject(catalogue, projects, projectIdentity);
         if (projectIdentity !== undefined && !project) return unknownProject(c);
 
-        const projectRefs = project
-          ? [project.id, project.slug]
-          : operator
-            ? undefined
-            : [...new Set(projects.flatMap(({ id, slug }) => [id, slug]))];
+        const projectRefs =
+          project || !operator
+            ? readableTaskRefs(catalogue, project ? [project] : projects)
+            : undefined;
         if (projectRefs && projectRefs.length > MAX_TASK_PROJECT_REFS)
           return searchUnavailable(c);
 
@@ -179,23 +207,28 @@ export function createSearchRoutes(
           outcome: result.state,
         });
 
-        if (project) {
+        if (project && projectIdentity !== undefined) {
           const current = await options.readableProjects(raw);
-          if (
-            !current.some(
-              ({ id, slug }) => id === project.id && slug === project.slug,
-            )
-          )
+          const currentCatalogue = options.listProjects();
+          const match = findReadableProject(
+            currentCatalogue,
+            current,
+            projectIdentity,
+          );
+          if (!match || match.id !== project.id || match.slug !== project.slug)
+            return unknownProject(c);
+          const currentRefs = readableTaskRefs(currentCatalogue, [match]);
+          if (projectRefs?.some((ref) => !currentRefs.includes(ref)))
             return unknownProject(c);
         } else if (operator) {
           if (!(await options.usesOperatorProjectRules(raw)))
             return searchUnavailable(c);
-        } else if (projects.length) {
+        } else if (projectRefs?.length) {
           const current = await options.readableProjects(raw);
-          const currentSlugs = new Map(
-            current.map(({ id, slug }) => [id, slug]),
+          const currentRefs = new Set(
+            readableTaskRefs(options.listProjects(), current),
           );
-          if (projects.some(({ id, slug }) => currentSlugs.get(id) !== slug))
+          if (projectRefs.some((ref) => !currentRefs.has(ref)))
             return searchUnavailable(c);
         }
         if (!options.isRequestPrincipalCurrent(raw))
@@ -223,7 +256,8 @@ export function createSearchRoutes(
       try {
         const project =
           locator.kind === 'task'
-            ? findProject(
+            ? findReadableProject(
+                options.listProjects(),
                 await options.readableProjects(raw),
                 locator.projectId,
               )
@@ -231,13 +265,14 @@ export function createSearchRoutes(
         if (locator.kind === 'task' && !project)
           return c.json({ success: true, data: missing });
         let result = await search.open(locator, context(raw));
-        if (project) {
+        if (project && locator.kind === 'task') {
           const current = await options.readableProjects(raw);
-          if (
-            !current.some(
-              ({ id, slug }) => id === project.id && slug === project.slug,
-            )
-          )
+          const match = findReadableProject(
+            options.listProjects(),
+            current,
+            locator.projectId,
+          );
+          if (!match || match.id !== project.id || match.slug !== project.slug)
             result = missing;
         }
         unifiedSearchReads.add(1, {

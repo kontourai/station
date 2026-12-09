@@ -121,6 +121,7 @@ export function WorkspaceSearchBoundary({
   onClose: () => void;
   onCommands?: () => void;
   find?: import('./search/WorkspaceSearchPalette').GlobalFindShell;
+  projects?: import('./search/work-search-row').WorkSearchProject[];
   projectId?: string;
 }) {
   const frame = (children: ReactNode) => (
@@ -1292,6 +1293,7 @@ export function CommandPalette() {
         onQueryChange={setQuery}
         onClose={close}
         onCommands={() => setWorkspaceSearch(false)}
+        projects={projects}
       />
     );
 
