@@ -173,6 +173,10 @@ beforeEach(() => {
 describe('Notifications inbox: a paired-Station approval', () => {
   test('Allow posts the paired request id and environment to the respond route', async () => {
     renderPage();
+    // No local request inspection is offered for the other Station's id.
+    expect(
+      within(card()).queryByRole('button', { name: 'Inspect request' }),
+    ).toBeNull();
     fireEvent.click(within(card()).getByRole('button', { name: 'Allow' }));
     await waitFor(() => expect(respond).toHaveBeenCalledTimes(1));
     expect(respond).toHaveBeenCalledWith(
@@ -185,10 +189,9 @@ describe('Notifications inbox: a paired-Station approval', () => {
       },
       { requestScope: scope },
     );
-    // No local request inspection is offered for the other Station's id.
-    expect(
-      within(card()).queryByRole('button', { name: 'Inspect request' }),
-    ).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByTestId('attention-item')).toBeNull(),
+    );
   });
 
   test('Deny sends decline', async () => {
