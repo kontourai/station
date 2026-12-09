@@ -9,6 +9,7 @@ import {
   seedOrchestrationRoutes,
 } from './helpers/orchestration';
 import { dragDockTo } from './helpers/region-placement';
+import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 
 /**
  * #4401: the dock's chrome stays inside its own bounds.
@@ -16,8 +17,8 @@ import { dragDockTo } from './helpers/region-placement';
  * - A30: a crowded dock bar (the narrowest side region) keeps the chat title
  *   readable and no control lies over another; the × in particular used to
  *   slide under the status chip once the title had shrunk to nothing.
- * - A31: the 36px strip of a collapsed side region holds only what fits in
- *   it; the chat title, avatar and × used to run out of it over the page.
+ * - A31: the preview folds a narrow side region to a rail. Its controls stay
+ *   inside the rail, and unfolding it restores the chat title.
  * - The Coding bar’s "Chats" crumb is never the one that truncates.
  * - A32: a rail item's tooltip follows the pointer and the keyboard, not
  *   focus that a mouse-driven close hands back to the item.
@@ -137,38 +138,18 @@ async function narrowSideDock(page: Page) {
   await page.mouse.up();
 }
 
-/** Collapses Chat's side region and lists what its strip draws outside itself. */
-async function collapseAndExpectContained(page: Page) {
+async function hideAndReopenSideDock(page: Page, region: 'left' | 'right') {
   const dock = page.locator('#chat-dock');
-  await dock.getByRole('button', { name: 'Hide Chat' }).click();
-  await expect(dock).toHaveClass(/is-collapsed/);
-  await expect
-    .poll(async () => Math.round((await dock.boundingBox())!.width))
-    .toBe(36);
-  const spill = await page.evaluate(() => {
-    const shell = document.querySelector('#chat-dock')!;
-    const bounds = shell.getBoundingClientRect();
-    return (
-      [...shell.querySelectorAll('.chat-dock__header *')]
-        // A tooltip is an overlay by design, drawn beside its control.
-        .filter((element) => !element.closest('[role="tooltip"]'))
-        .filter((element) => {
-          const rect = element.getBoundingClientRect();
-          return (
-            rect.width > 0 &&
-            rect.height > 0 &&
-            (rect.left < bounds.left - 0.5 || rect.right > bounds.right + 0.5)
-          );
-        })
-        .map(
-          (element) =>
-            `${element.getAttribute('aria-label') ?? element.className} ${Math.round(element.getBoundingClientRect().left)}-${Math.round(element.getBoundingClientRect().right)} of ${Math.round(bounds.left)}-${Math.round(bounds.right)}`,
-        )
-    );
+  const toggle = page.getByRole('button', {
+    name: region === 'left' ? 'Left region' : 'Right region',
+    exact: true,
   });
-  expect(spill).toEqual([]);
-  // What remains is still the way back.
-  await expect(dock.getByRole('button', { name: 'Show Chat' })).toBeVisible();
+  await dock.getByRole('button', { name: 'Hide Chat', exact: true }).click();
+  await expect(dock).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(dock).toBeVisible();
 }
 
 test.describe('Dock bar bounds (#4401)', () => {
@@ -236,27 +217,60 @@ test.describe('Dock bar bounds (#4401)', () => {
   });
 
   for (const region of ['right', 'left'] as const) {
-    test(`a collapsed ${region} region's strip holds everything it draws`, async ({
+    test(`a folded ${region} region contains its rail controls and unfolds to Chat`, async ({
       page,
     }) => {
-      const dock = await openDockOnRight(page);
-      if (region === 'left') {
-        await dragDockTo(page, 'left');
-        await expect(dock).toHaveClass(/chat-dock--left/);
+      await enableChatWorkspacePreview(page);
+      await page.goto('/projects/dev?chat=conv-1&dock=open');
+      const dock = page.locator('#chat-dock');
+      const title = dock.getByRole('button', {
+        name: `Switch chat: ${LONG_TITLE}`,
+        exact: true,
+      });
+      await expect(title).toBeVisible();
+      await dock.getByRole('button', { name: 'More', exact: true }).click();
+      await page
+        .getByRole('menuitemradio', { name: `Move to ${region}` })
+        .click();
+      await expect(dock).toHaveAttribute('data-region', region);
+      await page.setViewportSize({ width: 900, height: 800 });
+      const unfold = dock.getByRole('button', {
+        name: 'Unfold Dock',
+        exact: true,
+      });
+      await expect(unfold).toBeVisible();
+      await expect(title).toBeHidden();
+      await expect
+        .poll(async () => Math.round((await dock.boundingBox())!.width))
+        .toBe(44);
+      const railButtons = dock.getByRole('button');
+      expect(await railButtons.count()).toBeGreaterThanOrEqual(2);
+      const railBox = (await dock.boundingBox())!;
+      for (const button of await railButtons.all()) {
+        const box = (await button.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(railBox.x - 0.5);
+        expect(box.x + box.width).toBeLessThanOrEqual(
+          railBox.x + railBox.width + 0.5,
+        );
       }
-      await collapseAndExpectContained(page);
+      await unfold.click();
+      await expect(title).toBeVisible();
     });
   }
 
-  test('a collapsed strip with no chat open holds its New chat action too', async ({
+  test('a side region with no conversation keeps New chat reachable after reopening', async ({
     page,
   }) => {
     const dock = await openDockOnRight(page);
     await dock.getByRole('button', { name: /^More dock actions/ }).hover();
     await dock.getByRole('button', { name: 'Close chat' }).click();
-    await expect(dock.locator('.chat-dock__active-identity')).toHaveCount(0);
-    await collapseAndExpectContained(page);
-    await expect(dock.getByRole('button', { name: /^New chat/ })).toBeVisible();
+    await expect(page).not.toHaveURL(/chat=conv-1/);
+    await expect(dock.getByText(LONG_TITLE, { exact: true })).toBeHidden();
+    await hideAndReopenSideDock(page, 'right');
+    await dock.getByRole('button', { name: /^New chat/ }).click();
+    await expect(
+      dock.getByRole('region', { name: 'New chat', exact: true }),
+    ).toBeVisible();
   });
 });
 

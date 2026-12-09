@@ -363,6 +363,8 @@ export interface ProviderAdapterMetadata {
   continuity?: ProviderContinuityCapabilities;
   /** Absent on legacy plugins means unreported, never an inferred guarantee. */
   durability?: ProviderDurabilityProfile;
+  /** Accepts a verified owner’s Private Memory brief on a fresh native turn. */
+  privateMemoryFirstTurn?: true;
   /** Native process sandbox can enforce Station's independent-review policy. */
   reviewIsolation?: 'read-only';
   /**

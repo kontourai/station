@@ -7,6 +7,21 @@
 /** The server id, and the key it is delivered under. */
 export const STATION_BROWSER_MCP_SERVER_ID = 'station-browser';
 
+/**
+ * #5997: whether an Agent's `tools.mcpServers` entry is the built-in browser
+ * the tool loader set aside. The loader records a connection status for
+ * every entry it tries to load, a catalog integration reusing this id
+ * included; it records none for the built-in, which the engines that get it
+ * receive in-process. Health reports skip such an entry instead of calling
+ * it disconnected.
+ */
+export function isUnloadedBuiltinBrowserEntry(
+  id: string,
+  status: unknown,
+): boolean {
+  return id === STATION_BROWSER_MCP_SERVER_ID && status === undefined;
+}
+
 /** Names served by the separate Browser MCP server, also used by parity checks. */
 export const STATION_BROWSER_TOOL_NAMES = [
   'browser_capture_to_task',
