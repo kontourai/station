@@ -1,0 +1,65 @@
+import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
+import type { ApprovalMode } from '@kontourai/station-contracts/provider';
+import {
+  mcpToolApprovalKey,
+  normalizeToolName,
+  resolveAuthoredToolApproval,
+} from '@kontourai/station-shared/mcp-tool-selection';
+import type { AgentFormData } from './types';
+
+export function toolPosture(
+  agent: Pick<EnrichedAgentProjection, 'engineId' | 'toolsConfig'> & {
+    execution?: { approvalMode?: ApprovalMode };
+  },
+  serverId: string,
+  stationDefault?: ApprovalMode,
+): 'ask' | 'always' | 'engine' {
+  if (agent.engineId !== 'station' && agent.engineId !== 'claude')
+    return 'engine';
+  const wildcard = `${serverId}_*`;
+  const approval = resolveAuthoredToolApproval(
+    [wildcard, normalizeToolName(wildcard)],
+    agent.toolsConfig?.autoApprove,
+    agent.toolsConfig?.askBeforeUse,
+    mcpToolApprovalKey(serverId),
+  );
+  return (
+    approval ??
+    ((agent.execution?.approvalMode ?? stationDefault) === 'never'
+      ? 'always'
+      : 'ask')
+  );
+}
+
+export function setToolPosture(
+  form: AgentFormData,
+  serverId: string,
+  posture: 'ask' | 'always',
+  instanceId?: string,
+): AgentFormData {
+  const key = mcpToolApprovalKey(serverId);
+  const legacy = `${serverId}_*`;
+  const otherRules = (rules: readonly string[] = []) =>
+    rules.filter(
+      (rule) =>
+        rule !== key && rule !== legacy && rule !== normalizeToolName(legacy),
+    );
+  const consent = { ...form.toolSourceConsent };
+  if (posture === 'always' && instanceId) consent[serverId] = instanceId;
+  else delete consent[serverId];
+  return {
+    ...form,
+    toolSourceConsent: consent,
+    tools: {
+      ...form.tools,
+      autoApprove: [
+        ...otherRules(form.tools.autoApprove),
+        ...(posture === 'always' ? [key] : []),
+      ],
+      askBeforeUse: [
+        ...otherRules(form.tools.askBeforeUse),
+        ...(posture === 'ask' ? [key] : []),
+      ],
+    },
+  };
+}

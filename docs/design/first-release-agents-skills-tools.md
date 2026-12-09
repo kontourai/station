@@ -74,6 +74,8 @@ On a phone: A pushed page with "Add tool server" pinned at the bottom. The "Keep
 3. **The Browser tools switch.** _(layout; slice 5.3)_
 4. **"Add and sign in to servers in Customize › Tools" links to the place that owns the server.** A tool server is added and signed in once, in one place. An agent only chooses whether to use it. _(copy; slice 5.3)_
 
+New chats use saved tool settings. Changes that withdraw tool access can also stop calls in an active session. Station Assistant's built-in tools appear as runtime-provided, with status when available. A project or agent must be permitted to use a server before it can attach it, and Station Control is reserved for explicitly authorized runtime delivery. A source-wide foreground grant covers future tools on the same reviewed server instance. Individual rules and Station's permission checks still apply.
+
 ### `agents-skills-tools-03b` Agent: Skills tab
 
 On a phone: A pushed page with "Add skill" pinned at the bottom.

@@ -9,6 +9,7 @@ import {
 } from '@kontourai/station-shared/mcp-tool-selection';
 import { FunctionTool, McpClient } from '@strands-agents/sdk';
 import { z } from 'zod';
+import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import { wrapPlatformMutationGatedTools } from '../../services/evidence/platform-mutation-gate.js';
 import { createMCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
 import {
@@ -206,6 +207,16 @@ export async function loadStrandsTools(options: {
     opts.mcpToolProvenanceGeneration ?? createMCPToolProvenanceGeneration();
 
   for (const toolId of spec.tools.mcpServers) {
+    if (toolId === 'station-control' && slug !== 'station') continue;
+    const reviewed = spec.tools.mcpServerInstances?.[toolId];
+    if (
+      reviewed &&
+      readIntegrationInstanceId(
+        opts.configLoader.getProjectHomeDir(),
+        toolId,
+      ) !== reviewed
+    )
+      continue;
     let claim: MCPLocalClaim | undefined;
     let retained = false;
     // #1485: everything up to the connection attempt is Station's own code and

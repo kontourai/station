@@ -26,6 +26,7 @@ import {
 import { useConfig } from '../../contexts/ConfigContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useAIEnrich } from '../../hooks/useAIEnrich';
+import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { useUrlSelection } from '../../hooks/useUrlSelection';
@@ -170,7 +171,8 @@ export function useAgentsViewModel({
   const [savedForm, setSavedForm] = useState<AgentFormData>(() =>
     createEmptyAgentForm(defaultManagedRuntimeId),
   );
-  const [isSaving, setIsSaving] = useState(false);
+  const [creatingSave, setCreatingSave] = useState(false);
+  const draftDirty = useRef(false);
   const [isLocked, setIsLocked] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
   const [enableError, setEnableError] = useState<string | null>(null);
@@ -401,7 +403,7 @@ export function useAgentsViewModel({
   }, [defaultManagedRuntimeId, urlSlug]);
 
   useEffect(() => {
-    if (!authoritativeLoadedAgent || isCreating) {
+    if (!authoritativeLoadedAgent || isCreating || draftDirty.current) {
       return;
     }
 
@@ -485,7 +487,110 @@ export function useAgentsViewModel({
     return Object.keys(formErrors).length === 0;
   };
 
-  const dirty = isAgentFormDirty(form, savedForm);
+  const patch =
+    !isCreating && form.slug && savedForm.slug
+      ? buildAgentUpdatePayload(form, savedForm)
+      : {};
+  const unsavedCount = Object.keys(patch).filter(
+    (key) => key !== 'editorSave',
+  ).length;
+  const dirty = isCreating
+    ? isAgentFormDirty(form, savedForm)
+    : unsavedCount > 0;
+  draftDirty.current = dirty;
+  const agentSave = useConfirmedWrite({
+    write: (input: {
+      slug: string;
+      visit: number;
+      snapshot: AgentFormData;
+      patch: typeof patch;
+    }) =>
+      authority
+        ? updateAgent(input.slug, input.patch, authority)
+        : updateAgent(input.slug, input.patch),
+    readBack: async (input) => {
+      if (
+        input.visit !== selectionVisitRef.current ||
+        (authority && !authority.isCurrent())
+      )
+        return 'unknown';
+      const result = await refetchAgent();
+      if (result.isError || result.data?.slug !== input.slug) return 'unknown';
+      const stored = formFromAgent(result.data as AgentData);
+      const remaining = buildAgentUpdatePayload(
+        {
+          ...input.snapshot,
+          toolSourceReview: undefined,
+          toolSourceConsent: undefined,
+        },
+        stored,
+      );
+      if (
+        Object.entries({
+          ...input.snapshot.toolSourceReview,
+          ...input.snapshot.toolSourceConsent,
+        }).some(
+          ([id, instance]) =>
+            stored.toolsOriginal?.mcpServerInstances?.[id] !== instance,
+        )
+      )
+        return 'absent';
+      return Object.keys(input.patch).every(
+        (key) => key === 'editorSave' || !Object.hasOwn(remaining, key),
+      )
+        ? 'applied'
+        : 'absent';
+    },
+    refusal: (error) =>
+      error &&
+      typeof error === 'object' &&
+      'code' in error &&
+      error.code === 'STATION_ENGINE_IS_APP_SETTING'
+        ? { said: agentSaveErrorMessage(error) }
+        : undefined,
+    onSaved: (result, input) => {
+      if (input.visit !== selectionVisitRef.current) return;
+      const savedTools =
+        result && typeof result === 'object' && 'tools' in result
+          ? (result.tools as AgentData['toolsConfig'])
+          : undefined;
+      const toolsOriginal = Object.hasOwn(input.patch, 'tools')
+        ? (savedTools ?? buildAgentPayload(input.snapshot).tools)
+        : input.snapshot.toolsOriginal;
+      const clean = {
+        ...input.snapshot,
+        toolsOriginal,
+        toolSourceReview: undefined,
+        toolSourceConsent: undefined,
+      };
+      setForm((current) =>
+        current === input.snapshot ? clean : { ...current, toolsOriginal },
+      );
+      setSavedForm(clean);
+    },
+  });
+  const { reset: resetAgentSave } = agentSave;
+  useEffect(() => {
+    if (selectedSlug) resetAgentSave();
+  }, [selectedSlug, resetAgentSave]);
+  const isSaving = creatingSave || agentSave.pending;
+
+  function discardDraft() {
+    if (isSaving) return;
+    setForm(
+      authoritativeLoadedAgent
+        ? formFromAgent(authoritativeLoadedAgent)
+        : savedForm,
+    );
+    setSavedForm(
+      authoritativeLoadedAgent
+        ? formFromAgent(authoritativeLoadedAgent)
+        : savedForm,
+    );
+    setValidationErrors({});
+    setActionError(null);
+    resetAgentSave();
+  }
   const { guard, DiscardModal } = useUnsavedGuard(
     dirty,
     undefined,
@@ -639,12 +744,27 @@ export function useAgentsViewModel({
     // disabled button. Do not create an Agent on an explicitly unready
     // connection just because another connection happens to be ready.
     if (isCreating && !createEngineReady) return;
-    if (!validate()) return;
+    if (isSaving || !validate()) return;
+    if (!isCreating) {
+      if (
+        !selectedSlug ||
+        !unsavedCount ||
+        agentSave.state.kind === 'unconfirmed'
+      )
+        return;
+      await agentSave.run({
+        slug: selectedSlug,
+        visit: selectionVisitRef.current,
+        snapshot: form,
+        patch,
+      });
+      return;
+    }
     const savedDuringVisit = selectionVisitRef.current;
     const stillOnSavedRecord = () =>
       selectionVisitRef.current === savedDuringVisit;
     try {
-      setIsSaving(true);
+      setCreatingSave(true);
       setActionError(null);
       const savedSnapshot = structuredClone(form);
       if (isCreating) {
@@ -673,20 +793,11 @@ export function useAgentsViewModel({
         // mount the guard. The effect below navigates on the first render
         // where the form is clean, so the guard has nothing to intercept.
         setPendingCreatedSlug(createdSlug);
-      } else {
-        const patch = buildAgentUpdatePayload(savedSnapshot, savedForm);
-        if (Object.keys(patch).length === 0) return;
-        if (authority) await updateAgent(selectedSlug!, patch, authority);
-        else await updateAgent(selectedSlug!, patch);
-        // A snapshot of the record just left would make the one now on
-        // screen read dirty against a form it never had.
-        if (!stillOnSavedRecord()) return;
-        setSavedForm(savedSnapshot);
       }
     } catch (err: unknown) {
       if (stillOnSavedRecord()) setActionError(agentSaveErrorMessage(err));
     } finally {
-      setIsSaving(false);
+      setCreatingSave(false);
     }
   }
 
@@ -865,6 +976,10 @@ export function useAgentsViewModel({
     availableSkills,
     availableTools,
     dirty,
+    discardDraft,
+    unsavedCount,
+    saveState: agentSave.state,
+    checkSave: agentSave.check,
     editorId,
     enrich,
     error,

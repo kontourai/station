@@ -14,11 +14,15 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { effectiveAgentAudience } from '../../../services/agents/agent-audience.js';
 import { AgentService } from '../../../services/agents/agent-service.js';
+import {
+  reviewAgentToolSources,
+  ToolLibraryRefusal,
+} from '../../../services/plugins/tool-library-service.js';
 import { createAgentRoutes } from '../agents.js';
 
 const makeTempDir = trackTempDirs();
 
-function fixture() {
+function fixture(reviewSource?: (id: string) => Promise<string>) {
   const home = makeTempDir('station-agent-audience-');
   // An Agent may only be owned by a Project that exists (`owningProjectExists`).
   mkdirSync(join(home, 'projects', 'clients'), { recursive: true });
@@ -44,6 +48,19 @@ function fixture() {
       (async (operation: (begin: () => void) => Promise<unknown>) =>
         operation(() => undefined)) as never,
       () => undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      reviewSource
+        ? (_c, previous, candidate, intent) =>
+            reviewAgentToolSources(
+              previous?.tools,
+              candidate.tools,
+              intent,
+              reviewSource,
+            )
+        : undefined,
     ),
   );
   const create = async (body: Record<string, unknown>) => {
@@ -263,4 +280,83 @@ describe('Agent audience at the server boundary (#3276 R1)', () => {
     expect(listed).toBeDefined();
     expect(listed?.audience).toBeUndefined();
   });
+});
+
+test('ordinary create and update refuse a reserved Station Control attachment', async () => {
+  const { configLoader, create, update } = fixture();
+  const rejected = await create({ tools: { mcpServers: ['station-control'] } });
+  expect(rejected.status).toBe(403);
+  expect(rejected.body.persisted).toBe(false);
+  const created = await create({});
+  expect(created.status).toBe(201);
+  const slug = created.body.data.slug;
+  const response = await update(slug, {
+    tools: { mcpServers: ['station-control'] },
+  });
+  expect(response.status).toBe(403);
+  expect((await configLoader.loadAgent(slug)).tools?.mcpServers ?? []).toEqual(
+    [],
+  );
+});
+
+test('attachment admission clears unreviewed grants and refuses a source outside the project catalogue', async () => {
+  const instance = '7933b9c9-5c4f-4b17-8721-1b02262075b7';
+  const { create, configLoader } = fixture(async (id) => {
+    if (id !== 'reports')
+      throw new ToolLibraryRefusal(
+        'forbidden',
+        'Source outside the catalogue.',
+      );
+    return instance;
+  });
+  const rejected = await create({ tools: { mcpServers: ['disallowed'] } });
+  expect(rejected.status).toBe(403);
+  const created = await create({
+    tools: {
+      mcpServers: ['reports'],
+      autoApprove: ['mcp/reports/create'],
+      unattendedAutoApprove: ['reports_write'],
+    },
+  });
+  expect(created.status).toBe(201);
+  const tools = (await configLoader.loadAgent(created.body.data.slug)).tools;
+  expect(tools?.mcpServerInstances).toEqual({ reports: instance });
+  expect(tools?.autoApprove).toEqual([]);
+  expect(tools?.unattendedAutoApprove).toEqual([]);
+  expect(tools?.askBeforeUse).toEqual(['mcp/reports/*']);
+});
+
+test('only a consent naming the current source instance grants the foreground wildcard', async () => {
+  let instance = '7933b9c9-5c4f-4b17-8721-1b02262075b7';
+  const { create, update, configLoader } = fixture(async () => instance);
+  const created = await create({ tools: { mcpServers: ['reports'] } });
+  const slug = created.body.data.slug;
+  const previous = (await configLoader.loadAgent(slug)).tools;
+  const tools = {
+    mcpServers: ['reports'],
+    askBeforeUse: ['mcp/reports/remove'],
+    autoApprove: ['mcp/reports/*'],
+  };
+  const without = await update(slug, { tools });
+  expect(without.status).toBe(409);
+  const stale = instance;
+  instance = '894dbac2-d71d-4e53-a053-c1b60e89111a';
+  const replaced = await update(slug, {
+    tools,
+    editorSave: { expectedTools: previous, sourceConsent: { reports: stale } },
+  });
+  expect(replaced.status).toBe(409);
+  const allowed = await update(slug, {
+    tools,
+    editorSave: {
+      expectedTools: previous,
+      sourceReview: { reports: instance },
+      sourceConsent: { reports: instance },
+    },
+  });
+  expect(allowed.status).toBe(200);
+  const saved = (await configLoader.loadAgent(slug)).tools;
+  expect(saved?.mcpServerInstances).toEqual({ reports: instance });
+  expect(saved?.autoApprove).toEqual(['mcp/reports/*']);
+  expect(saved?.askBeforeUse).toEqual(['mcp/reports/remove']);
 });

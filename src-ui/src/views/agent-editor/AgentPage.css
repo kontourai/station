@@ -38,3 +38,10 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+
+.agent-page__tool-row--mobile .page-row__aside,
+.agent-page__tool-row--mobile .page-row__control,
+.agent-page__tool-posture--mobile,
+.agent-page__tool-posture--mobile select {
+  width: 100%;
+}

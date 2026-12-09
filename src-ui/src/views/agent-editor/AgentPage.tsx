@@ -49,6 +49,9 @@ export function AgentPage({
   setForm,
   tab,
   locked,
+  dirty,
+  outcome,
+  sectionAction,
   save,
   onChat,
   onDuplicate,
@@ -60,6 +63,9 @@ export function AgentPage({
   setForm: Dispatch<SetStateAction<AgentFormData>>;
   tab?: AgentPageTab;
   locked: boolean;
+  dirty: boolean;
+  outcome?: ReactNode;
+  sectionAction?: (tab: AgentPageTab) => ReactNode;
   save?: ReactNode;
   onChat?: () => void;
   onDuplicate?: () => void;
@@ -212,6 +218,7 @@ export function AgentPage({
           {nativeActions.length > 0 && (
             <ActionOverflowMenu actions={nativeActions} label="More actions" />
           )}
+          {outcome}
           {save}
         </PageFrameActions>
       )}
@@ -276,9 +283,16 @@ export function AgentPage({
       )}
       {mobile && (
         <DetailFooterActions>
-          {onDuplicate && <Button onClick={onDuplicate}>Duplicate</Button>}
-          {chat}
-          {save}
+          {outcome}
+          {!phoneIndex && sectionAction?.(activeTab)}
+          {dirty ? (
+            save
+          ) : (
+            <>
+              {onDuplicate && <Button onClick={onDuplicate}>Duplicate</Button>}
+              {chat}
+            </>
+          )}
         </DetailFooterActions>
       )}
     </div>

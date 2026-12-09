@@ -1,3 +1,4 @@
+import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { type Dispatch, type SetStateAction, useState } from 'react';
 import type { AgentPageTab } from '../../app-shell/agent-routes';
@@ -10,7 +11,9 @@ import { Button } from '../../components/Button';
 import { DetailHeader } from '../../components/DetailHeader';
 import { InfoGlyph, LockGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
+import { WriteOutcome } from '../../components/WriteOutcome';
 import type { AgentData } from '../../contexts/AgentsContext';
+import type { WriteState } from '../../hooks/useConfirmedWrite';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import type { NavigationView, Tool } from '../../types';
 import { AgentAddModal } from '../AgentAddModal';
@@ -59,6 +62,10 @@ interface AgentsViewEditorPaneProps {
   locked: boolean;
   isLocked: boolean;
   dirty: boolean;
+  unsavedCount: number;
+  saveState: WriteState;
+  onCheckSave: () => void;
+  onDiscard: () => void;
   isSaving: boolean;
   validationErrors: Record<string, string>;
   availableTools: Tool[];
@@ -122,6 +129,10 @@ export function AgentsViewEditorPane({
   locked,
   isLocked,
   dirty,
+  unsavedCount,
+  saveState,
+  onCheckSave,
+  onDiscard,
   isSaving,
   validationErrors,
   availableTools,
@@ -150,6 +161,7 @@ export function AgentsViewEditorPane({
   onRetryActivation,
 }: AgentsViewEditorPaneProps) {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [addingTools, setAddingTools] = useState(false);
   const [addModalType, setAddModalType] = useState<'skills' | null>(null);
   const { data: agentConnections = [] } = useEngineConnectionsQuery();
   // archive#4521: the mobile footer is the ONE save affordance on a
@@ -459,16 +471,48 @@ export function AgentsViewEditorPane({
                 setForm={setForm}
                 tab={tab}
                 locked={locked}
+                dirty={dirty}
+                outcome={
+                  <WriteOutcome state={saveState} onCheck={onCheckSave} />
+                }
+                sectionAction={(active) =>
+                  locked ? undefined : active === 'skills' ? (
+                    <Button onClick={() => setAddModalType('skills')}>
+                      Add skill
+                    </Button>
+                  ) : active === 'tools' &&
+                    ['claude', 'station'].includes(
+                      resolveEngineCapabilityMatrix(
+                        form.execution.agentConnectionId,
+                        agentConnections.find(
+                          (row) => row.id === form.execution.agentConnectionId,
+                        ),
+                      ).engineId,
+                    ) ? (
+                    <Button onClick={() => setAddingTools(true)}>
+                      Add tool server
+                    </Button>
+                  ) : undefined
+                }
                 save={
-                  isAcp ? undefined : (
-                    <AgentSaveButton
-                      dirty={dirty}
-                      isSaving={isSaving}
-                      isCreating={false}
-                      disabled={isSaving || locked}
-                      onSave={onSave}
-                    />
-                  )
+                  !isAcp && dirty ? (
+                    <>
+                      {!isMobile && <span>{unsavedCount} unsaved</span>}
+                      <Button onClick={onDiscard} disabled={isSaving}>
+                        Discard
+                      </Button>
+                      <Button
+                        variant="primary"
+                        className="agent-editor__save-btn"
+                        disabled={
+                          locked || isSaving || saveState.kind === 'unconfirmed'
+                        }
+                        onClick={onSave}
+                      >
+                        Save
+                      </Button>
+                    </>
+                  ) : undefined
                 }
                 onChat={selectedRunnability?.runnable ? onChat : undefined}
                 onDuplicate={
@@ -491,6 +535,9 @@ export function AgentsViewEditorPane({
                   ) : (
                     <AgentEditorForm
                       tab={active}
+                      pinnedSkillAdd={isMobile}
+                      addingTools={addingTools}
+                      onCloseToolAdd={() => setAddingTools(false)}
                       agent={selectedAgent}
                       form={form}
                       setForm={setForm}

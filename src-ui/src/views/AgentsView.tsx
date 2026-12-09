@@ -46,6 +46,10 @@ function AgentsViewForStation({
     availableSkills,
     availableTools,
     dirty,
+    discardDraft,
+    unsavedCount,
+    saveState,
+    checkSave,
     editorId,
     enableError,
     enableInFlight,
@@ -141,6 +145,10 @@ function AgentsViewForStation({
           locked={locked}
           isLocked={isLocked}
           dirty={dirty}
+          unsavedCount={unsavedCount}
+          saveState={saveState}
+          onCheckSave={checkSave}
+          onDiscard={discardDraft}
           isSaving={isSaving}
           validationErrors={validationErrors}
           availableTools={availableTools}

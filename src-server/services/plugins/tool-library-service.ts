@@ -1,13 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { AgentSpec } from '@kontourai/station-contracts/agent';
+import type { AgentSpec, AgentTools } from '@kontourai/station-contracts/agent';
 import type {
   ProjectToolPolicy,
   ToolAccessRequest,
   ToolLibrarySource,
 } from '@kontourai/station-contracts/tool-library';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
+import {
+  mcpToolApprovalKey,
+  normalizeToolName,
+  resolveAuthoredToolApproval,
+} from '@kontourai/station-shared/mcp-tool-selection';
 import { z } from 'zod/v3';
 import { JsonFileStore } from '../infra/json-store.js';
 import { ProjectMembershipRefusal } from '../projects/project-membership-store.js';
@@ -56,6 +61,125 @@ const stateSchema = z
   })
   .strict();
 type State = z.infer<typeof stateSchema>;
+
+export interface AgentToolSourceIntent {
+  sourceReview?: Record<string, string>;
+  sourceConsent?: Record<string, string>;
+}
+
+export function assertToolSourceAvailable(
+  source: ToolLibrarySource | undefined,
+  allowed: boolean,
+): asserts source is ToolLibrarySource {
+  if (
+    !source?.installed ||
+    !source.enabled ||
+    !allowed ||
+    source.id === 'station-control'
+  )
+    throw new ToolLibraryRefusal(
+      'forbidden',
+      'This tool server is unavailable to the agent.',
+    );
+}
+
+export async function reviewAgentToolSources(
+  previous: AgentTools | undefined,
+  draft: AgentTools,
+  intent: AgentToolSourceIntent | undefined,
+  reviewSource: (id: string) => Promise<string>,
+): Promise<AgentTools> {
+  const { mcpServerInstances: _untrusted, ...tools } = draft;
+  const instances = new Map<string, string>();
+  const next = { ...tools };
+  for (const id of tools.mcpServers) {
+    if (id === 'station-control') {
+      if (!previous?.mcpServers?.includes(id))
+        throw new ToolLibraryRefusal(
+          'forbidden',
+          'Station Control is provided by Station.',
+        );
+      continue;
+    }
+    const bound = previous?.mcpServerInstances?.[id];
+    const key = mcpToolApprovalKey(id);
+    const legacy = `${id}_*`;
+    const sourceApproval = (config: AgentTools | undefined) =>
+      resolveAuthoredToolApproval(
+        [legacy, normalizeToolName(legacy)],
+        config?.autoApprove,
+        config?.askBeforeUse,
+        key,
+      );
+    const always = sourceApproval(next) === 'always';
+    const fresh =
+      !previous?.mcpServers?.includes(id) || !!intent?.sourceReview?.[id];
+    const granting =
+      always && (!bound || sourceApproval(previous) !== 'always' || fresh);
+    const explicitGrant = granting && !!intent?.sourceConsent?.[id];
+    if (!fresh && !granting) {
+      if (bound) instances.set(id, bound);
+      continue;
+    }
+    if (
+      granting &&
+      !fresh &&
+      !explicitGrant &&
+      sourceApproval(previous) === 'always'
+    )
+      continue;
+    const instance = await reviewSource(id);
+    if (bound && bound !== instance && !fresh)
+      throw new ToolLibraryRefusal(
+        'conflict',
+        'The tool server changed. Add it again to review access.',
+      );
+    if (intent?.sourceReview?.[id] && intent.sourceReview[id] !== instance)
+      throw new ToolLibraryRefusal(
+        'conflict',
+        'The tool server changed. Review it again.',
+      );
+    if (
+      granting &&
+      (!fresh || explicitGrant) &&
+      intent?.sourceConsent?.[id] !== instance
+    )
+      throw new ToolLibraryRefusal(
+        'conflict',
+        'Confirm access for this tool server instance.',
+      );
+    instances.set(id, instance);
+    if (!fresh) continue;
+    const outside = (rule: string) => {
+      const prefix = `${id}_`;
+      return (
+        !rule.startsWith(mcpToolApprovalKey(id, '')) &&
+        !rule.startsWith(prefix) &&
+        !rule.startsWith(normalizeToolName(prefix))
+      );
+    };
+    next.autoApprove = [
+      ...(next.autoApprove ?? []).filter(outside),
+      ...(explicitGrant ? [key] : []),
+    ];
+    next.askBeforeUse = [
+      ...(next.askBeforeUse ?? []).filter(outside),
+      ...(explicitGrant
+        ? (next.askBeforeUse ?? []).filter(
+            (rule) =>
+              rule !== key && rule.startsWith(mcpToolApprovalKey(id, '')),
+          )
+        : [key]),
+    ];
+    next.unattendedAutoApprove = next.unattendedAutoApprove?.filter(outside);
+  }
+  return {
+    ...next,
+    ...(instances.size > 0
+      ? { mcpServerInstances: Object.fromEntries(instances) }
+      : {}),
+  };
+}
 
 export class ToolLibraryRefusal extends ProjectMembershipRefusal {
   constructor(

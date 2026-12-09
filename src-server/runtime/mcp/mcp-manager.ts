@@ -21,6 +21,7 @@ import { DEFAULT_SERVER_PORT } from '@kontourai/station-shared/ports';
 import type { FetchLike } from '@modelcontextprotocol/client';
 import type { Tool } from '@voltagent/core';
 import type { ConfigLoader } from '../../domain/config-loader.js';
+import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import { wrapPlatformMutationGatedTools } from '../../services/evidence/platform-mutation-gate.js';
 import { connectedAccountOwnerIdForTurnAccount } from '../../services/identity/connected-account-owner.js';
 import type { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
@@ -497,6 +498,14 @@ export async function loadAgentTools(
 
   // Load each MCP server from catalog
   for (const entry of spec.tools.mcpServers) {
+    if (entry === 'station-control' && agentSlug !== 'station') continue;
+    const reviewed = spec.tools.mcpServerInstances?.[entry];
+    if (
+      reviewed &&
+      readIntegrationInstanceId(configLoader.getProjectHomeDir(), entry) !==
+        reviewed
+    )
+      continue;
     let claim: MCPLocalClaim | undefined;
     let retained = false;
     // #1486: everything up to the `createMCPTools` call is Station's own code

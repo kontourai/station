@@ -4,6 +4,7 @@ import type { ToolOrigin } from './tool.js';
 
 export interface ToolLibrarySource {
   id: string;
+  instanceId?: string;
   kind: 'integration' | 'plugin';
   name: string;
   description?: string;

@@ -132,7 +132,7 @@ test('edits on two tabs are saved together in one update, and switching tabs doe
   fireEvent.change(screen.getByLabelText('Description'), {
     target: { value: 'Revised description' },
   });
-  fireEvent.click(screen.getByRole('button', { name: /Save changes$/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
     expect(fixture.update).toHaveBeenCalledExactlyOnceWith('writer', {
       prompt: 'Revised instructions',
@@ -155,9 +155,27 @@ test('a dirty agent refuses to save after its Station authority expires', async 
     target: { value: 'Edited' },
   });
   current = false;
-  fireEvent.click(screen.getByRole('button', { name: /Save changes$/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(
     screen.getByText('Your access changed. Reopen this agent.'),
   ).toBeTruthy();
+  expect(fixture.update).not.toHaveBeenCalled();
+});
+
+test('shows the unsaved count; Discard restores the saved agent', async () => {
+  renderEditor();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Instructions' }));
+  fireEvent.change(screen.getByDisplayValue('Initial instructions'), {
+    target: { value: 'Edited' },
+  });
+  fireEvent.click(screen.getByRole('tab', { name: 'Advanced' }));
+  fireEvent.change(screen.getByLabelText('Description'), {
+    target: { value: 'Edited description' },
+  });
+  expect(screen.getByText('2 unsaved')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  expect(screen.queryByText('2 unsaved')).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: 'Instructions' }));
+  expect(screen.getByDisplayValue('Initial instructions')).toBeTruthy();
   expect(fixture.update).not.toHaveBeenCalled();
 });

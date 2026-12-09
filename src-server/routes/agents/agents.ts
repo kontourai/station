@@ -3,7 +3,7 @@
  */
 
 import { isDeepStrictEqual } from 'node:util';
-import type { AgentSpec } from '@kontourai/station-contracts/agent';
+import type { AgentSpec, AgentTools } from '@kontourai/station-contracts/agent';
 import {
   type AgentEngineValidationFinding,
   type AuthoredCapabilityFlags,
@@ -14,7 +14,8 @@ import {
   type AgentOwnershipFinding,
   agentOwnershipFinding,
 } from '@kontourai/station-contracts/project-reference-integrity';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
+import { z } from 'zod/v3';
 import { isExternalEngineBoundAgent } from '../../runtime/agents/agent-engine-classification.js';
 import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
 import { managedCeilingRefuses } from '../../security/managed-approval-ceiling.js';
@@ -24,6 +25,10 @@ import {
 } from '../../services/agents/agent-service.js';
 import type { SkillService } from '../../services/agents/skill-service.js';
 import { effectiveDefaultPosture } from '../../services/orchestration/approval-posture.js';
+import {
+  type AgentToolSourceIntent,
+  ToolLibraryRefusal,
+} from '../../services/plugins/tool-library-service.js';
 import { agentOps } from '../../telemetry/metrics.js';
 import {
   managedApprovalCeilingRefusal,
@@ -58,6 +63,14 @@ function validateSkills(
   }
   return null;
 }
+
+const editorToolIntent = z
+  .object({
+    expectedTools: z.record(z.unknown()).nullable().optional(),
+    sourceReview: z.record(z.string().uuid()).optional(),
+    sourceConsent: z.record(z.string().uuid()).optional(),
+  })
+  .strict();
 
 /** Carries the refusal out of the serialized mutation without writing. */
 class AgentWriteRefused extends Error {
@@ -128,6 +141,12 @@ export function createAgentRoutes(
    * `never`.
    */
   resolveStationDefaultApprovalMode?: () => Promise<unknown>,
+  reviewAgentTools?: (
+    c: Context,
+    previous: AgentSpec | undefined,
+    candidate: AgentSpec & { tools: AgentTools },
+    intent?: AgentToolSourceIntent,
+  ) => Promise<AgentTools>,
 ) {
   const app = new Hono();
 
@@ -405,6 +424,66 @@ export function createAgentRoutes(
     };
   }
 
+  async function reviewedTools(
+    c: Context,
+    updates: Record<string, unknown>,
+    previous?: AgentSpec,
+    intent?: AgentToolSourceIntent,
+  ): Promise<AgentTools | undefined> {
+    const supplied = updates.tools;
+    if (!supplied || typeof supplied !== 'object' || Array.isArray(supplied))
+      return undefined;
+    const { mcpServerInstances: _untrusted, ...tools } = supplied as AgentTools;
+    if (!Object.hasOwn(tools, 'mcpServers')) tools.mcpServers = [];
+    if (
+      !Array.isArray(tools.mcpServers) ||
+      tools.mcpServers.some((id) => typeof id !== 'string')
+    )
+      throw new ToolLibraryRefusal(
+        'conflict',
+        'The agent has an invalid tool server list.',
+      );
+    if (
+      tools.mcpServers.includes('station-control') &&
+      !previous?.tools?.mcpServers?.includes('station-control')
+    )
+      throw new ToolLibraryRefusal(
+        'forbidden',
+        'Station Control is provided by Station.',
+      );
+    if (!reviewAgentTools) return tools;
+    const project = Object.hasOwn(updates, 'project')
+      ? updates.project
+      : previous?.project;
+    const execution = Object.hasOwn(updates, 'execution')
+      ? updates.execution
+      : previous?.execution;
+    return reviewAgentTools(
+      c,
+      previous,
+      {
+        name:
+          typeof updates.name === 'string'
+            ? updates.name
+            : (previous?.name ?? ''),
+        ...(typeof project === 'string' && { project }),
+        execution:
+          execution && typeof execution === 'object'
+            ? (execution as AgentSpec['execution'])
+            : undefined,
+        tools,
+      },
+      intent,
+    );
+  }
+
+  function toolReviewError(c: Context, error: ToolLibraryRefusal) {
+    return c.json(
+      { success: false, persisted: false, error: errorMessage(error) },
+      error.code === 'forbidden' ? 403 : 409,
+    );
+  }
+
   // Create new agent
   app.post('/', validate(agentCreateSchema), async (c) => {
     try {
@@ -424,9 +503,10 @@ export function createAgentRoutes(
       }
       const mutation = await captureConfigurationMutation(
         applyAgentConfigurationMutation,
-        (beginMutation) => {
+        async (beginMutation) => {
+          const tools = await reviewedTools(c, body);
           beginMutation();
-          return agentService.createAgent(body);
+          return agentService.createAgent({ ...body, ...(tools && { tools }) });
         },
         {
           resolveAgentSlug: (created) => created.slug,
@@ -483,6 +563,7 @@ export function createAgentRoutes(
         configurationMutationStatus(mutation.activation, 201),
       );
     } catch (error: unknown) {
+      if (error instanceof ToolLibraryRefusal) return toolReviewError(c, error);
       return c.json(mutationErrorEnvelope(error), mutationErrorStatus(error));
     }
   });
@@ -559,7 +640,20 @@ export function createAgentRoutes(
   app.put('/:slug', validate(agentUpdateSchema), async (c) => {
     try {
       const slug = param(c, 'slug');
-      const { editorSave, ...updates } = getBody(c);
+      const { editorSave: submittedIntent, ...updates } = getBody(c);
+      const parsedIntent = editorToolIntent
+        .optional()
+        .safeParse(submittedIntent);
+      if (!parsedIntent.success)
+        return c.json(
+          {
+            success: false,
+            persisted: false,
+            error: 'Review this agent’s tools and try again.',
+          },
+          400,
+        );
+      const editorSave = parsedIntent.data;
       // #2436: only RAISING an Agent's effective default to full access needs
       // the authority; an edit that leaves an existing full-access default
       // as it is (a client resending the whole execution block) does not. A
@@ -618,11 +712,12 @@ export function createAgentRoutes(
           async (beginMutation) => {
             const refused = await refuseWidenedGrants();
             if (refused) throw new AgentWriteRefused(refused);
-            if (
+            const previous =
               Object.hasOwn(updates, 'project') ||
-              editorSave?.expectedTools !== undefined
-            ) {
-              const previous = await agentService.getAgent(slug);
+              Object.hasOwn(updates, 'tools')
+                ? await agentService.getAgent(slug)
+                : undefined;
+            if (previous) {
               if (
                 previous.audience &&
                 previous.audience.kind !== 'operator' &&
@@ -633,6 +728,7 @@ export function createAgentRoutes(
                   c.json(
                     {
                       success: false,
+                      persisted: false,
                       error:
                         'An agent available to project members stays in its owning project.',
                     },
@@ -652,6 +748,7 @@ export function createAgentRoutes(
                   c.json(
                     {
                       success: false,
+                      persisted: false,
                       error:
                         'This agent’s tools changed. Reload the agent before saving tool changes.',
                     },
@@ -660,13 +757,19 @@ export function createAgentRoutes(
                 );
               }
             }
+            const tools = await reviewedTools(c, updates, previous, editorSave);
             beginMutation();
-            return agentService.updateAgent(slug, updates);
+            return agentService.updateAgent(slug, {
+              ...updates,
+              ...(tools && { tools }),
+            });
           },
           { resolveAgentSlug: () => slug, activationMode: 'defer' },
         );
       } catch (error) {
         if (error instanceof AgentWriteRefused) return error.response;
+        if (error instanceof ToolLibraryRefusal)
+          return toolReviewError(c, error);
         throw error;
       }
       agentOps.add(1, { op: 'update' });

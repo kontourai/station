@@ -1,4 +1,3 @@
-import { deriveAgentEditorTabs } from '@kontourai/station-contracts/agent-capability-profile';
 import {
   type AuthoredCapabilityFlags,
   agentEngineValidationFindings,
@@ -7,7 +6,6 @@ import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engi
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
-import { useState } from 'react';
 import type { AgentPageTab } from '../app-shell/agent-routes';
 import { PageRow } from '../components/PageRow';
 import { PageSection } from '../components/PageSection';
@@ -17,7 +15,6 @@ import { runtimeCatalogVisibleModels } from '../utils/execution';
 import { AgentDelegationDenialCatalog } from './agent-editor/AgentDelegationDenialCatalog';
 import { AgentEditorApprovalDefault } from './agent-editor/AgentEditorApprovalDefault';
 import { AgentEditorBasicTab } from './agent-editor/AgentEditorBasicTab';
-import { AgentEditorCommandsTab } from './agent-editor/AgentEditorCommandsTab';
 import { AgentEditorCredentialProfile } from './agent-editor/AgentEditorCredentialProfile';
 import { AgentEditorDelegationApprovals } from './agent-editor/AgentEditorDelegationApprovals';
 import { AgentEditorEngineSelection } from './agent-editor/AgentEditorEngineSelection';
@@ -53,14 +50,14 @@ export function AgentEditorForm(
   props: AgentEditorFormProps & {
     tab?: Exclude<AgentPageTab, 'overview'>;
     agent?: AgentData;
+    pinnedSkillAdd?: boolean;
+    addingTools?: boolean;
+    onCloseToolAdd?: () => void;
   },
 ) {
   const {
     form,
-    availableTools,
     availableSkills,
-    integrationTools,
-    onNavigate,
     onOpenAddModal,
     authoredCommands,
     engineKind,
@@ -71,10 +68,6 @@ export function AgentEditorForm(
   const { data: engineConnections = [] } = useEngineConnectionsQuery() as {
     data?: AgentConnectionView[];
   };
-  const [expandedIntegrations, setExpandedIntegrations] = useState<
-    Record<string, boolean>
-  >({});
-
   const boundConnection = engineConnections.find(
     (connection) => connection.id === form.execution.agentConnectionId,
   );
@@ -88,7 +81,6 @@ export function AgentEditorForm(
     tools: form.tools.mcpServers.length > 0,
     commands: !!authoredCommands && Object.keys(authoredCommands).length > 0,
   };
-  const sections = deriveAgentEditorTabs(matrix, authored);
 
   const engineDisplayName =
     boundConnection?.name || engineDisplayLabel(matrix.engineId) || 'Station';
@@ -138,7 +130,7 @@ export function AgentEditorForm(
       setForm={props.setForm}
       locked={props.locked}
       availableSkills={availableSkills}
-      onNavigate={onNavigate}
+      pinnedAdd={props.pinnedSkillAdd}
       onOpenAddModal={onOpenAddModal}
       finding={findingFor('skills')}
       engineDefaultSkillsHint={engineDefaultSkillsHint}
@@ -149,16 +141,12 @@ export function AgentEditorForm(
       form={form}
       setForm={props.setForm}
       locked={props.locked}
-      availableTools={availableTools}
-      integrationTools={integrationTools}
-      expandedIntegrations={expandedIntegrations}
-      setExpandedIntegrations={setExpandedIntegrations}
-      onNavigate={onNavigate}
-      onOpenAddModal={onOpenAddModal}
       finding={findingFor('tools')}
+      adding={props.addingTools}
+      onCloseAdd={props.onCloseToolAdd}
       engineDefaultToolsHint={engineDefaultToolsHint}
       engineId={matrix.engineId}
-      showToolDiscovery={!props.tab}
+      engineName={engineDisplayName}
     />
   );
 
@@ -336,36 +324,6 @@ export function AgentEditorForm(
           }
         />
       </section>
-
-      {(sections.some((section) => section.key === 'tools') ||
-        sections.some((section) => section.key === 'skills')) && (
-        <section
-          className="agent-editor__section"
-          aria-labelledby="agent-skills-tools"
-        >
-          <h3 id="agent-skills-tools" className="agent-editor__section-title">
-            Skills and tools
-          </h3>
-          {sections.some((section) => section.key === 'skills') && skillsTab}
-          {sections.some((section) => section.key === 'tools') && toolsTab}
-        </section>
-      )}
-
-      {sections.some((section) => section.key === 'commands') && (
-        <section
-          className="agent-editor__section"
-          aria-labelledby="agent-commands"
-        >
-          <h3 id="agent-commands" className="agent-editor__section-title">
-            Commands
-          </h3>
-          <AgentEditorCommandsTab
-            commands={authoredCommands ?? {}}
-            finding={findingFor('commands')}
-            onNavigate={onNavigate}
-          />
-        </section>
-      )}
 
       <AgentEditorDelegationApprovals
         form={form}

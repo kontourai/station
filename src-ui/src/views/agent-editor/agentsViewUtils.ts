@@ -498,10 +498,21 @@ export function buildAgentUpdatePayload(
                 : ''),
       ]),
   );
+  if (
+    Object.keys(form.toolSourceReview ?? {}).length > 0 ||
+    Object.keys(form.toolSourceConsent ?? {}).length > 0
+  )
+    patch.tools = next.tools ?? {};
   return {
     ...patch,
     ...(Object.hasOwn(patch, 'tools')
-      ? { editorSave: { expectedTools: saved.toolsOriginal ?? null } }
+      ? {
+          editorSave: {
+            expectedTools: saved.toolsOriginal ?? null,
+            sourceReview: form.toolSourceReview,
+            sourceConsent: form.toolSourceConsent,
+          },
+        }
       : {}),
   };
 }

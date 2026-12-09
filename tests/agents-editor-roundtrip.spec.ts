@@ -87,7 +87,7 @@ test.describe('Agent editor', () => {
     const edited = `Edited by the editor round-trip at ${Date.now()}.`;
 
     await page.goto(`/agents/${SLUG}/advanced`);
-    const save = page.getByRole('button', { name: 'Save changes' });
+    const save = page.getByRole('button', { name: 'Save' });
     await expect(save).toBeVisible({ timeout: 20_000 });
     expect(readFileSync(agentPath, 'utf8')).toBe(legacy);
 

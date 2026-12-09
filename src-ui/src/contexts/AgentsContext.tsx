@@ -126,7 +126,11 @@ export function useAgentActions() {
       agent: Partial<Omit<AgentData, 'project' | 'execution'>> & {
         project?: string | null;
         execution?: AgentData['execution'] | null;
-        editorSave?: { expectedTools?: AgentData['toolsConfig'] | null };
+        editorSave?: {
+          expectedTools?: AgentData['toolsConfig'] | null;
+          sourceReview?: Record<string, string>;
+          sourceConsent?: Record<string, string>;
+        };
       },
       requestScope?: ApiRequestScope,
     ) =>

@@ -135,7 +135,11 @@ function baseProps(overrides: Record<string, unknown> = {}) {
     isPlugin: false,
     locked: false,
     isLocked: false,
-    dirty: false,
+    dirty: true,
+    unsavedCount: 1,
+    saveState: { kind: 'idle' },
+    onCheckSave: vi.fn(),
+    onDiscard: vi.fn(),
     isSaving: false,
     validationErrors: {},
     availableTools: [],
@@ -323,15 +327,13 @@ describe('AgentsViewEditorPane — one save affordance on mobile (station#4521 i
     }
   });
 
-  test('desktop keeps the header row’s Save changes button, and only one', () => {
+  test('desktop shows one Save button while dirty', () => {
     isMobile = false;
     render(<AgentsViewEditorPane {...(baseProps() as any)} />);
     // Tightened from `toBeGreaterThanOrEqual(1)`: that had zero power
     // against a desktop duplicate (a regression this exact class already
     // shipped once on mobile) — it would have passed unchanged at 2.
-    expect(
-      screen.getAllByRole('button', { name: /Save changes/ }),
-    ).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Save' })).toHaveLength(1);
   });
 
   test('mobile renders exactly one save affordance, not a header row plus a footer row', () => {

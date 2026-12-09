@@ -96,6 +96,7 @@ interface SessionAgentResolverOptions {
   loadAgentSpec: (slug: string) => Promise<AgentSpec | null>;
   /** Resolve a Station tool-server id (`ToolDef.id`, kind 'mcp'); `null` when unknown. */
   resolveToolServer: (id: string) => Promise<ToolDef | null>;
+  toolServerInstanceId?: (id: string) => string | undefined;
   /** Resolve a Station skill id to its installed on-disk directory; `null` when unknown. */
   resolveSkillDir: (id: string) => Promise<string | null>;
   logger?: { warn?: (message: string, ...args: unknown[]) => void };
@@ -510,6 +511,17 @@ export function createSessionAgentResolver(
           'The selected Agent definition changed before execution; select it again',
         );
       }
+      if (
+        slug !== 'station' &&
+        authored?.tools?.mcpServers?.includes('station-control')
+      ) {
+        authored.tools = {
+          ...authored.tools,
+          mcpServers: authored.tools.mcpServers.filter(
+            (id) => id !== 'station-control',
+          ),
+        };
+      }
       let spec = captured
         ? authored
         : withBuiltinStationAgentCapabilities(slug, authored);
@@ -654,6 +666,9 @@ export function createSessionAgentResolver(
             authoredToolServers,
             channels.toolServers,
             async (id) => {
+              const reviewed = spec.tools?.mcpServerInstances?.[id];
+              if (reviewed && options.toolServerInstanceId?.(id) !== reviewed)
+                return { ok: false, reason: 'not-found' };
               const toolDef = await resolveToolServer(id);
               if (!toolDef) return { ok: false, reason: 'not-found' };
               if (

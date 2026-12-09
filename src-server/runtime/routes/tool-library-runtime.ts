@@ -6,6 +6,7 @@ import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engi
 import type { OwnAccessView } from '@kontourai/station-contracts/tool-library';
 import { mcpToolDisabled } from '@kontourai/station-shared/mcp-tool-selection';
 import type { Context } from 'hono';
+import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import { getIntegrationRegistryProvider } from '../../providers/registries/registry.js';
 import { isNonPersonCaller } from '../../routes/plugins/plugin-person-approval.js';
 import { captureConfigurationMutation } from '../../routes/system/configuration-activation.js';
@@ -19,6 +20,9 @@ import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-r
 import { installRegistryIntegration } from '../../services/plugins/install-registry-integration.js';
 import { toolLibraryCatalog } from '../../services/plugins/tool-library-catalog.js';
 import {
+  type AgentToolSourceIntent,
+  assertToolSourceAvailable,
+  reviewAgentToolSources,
   ToolLibraryRefusal,
   ToolLibraryService,
 } from '../../services/plugins/tool-library-service.js';
@@ -28,7 +32,7 @@ import type { ConfigureRuntimeRoutesContext } from './runtime-routes.js';
 export function runtimeToolLibraryDependencies(
   context: ConfigureRuntimeRoutesContext,
   authority: (request: Request) => ProjectMembershipAuthority,
-): ToolLibraryRouteDeps {
+) {
   const service = new ToolLibraryService(
     context.configLoader.getProjectHomeDir(),
   );
@@ -134,7 +138,62 @@ export function runtimeToolLibraryDependencies(
       context.configLoader.getProjectHomeDir(),
       context.mcpService,
     );
-  return {
+  async function reviewSource(
+    id: string,
+    connectionId: string | undefined,
+    project?: { id: string; slug: string },
+  ): Promise<string> {
+    const home = context.configLoader.getProjectHomeDir();
+    const observed = readIntegrationInstanceId(home, id);
+    const source = (await sources()).find(
+      (row) => row.id === id && row.kind === 'integration',
+    );
+    assertToolSourceAvailable(
+      source,
+      !project || service.allows(project.id, id),
+    );
+    const definition = await context.mcpService.getIntegration(id);
+    const engine =
+      connectionId && connectionId !== 'station'
+        ? (await context.connectionService.listRuntimeConnections()).find(
+            (row) => row.id === connectionId,
+          )
+        : undefined;
+    const engineId =
+      connectionId && connectionId !== 'station'
+        ? engine && resolveEngineCapabilityMatrix(engine.id, engine).engineId
+        : 'station';
+    if (
+      (engineId !== 'station' && engineId !== 'claude') ||
+      engine?.enabled === false ||
+      definition.kind !== 'mcp' ||
+      definition.enabled === false ||
+      definition.probe?.ok === false ||
+      (engineId === 'claude' &&
+        ((definition.env && Object.keys(definition.env).length > 0) ||
+          (definition.credentialOwnership &&
+            definition.transport !== 'sse' &&
+            definition.transport !== 'streamable-http')))
+    )
+      throw new ToolLibraryRefusal(
+        'conflict',
+        'This engine cannot deliver this tool server with Ask me first.',
+      );
+    const instance =
+      observed ?? (await context.configLoader.integrationInstanceId(id));
+    if (
+      readIntegrationInstanceId(home, id) !== instance ||
+      (project &&
+        context.projectService.getProject(project.slug).id !== project.id)
+    )
+      throw new ToolLibraryRefusal(
+        'conflict',
+        'The tool server or owning project changed. Open the agent again.',
+      );
+    return instance;
+  }
+
+  const dependencies: ToolLibraryRouteDeps = {
     service,
     actor,
     revalidate: (c, captured) =>
@@ -345,10 +404,10 @@ export function runtimeToolLibraryDependencies(
         async (begin) => {
           await authorize();
           service.assertSources(project.id, draft.tools.mcpServers);
-          begin();
           const exists = (await context.agentService.listAgents()).some(
             (row) => row.slug === publicSlug,
           );
+          begin();
           if (exists) await context.agentService.updateAgent(publicSlug, spec);
           else await context.agentService.createAgent(spec);
         },
@@ -375,5 +434,45 @@ export function runtimeToolLibraryDependencies(
       return { connected: true };
     },
     changed: () => context.reloadAgents(),
+  };
+  return {
+    ...dependencies,
+    reviewSource,
+    async reviewAgentTools(
+      c: Context,
+      previous: AgentSpec | undefined,
+      candidate: AgentSpec & { tools: NonNullable<AgentSpec['tools']> },
+      intent?: AgentToolSourceIntent,
+    ) {
+      return reviewAgentToolSources(
+        previous?.tools,
+        candidate.tools,
+        intent,
+        async (id) => {
+          const access = await actor(c, candidate.project);
+          if (!access.canManageAgents)
+            throw new ToolLibraryRefusal(
+              'forbidden',
+              'Agent edit access is required.',
+            );
+          const instance = await reviewSource(
+            id,
+            candidate.execution?.agentConnectionId,
+            access.project,
+          );
+          const current = await actor(c, candidate.project);
+          if (
+            !current.canManageAgents ||
+            current.access.principalId !== access.access.principalId ||
+            current.project?.id !== access.project?.id
+          )
+            throw new ToolLibraryRefusal(
+              'forbidden',
+              'Agent edit access changed.',
+            );
+          return instance;
+        },
+      );
+    },
   };
 }
