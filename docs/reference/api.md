@@ -9929,3 +9929,20 @@ Setup/review/grant JSON fields and failure limits are described in
 A refused/ambiguous operation is not a successful external effect. After review,
 read the artifact again for `review.id`; after an uncertain response, inspect
 retained state instead of creating another publication attempt.
+
+## Portable setup bundles
+
+Personal Station operator API behind **Portable setup bundles**. The routes
+require a current operator principal and return the standard
+`feature_preview_disabled` 404 while the preview is off.
+
+| Method and path | JSON request | Response data |
+| --- | --- | --- |
+| `POST /api/setup-bundles/export` | `{ name, description?, projects?, agents?, skills?, schedules? }` with arrays of names | Portable v1 bundle |
+| `POST /api/setup-bundles/preview` | `{ bundle, conflictPolicy? }` | `digest`, ordered `entries`, and `warnings` |
+| `POST /api/setup-bundles/import` | `{ bundle, conflictPolicy?, expectedPlanDigest? }` | The current plan, `completed` writes, and `complete` |
+
+The request limit is 1 MiB. `conflictPolicy` defaults to `skip`. An import
+with plan conflicts, a mismatched expected digest, or an interrupted batch
+reports `complete: false`. See
+[Setup Bundles](cli.md#setup-bundle).

@@ -1814,7 +1814,11 @@
 
     "src-server/services/orchestration/ensemble-presets.ts",
 
-    "src-server/services/orchestration/ensemble-inspection.ts"
+    "src-server/services/orchestration/ensemble-inspection.ts",
+
+    "docs/architecture/modules/work-and-projects.md",
+
+    "src-server/services/setup-bundle/setup-bundle-service.ts"
   ],
 
   "checks": [
