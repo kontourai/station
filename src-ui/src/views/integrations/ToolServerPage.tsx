@@ -230,6 +230,7 @@ export function ToolServerPage({
       )}
       {!builtin && form.instanceId && (
         <Button
+          className={mobile ? 'tool-server-actions--phone' : undefined}
           disabled={form.enabled === false || restartRequired}
           onClick={() => setAddingAgents(true)}
         >

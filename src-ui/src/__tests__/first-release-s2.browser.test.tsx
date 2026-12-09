@@ -20,6 +20,7 @@ const fixture = `
   import { KeyboardShortcutsProvider } from './src-ui/src/contexts/KeyboardShortcutsContext';
   import { ToastProvider } from './src-ui/src/contexts/ToastContext';
   import { ActiveChatsProvider } from './src-ui/src/contexts/ActiveChatsContext';
+  import { ApiBaseProvider } from './src-ui/src/contexts/ApiBaseContext';
   import { CustomizeSectionFrame } from './src-ui/src/views/CustomizeSectionFrame';
   import { IntegrationsView } from './src-ui/src/views/IntegrationsView';
   import { SkillsPage } from './src-ui/src/views/SkillsPage';
@@ -37,8 +38,9 @@ const fixture = `
   const report = {
     id: 'reports', kind: 'mcp', displayName: 'Reports', description: 'Read team reports.',
     transport: 'stdio', command: 'fixture-report-reader', args: ['show'],
+    instanceId: '18837c71-f868-46c5-93fb-fae1d207957d',
     enabled: true, connected: true, origin: { kind: 'local' },
-    probe: { ok: true, toolCount: 1, tools: [{ name: 'read_report' }] },
+    probe: { ok: true, checkedAt: '2026-12-08T00:00:00.000Z', toolCount: 1, tools: [{ name: 'read_report' }] },
     tools: [{ name: 'reports_read_report', toolName: 'read_report', description: 'Read a saved report.' }],
   };
   const builtIn = {
@@ -74,6 +76,7 @@ const fixture = `
     },
   };
   const agent = {
+    engineId: 'station',
     slug: 'reviewer', name: 'Release reviewer', skills: [skill.name],
     toolsConfig: { mcpServers: ['reports'] },
     execution: { engineId: 'station' },
@@ -81,7 +84,15 @@ const fixture = `
   window.fetch = async (input) => {
     const raw = typeof input === 'string' || input instanceof URL ? input : input.url;
     const path = new URL(String(raw), apiBase).pathname.replace(/^\\/api(?=\\/)/, '');
-    if (path === '/agents') return Response.json({ success: true, data: [agent] });
+    if (path === '/agents') return Response.json({ success: true, data: [
+      agent,
+      { slug: 'analyst', name: 'Report analyst', engineId: 'station', toolsConfig: { mcpServers: [] } },
+    ] });
+    if (path === '/tool-library/access') return Response.json({ success: true, data: {
+      principalId: 'fixture-operator', name: 'Fixture operator',
+      station: { name: 'Fixture Station', operator: true, canInstallTools: true },
+      projects: [],
+    } });
     if (path === '/outside-agent/clients') return Response.json({
       resource: apiBase + '/mcp',
       pending: [],
@@ -137,13 +148,17 @@ const fixture = `
     createRoot(document.getElementById('root')).render(
       <QueryClientProvider client={client}>
         <ConnectionsProvider store={store} defaultUrl={apiBase}>
-          <NavigationProvider>
-            <KeyboardShortcutsProvider>
-              <ToastProvider>
-                <ActiveChatsProvider><Route /></ActiveChatsProvider>
-              </ToastProvider>
-            </KeyboardShortcutsProvider>
-          </NavigationProvider>
+          <ApiBaseProvider>
+            <NavigationProvider>
+              <KeyboardShortcutsProvider>
+                <ToastProvider>
+                  <ActiveChatsProvider>
+                    <main className="main-content"><div className="content-view"><Route /></div></main>
+                  </ActiveChatsProvider>
+                </ToastProvider>
+              </KeyboardShortcutsProvider>
+            </NavigationProvider>
+          </ApiBaseProvider>
         </ConnectionsProvider>
       </QueryClientProvider>,
     );
@@ -208,6 +223,37 @@ test.each([1440, 390])(
           .getByRole('region', { name: 'Sign-in and secrets' })
           .waitFor();
         await capture('tool-server-detail');
+        if (width === 390) {
+          const usedBy = await page
+            .getByRole('region', { name: 'Used by' })
+            .boundingBox();
+          const tools = await page
+            .getByRole('region', { name: 'Tools it provides' })
+            .boundingBox();
+          const action = await page
+            .getByRole('button', { name: 'Add to agent', exact: true })
+            .boundingBox();
+          expect(usedBy!.height).toBeGreaterThan(action!.height);
+          expect(usedBy!.y + usedBy!.height).toBeLessThan(tools!.y);
+          expect(action!.width).toBeGreaterThan(usedBy!.width - 48);
+        }
+        await page
+          .getByRole('button', { name: 'Add to agent', exact: true })
+          .click();
+        await page.getByRole('checkbox', { name: 'Report analyst' }).check();
+        await capture('give-tool-server-to-agents');
+        await page
+          .getByRole('button', { name: 'Close agent selection' })
+          .click();
+
+        await page
+          .getByRole('button', { name: 'Advanced', exact: true })
+          .click();
+        await page.getByRole('button', { name: 'Raw JSON' }).click();
+        await page
+          .getByRole('textbox', { name: 'Raw MCP configuration' })
+          .waitFor();
+        await capture('tool-server-advanced');
 
         await open('/customize/tools/new?from=list');
         const listing = page.getByRole('button', { name: 'Reference Library' });

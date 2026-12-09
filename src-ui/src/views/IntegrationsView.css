@@ -110,6 +110,10 @@
   overflow-y: auto;
 }
 
+.tool-server-page {
+  grid-auto-rows: max-content;
+}
+
 .tool-server-flow {
   display: flex;
   align-items: center;
