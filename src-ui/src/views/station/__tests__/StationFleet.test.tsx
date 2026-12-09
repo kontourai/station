@@ -162,9 +162,6 @@ vi.mock('../../../components/page-frame', () => ({
   PageEyebrowTrail: () => null,
   usePageHeader: () => undefined,
 }));
-vi.mock('../../../hooks/useAttentionInbox', () => ({
-  useAttentionInbox: () => ({ items: [] }),
-}));
 vi.mock('../StationDetails', () => ({ StationDetails: () => null }));
 vi.mock('../StationIdentityLine', () => ({ StationIdentityLine: () => null }));
 vi.mock('../StationSaved', () => ({ StationSaved: () => null }));
@@ -235,10 +232,7 @@ beforeEach(() => {
       ],
     }),
   );
-  state.peerFetch.mockImplementation(async (url: string) => {
-    if (!url.endsWith('/api/environments/peers')) {
-      throw new Error(`Unexpected request: ${url}`);
-    }
+  state.peerFetch.mockImplementation(async () => {
     if (!state.operator) return peerForbidden();
     return Response.json({
       success: true,
@@ -267,7 +261,18 @@ beforeEach(() => {
       ],
     });
   });
-  vi.stubGlobal('fetch', state.peerFetch);
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url === `${state.scope.apiBase}/api/attention`) {
+      return Response.json({
+        success: true,
+        data: { items: [], pendingCount: 0 },
+      });
+    }
+    if (url === `${state.scope.apiBase}/api/environments/peers`) {
+      return state.peerFetch();
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
   state.posture.mockReturnValue(
     result({
       kind: 'healthy',
