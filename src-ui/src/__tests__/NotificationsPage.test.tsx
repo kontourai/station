@@ -378,6 +378,63 @@ test('an orphaned approval with grant actions offers only Open chat', () => {
   expect(genericAction).not.toHaveBeenCalled();
 });
 
+const snoozedApproval = {
+  ...approval('paused'),
+  snoozedUntil: later,
+};
+const snoozedApprovalCopy = stored({
+  id: 'paused',
+  source: 'approval-inbox',
+  category: 'approval-request',
+  title: 'Stored paused approval',
+});
+
+test('a snoozed approval link focuses the Snoozed row and keeps Wake now', () => {
+  previews = [{ id: 'attention-snooze', enabled: true }];
+  attention.items = [
+    { ...approval('unrelated'), snoozedUntil: later },
+    snoozedApproval,
+  ];
+  notifications = [snoozedApprovalCopy, stored()];
+  window.history.replaceState(
+    {},
+    '',
+    '/inbox?approval=paused&tab=snoozed&q=unrelated',
+  );
+
+  mount();
+  expect
+    .soft(
+      screen
+        .getByRole('tab', { name: /Snoozed/ })
+        .getAttribute('aria-selected'),
+    )
+    .toBe('true');
+  expect.soft(screen.queryByText('Stored paused approval')).toBeNull();
+  const snoozed = within(screen.getByRole('region', { name: /Snoozed/ }));
+  const row = snoozed
+    .getAllByRole('listitem')
+    .find((item) => within(item).queryByText('Build approval paused'));
+  expect(row).toBeDefined();
+  expect(document.activeElement).toBe(row);
+  fireEvent.click(within(row!).getByRole('button', { name: 'Wake now' }));
+  expect(wake).toHaveBeenCalledExactlyOnceWith(
+    'approval:paused',
+    expect.anything(),
+  );
+});
+
+test('a snoozed approval link keeps its stored copy out of All when the preview is off', () => {
+  attention.items = [snoozedApproval];
+  notifications = [snoozedApprovalCopy, stored()];
+  window.history.replaceState({}, '', '/inbox?approval=paused');
+
+  mount();
+  const updates = within(screen.getByRole('region', { name: /^Updates/ }));
+  expect(updates.getByText('Finished the report')).toBeTruthy();
+  expect(updates.queryByText('Stored paused approval')).toBeNull();
+});
+
 test('only a visible authorized request can receive focus', () => {
   attention.items = [approval('one', 'alpha')];
   window.history.replaceState({}, '', '/inbox?q=missing&approval=one');

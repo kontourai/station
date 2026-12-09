@@ -167,6 +167,11 @@
   padding: var(--k-space-3) var(--k-space-4);
 }
 
+.notifications-page__snoozed-row:focus {
+  outline: 2px solid var(--k-focus);
+  outline-offset: -2px;
+}
+
 .notifications-page__snoozed-row + .notifications-page__snoozed-row {
   border-top: 1px solid var(--k-line);
 }

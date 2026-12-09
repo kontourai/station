@@ -5,7 +5,7 @@ import {
 import type { Notification } from '@kontourai/station-contracts/notification';
 import type { AttentionItem } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AttentionSection,
   UnavailableAttentionSources,
@@ -114,17 +114,25 @@ export function NotificationsPage() {
           item.kind !== 'approval' || item.source.notificationId !== approval,
       )
     : inbox.items;
-  const focused = items.find(
+  const linkedItem = items.find(
     (item) =>
-      isNeedsYouAttentionItem(item) &&
+      (isNeedsYouAttentionItem(item) ||
+        (item.snoozedUntil && !item.acknowledgedAt)) &&
       ((item.kind === 'approval' && item.source.notificationId === approval) ||
         (item.kind === 'device-pairing' && item.source.requestId === pairing) ||
         (item.kind === 'tool-request' &&
           item.source.requestId === toolRequest)),
   );
-  const storedFocus = !focused && !settledApproval ? linkedApproval : undefined;
-  const activeTab =
-    focused || storedFocus || (filters.tab === 'snoozed' && !snooze.enabled)
+  const focused = linkedItem?.snoozedUntil ? undefined : linkedItem;
+  const focusedSnoozed =
+    snooze.enabled && linkedItem?.snoozedUntil ? linkedItem : undefined;
+  const storedFocus =
+    !focused && !settledApproval && linkedApproval
+      ? inbox.notifications.find((item) => item.id === linkedApproval.id)
+      : undefined;
+  const activeTab = focusedSnoozed
+    ? 'snoozed'
+    : focused || storedFocus || (filters.tab === 'snoozed' && !snooze.enabled)
       ? 'all'
       : filters.tab;
   const pairs = failedTurnPairs(inbox.items, inbox.notifications);
@@ -167,6 +175,8 @@ export function NotificationsPage() {
     storedFocus?.id,
   ).filter((row) => !completion.phase(row));
   const snoozedItems = filtered.items.filter((item) => item.snoozedUntil);
+  if (focusedSnoozed && !snoozedItems.includes(focusedSnoozed))
+    snoozedItems.unshift(focusedSnoozed);
   const snoozedNotifications = filtered.notifications.filter((item) =>
     isDeferredNotification(item),
   );
@@ -179,7 +189,7 @@ export function NotificationsPage() {
     (!loading &&
       !hasGaps &&
       activeTab !== 'snoozed' &&
-      !focused &&
+      !linkedItem &&
       !storedFocus &&
       (approval || pairing || toolRequest));
   const hasSnoozed = snoozedItems.length > 0 || snoozedNotifications.length > 0;
@@ -333,6 +343,7 @@ export function NotificationsPage() {
                   <SnoozedSection
                     items={snoozedItems}
                     notifications={snoozedNotifications}
+                    focusedItemId={focusedSnoozed?.id}
                     onUnsnooze={snooze.unsnooze}
                     isUnsnoozing={snooze.unsnoozePending}
                     unsnoozingItemId={snooze.unsnoozingItemId}
@@ -406,16 +417,22 @@ export function NotificationsPage() {
 function SnoozedSection({
   items,
   notifications,
+  focusedItemId,
   onUnsnooze,
   isUnsnoozing,
   unsnoozingItemId,
 }: {
   items: AttentionItem[];
   notifications: Notification[];
+  focusedItemId?: string;
   onUnsnooze: (item: AttentionItem) => void;
   isUnsnoozing: boolean;
   unsnoozingItemId?: string;
 }) {
+  const focusedRow = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (focusedItemId) focusedRow.current?.focus();
+  }, [focusedItemId]);
   return (
     <PageSection
       region
@@ -423,7 +440,12 @@ function SnoozedSection({
     >
       <ul className="notifications-page__snoozed">
         {items.map((item) => (
-          <li key={item.id} className="notifications-page__snoozed-row">
+          <li
+            key={item.id}
+            ref={item.id === focusedItemId ? focusedRow : undefined}
+            className="notifications-page__snoozed-row"
+            tabIndex={item.id === focusedItemId ? -1 : undefined}
+          >
             <InboxMarkTile mark={attentionKindMark(item.kind)} />
             <div className="notifications-page__snoozed-text">
               <span className="notifications-page__snoozed-title">

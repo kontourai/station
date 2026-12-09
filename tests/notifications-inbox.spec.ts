@@ -929,6 +929,70 @@ for (const width of [1440, 390]) {
   }
 }
 
+test('phone: a snoozed approval link focuses its row, wakes the request and keeps its copy out of Updates', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const title = 'Review the paused change';
+  const copyTitle = 'Stored paused approval';
+  const approval = registryRequest(title, 5);
+  const { items } = await fixture(page, {
+    empty: true,
+    additionalItems: [
+      {
+        ...approval,
+        snoozedUntil: new Date(Date.now() + 3_600_000).toISOString(),
+      },
+    ],
+    additionalNotifications: [
+      {
+        id: 'digest-5',
+        source: 'approval-inbox',
+        category: 'approval-request',
+        title: copyTitle,
+        status: 'delivered',
+        priority: 'high',
+        createdAt: stamp,
+        updatedAt: stamp,
+      },
+      doneUpdate,
+    ],
+  });
+  await page.route('**/api/attention/approval%3Adigest-5/snooze', (route) => {
+    if (route.request().method() !== 'DELETE')
+      return rejectUnexpectedFixtureRequest(route);
+    items[0] = approval;
+    return route.fulfill({ json: { success: true } });
+  });
+
+  const link = '/inbox?approval=digest-5';
+  await page.goto(link);
+  const snoozedTab = page.getByRole('tab', { name: /Snoozed/ });
+  const allTab = page.getByRole('tab', { name: 'All', exact: true });
+  const row = page
+    .getByRole('region', { name: 'Snoozed · 1' })
+    .getByRole('listitem')
+    .filter({ hasText: title });
+  await expect(snoozedTab).toHaveAttribute('aria-selected', 'true');
+  await expect(row).toBeFocused();
+  await expect(row.getByRole('button', { name: 'Wake now' })).toBeEnabled();
+  await expect(page.getByText(copyTitle, { exact: true })).toHaveCount(0);
+
+  await allTab.click();
+  const updates = page.getByRole('region', { name: 'Updates · 1' });
+  await expect(updates.getByText('Report outline')).toBeVisible();
+  await expect(page.getByText(copyTitle, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(title, { exact: true })).toHaveCount(0);
+
+  await page.goto(link);
+  await expect(row).toBeFocused();
+  await row.getByRole('button', { name: 'Wake now' }).click();
+  await expect(allTab).toHaveAttribute('aria-selected', 'true');
+  const awake = page.getByTestId('attention-item').filter({ hasText: title });
+  await expect(awake).toBeFocused();
+  await expect(page.getByText(copyTitle, { exact: true })).toHaveCount(0);
+});
+
 test('phone: an expired approval stays out of Updates and its Snoozed link reports unavailability during a partial read', async ({
   page,
 }) => {
