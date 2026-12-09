@@ -323,6 +323,7 @@ vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({
     navigate: navigateMock,
   }),
+  useNavigationActions: () => ({ navigate: navigateMock }),
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({

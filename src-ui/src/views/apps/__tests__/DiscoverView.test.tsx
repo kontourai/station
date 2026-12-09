@@ -746,7 +746,7 @@ describe('Apps › Discover', () => {
     expect(cardNames()).toEqual(['Session Activity Pane']);
   });
 
-  test('ends the sentence before the Skills and Tools links, which open Skills and the Customize Tools item', () => {
+  test('ends the sentence before the links to Skills and Add tool server', () => {
     render(<DiscoverView />);
     const moreFilters = screen.getByRole('complementary', {
       name: 'More filters',
@@ -765,7 +765,9 @@ describe('Apps › Discover', () => {
     fireEvent.click(skills);
     expect(state.navigate).toHaveBeenLastCalledWith('/skills');
     fireEvent.click(tools);
-    expect(state.navigate).toHaveBeenLastCalledWith('/customize/tools');
+    expect(state.navigate).toHaveBeenLastCalledWith(
+      '/customize/tools/new?from=list',
+    );
   });
 
   test('a search that matches nothing keeps both filter groups in place', () => {
