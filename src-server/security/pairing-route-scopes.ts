@@ -4059,6 +4059,18 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     },
     { method: 'PUT', path: '/api/orchestration/coordinator' },
     { method: 'DELETE', path: '/api/orchestration/coordinator' },
+    { method: 'GET', path: '/api/orchestration/standing-agents' },
+    { method: 'POST', path: '/api/orchestration/standing-agents' },
+    { method: 'GET', path: '/api/orchestration/standing-agents/:id' },
+    { method: 'PATCH', path: '/api/orchestration/standing-agents/:id' },
+    { method: 'DELETE', path: '/api/orchestration/standing-agents/:id' },
+    { method: 'POST', path: '/api/orchestration/standing-agents/:id/start' },
+    { method: 'GET', path: '/api/orchestration/standing-agents/:id/routines' },
+    { method: 'POST', path: '/api/orchestration/standing-agents/:id/routines' },
+    {
+      method: 'POST',
+      path: '/api/orchestration/standing-agents/:id/routines/:name/:action',
+    },
     // #2061 Boards: the family read/mutate split is exactly right here —
     // every leaf resolves its owner from the request principal and can reach
     // no other principal's records, so none is more sensitive than the family.

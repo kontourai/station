@@ -392,7 +392,10 @@ import {
   STATION_PROOF_PROTOCOL_VERSION,
 } from '@kontourai/station-contracts/environment-security';
 import type { ConfinementPreflight } from '@kontourai/station-contracts/execution-confinement';
-import type { EnvironmentRef } from '@kontourai/station-contracts/execution-target';
+import {
+  type EnvironmentRef,
+  environmentId,
+} from '@kontourai/station-contracts/execution-target';
 import type { IEmbeddingProvider } from '@kontourai/station-contracts/knowledge-index';
 import {
   MANAGED_POLICY_REMOTE_CLIENTS_CODE,
@@ -628,6 +631,7 @@ import {
   personSessionScope,
 } from '../../routes/orchestration/session-project-activity.js';
 import { createSessionWorkClaimRoutes } from '../../routes/orchestration/session-work-claims.js';
+import { createStandingAgentRoutes } from '../../routes/orchestration/standing-agents.js';
 import { createTaskBriefRoutes } from '../../routes/orchestration/task-brief.js';
 import { createTaskLearningRoutes } from '../../routes/orchestration/task-learning.js';
 import { createTaskMemoryRoutes } from '../../routes/orchestration/task-memory.js';
@@ -968,6 +972,13 @@ import {
   sessionSenderIdentity,
 } from '../../services/orchestration/session-sender-identity.js';
 import { createSessionWorkItemModule } from '../../services/orchestration/session-work-item-module.js';
+import {
+  StandingAgentError,
+  StandingAgentsService,
+  standingAgentRoutineTurnKey,
+  standingAgentSetupMessage,
+} from '../../services/orchestration/standing-agents-service.js';
+import { STATION_FRAMED_TURN_CLIENT_ORIGIN } from '../../services/orchestration/station-turn-handoff.js';
 import {
   createTaskLeadReader,
   TaskQuestionWake,
@@ -7490,6 +7501,81 @@ export function configureRuntimeRoutes(
     }
   }
 
+  const standingAgentsPreview = context.featurePreviews.bind({
+    id: 'standing-agents',
+    label: 'Standing Agents',
+    description:
+      'Set up named agents with home chats, memory notes and routines. Starting a chat or running a routine can use model credits.',
+  });
+  const standingAgents = new StandingAgentsService({
+    homeDir: context.configLoader.getProjectHomeDir(),
+    scheduler: () => threadInbox && projectScheduler,
+    enabled: () =>
+      standingAgentsPreview.select({
+        enabled: () => true,
+        disabled: () => false,
+      }),
+    peers: () =>
+      peerCredentialStore.list().map((peer) => ({
+        id: peer.environmentId,
+        name: peer.label ?? peer.environmentId,
+      })),
+    start: stationServerEntry(async (agent, { userId, recheck }) => {
+      const conversationId = agent.home.conversationId;
+      let forwarder: typeof remoteStations | undefined;
+      if (agent.host.kind === 'peer') {
+        if (
+          agent.host.stationId ===
+          context.environmentSecurityService.devicePairing.environmentId()
+        )
+          throw new StandingAgentError(
+            409,
+            'The saved Station points to this Station.',
+          );
+        const peer = await remoteStations.resolve(agent.host.stationId);
+        if (peer.kind !== 'peer')
+          throw new StandingAgentError(
+            409,
+            'Choose a Station saved as a peer.',
+          );
+        if (!peerCredentialStore.get(agent.host.stationId))
+          throw new StandingAgentError(404, 'Saved Station not found.');
+        forwarder = { resolve: async () => peer };
+      }
+      recheck();
+      const handle = await executeExecutionTargetMessage(
+        {
+          target: {
+            environment:
+              agent.host.kind === 'local'
+                ? { kind: 'current' }
+                : { kind: 'saved', id: environmentId(agent.host.stationId) },
+            agent: agentId(agent.agentSlug),
+          },
+          conversationId,
+          clientTurnId: `standing-agent-setup:${agent.id}`,
+          clientOrigin: STATION_FRAMED_TURN_CLIENT_ORIGIN,
+          ownerAttribution: 'verified-bound',
+          message: standingAgentSetupMessage(agent),
+          startTitle: agent.name,
+          userId,
+          fullAccessGrant: null,
+          setApprovalMode: 'ask',
+          setApprovalModeBasedOn: null,
+          readAuthority: readAuthorityForExecution(userId),
+        },
+        context.orchestrationService,
+        undefined,
+        forwarder,
+      );
+      if (handle.conversationId !== conversationId)
+        throw new StandingAgentError(
+          409,
+          'The Station did not confirm the reserved home chat.',
+        );
+    }),
+  });
+
   /** The fold, ownership and bus ports both durable deliveries read. */
   function conversationDeliveryPorts(eventStore: EventStore) {
     return {
@@ -7551,6 +7637,10 @@ export function configureRuntimeRoutes(
   ): ScheduledConversationRuns {
     return new ScheduledConversationRuns({
       submit: (input) => inbox.submit(input),
+      prepareRoutine: (input, key) => ({
+        key: standingAgentRoutineTurnKey(input.jobName, key),
+        prompt: standingAgents.routinePrompt(input.jobName, input.prompt),
+      }),
       conversationExists: (conversationId) =>
         eventStore.conversationSessions(conversationId).length > 0,
       entry: (conversationId, clientTurnId) =>
@@ -7597,6 +7687,11 @@ export function configureRuntimeRoutes(
       },
       store: eventStore.threadInboxStore(),
       placementRefusal: (input) =>
+        standingAgents.placementRefusal(
+          input.conversationId,
+          input.clientTurnId,
+          input.payload.actor.userId,
+        ) ??
         coordinatorPlacement?.placementRefusal({
           conversationId: input.conversationId,
           clientTurnId: input.clientTurnId,
@@ -14321,6 +14416,7 @@ export function configureRuntimeRoutes(
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }
       : {}),
+    jobRefusal: (job) => standingAgents.routineRefusal(job),
     ...(scheduledProjectRuns ? { projectRuns: scheduledProjectRuns } : {}),
     projectHold: projectLifecycle.projectHold,
     // #2064 (D4): the same aggregate `/api/survey-flow-reviews` serves, over
@@ -14685,6 +14781,17 @@ export function configureRuntimeRoutes(
           deviceId,
         ),
       onRegistered: () => agentActivityPublisher.requestFlush(),
+    }),
+  );
+  context.app.route(
+    '/api/orchestration/standing-agents',
+    createStandingAgentRoutes({
+      preview: standingAgentsPreview,
+      service: isHostedTenantExecutionRequired() ? undefined : standingAgents,
+      person: (c) =>
+        isCurrentConversationPerson(c) ? agentSchedule.person(c) : undefined,
+      operator: isOperatorInPersonNotAgent,
+      logger: context.logger,
     }),
   );
   context.app.route(

@@ -585,6 +585,18 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
         : null,
   },
   {
+    id: 'standing-agents',
+    route: '/standing-agents',
+    label: () => 'Standing Agents',
+    icon: 'agents',
+    keywords: ['standing agents', 'routines', 'persistent chat'],
+    previewFlag: 'standing-agents',
+    sidebar: { order: 65 },
+    palette: { order: 68 },
+    managementViewTypes: ['standing-agents'],
+    view: { type: 'standing-agents' },
+  },
+  {
     id: 'schedule',
     route: '/automations',
     label: () => 'Automations',

@@ -676,6 +676,8 @@ export function getPathForView(view: NavigationView): string | null {
       return '/appearance';
     case 'developer':
       return view.tab ? `/developer/${view.tab}` : '/developer';
+    case 'standing-agents':
+      return '/standing-agents';
     case 'schedule':
       return '/automations';
     case 'automation':

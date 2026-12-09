@@ -139,6 +139,11 @@ const RegistryView = lazy(() =>
     default: module.RegistryView,
   })),
 );
+const StandingAgentsView = lazy(() =>
+  import('../views/standing-agents/StandingAgentsView').then((module) => ({
+    default: module.StandingAgentsView,
+  })),
+);
 const ScheduleView = lazy(() =>
   import('../views/ScheduleView').then((module) => ({
     default: module.ScheduleView,
@@ -520,6 +525,9 @@ function AppViewContentBody({
   }
   if (currentView.type === 'developer') {
     return <DeveloperView tab={currentView.tab} apiBase={apiBase} />;
+  }
+  if (currentView.type === 'standing-agents') {
+    return <StandingAgentsView agents={agents} />;
   }
   if (currentView.type === 'schedule') {
     return <ScheduleView />;
