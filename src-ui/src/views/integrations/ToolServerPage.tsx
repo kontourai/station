@@ -14,6 +14,7 @@ import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { PageFrameActions, useIsPageFramed } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
+import { Empty } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -228,7 +229,7 @@ export function ToolServerPage({
           />
         ))
       ) : (
-        <p className="page__subtitle">No agents yet</p>
+        <Empty variant="compact" label="Unused" />
       )}
       {!builtin && form.instanceId && (
         <Button

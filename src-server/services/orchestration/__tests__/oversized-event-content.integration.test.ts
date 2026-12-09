@@ -255,7 +255,7 @@ describe('oversized event content through the live adapter loop', () => {
       createdAt: at(),
       method: 'session.configured',
       sessionId: threadId,
-      metadata: { userId: 'default' },
+      metadata: { userId: 'default', assignedAgentSlug: 'fixture-agent' },
     } as CanonicalRuntimeEvent);
     adapter.events.push({
       eventId: 'turn-start',

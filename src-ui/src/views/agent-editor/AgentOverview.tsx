@@ -29,9 +29,9 @@ import { useConfig } from '../../contexts/ConfigContext';
 import { useScopedProjectsQuery } from '../../contexts/ProjectsContext';
 import { useSchedulerJobs } from '../../hooks/useScheduler';
 import { agentRunsOn } from '../../lib/agentRunsOn';
+import { scheduleSentence } from '../../lib/scheduleSentence';
 import { joinNames } from '../../utils/joinNames';
 import { accountAllowance } from '../providers/provider-rows';
-import { scheduleSentence } from '../schedule/automationRow';
 import { AGENT_DEFINITION, agentToolProblem } from './agentListModel';
 import type { AgentFormData } from './types';
 
