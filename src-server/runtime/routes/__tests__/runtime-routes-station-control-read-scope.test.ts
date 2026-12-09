@@ -190,9 +190,9 @@ const C = 'human:tailscale-serve:carol';
 const LOG_SECRET = 'sk-live-abcdefghijklmnopqrstuvwxyz01';
 const NOW = new Date().toISOString();
 const TODAY = NOW.slice(0, 10);
-const makeTempDir = trackTempDirs();
 
 describe('configureRuntimeRoutes: station-control reads act for the calling session’s owner', () => {
+  const makeTempDir = trackTempDirs();
   const closers: Array<() => Promise<void> | void> = [];
 
   afterEach(async () => {
@@ -580,6 +580,15 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     const result = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
+    closers.unshift(async () => {
+      result.serverUpdate.stop();
+      await result.projectRoomRuntime.close();
+      const taskRoomClose = await result.projectTaskRoomRuntime?.close();
+      if (taskRoomClose && taskRoomClose.kind !== 'closed')
+        throw new Error(
+          `Project/Task room runtime did not close: ${taskRoomClose.kind}`,
+        );
+    });
     await result.kitLifecycleReady;
     if (terminalProof) {
       const gateway = terminalGatewayFor(app);
