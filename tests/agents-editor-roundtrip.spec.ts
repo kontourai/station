@@ -88,10 +88,13 @@ test.describe('Agent editor', () => {
 
     await page.goto(`/agents/${SLUG}/advanced`);
     const save = page.getByRole('button', { name: 'Save' });
-    await expect(save).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#ae-description')).toBeVisible({
+      timeout: 20_000,
+    });
     expect(readFileSync(agentPath, 'utf8')).toBe(legacy);
 
     await page.locator('#ae-description').fill(edited);
+    await expect(save).toBeVisible();
     const put = page.waitForResponse(
       (response) =>
         response.request().method() === 'PUT' &&

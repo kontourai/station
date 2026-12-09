@@ -8,7 +8,6 @@ import {
 } from '../../components/AgentReadinessCell';
 import type { AgentRunnability } from '../../components/agent-runnability';
 import { Button } from '../../components/Button';
-import { DetailHeader } from '../../components/DetailHeader';
 import { InfoGlyph, LockGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { WriteOutcome } from '../../components/WriteOutcome';
@@ -20,12 +19,10 @@ import { AgentAddModal } from '../AgentAddModal';
 import { AgentEditorForm, type AgentFormData } from '../AgentEditorForm';
 import type { EngineKind } from './AgentEditorEngineSelection';
 import {
-  AgentEditorCopySourcePicker,
   AgentEditorLoadFailureState,
   AgentEditorLoadingState,
   AgentEditorNotFoundState,
   AgentEditorNotSetUpState,
-  AgentEditorStartingPoints,
 } from './AgentEditorStateViews';
 import { AgentOverview } from './AgentOverview';
 import { AgentPage } from './AgentPage';
@@ -36,25 +33,13 @@ interface AgentsViewEditorPaneProps {
   notFound: boolean;
   loadError: string | null;
   error: string | null;
-  isCreating: boolean;
-  /** §4 beat two: a starting point has been chosen and the form is shown. */
-  startingPointChosen: boolean;
-  copyPicking: boolean;
-  onCopyPicking: (picking: boolean) => void;
-  onStartWithModel: () => void;
-  onStartWithCli: () => void;
-  onCopyAgent: (agent: AgentData) => void;
   onDuplicate: (agent: AgentData) => void;
   onFixAgent: (agent: AgentData, route: AgentFixRoute) => void;
   engineKind: EngineKind;
   onEngineKindChange: (kind: EngineKind) => void;
   stationConnectionId: string;
-  /** §4: Create stays disabled until the chosen engine is Ready. */
-  createBlocked: boolean;
-  promptIsRequired: boolean;
   createdNotice: string | null;
   onChat: () => void;
-  agents: AgentData[];
   selectedSlug: string | null;
   selectedAgent?: AgentData;
   isAcp: boolean;
@@ -105,23 +90,13 @@ export function AgentsViewEditorPane({
   notFound,
   loadError,
   error,
-  isCreating,
-  startingPointChosen,
-  copyPicking,
-  onCopyPicking,
-  onStartWithModel,
-  onStartWithCli,
-  onCopyAgent,
   onDuplicate,
   onFixAgent,
   engineKind,
   onEngineKindChange,
   stationConnectionId,
-  createBlocked,
-  promptIsRequired,
   createdNotice,
   onChat,
-  agents,
   selectedSlug,
   selectedAgent,
   isAcp,
@@ -171,12 +146,6 @@ export function AgentsViewEditorPane({
   // footer's visibility on (`MOBILE_MEDIA_QUERY` mirrors the CSS literal).
   const isMobile = useIsMobile();
 
-  // §4 beat one stands in for the form. The header Create button submits the
-  // form, so hide it while a picker is shown — otherwise it validates an
-  // empty (hidden) form and silently no-ops, reading as a dead button.
-  const showStartingPoints = isCreating && !startingPointChosen && !copyPicking;
-  const showCopyPicker = isCreating && copyPicking;
-  const showPicker = showStartingPoints || showCopyPicker;
   const validationMessages = Object.values(validationErrors);
   const notRunnable =
     selectedRunnability && !selectedRunnability.runnable
@@ -230,36 +199,6 @@ export function AgentsViewEditorPane({
         />
       ) : (
         <div className="agent-inline-editor">
-          {isCreating && (
-            <DetailHeader
-              title="New agent"
-              mobileFooter={
-                isMobile && !showPicker ? (
-                  <>
-                    <Button onClick={onDeselect}>Cancel</Button>
-                    <AgentSaveButton
-                      dirty={dirty}
-                      isSaving={isSaving}
-                      isCreating
-                      disabled={isSaving || createBlocked}
-                      onSave={onSave}
-                    />
-                  </>
-                ) : undefined
-              }
-            >
-              {!showPicker && !isMobile && (
-                <AgentSaveButton
-                  dirty={dirty}
-                  isSaving={isSaving}
-                  isCreating
-                  disabled={isSaving || createBlocked}
-                  onSave={onSave}
-                />
-              )}
-            </DetailHeader>
-          )}
-
           {error && (
             <div className="agent-editor__error-banner" role="alert">
               {error}
@@ -378,7 +317,7 @@ export function AgentsViewEditorPane({
             and the list row use, with the one repair that addresses a
             connection-level cause.
 */}
-          {notRunnable && !isCreating && (
+          {notRunnable && (
             <div className="editor__lock-banner editor__lock-banner--info">
               <span>
                 <InfoGlyph /> Not set up: {notRunnable.reason}
@@ -426,45 +365,7 @@ export function AgentsViewEditorPane({
           )}
 
           <div className="agent-inline-editor__body">
-            {showStartingPoints ? (
-              <AgentEditorStartingPoints
-                onStartModel={onStartWithModel}
-                onStartCli={onStartWithCli}
-                onCopy={() => onCopyPicking(true)}
-                copyDisabled={agents.length === 0}
-              />
-            ) : showCopyPicker ? (
-              <AgentEditorCopySourcePicker
-                agents={agents}
-                onPick={onCopyAgent}
-                onBack={() => onCopyPicking(false)}
-                onFix={onFixAgent}
-              />
-            ) : isCreating ? (
-              <AgentEditorForm
-                form={form}
-                setForm={setForm}
-                engineKind={engineKind}
-                onEngineKindChange={onEngineKindChange}
-                stationConnectionId={stationConnectionId}
-                isCreating={isCreating}
-                locked={locked}
-                isPlugin={isPlugin}
-                isLocked={isLocked}
-                validationErrors={validationErrors}
-                promptIsRequired={promptIsRequired}
-                availableTools={availableTools}
-                availableSkills={availableSkills}
-                integrationTools={integrationTools}
-                appConfig={appConfig}
-                enrich={enrich}
-                isEnriching={isEnriching}
-                onNavigate={onNavigate}
-                onOpenAddModal={(type) => setAddModalType(type)}
-                agentConnections={agentConnections}
-                authoredCommands={selectedAgent?.commands}
-              />
-            ) : selectedAgent ? (
+            {selectedAgent ? (
               <AgentPage
                 agent={selectedAgent}
                 form={form}
@@ -544,12 +445,12 @@ export function AgentsViewEditorPane({
                       engineKind={engineKind}
                       onEngineKindChange={onEngineKindChange}
                       stationConnectionId={stationConnectionId}
-                      isCreating={isCreating}
+                      isCreating={false}
                       locked={locked}
                       isPlugin={isPlugin}
                       isLocked={isLocked}
                       validationErrors={validationErrors}
-                      promptIsRequired={promptIsRequired}
+                      promptIsRequired={false}
                       availableTools={availableTools}
                       availableSkills={availableSkills}
                       integrationTools={integrationTools}
@@ -589,41 +490,5 @@ export function AgentsViewEditorPane({
         />
       )}
     </>
-  );
-}
-
-/**
- * The one Save for an agent, built once: it sits in the mobile footer on a
- * phone and in the header everywhere else, never both.
- */
-function AgentSaveButton({
-  dirty,
-  isSaving,
-  isCreating,
-  disabled,
-  onSave,
-}: {
-  dirty: boolean;
-  isSaving: boolean;
-  isCreating: boolean;
-  disabled: boolean;
-  onSave: () => void;
-}) {
-  return (
-    <Button
-      variant="primary"
-      className="agent-editor__save-btn"
-      onClick={onSave}
-      disabled={disabled}
-    >
-      {dirty && !isSaving && (
-        <span
-          className="agent-inline-editor__dirty-dot"
-          role="img"
-          aria-label="Unsaved changes"
-        />
-      )}
-      {isSaving ? 'Saving…' : isCreating ? 'Create agent' : 'Save changes'}
-    </Button>
   );
 }

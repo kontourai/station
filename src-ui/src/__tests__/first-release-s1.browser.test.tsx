@@ -1,0 +1,243 @@
+import { mkdir } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { expect, test } from 'vitest';
+import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { scrollBrowserFixture } from './scroll-browser-fixture';
+
+const fixture = `
+  import { createRoot } from 'react-dom/client';
+  import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+  import { _setApiBase } from '@kontourai/station-sdk';
+  import { ConnectionsProvider, ConnectionStore } from '@kontourai/station-connect';
+  import { PageFrame } from './src-ui/src/components/page-frame';
+  import { DetailFooterSlot } from './src-ui/src/components/DetailFooterSlot';
+  import { resolveViewFromPath } from './src-ui/src/app-shell/routing';
+  import { resolvePageFrame } from './src-ui/src/app-shell/page-frame-registry';
+  import { routeSurfaceIdentity } from './src-ui/src/app-shell/route-identity';
+  import { NavigationProvider, useNavigation } from './src-ui/src/contexts/NavigationContext';
+  import { navigationStore } from './src-ui/src/contexts/navigation-store';
+  import { ApiBaseProvider } from './src-ui/src/contexts/ApiBaseContext';
+  import { KeyboardShortcutsProvider } from './src-ui/src/contexts/KeyboardShortcutsContext';
+  import { ToastProvider } from './src-ui/src/contexts/ToastContext';
+  import { ActiveChatsProvider } from './src-ui/src/contexts/ActiveChatsContext';
+  import { AgentsView } from './src-ui/src/views/AgentsView';
+
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const apiBase = 'http://station.test';
+  const values = new Map();
+  const store = new ConnectionStore({ storage: {
+    get: (key) => values.get(key) ?? null,
+    set: (key, value) => values.set(key, value),
+    remove: (key) => values.delete(key),
+  } });
+  store.add('Fixture Station', apiBase);
+  _setApiBase(apiBase);
+
+  const reports = {
+    id: 'reports', name: 'Reports', kind: 'mcp', displayName: 'Reports',
+    enabled: true, installed: true, permitted: true, from: 'Example source',
+    instanceId: '7933b9c9-5c4f-4b17-8721-1b02262075b7',
+    tools: [{ name: 'read_report', title: 'Read a report' }, { name: 'list_reports', title: 'List reports' }],
+    probe: { ok: true, toolCount: 2, checkedAt: '2026-12-08T00:00:00.000Z' },
+  };
+  const skill = {
+    id: 'release-check', name: 'release-check', description: 'Review a release.',
+    origin: 'user', installed: true,
+    stats: { runs: 4, successes: 4, failures: 0, qualityScore: 100 },
+  };
+  const engine = {
+    id: 'claude', name: 'Claude Code', type: 'claude', kind: 'agent', enabled: true, status: 'ready',
+    capabilities: ['agent-runtime'], config: { engineId: 'claude' },
+  };
+  const model = {
+    id: 'example-model', name: 'Example provider', type: 'openai-compat',
+    kind: 'model', enabled: true, status: 'ready', capabilities: ['llm'], config: {},
+  };
+  const reviewer = {
+    slug: 'reviewer', name: 'Release reviewer', engineId: 'claude', available: true,
+    prompt: 'Review the release notes and flag missing evidence.',
+    description: 'Checks the work before a release.',
+    skills: [skill.name], execution: { agentConnectionId: engine.id, modelId: 'example-model' },
+    toolsConfig: {
+      mcpServers: [reports.id],
+      mcpServerInstances: { reports: reports.instanceId },
+      askBeforeUse: ['mcp/reports/*'],
+      mcpMode: 'add',
+    },
+  };
+  const agents = [
+    reviewer,
+    { slug: 'station', name: 'Station Assistant', engineId: 'station', available: true },
+  ];
+  const config = { defaultModel: 'example-model', defaultLLMProvider: model.id, newChatDefault: { agent: reviewer.slug, reason: 'chosen' } };
+  window.fetch = async (input, options) => {
+    const raw = typeof input === 'string' || input instanceof URL ? input : input.url;
+    const path = new URL(String(raw), apiBase).pathname.replace(/^\\/api(?=\\/)/, '');
+    if (options?.method && options.method !== 'GET') throw new Error('Fixture accepts reads only.');
+    const reply = (data) => Response.json({ success: true, data });
+    if (path === '/agents') return reply(agents);
+    if (path === '/agents/reviewer') return reply(reviewer);
+    if (path === '/connections/agents') return reply([engine]);
+    if (path === '/connections/models') return reply([model]);
+    if (path === '/system/skills' || path === '/skills') return reply([skill, {
+      id: 'summary', name: 'summary', origin: 'package', installed: true,
+      command: { enabled: true, name: 'summary', global: true },
+    }]);
+    if (path === '/config/app') return reply(config);
+    if (path === '/integrations') return reply([reports]);
+    if (path === '/projects') return reply([{ id: 'sample', slug: 'sample', name: 'Example project' }]);
+    if (path === '/tool-library/catalog') return reply({
+      canManageAgents: true, operator: true, sources: [{ ...reports, kind: 'integration' }],
+    });
+    if (path.includes('recovery')) return reply({ profiles: [] });
+    return reply([]);
+  };
+  function Route() {
+    const { pathname } = useNavigation();
+    const current = resolveViewFromPath(pathname);
+    return (
+      <>
+        <PageFrame spec={resolvePageFrame(current)} routeIdentity={routeSurfaceIdentity(current)}>
+          <AgentsView agents={agents} availableModels={[]} route={current} onNavigate={() => undefined} />
+        </PageFrame>
+        <DetailFooterSlot />
+      </>
+    );
+  }
+  window.openFixture = (path) => navigationStore.navigate(path);
+  window.mount = () => {
+    window.openFixture('/agents');
+    createRoot(document.getElementById('root')).render(
+      <QueryClientProvider client={client}>
+        <ConnectionsProvider store={store} defaultUrl={apiBase}>
+          <ApiBaseProvider>
+            <NavigationProvider>
+              <KeyboardShortcutsProvider>
+                <ToastProvider>
+                  <ActiveChatsProvider>
+                    <main className="main-content"><div className="content-view"><Route /></div></main>
+                  </ActiveChatsProvider>
+                </ToastProvider>
+              </KeyboardShortcutsProvider>
+            </NavigationProvider>
+          </ApiBaseProvider>
+        </ConnectionsProvider>
+      </QueryClientProvider>
+    );
+  };
+`;
+
+test.each([1440, 390])(
+  'fixture renders Agent pages and the dialog at %i px',
+  async (width) => {
+    const out = process.env.FRS1_SCREENSHOTS;
+    if (out) await mkdir(out, { recursive: true });
+    const mobile = width === 390;
+    const height = mobile ? 844 : 920;
+    const { browser, page, errors } = await scrollBrowserFixture(fixture, [], {
+      viewport: { width, height },
+      isMobile: mobile,
+      hasTouch: mobile,
+    });
+    page.setDefaultTimeout(8000);
+    try {
+      for (const css of ['index.css', 'components/editor-controls.css']) {
+        await page.addStyleTag({
+          content: resolveCssImports(resolve(import.meta.dirname, '..', css)),
+        });
+      }
+      await page.addStyleTag({
+        content:
+          '#root { height: 100dvh; display: flex; flex-direction: column; }',
+      });
+      await page.evaluate(() => Reflect.get(window, 'mount')());
+      const open = (path: string) =>
+        page.evaluate(
+          (address) => Reflect.get(window, 'openFixture')(address),
+          path,
+        );
+      for (const theme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.evaluate((mode) => {
+          document.documentElement.dataset.theme = mode;
+        }, theme);
+        const capture = async (name: string) => {
+          // biome-ignore lint/performance/useDomNodeTextContent: check what the captured frame shows.
+          expect(await page.locator('body').innerText()).not.toMatch(
+            /(?:\/Users\/|\/home\/|\.local\b|\.lan\b|[A-Z0-9-]+'s (?:Mac|PC))/i,
+          );
+          if (out)
+            await page.screenshot({
+              path: join(out, `${name}-${width}-${theme}.png`),
+            });
+        };
+        await open('/agents');
+        await page.getByRole('link', { name: 'Release reviewer' }).waitFor();
+        await capture('agents');
+        if (mobile) {
+          await open('/agents/reviewer');
+          await page.getByRole('link', { name: /Overview/ }).waitFor();
+          await capture('agent-sections');
+        }
+        await open(mobile ? '/agents/reviewer/overview' : '/agents/reviewer');
+        await page
+          .getByRole('heading', { name: 'What Release reviewer is made of' })
+          .waitFor();
+        await capture('agent-overview');
+        for (const [section, label] of [
+          ['instructions', 'Instructions'],
+          ['skills', 'release-check'],
+          ['tools', 'Reports'],
+          ['runs-on', 'Engine'],
+          ['permissions', 'Approval mode'],
+          ['advanced', 'Agent ID'],
+        ] as const) {
+          await open(`/agents/reviewer/${section}`);
+          if (section === 'skills') {
+            await page
+              .getByRole('button', { name: 'Remove release-check' })
+              .waitFor();
+          } else {
+            await page.getByText(label, { exact: true }).first().waitFor();
+          }
+          await capture(`agent-${section}`);
+          if (mobile && (section === 'skills' || section === 'tools')) {
+            const action = page.getByRole('button', {
+              name: section === 'skills' ? 'Add skill' : 'Add tool server',
+              exact: true,
+            });
+            const box = await action.boundingBox();
+            expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(
+              height - 100,
+            );
+            if (section === 'tools') {
+              const posture = await page
+                .getByRole('combobox', { name: 'Approval for Reports' })
+                .boundingBox();
+              expect(posture?.width).toBeGreaterThan(width - 80);
+            }
+          }
+        }
+        await open('/agents/new');
+        const dialog = page.getByRole('dialog', { name: 'New agent' });
+        await dialog.getByLabel('Name', { exact: true }).waitFor();
+        await capture('new-agent');
+        if (mobile) {
+          const panel = await dialog.boundingBox();
+          expect(panel?.width).toBe(width);
+          expect(panel?.height).toBeGreaterThan(height - 36);
+          const create = await dialog
+            .getByRole('button', { name: 'Create' })
+            .boundingBox();
+          expect((create?.y ?? 0) + (create?.height ?? 0)).toBeGreaterThan(
+            height - 54,
+          );
+        }
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  90000,
+);

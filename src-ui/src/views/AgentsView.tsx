@@ -5,6 +5,7 @@ import { dispatchNewChatIntent } from '../lib/newChatIntent';
 import type { NavigationView } from '../types';
 import { AgentsListPage } from './agent-editor/AgentsListPage';
 import { AgentsViewEditorPane } from './agent-editor/AgentsViewEditorPane';
+import { NewAgentDialog } from './agent-editor/NewAgentDialog';
 import { useAgentsViewModel } from './agent-editor/useAgentsViewModel';
 import './editor-layout.css';
 import './page-layout.css';
@@ -84,18 +85,14 @@ function AgentsViewForStation({
     selectedSlug,
     setForm,
     setIsLocked,
-    startingPointChosen,
-    copyPicking,
-    setCopyPicking,
-    handleStartWithModel,
-    handleStartWithCli,
+    copySource,
+    creationRunsOn,
+    handleBlank,
     handleCopyAgent,
     handleDuplicate,
     handleFixAgent,
     engineKind,
     setEngineKindOverride,
-    createBlocked,
-    promptIsRequired,
     createdNotice,
     stationConnectionId,
     validationErrors,
@@ -103,7 +100,7 @@ function AgentsViewForStation({
 
   return (
     <>
-      {editorId ? (
+      {editorId && !isCreating ? (
         <AgentsViewEditorPane
           // The page no longer remounts per selection (#2992), so the pane's
           // own state — an open overflow menu or delete confirmation — is
@@ -114,20 +111,11 @@ function AgentsViewForStation({
           notFound={notFound}
           loadError={loadError}
           error={error}
-          isCreating={isCreating}
-          startingPointChosen={startingPointChosen}
-          copyPicking={copyPicking}
-          onCopyPicking={setCopyPicking}
-          onStartWithModel={handleStartWithModel}
-          onStartWithCli={handleStartWithCli}
-          onCopyAgent={handleCopyAgent}
           onDuplicate={handleDuplicate}
           onFixAgent={handleFixAgent}
           engineKind={engineKind}
           onEngineKindChange={setEngineKindOverride}
           stationConnectionId={stationConnectionId}
-          createBlocked={createBlocked}
-          promptIsRequired={promptIsRequired}
           createdNotice={createdNotice}
           onChat={() =>
             dispatchNewChatIntent({
@@ -137,7 +125,6 @@ function AgentsViewForStation({
               },
             })
           }
-          agents={agents}
           selectedSlug={selectedSlug}
           selectedAgent={selectedAgent}
           isAcp={isAcp}
@@ -185,6 +172,28 @@ function AgentsViewForStation({
         />
       )}
 
+      {isCreating && (
+        <NewAgentDialog
+          agents={agents}
+          form={form}
+          setForm={setForm}
+          copySource={copySource}
+          onCopy={handleCopyAgent}
+          onBlank={handleBlank}
+          onClose={handleDeselect}
+          onCreate={handleSave}
+          runsOn={creationRunsOn}
+          error={error}
+          saving={isSaving}
+          engineKind={engineKind}
+          onEngineKindChange={setEngineKindOverride}
+          stationConnectionId={stationConnectionId}
+          appConfig={appConfig}
+          enrich={enrich}
+          isEnriching={isEnriching}
+          validationErrors={validationErrors}
+        />
+      )}
       <DiscardModal />
     </>
   );

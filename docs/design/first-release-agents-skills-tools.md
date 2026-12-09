@@ -93,6 +93,8 @@ On a phone: A full-screen step with the primary action pinned at the bottom. Req
 3. **"Start from: Blank / Copy an agent" replaces the three starting cards.** _(layout; slice 5.4)_
 4. **"Runs on › Change" opens the provider and account picker from Customize › Engines, and the model picker, plus "Use the engine's account".** An agent can pin its own account, unlike the engine setting, which changes every chat. _(layout; slice 5.4)_
 
+Name is required. Station-powered agents use the Station default instructions when the new agent has none. Native engines use their own instructions unless the agent supplies them. The dialog uses the saved new-chat default when available.
+
 ### `agents-skills-tools-05` Skills list
 
 On a phone: A "‹ Customize" back link and the list only. A tap pushes the skill detail.

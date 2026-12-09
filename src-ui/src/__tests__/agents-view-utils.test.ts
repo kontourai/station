@@ -185,9 +185,7 @@ describe('agents view utils', () => {
 
   test('validateAgentForm enforces required fields and slug rules for new agents', () => {
     expect(validateAgentForm(createEmptyAgentForm(), true)).toEqual({
-      name: 'Name is required',
-      prompt: 'System prompt is required',
-      slug: 'Slug is required',
+      name: 'Give the agent a name.',
     });
 
     expect(
@@ -216,44 +214,19 @@ describe('agents view utils', () => {
     ).toEqual({});
   });
 
-  test('validateAgentForm allows empty prompts for connected runtimes only', () => {
-    expect(
-      validateAgentForm(
-        {
-          ...createEmptyAgentForm(),
-          name: 'Connected Agent',
-          prompt: '',
-          execution: {
-            agentConnectionId: 'codex',
-            modelConnectionId: '',
-            runtimeOptions: {},
+  test('validateAgentForm allows empty instructions on Station and external engines', () => {
+    for (const engine of ['', 'codex']) {
+      expect(
+        validateAgentForm(
+          {
+            ...createEmptyAgentForm(engine),
+            name: 'Reviewer',
+            slug: 'reviewer',
           },
-        },
-        true,
-        { requiresPrompt: false },
-      ),
-    ).toEqual({
-      slug: 'Slug is required',
-    });
-
-    expect(
-      validateAgentForm(
-        {
-          ...createEmptyAgentForm(),
-          name: 'Managed Agent',
-          prompt: '',
-          execution: {
-            agentConnectionId: 'bedrock-runtime',
-            modelConnectionId: '',
-            runtimeOptions: {},
-          },
-        },
-        false,
-        { requiresPrompt: true },
-      ),
-    ).toEqual({
-      prompt: 'System prompt is required',
-    });
+          true,
+        ),
+      ).toEqual({});
+    }
   });
 
   test('validates whole-number step caps and clears an authored cap explicitly', () => {

@@ -441,7 +441,9 @@ export function runtimeToolLibraryDependencies(
     async reviewAgentTools(
       c: Context,
       previous: AgentSpec | undefined,
-      candidate: AgentSpec & { tools: NonNullable<AgentSpec['tools']> },
+      candidate: Pick<AgentSpec, 'execution' | 'name' | 'project'> & {
+        tools: NonNullable<AgentSpec['tools']>;
+      },
       intent?: AgentToolSourceIntent,
     ) {
       return reviewAgentToolSources(

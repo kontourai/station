@@ -86,7 +86,9 @@ vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
   }),
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  StationHttpError: (await original<typeof import('@kontourai/station-sdk')>())
+    .StationHttpError,
   useEngineConnectionsQuery: () => ({ data: CONNECTIONS }),
   useModelConnectionsQuery: () => ({ data: MODEL_CONNECTIONS }),
   useAgentQuery: () => ({
@@ -240,7 +242,7 @@ test('a pending tools query does not prevent fresh agent detail from becoming ed
 });
 
 describe('creating and opening an agent', () => {
-  test('an explicitly broken provider blocks Create and keyboard save', async () => {
+  test('an explicitly broken provider refuses Create with an actionable error', async () => {
     MODEL_CONNECTIONS.push({
       id: 'broken-model',
       kind: 'model',
@@ -254,7 +256,6 @@ describe('creating and opening an agent', () => {
     const { result } = render();
     act(() => {
       result.current.handleNew();
-      result.current.handleStartWithModel();
       result.current.setForm((form) => ({
         ...form,
         slug: 'writer',
@@ -267,11 +268,13 @@ describe('creating and opening an agent', () => {
       }));
     });
 
-    expect(result.current.createBlocked).toBe(true);
     await act(async () => {
       await result.current.handleSave();
     });
     expect(createAgent).not.toHaveBeenCalled();
+    expect(result.current.error).toBe(
+      'Choose a ready engine or provider under Runs on.',
+    );
   });
 
   test('the created slug comes from the response, not the typed form', async () => {
@@ -310,52 +313,6 @@ describe('creating and opening an agent', () => {
       }),
     );
   });
-});
-
-/**
- * archive#3741: the required marker and the Create gate read one derivation
- * of "this engine needs an authored prompt", so a field can never be unmarked
- * and still refuse — nor marked and then accepted as empty.
- */
-describe('the prompt requirement is one view-model derivation (archive#3741)', () => {
-  test.each([
-    ["Station's engine", 'model', 'helper', true],
-    [
-      "the reserved station Agent on Station's engine",
-      'model',
-      'station',
-      false,
-    ],
-    ['an engine that delivers its own prompt (Claude)', 'cli', 'helper', false],
-  ] as const)(
-    '%s: the marker and the Create gate agree',
-    (_label, start, slug, required) => {
-      const { result } = render();
-      act(() => {
-        result.current.handleNew();
-        if (start === 'model') result.current.handleStartWithModel();
-        else result.current.handleStartWithCli();
-        result.current.setForm((form) => ({
-          ...form,
-          slug,
-          name: 'Helper',
-          prompt: '',
-          execution: {
-            ...form.execution,
-            ...(start === 'cli' ? { agentConnectionId: 'claude' } : {}),
-          },
-        }));
-      });
-
-      expect(result.current.promptIsRequired).toBe(required);
-      expect(result.current.createBlocked).toBe(required);
-
-      act(() => {
-        result.current.setForm((form) => ({ ...form, prompt: 'Be helpful.' }));
-      });
-      expect(result.current.createBlocked).toBe(false);
-    },
-  );
 });
 
 describe('AC5 — a tools read that lands mid-activation is a wait, not an error', () => {
@@ -1235,9 +1192,10 @@ describe('the built-in Station Agent saves its fields, not its resolved engine (
       await result.current.handleSave();
     });
 
-    expect(result.current.error).toBe(
-      'Change the built-in Agent engine in Settings, then save your changes again.',
-    );
+    expect(result.current.saveState).toMatchObject({
+      kind: 'refused',
+      said: 'Change the built-in Agent engine in Settings, then save your changes again.',
+    });
   });
 
   // #2708 A-3a: a save refused by the validation middleware, as the REAL
@@ -1264,7 +1222,10 @@ describe('the built-in Station Agent saves its fields, not its resolved engine (
       await result.current.handleSave();
     });
 
-    expect(result.current.error).toBe('Name must not be empty.');
+    expect(result.current.saveState).toMatchObject({
+      kind: 'refused',
+      said: 'Name must not be empty.',
+    });
   });
 
   test('a refused delete shows the reason from the real agent fetcher', async () => {
@@ -1299,6 +1260,7 @@ async function realValidationRefusal(
       JSON.stringify({
         success: false,
         error: 'Validation failed',
+        persisted: false,
         details: { formErrors: [], fieldErrors: { [field]: [reason] } },
       }),
       { status: 400, headers: { 'content-type': 'application/json' } },

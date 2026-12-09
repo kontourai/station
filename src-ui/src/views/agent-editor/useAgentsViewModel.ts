@@ -1,8 +1,9 @@
-import { requiresAuthoredAgentPrompt } from '@kontourai/station-contracts/agent-validation';
+import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   isAgentToolsActivatingError,
+  StationHttpError,
   useAgentQuery,
   useAgentToolsQuery,
   useEngineConnectionsQuery,
@@ -30,6 +31,7 @@ import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { useUrlSelection } from '../../hooks/useUrlSelection';
+import { agentRunsOn } from '../../lib/agentRunsOn';
 import type { NavigationView, Tool } from '../../types';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import {
@@ -46,8 +48,6 @@ import {
   cloneableAgentFields,
   createEmptyAgentForm,
   createEngineIsReady,
-  createIsBlocked,
-  createNewAgentForm,
   formFromAgent,
   groupAgentToolsByServer,
   isAgentFormDirty,
@@ -124,13 +124,7 @@ export function useAgentsViewModel({
   const selectedSlug = urlSlug === 'new' ? null : urlSlug;
   const selectedAgentSlug = selectedSlug ?? undefined;
   const [isCreating, setIsCreating] = useState(urlSlug === 'new');
-  /**
-   * DESIGN.md §4 — creation is a two-beat flow: choose a starting point, then
-   * fill the form it prepared. `startingPointChosen` is beat two, and
-   * `copyPicking` is the "Copy an existing agent" detour between them.
-   */
-  const [startingPointChosen, setStartingPointChosen] = useState(false);
-  const [copyPicking, setCopyPicking] = useState(false);
+  const [copySource, setCopySource] = useState<AgentData>();
   /**
    * §4's "one-line success notice" lives in the URL, not in state. Navigating
    * from `/agents/new` to `/agents/<slug>` resets this hook's per-record
@@ -352,6 +346,29 @@ export function useAgentsViewModel({
   );
 
   const allAgents = liveAgents.length > 0 ? liveAgents : agents;
+  const storedDefault = appConfig?.newChatDefault?.agent;
+  const chosenDefault = allAgents.find((agent) => agent.slug === storedDefault);
+  const defaultAgent =
+    chosenDefault ??
+    allAgents.find(
+      (agent) => !agent.project && agentRunnability(agent).runnable,
+    );
+  const defaultExecution = useMemo(() => {
+    const fields = defaultAgent
+      ? formFromAgent(defaultAgent)
+      : createEmptyAgentForm();
+    return {
+      modelId: fields.modelId,
+      execution: {
+        ...fields.execution,
+        approvalMode: undefined,
+      },
+    };
+  }, [defaultAgent]);
+  const blankDraft = useMemo(
+    () => ({ ...createEmptyAgentForm(), ...defaultExecution }),
+    [defaultExecution],
+  );
 
   // The selection is URL-driven, so browser navigation must restore the
   // editor state as well as its mode. Entering /agents/new outside handleNew
@@ -373,8 +390,7 @@ export function useAgentsViewModel({
       // guard armed for a form nobody can see.
       const blank = createEmptyAgentForm(defaultManagedRuntimeId);
       setIsCreating(false);
-      setStartingPointChosen(false);
-      setCopyPicking(false);
+      setCopySource(undefined);
       setEngineKindOverride(null);
       setForm(blank);
       setSavedForm(blank);
@@ -391,16 +407,15 @@ export function useAgentsViewModel({
       return;
     }
 
-    const base = createNewAgentForm(undefined, defaultManagedRuntimeId);
-    setStartingPointChosen(false);
-    setCopyPicking(false);
+    const base = blankDraft;
+    setCopySource(undefined);
     setEngineKindOverride(null);
     setForm(base);
     setSavedForm(base);
     setActionError(null);
     setValidationErrors({});
     setEnableError(null);
-  }, [defaultManagedRuntimeId, urlSlug]);
+  }, [blankDraft, defaultManagedRuntimeId, urlSlug]);
 
   useEffect(() => {
     if (!authoritativeLoadedAgent || isCreating || draftDirty.current) {
@@ -413,76 +428,21 @@ export function useAgentsViewModel({
     setIsLocked(true);
   }, [authoritativeLoadedAgent, isCreating]);
 
-  // archive#3662: CREATE ONLY. A new Agent's form is built
-  // before the connections query resolves, so it legitimately picks up the
-  // managed runtime once it does. Applying the same fill to a LOADED Agent
-  // re-created the binding the heal had just removed — an absent binding on a
-  // persisted record is Station's own engine, not a form that has not loaded
-  // yet, and the two are indistinguishable from inside this effect.
   useEffect(() => {
-    if (!isCreating || !defaultManagedRuntimeId) {
-      return;
-    }
+    if (!isCreating || copySource) return;
     setForm((current) =>
-      current.execution.agentConnectionId
-        ? current
-        : {
-            ...current,
-            execution: {
-              ...current.execution,
-              agentConnectionId: defaultManagedRuntimeId,
-            },
-          },
+      current.name || current.prompt ? current : blankDraft,
     );
     setSavedForm((current) =>
-      current.execution.agentConnectionId
-        ? current
-        : {
-            ...current,
-            execution: {
-              ...current.execution,
-              agentConnectionId: defaultManagedRuntimeId,
-            },
-          },
+      current.name || current.prompt ? current : blankDraft,
     );
-  }, [defaultManagedRuntimeId, isCreating]);
+  }, [blankDraft, copySource, isCreating]);
 
-  /**
-   * Whether THIS engine delivers a system prompt of its own — the matrix
-   * answer `validateAgentForm` needs. Hoisted out of `validate` because the
-   * form has to say the field is required BEFORE the button is pressed
-   * (archive#3741), and the button has to be gated on the same answer.
-   */
-  const engineDeliversNativePrompt =
-    resolveEngineCapabilityMatrix(
-      form.execution.agentConnectionId,
-      agentConnections.find(
-        (connection) => connection.id === form.execution.agentConnectionId,
-      ),
-    ).systemPrompt.state === 'native';
-  /**
-   *.and whether this particular agent must author one. The reserved
-   * `station` Agent runs on Station's own prompt, so the same predicate the
-   * save applies is the one the asterisk reads.
-   */
-  const promptIsRequired = requiresAuthoredAgentPrompt(
-    form.slug,
-    engineDeliversNativePrompt,
+  const formErrors = useMemo(
+    () => validateAgentForm(form, isCreating),
+    [form, isCreating],
   );
-
-  const formErrors = validateAgentForm(form, isCreating, {
-    requiresPrompt: engineDeliversNativePrompt,
-  });
-
   const validate = (): boolean => {
-    // DESIGN.md §4: engine readiness is NOT a post-submit validation any
-    // more. Create is disabled until an engine is chosen and that engine is
-    // Ready (`createEngineReady` below), with the fixing action shown inline
-    // beside the unready engine — so the state this error described can no
-    // longer be reached by pressing the button. Since archive#3741 the same
-    // holds for the required fields: Create is disabled while any of them is
-    // empty, so these messages are reachable only from Save on a loaded
-    // agent, never as the answer to pressing Create.
     setValidationErrors(formErrors);
     return Object.keys(formErrors).length === 0;
   };
@@ -542,10 +502,14 @@ export function useAgentsViewModel({
         : 'absent';
     },
     refusal: (error) =>
-      error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      error.code === 'STATION_ENGINE_IS_APP_SETTING'
+      (error instanceof StationHttpError &&
+        error.status >= 400 &&
+        error.status < 500 &&
+        error.persisted === false) ||
+      (error &&
+        typeof error === 'object' &&
+        'code' in error &&
+        error.code === 'STATION_ENGINE_IS_APP_SETTING')
         ? { said: agentSaveErrorMessage(error) }
         : undefined,
     onSaved: (result, input) => {
@@ -622,92 +586,44 @@ export function useAgentsViewModel({
     );
   }, [dirty, pendingCreatedSlug]);
 
-  function handleNew(initialForm?: Partial<AgentFormData>) {
-    if (dirty && !initialForm && urlSlug !== 'new') {
-      // Same single decision; the URL effect prepares the blank form.
-      urlSelect('new');
-      return;
-    }
-    guard(() => {
-      // When this action changes the URL, the URL effect must retain the form
-      // prepared below instead of replacing the starting point just chosen.
+  function handleNew() {
+    if (!dirty) {
       createNavigationRef.current = urlSlug !== 'new';
-      urlSelect('new');
       setIsCreating(true);
-      setStartingPointChosen(false);
-      setCopyPicking(false);
-      setEngineKindOverride(null);
-      const base = createNewAgentForm(initialForm, defaultManagedRuntimeId);
-      setForm(base);
-      setSavedForm(base);
-      setActionError(null);
-      setValidationErrors({});
-    });
+      handleBlank();
+    }
+    urlSelect('new');
   }
 
-  /** §4 "Run it on Station": Station's engine, Basics + §3.3 + Instructions. */
-  function handleStartWithModel() {
-    setEngineKindOverride('model');
-    setForm((current) => ({
-      ...current,
-      execution: {
-        ...current.execution,
-        agentConnectionId: defaultManagedRuntimeId,
-        // Deliberately unset: "use the app default", the §3.3 picker's own
-        // default option. This used to capture whichever connection was ready
-        // AT THIS INSTANT, which wrote an empty id whenever the connections
-        // query had not resolved yet and left Create permanently disabled
-        // beside a picker listing a Ready connection (archive#3743).
-        // `resolveStationModelBinding` reads the live list instead.
-        modelConnectionId: '',
-        runtimeOptions: {},
-        modelOptions: {},
-      },
-    }));
-    setStartingPointChosen(true);
-  }
-
-  /**
-   * §4 "Wrap an installed agent CLI": the CLI is chosen in §3.2's radio list,
-   * NOT here — binding the first enabled engine would create an agent on an
-   * engine nobody named, and Create is gated on the choice being made.
-   */
-  function handleStartWithCli() {
-    setEngineKindOverride('cli');
-    setForm((current) => ({
-      ...current,
-      execution: {
-        ...current.execution,
-        agentConnectionId: '',
-        modelConnectionId: '',
-        runtimeOptions: {},
-        modelOptions: {},
-      },
-    }));
-    setStartingPointChosen(true);
+  function handleBlank() {
+    setCopySource(undefined);
+    setEngineKindOverride(null);
+    setForm(blankDraft);
+    setSavedForm(blankDraft);
+    setActionError(null);
+    setValidationErrors({});
   }
 
   /** §4 "Copy an existing agent": every field, name "<original> copy". */
   function handleCopyAgent(source: AgentData) {
     const copied = cloneableAgentFields(source);
     const next: AgentFormData = {
-      ...createEmptyAgentForm(defaultManagedRuntimeId),
+      ...createEmptyAgentForm(),
       ...copied,
-      name: `${source.name} copy`,
-      slug: `${source.slug}-copy`,
+      name: `${source.name.slice(0, 95)} copy`,
+      slug: `${source.slug.slice(0, 45)}-copy`,
     };
     setEngineKindOverride(null);
     setForm(next);
     setSavedForm(next);
-    setCopyPicking(false);
-    setStartingPointChosen(true);
+    setCopySource(source);
+    setActionError(null);
+    setValidationErrors({});
   }
 
   function handleDuplicate(source: AgentData) {
     guard(() => {
       setIsCreating(true);
-      setStartingPointChosen(true);
-      setCopyPicking(false);
       handleCopyAgent(source);
       if (urlSlug === 'new') return;
       // Confirming the discard prompt does not make the form clean in this
@@ -743,8 +659,11 @@ export function useAgentsViewModel({
     // Keyboard/form submission reaches this handler without consulting the
     // disabled button. Do not create an Agent on an explicitly unready
     // connection just because another connection happens to be ready.
-    if (isCreating && !createEngineReady) return;
     if (isSaving || !validate()) return;
+    if (isCreating && !createEngineReady) {
+      setActionError('Choose a ready engine or provider under Runs on.');
+      return;
+    }
     if (!isCreating) {
       if (
         !selectedSlug ||
@@ -766,7 +685,10 @@ export function useAgentsViewModel({
     try {
       setCreatingSave(true);
       setActionError(null);
-      const savedSnapshot = structuredClone(form);
+      const savedSnapshot = structuredClone({
+        ...form,
+        name: form.name.trim(),
+      });
       if (isCreating) {
         const payload = buildAgentPayload(savedSnapshot, { isCreating: true });
         // Select the slug the SERVER assigned, not the one typed into the
@@ -949,18 +871,45 @@ export function useAgentsViewModel({
     stationEngineSelectable: stationModelBinding.kind === 'resolved',
     namedCliEngineSelectable: isAgentConnectionSelectable(formBoundConnection),
   });
-  /**
-   * archive#3741: Create refused with "System prompt is required" for a field
-   * the form never marked, on a section the person was not looking at. The
-   * field says it is required now, and pressing Create is not how you find
-   * out — the button is disabled while the form is incomplete, exactly as it
-   * already was for an unready engine.
-   */
-  const createBlocked = createIsBlocked({
-    isCreating,
-    engineReady: createEngineReady,
-    formErrors,
-  });
+  const draftConnection = form.execution.agentConnectionId;
+  const creationRoute = agentRunsOn(
+    {
+      engineId: resolveEngineCapabilityMatrix(
+        draftConnection,
+        formBoundConnection,
+      ).engineId,
+      execution: {
+        ...(draftConnection && {
+          agentConnectionId: engineConnectionId(draftConnection),
+        }),
+        modelConnectionId: form.execution.modelConnectionId,
+        credentialProfileRef: form.execution.credentialProfileRef,
+        modelId: form.modelId || undefined,
+      },
+      modelOptions: (copySource ?? defaultAgent)?.modelOptions,
+    },
+    agentConnections,
+    modelConnections,
+    {
+      providerId: appConfig?.defaultLLMProvider,
+      model: appConfig?.defaultModel,
+    },
+  );
+  const defaultRouteSelected =
+    !copySource &&
+    form.execution.agentConnectionId ===
+      blankDraft.execution.agentConnectionId &&
+    form.execution.modelConnectionId ===
+      blankDraft.execution.modelConnectionId &&
+    form.execution.credentialProfileRef ===
+      blankDraft.execution.credentialProfileRef &&
+    form.modelId === blankDraft.modelId;
+  const creationRunsOn = [
+    chosenDefault && defaultRouteSelected ? 'Same as new chats' : undefined,
+    creationRoute.text,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   function handleConfigureConnection() {
     const connectionId = selectedAgent?.execution?.agentConnectionId;
@@ -1027,18 +976,14 @@ export function useAgentsViewModel({
     setForm,
     setIsLocked,
     setSavedForm,
-    startingPointChosen,
-    copyPicking,
-    setCopyPicking,
-    handleStartWithModel,
-    handleStartWithCli,
+    copySource,
+    creationRunsOn,
+    handleBlank,
     handleCopyAgent,
     handleDuplicate,
     handleFixAgent: navigateFix,
     engineKind,
     setEngineKindOverride,
-    createBlocked,
-    promptIsRequired,
     createdNotice:
       createdParam && !isCreating && form.name ? `${form.name} created.` : null,
     stationConnectionId: defaultManagedRuntimeId,

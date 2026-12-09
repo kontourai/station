@@ -360,3 +360,23 @@ test('only a consent naming the current source instance grants the foreground wi
   expect(saved?.autoApprove).toEqual(['mcp/reports/*']);
   expect(saved?.askBeforeUse).toEqual(['mcp/reports/remove']);
 });
+
+test('creates an agent with empty instructions', async () => {
+  const { create, configLoader } = fixture();
+  const result = await create({
+    name: 'Native helper',
+    prompt: '',
+    execution: { agentConnectionId: 'codex' },
+  });
+  expect(result.status).toBe(201);
+  expect((await configLoader.loadAgent(result.body.data.slug)).prompt).toBe('');
+});
+
+test('creates a Station-engine agent with empty instructions', async () => {
+  const { create, configLoader } = fixture();
+  const result = await create({ name: 'Local helper', prompt: '' });
+  expect(result.status).toBe(201);
+  const saved = await configLoader.loadAgent(result.body.data.slug);
+  expect(saved.prompt).toBe('');
+  expect(saved.execution?.agentConnectionId).toBeUndefined();
+});

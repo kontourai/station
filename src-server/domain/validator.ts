@@ -6,10 +6,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import {
-  requiresAgentPrompt,
-  requiresAuthoredAgentPrompt,
-} from '@kontourai/station-contracts/agent-validation';
-import {
   type AppConfig,
   appConfigSemanticError,
 } from '@kontourai/station-contracts/config';
@@ -69,12 +65,7 @@ class SchemaValidator {
   /**
    * Validate agent specification
    */
-  /**
-   * `slug` is what lets the authored-prompt rule answer for the reserved
-   * `station` identity (archive#3662) — see `requiresAuthoredAgentPrompt`.
-   * Optional so the shape-only callers that have no slug are unchanged.
-   */
-  validateAgentSpec(data: unknown, slug?: string): asserts data is AgentSpec {
+  validateAgentSpec(data: unknown, _slug?: string): asserts data is AgentSpec {
     // #3276: the audience gets its own reason ahead of the schema, whose
     // `oneOf` can only say that none of the three shapes matched.
     const audienceRefusal =
@@ -89,7 +80,6 @@ class SchemaValidator {
         [],
       );
     this.validate('agent', data);
-    this.validateAgentSemantics(data as AgentSpec, slug);
   }
 
   /**
@@ -113,18 +103,6 @@ class SchemaValidator {
       const errors = validator.errors || [];
       const message = this.formatErrors(schemaName, errors);
       throw new ValidationError(message, errors);
-    }
-  }
-
-  private validateAgentSemantics(spec: AgentSpec, slug?: string): void {
-    if (
-      requiresAuthoredAgentPrompt(slug, requiresAgentPrompt(spec)) &&
-      (!spec.prompt || spec.prompt.trim().length === 0)
-    ) {
-      throw new ValidationError(
-        'Invalid agent configuration:\n  /prompt: System prompt is required for managed agents',
-        [],
-      );
     }
   }
 
