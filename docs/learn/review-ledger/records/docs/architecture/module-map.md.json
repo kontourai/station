@@ -1824,7 +1824,11 @@
 
     "docs/architecture/modules/work-and-projects.md",
 
-    "src-server/services/setup-bundle/setup-bundle-service.ts"
+    "src-server/services/setup-bundle/setup-bundle-service.ts",
+
+    "src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx",
+
+    "src-ui/src/components/chat-dock/ChatPalette.tsx"
   ],
 
   "checks": [

@@ -232,6 +232,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'diffStyle',
         'diffWrap',
         'inboxScope',
+        'inboxStatus',
         'inboxOpen',
         'inboxSections',
         'projectSidebarCollapsed',

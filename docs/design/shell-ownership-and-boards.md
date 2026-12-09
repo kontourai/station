@@ -219,9 +219,9 @@ actions on desktop, web and mobile. Its accessible name and tooltip report
 available update details, app download progress and restart readiness, with an
 indicator when attention is needed. Notifications stay in the header.
 
-Open chats and composer drafts no longer form sidebar sections. Their
-conversation and draft state remains in the chat dock and its inbox; the map
-does not duplicate that transient work. The obsolete section-visibility
+By default, open chats and drafts appear in the chat dock and its inbox.
+The [Chat workspace preview](chat-composer.md#chat-workspace-preview) lists
+chats under their projects and keeps drafts in the chat composer. The obsolete section-visibility
 controls are removed from Appearance. Older device settings and preference
 backups retain their stored section values for compatibility.
 
