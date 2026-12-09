@@ -39,6 +39,11 @@ function discardLosses(
     };
   if (inspection.state === 'unreadable')
     return { lines: [inspection.detail], blocked: true };
+  if (inspection.containsSubmodules)
+    return {
+      lines: inspection.blockedDetail ? [inspection.blockedDetail] : [],
+      blocked: true,
+    };
   if (inspection.turnRunning)
     return {
       lines: ['A turn is running here. Wait for it to finish.'],

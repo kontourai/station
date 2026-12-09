@@ -100,6 +100,8 @@ const DISCARD_REFUSAL_COPY: Partial<
   'session-running': 'A turn is running here. Wait for it to finish.',
   'uncommitted-changes':
     'The folder has uncommitted changes. Close this and open Discard again to review them.',
+  'worktree-has-submodules':
+    'This worktree contains submodules, and Station does not remove those. Remove it with Git yourself, then discard again.',
   'branch-moved':
     'The branch changed since you opened Discard. Close this and open Discard again to review it.',
   'branch-checked-out-elsewhere':
@@ -123,6 +125,7 @@ const REFUSAL_STATUS: Record<WorktreeOutputSettlementRefusal, 404 | 409> = {
   'worktree-missing': 409,
   'unsafe-repository-config': 409,
   'uncommitted-changes': 409,
+  'worktree-has-submodules': 409,
   'branch-moved': 409,
   'removal-failed': 409,
   'folder-left-behind': 409,
@@ -209,6 +212,14 @@ export function createWorktreeOutputSettlementRoutes(deps: {
       person(c.req.raw)
         ? await settlements.inspectForDiscard({ sessionId: owner, metadata })
         : undefined;
+    if (
+      inspection &&
+      (inspection.state === 'present' || inspection.state === 'missing') &&
+      inspection.containsSubmodules
+    ) {
+      inspection.blockedDetail =
+        DISCARD_REFUSAL_COPY['worktree-has-submodules'];
+    }
     return c.json(
       {
         success: true,

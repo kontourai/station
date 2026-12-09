@@ -174,7 +174,9 @@ disk after a failed discard, `unreadable` with a detail, or
 ignored paths a removal deletes), `commitsNotOnBase` (`null` when the branch
 has commits and the base names no branch to compare with), `baseBranch`,
 `turnRunning` and `branchCheckedOutElsewhere`. That read runs Git, one at a
-time for a Session; the plain read does not. When the folder itself is gone,
+time for a Session; the plain read does not. When Git holds submodule data for
+the worktree, inspection returns `containsSubmodules: true` and a
+server-authored `blockedDetail`. When the folder itself is gone,
 `missing` includes `folderMissing: true` and the branch `head` if available.
 Use that head as `expectedHead` when confirming or finishing a discard.
 
@@ -199,7 +201,9 @@ in it. A discard removes files the repository ignores without
 listed (`ignoredEntries`). When the folder is already gone at inspection,
 the record carries `folderAlreadyMissing: true`; its last uncommitted state
 and ignored files could not be read. If Git still lists the worktree,
-Station clears that entry with `git worktree remove`. A discard is refused while the branch has moved on
+Station clears that entry with `git worktree remove`. A worktree with
+submodule data is refused even when the folder is missing or
+`acceptUncommittedLoss` is true. A discard is refused while the branch has moved on
 or another checkout has it; only when it completes an earlier discard whose
 worktree is already gone does it keep the branch in those cases, and the
 record says so (`branchKept`). A `kept` base must name a local or
@@ -215,7 +219,8 @@ checked again after Station's Git and forge reads, immediately before anything
 is recorded or removed. A refusal answers 409 (404 for a Session without its
 own worktree, or `authority-changed`) with a `code` such as
 `already-settled`, `request-key-mismatch`, `settlement-pending`,
-`session-running`, `uncommitted-changes`, `branch-checked-out-elsewhere`,
+`session-running`, `uncommitted-changes`, `worktree-has-submodules`,
+`branch-checked-out-elsewhere`,
 `branch-moved`, `removal-failed`, `folder-left-behind`,
 `worktree-path-not-a-directory`, `worktree-replaced`,
 `repository-missing`, `base-detached`, `base-is-session-branch`,

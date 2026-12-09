@@ -263,6 +263,8 @@ export type WorktreeDiscardInspection =
       folderMissing?: true;
       /** The branch head (or pending discard's recorded head); send as `expectedHead`. */
       head?: string;
+      containsSubmodules?: boolean;
+      blockedDetail?: string;
       turnRunning?: boolean;
       branchCheckedOutElsewhere?: boolean;
     }
@@ -283,6 +285,10 @@ export type WorktreeDiscardInspection =
        * discard removes them with the folder and asks for no acceptance.
        */
       ignoredFiles: number;
+      /** Git still holds submodule data for this worktree. */
+      containsSubmodules?: boolean;
+      /** Host-authored explanation when the worktree contains submodules. */
+      blockedDetail?: string;
       /**
        * `false` when every commit is on the base branch, or the branch has
        * none of its own. `null` when it has commits and the base names no
@@ -327,13 +333,12 @@ export type WorktreeOutputSettlementRefusal =
   | 'worktree-missing'
   | 'unsafe-repository-config'
   | 'uncommitted-changes'
+  | 'worktree-has-submodules'
   | 'branch-moved'
   /**
    * Git did not remove the worktree, and the answer's sentence says which
-   * way: it is locked in Git, Git refused for another reason, or Git stopped
-   * partway because a file is in use or a folder cannot be written. In the
-   * last case, unlike every other refusal, part of the folder may already
-   * be gone. The discard stays pending.
+   * way: it is locked, Git refused, Git could not finish, or Git was
+   * interrupted by a signal. The discard stays pending.
    */
   | 'removal-failed'
   /**

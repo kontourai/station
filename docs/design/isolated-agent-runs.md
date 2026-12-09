@@ -211,6 +211,11 @@ requester). A new discard can also start with the folder already missing.
 It clears any matching worktree entry with the same Git command and deletes
 the branch at the recorded head. Its evidence has `folderAlreadyMissing: true`
 because Station could not observe the folder's last uncommitted state.
+When Git holds submodule repositories under its worktree record, Station
+refuses the discard before writing an intent, including when the worktree
+folder has already been deleted. For a populated submodule outside that
+record, a plain `git worktree remove` can refuse before a forced removal
+would have been attempted.
 
 **Cleanup policy.** Session-exit cleanup records
 `cleaned-up-without-decision` only when it removed the worktree and no

@@ -1,15 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, realpathSync, type Stats } from 'node:fs';
 import { lstat, mkdir, readdir, readFile, rm } from 'node:fs/promises';
-import {
-  basename,
-  dirname,
-  isAbsolute,
-  join,
-  relative,
-  resolve,
-  sep,
-} from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { EngineId } from '@kontourai/station-contracts/provider';
 import { WORKTREE_UNAVAILABLE_CODE } from '@kontourai/station-contracts/provider-failure';
 import {
@@ -34,7 +26,10 @@ import { spawnGit } from '../../utils/git-exec.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { createLogger } from '../../utils/logger.js';
 import { expandTilde } from '../../utils/paths.js';
-import { locateGitDirectories } from './git-directory-confinement.js';
+import {
+  locateGitDirectories,
+  readSmallRegularFile,
+} from './git-directory-confinement.js';
 import {
   type LiveRepository,
   RepositoryConfigRefusedError,
@@ -186,10 +181,16 @@ export type SessionWorktreeInspection =
       dirty: boolean;
       /** Ignored paths `git status` listed; a removal deletes them too. */
       ignoredEntries: number;
+      containsSubmodules: boolean;
       /** Another checkout has the Session's branch checked out. */
       checkedOutElsewhere: boolean;
     }
-  | { kind: 'folder-missing'; head?: string; checkedOutElsewhere: boolean }
+  | {
+      kind: 'folder-missing';
+      head?: string;
+      checkedOutElsewhere: boolean;
+      containsSubmodules: boolean;
+    }
   /** A folder exists without this worktree's Git record or branch. */
   | { kind: 'missing' }
   | {
@@ -214,6 +215,7 @@ export type SessionWorktreeDiscard =
       kind: 'refused';
       reason:
         | 'uncommitted-changes'
+        | 'submodules'
         | 'branch-moved'
         | 'branch-checked-out-elsewhere'
         | 'unsafe-config'
@@ -261,6 +263,42 @@ function lstatOrMissing(path: string): Stats | undefined {
   }
 }
 
+function recordContainsSubmodules(gitDir: string): boolean {
+  return lstatOrMissing(join(gitDir, 'modules')) !== undefined;
+}
+
+function worktreeRecordFolder(gitDir: string, pointer: string): string {
+  // worktree.useRelativePaths makes the pointer relative to the Git record.
+  return canonicalizePath(dirname(resolve(gitDir, pointer.trim())));
+}
+
+async function registeredWorktreeContainsSubmodules(
+  commonDir: string,
+  folder: string,
+): Promise<boolean> {
+  const records = join(commonDir, 'worktrees');
+  const expected = canonicalizePath(folder);
+  let matched = false;
+  for (const entry of await readdir(records, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const gitDir = join(records, entry.name);
+    const pointer = await readSmallRegularFile(
+      join(gitDir, 'gitdir'),
+      8 * 1024,
+    ).catch(() => null);
+    if (
+      !pointer ||
+      worktreeRecordFolder(gitDir, pointer.toString('utf8')) !== expected
+    )
+      continue;
+    if (recordContainsSubmodules(gitDir)) return true;
+    matched = true;
+  }
+  if (!matched)
+    throw new Error('The listed worktree Git record could not be read.');
+  return false;
+}
+
 /** #4771: why a discard keeps the Session's branch, or `undefined`. */
 function branchKeptReason(
   tip: string,
@@ -292,6 +330,12 @@ const UNCOMMITTED_REFUSAL = {
   kind: 'refused',
   reason: 'uncommitted-changes',
   detail: 'The worktree has uncommitted or untracked changes.',
+} as const;
+
+export const SUBMODULE_REFUSAL = {
+  kind: 'refused',
+  reason: 'submodules',
+  detail: 'Git holds submodule data for this worktree.',
 } as const;
 
 /** #4507: what finalizing a Task-owned worktree did. */
@@ -1047,11 +1091,7 @@ export class WorktreeProvisioningService {
       } catch {
         continue;
       }
-      // `worktree.useRelativePaths` writes it relative to its admin folder.
-      const pointer = isAbsolute(gitdir)
-        ? gitdir
-        : resolve(join(admin, name), gitdir);
-      if (canonicalizePath(dirname(pointer)) !== folder) continue;
+      if (worktreeRecordFolder(join(admin, name), gitdir) !== folder) continue;
       await rm(join(admin, name), { recursive: true, force: true });
     }
   }
@@ -1299,6 +1339,12 @@ export class WorktreeProvisioningService {
           kind: 'folder-missing',
           ...(tip.kind === 'tip' ? { head: tip.commit } : {}),
           checkedOutElsewhere: checkouts.elsewhere,
+          containsSubmodules:
+            checkouts.registered &&
+            (await registeredWorktreeContainsSubmodules(
+              opened.repository.commonDir,
+              metadata.path,
+            )),
         };
       } finally {
         await opened.repository.dispose();
@@ -1343,6 +1389,8 @@ export class WorktreeProvisioningService {
         kind: 'present',
         head: head.commit,
         ...(await this.worktreeStatus(worktree)),
+        containsSubmodules:
+          layout !== null && recordContainsSubmodules(layout.gitDir),
         checkedOutElsewhere: checkouts.elsewhere,
       };
     } finally {
@@ -1586,7 +1634,7 @@ export class WorktreeProvisioningService {
     metadata: WorktreeSessionMetadata,
   ): Promise<
     | { repository: LiveRepository }
-    | { refused: Extract<SessionWorktreeDiscard, { kind: 'refused' }> }
+    | { refused: { kind: 'refused'; reason: 'unsafe-config'; detail: string } }
   > {
     try {
       return {
@@ -1685,6 +1733,9 @@ export class WorktreeProvisioningService {
       }
     | Extract<SessionWorktreeDiscard, { kind: 'refused' }>
   > {
+    const hasSubmoduleStorage = () =>
+      registeredWorktreeContainsSubmodules(repository.commonDir, metadata.path);
+    if (await hasSubmoduleStorage()) return SUBMODULE_REFUSAL;
     let status: { dirty: boolean; ignoredEntries: number } | undefined;
     if (lstatOrMissing(metadata.path)) {
       let worktree: LiveRepository;
@@ -1706,20 +1757,32 @@ export class WorktreeProvisioningService {
       }
       if (status.dirty && !acceptUncommittedLoss) return UNCOMMITTED_REFUSAL;
     }
-    const removed = await this.git.run(
-      [
-        '-C',
-        repository.top,
-        ...repository.repoArgs,
-        'worktree',
-        'remove',
-        ...(status && acceptUncommittedLoss ? ['--force'] : []),
-        metadata.path,
-      ],
-      // Every exit is read here. Git refuses with 128, and stops partway
-      // through deleting the folder with another code (255 on POSIX).
-      { allowAnyCode: true, env: repository.env },
-    );
+    const remove = (force: boolean) =>
+      this.git.run(
+        [
+          '-C',
+          repository.top,
+          ...repository.repoArgs,
+          'worktree',
+          'remove',
+          ...(force ? ['--force'] : []),
+          metadata.path,
+        ],
+        { allowAnyCode: true, env: repository.env },
+      );
+    // Git checks populated submodules before checking for uncommitted files.
+    // Without that check, --force would remove even a manually populated submodule.
+    let removed = await remove(false);
+    if (removed.code === 128 && /containing submodules/.test(removed.stderr))
+      return SUBMODULE_REFUSAL;
+    if (
+      removed.code === 128 &&
+      /modified or untracked files/.test(removed.stderr)
+    ) {
+      if (!status || !acceptUncommittedLoss) return UNCOMMITTED_REFUSAL;
+      if (await hasSubmoduleStorage()) return SUBMODULE_REFUSAL;
+      removed = await remove(true);
+    }
     if (removed.code === 0)
       return {
         kind: 'removed',
@@ -1730,14 +1793,6 @@ export class WorktreeProvisioningService {
             }
           : {}),
       };
-    // Without `--force`, git itself refuses a worktree that gained a change
-    // after the check above; the change is kept. Only a refusal (128) is
-    // read for it: another exit's text names paths, which may hold the words.
-    if (
-      removed.code === 128 &&
-      /modified or untracked files/.test(removed.stderr)
-    )
-      return UNCOMMITTED_REFUSAL;
     throw new WorktreeRemovalError(
       `git worktree remove failed with ${removed.signal ?? `code ${removed.code}`}: ${removed.stderr.trim() || removed.stdout.trim()}`,
       removed.signal

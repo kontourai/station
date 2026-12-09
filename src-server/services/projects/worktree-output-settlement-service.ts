@@ -28,6 +28,7 @@ import {
   folderLeftDetail,
   type SessionWorktreeDiscard,
   type SessionWorktreeInspection,
+  SUBMODULE_REFUSAL,
   sessionExitWorktreeMetadata,
   type WorktreeProvisioningService,
   type WorktreeTerminalState,
@@ -132,6 +133,7 @@ const DISCARD_REFUSAL: Record<
 > = {
   ...INSPECTION_REFUSAL,
   'uncommitted-changes': 'uncommitted-changes',
+  submodules: 'worktree-has-submodules',
   'branch-moved': 'branch-moved',
   'branch-checked-out-elsewhere': 'branch-checked-out-elsewhere',
   'folder-left': 'folder-left-behind',
@@ -299,6 +301,7 @@ export class WorktreeOutputSettlementService {
           turnRunning:
             this.deps.isWorkspaceBusy?.(input.metadata.path) === true,
           branchCheckedOutElsewhere: inspection.checkedOutElsewhere,
+          containsSubmodules: inspection.containsSubmodules,
         };
       }
       if (inspection.kind === 'refused') {
@@ -333,6 +336,7 @@ export class WorktreeOutputSettlementService {
         head: inspection.head,
         uncommittedChanges: inspection.dirty,
         ignoredFiles: inspection.ignoredEntries,
+        containsSubmodules: inspection.containsSubmodules,
         commitsNotOnBase: ownCommits
           ? compared
             ? compared.kind === 'not-contained'
@@ -523,6 +527,11 @@ export class WorktreeOutputSettlementService {
   ): Promise<WorktreeOutputSettlementResult> {
     const inspection = await this.inspect(input, true);
     if (inspection.kind === 'refused') return inspection.result;
+    if (inspection.containsSubmodules)
+      return refused(
+        DISCARD_REFUSAL[SUBMODULE_REFUSAL.reason],
+        SUBMODULE_REFUSAL.detail,
+      );
     const head = inspection.head;
     if (!head)
       return refused(

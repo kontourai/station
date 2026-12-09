@@ -231,7 +231,11 @@ function settlementRoute(
       const body = await response.json();
       return body.data.inspection;
     },
-    discard: (requestKey: string, expectedHead: string) =>
+    discard: (
+      requestKey: string,
+      expectedHead: string,
+      acceptUncommittedLoss?: boolean,
+    ) =>
       app.request(path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -239,6 +243,7 @@ function settlementRoute(
           requestKey,
           outcome: 'discarded',
           expectedHead,
+          acceptUncommittedLoss,
         }),
       }),
   };
@@ -266,7 +271,121 @@ exec "$STATION_TEST_REAL_GIT" "$@"
   vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
 }
 
+async function configuredSubmodule(parent: string, repo: string) {
+  const source = join(parent, 'sub-source');
+  mkdirSync(source);
+  git(source, 'init', '--quiet', '--initial-branch=main');
+  git(source, 'commit', '--quiet', '--allow-empty', '-m', 'submodule base');
+  git(
+    repo,
+    '-c',
+    'protocol.file.allow=always',
+    'submodule',
+    'add',
+    '--quiet',
+    source,
+    'sub',
+  );
+  git(repo, 'commit', '--quiet', '-m', 'add submodule');
+  const a = await sessionWorktree(repo, 'session-a', { commit: false });
+  git(
+    a.metadata.path,
+    '-c',
+    'protocol.file.allow=always',
+    'submodule',
+    'update',
+    '--init',
+    '--quiet',
+  );
+  const sub = join(a.metadata.path, 'sub');
+  git(sub, 'switch', '--quiet', '-c', 'keepme');
+  git(sub, 'commit', '--quiet', '--allow-empty', '-m', 'local only');
+  const head = git(sub, 'rev-parse', 'keepme');
+  git(a.metadata.path, 'submodule', 'update', '--quiet');
+  return { a, sub, head, gitDir: git(sub, 'rev-parse', '--absolute-git-dir') };
+}
+
 describe('discard through the Session route (#6049)', () => {
+  test.each([
+    'clean',
+    'dirty with confirmed loss',
+    'deinitialised',
+    'folder missing',
+  ] as const)(
+    'refuses a worktree with submodule data (%s) before recording a discard',
+    async (state) => {
+      const { parent, repo, service, store } = fixture();
+      const { a, sub, gitDir, head } = await configuredSubmodule(parent, repo);
+      expect(git(sub, 'rev-list', '--branches', '--not', '--remotes')).toBe(
+        head,
+      );
+      const record = git(a.metadata.path, 'rev-parse', '--absolute-git-dir');
+      const dirty = state === 'dirty with confirmed loss';
+      if (dirty)
+        writeFileSync(
+          join(a.metadata.path, 'ordinary.txt'),
+          'uncommitted main checkout change\n',
+        );
+      if (state === 'deinitialised')
+        git(a.metadata.path, 'submodule', 'deinit', '--all', '--force');
+      const missing = state === 'folder missing';
+      if (missing) rmSync(a.metadata.path, { recursive: true });
+      const route = settlementRoute(service, a.metadata);
+      const inspection = await route.inspect();
+      expect(inspection).toMatchObject({
+        state: missing ? 'missing' : 'present',
+        containsSubmodules: true,
+        blockedDetail: expect.stringContaining('Remove it with Git yourself'),
+      });
+      const insert = vi.spyOn(store, 'insert');
+      const refused = await route.discard('submodule-data', a.head, dirty);
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toMatchObject({
+        code: 'worktree-has-submodules',
+        error:
+          'blockedDetail' in inspection ? inspection.blockedDetail : undefined,
+      });
+      expect(insert).not.toHaveBeenCalled();
+      expect(service.read('session-a')).toBeUndefined();
+      expect(existsSync(a.metadata.path)).toBe(!missing);
+      expect(existsSync(record)).toBe(true);
+      expect(
+        git(repo, '--git-dir', gitDir, 'rev-parse', 'refs/heads/keepme'),
+      ).toBe(head);
+      expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(a.head);
+    },
+  );
+
+  test('a populated gitlink without a modules directory is refused even with confirmed loss', async () => {
+    const { parent, repo, service } = fixture();
+    const { a, sub, gitDir, head } = await configuredSubmodule(parent, repo);
+    const record = git(a.metadata.path, 'rev-parse', '--absolute-git-dir');
+    const detached = join(parent, 'previous-submodule-storage');
+    renameSync(join(record, 'modules'), detached);
+    rmSync(sub, { recursive: true });
+    git(a.metadata.path, 'clone', '--quiet', join(detached, 'sub'), 'sub');
+    expect(existsSync(join(record, 'modules'))).toBe(false);
+    const localHead = git(sub, 'rev-parse', 'refs/remotes/origin/keepme');
+    expect(localHead).toBe(head);
+    expect(existsSync(gitDir)).toBe(false);
+    writeFileSync(
+      join(a.metadata.path, 'ordinary.txt'),
+      'uncommitted main checkout change\n',
+    );
+
+    const response = await settlementRoute(service, a.metadata).discard(
+      'manual-gitlink',
+      a.head,
+      true,
+    );
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: 'worktree-has-submodules',
+    });
+    expect(git(sub, 'rev-parse', 'refs/remotes/origin/keepme')).toBe(head);
+    expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(a.head);
+  });
+
   test('refuses an unfinished discard when its missing folder was restored and its branch advanced', async () => {
     const { parent, repo, store, service } = fixture();
     const a = await sessionWorktree(repo, 'session-a');

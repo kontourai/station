@@ -1759,6 +1759,19 @@ finish**. If part of the folder is left behind, Station shows you its path:
 delete that folder yourself, then discard again. Station does not delete a
 folder it can no longer check with Git.
 
+Station blocks discarding a worktree when Git holds submodule repositories
+for it, even after the submodules are deinitialized. Before removing it
+yourself, review the submodules for uncommitted changes, local branches,
+unpushed commits, and stashes. Save anything you need outside the worktree.
+When you are ready to remove the folder and its submodule repositories, run
+the following from a terminal, using your repository and worktree paths.
+
+```bash
+git -C "/path/to/repository" worktree remove --force "/path/to/worktree"
+```
+
+Open **Discard** again to remove the chat's branch and record the discard.
+
 You can also open **Project settings → Chat workspace → Kept worktrees** to
 open a chat or discard its worktree. Other linked checkouts leave out Project
 folders and checkouts where chats run directly. For paths with
