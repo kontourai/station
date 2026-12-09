@@ -106,6 +106,7 @@ interface RuntimeInitializationContext {
     mutateAgent: (slug: string, updater: (current: any) => any) => Promise<any>;
   };
   storageAdapter: FileStorageAdapter;
+  repositoryAcquisitions?: InitializeRuntimeDeps['repositoryAcquisitions'];
   skillService: SkillService;
   feedbackService: FeedbackService;
   voiceService: VoiceSessionService;
@@ -219,6 +220,7 @@ export function createRuntimeInitializationDeps(
     timers: context.timers,
     configLoader: context.configLoader,
     storageAdapter: context.storageAdapter,
+    repositoryAcquisitions: context.repositoryAcquisitions,
     validateProjectTools: context.validateProjectTools,
     resolveProjectToolServers: context.resolveProjectToolServers,
     codexBoundToolsEnabled: context.codexBoundToolsEnabled,

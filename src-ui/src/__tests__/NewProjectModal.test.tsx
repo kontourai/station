@@ -24,6 +24,14 @@ vi.mock('../hooks/useActiveStationName', () => ({
   useActiveStationName: () => 'Kontour Station',
 }));
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 const queryClients: QueryClient[] = [];
 function render(ui: Parameters<typeof renderView>[0]) {
   const client = new QueryClient();
@@ -695,7 +703,9 @@ describe('NewProjectModal', () => {
         }),
       );
       render(<NewProjectModal isOpen onClose={onCloseMock} />);
-      const open = await screen.findByRole('button', { name: 'Open project' });
+      const open = await screen.findByRole('button', {
+        name: 'Open project anyway',
+      });
       await waitFor(() => expect(open).toHaveProperty('disabled', false));
       fireEvent.click(open);
       await waitFor(() =>
@@ -1066,7 +1076,7 @@ describe('NewProjectModal', () => {
     expect(screen.queryByText(/Validation failed/)).toBeNull();
   });
 
-  test('reopening saved setup restores its immutable form and visible starter before continuing', async () => {
+  test('Finish setup opens an existing Project and keeps the saved continuation without applying a legacy layout', async () => {
     savedCreationFixture.enabled = true;
     projectsQueryState.data = [
       { slug: 'saved-project', name: 'Saved project' },
@@ -1116,47 +1126,18 @@ describe('NewProjectModal', () => {
     );
     try {
       const form = render(<NewProjectModal isOpen onClose={onCloseMock} />);
-      await screen.findByText(
-        'Saved setup: Saved project. Station checks the same request before continuing.',
-      );
-      await waitFor(() =>
-        expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
-          'Saved project',
-        ),
-      );
+      await screen.findByRole('dialog', {
+        name: 'Finish setting up Saved project',
+      });
+      const finish = await screen.findByRole('button', {
+        name: 'Finish setup',
+      });
+      await screen.findByRole('button', { name: 'Open project anyway' });
       expect(
-        (screen.getByLabelText(/Project folder/) as HTMLInputElement).value,
-      ).toBe('/saved/repository');
-      fireEvent.click(
-        screen.getByRole('button', { name: /^Choose project icon/ }),
-      );
-      expect(
-        screen
-          .getByRole('button', { name: 'No icon' })
-          .getAttribute('aria-pressed'),
-      ).toBe('true');
-      expect(screen.queryByText(/may already exist/)).toBeNull();
-      await screen.findByText(
-        'Project created. Retry the selected starter layout to finish setup.',
-      );
-      await waitFor(() =>
-        expect(
-          screen
-            .getByRole('button', { name: 'Retry layout' })
-            .matches(':disabled'),
-        ).toBe(false),
-      );
-      fireEvent.click(screen.getByRole('button', { name: 'Retry layout' }));
-      await waitFor(() =>
-        expect(applyProjectLayoutMock).toHaveBeenCalledWith(
-          'http://localhost:3000',
-          'saved-project',
-          'plugin:review',
-          expect.objectContaining({
-            creationRequestId: '1c1e8d6c-a5f4-4305-9c21-6d86a8cf94df',
-          }),
-        ),
-      );
+        screen.getByRole('button', { name: 'Set this aside' }),
+      ).toBeTruthy();
+      fireEvent.click(finish);
+      expect(applyProjectLayoutMock).not.toHaveBeenCalled();
       expect(createProjectMock).not.toHaveBeenCalled();
       await waitFor(() => expect(onCloseMock).toHaveBeenCalled());
       form.unmount();
@@ -1180,7 +1161,7 @@ describe('NewProjectModal', () => {
     }
   });
 
-  test('restored private fields and starter remain confined when the live modal changes accounts', async () => {
+  test('saved setup stays confined when the live modal changes accounts', async () => {
     savedCreationFixture.enabled = true;
     localStorage.setItem(
       JSON.stringify([
@@ -1200,11 +1181,9 @@ describe('NewProjectModal', () => {
       }),
     );
     const view = render(<NewProjectModal isOpen onClose={onCloseMock} />);
-    await waitFor(() =>
-      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
-        'Private A project',
-      ),
-    );
+    await screen.findByRole('dialog', {
+      name: 'Finish setting up Private A project',
+    });
     authorityState.key = 'account-b-epoch';
     authorityState.recoveryKey = 'account-b';
     view.rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
@@ -1217,14 +1196,11 @@ describe('NewProjectModal', () => {
     authorityState.key = 'creating-account-new-epoch';
     authorityState.recoveryKey = 'creating-account';
     view.rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
-    await waitFor(() =>
-      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
-        'Private A project',
-      ),
-    );
     expect(
-      (screen.getByLabelText(/Project folder/) as HTMLInputElement).value,
-    ).toBe('/private/account-a');
+      await screen.findByRole('dialog', {
+        name: 'Finish setting up Private A project',
+      }),
+    ).toBeTruthy();
   });
 
   test('derives the project name from the working directory until edited', async () => {
@@ -1524,11 +1500,11 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       createProjectMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
       await create();
 
-      await screen.findByText(/Saved setup: Audit Alpha/);
+      await screen.findByRole('dialog', {
+        name: 'Finish setting up Audit Alpha',
+      });
       expect(localStorage.getItem(savedSetupKey)).not.toBeNull();
-      // The saved setup disables the fieldset, so the field itself reads
-      // `:disabled` through it.
-      expect(screen.getByLabelText('Name').matches(':disabled')).toBe(true);
+      expect(screen.queryByLabelText('Name')).toBeNull();
       expect(screen.queryByText('Name taken')).toBeNull();
     });
 
@@ -2722,20 +2698,233 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(screen.getByText(/Repository acquisition failed/)).toBeTruthy();
   });
 
-  test('while a clone runs the foot hint says to keep the window open', async () => {
-    repositoryFixture.mutate.mockImplementation(() => new Promise(() => {}));
-    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+  function holdClone() {
+    const first = deferred<Response>();
+    repositoryFixture.mutate.mockImplementationOnce(
+      (
+        _url: string,
+        _method: string,
+        _options: unknown,
+        request: { requestId: string; sourceUrl: string },
+      ) => {
+        repositoryFixture.records.set(request.requestId, {
+          phase: 'acquiring',
+          canonicalRemote: 'git.example.com/acme/notes-api',
+          request,
+          updatedAt: new Date(Date.now() - 44000).toISOString(),
+        });
+        return first.promise;
+      },
+    );
+    return first;
+  }
+
+  test('creating header names the project and its canonical repository source', async () => {
+    const pending = holdClone();
+    const view = render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('ssh://git@git.example.com/acme/notes-api.git');
+    fireEvent.click(createProjectButton());
+    expect(
+      await screen.findByRole('dialog', { name: 'Creating Notes API' }),
+    ).toBeTruthy();
+    expect(
+      await screen.findByText('from git.example.com/acme/notes-api'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/git@|ssh:\/\//)).toBeNull();
+    view.unmount();
+    pending.resolve(Response.json({ success: false }, { status: 503 }));
+  });
+
+  test('the creating dialog waits for a Station-verified repository address', async () => {
+    const pending = deferred<Response>();
+    repositoryFixture.mutate.mockImplementationOnce(() => pending.promise);
+    const view = render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('ssh://git@draft.example.com/acme/notes-api.git');
+    fireEvent.click(createProjectButton());
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Creating Notes API',
+    });
+    expect(within(dialog).queryByText(/draft.example.com|git@/)).toBeNull();
+    view.unmount();
+    pending.resolve(Response.json({ success: false }, { status: 503 }));
+  });
+
+  test('clone shows three real steps, elapsed time, and the setup hint', async () => {
+    const pending = holdClone();
+    const view = render(<NewProjectModal isOpen onClose={onCloseMock} />);
     chooseClone();
     typeCloneUrl('https://git.example.com/acme/notes-api.git');
-
     fireEvent.click(createProjectButton());
-
+    const list = await screen.findByRole('list', {
+      name: 'Project setup steps',
+    });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    for (const label of ['Check the repository', 'Clone', 'Create the project'])
+      expect(within(list).getByText(label)).toBeTruthy();
+    expect(within(list).getByLabelText('In progress')).toBeTruthy();
+    expect(await within(list).findByText(/^0:4[4-9]$/)).toBeTruthy();
     expect(
-      await screen.findByText(
-        'Keep this window open until the clone finishes.',
+      screen.getByText(
+        'Keep this window open until setup finishes. If it closes early, New project offers to finish the setup next time.',
       ),
     ).toBeTruthy();
-    expect(createProjectButton().getAttribute('aria-busy')).toBe('true');
+    view.unmount();
+    pending.resolve(Response.json({ success: false }, { status: 503 }));
+  });
+
+  test('Cancel clone is the only action while running, consumes Escape, and preserves the URL', async () => {
+    const pending = holdClone();
+    const response = deferred<Response>();
+    repositoryFixture.mutate.mockImplementationOnce(async (url: string) => {
+      const id = url.split('/').at(-2)!;
+      const record = repositoryFixture.records.get(id) as Record<
+        string,
+        unknown
+      >;
+      expect(url).toMatch(/\/cancel$/);
+      const cancelled = { ...record, phase: 'cancelled' };
+      response.resolve(Response.json({ success: true, data: cancelled }));
+      pending.resolve(Response.json({ success: true, data: cancelled }));
+      return response.promise;
+    });
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    const url = 'https://git.example.com/acme/notes-api.git';
+    typeCloneUrl(url);
+    fireEvent.click(createProjectButton());
+    const cancel = await screen.findByRole('button', { name: 'Cancel clone' });
+    expect(screen.getAllByRole('button')).toEqual([cancel]);
+    fireEvent.keyDown(cancel, { key: 'Escape' });
+    expect(onCloseMock).not.toHaveBeenCalled();
+    fireEvent.click(cancel);
+    expect(
+      await screen.findByText('Clone stopped. Nothing was created.'),
+    ).toBeTruthy();
+    expect(screen.getByLabelText('Repository URL')).toHaveProperty(
+      'value',
+      url,
+    );
+    expect(createProjectMock).not.toHaveBeenCalled();
+  });
+
+  test('reopening a running clone keeps Cancel clone available through Stopping', async () => {
+    const pending = holdClone();
+    const first = render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://git.example.com/acme/notes-api.git');
+    fireEvent.click(createProjectButton());
+    await screen.findByText('from git.example.com/acme/notes-api');
+    const [id, record] = [...repositoryFixture.records][0]!;
+    first.unmount();
+    sessionStorage.clear();
+    pending.resolve(Response.json({ success: false }, { status: 503 }));
+    const stopping = deferred<Response>();
+    repositoryFixture.mutate.mockImplementationOnce((url: string) => {
+      expect(url.endsWith(`/${id}/cancel`)).toBe(true);
+      return stopping.promise;
+    });
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    await screen.findByText('This window closed before the clone finished.');
+    expect(
+      screen.getByText(/Keep this window open until setup finishes/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Finish setup' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel clone' }));
+    expect(
+      await screen.findByRole('button', { name: 'Stopping…' }),
+    ).toHaveProperty('disabled', true);
+    const cancelled = { ...(record as object), phase: 'cancelled' };
+    repositoryFixture.records.set(id, cancelled);
+    stopping.resolve(Response.json({ success: true, data: cancelled }));
+    expect(
+      await screen.findByText('Clone stopped. Nothing was created.'),
+    ).toBeTruthy();
+    expect(createProjectMock).not.toHaveBeenCalled();
+  });
+
+  test('reopening a failed clone shows the Station’s plain reason', async () => {
+    const pending = holdClone();
+    const first = render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://git.example.com/acme/notes-api.git');
+    fireEvent.click(createProjectButton());
+    await screen.findByText('from git.example.com/acme/notes-api');
+    const [id, record] = [...repositoryFixture.records][0]!;
+    first.unmount();
+    sessionStorage.clear();
+    repositoryFixture.records.set(id, {
+      ...(record as object),
+      phase: 'failed',
+      error: 'The repository could not be reached.',
+    });
+    pending.resolve(Response.json({ success: false }, { status: 503 }));
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    const recovery = await screen.findByRole('dialog', {
+      name: 'Finish setting up Notes API',
+    });
+    expect(
+      await within(recovery).findByText('The repository could not be reached.'),
+    ).toBeTruthy();
+  });
+
+  test('reopening after interruption offers Finish setup and retries the exact clone request', async () => {
+    const pending = holdClone();
+    const first = render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://git.example.com/acme/notes-api.git');
+    fireEvent.click(createProjectButton());
+    await screen.findByRole('dialog', { name: 'Creating Notes API' });
+    const [id, record] = [...repositoryFixture.records][0]!;
+    first.unmount();
+    sessionStorage.clear();
+    repositoryFixture.records.set(id, {
+      ...(record as object),
+      phase: 'failed',
+      interrupted: true,
+    });
+    pending.resolve(Response.json({ success: false }, { status: 503 }));
+
+    repositoryFixture.mutate.mockImplementationOnce(async (url: string) => {
+      expect(url.endsWith(`/${id}/retry`)).toBe(true);
+      return Response.json({
+        success: true,
+        data: {
+          ...(record as object),
+          phase: 'ready',
+          checkoutPath: '/fixture/checkout-2',
+        },
+      });
+    });
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    await screen.findByRole('dialog', { name: 'Finish setting up Notes API' });
+    expect(
+      await screen.findByText('Stopped when Station restarted.'),
+    ).toBeTruthy();
+    const steps = screen.getByRole('list', { name: 'Project setup steps' });
+    const glyphs = within(steps).getAllByRole('img');
+    expect(glyphs.map((glyph) => glyph.getAttribute('aria-label'))).toEqual([
+      'Done',
+      "Didn't finish",
+      'Not started',
+    ]);
+    expect(
+      glyphs.every((glyph) => !glyph.hasAttribute('data-lifecycle-state')),
+    ).toBe(true);
+    expect(screen.getByText("Clone. Didn't finish.")).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Open project anyway' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
+    await waitFor(() =>
+      expect(createProjectMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          repositoryAcquisitionId: id,
+          workingDirectory: '/fixture/checkout-2',
+        }),
+      ),
+    );
   });
 
   test('picking a project for a draft opens nothing, so its foot says nothing about what opens', () => {

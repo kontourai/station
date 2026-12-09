@@ -23,6 +23,9 @@ let active: { apiBase: string; authorityKey: string; isCurrent: () => boolean };
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => active,
 }));
+vi.mock('../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => 'Fixture Station',
+}));
 const clients: QueryClient[] = [];
 const reply = (data: unknown, status = 200) =>
   new Response(JSON.stringify({ success: status === 200, data }), {
@@ -130,6 +133,7 @@ function Harness({
     <WorkspaceSearchPalette
       find={find}
       projectId={projectId}
+      projects={findShell.projects}
       query={query}
       onQueryChange={setQuery}
       onClose={onClose}
@@ -152,6 +156,66 @@ function mount(
     </QueryClientProvider>,
   );
 }
+test('an unknown Project names the scope problem without a Retry', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json(
+        {
+          success: false,
+          error: 'Unknown project',
+          code: 'project_not_found',
+        },
+        { status: 400 },
+      ),
+    ),
+  );
+  mount(undefined, 'missing');
+  expect(
+    await screen.findByText("Can't find that project on this Station."),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+});
+
+test('search rows use the labeled field and show Partial for the source that returned them', async () => {
+  const page = search();
+  page.results.push({
+    ...page.results[0]!,
+    key: 'second',
+    title: 'Second message',
+  });
+  page.sources[1]!.state = 'partial';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => reply(page)),
+  );
+  mount(undefined, 'alpha');
+  expect(
+    screen.getByRole('combobox', { name: "Search this project's work" }),
+  ).toBeTruthy();
+  const results = await screen.findAllByRole('option');
+  expect(results).toHaveLength(2);
+  expect(results.every((result) => result.classList.contains('menu-row'))).toBe(
+    true,
+  );
+  expect(screen.getAllByText('Partial')).toHaveLength(1);
+  expect(within(screen.getByRole('listbox')).queryByText('Partial')).toBeNull();
+});
+
+test('an unavailable search retries on the same Station', async () => {
+  const transport = vi
+    .fn()
+    .mockImplementationOnce(async () => reply({}, 503))
+    .mockImplementationOnce(async () => reply(search()));
+  vi.stubGlobal('fetch', transport);
+  mount();
+  expect(
+    await screen.findByText("Couldn't search Fixture Station"),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('option')).toBeTruthy();
+});
+
 test('server-ranked message survives local text mismatch, names partial source, resolves exact event and pages canonical text', async () => {
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input)).pathname;
@@ -355,12 +419,10 @@ test('a new query never inherits completed source or empty verdicts during debou
   vi.stubGlobal('fetch', fetch);
   mount();
   await screen.findByRole('option');
-  expect(screen.getByText('Tasks: available')).toBeTruthy();
   fireEvent.change(screen.getByRole('combobox'), {
     target: { value: 'new query' },
   });
   expect(screen.queryByRole('option')).toBeNull();
-  expect(screen.queryByText('Tasks: available')).toBeNull();
   expect(screen.queryByText('No matching work on this Station')).toBeNull();
   await waitFor(() => expect(finish).toBeTypeOf('function'));
   expect(screen.queryByText('No matching work on this Station')).toBeNull();
@@ -380,7 +442,7 @@ test('Project search sends its scope to the authoritative search route', async (
   });
   vi.stubGlobal('fetch', fetch);
   mount(undefined, 'alpha');
-  expect(screen.getByRole('heading', { name: 'Search Project' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Search project' })).toBeTruthy();
   await waitFor(() => expect(fetch).toHaveBeenCalled());
   await waitFor(() =>
     expect(screen.getByRole('option', { name: /Agent response/ })).toBeTruthy(),
@@ -401,7 +463,7 @@ const findShell: GlobalFindShell = {
   frecency: [],
   runCommand: vi.fn(),
   projects: [
-    { slug: 'alpha', name: 'Alpha Project' },
+    { id: 'project-alpha-id', slug: 'alpha', name: 'Alpha Project' },
     { slug: 'beta', name: 'Beta Project' },
   ],
   connectedSearch: vi.fn(),
@@ -471,6 +533,60 @@ test('late work results keep the selected shell row and exact message Back resto
   );
   expect(screen.getByRole('listbox').scrollTop).toBe(64);
 });
+test.each([false, true])(
+  'work search shows the Project name in both surfaces (global find %s)',
+  async (globalFind) => {
+    const page = search('task');
+    page.results[0]!.scope.projectId = 'project-alpha-id';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (new URL(String(input)).pathname === '/api/search')
+          return reply(page);
+        return reply([]);
+      }),
+    );
+    mount(undefined, undefined, globalFind ? findShell : undefined);
+    const found = await screen.findByRole('option', {
+      name: /Task with no query in title/,
+    });
+    expect(within(found).getByText('Task · Alpha Project')).toBeTruthy();
+    expect(found.textContent).not.toContain('project-alpha-id');
+  },
+);
+
+test('Global find can widen an unknown Project search without losing its query', async () => {
+  const requests: Array<string | undefined> = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (new URL(String(input)).pathname !== '/api/search') return reply([]);
+      const body = JSON.parse(String(init?.body));
+      expect(body.query).toBe('cobalt');
+      requests.push(body.filters.projectId);
+      if (body.filters.projectId)
+        return Response.json(
+          {
+            success: false,
+            error: 'Unknown project',
+            code: 'project_not_found',
+          },
+          { status: 400 },
+        );
+      return reply(search('task'));
+    }),
+  );
+  mount(undefined, 'missing', findShell);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Search all projects' }),
+  );
+  await screen.findByRole('option', { name: /Task with no query in title/ });
+  expect(requests).toEqual(['missing', undefined]);
+  expect(
+    screen.getByRole('combobox', { name: 'Project scope' }),
+  ).toHaveProperty('value', '');
+});
+
 test('Project search filters chats by Project, widens in place and preserves the query', async () => {
   const chats = ['alpha', 'beta'].map((slug) => ({
     id: slug,
@@ -568,9 +684,7 @@ test('a Station-wide work search outage reports unavailable with a retry while c
     }),
   );
   mount(undefined, undefined, findShell);
-  expect(
-    await screen.findByRole('button', { name: 'Retry search' }),
-  ).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy();
   expect(screen.queryByText('No matches')).toBeNull();
   fireEvent.click(screen.getByRole('option', { name: /Cobalt action/i }));
   expect(findShell.runCommand).toHaveBeenCalledWith(

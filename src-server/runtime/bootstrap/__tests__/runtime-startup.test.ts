@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { RepositoryAcquisitionService } from '../../../services/projects/repository-acquisition-service.js';
 import { fileMutationLockOrphanTemporaries } from '../../../telemetry/metrics.js';
 import {
   getActiveRuntimeProjectSlug,
@@ -68,6 +70,63 @@ describe('sweepRuntimeOrphanedMutationTemporaries (#4995)', () => {
       { error: 'EIO' },
     );
   });
+});
+
+test('startup reconciles an interrupted clone and skips a live operation lock', async () => {
+  const home = makeTempDir('startup-acquisitions-');
+  const service = new RepositoryAcquisitionService(home);
+  const seed = () => {
+    const id = randomUUID();
+    const directory = join(home, 'repository-acquisitions', id);
+    const checkoutPath = join(directory, 'checkout-1');
+    mkdirSync(checkoutPath, { recursive: true });
+    writeFileSync(
+      join(directory, 'operation.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        request: { requestId: id, sourceUrl: join(home, 'mirror') },
+        phase: 'acquiring',
+        attempt: 1,
+        checkoutPath,
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      }),
+    );
+    return { id, directory, checkoutPath };
+  };
+  const interrupted = seed();
+  const live = seed();
+  const release = await acquireFileMutationLockAsync(
+    join(live.directory, 'operation.mutation'),
+  );
+  const timers: NodeJS.Timeout[] = [];
+  try {
+    await prepareRuntimeStartup({
+      projectHomeDir: home,
+      appConfig: { disableDefaultSkillRegistries: true },
+      configLoader: { loadPluginOverrides: async () => ({}) },
+      skillService: { discoverSkills: async () => {} },
+      repositoryAcquisitions: service,
+      storageAdapter: {
+        listProjects: () => [],
+        listProviderConnections: () => [],
+        saveProviderConnection: async () => {},
+      },
+      checkOllamaAvailability: async () => false,
+      checkBedrockCredentials: async () => false,
+      logger: { info() {}, debug() {}, warn() {} },
+      timers,
+    });
+    expect(service.get(interrupted.id)).toMatchObject({
+      phase: 'failed',
+      interrupted: true,
+    });
+    expect(existsSync(interrupted.checkoutPath)).toBe(false);
+    expect(service.get(live.id)?.phase).toBe('acquiring');
+    expect(existsSync(live.checkoutPath)).toBe(true);
+  } finally {
+    for (const timer of timers) clearInterval(timer);
+    await release();
+  }
 });
 
 describe('getActiveRuntimeProjectSlug', () => {

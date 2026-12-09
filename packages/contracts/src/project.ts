@@ -610,7 +610,7 @@ export interface RepositoryAcquisition {
   request: RepositoryAcquisitionRequest;
   phase: 'acquiring' | 'ready' | 'failed' | 'cancelled';
   attempt: number;
-  /** Owned directory, retained even after a failed or interrupted acquisition. */
+  /** Owned directory. Failures retain it for diagnosis until explicitly cancelled. Cancellation and interruption request cleanup. */
   checkoutPath: string;
   /** Verified starting directory within the owned checkout. */
   workingDirectory?: string;
@@ -618,6 +618,8 @@ export interface RepositoryAcquisition {
   canonicalRemote?: string;
   /** Fixed UI-safe summary; subprocess output is never returned here. */
   error?: string;
+  interrupted?: true;
+  cleanup?: 'pending';
   updatedAt: string;
 }
 

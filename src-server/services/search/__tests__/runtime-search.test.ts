@@ -31,6 +31,10 @@ async function fixture(
   hosted = false,
   options: {
     logger?: Parameters<typeof createRuntimeSearch>[0]['logger'];
+    memberCatalog?: {
+      readable: { id: string; slug: string }[];
+      hidden: { id: string; slug: string }[];
+    };
   } = {},
 ) {
   const home = mkdtempSync(join(tmpdir(), 'station-search-routes-'));
@@ -70,18 +74,22 @@ async function fixture(
   const tasks = createTasks.mock.results[0].value;
   let authority = sessionReadAuthorityFromRequest('user', undefined, undefined);
   let current = true;
+  const projects = [
+    { id: 'project-alpha', slug: 'alpha' },
+    { id: 'project-alpha-site', slug: 'alpha-site' },
+    { id: 'project-other', slug: 'other' },
+  ];
   const app = new Hono().route(
     '/api/search',
     createSearchRoutes(search, {
       readAuthorityForRequest: () => authority,
       isRequestPrincipalCurrent: () => current,
-      projects: {
-        listProjects: () => [
-          { id: 'project-alpha', slug: 'alpha' },
-          { id: 'project-alpha-site', slug: 'alpha-site' },
-          { id: 'project-other', slug: 'other' },
-        ],
-      },
+      usesOperatorProjectRules: async () => !options.memberCatalog,
+      listProjects: () =>
+        options.memberCatalog
+          ? [...options.memberCatalog.readable, ...options.memberCatalog.hidden]
+          : projects,
+      readableProjects: async () => options.memberCatalog?.readable ?? projects,
     }),
   );
   cleanup.push(async () => {
@@ -417,40 +425,114 @@ describe('runtime search HTTP composition', () => {
     expect(f.createTasks).toHaveBeenCalledTimes(1);
     expect(f.createTranscripts).toHaveBeenCalledTimes(1);
   });
-  test('a Project filter given as the id scopes like its slug, and one naming no Project is refused', async () => {
+  test('Task search matches Project id and slug in both directions and preserves each stored open locator', async () => {
     const f = await fixture();
-    await f.graph.createTask({
+    const bySlug = await f.graph.createTask({
       projectId: 'alpha',
-      title: 'cobalt task',
+      title: 'cobalt by slug',
+      createdBy: 'user',
+    });
+    const byId = await f.graph.createTask({
+      projectId: 'project-alpha',
+      title: 'cobalt by id',
       createdBy: 'user',
     });
     await f.graph.createTask({
       projectId: 'alpha-site',
-      title: 'cobalt task in a longer slug',
+      title: 'cobalt from a different Project',
       createdBy: 'user',
     });
     f.message('prefixed', 'alpha-site');
     f.message('wanted', 'alpha');
-    const byId = (await (
-      await f.request({ ...query, filters: { projectId: 'project-alpha' } })
-    ).json()) as any;
-    expect(byId.data.state).toBe('complete');
-    expect(
-      byId.data.results.map((row: any) => [row.kind, row.scope.projectId]),
-    ).toEqual(
-      expect.arrayContaining([
-        ['task', 'alpha'],
-        ['message', 'alpha'],
-      ]),
-    );
-    expect(
-      byId.data.results.every((row: any) => row.scope.projectId === 'alpha'),
-    ).toBe(true);
-    const unknown = await f.request({
-      ...query,
-      filters: { projectId: 'no-such-project' },
+    for (const projectId of ['alpha', 'project-alpha']) {
+      const response = await f.request({ ...query, filters: { projectId } });
+      const wire = (await response.json()) as any;
+      expect(wire.data.state).toBe('complete');
+      expect(
+        wire.data.results.map((row: any) => [row.kind, row.scope.projectId]),
+      ).toEqual(
+        expect.arrayContaining([
+          ['task', 'alpha'],
+          ['task', 'project-alpha'],
+          ['message', 'alpha'],
+        ]),
+      );
+      expect(wire.data.results).toHaveLength(3);
+      for (const task of [bySlug, byId]) {
+        const hit = wire.data.results.find((row: any) => row.id === task.id);
+        const opened = await f.request(hit.openIntent, '/resolve-open');
+        expect(await opened.json()).toMatchObject({
+          data: {
+            state: 'resolved',
+            target: { projectId: task.projectId, taskId: task.id },
+          },
+        });
+      }
+    }
+  });
+
+  test('a readable slug that shadows a hidden Project id cannot expose its Tasks', async () => {
+    const shared = { id: 'shared-id', slug: 'hidden-id' };
+    const hidden = { id: 'hidden-id', slug: 'hidden-project' };
+    const f = await fixture(false, {
+      memberCatalog: { readable: [shared], hidden: [hidden] },
     });
-    expect(unknown.status).toBe(400);
+    const visibleTask = await f.graph.createTask({
+      projectId: shared.id,
+      title: 'cobalt shared',
+    });
+    const hiddenTask = await f.graph.createTask({
+      projectId: hidden.id,
+      title: 'cobalt private',
+    });
+    for (const filters of [
+      { kinds: ['task'] },
+      { kinds: ['task'], projectId: shared.id },
+    ]) {
+      const response = await f.request({ ...query, filters });
+      const data = (
+        await readJson<{ data: { results: Array<{ id: string }> } }>(response)
+      ).data;
+      expect(data.results.map(({ id }) => id)).toEqual([visibleTask.id]);
+    }
+    const refResponse = async (projectId: string) => {
+      const response = await f.request({ ...query, filters: { projectId } });
+      return [response.status, [...response.headers], await response.text()];
+    };
+    expect(await refResponse(shared.slug)).toEqual(
+      await refResponse('missing'),
+    );
+    const open = (taskId: string) =>
+      f.request(
+        { kind: 'task', projectId: shared.slug, taskId },
+        '/resolve-open',
+      );
+    expect(await (await open(hiddenTask.id)).text()).toBe(
+      await (await open('missing')).text(),
+    );
+  });
+
+  test('an unknown projectId answers 400 project_not_found', async () => {
+    const f = await fixture();
+    const response = await f.request({
+      ...query,
+      filters: { projectId: 'missing' },
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      success: false,
+      error: 'Unknown project',
+      code: 'project_not_found',
+    });
+  });
+
+  test('a client-supplied filters.projectRefs is refused at the public route', async () => {
+    const f = await fixture();
+    const response = await f.request({
+      ...query,
+      filters: { projectRefs: ['alpha'] },
+    });
+    expect(response.status).toBe(400);
   });
 
   test('hosted composition never invokes Task search and excludes wrong tenant messages', async () => {

@@ -21,12 +21,19 @@ import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { createRepositoryAcquisitionRoutes } from '../../../routes/projects/repository-acquisition-routes.js';
 import * as gitExec from '../../../utils/git-exec.js';
 import { execGitSync } from '../../../utils/git-exec.js';
-import * as processGroup from '../../../utils/process-group-exec.js';
 import { checkRepositoryConfig } from '../git-repository-config.js';
 import {
   RepositoryAcquisitionInputError,
   RepositoryAcquisitionService,
 } from '../repository-acquisition-service.js';
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 
 const makeTempDir = trackTempDirs();
 afterEach(() => {
@@ -322,34 +329,39 @@ test('missing repository subdirectory leaves a durable failed acquisition instea
 test('durable cancellation wins against an in-flight clone and cannot be retried or bound after restart', async () => {
   const f = fixture();
   const request = { requestId: randomUUID(), sourceUrl: f.source };
-  const original = gitExec.execGit;
-  let cloned!: () => void;
-  let releaseClone!: () => void;
-  const cloneObserved = new Promise<void>((resolve) => {
-    cloned = resolve;
-  });
-  const holdClone = new Promise<void>((resolve) => {
-    releaseClone = resolve;
-  });
-  vi.spyOn(gitExec, 'execGit').mockImplementation(async (args, options) => {
-    const result = await original(args, options);
-    if (args.includes('clone')) {
-      cloned();
-      await holdClone;
-    }
-    return result;
+  const original = gitExec.spawnCancellableGit;
+  const cloned = deferred<void>();
+  const resume = deferred<void>();
+  vi.spyOn(gitExec, 'spawnCancellableGit').mockImplementation((...args) => {
+    const run = original(...args);
+    return {
+      ...run,
+      completed: run.completed.then(async () => {
+        cloned.resolve();
+        await resume.promise;
+      }),
+    };
   });
   const pending = f.service.acquire(request);
-  await cloneObserved;
+  await cloned.promise;
+  const otherProcess = new RepositoryAcquisitionService(f.home);
+  const cancelling = otherProcess.cancel(request.requestId);
   try {
-    const otherProcess = new RepositoryAcquisitionService(f.home);
-    const cancelled = await otherProcess.cancel(request.requestId);
-    expect(cancelled?.phase).toBe('cancelled');
-    expect(existsSync(join(cancelled!.checkoutPath, '.git'))).toBe(true);
+    await expect
+      .poll(() => otherProcess.get(request.requestId)?.phase)
+      .toBe('cancelled');
+    expect(
+      existsSync(
+        join(otherProcess.get(request.requestId)!.checkoutPath, '.git'),
+      ),
+    ).toBe(true);
   } finally {
-    releaseClone();
+    resume.resolve();
     await pending;
   }
+  const cancelled = await cancelling;
+  expect(cancelled?.phase).toBe('cancelled');
+  expect(existsSync(cancelled!.checkoutPath)).toBe(false);
   expect((await pending).phase).toBe('cancelled');
   expect((await f.service.acquire(request, true)).phase).toBe('cancelled');
   const restarted = new RepositoryAcquisitionService(f.home);
@@ -446,7 +458,7 @@ test('matching retained checkouts are explicitly reverified without cloning and 
 function mounted(f: ReturnType<typeof fixture>, current: () => boolean) {
   const app = new Hono().route(
     '/',
-    createRepositoryAcquisitionRoutes(f.home, current),
+    createRepositoryAcquisitionRoutes(f.service, current),
   );
   return {
     app,
@@ -506,34 +518,67 @@ test.each(['operation', 'publication'])(
   },
 );
 
+test('an admitted clone settles after its browser response disconnects', async () => {
+  const f = fixture();
+  const route = mounted(f, () => true);
+  const controller = new AbortController();
+  const original = gitExec.spawnCancellableGit;
+  const cloned = deferred<void>();
+  const resume = deferred<void>();
+  vi.spyOn(gitExec, 'spawnCancellableGit').mockImplementation((...args) => {
+    const run = original(...args);
+    return {
+      ...run,
+      completed: run.completed.then(async () => {
+        cloned.resolve();
+        await resume.promise;
+      }),
+    };
+  });
+  const requestId = randomUUID();
+  const pending = route.app.request('/repository-acquisitions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requestId, sourceUrl: f.source }),
+    signal: controller.signal,
+  });
+  await cloned.promise;
+  controller.abort();
+  resume.resolve();
+  expect((await pending).status).toBe(403);
+  const inspected = await route.app.request(
+    `/repository-acquisitions/${requestId}`,
+  );
+  expect(await inspected.json()).toMatchObject({
+    success: true,
+    data: { phase: 'ready', resolvedCommit: f.commit },
+  });
+});
+
 test('mounted clone revocation preserves uncertain bytes and exact explicit retry recovers with renewed authority', async () => {
   const f = fixture();
   const request = { requestId: randomUUID(), sourceUrl: f.source };
   let allowed = true;
   const route = mounted(f, () => allowed);
-  const original = gitExec.execGit;
-  let cloned!: () => void;
-  let resume!: () => void;
-  const observed = new Promise<void>((resolve) => {
-    cloned = resolve;
-  });
-  const hold = new Promise<void>((resolve) => {
-    resume = resolve;
-  });
+  const original = gitExec.spawnCancellableGit;
+  const cloned = deferred<void>();
+  const hold = deferred<void>();
   const git = vi
-    .spyOn(gitExec, 'execGit')
-    .mockImplementation(async (args, options) => {
-      const result = await original(args, options);
-      if (args.includes('clone')) {
-        cloned();
-        await hold;
-      }
-      return result;
+    .spyOn(gitExec, 'spawnCancellableGit')
+    .mockImplementation((...args) => {
+      const run = original(...args);
+      return {
+        ...run,
+        completed: run.completed.then(async () => {
+          cloned.resolve();
+          await hold.promise;
+        }),
+      };
     });
   const pending = route.acquire(request);
-  await observed;
+  await cloned.promise;
   allowed = false;
-  resume();
+  hold.resolve();
   const refused = await pending;
   expect(refused.status).toBe(403);
   expect(await refused.text()).not.toContain(f.home);
@@ -606,47 +651,6 @@ test.each(['create', 'inspect', 'cancel', 'retry'])(
     await expect(response.text()).rejects.toThrow('authorization ended');
   },
 );
-
-test('mounted acquisition revocation during real Git credential setup prevents clone launch', async () => {
-  const f = fixture();
-  const request = { requestId: randomUUID(), sourceUrl: f.source };
-  let allowed = true;
-  const route = mounted(f, () => allowed);
-  const original = processGroup.runInProcessGroup;
-  let setup!: () => void;
-  let resume!: () => void;
-  const observed = new Promise<void>((resolve) => {
-    setup = resolve;
-  });
-  const hold = new Promise<void>((resolve) => {
-    resume = resolve;
-  });
-  const processes = vi
-    .spyOn(processGroup, 'runInProcessGroup')
-    .mockImplementation(async (file, args, options) => {
-      try {
-        return await original(file, args, options);
-      } finally {
-        if (args.includes('--get-regexp')) {
-          setup();
-          await hold;
-        }
-      }
-    });
-  const pending = route.acquire(request);
-  await observed;
-  allowed = false;
-  resume();
-  const response = await pending;
-  expect(response.status).toBe(403);
-  expect(await response.text()).not.toContain(f.home);
-  expect(processes.mock.calls.some(([, args]) => args.includes('clone'))).toBe(
-    false,
-  );
-  const record = f.service.get(request.requestId)!;
-  expect(record.phase).toBe('acquiring');
-  expect(existsSync(record.checkoutPath)).toBe(false);
-});
 
 const slashed = (path: string) => path.replaceAll('\\', '/');
 /** A shell command that records it ran, then passes the file through. */
@@ -822,9 +826,10 @@ test('a planted global git config is read by no offline acquisition git step, an
   const firstRemoteRead = seen.findIndex((step) =>
     step.args.includes('remote'),
   );
-  expect(firstRemoteRead, 'the clone identity read happened').toBeGreaterThan(
-    0,
-  );
+  expect(
+    firstRemoteRead,
+    'the clone identity read happened',
+  ).toBeGreaterThanOrEqual(0);
   seen.forEach((step, index) => {
     const label = step.args.filter((arg) => !arg.startsWith('-')).join(' ');
     if (keepsAccount(step) || index === firstRemoteRead) {

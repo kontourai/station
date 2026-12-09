@@ -1,4 +1,5 @@
-import { spawn } from 'node:child_process';
+import { type ChildProcess, execFile, spawn } from 'node:child_process';
+import { win32 } from 'node:path';
 
 /** SIGTERM first; SIGKILL the group if anything is still there after this. */
 const GROUP_KILL_GRACE_MS = 1000;
@@ -17,10 +18,34 @@ export const OWN_PROCESS_GROUP = process.platform !== 'win32';
  * no process groups.
  */
 export function killProcessTree(
-  child: { pid?: number; kill(signal?: NodeJS.Signals): boolean },
+  child: ChildProcess,
   signal: NodeJS.Signals = 'SIGTERM',
 ): void {
-  if (OWN_PROCESS_GROUP && child.pid !== undefined) {
+  if (process.platform === 'win32') {
+    const { pid } = child;
+    if (
+      child.exitCode !== null ||
+      child.signalCode !== null ||
+      pid === undefined ||
+      !Number.isSafeInteger(pid) ||
+      pid <= 0
+    )
+      return;
+    const command = win32.join(
+      process.env.SystemRoot ?? 'C:\\Windows',
+      'System32',
+      'taskkill.exe',
+    );
+    if (!win32.isAbsolute(command)) return;
+    execFile(
+      command,
+      ['/PID', String(pid), '/T', '/F'],
+      { windowsHide: true, shell: false },
+      () => undefined,
+    );
+    return;
+  }
+  if (child.pid !== undefined) {
     try {
       process.kill(-child.pid, signal);
       return;
@@ -62,16 +87,24 @@ export function stopLiveProcessGroups(): number {
   return signalled;
 }
 
-/** SIGTERM the group, then SIGKILL it if the leader has not closed. */
-function stopProcessTree(child: ReturnType<typeof spawn>): void {
-  killProcessTree(child, 'SIGTERM');
-  const escalate = setTimeout(() => {
-    killProcessTree(child, 'SIGKILL');
-  }, GROUP_KILL_GRACE_MS);
+/** SIGTERM the group, then escalate if it has not closed. */
+export function stopProcessTree(
+  child: ChildProcess,
+  { onlyWhileRunning = false } = {},
+): void {
+  const signal = (name: NodeJS.Signals) => {
+    if (
+      !onlyWhileRunning ||
+      (child.exitCode === null && child.signalCode === null)
+    )
+      killProcessTree(child, name);
+  };
+  signal('SIGTERM');
+  if (!OWN_PROCESS_GROUP) return; // taskkill already requests a forced tree stop.
+  const escalate = setTimeout(() => signal('SIGKILL'), GROUP_KILL_GRACE_MS);
   escalate.unref();
   child.once('close', () => {
-    // Anything the leader left behind in the group still goes.
-    killProcessTree(child, 'SIGKILL');
+    signal('SIGKILL');
     clearTimeout(escalate);
   });
 }

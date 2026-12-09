@@ -4,6 +4,8 @@ import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+// Warm the real module before starting the rail's interaction deadline.
+import '../../components/search/WorkspaceSearchPalette';
 import { NavigationProvider } from '../../contexts/NavigationContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { ProjectNavigation } from './ProjectNavigation';
@@ -18,6 +20,9 @@ vi.mock('../../contexts/ApiBaseContext', async (importOriginal) => ({
   useHostRequestAuthorityScope: () => scope,
 }));
 vi.mock('../../hooks/useIsMobile', () => ({ useIsMobile: () => false }));
+vi.mock('../../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => 'Fixture Station',
+}));
 
 const owner = { kind: 'station', stationId: 'station-a' };
 const complete = {
@@ -74,11 +79,11 @@ test('the Project rail Search scopes to the Project slug and stays out of the co
     );
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     const input = await screen.findByRole('combobox', {
-      name: "Search this Project's work",
+      name: "Search this project's work",
     });
     fireEvent.change(input, { target: { value: 'zebrafinch' } });
     expect(
-      await screen.findByText('No matching work in this Project', undefined, {
+      await screen.findByText('No matching work in this project', undefined, {
         timeout: 3000,
       }),
     ).toBeTruthy();

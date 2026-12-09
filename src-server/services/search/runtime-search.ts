@@ -207,6 +207,7 @@ export function createRuntimeSearch(input: {
     search(
       request: UnifiedSearchRequest,
       context: SearchReadContext,
+      taskProjectRefs?: readonly string[],
     ): Promise<UnifiedSearchOutcome> {
       const unavailable: UnifiedSearchOutcome = {
         version: UNIFIED_SEARCH_V1,
@@ -221,7 +222,22 @@ export function createRuntimeSearch(input: {
           return unavailable;
         const taskProvider: UnifiedSearchProvider =
           authority.mode === 'personal'
-            ? tasks.provider
+            ? {
+                descriptor: tasks.provider.descriptor,
+                search: (request, signal) =>
+                  tasks.provider.search(
+                    taskProjectRefs
+                      ? {
+                          ...request,
+                          filters: {
+                            ...request.filters,
+                            projectRefs: taskProjectRefs,
+                          },
+                        }
+                      : request,
+                    signal,
+                  ),
+              }
             : {
                 descriptor: {
                   ...tasks.provider.descriptor,
@@ -269,7 +285,7 @@ export function createRuntimeSearch(input: {
         });
         return new UnifiedSearchService([taskProvider, messages], {
           logger: input.logger ?? defaultLogger,
-        }).search(request, bound.signal);
+        }).search(request, bound.signal, taskProjectRefs);
       });
     },
     open(

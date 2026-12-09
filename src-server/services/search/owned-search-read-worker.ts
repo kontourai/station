@@ -4,6 +4,7 @@ import {
   errorClassFields,
   type SearchReadRefusal,
 } from './search-read-refusal.js';
+import { TASK_SEARCH_LIMITS } from './task-search-protocol.js';
 import { MAX_SCOPED_TRANSCRIPT_REQUEST_BYTES } from './transcript-search-protocol.js';
 
 type Phase = 'idle' | 'running' | 'retiring' | 'incomplete' | 'closed';
@@ -255,9 +256,11 @@ export function createOwnedSearchReadWorker(
     }
     if (wire === null) return refused({ kind: 'request-invalid' });
     const requestBytes =
-      kind === 'transcript' && requestKind === 'scoped-transcript-search'
-        ? MAX_SCOPED_TRANSCRIPT_REQUEST_BYTES
-        : 2048;
+      kind === 'task'
+        ? TASK_SEARCH_LIMITS.requestBytes
+        : requestKind === 'scoped-transcript-search'
+          ? MAX_SCOPED_TRANSCRIPT_REQUEST_BYTES
+          : 2048;
     if (Buffer.byteLength(wire) > requestBytes)
       return refused({ kind: 'request-too-large' });
     let record: OwnedWorker;

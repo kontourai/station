@@ -193,6 +193,7 @@ export function WorkspaceSearchBoundary({
   onClose: () => void;
   onCommands?: () => void;
   find?: import('./search/WorkspaceSearchPalette').GlobalFindShell;
+  projects?: import('./search/work-search-row').WorkSearchProject[];
   projectId?: string;
   initialFilter?: 'Messages';
 }) {
@@ -1380,6 +1381,7 @@ export function CommandPalette() {
         onClose={close}
         onCommands={messagesOnly ? undefined : () => setWorkspaceSearch(false)}
         initialFilter={messagesOnly ? 'Messages' : undefined}
+        projects={projects}
       />
     );
 
