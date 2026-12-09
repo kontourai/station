@@ -1,0 +1,11 @@
+{
+  "revision": "d8e278ca8c3bb07c0e077f1e74546c3c37bc45ed",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked that the Project list passes the resolved Project identity into the activity reader. Reviewed the actual settlement request pair in the route fixture. It forces one removal failure, checks the pending row, and retries the same request.","inputs":["docs/design/isolated-agent-runs.md","src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts","src-server/services/projects/project-kept-worktrees.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked that the Project list passes the resolved Project identity into the activity reader.","inputs":["docs/reference/api.md","src-server/services/projects/project-kept-worktrees.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the shared projection after separating its private owner facts from the public activity and digest path and branch. The Project list matches the owning Session’s recorded Project ID when present.","inputs":["docs/reference/outside-agent-oauth.md","src-server/services/orchestration/session-activity-reader.ts"]}
+  ]
+}

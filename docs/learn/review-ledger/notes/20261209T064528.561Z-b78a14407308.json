@@ -1,0 +1,7 @@
+{
+  "revision": "df2f10685f4fec873252b719c7a7a8acd3f5ebb6",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Work and projects index after the main merge. Its Project tool defaults link reaches the section that describes the preview-gated, workspace-confined LSP pool, and the upstream SetupBundleService index remains linked separately.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/work-and-projects.md"]}
+  ]
+}

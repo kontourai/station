@@ -20,6 +20,11 @@
       "cli": ["config get"],
       "tools": ["get_config"]
     },
+    "project-worktrees": {
+      "route": "GET /api/projects/:slug/worktrees",
+      "exempt": "person-only",
+      "reason": "Project settings shows this inventory for a person to review and clean up. The route refuses agent callers."
+    },
     "storage report": {
       "route": "GET /api/diagnostics/storage",
       "cli": ["storage"],

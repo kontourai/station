@@ -4,6 +4,10 @@ import {
   isBoardReference,
 } from '@kontourai/station-contracts/board';
 import {
+  HTML_REPLY_PUBLICATION_ID_PREFIX,
+  type HtmlReplyReference,
+} from '@kontourai/station-contracts/html-reply';
+import {
   type UIBlock,
   UIBlockProvenanceRefusedError,
 } from '@kontourai/station-contracts/ui-block';
@@ -20,6 +24,7 @@ import {
   BoardWidgetNameConflictError,
   BoardWidgetNotFoundError,
 } from '../services/board/board-store.js';
+import { FeaturePreviewDisabledError } from '../services/feature-previews/feature-preview-refusal.js';
 import { getBody, validate } from './schemas/schemas.js';
 
 /**
@@ -57,6 +62,11 @@ import { getBody, validate } from './schemas/schemas.js';
 export interface BoardRouteAuthorization {
   canReadSession: (sessionId: string, request: Request) => boolean;
   taskExists: (projectId: string, taskId: string) => boolean;
+  resolveHtmlReplyPin?: (
+    page: HtmlReplyReference,
+    board: BoardReferenceInput,
+    request: Request,
+  ) => { publicationToolCallId?: string } | undefined;
   /**
    * #2377 slice B: whether this request may read (`view`) or change
    * (`edit`) the board of a Task in `projectId`. A station-control agent
@@ -196,17 +206,34 @@ const sizeSchema = z.enum(
   BOARD_WIDGET_SIZES as unknown as [BoardWidgetSize, ...BoardWidgetSize[]],
 );
 
-const pinSchema = z
-  .object({
-    reference: referenceSchema,
-    name: boundedTextSchema(512),
-    tabId: boundedTextSchema(160).optional(),
-    tabTitle: boundedTextSchema(512).optional(),
-    size: sizeSchema.optional(),
-    after: boundedTextSchema(512).optional(),
-    block: blockInputSchema,
-  })
-  .strict();
+const pinSchema = z.union([
+  z
+    .object({
+      reference: referenceSchema,
+      name: boundedTextSchema(512).refine(
+        (name) => !name.startsWith(HTML_REPLY_PUBLICATION_ID_PREFIX),
+        'The html-reply: prefix is reserved for visual reply pins.',
+      ),
+      tabId: boundedTextSchema(160).optional(),
+      tabTitle: boundedTextSchema(512).optional(),
+      size: sizeSchema.optional(),
+      after: boundedTextSchema(512).optional(),
+      block: blockInputSchema,
+    })
+    .strict(),
+  z
+    .object({
+      reference: referenceSchema,
+      htmlReply: z
+        .object({
+          version: z.literal(1),
+          sessionId: z.string().min(1).max(512),
+          pageId: z.string().uuid(),
+        })
+        .strict(),
+    })
+    .strict(),
+]);
 const unpinSchema = z
   .object({ reference: referenceSchema, name: boundedTextSchema(512) })
   .strict();
@@ -405,6 +432,49 @@ export function createBoardRoutes(
     if (invalid) return invalid;
     const denied = authorizeReference(c, body.reference);
     if (denied) return denied;
+    if ('htmlReply' in body) {
+      const page = body.htmlReply;
+      const toolCallId = `${HTML_REPLY_PUBLICATION_ID_PREFIX}${page.pageId}`;
+      const authorize = () => {
+        const source = authz.resolveHtmlReplyPin?.(
+          page,
+          body.reference,
+          c.req.raw,
+        );
+        if (!source)
+          throw new BoardWidgetNotFoundError('Visual reply not found.');
+        return source;
+      };
+      try {
+        const { publicationToolCallId } = authorize();
+        const { board } = await store.pin(body.reference, {
+          name: toolCallId,
+          size: 'full',
+          htmlReply: page,
+          authorize,
+          block: acceptUIBlockProvenance(
+            {
+              type: 'card',
+              title: 'Visual reply',
+              body: 'Saved from a conversation.',
+              ...(publicationToolCallId
+                ? { fields: [{ label: 'Page', value: page.pageId }] }
+                : {}),
+            },
+            publicationToolCallId
+              ? [{ kind: 'toolCallId', toolCallId: publicationToolCallId }]
+              : undefined,
+            undefined,
+            'board_pin',
+          ),
+        });
+        return c.json({ success: true, data: board });
+      } catch (error) {
+        if (error instanceof FeaturePreviewDisabledError)
+          return c.json(error.refusal, 404);
+        return json(c, { ok: false, failure: routeError(error) });
+      }
+    }
     return json(
       c,
       await respond(async () => {

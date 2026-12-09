@@ -1097,6 +1097,12 @@ legacy unscoped callers keep their existing behavior. See the
 [review HTTP contract](api.md#review-an-immutable-task-output) for authority,
 idempotency, compatibility and the meaning of reviewer acceptance.
 
+On a Station offering **Visual reply actions**, the React-free client accepts
+`createTaskOutputClient(apiBase, taskId, {htmlReply}, options?)` to keep the
+published page as a Task output with an `html-reply` source. `pinBoardWidget(apiBase, {reference, htmlReply},
+options?)` pins a reference to the same page. Both calls use the captured
+request scope and the Station checks current access to the page and destination.
+
 ### Task room attachments
 
 Account-bound Devices admitted to a shared Task room can use the existing room
@@ -6877,6 +6883,12 @@ and [route/store boundary](../../src-server/routes/pull-requests/conversation-pu
 own explicit links separately from provider-derived or Task-kept references.
 
 ## Worktree settlement
+
+`@kontourai/station-sdk/project-worktrees` exports
+`getProjectWorktrees(apiBase, slug, options?)`. It reads a Project's kept chat
+worktrees, which ones the caller may discard, the other linked checkouts the
+caller may see, and whether the repository checks were complete.
+See the [client](../../packages/sdk/src/client/project-worktrees.ts).
 
 `@kontourai/station-sdk/worktree-settlement` reads the worktree a chat holds
 and discards it. `getSessionWorktreeSettlement(apiBase, sessionId, options)`

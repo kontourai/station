@@ -472,6 +472,131 @@ test('Back and Forward skip a closed dialog between the page and its fragment', 
   }
 });
 
+const linkedReaderFixture = (sourcePath: string) => `
+import {DIALOG_HISTORY_KEY, registerDialogHistory} from './src-ui/src/components/dialog-history';
+import {
+  isTranscriptChatLinkEntry,
+  navigationStore,
+} from './src-ui/src/contexts/navigation-store';
+
+document.getElementById('root').innerHTML = \`
+  <button type="button">Open Chat A</button>
+  <a href="/?surface=chat&session=b">Read Chat B</a>
+  <a href="#anything">Change fragment</a>
+  <output>Inbox</output>
+\`;
+const output = document.querySelector('output');
+const renderReader = () => {
+  output.textContent = isTranscriptChatLinkEntry()
+    ? 'Chat B'
+    : navigationStore.getSnapshot().activeChat ?? 'Inbox';
+};
+const registerReader = () => {
+  const marker = history.state?.[DIALOG_HISTORY_KEY];
+  const id = typeof marker === 'string' && marker.startsWith('station-mobile-reader:')
+    ? marker : 'station-mobile-reader:fixture';
+  registerDialogHistory(id, () => {
+    navigationStore.setActiveChat(null);
+  }, null, { adoptLiveEntry: true });
+};
+navigationStore.subscribe(renderReader);
+if (isTranscriptChatLinkEntry()) {
+  registerReader();
+  renderReader();
+} else {
+  navigationStore.navigate(${JSON.stringify(sourcePath)}, undefined, { replace: true });
+}
+document.querySelector('button').onclick = () => {
+  navigationStore.setActiveChat('Chat A');
+  registerReader();
+};
+document.querySelector('a').onclick = event => {
+  event.preventDefault();
+  navigationStore.navigate('/', { surface: 'chat', session: 'b' }, { transcriptChatLink: true });
+};
+`;
+
+test.each([
+  { method: 'same-page link', sourcePath: '/' },
+  { method: 'address navigation', sourcePath: '/' },
+  { method: 'address navigation', sourcePath: '/agents' },
+])(
+  'a linked phone reader opened on $sourcePath survives $method and three Back presses',
+  async ({ method, sourcePath }) => {
+    const { browser, page, errors } = await scrollBrowserFixture(
+      linkedReaderFixture(sourcePath),
+      [],
+      { isMobile: true, hasTouch: true },
+    );
+    try {
+      const reader = page.getByRole('status');
+      await page.getByRole('button', { name: 'Open Chat A' }).click();
+      expect(await reader.textContent()).toBe('Chat A');
+      await page.getByRole('link', { name: 'Read Chat B' }).click();
+      expect(await reader.textContent()).toBe('Chat B');
+      const linkedUrl = page.url();
+      const readIndex = () =>
+        page.evaluate(() => history.state?.__stationNavigationIndex);
+      const linkedIndex = await readIndex();
+
+      if (method === 'same-page link') {
+        await page.getByRole('link', { name: 'Change fragment' }).click();
+      } else {
+        await page.goto(`${linkedUrl}#anything`);
+      }
+      await page.waitForURL(`${linkedUrl}#anything`);
+      expect(await reader.textContent()).toBe('Chat B');
+      expect(
+        await page.evaluate(() => history.state?.__stationTranscriptChatLink),
+      ).toBe(true);
+      expect(await readIndex()).toBe(linkedIndex + 1);
+
+      await page.goBack();
+      await page.waitForURL(linkedUrl);
+      expect(await reader.textContent()).toBe('Chat B');
+      expect(await readIndex()).toBe(linkedIndex);
+      await page.goBack();
+      await expect.poll(() => reader.textContent()).toBe('Chat A');
+      await page.goBack();
+      await expect.poll(() => reader.textContent()).toBe('Inbox');
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
+test('reloading a linked phone reader fragment reattaches without another Back step', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(
+    linkedReaderFixture('/'),
+    [],
+    { isMobile: true, hasTouch: true },
+  );
+  try {
+    const reader = page.getByRole('status');
+    await page.getByRole('button', { name: 'Open Chat A' }).click();
+    await page.getByRole('link', { name: 'Read Chat B' }).click();
+    const linkedUrl = page.url();
+    await page.getByRole('link', { name: 'Change fragment' }).click();
+    await page.waitForURL(`${linkedUrl}#anything`);
+    const entries = await page.evaluate(() => history.length);
+
+    await page.reload();
+    await expect.poll(() => reader.textContent()).toBe('Chat B');
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+    await page.goBack();
+    await page.waitForURL(linkedUrl);
+    expect(await reader.textContent()).toBe('Chat B');
+    await page.goBack();
+    await expect.poll(() => reader.textContent()).toBe('Chat A');
+    await page.goBack();
+    await expect.poll(() => reader.textContent()).toBe('Inbox');
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('live replacements publish in order after cleanup and Back closes each once', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture);
   try {
