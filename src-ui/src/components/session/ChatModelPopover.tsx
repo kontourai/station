@@ -32,7 +32,6 @@ export function ChatModelPopover({
   onSelect,
   onRuntimeOptionChange,
   onReset,
-  onNewChat,
   onOpenEngines,
   onClose,
 }: {
@@ -55,7 +54,6 @@ export function ChatModelPopover({
     typeof ModelRuntimeOptionFields
   >['onRuntimeOptionChange'];
   onReset?: () => void;
-  onNewChat?: () => void;
   onOpenEngines?: () => void;
   onClose: () => void;
 }) {
@@ -98,8 +96,9 @@ export function ChatModelPopover({
         <Button
           variant="ghost"
           className="chat-model-popover__model"
-          aria-pressed={active}
-          disabled={otherEngine || model.available === false}
+          aria-pressed={otherEngine ? undefined : active}
+          aria-haspopup={otherEngine ? 'dialog' : undefined}
+          disabled={model.available === false}
           onClick={() => chooseModelRoute(model, onSelect, currentProviderId)}
         >
           <ModelIcon model={model} />
@@ -181,22 +180,15 @@ export function ChatModelPopover({
               </section>
             )}
             {otherEngines.size > 0 && (
-              <>
-                <p className="chat-model-popover__note">
-                  Other engines start a new chat
-                  {onNewChat && (
-                    <Button variant="ghost" tone="link" onClick={onNewChat}>
-                      New chat
-                    </Button>
-                  )}
-                </p>
+              <section aria-label="Switches agent">
+                <h3>Switches agent</h3>
                 {[...otherEngines].map(([name, options]) => (
-                  <section key={name} aria-label={name}>
-                    <h3>{name}</h3>
+                  <div key={name}>
+                    <h4>{name}</h4>
                     <ul>{options.map((model) => modelRow(model, true))}</ul>
-                  </section>
+                  </div>
                 ))}
-              </>
+              </section>
             )}
           </>
         )}

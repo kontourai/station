@@ -4,10 +4,12 @@ import type {
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
 import { PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL } from '@kontourai/station-contracts/product-telemetry';
+import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import { useStationRoutesPreview } from '../components/connections/useStationRoutes';
 import { SectionNavigation } from '../components/SectionNavigation';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { useTelemetryStatus } from '../hooks/useTelemetryStatus';
+import { CHAT_RETURN_BEHAVIOR_OPTIONS } from '../lib/composerReturnKey';
 import { describeStationFailure } from '../utils/stationFailure';
 import { AccountPreferencesSection } from './settings/AccountPreferencesSection';
 import { DeveloperFeatures } from './settings/DeveloperFeatures';
@@ -252,6 +254,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const { data: stationProvenance } = useConfigProvenanceQuery();
   const {
     chatFontSize,
+    chatReturnBehavior,
     featureSettings,
     hapticsEnabled,
     terminalScreenReader,
@@ -269,6 +272,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const { isMobile, isDesktop } = usePlatformProfile();
   const developerFeatures = useDeveloperFeatures();
   const stationRoutesEnabled = useStationRoutesPreview();
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   // #2144 slice 6 item D. The same query the disclosure card reads; React
   // Query dedupes on its key so there is one request, not two answers.
   const telemetryDisclosure = useUsageTelemetryDisclosureState();
@@ -1673,6 +1677,38 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       containerScope="device"
                       projectOverride={projectOverride}
                     />
+                    {chatWorkspace && (
+                      <PageRow
+                        title="Return in chat"
+                        status={<SettingsScopeBadge scope="device" />}
+                        description="Shift+Return adds a line. Ctrl/Cmd+Return sends."
+                        control={
+                          <select
+                            className="editor-select"
+                            aria-label="Return in chat"
+                            value={chatReturnBehavior}
+                            onChange={(event) => {
+                              const choice = CHAT_RETURN_BEHAVIOR_OPTIONS.find(
+                                ({ value }) => value === event.target.value,
+                              );
+                              if (choice)
+                                setDeviceSetting(
+                                  'chatReturnBehavior',
+                                  choice.value,
+                                );
+                            }}
+                          >
+                            {CHAT_RETURN_BEHAVIOR_OPTIONS.map(
+                              ({ value, label }) => (
+                                <option key={value} value={value}>
+                                  {label}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        }
+                      />
+                    )}
                     <ModelPickerPreferencesRow />
                     {/* #585: one control names all device-local delivery
                   outcomes. The in-chat gear panel renders the same options

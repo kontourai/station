@@ -10,6 +10,7 @@ import {
 } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import type { AgentData } from '../../contexts/AgentsContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
@@ -283,10 +284,14 @@ export function ConversationHandoffDialog({
   onContinuedOnStation,
   onDispatchStarted,
   onDefiniteFailure,
-  onStage,
+  onStage: stageAgent,
   onClose,
   returnFocusTarget,
 }: ConversationHandoffDialogProps) {
+  const workspaceSwitch = Boolean(
+    useChatWorkspacePreview().enabled && executionPreset?.executionAgentId,
+  );
+  const onStage = workspaceSwitch ? undefined : stageAgent;
   const restoredIntent = useRef(
     readPendingIntent(apiBase, conversationId),
   ).current;
@@ -306,7 +311,7 @@ export function ConversationHandoffDialog({
   const dialogTitle =
     stationOffered && where !== 'current'
       ? 'Continue elsewhere'
-      : executionPreset
+      : executionPreset && !workspaceSwitch
         ? 'Switch engine'
         : 'Switch agent';
   const { selection, chatReady } = useChatReadyAgentChoice({
@@ -361,7 +366,7 @@ export function ConversationHandoffDialog({
   const [modelOptions, setModelOptions] = useState<Record<string, unknown>>(
     restoredIntent?.modelOptions ?? {},
   );
-  const [disclosureOpen, setDisclosureOpen] = useState(false);
+  const [disclosureOpen, setDisclosureOpen] = useState(workspaceSwitch);
   // No field edits this: the composer's draft is the first turn, and an empty draft means the catch-up request.
   // A retained uncertain request is retried exactly as it was sent; a newer
   // draft is not part of it and stays in the composer.

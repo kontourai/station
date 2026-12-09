@@ -61,6 +61,7 @@ export interface ShellAgentPath {
   connectionId: string;
   models: Array<{ id: string; name: string }>;
   defaultModel: string;
+  executionDefault?: boolean;
 }
 
 export interface DailyDriverShellOptions {
@@ -94,6 +95,7 @@ export interface DailyDriverShell {
     conversationId: string,
     targetAgentSlug: string,
     sessionId: string,
+    executionAgentSlug?: string,
   ): void;
   recordFork(
     sourceConversationId: string,
@@ -199,6 +201,7 @@ export async function seedDailyDriverShell(
     name: path.runtimeName,
     description: `Connected ${path.runtimeName} test agent.`,
     source: 'local',
+    executionDefault: path.executionDefault,
     execution: {
       agentConnectionId: path.connectionId,
       modelId: path.defaultModel,
@@ -841,12 +844,17 @@ export async function seedDailyDriverShell(
         }),
     );
   return {
-    recordHandoff(conversationId, targetAgentSlug, sessionId) {
+    recordHandoff(
+      conversationId,
+      targetAgentSlug,
+      sessionId,
+      executionAgentSlug = targetAgentSlug,
+    ) {
       const conversation = conversations.find(
         (entry) => entry.id === conversationId,
       );
       const target = agents.find(
-        (entry) => entry.agentSlug === targetAgentSlug,
+        (entry) => entry.agentSlug === executionAgentSlug,
       );
       const previous = agents.find(
         (entry) => entry.agentSlug === conversation?.agentSlug,
@@ -874,7 +882,7 @@ export async function seedDailyDriverShell(
       sessionIdsByConversation.set(conversationId, [...lineage, sessionId]);
       executionBySession.set(sessionId, {
         sessionId,
-        agentId: agentId(target.agentSlug),
+        agentId: agentId(targetAgentSlug),
         provider: engineIdFor(target.provider),
         engineConnectionId: target.connectionId,
         model: target.defaultModel,

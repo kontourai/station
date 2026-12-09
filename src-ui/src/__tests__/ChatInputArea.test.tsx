@@ -238,7 +238,7 @@ function PreviewComposer({
 }
 
 describe('ChatInputArea', () => {
-  test('the preview model chip opens a searchable picker with only current-engine choices enabled', async () => {
+  test('the preview model chip opens a searchable picker with current-engine choices and a switch action', async () => {
     const onModelSelect = vi.fn();
     render(<PreviewComposer onModelSelect={onModelSelect} />);
     fireEvent.click(
@@ -247,12 +247,12 @@ describe('ChatInputArea', () => {
     const options = within(
       await screen.findByRole('dialog', { name: 'Engine & model' }),
     );
+    const switching = await options.findByRole('region', {
+      name: 'Switches agent',
+    });
     expect(
-      await options.findByRole('button', { name: 'External' }),
-    ).toHaveProperty('disabled', true);
-    expect(options.getAllByText('Other engines start a new chat')).toHaveLength(
-      1,
-    );
+      within(switching).getByRole('button', { name: 'External' }),
+    ).toHaveProperty('disabled', false);
     fireEvent.change(options.getByRole('searchbox'), {
       target: { value: 'Large' },
     });

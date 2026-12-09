@@ -8,6 +8,7 @@ import {
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
+import { CHAT_RETURN_BEHAVIOR_OPTIONS } from '../../lib/composerReturnKey';
 import {
   ANSWER_DELIVERY_OPTIONS,
   type AnswerDeliveryMode,
@@ -127,11 +128,11 @@ export function ChatSettingsPanel({
             )
           }
         >
-          <option value="auto">
-            Automatic (desktop sends, touch adds a line)
-          </option>
-          <option value="send">Return sends</option>
-          <option value="newline">Return inserts a new line</option>
+          {CHAT_RETURN_BEHAVIOR_OPTIONS.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
         </select>
         <p className="chat-settings-modal__hint">
           Shift+Return adds a line. Ctrl/Cmd+Return sends.

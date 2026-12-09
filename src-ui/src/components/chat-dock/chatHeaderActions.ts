@@ -19,6 +19,7 @@ export type ChatWorkspaceAction = Omit<DockMoreAction, 'group'> & {
  * Chat settings (`settings`).
  */
 export interface ChatActionsInput {
+  workspacePreview?: boolean;
   /** Changed files and Task context: panel toggles, checked while shown. */
   changedFiles?: { count: number; checked: boolean; onToggle: () => void };
   taskContext?: { checked: boolean; onToggle: () => void };
@@ -100,6 +101,7 @@ export function buildChatActions(
     backgroundTasks,
     turnIntoTask,
     phone,
+    workspacePreview,
   } = input;
   const rows: ChatWorkspaceAction[] = [];
   if (input.onOpenInChats) {
@@ -165,12 +167,12 @@ export function buildChatActions(
     rows.push({
       key: 'browse-turns',
       group: 'chat',
-      label: 'Browse turns',
+      label: workspacePreview ? 'Jump to a turn…' : 'Browse turns',
       haspopup: 'dialog',
       onSelect: input.browseTurns,
     });
   }
-  if (input.history) {
+  if (input.history && !workspacePreview) {
     rows.push({
       key: 'conversation-history',
       group: 'chat',
@@ -182,9 +184,13 @@ export function buildChatActions(
     rows.push({
       key: 'turn-into-task',
       group: 'chat',
-      label: turnIntoTask.shaping
-        ? 'Stop shaping this task'
-        : 'New task from this',
+      label: workspacePreview
+        ? turnIntoTask.shaping
+          ? 'Stop shaping'
+          : 'Turn into Task'
+        : turnIntoTask.shaping
+          ? 'Stop shaping this task'
+          : 'New task from this',
       onSelect: turnIntoTask.onSelect,
     });
   }
@@ -192,7 +198,7 @@ export function buildChatActions(
     rows.push({
       key: 'continue-in-project',
       group: 'chat',
-      label: 'Save to Project…',
+      label: workspacePreview ? 'Move to a project…' : 'Save to Project…',
       onSelect: input.saveToProject,
     });
   }
@@ -312,11 +318,12 @@ export function buildChatActions(
       onSelect: phone.clearScope.onSelect,
     });
   }
-  rows.push({
-    key: CHAT_SETTINGS_ACTION_KEY,
-    group: 'settings',
-    label: 'Chat settings',
-    onSelect: input.onChatSettings,
-  });
+  if (!workspacePreview)
+    rows.push({
+      key: CHAT_SETTINGS_ACTION_KEY,
+      group: 'settings',
+      label: 'Chat settings',
+      onSelect: input.onChatSettings,
+    });
   return rows;
 }
