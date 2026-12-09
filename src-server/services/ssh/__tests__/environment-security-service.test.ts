@@ -578,9 +578,14 @@ describe('EnvironmentSecurityService', () => {
       proof: offer.challenge,
       deviceName: 'Casey phone',
     });
-    service.devicePairing.confirmRequest(request.requestId, {
-      kind: 'presented-credential',
-    });
+    service.devicePairing.confirmRequest(
+      request.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     const exchanged = service.devicePairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -635,9 +640,14 @@ describe('EnvironmentSecurityService', () => {
       proof: offer.challenge,
       deviceName: 'Default paired device',
     });
-    service.devicePairing.confirmRequest(request.requestId, {
-      kind: 'presented-credential',
-    });
+    service.devicePairing.confirmRequest(
+      request.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     const paired = service.devicePairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -695,9 +705,14 @@ describe('EnvironmentSecurityService', () => {
         proof: offer.challenge,
         deviceName: 'Phone',
       });
-      service.devicePairing.confirmRequest(request.requestId, {
-        kind: 'presented-credential',
-      });
+      service.devicePairing.confirmRequest(
+        request.requestId,
+        {
+          kind: 'presented-credential',
+        },
+        undefined,
+        { matchNumber: request.matchNumber, mayDeny: true },
+      );
       return service.devicePairing.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -1015,9 +1030,14 @@ describe('EnvironmentSecurityService', () => {
       proof: offer.challenge,
       deviceName: 'Casey phone',
     });
-    service.devicePairing.confirmRequest(request.requestId, {
-      kind: 'presented-credential',
-    });
+    service.devicePairing.confirmRequest(
+      request.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     const exchanged = service.devicePairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -1099,9 +1119,14 @@ describe('EnvironmentSecurityService', () => {
       proof: second.challenge,
       deviceName: 'Laptop',
     });
-    service.devicePairing.confirmRequest(secondRequest.requestId, {
-      kind: 'presented-credential',
-    });
+    service.devicePairing.confirmRequest(
+      secondRequest.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: secondRequest.matchNumber, mayDeny: true },
+    );
     const plain = service.devicePairing.exchange({
       offerId: second.offerId,
       proof: second.challenge,

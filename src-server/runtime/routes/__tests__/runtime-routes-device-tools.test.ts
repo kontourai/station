@@ -197,9 +197,14 @@ describe('device tools lease rule in the runtime composition (S3)', () => {
       proof: offer.challenge,
       deviceName: `${kind} fixture`,
     });
-    pairing.confirmRequest(request.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      request.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     return pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,

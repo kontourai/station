@@ -656,6 +656,7 @@ describe('project guest administration over the production composition', () => {
           ).id,
           kind: 'account',
         },
+        { matchNumber: pending.matchNumber, mayDeny: true },
       );
       return pairing.exchange({
         offerId: offer.offerId,
@@ -2473,9 +2474,14 @@ describe('project guest administration over the production composition', () => {
       deviceName: 'Owner browser',
       requesterPosition: 'unproven',
     });
-    pairing.confirmRequest(operatorRequest.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      operatorRequest.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: operatorRequest.matchNumber, mayDeny: true },
+    );
     const owner = pairing.exchange({
       offerId: operatorOffer.offerId,
       proof: operatorOffer.challenge,
@@ -3253,7 +3259,12 @@ describe('project guest administration over the production composition', () => {
       deviceName: 'Home operator',
       requesterPosition: 'off-box',
     });
-    pairing.confirmRequest(pending.requestId, { kind: 'local-grant' });
+    pairing.confirmRequest(
+      pending.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const device = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -3343,7 +3354,12 @@ describe('project guest administration over the production composition', () => {
       deviceName: 'Home read only',
       requesterPosition: 'off-box',
     });
-    pairing.confirmRequest(pending.requestId, { kind: 'local-grant' });
+    pairing.confirmRequest(
+      pending.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const paired = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -5154,7 +5170,12 @@ describe('project guest administration over the production composition', () => {
       requesterPosition: 'off-box',
       source: 'same-origin',
     });
-    pairing.confirmRequest(pending.requestId, { ...operatorApproval });
+    pairing.confirmRequest(
+      pending.requestId,
+      { ...operatorApproval },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const { credential } = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -5279,7 +5300,12 @@ describe('project guest administration over the production composition', () => {
       requesterPosition: 'unproven',
       source: 'same-origin',
     });
-    pairing.confirmRequest(pending.requestId, { kind: 'ui-bootstrap' });
+    pairing.confirmRequest(
+      pending.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const issued = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,

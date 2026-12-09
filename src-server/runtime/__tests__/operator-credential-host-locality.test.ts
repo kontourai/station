@@ -321,9 +321,14 @@ async function createHarness(
       source: 'pairing-code',
       requesterPosition: 'off-box',
     });
-    pairing.confirmRequest(pending.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      pending.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const granted = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -1351,6 +1356,7 @@ describe('explicit remote device administration', () => {
       pending.requestId,
       { kind: 'presented-credential' },
       { principalId: person.id },
+      { matchNumber: pending.matchNumber, mayDeny: true },
     );
     const admin = pairing.exchange({
       offerId: offer.offerId,

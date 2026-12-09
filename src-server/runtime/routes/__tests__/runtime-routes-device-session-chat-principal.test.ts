@@ -323,10 +323,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       source: 'tailnet',
       requester: { provider: 'tailscale-serve', login: 'owner@github' },
     });
-    pairing.confirmRequest(
-      request.requestId,
-      homePossession ? { kind: 'local-grant' } : operatorApproval,
-    );
+    pairing.confirmRequest(request.requestId, operatorApproval, undefined, {
+      matchNumber: request.matchNumber,
+      mayDeny: true,
+    });
     const paired = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -2480,7 +2480,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       source: 'tailnet',
       requester: { provider: 'tailscale-serve', login: 'visitor@github' },
     });
-    pairing.confirmRequest(request.requestId, operatorApproval);
+    pairing.confirmRequest(request.requestId, operatorApproval, undefined, {
+      matchNumber: request.matchNumber,
+      mayDeny: true,
+    });
     const visitor = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -3141,9 +3144,14 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         proof: peerOffer.challenge,
         deviceName: 'Peer Station',
       });
-      pairing.confirmRequest(peerRequest.requestId, {
-        kind: 'presented-credential',
-      });
+      pairing.confirmRequest(
+        peerRequest.requestId,
+        {
+          kind: 'presented-credential',
+        },
+        undefined,
+        { matchNumber: peerRequest.matchNumber, mayDeny: true },
+      );
       const peer = pairing.exchange({
         offerId: peerOffer.offerId,
         proof: peerOffer.challenge,
@@ -4041,9 +4049,14 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         proof: offer.challenge,
         deviceName: 'Delegation peer',
       });
-      pairing.confirmRequest(request.requestId, {
-        kind: 'presented-credential',
-      });
+      pairing.confirmRequest(
+        request.requestId,
+        {
+          kind: 'presented-credential',
+        },
+        undefined,
+        { matchNumber: request.matchNumber, mayDeny: true },
+      );
       return pairing.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,

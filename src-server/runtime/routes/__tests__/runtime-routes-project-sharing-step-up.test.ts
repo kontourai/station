@@ -220,9 +220,14 @@ describe('remote Project sharing enable with operator passkey step-up (#4306)', 
         requesterPosition: 'unproven',
         source: homePossession ? 'same-origin' : 'pairing-code',
       });
-      pairing.confirmRequest(pending.requestId, {
-        kind: homePossession ? 'local-grant' : 'presented-credential',
-      });
+      pairing.confirmRequest(
+        pending.requestId,
+        {
+          kind: homePossession ? 'local-grant' : 'presented-credential',
+        },
+        undefined,
+        { matchNumber: pending.matchNumber, mayDeny: true },
+      );
       return pairing.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -251,6 +256,7 @@ describe('remote Project sharing enable with operator passkey step-up (#4306)', 
         pending.requestId,
         { kind: 'presented-credential' },
         { principalId: person.id, kind: 'verified-ingress' },
+        { matchNumber: pending.matchNumber, mayDeny: true },
       );
       return {
         person,
