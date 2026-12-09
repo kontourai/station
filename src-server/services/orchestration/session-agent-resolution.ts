@@ -667,10 +667,12 @@ export function createSessionAgentResolver(
             channels.toolServers,
             async (id) => {
               const reviewed = spec.tools?.mcpServerInstances?.[id];
-              if (reviewed && options.toolServerInstanceId?.(id) !== reviewed)
-                return { ok: false, reason: 'not-found' };
               const toolDef = await resolveToolServer(id);
-              if (!toolDef) return { ok: false, reason: 'not-found' };
+              if (
+                !toolDef ||
+                (reviewed && options.toolServerInstanceId?.(id) !== reviewed)
+              )
+                return { ok: false, reason: 'not-found' };
               if (
                 toolDef.credentialOwnership &&
                 input.provider !== 'station-agent' &&

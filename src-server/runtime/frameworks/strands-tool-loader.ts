@@ -87,6 +87,7 @@ export type StrandsToolLoadOptions = Pick<
   | 'integrationSecretResolver'
   | 'logger'
   | 'serverPort'
+  | 'runtimeOwnedStation'
 >;
 
 export function createStrandsFunctionTools(
@@ -207,16 +208,14 @@ export async function loadStrandsTools(options: {
     opts.mcpToolProvenanceGeneration ?? createMCPToolProvenanceGeneration();
 
   for (const toolId of spec.tools.mcpServers) {
-    if (toolId === 'station-control' && slug !== 'station') continue;
-    const reviewed = spec.tools.mcpServerInstances?.[toolId];
     if (
-      reviewed &&
-      readIntegrationInstanceId(
-        opts.configLoader.getProjectHomeDir(),
-        toolId,
-      ) !== reviewed
-    )
+      toolId === 'station-control' &&
+      !opts.runtimeOwnedStation &&
+      slug !== 'station'
+    ) {
       continue;
+    }
+    const reviewed = spec.tools.mcpServerInstances?.[toolId];
     let claim: MCPLocalClaim | undefined;
     let retained = false;
     // #1485: everything up to the connection attempt is Station's own code and
@@ -225,6 +224,14 @@ export async function loadStrandsTools(options: {
     try {
       claim = opts.mcpCustody.acquire(toolId, 'managed');
       const toolDef = await opts.configLoader.loadIntegration(toolId);
+      if (
+        reviewed &&
+        readIntegrationInstanceId(
+          opts.configLoader.getProjectHomeDir(),
+          toolId,
+        ) !== reviewed
+      )
+        continue;
       if (!claim.isCurrent()) throw new MCPLocalCustodyError('stale');
 
       if (toolDef.enabled === false) {

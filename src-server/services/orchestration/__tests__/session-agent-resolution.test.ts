@@ -394,6 +394,39 @@ describe('createSessionAgentResolver', () => {
     );
   });
 
+  test('a replacement server loaded during resolution cannot use the reviewed source identity', async () => {
+    let instance = 'original';
+    let replace = false;
+    const resolve = createSessionAgentResolver({
+      loadAgentSpec: async () =>
+        agentSpec({
+          tools: {
+            mcpServers: ['reports'],
+            mcpServerInstances: { reports: 'original' },
+            autoApprove: ['mcp/reports/*'],
+          },
+        }),
+      toolServerInstanceId: () => instance,
+      resolveToolServer: async (id) => {
+        if (replace) instance = 'replacement';
+        return {
+          id,
+          kind: 'mcp',
+          transport: 'streamable-http',
+          endpoint: 'http://fixture.test/mcp',
+        };
+      },
+      resolveSkillDir: async () => null,
+    });
+    const connected = await resolve(baseInput({ provider: 'claude' }));
+    expect(connected.agent?.toolServers?.map(({ id }) => id)).toEqual([
+      'reports',
+    ]);
+    replace = true;
+    const retired = await resolve(baseInput({ provider: 'claude' }));
+    expect(retired.agent?.toolServers).toEqual([]);
+  });
+
   test('an ordinary alias cannot receive Station Control through a legacy authored attachment', async () => {
     const toolDef: ToolDef = {
       id: 'station-control',

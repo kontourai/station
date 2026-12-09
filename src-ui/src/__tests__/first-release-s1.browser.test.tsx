@@ -219,6 +219,10 @@ test.each([1440, 390])(
                 .getByRole('combobox', { name: 'Approval for Reports' })
                 .boundingBox();
               expect(posture?.width).toBeGreaterThan(width - 80);
+              const engineServers = await page
+                .getByRole('group', { name: 'Engine tool servers' })
+                .boundingBox();
+              expect(engineServers?.width).toBeGreaterThan(width - 80);
             }
           }
         }

@@ -18,6 +18,7 @@ import { PageSection } from '../../components/PageSection';
 import { StatusSummary } from '../../components/StatusSummary';
 import { jobLabel } from '../../components/scheduler/jobName';
 import { scheduleForJob } from '../../components/scheduler/scheduleValue';
+import { Empty, SkeletonList } from '../../components/state';
 import type { AgentData } from '../../contexts/AgentsContext';
 import {
   useApiBase,
@@ -46,13 +47,17 @@ export function audienceWords(audience: AgentData['audience']) {
 
 export function AgentProjectAvailability({ agent }: { agent: AgentData }) {
   const projects = useScopedProjectsQuery();
-  if (projects.isPending) return <p>Loading projects…</p>;
+  if (projects.isPending)
+    return <SkeletonList count={2} label="Loading projects" />;
   if (projects.isError && !projects.data)
     return <p>Projects are unavailable.</p>;
   const visible = (projects.data ?? []).filter(
     (project): project is ProjectMetadata => !('kind' in project),
   );
-  if (visible.length === 0) return <p>No projects yet.</p>;
+  if (visible.length === 0)
+    return (
+      <Empty variant="compact" label="Projects will appear here when added" />
+    );
 
   return (
     <PageGroupList>
@@ -96,7 +101,8 @@ function AgentAutomations({ slug }: { slug: string }) {
     apiBase,
     requestScope,
   });
-  if (jobs.isPending) return <p>Loading automations…</p>;
+  if (jobs.isPending)
+    return <SkeletonList count={2} label="Loading automations" />;
   if (jobs.isError && !jobs.data) return <p>Automations are unavailable.</p>;
   const named =
     jobs.data?.filter((job) =>

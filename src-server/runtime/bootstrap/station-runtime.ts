@@ -1392,6 +1392,7 @@ export class StationRuntime {
     {};
   private voiceService!: VoiceSessionService;
   private voiceWsAttached = false;
+  private runtimeVoiceAgentProvisioned = false;
   private acpBridge: ACPManager;
   private feedbackService: FeedbackService;
   private environmentSecurityService: EnvironmentSecurityService;
@@ -4335,6 +4336,7 @@ export class StationRuntime {
           provenanceGeneration!,
           this.secretBindingAdministration,
           this.mcpCustody,
+          true,
         )),
         // The built-in default bypasses persisted-agent framework loading.
         // Add only the private native tool here, never through MCP/public
@@ -4421,8 +4423,10 @@ export class StationRuntime {
     await bootstrapRuntimeVoiceAgent({
       agentSpecs: this.agentSpecs.values(),
       configLoader: this.configLoader,
-      createVoltAgentInstance: async (slug) =>
-        this.createVoltAgentInstance(slug),
+      createVoltAgentInstance: async (slug) => {
+        this.runtimeVoiceAgentProvisioned = true;
+        return this.createVoltAgentInstance(slug);
+      },
       agentTools: this.agentTools,
       logger: this.logger,
     });
@@ -6260,6 +6264,8 @@ export class StationRuntime {
           invocation.sessionId ?? invocation.conversationId ?? '',
         ) === true,
       agentSlug,
+      runtimeOwnedStation:
+        agentSlug === 'station-voice' && this.runtimeVoiceAgentProvisioned,
       validateProjectTools: (
         slug: string,
         spec: AgentSpec,

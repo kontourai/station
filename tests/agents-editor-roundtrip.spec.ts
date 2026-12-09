@@ -6,6 +6,7 @@ import {
   readAgent,
   seedAgent,
   seedAgentEditorProvider,
+  waitForSeededAgent,
 } from './helpers/agents-journey';
 import {
   type AuthenticatedE2ERequest,
@@ -146,6 +147,7 @@ test.describe('Agent editor at 390x844', () => {
         modelId: fixtureProvider.modelId,
       },
     });
+    await waitForSeededAgent(authenticatedRequest, SLUG);
     await page.goto(`/agents/${SLUG}`);
     const footer = page.locator('.detail-header__mobile-footer');
     const sections = page.locator('.agent-page .page-group__list');

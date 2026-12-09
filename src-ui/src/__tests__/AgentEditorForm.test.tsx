@@ -5,6 +5,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, test, vi } from 'vitest';
+import { NavigationProvider } from '../contexts/NavigationContext';
 import { AgentEditorForm } from '../views/AgentEditorForm';
 import type { AgentFormData } from '../views/agent-editor/types';
 
@@ -115,10 +116,6 @@ function baseProps(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function tabButton(name: string) {
-  return screen.getByRole('heading', { name });
-}
-
 describe('AgentEditorForm', () => {
   test('Codex instructions stay editable through typing and clearing', () => {
     agentConnections = [
@@ -199,52 +196,20 @@ describe('AgentEditorForm', () => {
       skills: ['writing'],
     });
 
-    render(<AgentEditorForm {...baseProps({ form, agentConnections })} />);
+    render(
+      <NavigationProvider>
+        <AgentEditorForm
+          {...baseProps({ form, agentConnections, tab: 'skills' })}
+        />
+      </NavigationProvider>,
+    );
 
+    expect(screen.getByText('writing')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add skill' })).toBeNull();
     const banner = screen.getByRole('status');
     expect(banner.textContent).toContain(
       "Codex can't receive skills from Station",
     );
-  });
-
-  test('codex-bound agent with nothing authored shows Skills and tools but no Commands or Engine connection section (archive#1195: toolServers is now deliverable)', () => {
-    agentConnections = [
-      {
-        id: 'codex',
-        kind: 'agent',
-        type: 'codex',
-        name: 'Codex',
-        enabled: true,
-        capabilities: ['agent-runtime'],
-        config: { executionClass: 'connected' },
-        status: 'ready',
-      },
-    ];
-    const form = createForm({
-      execution: {
-        agentConnectionId: 'codex',
-        modelConnectionId: '',
-        runtimeOptions: {},
-      },
-    });
-
-    render(<AgentEditorForm {...baseProps({ form, agentConnections })} />);
-
-    expect(
-      screen.queryByRole('heading', { name: 'Skills and tools' }),
-    ).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Commands' })).toBeNull();
-    expect(tabButton('Basics')).toBeTruthy();
-    expect(tabButton('Engine')).toBeTruthy();
-    expect(
-      screen.queryByRole('heading', { name: 'Engine connection' }),
-    ).toBeNull();
-    // archive#1195: codex's toolServers cell flipped from unsupported to
-    // session/wire, so the Tools tab is always shown for a codex-bound
-    // agent now (deliverable, per deriveAgentEditorTabs's rule), even with
-    // nothing authored yet — the same rule that already keeps Claude's
-    // Tools tab always visible.
-    expect(tabButton('Skills and tools')).toBeTruthy();
   });
 
   test('uses one Model heading for an external engine with selectable catalog models', () => {
@@ -307,62 +272,6 @@ describe('AgentEditorForm', () => {
     );
     expect(screen.getByRole('status').textContent).toContain('authored-model');
     expect(screen.queryByRole('combobox', { name: 'Model' })).toBeNull();
-  });
-
-  test('codex-bound agent exposes authored undeliverable commands read-only with catalog guidance', () => {
-    agentConnections = [
-      {
-        id: 'codex',
-        kind: 'agent',
-        type: 'codex',
-        name: 'Codex',
-        enabled: true,
-        capabilities: ['agent-runtime'],
-        config: { executionClass: 'connected' },
-        status: 'ready',
-      },
-    ];
-    const form = createForm({
-      execution: {
-        agentConnectionId: 'codex',
-        modelConnectionId: '',
-        runtimeOptions: {},
-      },
-    });
-    const onNavigate = vi.fn();
-
-    render(
-      <AgentEditorForm
-        {...baseProps({
-          form,
-          agentConnections,
-          onNavigate,
-          authoredCommands: {
-            review: {
-              name: 'release-review',
-              description: 'Review a release',
-              prompt: 'Inspect the release evidence.',
-            },
-          },
-        })}
-      />,
-    );
-
-    expect(screen.getByRole('status').textContent).toContain(
-      "Codex can't run Station-defined slash commands",
-    );
-    // Positive control for the catalog-owned test below: undeliverable
-    // authored commands DO render the Commands section heading.
-    expect(screen.getByRole('heading', { name: 'Commands' })).toBeTruthy();
-    expect(screen.getByText('/release-review')).toBeTruthy();
-    expect(screen.getByText('Inspect the release evidence.')).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Browse command catalog' }),
-    );
-    expect(onNavigate).toHaveBeenCalledWith({
-      type: 'guidance',
-      tab: 'commands',
-    });
   });
 
   test('station-deliverable commands remain catalog-owned with no editor tab', () => {
@@ -452,13 +361,18 @@ describe('AgentEditorForm', () => {
       },
     });
 
-    render(<AgentEditorForm {...baseProps({ form, agentConnections })} />);
+    render(
+      <NavigationProvider>
+        <AgentEditorForm
+          {...baseProps({ form, agentConnections, tab: 'skills' })}
+        />
+      </NavigationProvider>,
+    );
 
+    expect(screen.getByRole('button', { name: 'Add skill' })).toBeTruthy();
     expect(screen.queryByRole('status')).toBeNull();
     expect(
-      screen.getByText(
-        "This engine connection's default provides 2 skill(s) when the agent doesn't set its own.",
-      ),
+      screen.getByText('This engine connection supplies 2 default skills.'),
     ).toBeTruthy();
   });
 

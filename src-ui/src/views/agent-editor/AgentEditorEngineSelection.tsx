@@ -2,6 +2,7 @@ import { isStationAgentIdentity } from '@kontourai/station-contracts/agent-ident
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
+import { Select } from '@kontourai/ui/react';
 import { EngineCapabilitySummary } from '../../components/acp-connections/EngineCapabilitySummary';
 import { InfoTip } from '../../components/InfoTip';
 import { navigationStore } from '../../contexts/navigation-store';
@@ -159,7 +160,7 @@ export function AgentEditorEngineSelection({
       <label className="editor-label" htmlFor="ae-engine-selection">
         Engine
       </label>
-      <select
+      <Select
         id="ae-engine-selection"
         className="editor-select"
         value={selected}
@@ -177,7 +178,7 @@ export function AgentEditorEngineSelection({
             {connection.name} · {connectionStatusLabel(connection.status)}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }

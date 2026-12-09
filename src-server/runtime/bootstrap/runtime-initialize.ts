@@ -1250,6 +1250,7 @@ export async function initializeRuntime(
             provenanceGeneration!,
             deps.integrationSecretResolver,
             deps.mcpCustody,
+            true,
           ),
         guardTools: deps.guardDefaultAgentTools,
         activeAgents: activeAgents as any,

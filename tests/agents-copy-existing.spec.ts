@@ -4,6 +4,7 @@ import {
   readAgent,
   seedAgent,
   seedAgentEditorProvider,
+  waitForSeededAgent,
 } from './helpers/agents-journey';
 import {
   type AuthenticatedE2ERequest,
@@ -51,6 +52,7 @@ async function seedSource(request: AuthenticatedE2ERequest): Promise<void> {
       credentialProfileRef: CREDENTIAL_REF,
     },
   });
+  await waitForSeededAgent(request, SOURCE_SLUG);
   // The seed only counts if the server actually persisted the credential
   // binding: a source without one cannot prove the copy dropped it.
   const source = await readAgent(request, SOURCE_SLUG);
@@ -71,6 +73,9 @@ async function pickCopySource(page: Page): Promise<void> {
     picker.getByRole('option', { name: SOURCE_NAME, exact: true }),
   ).toHaveCount(1);
   await picker.selectOption(SOURCE_SLUG);
+  await expect(dialog.getByText(/Station · Fixture provider/)).toBeVisible({
+    timeout: 20_000,
+  });
 }
 
 test.describe('New agent — Copy an existing agent', () => {

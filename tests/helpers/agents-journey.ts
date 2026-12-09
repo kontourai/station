@@ -94,6 +94,18 @@ export async function seedAgentEditorProvider(
       response.ok(),
       `seeding the agent editor provider returned ${response.status()}`,
     ).toBe(true);
+    await expect
+      .poll(
+        async () => {
+          const inventory = await request.get('/api/connections/models');
+          const { data } = (await inventory.json()) as {
+            data: Array<{ id: string; status: string }>;
+          };
+          return data.find((row) => row.id === modelConnectionId)?.status;
+        },
+        { timeout: 20_000 },
+      )
+      .toBe('ready');
     return { modelConnectionId, modelId: fixture.model, close };
   } catch (error) {
     await close();

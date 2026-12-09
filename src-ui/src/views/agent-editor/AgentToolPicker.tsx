@@ -26,7 +26,7 @@ export function AgentToolPicker({
       footer={<Button onClick={onClose}>Cancel</Button>}
     >
       {sources.length === 0 ? (
-        <Empty variant="compact" label="No available tool servers" />
+        <Empty variant="compact" label="Nothing to add" />
       ) : (
         <PageGroupList>
           {sources.map((source) => {

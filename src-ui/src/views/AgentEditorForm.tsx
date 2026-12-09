@@ -6,6 +6,7 @@ import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engi
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import type { AgentPageTab } from '../app-shell/agent-routes';
 import { PageRow } from '../components/PageRow';
 import { PageSection } from '../components/PageSection';
@@ -192,7 +193,7 @@ export function AgentEditorForm(
                 <label htmlFor="agent-tool-discovery" className="editor-label">
                   Tool discovery
                 </label>
-                <select
+                <Select
                   id="agent-tool-discovery"
                   className="editor-select"
                   disabled={props.locked}
@@ -214,7 +215,7 @@ export function AgentEditorForm(
                   <option value="">Engine default</option>
                   <option value="always">Load up front</option>
                   <option value="on-demand">Find tools as needed</option>
-                </select>
+                </Select>
               </div>
             )}
           </div>

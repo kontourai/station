@@ -287,6 +287,7 @@ function ToolsTab({
         })}
         {['claude', 'codex'].includes(engineId) && (
           <PageRow
+            className={mobile ? 'agent-page__tool-row--mobile' : undefined}
             title={`${engineName}'s own tool servers`}
             description={`Station can't see the tool servers ${engineName} sets up itself. ${engineName} decides how they run.`}
             control={
@@ -369,7 +370,7 @@ function ToolsTab({
                 <PageRow
                   key={id}
                   title={name}
-                  description="Provided by Station at runtime"
+                  description="Provided by Station"
                   status={
                     status && (
                       <StatusChip tone={status.tone}>{status.label}</StatusChip>

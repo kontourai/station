@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { AGENT_AUDIENCE_VERSION } from '@kontourai/station-contracts/agent';
 import {
   agentId,
   engineConnectionId,
@@ -285,4 +286,56 @@ test('Copy to customize opens New agent with that agent chosen and creates a cop
   expect(payload.tools?.mcpServers ?? []).toEqual([]);
   expect(payload.tools?.autoApprove ?? []).toEqual([]);
   expect(payload.tools?.unattendedAutoApprove ?? []).toEqual([]);
+});
+
+test('a member Agent copy asks on the new engine and leaves the source grants intact', async () => {
+  const source: AgentData = {
+    ...state.agents[0]!,
+    project: 'clients',
+    audience: {
+      version: AGENT_AUDIENCE_VERSION,
+      kind: 'project-permission',
+      permission: 'discuss',
+    },
+    execution: {
+      agentConnectionId: engineConnectionId('claude'),
+      approvalMode: 'never',
+    },
+    toolsConfig: {
+      mcpServers: ['reports'],
+      available: ['*'],
+      autoApprove: ['mcp/reports/*', 'mcp/reports/write'],
+      askBeforeUse: ['mcp/reports/remove'],
+      unattendedAutoApprove: ['mcp/reports/list'],
+    },
+  };
+  state.agents[0] = source;
+  const original = structuredClone(source);
+  mount();
+  const dialog = screen.getByRole('dialog', { name: 'New agent' });
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Copy an agent' }),
+  );
+  fireEvent.change(within(dialog).getByLabelText('Agent to copy'), {
+    target: { value: 'reviewer' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Change' }));
+  fireEvent.change(within(dialog).getByLabelText('Engine'), {
+    target: { value: '' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
+  await waitFor(() => expect(state.create).toHaveBeenCalledOnce());
+  const [payload] = state.create.mock.calls[0];
+  expect(payload.execution).toMatchObject({ approvalMode: 'ask' });
+  expect(payload.execution.agentConnectionId).toBeUndefined();
+  expect(payload.project).toBeUndefined();
+  expect(payload.audience).toBeUndefined();
+  expect(payload.tools.mcpServers).toEqual(['reports']);
+  expect(payload.tools.askBeforeUse).toEqual([
+    'mcp/reports/remove',
+    'mcp/reports/*',
+  ]);
+  expect(payload.tools.autoApprove ?? []).toEqual([]);
+  expect(payload.tools.unattendedAutoApprove ?? []).toEqual([]);
+  expect(source).toEqual(original);
 });
