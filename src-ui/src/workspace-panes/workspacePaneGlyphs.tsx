@@ -57,6 +57,7 @@ const BUILTIN_PANE_GLYPHS = {
   'workspace-trust': ShieldGlyph,
   'workspace-browser-preview': GlobeGlyph,
   'workspace-file-preview': DocumentGlyph,
+  'workspace-visual-reply': DocumentGlyph,
   'workspace-plugin-draft': PlugGlyph,
   // A branch, not the Diff pane's glyph: a pull-request pane and the Diff
   // pane are two tiles a reader chooses between (#2049).

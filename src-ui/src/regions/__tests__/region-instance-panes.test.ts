@@ -61,6 +61,12 @@ const FAMILIES: readonly {
   refused: readonly string[];
 }[] = [
   {
+    prefix: 'visual-reply:',
+    descriptorId: 'pane:builtin:workspace-visual-reply',
+    admitted: ['visual-reply:3eb7cd0b-b201-460f-9999-7f6452c78aa9'],
+    refused: ['visual-reply:', 'visual-reply:bogus'],
+  },
+  {
     prefix: 'pr:',
     descriptorId: 'pane:builtin:workspace-pull-request',
     admitted: [PR_ID, `${PR_ID.slice(0, -4)}1`],

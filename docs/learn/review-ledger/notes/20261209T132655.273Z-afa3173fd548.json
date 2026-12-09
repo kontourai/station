@@ -1,0 +1,7 @@
+{
+  "revision": "44c4083aa00fe06e761f2adf8db831fd3b85c0d2",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Checked the documented Open beside action against HtmlReplyActions and the visual-reply surface registry. Both target the right dock. The corrected region-model test now asserts that default, matching the placement guide.","inputs":["docs/design/placement.md","src-ui/src/__tests__/region-model.test.ts"]}
+  ]
+}

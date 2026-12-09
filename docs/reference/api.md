@@ -335,6 +335,18 @@ does not execute HTML on the app origin. Deleting the publishing Session removes
 its page bytes. See [visual replies](../user/html-replies.md) for limits,
 engine approval behavior and physical-deletion semantics.
 
+With the default-off `html-reply-choices` Feature Preview enabled, render
+accepts an optional `choices` array of `{id, label, summary?}` records. A
+page read returns `interactive: true`, any retained choices in `data.choices`,
+and the artifact destinations available to the requester in `actions`. The
+existing `POST /api/board/pin` accepts `{reference, htmlReply}`; the existing
+`POST /api/tasks/:taskId/outputs` accepts `{htmlReply}`. In both, `htmlReply`
+is the publishing Session and page reference, and the server rechecks the
+source and destination. Ordinary widget pins reject names beginning with
+`html-reply:`. With the preview off, the new write forms answer
+404 with `feature_preview_disabled`. Kept Task outputs download as
+attachments. See the [sandbox decision](../decisions/html-replies.md).
+
 ## Personal preferences
 
 `GET /api/me/preferences` reads the verified person's preferences on this
