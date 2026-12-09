@@ -9,8 +9,10 @@
 .composer-popover-overlay[data-anchored][data-anchor-side="above"]
   .chat-model-popover {
   max-height: calc(
-    var(--responsive-anchor-top) - var(--app-toolbar-total-height) -
-    var(--k-space-2) * 2
+    var(--responsive-anchor-top) -
+    var(--app-toolbar-total-height) -
+    var(--k-space-2) *
+    2
   );
   overflow-y: hidden;
 }
