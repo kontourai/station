@@ -45,6 +45,7 @@ import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 import { STATION_CHIP_NAME } from './helpers/station-chrome';
 import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
+import { storeConversation } from './helpers/stored-conversation-fixture';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { setVisualViewport } from './helpers/visual-viewport';
 
@@ -3481,6 +3482,7 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, setting
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockChatShell(page);
   await enableChatWorkspacePreview(page);
+  await storeConversation(page);
   await openComposer(page, true);
   const dock = page.locator('#chat-dock');
   const more = dock.getByRole('button', { name: 'More', exact: true });
@@ -3513,10 +3515,78 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, setting
   await page.keyboard.press('Escape');
   await expect(palette).toBeHidden();
   await expect(chats).toBeFocused();
+  const title = dock.getByRole('button', { name: /^Switch chat:/ });
+  const sidebarSearch = page.locator('.sidebar').getByRole('button', {
+    name: 'Search chats',
+    exact: true,
+  });
+  for (const origin of [title, sidebarSearch]) {
+    await origin.click();
+    await expect(
+      palette.getByRole('combobox', { name: 'Search chats' }),
+    ).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(palette).toBeHidden();
+    await expect(origin).toBeFocused();
+  }
   await more.click();
   await page.getByRole('menuitem', { name: 'Chats', exact: true }).click();
   await expect(palette).toBeVisible();
+  await palette
+    .getByRole('combobox', { name: 'Search chats' })
+    .fill('Stored pricing review');
+  await expect(
+    palette.getByRole('option', { name: /Stored pricing review/ }),
+  ).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(palette).toBeHidden();
+  await expect(
+    dock.getByText('The stored answer is back on screen.'),
+  ).toBeVisible();
+  await expect(
+    dock.locator('textarea[placeholder*="Type a message"]'),
+  ).toBeFocused();
 });
+
+for (const preview of [false, true]) {
+  test(`the Open chat shortcut selects the ${preview ? 'workspace palette' : 'session picker'}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockChatShell(page);
+    await storeConversation(page);
+    if (preview) await enableChatWorkspacePreview(page);
+    await openComposer(page, true);
+    const dock = page.locator('#chat-dock');
+    const composer = dock.locator('textarea[placeholder*="Type a message"]');
+    await composer.focus();
+    await page.keyboard.press('ControlOrMeta+o');
+    const popup = page.getByRole('dialog', { name: 'Open chat' });
+    if (!preview) {
+      await expect(popup.getByPlaceholder('Search chats…')).toBeFocused();
+      await expect(
+        popup.getByRole('button', { name: /Stored pricing review/ }),
+      ).toBeVisible();
+      return;
+    }
+    const search = popup.getByRole('combobox', { name: 'Search chats' });
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(popup).toBeHidden();
+    await expect(composer).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+o');
+    await search.fill('Stored pricing review');
+    await expect(
+      popup.getByRole('option', { name: /Stored pricing review/ }),
+    ).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(popup).toBeHidden();
+    await expect(
+      dock.getByText('The stored answer is back on screen.'),
+    ).toBeVisible();
+    await expect(composer).toBeFocused();
+  });
+}
 
 test('Chat workspace phone More opens Details from its sheet', async ({
   page,
