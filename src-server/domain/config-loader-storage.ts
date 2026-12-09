@@ -45,6 +45,7 @@ import {
   withUntrustedContentChange,
 } from '@kontourai/station-contracts/tool';
 import {
+  classifyToolServerLaunch,
   HIDDEN_ARGUMENT,
   hideRefusedArguments,
   type MoveToolServerArgument,
@@ -75,6 +76,7 @@ import {
   assertSkillPackageDirectory,
   resolveSkillDirectory,
 } from './skill-paths.js';
+import { INVALID_TOOL_SERVER_CONFIGURATION, validator } from './validator.js';
 
 /**
  * Defense-in-depth (repo review, 2026-07-26; loosened same day after a
@@ -788,13 +790,15 @@ async function writeIntegrationConfigLocked(
   )[],
   declareArgumentSecrets = false,
 ): Promise<ToolDef> {
+  validator.validateToolLaunch(incoming);
   rejectRetiredIntegrationCredentialFormat(current, id);
   if (incoming.args?.some((arg) => arg.includes(HIDDEN_ARGUMENT)))
     throw new Error('Replace or move the hidden tool server arguments.');
   if (
-    (current?.command !== incoming.command ||
-      JSON.stringify(current?.args) !== JSON.stringify(incoming.args)) &&
-    toolServerConfigIssue({
+    current?.command !== incoming.command ||
+    JSON.stringify(current?.args) !== JSON.stringify(incoming.args)
+  ) {
+    const { refusal } = classifyToolServerLaunch({
       command: incoming.command,
       args: incoming.args,
       secureEnvNames: [
@@ -805,9 +809,9 @@ async function writeIntegrationConfigLocked(
         }),
         ...(declareArgumentSecrets ? (incoming.requiredEnvNames ?? []) : []),
       ],
-    }) === 'arguments'
-  )
-    throw new Error('Enter a valid credential-free tool server configuration.');
+    });
+    if (refusal) throw new Error(INVALID_TOOL_SERVER_CONFIGURATION);
+  }
   // The spread inside keeps the enumerable in-memory enabled marker read
   // below.
   const overlay = migrateIntegrationTrustOverlay(projectHomeDir, id, current);

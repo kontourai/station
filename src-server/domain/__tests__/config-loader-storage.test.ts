@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
 import { acquireFileMutationLock } from '@kontourai/station-shared/lifecycle-events';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { fixtureArgumentSecret } from '../../../packages/contracts/src/__tests__/tool-server-arguments.fixture.js';
 import { toolServerIntegrationMutationLockPath } from '../../services/plugins/tool-server-credential-store.js';
 
 import {
@@ -247,6 +248,55 @@ describe('config-loader-storage integration icon (issue #691)', () => {
     expect(loaded.enabled).toBe(true);
     expect(wasIntegrationEnabledExplicit(loaded)).toBe(false);
     expect(readFileSync(path, 'utf8')).toBe(bytes);
+  });
+
+  test.each([
+    ['number', 8080],
+    ['null', null],
+    ['nested array', ['x']],
+    ['object', { value: 'x' }],
+  ] as const)(
+    'saveIntegrationConfig refuses a %s argument with a fixed message before publication',
+    async (_, malformed) => {
+      const id = 'invalid-launch';
+      const definition = {
+        id,
+        kind: 'mcp',
+        transport: 'stdio',
+        command: 'fixture-tool',
+        args: [malformed, 'X-API-Key: ' + fixtureArgumentSecret],
+      } as unknown as ToolDef;
+      await expect(
+        saveIntegrationConfig(tempDir, id, definition),
+      ).rejects.toThrow(
+        /^Enter a valid credential-free tool server configuration\.$/,
+      );
+      expect(
+        existsSync(join(tempDir, 'integrations', id, 'integration.json')),
+      ).toBe(false);
+    },
+  );
+
+  test('saveIntegrationConfig preserves a legacy credential argument on a metadata-only edit', async () => {
+    const definition: ToolDef = {
+      id: 'legacy-launch',
+      kind: 'mcp',
+      transport: 'stdio',
+      command: 'fixture-tool',
+      args: ['X-API-Key: ' + fixtureArgumentSecret],
+    };
+    const folder = join(tempDir, 'integrations', definition.id);
+    mkdirSync(folder, { recursive: true });
+    const file = join(folder, 'integration.json');
+    writeFileSync(file, JSON.stringify(definition));
+    await saveIntegrationConfig(tempDir, definition.id, {
+      ...definition,
+      displayName: 'Renamed',
+    });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
+      displayName: 'Renamed',
+      args: definition.args,
+    });
   });
 
   test('tracks an explicitly persisted enabled field separately from its read projection', async () => {

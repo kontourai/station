@@ -1312,6 +1312,29 @@ describe('Tool Routes', () => {
     },
   );
 
+  test('ordinary create refuses an unexpected classifier error before writing the definition', async () => {
+    const { send, definition, file } = argumentRouteFixture();
+    const parser = failFixtureArgumentUrlIteration();
+    try {
+      const response = await send('/', {
+        ...definition,
+        kind: 'mcp',
+        args: [
+          'https://example.test/?fixture-fault=1',
+          'X-API-Key: ' + fixtureArgumentSecret,
+        ],
+      });
+      expect(response.status).toBe(400);
+      expect(await json(response)).toMatchObject({
+        success: false,
+        error: 'Enter a valid credential-free tool server configuration.',
+      });
+      await expect(readFile(file)).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally {
+      parser.mockRestore();
+    }
+  });
+
   test('ordinary create refuses a non-string argument before writing the definition', async () => {
     const { send, definition, file } = argumentRouteFixture();
     const refused = await send('/', {

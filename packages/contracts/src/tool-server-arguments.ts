@@ -22,6 +22,8 @@ const TOKEN68 = /^[a-z0-9._~+/-]+={0,}$/i;
 const SHELL_WORD = /(?:[^\s"';|&]+|"[^"]*"|'[^']*')+|[;&|]/g;
 
 export const HIDDEN_ARGUMENT = '[Hidden tool-server argument]';
+export const TOOL_SERVER_ARGUMENTS_UNVERIFIED =
+  'Station could not verify the tool server arguments. Review them in Advanced and try again.';
 export const MISSING_TOOL_SERVER_ARGUMENT_VALUE =
   'A secure field used in the tool server arguments has no value. Open the tool server and fill in the missing secure field under Environment.';
 

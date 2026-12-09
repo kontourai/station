@@ -9,6 +9,7 @@ import {
 } from '@kontourai/station-shared/mcp';
 import { ToolServerCredentialStore } from '@kontourai/station-shared/tool-server-credential-store';
 import { expect, test, vi } from 'vitest';
+import { failFixtureArgumentUrlIteration } from '../../../../packages/contracts/src/__tests__/tool-server-arguments.fixture.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
@@ -688,3 +689,44 @@ test.each([
     }
   },
 );
+
+test('an unexpected classifier error refuses stdio before a child can receive an unexpanded argument', async () => {
+  const home = makeTempDir('tool-argv-classification-failed-');
+  const marker = join(home, 'started');
+  const runner = join(home, 'fixture.cjs');
+  await writeFile(
+    runner,
+    "require('node:fs').writeFileSync(process.argv[2], String(process.argv[4] === '$' + '{FIXTURE_TOKEN}'));",
+  );
+  const child = withMCPChildEnvironment(
+    {
+      id: 'unclassified-argument-fixture',
+      kind: 'mcp',
+      transport: 'stdio',
+      command: process.execPath,
+      args: [
+        runner,
+        marker,
+        'https://example.test/?fixture-fault=1',
+        '$' + '{FIXTURE_TOKEN}',
+      ],
+      storedEnvNames: ['FIXTURE_TOKEN'],
+    },
+    { FIXTURE_TOKEN: 'fixture-resolved-value' },
+  );
+  const parser = failFixtureArgumentUrlIteration();
+  try {
+    const failure = await connectMCP(child, { singleStdioProcess: true }).catch(
+      (error: unknown) => error,
+    );
+    await expect(readFile(marker, 'utf8')).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+    expect(failure).toMatchObject({
+      message:
+        'Station could not verify the tool server arguments. Review them in Advanced and try again.',
+    });
+  } finally {
+    parser.mockRestore();
+  }
+});

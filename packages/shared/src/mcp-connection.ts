@@ -12,11 +12,11 @@ import {
   toolServerSecureEnvironmentNames,
 } from '@kontourai/station-contracts/tool';
 import {
-  classifyToolServerLaunch,
   expandSecureArgumentReferences,
   hideRefusedArguments,
   MISSING_TOOL_SERVER_ARGUMENT_VALUE,
   secureReferenceNames,
+  TOOL_SERVER_ARGUMENTS_UNVERIFIED,
 } from '@kontourai/station-contracts/tool-server-arguments';
 import {
   type AuthProvider,
@@ -831,16 +831,25 @@ export class MissingToolServerArgumentValueError extends Error {
   }
 }
 
+export class ToolServerArgumentClassificationError extends Error {
+  constructor() {
+    super(TOOL_SERVER_ARGUMENTS_UNVERIFIED);
+  }
+}
+
 function createStdioTransport(
   parameters: ConstructorParameters<typeof StdioClientTransport>[0],
   singleProcess: boolean,
   resolvedEnv: Readonly<Record<string, string>> = {},
   secureNames: readonly string[] = [],
 ): StdioClientTransport {
-  const { hiddenIndexes } = hideRefusedArguments(
-    parameters.args ?? [],
-    secureNames,
-  );
+  const { hiddenIndexes, hideCommand, classificationFailed } =
+    hideRefusedArguments(
+      parameters.args ?? [],
+      secureNames,
+      parameters.command,
+    );
+  if (classificationFailed) throw new ToolServerArgumentClassificationError();
   const literalIndexes = new Set(hiddenIndexes);
   const usedSecureNames = secureReferenceNames(
     (parameters.args ?? []).filter((_, index) => !literalIndexes.has(index)),
@@ -853,9 +862,7 @@ function createStdioTransport(
     throw new MissingToolServerArgumentValueError();
   }
   const privateLaunch =
-    literalIndexes.size > 0 ||
-    usedSecureNames.length > 0 ||
-    Boolean(classifyToolServerLaunch({ command: parameters.command }).refusal);
+    literalIndexes.size > 0 || usedSecureNames.length > 0 || hideCommand;
 
   // The pinned SDK retains the callback for negotiation siblings.
   const spawnProcess: NonNullable<typeof parameters.spawnProcess> = (

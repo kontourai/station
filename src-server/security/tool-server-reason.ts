@@ -1,4 +1,7 @@
-import { MISSING_TOOL_SERVER_ARGUMENT_VALUE } from '@kontourai/station-contracts/tool-server-arguments';
+import {
+  MISSING_TOOL_SERVER_ARGUMENT_VALUE,
+  TOOL_SERVER_ARGUMENTS_UNVERIFIED,
+} from '@kontourai/station-contracts/tool-server-arguments';
 
 const FALLBACK_TOOL_SERVER_REASON =
   'protocol_error: Tool server returned an unexpected protocol response';
@@ -18,6 +21,7 @@ const STATION_OWNED_TOOL_SERVER_REASONS = new Set([
   'unexpected_response: OAuth authorization server returned an unexpected response',
   'transport_error: Tool server transport failed',
   'transport_error: ' + MISSING_TOOL_SERVER_ARGUMENT_VALUE,
+  'transport_error: ' + TOOL_SERVER_ARGUMENTS_UNVERIFIED,
   'network_error: Tool server could not be reached',
   'authentication_error: Tool server authentication failed',
   FALLBACK_TOOL_SERVER_REASON,

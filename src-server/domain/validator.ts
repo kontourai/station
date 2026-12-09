@@ -17,6 +17,9 @@ import type { ToolDef } from '@kontourai/station-contracts/tool';
 import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv';
 import { agentAudienceRefusal } from '../services/agents/agent-audience.js';
 
+export const INVALID_TOOL_SERVER_CONFIGURATION =
+  'Enter a valid credential-free tool server configuration.';
+
 class ValidationError extends Error {
   constructor(
     message: string,
@@ -30,6 +33,7 @@ class ValidationError extends Error {
 class SchemaValidator {
   private ajv: Ajv;
   private validators: Map<string, ValidateFunction>;
+  private readonly toolLaunch: ValidateFunction;
 
   constructor() {
     this.ajv = new Ajv({ allErrors: false, verbose: true });
@@ -55,6 +59,13 @@ class SchemaValidator {
     this.validators.set('app', this.ajv.getSchema('app')!);
     this.validators.set('agent', this.ajv.getSchema('agent')!);
     this.validators.set('tool', this.ajv.getSchema('tool')!);
+    this.toolLaunch = this.ajv.compile({
+      type: 'object',
+      properties: {
+        command: { $ref: 'tool#/properties/command' },
+        args: { $ref: 'tool#/properties/args' },
+      },
+    });
   }
 
   /**
@@ -96,7 +107,13 @@ class SchemaValidator {
    * Validate tool definition
    */
   validateToolDef(data: unknown): asserts data is ToolDef {
+    this.validateToolLaunch(data);
     this.validate('tool', data);
+  }
+
+  validateToolLaunch(data: unknown): void {
+    if (!this.toolLaunch(data))
+      throw new Error(INVALID_TOOL_SERVER_CONFIGURATION);
   }
 
   /**

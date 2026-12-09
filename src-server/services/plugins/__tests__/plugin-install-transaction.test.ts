@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   utimesSync,
@@ -15,10 +16,12 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { ToolDef } from '@kontourai/station-contracts/tool';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { sweepStationTempRoot } from '@kontourai/station-shared/temp-dir';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { fixtureArgumentSecret } from '../../../../packages/contracts/src/__tests__/tool-server-arguments.fixture.js';
 import {
   bindOperatorPrincipal,
   withOperatorPrincipal,
@@ -32,6 +35,7 @@ import {
 } from '../../../domain/config-loader-storage.js';
 import { ensureStationHomeSchema } from '../../../domain/home-schema-gate.js';
 import { JsonManifestRegistryProvider } from '../../../providers/registries/json-manifest-registry.js';
+import { getIntegrationRegistryProvider } from '../../../providers/registries/registry.js';
 import * as pluginBundles from '../../../routes/plugins/plugin-bundles.js';
 import { registerPluginInstallRoutes } from '../../../routes/plugins/plugin-install-routes.js';
 import { loadPluginProviders } from '../../../routes/plugins/plugin-loader.js';
@@ -958,7 +962,7 @@ describe('dependency approval from the real preview route', () => {
       installPluginFromSource(parent, [], installDeps, { consent }),
     ).resolves.toMatchObject({ success: true });
     expect(installDeps.buildPlugin).toHaveBeenCalledWith(
-      join(root, 'plugins', 'dependency'),
+      realpathSync(join(root, 'plugins', 'dependency')),
       'dependency',
     );
     expect(
@@ -4388,6 +4392,42 @@ describe('installPluginFromSource', () => {
 
     expect(installIntegrationByCommand).not.toHaveBeenCalled();
     expect(existsSync(join(root, 'integrations', 'unsafe'))).toBe(false);
+  });
+
+  test('plugin-required install refuses a registry definition with nested arguments', async () => {
+    const root = trackedTempDir('station-required-tool-validation-');
+    const sourceDir = join(root, 'source');
+    const id = 'fixture-required-tool';
+    writePlugin(sourceDir, {
+      name: 'fixture-required-plugin',
+      version: '1.0.0',
+      agents: [],
+      integrations: { required: [id] },
+    });
+    installIntegration.mockResolvedValueOnce({
+      success: true,
+      message: 'Fixture registry result',
+    });
+    vi.mocked(
+      getIntegrationRegistryProvider().getToolDef,
+    ).mockResolvedValueOnce({
+      id,
+      kind: 'mcp',
+      transport: 'stdio',
+      command: 'fixture-tool',
+      args: [['x'], 'X-API-Key: ' + fixtureArgumentSecret],
+    } as unknown as ToolDef);
+
+    const installDeps = deps(root);
+    const result = await installPluginFromSource(sourceDir, [], installDeps);
+    expect(installIntegration).toHaveBeenCalledWith(id);
+    expect(result.tools).toContainEqual({ id, status: 'missing' });
+    expect(existsSync(join(root, 'integrations', id, 'integration.json'))).toBe(
+      false,
+    );
+    expect(JSON.stringify(installDeps.logger.debug.mock.calls)).not.toContain(
+      fixtureArgumentSecret,
+    );
   });
 
   test('rejects required integration ids before registry install or filesystem writes', async () => {
