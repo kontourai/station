@@ -355,6 +355,14 @@ model recovery refuses positive additions. Agent restrictions and store ACLs
 remain authoritative. The [Knowledge guide](../../guides/knowledge.md#project-tools-and-automatic-store-detection)
 explains the UI and opt-out behavior.
 
+The `lsp-code-intelligence` preview adds read-only tools to native Project
+chats with an authorized session workspace. The
+[LSP service](../../../src-server/services/lsp/lsp-pool-service.ts) owns the
+bounded pool of operator-configured language servers and confines file queries
+and navigation results to the bound workspace. The
+[gateway and language server reference](../../reference/local-v1-gateway.md#lsp-code-intelligence)
+describes configuration and limits.
+
 ## TaskReviewThreads
 
 The [Overview Timeline](../../../src-ui/src/views/task-workspace/TaskOverviewTimeline.tsx)

@@ -214,7 +214,9 @@
 
     "src-ui/src/workspace-panes/agents/useOpenChildWork.ts",
 
-    "src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx"
+    "src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx",
+
+    "src-ui/src/__tests__/dialog-history.browser.test.tsx"
   ],
 
   "checks": [

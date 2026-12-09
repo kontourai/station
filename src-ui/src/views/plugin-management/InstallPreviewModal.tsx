@@ -1,5 +1,8 @@
 import type { PluginLifecycleProposal } from '@kontourai/station-contracts/plugin';
-import { usePluginAgentEnginesCapability } from '@kontourai/station-sdk';
+import {
+  usePluginAgentEnginesCapability,
+  usePluginRegistryAgentEnginesCapability,
+} from '@kontourai/station-sdk';
 import { type ReactNode, useState } from 'react';
 import { Checkbox } from '../../components/Checkbox';
 import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
@@ -20,26 +23,44 @@ import { PluginRegistryTrustSection } from './PluginRegistryTrustSection';
 import { ReinstallDelta } from './ReinstallDelta';
 import type { PreviewData, ReinstallFromSource } from './types';
 
-type InstallPreviewModalProps = Parameters<typeof InstallPreviewBody>[0];
+type InstallPreviewModalProps = Omit<
+  Parameters<typeof InstallPreviewBody>[0],
+  'engineChoiceSupported'
+> & {
+  /**
+   * Which install the confirm sends: `source` (`POST /api/plugins/install`,
+   * the default) or `registry` (`POST /api/registry/plugins/install`, #6085).
+   * Each takes the engine choice behind its own capability flag.
+   */
+  installRoute?: 'source' | 'registry';
+};
 
-export function InstallPreviewModal(
-  props: Omit<InstallPreviewModalProps, 'engineChoiceSupported'>,
-) {
+export function InstallPreviewModal({
+  installRoute = 'source',
+  ...props
+}: InstallPreviewModalProps) {
   const offersEngine = props.previewData.components.some(
     (component) => component.type === 'agent' && component.engine,
   );
   return offersEngine ? (
-    <InstallPreviewWithEngineChoice {...props} />
+    <InstallPreviewWithEngineChoice {...props} installRoute={installRoute} />
   ) : (
     <InstallPreviewBody {...props} engineChoiceSupported={false} />
   );
 }
 
 /** #5995: asks the host whether it installs on the engine chosen here. */
-function InstallPreviewWithEngineChoice(
-  props: Omit<InstallPreviewModalProps, 'engineChoiceSupported'>,
-) {
-  const supported = usePluginAgentEnginesCapability().data === true;
+function InstallPreviewWithEngineChoice({
+  installRoute,
+  ...props
+}: Required<Pick<InstallPreviewModalProps, 'installRoute'>> &
+  Omit<InstallPreviewModalProps, 'installRoute'>) {
+  const source = usePluginAgentEnginesCapability(installRoute === 'source');
+  const registry = usePluginRegistryAgentEnginesCapability(
+    installRoute === 'registry',
+  );
+  const supported =
+    (installRoute === 'registry' ? registry : source).data === true;
   return <InstallPreviewBody {...props} engineChoiceSupported={supported} />;
 }
 
@@ -75,7 +96,8 @@ function InstallPreviewBody({
   onToggleSkip: (key: string) => void;
   /**
    * `agentEngines`: #5995, the engine each contributed Agent runs on, sent
-   * only when the host installs on it (`pluginAgentEngines`).
+   * only when the host installs on it (`pluginAgentEngines`, or
+   * `pluginRegistryAgentEngines` for a registry install).
    */
   onConfirm: (
     dataPolicy?: 'preserve' | 'retain-and-reset',

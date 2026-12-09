@@ -19,6 +19,7 @@ import {
   INSTANCE_SURFACE_PREFIXES,
   REGION_SURFACE_REGISTRY,
 } from '../regions/region-model';
+import * as visualReplyPane from '../workspace-panes/visual-reply-pane';
 
 /**
  * station#928: `docked` in `WORKSPACE_PANE_REGIONS` is a capability claim —
@@ -45,6 +46,7 @@ import {
  */
 const BUILTIN_DESCRIPTOR_MODULES: Record<string, Record<string, unknown>> = {
   '@kontourai/station-contracts': contracts,
+  'visual-reply-pane': visualReplyPane,
   '@kontourai/station-basis-pane': basisPane,
   '@kontourai/station-board-pane/workspace-board-pane': boardPane,
 };
@@ -79,6 +81,7 @@ const EXPECTED_BUILTIN_DESCRIPTOR_EXPORTS = [
   '@kontourai/station-contracts:WORKSPACE_TASK_ROOM_EDITOR_DESCRIPTOR',
   '@kontourai/station-contracts:WORKSPACE_TERMINAL_PANE_DESCRIPTOR',
   '@kontourai/station-contracts:WORKSPACE_TRUST_PANE_DESCRIPTOR',
+  'visual-reply-pane:WORKSPACE_VISUAL_REPLY_PANE_DESCRIPTOR',
 ] as const;
 
 /**
@@ -202,6 +205,7 @@ describe('docked is a derived capability, pinned to the shell surface registry',
     // descriptor — two prefixes for one `descriptorId` is the shape this pin
     // admits).
     expect(INSTANCE_SURFACE_PREFIXES.map((prefix) => prefix.prefix)).toEqual([
+      'visual-reply:',
       'pr:',
       'file-preview:',
       // #90 D9: a Browser pane attached to one session.

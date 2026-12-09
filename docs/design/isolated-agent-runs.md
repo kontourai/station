@@ -242,8 +242,23 @@ is still there. Once it is gone, a discard finishes: the branch is deleted
 and the record settles. The worktree belongs to the conversation's first
 Session; a later Session's exit leaves it alone, and any Session of the
 conversation names it for settlement. After a discard the conversation cannot
-continue (`continuation_workspace_worktree_gone`). Nothing lists a Project's
-kept worktrees yet. An ephemeral start
+continue (`continuation_workspace_worktree_gone`).
+
+Project settings lists kept worktrees under **Chat workspace**. The list
+reads activity from the chat's current Session and worktree ownership from
+its first Session. Requests for the same Project share a Git worktree listing
+when they arrive before the read starts. The view refreshes after a
+discard and when the window regains focus. If the repository changes during
+the read, Station tries again once. A personal Station's owner can also see
+other linked checkouts. Station leaves out the main checkout, Project folders
+and their nested checkouts, and checkouts containing a chat's recorded working
+folder, even if that working folder has been deleted. It also leaves out
+checkouts containing the Station home or process working folder. Worktree
+names used for chats, Tasks or reviews are excluded. Station
+shows the folder path and offers Copy only for paths with the safe characters
+listed in the [API reference](../reference/api.md#kept-project-worktrees).
+
+An ephemeral start
 (a webhook delivery) is hidden and never continued, so it keeps the cleanup
 policy. A delegation and a Task state their own policy where they provision.
 

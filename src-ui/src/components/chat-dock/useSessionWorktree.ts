@@ -6,26 +6,25 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { projectWorktreesQueryKey } from '../../utils/projectWorktreesQueryKey';
 
-/**
- * The worktree a chat holds, what became of it, and the one write on it
- * (#5990). `inspecting` also reads from Git what a discard would lose: asked
- * for only while a person is deciding, because it spawns Git.
- */
-export function useSessionWorktree(
-  conversationId: string,
-  { inspecting = false } = {},
-) {
+function useWorktreeRequest(conversationId: string) {
   const scope = useHostRequestAuthorityScope();
-  const queryClient = useQueryClient();
-  const key = [
-    'session-worktree',
-    scope?.apiBase,
-    scope?.authorityKey,
-    conversationId,
-  ];
-  const enabled = !!scope?.isCurrent() && !!conversationId;
-  const facts = useQuery({
+  return {
+    scope,
+    key: [
+      'session-worktree',
+      scope?.apiBase,
+      scope?.authorityKey,
+      conversationId,
+    ],
+    enabled: !!scope?.isCurrent() && !!conversationId,
+  };
+}
+
+export function useSessionWorktreeFacts(conversationId: string) {
+  const { scope, key, enabled } = useWorktreeRequest(conversationId);
+  return useQuery({
     queryKey: key,
     queryFn: ({ signal }) =>
       getSessionWorktreeSettlement(scope!.apiBase, conversationId, {
@@ -35,6 +34,14 @@ export function useSessionWorktree(
     enabled,
     retry: false,
   });
+}
+
+export function useSessionWorktree(
+  conversationId: string,
+  inspecting: boolean,
+) {
+  const { scope, key, enabled } = useWorktreeRequest(conversationId);
+  const queryClient = useQueryClient();
   const inspection = useQuery({
     queryKey: [...key, 'inspection'],
     queryFn: ({ signal }) =>
@@ -53,7 +60,7 @@ export function useSessionWorktree(
   // discard it started and does not ask for a second one.
   const requestKey = useRef<string | null>(null);
   const discard = useMutation({
-    // No head and no acceptance completes a discard that did not finish.
+    // A missing folder can finish a discard without accepting a new loss.
     mutationFn: (request: {
       expectedHead?: string;
       acceptUncommittedLoss?: boolean;
@@ -74,21 +81,29 @@ export function useSessionWorktree(
         { requestScope: scope! },
       );
     },
-    // Whatever the answer, the row reads what Station has now. The folder is
-    // gone after a discard, so what was read from it is stale too.
-    // A refusal is an answer: the next try is a new request, which may
-    // differ (the dialog reads what would be lost again). Only a request
-    // with no answer keeps its key, so a retry completes what it started.
+    // A refusal can require a different decision. Keep the key only when
+    // Station sent no answer and the same request needs to be retried.
     onError: (error) => {
       if (typeof (error as { status?: unknown } | null)?.status === 'number')
         requestKey.current = null;
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+    // Whatever the answer, the row reads what Station has now. The folder is
+    // gone after a discard, so what was read from it is stale too.
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: key }),
+        queryClient.invalidateQueries({
+          queryKey: projectWorktreesQueryKey(
+            scope?.apiBase,
+            scope?.authorityKey,
+          ),
+        }),
+      ]);
+    },
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ['git-status'] }),
   });
   return {
-    facts,
     inspection,
     discard,
     /** A person changed their mind: the next decision is a new request. */

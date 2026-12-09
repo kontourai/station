@@ -23,6 +23,7 @@ import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { ErrorState, SkeletonList } from '../state';
+import { ChatSidebarSlot } from './chat-sidebar-slots';
 import type { ProjectSidebarView } from './ProjectSidebarViewRows';
 import { sidebarLayoutPaneId } from './pill-region-placement';
 import { SidebarPopover } from './SidebarPopover';
@@ -61,6 +62,7 @@ export function ProjectSidebarRow({
   accent,
   attentionCount = 0,
   waitingOnYou = 0,
+  showProjectChats = false,
   reorder,
 }: {
   project: ProjectMetadata;
@@ -73,6 +75,7 @@ export function ProjectSidebarRow({
   attentionCount?: number;
   /** Tasks in the project's Waiting on you group. */
   waitingOnYou?: number;
+  showProjectChats?: boolean;
   /** archive#3315: drag/keyboard reorder wiring from `useProjectListReorder`. */
   reorder?: ProjectRowReorderProps;
 }) {
@@ -103,7 +106,9 @@ export function ProjectSidebarRow({
     setExpanded(undefined);
     setMenuRequest(0);
   }, [collapsed, pathname]);
-  const showChips = collapsed ? menuOpen : (expanded ?? isActive);
+  const showProjectContents = expanded ?? (isActive || showProjectChats);
+  const showProjectViews = !collapsed && (expanded ?? isActive);
+  const showChips = collapsed ? menuOpen : showProjectViews;
   const member = 'kind' in project && project.kind === 'member-project';
   const {
     data: layouts,
@@ -244,8 +249,23 @@ export function ProjectSidebarRow({
       <span className="sidebar__project-live-label">{attentionLabel}</span>
     </>
   );
+  const disclosureAction = showProjectChats
+    ? showProjectContents
+      ? 'Collapse'
+      : 'Expand'
+    : showProjectContents
+      ? 'Hide'
+      : 'Show';
   const showReorderHandle =
     !collapsed && !phone && !member && reorder && reorder.count > 1;
+  const icon = (
+    <ProjectIcon
+      project={project}
+      size={collapsed ? 28 : 22}
+      fallback="initials"
+      className="sidebar__project-icon"
+    />
+  );
 
   return (
     <div
@@ -288,24 +308,14 @@ export function ProjectSidebarRow({
           title={collapsed ? railLabel : `Open ${project.name}`}
         >
           {collapsed ? (
-            <ProjectIcon
-              project={project}
-              size={28}
-              fallback="initials"
-              className="sidebar__project-icon"
-            />
+            icon
           ) : (
             <span
               className="sidebar__project-icon-slot"
               style={{ color: accent }}
               aria-hidden="true"
             >
-              <ProjectIcon
-                project={project}
-                size={22}
-                fallback="initials"
-                className="sidebar__project-icon"
-              />
+              {icon}
             </span>
           )}
           <span className="sidebar__project-name">{project.name}</span>
@@ -320,11 +330,13 @@ export function ProjectSidebarRow({
           <button
             type="button"
             className="sidebar__project-disclosure"
-            aria-label={`${showChips ? 'Hide' : 'Show'} ${project.name} views`}
-            aria-expanded={showChips}
-            onClick={() => setExpanded(!showChips)}
+            aria-label={`${disclosureAction} ${project.name} ${showProjectChats ? 'contents' : 'views'}`}
+            aria-expanded={showProjectContents}
+            onClick={() => setExpanded(!showProjectContents)}
           >
-            {!showChips ? (
+            {showProjectChats ? (
+              <ArrowDownGlyph className="disclosure-toggle__caret" />
+            ) : !showProjectContents ? (
               <ArrowRightGlyph className="sidebar__project-disclosure-icon" />
             ) : (
               <ArrowDownGlyph className="sidebar__project-disclosure-icon" />
@@ -390,20 +402,25 @@ export function ProjectSidebarRow({
             </svg>
           </button>
         )}
+        {showProjectChats && <ChatSidebarSlot name={`start:${project.slug}`} />}
       </div>
 
-      {showChips && !collapsed && (
-        <>
-          <ProjectSidebarViews
-            projectName={project.name}
-            chips={chips}
-            isPending={isPending && !member}
-            isError={isError && !member}
-            retry={() => void refetch()}
-          />
-          {conversations}
-        </>
+      {showProjectViews && (
+        <ProjectSidebarViews
+          projectName={project.name}
+          chips={chips}
+          isPending={isPending && !member}
+          isError={isError && !member}
+          retry={() => void refetch()}
+        />
       )}
+      {showProjectChats && (
+        <ChatSidebarSlot
+          name={`project:${project.slug}`}
+          hidden={!showProjectContents}
+        />
+      )}
+      {showProjectViews && conversations}
       <SidebarPopover
         open={collapsed && menuOpen}
         anchorRef={triggerRef}

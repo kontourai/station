@@ -458,6 +458,20 @@
     height: 44px;
   }
 
+  .chat-sidebar-toolbar,
+  .chat-sidebar-group__new {
+    --touch-target-min: 44px;
+  }
+
+  .sidebar__project-row-main:has(.chat-sidebar-group__new) {
+    --chat-sidebar-idle-action-position: static;
+    --chat-sidebar-idle-action-opacity: 1;
+  }
+
+  .chat-sidebar-toolbar__search kbd {
+    display: none;
+  }
+
   /* Separate flex items keep navigation and reorder targets disjoint. */
   .sidebar:not(.sidebar--collapsed) .sidebar__project-btn {
     min-height: 44px;

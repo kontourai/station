@@ -956,6 +956,44 @@ describe('Station-owned MCP manager', () => {
     );
   });
 
+  test('a stored integration under the reserved station-browser id loads as itself with a warning (#6087)', async () => {
+    const logger = loggerSpy();
+    const connectionStatus = new Map<
+      string,
+      { connected: boolean; error?: string }
+    >();
+
+    await loadAgentTools(
+      'drops',
+      {
+        tools: { mcpServers: ['notes', 'station-browser'], available: ['*'] },
+      } as any,
+      {
+        loadIntegration: vi.fn(async (id: string) => ({
+          id,
+          kind: 'mcp',
+          enabled: false,
+        })),
+        hasIntegration: vi.fn(async () => true),
+      } as any,
+      new Map(),
+      connectionStatus,
+      new Map(),
+      new Map(),
+      new Map(),
+      logger,
+    );
+
+    expect(connectionStatus.get('station-browser')).toEqual({
+      connected: false,
+    });
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('reserved built-in id'),
+      { agent: 'drops', toolId: 'station-browser' },
+    );
+  });
+
   test('writes a failure status for a load that threw before connecting, replacing a stale success (#1486)', async () => {
     const canary = 'integration-config-loader-canary';
     const logger = loggerSpy();

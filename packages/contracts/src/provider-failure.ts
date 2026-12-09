@@ -109,6 +109,12 @@ export const CONFINED_FULL_ACCESS_UNAVAILABLE_CODE =
  */
 export const CONFINED_NETWORK_DENIED_CODE = 'confined_network_denied';
 export const WORKTREE_UNAVAILABLE_CODE = 'worktree_unavailable';
+/**
+ * Station tools from chat: a running Session whose Agent now attaches Station
+ * Control could not gain it in place (a `runtime.warning`; the turn still ran).
+ */
+export const AGENT_STATION_TOOLS_UNAVAILABLE_CODE =
+  'agent_station_tools_unavailable';
 export const SESSION_START_IN_FLIGHT_CODE = 'session_start_in_flight';
 export const RESOURCE_ENGINE_START_CAPACITY_CODE =
   'resource_engine_start_capacity';
@@ -218,6 +224,7 @@ export const PROVIDER_FAILURE_KINDS = {
   [SESSION_START_INDETERMINATE_CODE]: 'indeterminate',
   [CONFINED_FULL_ACCESS_UNAVAILABLE_CODE]: 'permission_denied',
   [CONFINED_NETWORK_DENIED_CODE]: 'permission_denied',
+  [AGENT_STATION_TOOLS_UNAVAILABLE_CODE]: 'warning',
   [SESSION_START_IN_FLIGHT_CODE]: 'busy',
   [WORKTREE_UNAVAILABLE_CODE]: 'permission_denied',
   [PARALLEL_WRITER_REFUSED_CODE]: 'permission_denied',
