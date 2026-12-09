@@ -1295,6 +1295,178 @@
     "project-pane-picker-dark-mobile": [
       "src-ui/src/views/ProjectPage.tsx",
       "src-ui/src/workspace-panes/ProjectWorkspacePaneCatalog.tsx"
+    ],
+    "project-delete-confirm-dark-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/components/project-sidebar/ProjectRowMenu.tsx"
+    ],
+    "project-delete-confirm-dark-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/components/project-sidebar/ProjectRowMenu.tsx"
+    ],
+    "project-delete-confirm-light-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/components/project-sidebar/ProjectRowMenu.tsx"
+    ],
+    "project-delete-confirm-light-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/components/project-sidebar/ProjectRowMenu.tsx"
+    ],
+    "project-general-channel-dark-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/components/project-sidebar/ProjectSidebarConversations.tsx"
+    ],
+    "project-general-channel-dark-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/components/project-sidebar/ProjectSidebarConversations.tsx"
+    ],
+    "project-general-channel-light-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/components/project-sidebar/ProjectSidebarConversations.tsx"
+    ],
+    "project-general-channel-light-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/components/project-sidebar/ProjectSidebarConversations.tsx"
+    ],
+    "project-member-dark-desktop": [
+      "src-ui/src/views/project-page/MemberProjectPage.tsx",
+      "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"
+    ],
+    "project-member-dark-mobile": [
+      "src-ui/src/views/project-page/MemberProjectPage.tsx",
+      "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"
+    ],
+    "project-member-light-desktop": [
+      "src-ui/src/views/project-page/MemberProjectPage.tsx",
+      "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"
+    ],
+    "project-member-light-mobile": [
+      "src-ui/src/views/project-page/MemberProjectPage.tsx",
+      "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"
+    ],
+    "project-no-changes-dark-desktop": [
+      "src-ui/src/views/project-page/ProjectOverviewSection.tsx"
+    ],
+    "project-no-changes-dark-mobile": [
+      "src-ui/src/views/project-page/ProjectOverviewSection.tsx"
+    ],
+    "project-no-changes-light-desktop": [
+      "src-ui/src/views/project-page/ProjectOverviewSection.tsx"
+    ],
+    "project-no-changes-light-mobile": [
+      "src-ui/src/views/project-page/ProjectOverviewSection.tsx"
+    ],
+    "project-created-dark-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/components/modals/NewProjectFormFields.tsx"
+    ],
+    "project-created-dark-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/components/modals/NewProjectFormFields.tsx"
+    ],
+    "project-created-light-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/components/modals/NewProjectFormFields.tsx"
+    ],
+    "project-created-light-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/components/modals/NewProjectFormFields.tsx"
+    ],
+    "project-unknown-dark-desktop": ["src-ui/src/views/ProjectPage.tsx"],
+    "project-unknown-dark-mobile": ["src-ui/src/views/ProjectPage.tsx"],
+    "project-unknown-light-desktop": ["src-ui/src/views/ProjectPage.tsx"],
+    "project-unknown-light-mobile": ["src-ui/src/views/ProjectPage.tsx"],
+    "project-unknown-settings-dark-desktop": [
+      "src-ui/src/app-shell/WorkspaceProjectRoute.tsx"
+    ],
+    "project-unknown-settings-dark-mobile": [
+      "src-ui/src/app-shell/WorkspaceProjectRoute.tsx"
+    ],
+    "project-unknown-settings-light-desktop": [
+      "src-ui/src/app-shell/WorkspaceProjectRoute.tsx"
+    ],
+    "project-unknown-settings-light-mobile": [
+      "src-ui/src/app-shell/WorkspaceProjectRoute.tsx"
+    ],
+    "project-legacy-files-dark-desktop": ["src-ui/src/views/ProjectPage.tsx"],
+    "project-legacy-files-dark-mobile": ["src-ui/src/views/ProjectPage.tsx"],
+    "project-legacy-files-light-desktop": ["src-ui/src/views/ProjectPage.tsx"],
+    "project-legacy-files-light-mobile": ["src-ui/src/views/ProjectPage.tsx"],
+    "project-legacy-settings-dark-desktop": [
+      "src-ui/src/app-shell/ProjectAdminRoute.tsx"
+    ],
+    "project-legacy-settings-dark-mobile": [
+      "src-ui/src/app-shell/ProjectAdminRoute.tsx"
+    ],
+    "project-legacy-settings-light-desktop": [
+      "src-ui/src/app-shell/ProjectAdminRoute.tsx"
+    ],
+    "project-legacy-settings-light-mobile": [
+      "src-ui/src/app-shell/ProjectAdminRoute.tsx"
+    ],
+    "project-legacy-tasks-dark-desktop": [
+      "src-ui/src/app-shell/ProjectLayoutRenderer.tsx"
+    ],
+    "project-legacy-tasks-dark-mobile": [
+      "src-ui/src/app-shell/ProjectLayoutRenderer.tsx"
+    ],
+    "project-legacy-tasks-light-desktop": [
+      "src-ui/src/app-shell/ProjectLayoutRenderer.tsx"
+    ],
+    "project-legacy-tasks-light-mobile": [
+      "src-ui/src/app-shell/ProjectLayoutRenderer.tsx"
+    ],
+    "project-legacy-review-dark-desktop": [
+      "src-ui/src/components/review/ReviewLayout.tsx"
+    ],
+    "project-legacy-review-dark-mobile": [
+      "src-ui/src/components/review/ReviewLayout.tsx"
+    ],
+    "project-legacy-review-light-desktop": [
+      "src-ui/src/components/review/ReviewLayout.tsx"
+    ],
+    "project-legacy-review-light-mobile": [
+      "src-ui/src/components/review/ReviewLayout.tsx"
+    ],
+    "project-legacy-flow-dark-desktop": [
+      "src-ui/src/views/ProjectFlowConsoleView.tsx"
+    ],
+    "project-legacy-flow-dark-mobile": [
+      "src-ui/src/views/ProjectFlowConsoleView.tsx"
+    ],
+    "project-legacy-flow-light-desktop": [
+      "src-ui/src/views/ProjectFlowConsoleView.tsx"
+    ],
+    "project-legacy-flow-light-mobile": [
+      "src-ui/src/views/ProjectFlowConsoleView.tsx"
+    ],
+    "project-legacy-coding-dark-desktop": [
+      "src-ui/src/app-shell/ChatsRoute.tsx"
+    ],
+    "project-legacy-coding-dark-mobile": [
+      "src-ui/src/app-shell/ChatsRoute.tsx"
+    ],
+    "project-legacy-coding-light-desktop": [
+      "src-ui/src/app-shell/ChatsRoute.tsx"
+    ],
+    "project-legacy-coding-light-mobile": [
+      "src-ui/src/app-shell/ChatsRoute.tsx"
+    ],
+    "project-sidebar-drawer-dark-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/components/project-sidebar/QuietSidebar.tsx"
+    ],
+    "project-sidebar-drawer-dark-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/components/project-sidebar/QuietSidebar.tsx"
+    ],
+    "project-sidebar-drawer-light-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/components/project-sidebar/QuietSidebar.tsx"
+    ],
+    "project-sidebar-drawer-light-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/components/project-sidebar/QuietSidebar.tsx"
     ]
   }
 }
