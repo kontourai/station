@@ -551,12 +551,15 @@ describe('discard through the Session route (#6049)', () => {
         // Trace2 blocks at startup on the pipe before Git reaches the removal.
         await vi.waitFor(() => {
           pid = Number(readFileSync(pidFile, 'utf8'));
-          expect(
-            execFileSync('ps', ['-p', String(pid), '-o', 'comm='], {
+          const command = execFileSync(
+            'ps',
+            ['-p', String(pid), '-o', 'comm='],
+            {
               encoding: 'utf8',
               windowsHide: true,
-            }).trim(),
-          ).toMatch(/\/git$/);
+            },
+          ).trim();
+          expect(basename(command)).toBe('git');
         });
       } finally {
         if (pid) process.kill(pid, 'SIGTERM');
