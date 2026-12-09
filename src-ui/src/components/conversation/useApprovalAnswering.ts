@@ -151,14 +151,6 @@ export function useApprovalAnswering(apiBase: string) {
       scope: CapturedApprovalAuthority,
     ) => {
       assert(scope, 'approvalAnswer');
-      const record = capture(
-        exactKey(
-          reference.threadId,
-          reference.requestId,
-          reference.requestEventId,
-        ),
-        scope,
-      );
       const result = await respondToRequest(
         target?.apiBase ?? scope.apiBase,
         {
@@ -170,11 +162,9 @@ export function useApprovalAnswering(apiBase: string) {
         { requestScope: scope },
       );
       assert(scope, 'approvalAnswer');
-      if (isAcceptedRequestReceipt(result.receipt, reference.threadId))
-        record();
       return result;
     },
-    [assert, capture, target],
+    [assert, target],
   );
   const inspectionKey = useCallback(
     (reference: AttentionRequestReference, scope: CapturedApprovalAuthority) =>

@@ -844,7 +844,9 @@ describe('#2323 S5 plugin lifecycle proposal row', () => {
       screen.queryByRole('button', { name: /install|approve/i }),
     ).toBeNull();
     screen.getByRole('button', { name: 'Dismiss' }).click();
-    expect(dismissProposal).toHaveBeenCalledWith('p1');
+    expect(dismissProposal).toHaveBeenCalledWith('p1', {
+      onSuccess: expect.any(Function),
+    });
     // It is decision-resolved, so the acknowledge affordance is absent.
     expect(acknowledge).not.toHaveBeenCalled();
   });

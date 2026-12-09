@@ -3,6 +3,7 @@ import { useApiQuery, useQueryClient } from '@kontourai/station-sdk';
 import { useMutation, useMutationState } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useCaptureInboxDecision } from '../../hooks/useRecordInboxDecision';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { Button } from '../Button';
 import {
@@ -10,6 +11,7 @@ import {
   useApprovalAnswering,
 } from '../conversation/useApprovalAnswering';
 import { Dialog } from '../Dialog';
+import { exactKey } from '../notifications/inbox-request-identity';
 import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
 import {
   ErrorState,
@@ -42,6 +44,7 @@ export function useExactRequestDecision(
   requireConfirmedReceipt = false,
   onConfirmed?: (decision: ExactRequestDecision) => void,
 ) {
+  const captureDecision = useCaptureInboxDecision();
   const current = authority.isCurrent();
   const inspection = useApiQuery(
     [...answer.inspectionKey(reference, authority)],
@@ -159,13 +162,21 @@ export function useExactRequestDecision(
         throw new Error(
           'Station authorization changed. Close and inspect the request again.',
         );
+      const publishDecision = captureDecision(
+        exactKey(
+          reference.threadId,
+          reference.requestId,
+          reference.requestEventId,
+        ),
+        authority,
+      );
       const result = await answer.exact(reference, decision, authority);
       if (
         requireConfirmedReceipt &&
         !isAcceptedRequestReceipt(result.receipt, reference.threadId)
       )
         throw new Error('Check the chat for the request outcome.');
-      return result;
+      return { ...result, publishDecision };
     },
     onError: () => {
       for (const mutation of queryClient
@@ -179,7 +190,7 @@ export function useExactRequestDecision(
         });
       }
     },
-    onSuccess: (_result, decision) => {
+    onSuccess: (result, decision) => {
       if (requireConfirmedReceipt && authority.isCurrent()) {
         onConfirmed?.(decision);
         void queryClient.invalidateQueries({
@@ -190,6 +201,8 @@ export function useExactRequestDecision(
           ],
         });
       }
+      if (isAcceptedRequestReceipt(result.receipt, reference.threadId))
+        result.publishDecision();
       void queryClient.invalidateQueries({ queryKey: ['attention'] });
     },
   });

@@ -77,12 +77,14 @@ const mocks = vi.hoisted(() => ({
   toast: null as null | { showToast: ReturnType<typeof vi.fn> },
 }));
 
-vi.mock('@tanstack/react-query', () => ({
+vi.mock('@tanstack/react-query', async (original) => ({
+  ...(await original<typeof import('@tanstack/react-query')>()),
   useQueryClient: () => mocks.queryClient,
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://api.test' }),
+  useHostRequestAuthorityScope: () => undefined,
 }));
 
 vi.mock('../contexts/NavigationContext', () => ({
