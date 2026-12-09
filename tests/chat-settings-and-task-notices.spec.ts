@@ -1037,8 +1037,11 @@ for (const viewport of [PHONE, DESKTOP]) {
     expect(
       await reason.evaluate((node) => node.scrollWidth <= node.clientWidth),
     ).toBe(true);
+    const bubble = transcript.locator('.message.user').filter({
+      has: page.locator('[data-delivery-state="not-sent"]'),
+    });
     await captureProviderEvidence(
-      note,
+      bubble,
       testInfo,
       `approved-bubble-${viewport.width}`,
     );

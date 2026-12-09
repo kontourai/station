@@ -1,5 +1,5 @@
 :where(.provider-ambiguity-link) {
-  color: var(--accent-primary);
+  color: var(--k-action);
 }
 
 .provider-ambiguity-link {
