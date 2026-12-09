@@ -1059,7 +1059,11 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await modelTrigger.click();
     const picker = page.getByRole('dialog', { name: 'Engine & model' });
     const otherEngine = picker.getByRole('region', { name: 'Switches agent' });
-    await otherEngine.getByRole('button', { name: /GPT-5 Codex/ }).click();
+    const crossEngineModel = otherEngine.getByRole('button', {
+      name: /GPT-5 Codex/,
+    });
+    await expect(crossEngineModel).toBeEnabled();
+    await crossEngineModel.click();
     const confirm = page.getByRole('dialog', { name: 'Switch agent' });
     await expect(confirm).toContainText('Recent messages, the workspace');
     await expect(confirm).toContainText('approvals given in this chat');
