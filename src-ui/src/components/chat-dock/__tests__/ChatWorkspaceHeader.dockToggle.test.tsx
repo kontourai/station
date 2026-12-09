@@ -30,9 +30,9 @@ function renderHeader(
       title="A chat"
       isMobile={false}
       fullscreen={false}
-      switcherOpen={false}
-      switcherId="switcher"
-      switcherTrigger={createRef()}
+      paletteOpen={false}
+      paletteId="palette"
+      paletteAnchor={createRef()}
       onSwitchChat={vi.fn()}
       onBack={vi.fn()}
       actions={[]}
