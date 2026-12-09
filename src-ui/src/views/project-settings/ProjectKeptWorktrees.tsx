@@ -55,7 +55,8 @@ function WorktreeSize({
   switch (size?.state) {
     case 'measured':
       label = formatBytes(size.bytes);
-      description = 'Estimated folder size. Shared files can free less space.';
+      description =
+        'Shared storage can make this estimate larger than the space freed when you remove the folder.';
       break;
     case 'partial':
       label = `More than ${formatBytes(size.atLeastBytes)}`;

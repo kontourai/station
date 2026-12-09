@@ -417,6 +417,19 @@ test('measures the least recent eligible folder first and drops rows removed fro
   expect(opened).toEqual([older.path, row.path]);
 });
 
+test('drops the last queued folder when a refresh arrives before the worker starts', async () => {
+  const { row } = await fixture();
+  const opendir = vi.fn(fs.opendir);
+  const size = worker({ fs: { ...fs, opendir } });
+  expect(size.read('project', [row]).complete).toBe(false);
+  expect(size.read('project', []).sizes).toEqual([]);
+  await nextTick();
+  expect(opendir).not.toHaveBeenCalled();
+  expect((await measured(size, row)).sizes[0]?.size).toMatchObject({
+    state: 'measured',
+  });
+});
+
 test('cancels the current folder after five minutes without a size request', async () => {
   const { parent, row } = await fixture();
   const rows = Array.from({ length: 7 }, (_, index) => ({

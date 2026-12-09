@@ -2217,7 +2217,7 @@ describe('Kept worktrees in Chat workspace', () => {
         await screen.findByRole('button', {
           name: 'Measured',
           description:
-            '1.0 KB. Estimated folder size. Shared files can free less space.',
+            '1.0 KB. Shared storage can make this estimate larger than the space freed when you remove the folder.',
         }),
       ).toBe(measured);
       expect(

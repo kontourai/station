@@ -245,6 +245,7 @@ export function createProjectWorktreeSizer(
     if (active || next || stopped || !queued.size) return;
     next = setImmediate(() => {
       next = undefined;
+      if (!queued.size) return;
       const job = [...queued.values()].reduce((earliest, row) =>
         row.lastActivityAt < earliest.lastActivityAt ? row : earliest,
       );
