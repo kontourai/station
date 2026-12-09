@@ -574,7 +574,21 @@ export function createSessionAgentResolver(
           }
           spec = withProjectToolDefaults(spec, projectServers);
         }
-        await options.validateProjectTools?.(slug, spec, input);
+        // The designated session supplies its own Control capability. Project
+        // source policy still covers all other servers in the launch inventory.
+        const projectSpec =
+          coordinatorAdded.has('station-control') && spec.tools
+            ? {
+                ...spec,
+                tools: {
+                  ...spec.tools,
+                  mcpServers: (spec.tools.mcpServers ?? []).filter(
+                    (id) => id !== 'station-control',
+                  ),
+                },
+              }
+            : spec;
+        await options.validateProjectTools?.(slug, projectSpec, input);
       } catch (error) {
         if (error instanceof ToolLibraryRefusal) throw error;
         throw new ToolLibraryRefusal(
@@ -587,7 +601,9 @@ export function createSessionAgentResolver(
           ...spec,
           tools: guardUnreviewedToolGrants(
             spec.tools,
-            spec.tools.mcpServers.filter((id) => id !== 'station-control'),
+            (spec.tools.mcpServers ?? []).filter(
+              (id) => id !== 'station-control',
+            ),
           ),
         };
       }

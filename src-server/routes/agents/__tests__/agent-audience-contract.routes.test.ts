@@ -611,3 +611,20 @@ test('a legacy unbound source-wide grant is inactive until explicitly reviewed',
     openFixtureApprovalPolicy(configLoader, slug, 'replacement'),
   ).rejects.toThrow('The tool server changed.');
 });
+
+test('a compatible engine-only save preserves legacy tools with implicit connection defaults', async () => {
+  const { home, configLoader, update } = fixture(async () => 'unused-instance');
+  const slug = 'implicit-tools';
+  const path = join(home, 'agents', slug);
+  const tools = { autoApprove: ['internal_read'] };
+  mkdirSync(path, { recursive: true });
+  writeFileSync(
+    join(path, 'agent.json'),
+    JSON.stringify({ name: 'Implicit tools', prompt: 'Help.', tools }),
+  );
+  const response = await update(slug, {
+    execution: { agentConnectionId: 'claude-fixture' },
+  });
+  expect(response.status).toBe(200);
+  expect((await configLoader.loadAgent(slug)).tools).toEqual(tools);
+});

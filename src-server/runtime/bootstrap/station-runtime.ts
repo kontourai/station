@@ -1796,7 +1796,12 @@ export class StationRuntime {
             : spec.project
               ? this.projectService.getProject(spec.project).id
               : undefined,
-          input.agent?.toolServers?.map((server) => server.id) ?? [],
+          input.agent?.toolServers
+            ?.filter(
+              (server) =>
+                server.id !== 'station-control' || !server.coordinatorDerived,
+            )
+            .map((server) => server.id) ?? [],
         );
       },
       agentPolicyService: getAgentPolicyService(this.logger),

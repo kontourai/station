@@ -472,8 +472,8 @@ export function createAgentRoutes(
         'forbidden',
         'Station Control is provided by Station.',
       );
-    if (!reviewAgentTools) return tools;
-    return reviewAgentTools(
+    if (!reviewAgentTools) return updates.tools ? tools : undefined;
+    const reviewed = await reviewAgentTools(
       c,
       previous,
       {
@@ -488,6 +488,7 @@ export function createAgentRoutes(
       intent,
       revalidate,
     );
+    return updates.tools ? reviewed : undefined;
   }
 
   function toolReviewError(c: Context, error: ToolLibraryRefusal) {

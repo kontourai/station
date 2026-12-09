@@ -6,6 +6,7 @@ import {
 } from '@kontourai/station-contracts/provider';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
 import { describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   createRuntimeDocsIntegration,
   createRuntimeSelfIntegration,
@@ -22,11 +23,14 @@ import {
 import { agentCapabilityUndelivered } from '../../../telemetry/metrics.js';
 import { delegatedCapabilityDelivery } from '../../../tools/station-control-delegation.js';
 import { stationControlToolCatalog } from '../../../tools/station-control-mcp-server.js';
+import { ToolLibraryService } from '../../plugins/tool-library-service.js';
 import { createSessionAgentResolver } from '../session-agent-resolution.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
   agentCapabilityUndelivered: { add: vi.fn() },
 }));
+
+const makeTempDir = trackTempDirs();
 
 function agentSpec(overrides: Partial<AgentSpec> = {}): AgentSpec {
   return {
@@ -656,6 +660,49 @@ describe('createSessionAgentResolver', () => {
       expect(result.agent?.toolServers?.[0]?.coordinatorDerived).toBe(true);
     },
   );
+
+  test('a Project-authored designated coordinator receives runtime Control without a Project grant', async () => {
+    const policy = new ToolLibraryService(
+      makeTempDir('station-project-coordinator-'),
+    );
+    await policy.bindAgent(
+      'my-agent',
+      'project-instance',
+      'fixture-project',
+      async () => {},
+    );
+    const resolve = createSessionAgentResolver({
+      loadAgentSpec: async () =>
+        agentSpec({ project: 'fixture-project', tools: { mcpServers: [] } }),
+      validateProjectTools: async (slug, spec) =>
+        policy.assertAgent(slug, spec, 'project-instance'),
+      isCoordinatorSession: (thread) => thread === 'coordinator',
+      resolveToolServer: async (id) =>
+        id === 'station-control'
+          ? {
+              id,
+              kind: 'mcp',
+              transport: 'stdio',
+              command: 'node',
+              args: [builtinStationControlServerPath()],
+            }
+          : null,
+      resolveSkillDir: async () => null,
+    });
+    const designated = await resolve(
+      baseInput({ provider: 'codex', threadId: 'coordinator' }),
+    );
+    expect(designated.agent?.toolServers).toEqual([
+      expect.objectContaining({
+        id: 'station-control',
+        coordinatorDerived: true,
+      }),
+    ]);
+    const ordinary = await resolve(
+      baseInput({ provider: 'codex', threadId: 'ordinary' }),
+    );
+    expect(ordinary.agent?.toolServers ?? []).toEqual([]);
+  });
 
   test('a coordinator keeps what its Agent authored, its own auto-approvals included', async () => {
     const resolver = createSessionAgentResolver({
