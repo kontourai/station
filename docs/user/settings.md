@@ -656,7 +656,9 @@ off and only the computer's local operator can change it. The status below the
 switch says whether publication succeeded; enabling it does not change your
 network or firewall. A computer that accepts only local connections, such as the
 desktop app, says so even while the switch is off; it is found only through its
-one HTTPS Tailscale address, with the **Dynamic HTTPS routes** preview on. Connecting still needs your approval. See
+one HTTPS Tailscale address, with the **Dynamic HTTPS routes** preview on, so
+turning the switch on may share that tailnet address with the local network, on
+any Wi-Fi the computer joins. Connecting still needs your approval. See
 [Connect your phone](getting-started.md#connect-your-phone).
 
 A server connection loss shows a brief reconnecting notice after three failed

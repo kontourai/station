@@ -3045,7 +3045,10 @@ On the host, open the Station page and, under **Devices with access**, turn on
 **Let nearby devices find this Station** (Settings → Pairing links there).
 This saved Station setting (`lanDiscoveryEnabled`) defaults to off. Only the
 Station's local operator may change it. Enabling it exposes the Station service
-name and local API address to nearby devices. The status below the switch is a
+name and local API address to nearby devices. On a
+[loopback-only host](#loopback-only-hosts) it may instead share this computer's
+tailnet address (its MagicDNS name and HTTPS port) with the local network, on
+any Wi-Fi the computer joins, and the switch's description says so. The status below the switch is a
 runtime observation: a saved enabled choice does not prove publication.
 Discovery never changes the listener binding or firewall. Failed publication
 reports an unavailable state without stopping Station. Check network permissions
@@ -3067,10 +3070,13 @@ publishes `_station._tcp` on every eligible private IPv4 interface with TXT
 on your tailnet)"). The SRV port is that address's own port, and the address
 records are the LAN interfaces; neither is a listener, so clients connect only to
 `appOrigin`. Without such an address the state stays `loopback-only` and nothing
-is published. The address is rechecked every five seconds: when it changes the
-advertisement is replaced, and when it goes away (mapping removed, Funnel turned
-on, several addresses, or the preview turned off) the advertisement is
-withdrawn. The advertisement makes this node's MagicDNS name visible on the
+is published. While advertised, the address is rechecked every five seconds;
+while there is none (no mapping, or no usable Tailscale), every 30 seconds. When
+Tailscale answers that the address changed, the advertisement is replaced, and
+when it answers that the address is gone (mapping removed, Funnel turned on,
+several addresses, or the preview turned off), the advertisement is withdrawn. A
+check that cannot answer (the CLI fails or times out, or Tailscale is offline,
+as just after waking) keeps the current advertisement until one can. The advertisement makes this node's MagicDNS name visible on the
 local network; devices that are not on the tailnet see it but cannot connect.
 
 The Node API publishes `_station._tcp.local` only after its listener binds,

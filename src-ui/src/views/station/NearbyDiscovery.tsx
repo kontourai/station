@@ -25,6 +25,8 @@ import {
  * A Station that accepts only local connections (the desktop app) says so
  * whether or not the setting is on: nearby devices can find it only through
  * its one HTTPS app address, and otherwise Connect a device is the way in.
+ * Because that address is its tailnet name, its consent wording says the
+ * setting may share it with the local network on any Wi-Fi the computer joins.
  */
 export function NearbyDiscovery({ stationName }: { stationName: string }) {
   const query = useConfigQuery({ refetchInterval: 2000 });
@@ -41,6 +43,10 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
   const localOnly =
     status?.localOnly === true &&
     (!enabled || status.state === 'loopback-only');
+  const description =
+    status?.localOnly === true
+      ? 'Phones and laptops on the same Wi-Fi see it in their list of nearby Stations. It may share this computer’s tailnet address with the local network, on any Wi-Fi it joins.'
+      : 'Phones and laptops on the same Wi-Fi see it in their list of nearby Stations.';
   return (
     <div className="station-nearby">
       <PageRow
@@ -48,7 +54,7 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
         className="page-row--control-inline"
         data-catalog-id="lan-discovery"
         title={label}
-        description="Phones and laptops on the same Wi-Fi see it in their list of nearby Stations."
+        description={description}
         status={<ManagedSettingBadge provenance={managed} />}
         control={
           <Toggle

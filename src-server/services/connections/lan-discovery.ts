@@ -13,6 +13,28 @@ import type {
 
 const controllers = new WeakMap<object, LanDiscovery>();
 
+/**
+ * What an app-address lookup may answer: the one address, `undefined` for a
+ * stated "none" (no owned mapping, Funnel on, preview off, no usable
+ * Tailscale), or {@link APP_ORIGIN_INDETERMINATE} when the lookup could not
+ * tell (it failed, timed out, or found Tailscale offline, as after waking).
+ */
+export type AppOriginObservation =
+  | string
+  | undefined
+  | { readonly indeterminate: true };
+
+export const APP_ORIGIN_INDETERMINATE: { readonly indeterminate: true } =
+  Object.freeze({ indeterminate: true });
+
+/** How often discovery rechecks its network interfaces and app address. */
+const CHECK_INTERVAL_MS = 5000;
+/**
+ * While the last lookup stated there is no app address, it is re-asked every
+ * sixth tick (30 s) rather than every tick: each ask runs the Tailscale CLI.
+ */
+const IDLE_ORIGIN_TICKS = 6;
+
 /** A listener that accepts connections only from this computer. */
 function loopbackOnly(bound: AddressInfo): boolean {
   return bound.address === '::1' || bound.address.startsWith('127.');
@@ -47,9 +69,12 @@ export function lanDiscoveryFor(owner: object): LanDiscovery {
 
 export class LanDiscovery {
   private enabled = false;
-  private resolveAppOrigin?: () => Promise<string | undefined>;
+  private resolveAppOrigin?: () => Promise<AppOriginObservation>;
   private appOrigin?: string;
   private refreshingOrigin = false;
+  /** The last lookup answered that there is no app address. */
+  private originIdle = false;
+  private idleOriginTicks = 0;
   private generation = 0;
   private listener?: Server;
   private queue: Promise<void> = Promise.resolve();
@@ -76,14 +101,33 @@ export class LanDiscovery {
     };
   }
 
-  setAppOriginResolver(resolve: () => Promise<string | undefined>): void {
+  setAppOriginResolver(resolve: () => Promise<AppOriginObservation>): void {
     this.resolveAppOrigin = resolve;
   }
 
-  private async currentAppOrigin(): Promise<string | undefined> {
-    return advertisableOrigin(
-      await this.resolveAppOrigin?.().catch(() => undefined),
-    );
+  /**
+   * The app address as answered, or `undefined` when the lookup could not
+   * tell; then callers keep what they last advertised instead of withdrawing
+   * on a transient miss.
+   */
+  private async observeAppOrigin(): Promise<
+    { origin: string | undefined } | undefined
+  > {
+    if (!this.resolveAppOrigin) return { origin: undefined };
+    let observed: AppOriginObservation;
+    try {
+      observed = await this.resolveAppOrigin();
+    } catch {
+      this.originIdle = false;
+      return undefined;
+    }
+    if (typeof observed === 'object') {
+      this.originIdle = false;
+      return undefined;
+    }
+    const origin = advertisableOrigin(observed);
+    this.originIdle = origin === undefined;
+    return { origin };
   }
 
   private async refreshAppOrigin(): Promise<void> {
@@ -94,9 +138,16 @@ export class LanDiscovery {
     if (bound && loopbackOnly(bound)) {
       this.refreshingOrigin = true;
       try {
-        const origin = await this.currentAppOrigin();
-        if (this.enabled && this.listener && origin !== this.appOrigin)
+        const observed = await this.observeAppOrigin();
+        if (
+          observed &&
+          this.enabled &&
+          this.listener &&
+          observed.origin !== this.appOrigin
+        ) {
+          this.appOrigin = observed.origin;
           await this.reconcile();
+        }
       } finally {
         this.refreshingOrigin = false;
       }
@@ -106,8 +157,14 @@ export class LanDiscovery {
     this.refreshingOrigin = true;
     const publication = this.publication;
     try {
-      const origin = await this.currentAppOrigin();
-      if (publication !== this.publication || origin === this.appOrigin) return;
+      const observed = await this.observeAppOrigin();
+      if (
+        !observed ||
+        publication !== this.publication ||
+        observed.origin === this.appOrigin
+      )
+        return;
+      const origin = observed.origin;
       this.appOrigin = origin;
       publication.service?.updateTxt({
         v: '1',
@@ -148,14 +205,18 @@ export class LanDiscovery {
       if (this.listener === listener) void this.stop();
     });
     clearInterval(this.networkTimer);
+    this.idleOriginTicks = 0;
     this.networkTimer = setInterval(() => {
-      void this.refreshAppOrigin().catch(() => undefined);
+      if (!this.originIdle || ++this.idleOriginTicks >= IDLE_ORIGIN_TICKS) {
+        this.idleOriginTicks = 0;
+        void this.refreshAppOrigin().catch(() => undefined);
+      }
       if (
         this.enabled &&
         JSON.stringify(this.lanInterfaces()) !== this.networkKey
       )
         void this.reconcile();
-    }, 5000);
+    }, CHECK_INTERVAL_MS);
     this.networkTimer.unref();
     return this.reconcile();
   }
@@ -211,6 +272,7 @@ export class LanDiscovery {
         await this.cleanup();
         if (generation !== this.generation) return;
         if (!this.enabled) {
+          this.appOrigin = undefined;
           this.status = {
             state: 'disabled',
             message: this.managedRefusal ?? 'Nearby discovery is off.',
@@ -228,8 +290,11 @@ export class LanDiscovery {
           };
           return;
         }
-        const origin = await this.currentAppOrigin();
+        const observed = await this.observeAppOrigin();
         if (generation !== this.generation) return;
+        // An indeterminate lookup keeps the address last answered, so a
+        // rebuild for another reason doesn't drop a still-mapped address.
+        const origin = observed ? observed.origin : this.appOrigin;
         this.appOrigin = origin;
         // A loopback-only listener can't be reached from another device. It is
         // advertised only when it owns exactly one HTTPS app address, and then

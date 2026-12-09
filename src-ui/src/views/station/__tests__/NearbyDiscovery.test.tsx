@@ -46,6 +46,8 @@ it('names the Station, shows saved opt-in apart from loopback-only status, and s
     'Configure a LAN listener.',
   );
   expect(screen.getByText(/same Wi-Fi see it in their list/)).toBeTruthy();
+  // A listener reachable on the LAN shares no tailnet address.
+  expect(screen.queryByText(/tailnet address/)).toBeNull();
   fireEvent.click(toggle);
   expect(state.update.mutate).toHaveBeenCalledWith({
     lanDiscoveryEnabled: false,
@@ -125,6 +127,12 @@ it('says a computer that only accepts local connections can’t be reached direc
     expect(screen.getByRole('status').textContent).toBe(
       'This computer only accepts local connections, so nearby devices can’t reach it directly.',
     );
+    // Its consent wording names what turning it on may share, and where.
+    expect(
+      screen.getByText(
+        /may share this computer’s tailnet address with the local network, on any Wi-Fi it joins\./,
+      ),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Connect a device' }));
     expect(openConnectionsModal).toHaveBeenLastCalledWith({
       mode: 'pair-host',

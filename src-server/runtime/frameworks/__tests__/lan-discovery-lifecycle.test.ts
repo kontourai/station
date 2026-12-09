@@ -1,7 +1,11 @@
 // @vitest-environment node
 import type { ServerProviderDeps } from '@voltagent/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LanDiscovery } from '../../../services/connections/lan-discovery.js';
+import {
+  APP_ORIGIN_INDETERMINATE,
+  type AppOriginObservation,
+  LanDiscovery,
+} from '../../../services/connections/lan-discovery.js';
 import { RoutePublications } from '../../../services/connections/route-publications.js';
 import { DIRECT_LISTENER_LINK } from '../../bootstrap/supervisor-link.js';
 import { stationHonoServer } from '../voltagent-hono-runtime.js';
@@ -238,9 +242,10 @@ describe('API host discovery lifecycle', () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(doubles.entries).toHaveLength(count);
 
-    // It comes back when the address does, and turning discovery off withdraws it.
+    // It comes back when the address does (asked again every 30 s while there
+    // is none), and turning discovery off withdraws it.
     origin = 'https://station.example.ts.net:8460';
-    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(25000);
     const restored = doubles.entries.at(-1);
     expect(restored.config.txt.appOrigin).toBe(origin);
     await discovery.configure({ lanDiscoveryEnabled: false });
@@ -300,7 +305,8 @@ describe('API host discovery lifecycle', () => {
     expect(doubles.entries.filter((entry) => entry.config)).toHaveLength(0);
     expect(discovery.snapshot().state).toBe('loopback-only');
     target = ownPort;
-    await vi.advanceTimersByTimeAsync(5000);
+    // With no address, Tailscale is asked again every 30 s.
+    await vi.advanceTimersByTimeAsync(30000);
     const entry = doubles.entries.at(-1);
     expect(entry.config.txt).toEqual({
       v: '1',
@@ -312,6 +318,131 @@ describe('API host discovery lifecycle', () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(entry.service.destroy).toHaveBeenCalledOnce();
     expect(discovery.snapshot().state).toBe('loopback-only');
+  });
+  it('keeps a loopback-only host advertised through a Tailscale check that cannot answer, and withdraws when Funnel turns on', async () => {
+    vi.useFakeTimers({
+      toFake: ['setInterval', 'clearInterval', 'performance'],
+    });
+    const HOST = 'station.example.ts.net';
+    const discovery = new LanDiscovery();
+    const provider = host(discovery, '127.0.0.1');
+    await provider.start();
+    const ownPort = doubles.listeners.at(-1).address().port;
+    let mode: 'ok' | 'failed' | 'offline' | 'funnel' = 'ok';
+    const publications = new RoutePublications({
+      appPorts: [ownPort],
+      consentPort: ownPort + 3,
+      enabled: () => true,
+      configuredOrigin: () => undefined,
+      legacyOrigin: null,
+      cli: async (args) =>
+        mode === 'failed'
+          ? { exitCode: 1, stdout: '' }
+          : {
+              exitCode: 0,
+              stdout: JSON.stringify(
+                args[0] === 'status'
+                  ? {
+                      Self: { DNSName: `${HOST}.`, Online: mode !== 'offline' },
+                    }
+                  : {
+                      TCP: { '8460': { HTTPS: true } },
+                      Web: {
+                        [`${HOST}:8460`]: {
+                          Handlers: {
+                            '/': { Proxy: `http://127.0.0.1:${ownPort}` },
+                          },
+                        },
+                      },
+                      AllowFunnel:
+                        mode === 'funnel' ? { [`${HOST}:8460`]: true } : {},
+                    },
+              ),
+            },
+    });
+    discovery.setAppOriginResolver(() => publications.nearbyAppOrigin());
+    await discovery.configure({ lanDiscoveryEnabled: true });
+    const entry = doubles.entries.at(-1);
+    entry.resolve();
+    await Promise.resolve();
+    expect(discovery.snapshot().state).toBe('published-app-origin');
+    const count = doubles.entries.length;
+    // A failed CLI call, or Tailscale offline just after waking, says nothing
+    // about Serve: the advertisement stays.
+    for (const next of ['failed', 'offline'] as const) {
+      mode = next;
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(entry.service.destroy).not.toHaveBeenCalled();
+      expect(doubles.entries).toHaveLength(count);
+      expect(discovery.snapshot()).toMatchObject({
+        state: 'published-app-origin',
+        appOrigin: `https://${HOST}:8460`,
+      });
+    }
+    // Funnel makes the address public: an answered change, so it withdraws.
+    mode = 'funnel';
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(entry.service.destroy).toHaveBeenCalledOnce();
+    expect(discovery.snapshot().state).toBe('loopback-only');
+  });
+  it('asks for the app address every 30 s while there is none, and every 5 s once it is advertised', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let origin: AppOriginObservation;
+    const resolver = vi.fn(async () => origin);
+    const discovery = new LanDiscovery();
+    discovery.setAppOriginResolver(resolver);
+    const provider = host(discovery, '127.0.0.1');
+    await provider.start();
+    await discovery.configure({ lanDiscoveryEnabled: true });
+    expect(discovery.snapshot().state).toBe('loopback-only');
+    expect(resolver).toHaveBeenCalledTimes(1);
+    // No Serve mapping (or no usable Tailscale): each ask runs the CLI, so it
+    // is asked again only every sixth 5 s tick.
+    await vi.advanceTimersByTimeAsync(25000);
+    expect(resolver).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(resolver).toHaveBeenCalledTimes(2);
+    origin = 'https://station.example.ts.net:8460';
+    await vi.advanceTimersByTimeAsync(25000);
+    expect(resolver).toHaveBeenCalledTimes(2);
+    expect(doubles.entries.filter((entry) => entry.config)).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(5000);
+    const entry = doubles.entries.at(-1);
+    expect(entry.config.txt.appOrigin).toBe(origin);
+    entry.resolve();
+    await Promise.resolve();
+    expect(discovery.snapshot().state).toBe('published-app-origin');
+    // Advertised, it is checked every tick so a change withdraws promptly; a
+    // check that cannot answer keeps the 5 s pace too.
+    const asked = resolver.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(resolver).toHaveBeenCalledTimes(asked + 1);
+    origin = APP_ORIGIN_INDETERMINATE;
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(resolver).toHaveBeenCalledTimes(asked + 3);
+    expect(entry.service.destroy).not.toHaveBeenCalled();
+  });
+  it('does not publish an app address that arrives after discovery was turned off', async () => {
+    let answer!: (origin: AppOriginObservation) => void;
+    const resolver = vi.fn(
+      () =>
+        new Promise<AppOriginObservation>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const discovery = new LanDiscovery();
+    discovery.setAppOriginResolver(resolver);
+    const provider = host(discovery, '127.0.0.1');
+    await provider.start();
+    const turnedOn = discovery.configure({ lanDiscoveryEnabled: true });
+    await vi.waitFor(() => expect(resolver).toHaveBeenCalledOnce());
+    const turnedOff = discovery.configure({ lanDiscoveryEnabled: false });
+    answer('https://station.example.ts.net:8460');
+    await turnedOn;
+    await turnedOff;
+    expect(doubles.entries.filter((entry) => entry.config)).toHaveLength(0);
+    expect(discovery.snapshot().state).toBe('disabled');
   });
   it('owns responder cleanup if service creation throws, without stopping the API host', async () => {
     doubles.failure = 'create';

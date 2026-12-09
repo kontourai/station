@@ -5,6 +5,10 @@ import {
 import { parseTrustedConsentOrigin } from '../consent/consent-origin.js';
 import { createPublicIngressOriginResolver } from '../tailscale/public-ingress-origin.js';
 import { resolveTailscaleAuthority } from '../tailscale/tailscale-authority.js';
+import {
+  APP_ORIGIN_INDETERMINATE,
+  type AppOriginObservation,
+} from './lan-discovery.js';
 
 type Publication = NonNullable<StationRoutesResponse['publication']>;
 
@@ -27,7 +31,10 @@ export class RoutePublications {
       (async (args: readonly string[]) => {
         if (authority?.kind !== 'trusted')
           authority = await resolveTailscaleAuthority();
-        if (authority.kind !== 'trusted') return { stdout: '', exitCode: null };
+        // No Tailscale this Station may run (absent or untrusted) is a settled
+        // answer, not a failed lookup.
+        if (authority.kind !== 'trusted')
+          return { stdout: '', exitCode: null, unavailable: true };
         return authority.command(args);
       });
     this.app = createPublicIngressOriginResolver({
@@ -39,14 +46,15 @@ export class RoutePublications {
   /**
    * The single app address Nearby discovery may name: present only while the
    * preview is on and exactly one owned HTTPS app origin exists. Several, or
-   * none, leave the hint out rather than choose one.
+   * none, leave the hint out rather than choose one. A lookup that failed,
+   * timed out or found Tailscale offline is `indeterminate`, so the caller can
+   * keep what it last advertised instead of withdrawing on a transient miss.
    */
-  async nearbyAppOrigin(): Promise<string | undefined> {
-    const publication = await this.resolve();
-    return publication.status !== 'disabled' &&
-      publication.appOrigins.length === 1
-      ? publication.appOrigins[0]
-      : undefined;
+  async nearbyAppOrigin(): Promise<AppOriginObservation> {
+    if (!this.input.enabled()) return undefined;
+    const observed = await this.app.ownedOriginsObservation();
+    if (observed.outcome === 'indeterminate') return APP_ORIGIN_INDETERMINATE;
+    return observed.origins.length === 1 ? observed.origins[0] : undefined;
   }
 
   async resolve(): Promise<Publication> {
