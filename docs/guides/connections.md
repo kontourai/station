@@ -2389,24 +2389,28 @@ and account. Portable preparation and reproducible recipes remain owned by
 
 ## Integrations from MCP subregistries
 
-**Browse tool servers** (from Customize › Tools) lists Station's curated MCP servers under
-**Station curated**. Each card shows what Station checked:
+Open **Customize › Tools › Add tool server › From the list** to see Station's
+curated MCP servers and other configured sources. Each listing explains what
+Station checked.
 
-- **Station qualified**: Station checked the endpoint and sign-in, and
-  **Add** works today.
-- **Checked, needs your OAuth client**: addable, but you enter an OAuth
-  client you registered with the provider before signing in. Shown only once
-  Station supports such clients.
-- **Checked, not available yet**: the card lists why, for example sign-in
-  that needs an OAuth client you register with the provider.
-- **Unqualified**: from a source Station has not checked.
+| Label | What it means |
+| --- | --- |
+| **Checked by Station** | Station checked the endpoint and sign-in. |
+| **Needs your own sign-in app** | Register an app with the provider and enter its authorization server and client ID. Once the server is saved, you can link a client secret from your selected secret store. |
+| **Not checked by Station** | The listing comes from a source Station has not checked. |
+| **Not available yet** | The listing explains why it cannot be added. |
 
-The detail shows the sign-in mode, any vendor launch stage, and under
-**Details** the server name, version, endpoint and check date. **Add** stores
-the server turned off. Turn it on and choose **Connect your account** under
-**Customize → Tools**; each person signs in with their own account. The
-[design note](../design/mcp-subregistry-curation.md) lists the curated
-servers, the bounds and the evidence.
+Open an available listing to see its sign-in mode and any vendor launch stage.
+**Details** shows the server name, version, endpoint and check date. **Add and
+check** saves the server turned off and reports its check outcome. To give
+agents access, **Turn on** the server and choose **Give it to agents**. If the
+server needs sign-in, open its saved settings and choose **Connect your
+account**. The [curation design](../design/mcp-subregistry-curation.md) describes
+the original qualification evidence.
+
+For a server that runs on this computer, **Add and run a check** runs the
+program with Station's access to the computer. Local environment secrets are
+stored separately from the command and its arguments.
 
 An operator can add one more subregistry with `STATION_MCP_SUBREGISTRY_URL`.
 Its entries are unqualified. When it cannot be reached, its last saved copy
@@ -2984,7 +2988,7 @@ does not define today's navigation or establish live provider compatibility.
 
 ## Route aliases
 
-The Customize, Guidance and Tool-server URLs have a single canonical route per concept; the previously-shipped URLs listed below still work because navigation-store ingestion rewrites them to the canonical route via `getLegacyPathRedirect` (see `src-ui/src/app-shell/routing.ts`) before view resolution. Aliasing covers the paths in this table, not every historical URL (e.g. the pre-rename `/connections/runtimes` is not resolved).
+Customize, Skills and Tools each have a canonical route; the previously-shipped URLs listed below still work because navigation-store ingestion rewrites them to the canonical route via `getLegacyPathRedirect` (see `src-ui/src/app-shell/routing.ts`) before view resolution. Aliasing covers the paths in this table, not every historical URL (e.g. the pre-rename `/connections/runtimes` is not resolved).
 
 | Concept | Canonical route | Aliases (still work) |
 |---|---|---|
