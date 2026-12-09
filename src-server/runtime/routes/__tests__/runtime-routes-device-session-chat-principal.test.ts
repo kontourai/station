@@ -103,6 +103,7 @@ import {
 } from '../../../knowledge-store/neo4j-connection.js';
 import { NEO4J_SYNC_QUERIES } from '../../../knowledge-store/neo4j-graph-sync.js';
 import { getCachedUser } from '../../../routes/system/auth.js';
+import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { createApplicationSessionRuntime } from '../../../services/identity/application-session-runtime.js';
 import type { LoadedDeploymentAuthentication } from '../../../services/identity/deployment-authentication-loader.js';
@@ -1117,6 +1118,24 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       expect(
         await (await locate(shared.id, sharedTask.id)).json(),
       ).toMatchObject({ data: { state: 'resolved' } });
+
+      const ownerlessSearch = new Request('http://localhost/api/search', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${h.paired.credential}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(request),
+      });
+      bindStationControlRequestAuthority(ownerlessSearch, {
+        kind: 'caller',
+        caller: { sessionId: 'ownerless-search-session', assurance: 'bound' },
+        boundOperator: false,
+      });
+      const noOwner = await h.app.fetch(ownerlessSearch, REMOTE_TAILNET_ENV);
+      expect(await noOwner.json()).toMatchObject({
+        data: { results: [], sources: [{ state: 'available' }] },
+      });
 
       const readAdmissions =
         membership.readableProjectAdmissions.bind(membership);

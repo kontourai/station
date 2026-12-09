@@ -325,6 +325,7 @@ export default function WorkspaceSearchPalette({
       onClose={onClose}
       size="lg"
       subtitle="Tasks and messages"
+      panelClassName="workspace-search"
       footer={
         onCommands && (
           <Button
@@ -367,13 +368,17 @@ export default function WorkspaceSearchPalette({
             onKeyDown={(event) => {
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
-                setActive((value) =>
-                  rows.length
-                    ? (value +
-                        (event.key === 'ArrowDown' ? 1 : rows.length - 1)) %
-                      rows.length
-                    : 0,
-                );
+                if (!rows.length) return;
+                const direction = event.key === 'ArrowDown' ? 1 : -1;
+                const next =
+                  (Math.min(active, rows.length - 1) +
+                    direction +
+                    rows.length) %
+                  rows.length;
+                setActive(next);
+                document
+                  .getElementById(`workspace-result-${next}`)
+                  ?.scrollIntoView?.({ block: 'nearest' });
               }
               if (event.key === 'Enter' && !isComposingKeyEvent(event)) {
                 event.preventDefault();

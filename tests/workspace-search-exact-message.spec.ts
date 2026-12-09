@@ -336,10 +336,20 @@ for (const width of [1440, 390]) {
         expect(bounds!.width).toBeLessThanOrEqual(width);
         if (width === 390) {
           const field = palette.locator('.workspace-search__field');
-          const top = (await field.boundingBox())!.y;
-          await palette.getByRole('option').last().scrollIntoViewIfNeeded();
-          expect((await field.boundingBox())!.y).toBeCloseTo(top, 0);
-          await input.scrollIntoViewIfNeeded();
+          const fieldBounds = (await field.boundingBox())!;
+          const results = palette.getByRole('listbox');
+          await input.press('ArrowUp');
+          await expect(palette.getByRole('option').last()).toHaveAttribute(
+            'aria-selected',
+            'true',
+          );
+          expect(
+            await results.evaluate((list) => list.scrollTop),
+          ).toBeGreaterThan(0);
+          expect((await field.boundingBox())!.y).toBeCloseTo(fieldBounds.y, 0);
+          expect((await results.boundingBox())!.y).toBeGreaterThanOrEqual(
+            fieldBounds.y + fieldBounds.height,
+          );
         }
         const saveShot = () =>
           process.env.STATION_LANE_K_SHOTS

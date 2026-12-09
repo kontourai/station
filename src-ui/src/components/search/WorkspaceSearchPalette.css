@@ -1,9 +1,16 @@
+.workspace-search .station-dialog__body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .workspace-search__field {
-  position: sticky;
-  z-index: 1;
-  top: 0;
   padding-block-end: var(--k-space-2);
-  background: var(--k-panel);
+}
+
+.workspace-search__results {
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .workspace-search__source {
