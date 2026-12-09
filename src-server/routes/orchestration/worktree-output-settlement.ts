@@ -56,6 +56,8 @@ const settlementRequestSchema = z.discriminatedUnion('outcome', [
       requestKey,
       outcome: z.literal('discarded'),
       acceptUncommittedLoss: z.boolean().optional(),
+      leaveFolder: z.literal(true).optional(),
+      expectedAbsent: z.literal(true).optional(),
       expectedHead: z
         .string()
         .regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/)
@@ -70,7 +72,13 @@ const settlementRequestSchema = z.discriminatedUnion('outcome', [
       pullRequest: pullRequestLinkIdentitySchema,
     })
     .strict(),
-]);
+]).refine(
+  (request) =>
+    request.outcome !== 'discarded' ||
+    !request.expectedAbsent ||
+    (request.expectedHead === undefined && request.leaveFolder === undefined &&
+      request.acceptUncommittedLoss !== true),
+);
 
 /**
  * What a person can do about each way `git worktree remove` fails; the
@@ -87,13 +95,17 @@ const REMOVAL_FAILED: Record<WorktreeRemovalFailure, string> = {
     'Git refused to remove this worktree. Run git worktree remove on it yourself to see why.',
 };
 
-const FOLDER_AT_PATH =
-  'A folder is still at this worktree’s path. Unless you use it for something else, delete it, then discard again.';
 const DISCARD_REFUSAL_COPY: Partial<
   Record<WorktreeOutputSettlementRefusal, string>
 > = {
-  'folder-left-behind': FOLDER_AT_PATH,
-  'worktree-replaced': FOLDER_AT_PATH,
+  'folder-left-behind':
+    'Part of this worktree is still at its path. Delete it and discard again, or open Discard again to leave it there.',
+  'worktree-replaced':
+    "Something other than this chat's worktree is at its path. Open Discard again to leave it there and discard the branch.",
+  'folder-is-worktree':
+    "This chat's worktree is back at its path. Close this and open Discard again.",
+  'discard-not-empty':
+    'There is still something to discard. Close this and open Discard again.',
   'worktree-path-not-a-directory':
     'Something other than a folder is at this worktree’s path. Move it, then discard again.',
   'settlement-pending':
@@ -113,11 +125,10 @@ function discardBlocker(
   inspection: WorktreeDiscardInspection,
 ): WorktreeOutputSettlementRefusal | undefined {
   if (inspection.state === 'left-behind') return 'folder-left-behind';
-  if (inspection.state !== 'present' && inspection.state !== 'missing')
+  if (inspection.state === 'unreadable')
     return undefined;
-  if (inspection.state === 'missing' && inspection.nothingLeftToDiscard)
-    return undefined;
-  if (inspection.containsSubmodules) return 'worktree-has-submodules';
+  if ('containsSubmodules' in inspection && inspection.containsSubmodules)
+    return 'worktree-has-submodules';
   if (inspection.turnRunning) return 'session-running';
   if (inspection.branchCheckedOutElsewhere)
     return 'branch-checked-out-elsewhere';
@@ -130,6 +141,8 @@ const REFUSAL_STATUS: Record<WorktreeOutputSettlementRefusal, 404 | 409> = {
   'branch-checked-out-elsewhere': 409,
   'worktree-path-not-a-directory': 409,
   'worktree-replaced': 409,
+  'folder-is-worktree': 409,
+  'discard-not-empty': 409,
   'repository-missing': 409,
   'base-detached': 409,
   'base-is-session-branch': 409,
@@ -310,7 +323,9 @@ export function createWorktreeOutputSettlementRoutes(deps: {
         discarding &&
         result.reason === 'already-settled' &&
         result.settlement?.state === 'settled' &&
-        result.settlement.outcome === 'discarded'
+        result.settlement.outcome === 'discarded' &&
+        (parsed.request.expectedHead === undefined ||
+          parsed.request.expectedHead === result.settlement.headCommit)
       ) {
         result = { kind: 'existing', settlement: result.settlement };
       } else {
@@ -384,7 +399,7 @@ async function readSettlementRequest(
   if (!parsed.success)
     return {
       error:
-        'A settlement names requestKey (1-128 of A-Z a-z 0-9 . _ : -) and outcome: discarded (with optional acceptUncommittedLoss), kept, or released with pullRequest {provider, host, repository {owner, name}, ref}.',
+        'Use a valid request key and a supported worktree decision. Clear record cannot be combined with a head or another discard choice.',
     };
   const value = parsed.data;
   return {

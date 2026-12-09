@@ -44,6 +44,12 @@ export interface WorktreeOutputSettlementStore {
   insert(
     stored: StoredWorktreeOutputSettlement,
   ): WorktreeOutputSettlementInsert;
+  /** Claims an older pending discard and durably records the newer choice. */
+  choosePendingLeaveFolder(
+    previous: StoredWorktreeOutputSettlement,
+    actor: WorktreeOutputSettlement['actor'],
+    owner: OwnerIdentity,
+  ): StoredWorktreeOutputSettlement | undefined;
   /** Settles the Session's pending row made with `requestKey`. */
   settlePending(input: {
     sessionId: string;
@@ -184,6 +190,26 @@ export function createSqliteWorktreeOutputSettlementStore(
         if (!inserted)
           throw new Error('Worktree output settlement was not recorded.');
         return { kind: 'inserted', stored: inserted };
+      }),
+    choosePendingLeaveFolder: ({ record, owner: previousOwner }, actor, owner) =>
+      transaction(() => {
+        const updated = db
+          .prepare(`UPDATE worktree_output_settlements
+            SET evidence_json = ?, owner_json = ?
+            WHERE session_id = ? AND request_key = ? AND state = 'pending'
+              AND owner_json IS ?`)
+          .run(
+            JSON.stringify({
+              ...record.evidence,
+              leftFolder: true,
+              leftFolderBy: actor,
+            }),
+            JSON.stringify(owner),
+            record.sessionId,
+            record.requestKey,
+            previousOwner ? JSON.stringify(previousOwner) : null,
+          ) as { changes: number | bigint };
+        return Number(updated.changes) === 1 ? read(record.sessionId) : undefined;
       }),
     settlePending: (input) =>
       transaction(() => {

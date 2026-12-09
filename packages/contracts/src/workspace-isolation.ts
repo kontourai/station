@@ -152,6 +152,12 @@ export interface WorktreeOutputSettlementEvidence {
    */
   removedWorktree?: boolean;
   removedBranch?: boolean;
+  /** `discarded`: the request left the folder at the recorded path alone. */
+  leftFolder?: boolean;
+  /** The person who chose to leave the folder, including on a retry. */
+  leftFolderBy?: WorktreeOutputSettlementActor;
+  /** Git still had a record for the path when the folder was left. */
+  registrationLeft?: boolean;
   /**
    * `cleaned-up-without-decision`: what was observed after the cleanup
    * policy ran. It says what is gone, not who removed it; `unknown` when git
@@ -209,6 +215,10 @@ export type WorktreeOutputSettlementRequest =
        * so a commit made while the confirmation was open is not lost.
        */
       expectedHead?: string;
+      /** Discard only the branch when something else occupies the path. */
+      leaveFolder?: true;
+      /** Clear the record only if the folder, Git's record, and branch are absent. */
+      expectedAbsent?: true;
     }
   | { requestKey: string; outcome: 'kept' }
   | {
@@ -268,6 +278,8 @@ export type WorktreeDiscardInspection =
       folderMissing?: true;
       /** The folder, its Git record, and the branch are gone. */
       nothingLeftToDiscard?: true;
+      /** This host can settle the record without changing Git. */
+      canClearRecord?: true;
       /** The branch head (or pending discard's recorded head); send as `expectedHead`. */
       head?: string;
       containsSubmodules?: boolean;
@@ -280,6 +292,17 @@ export type WorktreeDiscardInspection =
    * worktree. A discard is refused until a person deals with that folder.
    */
   | { state: 'left-behind'; blockedDetail?: string }
+  | {
+      state: 'folder-not-worktree';
+      head: string | null;
+      commitsNotOnBase: boolean | null;
+      baseBranch: string | null;
+      turnRunning: boolean;
+      branchCheckedOutElsewhere: boolean;
+      leftByDiscard: boolean;
+      pathKind: 'folder' | 'file-or-link';
+      blockedDetail?: string;
+    }
   | { state: 'unreadable'; detail: string }
   | {
       state: 'present';
@@ -323,8 +346,12 @@ export type WorktreeOutputSettlementRefusal =
   | 'branch-checked-out-elsewhere'
   /** The worktree path is a symlink or not a directory. */
   | 'worktree-path-not-a-directory'
-  /** The worktree path now holds a different repository. */
+  /** The path now holds something other than this chat's worktree. */
   | 'worktree-replaced'
+  /** A branch-only discard found the chat's own worktree at the path. */
+  | 'folder-is-worktree'
+  /** A clear-record request found the folder, Git's record, branch, or a pending discard. */
+  | 'discard-not-empty'
   /** The Session's repository is no longer at its recorded path. */
   | 'repository-missing'
   /** `kept` with base `HEAD` while the base checkout's HEAD is detached. */

@@ -61,22 +61,16 @@ export function useSessionWorktree(
   const requestKey = useRef<string | null>(null);
   const discard = useMutation({
     // A missing folder can finish a discard without accepting a new loss.
-    mutationFn: (request: {
-      expectedHead?: string;
-      acceptUncommittedLoss?: boolean;
-    }) => {
+    mutationFn: (
+      request: Omit<Parameters<typeof discardSessionWorktree>[2], 'requestKey'>,
+    ) => {
       requestKey.current ??= `discard-${randomCorrelationId()}`;
       return discardSessionWorktree(
         scope!.apiBase,
         conversationId,
         {
           requestKey: requestKey.current,
-          ...(request.expectedHead
-            ? { expectedHead: request.expectedHead }
-            : {}),
-          ...(request.acceptUncommittedLoss
-            ? { acceptUncommittedLoss: true }
-            : {}),
+          ...request,
         },
         { requestScope: scope! },
       );

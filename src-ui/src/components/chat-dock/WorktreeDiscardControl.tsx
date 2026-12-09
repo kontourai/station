@@ -24,13 +24,13 @@ function discardLosses(
     return { lines: [inspection.detail], blocked: true };
   if (
     inspection.blockedDetail ||
-    inspection.containsSubmodules ||
+    ('containsSubmodules' in inspection && inspection.containsSubmodules) ||
     inspection.turnRunning ||
     inspection.branchCheckedOutElsewhere
   )
     return { lines: [], blocked: true };
   if (inspection.state === 'missing' && inspection.nothingLeftToDiscard)
-    return { lines: [], blocked: true };
+    return { lines: [], blocked: !inspection.canClearRecord };
   if (inspection.state === 'missing')
     return inspection.folderMissing || missingHead
       ? {
@@ -40,8 +40,9 @@ function discardLosses(
           blocked: !missingHead,
         }
       : { lines: [], blocked: true };
+  const present = inspection.state === 'present' ? inspection : undefined;
   const lines = [
-    ...(inspection.uncommittedChanges
+    ...(present?.uncommittedChanges
       ? ['Changes that are not committed']
       : []),
     ...(inspection.commitsNotOnBase === true
@@ -49,15 +50,15 @@ function discardLosses(
       : inspection.commitsNotOnBase === null
         ? ['Commits on this branch, which has no base branch to compare with']
         : []),
-    ...(inspection.ignoredFiles > 0
+    ...(present && present.ignoredFiles > 0
       ? [
-          `${inspection.ignoredFiles} ${inspection.ignoredFiles === 1 ? 'file' : 'files'} Git ignores, such as build output and local settings`,
+          `${present.ignoredFiles} ${present.ignoredFiles === 1 ? 'file' : 'files'} Git ignores, such as build output and local settings`,
         ]
       : []),
   ];
   return {
     lines:
-      lines.length > 0
+      lines.length > 0 || !present
         ? lines
         : [
             `Nothing is lost: ${inspection.baseBranch ? `every commit is on ${inspection.baseBranch}` : 'the branch has no commits of its own'}, and the folder holds nothing else.`,
@@ -82,6 +83,8 @@ export function WorktreeDiscardControl({
   );
   const read = inspection.data?.inspection;
   const present = read?.state === 'present' ? read : undefined;
+  const otherFolder = read?.state === 'folder-not-worktree' ? read : undefined;
+  const clearRecord = read?.state === 'missing' && read.canClearRecord === true;
   const missingHead = read?.state === 'missing' ? read.head : undefined;
   const losses = discardLosses(read, missingHead);
   const missing =
@@ -99,6 +102,13 @@ export function WorktreeDiscardControl({
     setDeciding(false);
     forget();
   };
+  const folderDetail = otherFolder
+    ? otherFolder.pathKind === 'file-or-link'
+      ? "Something that is not a folder is at this worktree's path. Station can leave it there and discard only the branch."
+      : otherFolder.leftByDiscard
+        ? 'Part of the folder is still on disk. Delete it and discard again, or leave it there and discard only the branch.'
+        : "Something other than this chat's worktree is at its path. Station can leave it there and discard only the branch."
+    : undefined;
   return (
     <>
       <Button
@@ -118,9 +128,11 @@ export function WorktreeDiscardControl({
           (read?.state === 'missing' && read.nothingLeftToDiscard
             ? 'The folder and its branch are already gone. There is nothing left to discard.'
             : (genericBlocked ??
-              (missing
-                ? 'Discarding can remove commits that exist only on this branch. The chat cannot continue afterwards.'
-                : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.')))
+              (otherFolder
+                ? "Station removes only this chat's branch and leaves the folder. The chat cannot continue afterwards."
+                : missing
+                  ? 'Discarding can remove commits that exist only on this branch. The chat cannot continue afterwards.'
+                  : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.')))
         }
         details={
           inspection.isPending ? (
@@ -131,6 +143,12 @@ export function WorktreeDiscardControl({
             </p>
           ) : (
             <>
+              {folderDetail && <p>{folderDetail}</p>}
+              {otherFolder || read?.state === 'left-behind' ? (
+                <p className="worktree-discard__left-behind">
+                  <bdi dir="ltr">{path}</bdi>
+                </p>
+              ) : null}
               {losses.lines.length > 0 ? (
                 <ul className="worktree-discard__losses">
                   {losses.lines.map((line) => (
@@ -138,18 +156,17 @@ export function WorktreeDiscardControl({
                   ))}
                 </ul>
               ) : null}
-              {read?.state === 'left-behind' ? (
-                <p className="worktree-discard__left-behind">
-                  <bdi dir="ltr">{path}</bdi>
-                </p>
-              ) : null}
             </>
           )
         }
         confirmLabel={
-          present?.uncommittedChanges && !losses.blocked
-            ? 'Discard worktree and changes'
-            : 'Discard worktree'
+          clearRecord
+            ? 'Clear record'
+            : otherFolder
+              ? otherFolder.head ? 'Leave folder, discard branch' : 'Leave folder and finish'
+              : present?.uncommittedChanges && !losses.blocked
+                ? 'Discard worktree and changes'
+                : 'Discard worktree'
         }
         confirmDisabled={losses.blocked}
         pending={discard.isPending}
@@ -162,10 +179,14 @@ export function WorktreeDiscardControl({
         onCancel={close}
         onConfirm={() =>
           discard.mutate(
-            {
-              expectedHead: present?.head ?? missingHead,
-              acceptUncommittedLoss: present?.uncommittedChanges,
-            },
+            clearRecord
+              ? { expectedAbsent: true }
+              : otherFolder
+                ? { leaveFolder: true, expectedHead: otherFolder.head ?? undefined }
+                : {
+                    expectedHead: present?.head ?? missingHead,
+                    acceptUncommittedLoss: present?.uncommittedChanges || undefined,
+                  },
             { onSuccess: close },
           )
         }
