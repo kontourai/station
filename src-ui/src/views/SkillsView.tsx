@@ -695,6 +695,7 @@ export function SkillsView({
         <ActionOverflowMenu
           label="New skill"
           triggerText="New skill"
+          triggerClassName="skills-new-menu"
           actions={[
             { key: 'write', label: 'Write one', onSelect: handleAddSkill },
             {
@@ -1092,16 +1093,6 @@ export function SkillsView({
                         </details>
                       </div>
                     </fieldset>
-                  )}
-
-                  {!isCreating && selected && (
-                    <div className="editor__footer">
-                      <div className="skill-detail__stats">
-                        {/* Never "0 runs" for a store that could not be read — see
-                      `formatSkillDetailStats`. */}
-                        <span>{statsSummary}</span>
-                      </div>
-                    </div>
                   )}
                 </>
               )}

@@ -19,6 +19,7 @@ const selectionState = {
   deselect: vi.fn(),
 };
 
+let stationSkills: string[] = [];
 let localSkillsMock: any[] = [];
 let localSkillsPendingMock = false;
 let localSkillsErrorMock: unknown = null;
@@ -105,7 +106,9 @@ vi.mock('../contexts/NavigationContext', () => {
 });
 
 vi.mock('../contexts/AgentsContext', () => ({
-  useAgents: () => [{ slug: 'station', name: 'Station', skills: [] }],
+  useAgents: () => [
+    { slug: 'station', name: 'Station', skills: stationSkills },
+  ],
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
@@ -160,6 +163,7 @@ afterEach(() => {
   navigateMock.mockReset();
   showToastMock.mockReset();
   localSkillsMock = [];
+  stationSkills = [];
   localSkillsPendingMock = false;
   localSkillsErrorMock = null;
   refetchSkillsMock.mockReset();
@@ -442,6 +446,31 @@ describe('SkillsView', () => {
     expect(
       screen.getByRole('button', { name: 'Choose .md files' }),
     ).toBeTruthy();
+  });
+
+  test('About shows the command, inputs, offer, attached agent and recorded Add date', () => {
+    const skill = {
+      name: 'release-check',
+      origin: 'registry',
+      body: 'Ship {{ticket}} to {{target}}',
+      command: { enabled: true, global: true },
+      provenance: { catalog: { installedAt: '2025-02-14T12:00:00.000Z' } },
+    };
+    localSkillsMock = [skill];
+    editableSkillMock = skill;
+    selectionState.selectedId = skill.name;
+    stationSkills = [skill.name];
+    render(<SkillsView />);
+    const about = within(screen.getByRole('complementary', { name: 'About' }));
+    expect(about.getByText('/release-check')).toBeTruthy();
+    expect(about.getByText('ticket, target')).toBeTruthy();
+    expect(about.getByText('Every agent')).toBeTruthy();
+    expect(
+      about.getByRole('link', { name: 'Station' }).getAttribute('href'),
+    ).toBe('/agents/station?tab=skills');
+    expect(about.getByText('Added').nextElementSibling?.textContent).toMatch(
+      /14/,
+    );
   });
 
   test('filter chips replace the Commands tab and select one URL-backed filter', () => {

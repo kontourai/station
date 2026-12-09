@@ -473,6 +473,8 @@ export interface ToolServerProbeResult {
 export interface ToolMetadata {
   credentialOwnership?: ToolCredentialOwnership;
   id: string;
+  /** Opaque receipt for an action on this saved launch configuration. */
+  executionReview?: string;
   kind: 'mcp' | 'builtin';
   displayName?: string;
   description?: string;

@@ -133,6 +133,15 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   expect((await post('/fixture-tool/enabled', { enabled: true })).ok).toBe(
     false,
   );
+  const list = await readJson(await app.request('/'));
+  expect(list.data).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: definition.id,
+        executionReview: secure.executionReview,
+      }),
+    ]),
+  );
   operator = false;
   expect(
     (

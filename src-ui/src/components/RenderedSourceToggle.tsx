@@ -14,7 +14,13 @@ export function RenderedSourceToggle({
   forcedSource?: boolean;
 }) {
   return (
-    <fieldset className={className ? `segmented ${className}` : 'segmented'}>
+    <fieldset
+      className={
+        className
+          ? `segmented rendered-source-toggle ${className}`
+          : 'segmented rendered-source-toggle'
+      }
+    >
       <legend className="sr-only">{labels.group}</legend>
       <button
         type="button"

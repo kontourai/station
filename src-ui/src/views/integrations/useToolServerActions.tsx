@@ -89,6 +89,11 @@ export function useToolServerActions(
             : 'Turn on this tool server?'
         }
         message={LOCAL_TOOL_SERVER_NOTICE}
+        details={
+          (server.command || server.source) && (
+            <code>{server.command || server.source}</code>
+          )
+        }
         confirmLabel={confirm.action === 'check' ? 'Run a check' : 'Turn on'}
         variant="warning"
         onCancel={() => setConfirm(undefined)}

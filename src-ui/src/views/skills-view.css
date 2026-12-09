@@ -296,3 +296,17 @@
   padding: 0;
   min-width: 0;
 }
+
+.skill-content-preview .rendered-source-toggle {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.skills-new-menu {
+  min-width: max-content;
+}
+
+.skill-about a {
+  color: var(--k-action);
+}
