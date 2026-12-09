@@ -235,6 +235,7 @@ vi.mock('../hooks/useConnectedServerUpdateContext', async (importOriginal) => ({
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useCoreUpdateStatusQuery: () => ({ data: undefined }),
+  useOrchestrationSessionsQuery: () => ({ data: [] }),
   useProjectLayoutsQuery: () => ({ data: [] }),
   useReorderProjectsMutation: () => ({ mutate: vi.fn() }),
   // archive#3313 routed the sidebar's visibility flags through
@@ -803,7 +804,7 @@ describe('project row identity (#2150)', () => {
       icon: '🏕️',
     } as (typeof projects)[number]);
     renderSidebar(<ProjectSidebar />);
-    const row = screen.getByRole('button', { name: /Campfit/ });
+    const row = screen.getByRole('button', { name: 'Campfit' });
     expect(row.textContent).toContain('🏕️');
   });
 

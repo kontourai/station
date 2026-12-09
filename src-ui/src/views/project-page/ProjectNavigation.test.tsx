@@ -22,7 +22,10 @@ vi.mock('../../hooks/useIsMobile', () => ({
 vi.mock('@kontourai/station-sdk', async (load) => ({
   ...(await load<typeof import('@kontourai/station-sdk')>()),
   useProjectLayoutsQuery: () => ({
-    data: [{ id: 'tasks', slug: 'tasks', name: 'Task board', type: 'tasks' }],
+    data: [
+      { id: 'tasks', slug: 'tasks', name: 'Task board', type: 'tasks' },
+      { id: 'notes', slug: 'notes', name: 'Notes', type: 'stack' },
+    ],
   }),
   useBoardAvailabilityQuery: () => ({}),
   useAvailableProjectLayoutsQuery: () => ({}),
@@ -73,6 +76,7 @@ test('shows the project views and opens Files and Tasks through canonical naviga
   expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
     'Overview',
     'Tasks',
+    'Notes',
     'Files',
   ]);
   const add = screen.getByRole('button', { name: 'Add a view' });

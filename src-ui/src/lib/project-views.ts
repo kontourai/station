@@ -12,9 +12,7 @@ export function visibleProjectViews(
   const visible = layouts.filter(
     (layout) =>
       (layout.plugin ||
-        !['coding', 'stack', 'review', 'session-board'].includes(
-          layout.type,
-        )) &&
+        !['coding', 'review', 'session-board'].includes(layout.type)) &&
       !preferences?.hidden?.includes(layout.slug),
   );
   const bySlug = new Map(visible.map((view) => [view.slug, view]));

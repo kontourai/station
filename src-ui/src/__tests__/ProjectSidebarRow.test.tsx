@@ -222,7 +222,7 @@ describe('ProjectSidebarRow', () => {
     ).toBeNull();
   });
 
-  test('a collapsed project shows its attention count, and the open project puts the count on Tasks', () => {
+  test('a collapsed project shows its attention count, and the open project puts the count on Tasks', async () => {
     const view = (isActive: boolean) => (
       <ProjectSidebarRow
         project={project}
@@ -245,13 +245,13 @@ describe('ProjectSidebarRow', () => {
     rerender(view(true));
     expect(screen.queryByText('Needs attention: 3')).toBeNull();
     expect(
-      screen.getByRole('button', { name: /^Tasks/ }).textContent,
+      (await screen.findByRole('button', { name: /^Tasks/ })).textContent,
     ).toContain('1');
   });
 
   test('keeps the hardcoded Board shortcut for a project without the layout', async () => {
     layoutsQueryMock.mockReturnValue({
-      data: [{ slug: 'coding', name: 'Coding', type: 'coding' }],
+      data: [{ slug: 'tasks', name: 'Tasks', type: 'tasks' }],
     });
 
     render(
@@ -263,12 +263,12 @@ describe('ProjectSidebarRow', () => {
       />,
     );
 
-    await screen.findByRole('button', { name: 'Coding' });
+    await screen.findByRole('button', { name: 'Tasks' });
 
-    // Only the hardcoded shortcut renders "Board" — the real per-project
-    // layout list only has Coding here.
-    expect(screen.getAllByRole('button', { name: 'Board' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Coding' })).toBeTruthy();
+    expect(
+      screen.getAllByRole('button', { name: 'Session board' }),
+    ).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Tasks' })).toBeTruthy();
   });
 
   /**
@@ -282,7 +282,7 @@ describe('ProjectSidebarRow', () => {
       data: { hasBuilderRun: false },
     });
     layoutsQueryMock.mockReturnValue({
-      data: [{ slug: 'coding', name: 'Coding', type: 'coding' }],
+      data: [{ slug: 'tasks', name: 'Tasks', type: 'tasks' }],
     });
 
     render(
@@ -294,12 +294,10 @@ describe('ProjectSidebarRow', () => {
       />,
     );
 
-    await screen.findByRole('button', { name: 'Coding' });
+    await screen.findByRole('button', { name: 'Tasks' });
 
-    // The chip row itself renders — this is the absence of one chip inside
-    // it, not the absence of the whole sidebar.
-    expect(screen.getByRole('button', { name: 'Coding' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Board' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Tasks' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Session board' })).toBeNull();
   });
 
   /**
@@ -323,10 +321,10 @@ describe('ProjectSidebarRow', () => {
     });
   });
 
-  test('hides the hardcoded shortcut once the project has a session-board layout instance', async () => {
+  test('keeps one Session board when a legacy session-board layout is stored', async () => {
     layoutsQueryMock.mockReturnValue({
       data: [
-        { slug: 'coding', name: 'Coding', type: 'coding' },
+        { slug: 'tasks', name: 'Tasks', type: 'tasks' },
         {
           slug: 'session-board',
           name: 'Session Board',
@@ -344,13 +342,10 @@ describe('ProjectSidebarRow', () => {
       />,
     );
 
-    await screen.findByRole('button', { name: 'Session Board' });
+    await screen.findByRole('button', { name: 'Session board' });
 
-    // Exactly one "Session Board" button remains: the real layout-list
-    // entry. If the dedupe regressed, the hardcoded shortcut would add a
-    // second one.
     expect(
-      screen.getAllByRole('button', { name: 'Session Board' }),
+      screen.getAllByRole('button', { name: 'Session board' }),
     ).toHaveLength(1);
   });
 

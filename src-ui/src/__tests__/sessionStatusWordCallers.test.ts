@@ -83,18 +83,17 @@ function withoutComments(source: string): string {
 }
 
 function callsStatusProducer(file: string, allowAdapters = true): boolean {
-  const producers = new Map([
-    [join(SRC_ROOT, 'views', 'home', 'work-status'), 'workStatus'],
+  const producers = new Map<string, readonly string[]>([
+    [join(SRC_ROOT, 'views', 'home', 'work-status'), ['workStatus']],
   ]);
   if (allowAdapters) {
-    producers.set(
-      join(SRC_ROOT, 'views', 'sessions', 'sessions-lane-model'),
+    producers.set(join(SRC_ROOT, 'views', 'sessions', 'sessions-lane-model'), [
       'sessionWorkStatus',
-    );
-    producers.set(
-      join(SRC_ROOT, 'views', 'home', 'useObservedWorkStatus'),
+      'sessionWorkStatuses',
+    ]);
+    producers.set(join(SRC_ROOT, 'views', 'home', 'useObservedWorkStatus'), [
       'useObservedWorkStatus',
-    );
+    ]);
   }
   const source = ts.createSourceFile(
     file,
@@ -115,7 +114,7 @@ function callsStatusProducer(file: string, allowAdapters = true): boolean {
     const bindings = statement.importClause?.namedBindings;
     if (!producer || !bindings || !ts.isNamedImports(bindings)) continue;
     for (const binding of bindings.elements) {
-      if ((binding.propertyName ?? binding.name).text === producer) {
+      if (producer.includes((binding.propertyName ?? binding.name).text)) {
         importedCalls.add(binding.name.text);
       }
     }
