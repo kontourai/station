@@ -167,11 +167,11 @@ Use the Session settlement route to inspect or discard a recorded worktree.
 read authority and the orchestration read scope. The response data contains
 a [`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts)
 or `null`. It also contains `worktree` with `path`, `branch`, `baseRef`, and
-`createdAt`, or `null` if the conversation has no worktree of its own. With `?inspect=1`, for a person
-and while no settlement is settled (none, or a discard that did not finish),
-`data.inspection` says what a discard would lose now
-(`WorktreeDiscardInspection`). `left-behind` means the folder is on disk
-without its Git record. `different-checkout` means Git still lists the folder
+`createdAt`, or `null` if the conversation has no worktree of its own.
+
+A person can request `?inspect=1` while the worktree is open to a decision.
+This adds `data.inspection` (`WorktreeDiscardInspection`) with the current
+worktree state. `left-behind` means the folder is on disk without its Git record. `different-checkout` means Git still lists the folder
 on another branch or with no branch checked out. The other states are
 `missing`, `unreadable` with a detail, and `present`.
 
@@ -181,8 +181,8 @@ It also has `commitsNotOnBase`, `baseBranch`, `turnRunning`, and
 has `commitsNotOnBase: null`. The plain read uses only Station's records.
 Station runs Git for inspection, one read at a time for a Session. When Git
 holds submodule data for the worktree, inspection returns
-`containsSubmodules: true` and a server-authored `blockedDetail`. A running turn or a branch checked out
-elsewhere also has a `blockedDetail`. When the folder itself is gone,
+`containsSubmodules: true` and a server-authored `blockedDetail`.
+A running turn or a branch checked out elsewhere also has a `blockedDetail`. When the folder itself is gone,
 `missing` includes `folderMissing: true` and the branch `head` if available.
 Use that head as `expectedHead` when confirming or finishing a discard.
 A missing folder with a Git lock has `locked: true` and a `blockedDetail`.
