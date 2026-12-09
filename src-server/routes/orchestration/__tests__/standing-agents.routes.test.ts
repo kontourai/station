@@ -305,10 +305,12 @@ test('keeps other agents editable while a home chat starts', async () => {
       }),
   );
   const starting = f.request('POST', `/${first.id}/start`);
+  let editing: ReturnType<typeof f.request> | undefined;
   try {
     await vi.waitFor(() => expect(f.start).toHaveBeenCalledOnce());
+    editing = f.request('PATCH', `/${second.id}`, { name: 'Updated agent' });
     const edit = await Promise.race([
-      f.request('PATCH', `/${second.id}`, { name: 'Updated agent' }),
+      editing,
       new Promise<undefined>((resolve) => {
         const timer = setTimeout(() => resolve(undefined), 1000);
         timer.unref();
@@ -317,7 +319,7 @@ test('keeps other agents editable while a home chat starts', async () => {
     expect(edit?.status).toBe(200);
   } finally {
     finishStart?.();
-    await starting;
+    await Promise.all([starting, editing]);
   }
   expect((await starting).status).toBe(200);
   expect(await (await f.request('GET', `/${first.id}`)).json()).toMatchObject({
