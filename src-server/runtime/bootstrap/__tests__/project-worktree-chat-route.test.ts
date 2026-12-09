@@ -465,7 +465,7 @@ describe('Project worktrees through the chat route', () => {
     );
 
     const discarded = await station.settlement(first, request);
-    expect(discarded.status, await discarded.clone().text()).toBe(200);
+    expect(discarded.status, await discarded.clone().text()).toBe(201);
     expect((await list()).kept).toEqual([secondRow]);
 
     rmSync(secondPath, { recursive: true });
