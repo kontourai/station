@@ -919,6 +919,60 @@ export const AUTOMATION_POLL_STREAMS: readonly AutomationPollStream[] = [
   ...Object.values(GITHUB_NEW_ITEM_EVENTS).map(({ resource }) => resource),
 ];
 
+/** The stream an event type is polled from. */
+export function automationPollStreamOf(
+  type: AutomationEventType,
+): AutomationPollStream {
+  return isGitHubNewItemEventType(type)
+    ? GITHUB_NEW_ITEM_EVENTS[type].resource
+    : 'workflow_run';
+}
+
+/**
+ * Whether a source authorizes a rule's action right now. A disabled or
+ * revoked source grants nothing. Every dispatch path must ask this, never
+ * the stored grant list directly.
+ */
+export function sourceGrantsRuleAction(
+  source: AutomationSource | AutomationSourceProjection,
+  rule: AutomationRule,
+): boolean {
+  if (!source.enabled || source.revokedAt !== undefined) return false;
+  const action = rule.action;
+  return (source.grants ?? []).some(
+    (grant) =>
+      grant.projectId === action.projectId &&
+      grant.agentId === action.agentId &&
+      grant.actions.includes(action.kind),
+  );
+}
+
+/**
+ * The streams a `github-poll` source looks at now: each stream with a rule
+ * that is not off and that the source grants, the new item streams only
+ * while their preview is on. A stream outside this list keeps its last
+ * record but is not looked at, so its record says nothing of the source's
+ * health. Empty for a source that is not `github-poll`.
+ */
+export function armedAutomationPollStreams(
+  source: AutomationSource | AutomationSourceProjection,
+  rules: readonly AutomationRule[],
+  newItemsEnabled: boolean,
+): AutomationPollStream[] {
+  if (source.kind !== 'github-poll') return [];
+  return AUTOMATION_POLL_STREAMS.filter(
+    (stream) =>
+      (stream === 'workflow_run' || newItemsEnabled) &&
+      rules.some(
+        (rule) =>
+          rule.sourceId === source.id &&
+          rule.mode !== 'off' &&
+          automationPollStreamOf(rule.match.type) === stream &&
+          sourceGrantsRuleAction(source, rule),
+      ),
+  );
+}
+
 /**
  * Why a stream's last look was not `ok`: `unauthorized` and `unavailable`,
  * a request failed; `incomplete`, the look ended before the newest (more

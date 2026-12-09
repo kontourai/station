@@ -25,6 +25,7 @@ import {
   GITHUB_NEW_ITEM_EVENTS,
   isAutomationEventType,
   isGitHubNewItemEventType,
+  sourceGrantsRuleAction,
 } from '@kontourai/station-contracts/automation';
 import { isRecord } from '../../utils/is-record.js';
 
@@ -506,29 +507,15 @@ function validateAction(
  * ignores revocation so that revoking a source never invalidates the stored
  * file; {@link sourceGrantsRuleAction} is the run-time answer.
  */
+/** Whether a source's stored grants name a rule's action, enabled or not. */
 function grantsAction(source: AutomationSource, rule: AutomationRule): boolean {
-  const grants = source.grants ?? [];
-  const action = rule.action;
-  return grants.some(
-    (grant) =>
-      grant.projectId === action.projectId &&
-      grant.agentId === action.agentId &&
-      grant.actions.includes(action.kind),
+  return sourceGrantsRuleAction(
+    { ...source, enabled: true, revokedAt: undefined },
+    rule,
   );
 }
 
-/**
- * Whether a source authorizes a rule's action right now. A disabled or
- * revoked source grants nothing. Every dispatch path must ask this, never
- * the stored grant list directly.
- */
-export function sourceGrantsRuleAction(
-  source: AutomationSource,
-  rule: AutomationRule,
-): boolean {
-  if (!source.enabled || source.revokedAt !== undefined) return false;
-  return grantsAction(source, rule);
-}
+export { sourceGrantsRuleAction };
 
 function validateRule(
   value: unknown,

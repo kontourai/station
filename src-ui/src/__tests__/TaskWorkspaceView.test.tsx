@@ -1355,6 +1355,94 @@ describe('TaskWorkspaceView', () => {
     ).toBeNull();
   });
 
+  /** #5869: a Task a new pull request rule started. */
+  const pullRequestTask = (association: string) =>
+    graph({
+      createdBy: 'automation-rule',
+      automation: {
+        state: 'running',
+        amendments: [],
+        mandate: {
+          ruleId: 'rule-2',
+          ruleName: 'Review PRs',
+          sourceId: 'source-1',
+          episodeId: 'pull_request:900',
+          policyFingerprint: 'b'.repeat(64),
+          capturedAt: '2026-11-06T00:00:00.000Z',
+          event: {
+            type: 'github.pull_request.opened',
+            semanticKey: 'pull_request:900:opened',
+            occurredAt: '2026-11-06T00:00:00.000Z',
+            fields: {
+              repository: 'kontourai/station',
+              'pull_request.id': '900',
+              'pull_request.number': '17',
+              'pull_request.html_url':
+                'https://github.com/kontourai/station/pull/17',
+              'pull_request.author_association': association,
+              'pull_request.created_at': '2026-11-06T00:00:00.000Z',
+              'pull_request.draft': 'false',
+              'pull_request.head_sha': 'c'.repeat(40),
+              'pull_request.cross_repository': 'true',
+            },
+          },
+          action: {
+            kind: 'dispatch-task',
+            projectId: 'project-alpha',
+            agentId: 'agent-alpha',
+            instructions: 'Review the pull request.',
+            budget: { maxTurns: 2, maxTokens: 1000, maxWallRuntimeMs: 60000 },
+          },
+        },
+      },
+    });
+  const detail = (block: HTMLElement, label: string) =>
+    within(block).getByText(label, { selector: 'dt' }).nextElementSibling
+      ?.textContent;
+
+  test('a new pull request Task shows its number, link, author, draft and fork, and marks an outside author (#5869)', () => {
+    featurePreviews = [{ id: 'github-automation-new-items', enabled: true }];
+    queryResult.data = pullRequestTask('FIRST_TIME_CONTRIBUTOR');
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    const block = screen.getByRole('region', { name: 'Started by automation' });
+    expect(detail(block, 'Repository')).toBe('kontourai/station');
+    expect(detail(block, 'Pull request')).toBe('#17');
+    expect(
+      within(block).getByRole('link', {
+        name: 'https://github.com/kontourai/station/pull/17',
+      }),
+    ).toBeTruthy();
+    expect(detail(block, 'Author')).toBe('First-time contributor (outside)');
+    expect(detail(block, 'Draft')).toBe('No');
+    expect(detail(block, 'From a fork')).toBe('Yes');
+    // No workflow run rows on an item Task.
+    expect(within(block).queryByText('Workflow', { selector: 'dt' })).toBeNull();
+    const marker = within(block).getByTestId('automation-outside-author');
+    expect(within(marker).getByText('Untrusted content')).toBeTruthy();
+    expect(marker.textContent).toContain('You approve each of the Agent’s');
+  });
+
+  test('a pull request from a member carries no outside-author marker (#5869)', () => {
+    featurePreviews = [{ id: 'github-automation-new-items', enabled: true }];
+    queryResult.data = pullRequestTask('MEMBER');
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    const block = screen.getByRole('region', { name: 'Started by automation' });
+    expect(detail(block, 'Author')).toBe('Member');
+    expect(within(block).queryByTestId('automation-outside-author')).toBeNull();
+  });
+
+  test('with the new item preview off, an item Task shows none of its item rows or marker (#5869)', () => {
+    featurePreviews = [];
+    queryResult.data = pullRequestTask('NONE');
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    const block = screen.getByRole('region', { name: 'Started by automation' });
+    expect(within(block).queryByTestId('automation-outside-author')).toBeNull();
+    expect(within(block).queryByText('Pull request', { selector: 'dt' })).toBeNull();
+    expect(within(block).queryByText('Author', { selector: 'dt' })).toBeNull();
+    // What main shows: the workflow run rows.
+    expect(within(block).getByText('Run link', { selector: 'dt' })).toBeTruthy();
+  });
+
   test('a Task no automation started shows no mandate block', () => {
     render(<TaskWorkspaceView taskId="task-alpha" />);
     expect(

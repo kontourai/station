@@ -1,9 +1,11 @@
-import type {
-  AutomationActionsUnavailable,
-  AutomationDeliveryRecord,
-  AutomationEpisodeRecord,
-  AutomationRule,
-  AutomationSourceProjection,
+import {
+  type AutomationActionsUnavailable,
+  type AutomationDeliveryRecord,
+  type AutomationEpisodeRecord,
+  type AutomationPollRecord,
+  type AutomationRule,
+  type AutomationSourceProjection,
+  admitsOutsideGitHubAuthors,
 } from '@kontourai/station-contracts/automation';
 import {
   useAutomationDeliveries,
@@ -17,11 +19,21 @@ import {
   AutomationStepList,
   WhenAutomationSteps,
 } from '../../components/AutomationStepList';
+import { useAutomationNewItemsEnabled } from '../../components/automationNewItems';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
 import { errorText } from '../../utils/errorText';
 import './AutomationsSection.css';
 import { StatusChip } from '../../components/StatusChip';
+import {
+  AutomationStreamRows,
+  sourceHealth,
+  streamStates,
+} from './AutomationStreams';
+import {
+  AUTOMATION_TRIGGER_LABELS,
+  deliveryReasonWords,
+} from './automationReasons';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
 
@@ -205,7 +217,38 @@ function EpisodeRow({
   );
 }
 
+/**
+ * #5869: a source row's streams and health, with the new item triggers
+ * preview on. Health counts only the streams armed now.
+ */
+function SourceStreams({
+  source,
+  rules,
+  polls,
+}: {
+  source: AutomationSourceProjection;
+  rules: readonly AutomationRule[];
+  polls: readonly AutomationPollRecord[] | undefined;
+}) {
+  if (source.kind !== 'github-poll') return null;
+  const states = streamStates(
+    source,
+    rules,
+    polls?.find((poll) => poll.sourceId === source.id),
+  );
+  const health = sourceHealth(states);
+  return (
+    <>
+      {health ? (
+        <StatusChip tone={health.tone}>{health.label}</StatusChip>
+      ) : null}
+      <AutomationStreamRows source={source} states={states} />
+    </>
+  );
+}
+
 export function AutomationsSection() {
+  const newItems = useAutomationNewItemsEnabled();
   const sources = useAutomationSources();
   const rules = useAutomationRules();
   const episodes = useAutomationEpisodes();
@@ -248,6 +291,13 @@ export function AutomationsSection() {
                         ? 'enabled'
                         : 'disabled'}
                   </StatusChip>
+                  {newItems ? (
+                    <SourceStreams
+                      source={source}
+                      rules={rules.data?.rules ?? []}
+                      polls={deliveries.data?.polls}
+                    />
+                  ) : null}
                 </li>
               )}
             />
@@ -260,7 +310,11 @@ export function AutomationsSection() {
               render={(rule) => (
                 <li key={rule.id} className="automations__item">
                   <span>
-                    {rule.name} · {rule.action.kind}
+                    {rule.name} ·{' '}
+                    {newItems
+                      ? `${AUTOMATION_TRIGGER_LABELS[rule.match.type]} · `
+                      : ''}
+                    {rule.action.kind}
                     {rulePosture(rule) ? ` · ${rulePosture(rule)}` : ''}
                     {ruleSteps(rule)
                       ? ` · ${ruleSteps(rule)?.length} steps`
@@ -271,6 +325,13 @@ export function AutomationsSection() {
                   >
                     {rule.mode}
                   </StatusChip>
+                  {newItems &&
+                  admitsOutsideGitHubAuthors(
+                    rule.match.type,
+                    rule.match.where,
+                  ) ? (
+                    <StatusChip tone="caution">Outside authors</StatusChip>
+                  ) : null}
                   {ruleSteps(rule) ? (
                     <WhenAutomationSteps>
                       <details className="automations__note">
@@ -327,7 +388,7 @@ export function AutomationsSection() {
                     }
                   >
                     {delivery.reason
-                      ? `${delivery.outcome} · ${delivery.reason}`
+                      ? `${delivery.outcome} · ${newItems ? deliveryReasonWords(delivery.reason) : delivery.reason}`
                       : delivery.outcome === 'stopped'
                         ? 'stopped by a person'
                         : delivery.outcome}

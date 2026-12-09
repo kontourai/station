@@ -72,6 +72,10 @@ import {
 import { useTaskBoardModel } from './useTaskBoardModel';
 import '../ProjectPage.css';
 import './ProjectTasksSection.css';
+import {
+  AUTOMATION_TASK_SUCCESSOR_REASON,
+  useAutomationNewItemsEnabled,
+} from '../../components/automationNewItems';
 import { StatusChip } from '../../components/StatusChip';
 
 /** Human-readable label for a claim actor (roadmap archive#584, part of epic
@@ -264,6 +268,10 @@ export function ProjectTasksSection({
   const [startFromWorkItemError, setStartFromWorkItemError] = useState('');
   const starterOperationId = useRef<string | null>(null);
   const selectedTask = sortedTasks.find((task) => task.id === selectedTaskId);
+  // #5869: a Task an automation rule started is not dispatched again.
+  const automationNewItems = useAutomationNewItemsEnabled();
+  const automationStarted =
+    automationNewItems && selectedTask?.createdBy === 'automation-rule';
   const { data: taskGraph } = useTaskGraphQuery(selectedTaskId, {
     enabled: selectedTaskId.length > 0,
   });
@@ -1140,7 +1148,16 @@ export function ProjectTasksSection({
                         Claimed by {actorLabel(taskClaim.actor)}
                       </div>
                     )}
-                  {!selectedTask.agentId?.trim() && (
+                  {automationStarted ? (
+                    <div
+                      className="project-page__task-detail-meta"
+                      role="status"
+                      id={dispatchReasonId}
+                    >
+                      {AUTOMATION_TASK_SUCCESSOR_REASON}
+                    </div>
+                  ) : null}
+                  {!automationStarted && !selectedTask.agentId?.trim() && (
                     <div
                       className="project-page__task-detail-meta"
                       role="status"
@@ -1192,12 +1209,13 @@ export function ProjectTasksSection({
                     className="project-page__add-btn"
                     type="button"
                     aria-describedby={
-                      !selectedTask.agentId?.trim()
+                      automationStarted || !selectedTask.agentId?.trim()
                         ? dispatchReasonId
                         : undefined
                     }
                     disabled={
                       !selectedTask.agentId?.trim() ||
+                      automationStarted ||
                       dispatchTaskMutation.isPending ||
                       selectedTask.status === 'done' ||
                       selectedTask.status === 'canceled' ||

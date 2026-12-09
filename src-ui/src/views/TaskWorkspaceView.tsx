@@ -39,6 +39,7 @@ import {
   AutomationStepList,
   WhenAutomationSteps,
 } from '../components/AutomationStepList';
+import { useAutomationNewItemsEnabled } from '../components/automationNewItems';
 import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
@@ -83,6 +84,11 @@ import {
   resolveTaskExperiences,
   type TaskExperienceId,
 } from './task-experiences';
+import {
+  AutomationOutsideAuthorNote,
+  automationItemRows,
+  automationOutsideAuthor,
+} from './task-workspace/AutomationItemDetails';
 import { AutomationStepChoices } from './task-workspace/AutomationStepChoices';
 import { TaskCapabilityPath } from './task-workspace/TaskCapabilityPath';
 import { TaskLearningPanel } from './task-workspace/TaskLearningPanel';
@@ -1469,6 +1475,9 @@ function AutomationMandateSection({
   const fields = mandate.event.fields;
   const action = mandate.action;
   const runUrl = fields['run.html_url'];
+  // #5869: a new issue or pull request run shows its item, with the preview on.
+  const newItems = useAutomationNewItemsEnabled();
+  const itemRows = newItems ? automationItemRows(mandate) : undefined;
   return (
     <section
       className="task-workspace__section"
@@ -1490,6 +1499,9 @@ function AutomationMandateSection({
           A person took over this Task’s chat using their own permissions.
         </p>
       ) : null}
+      {newItems && automationOutsideAuthor(mandate) ? (
+        <AutomationOutsideAuthorNote />
+      ) : null}
       {automation.steps ? (
         <AutomationStepChoices steps={automation.steps} showQuestion />
       ) : null}
@@ -1504,22 +1516,45 @@ function AutomationMandateSection({
         {mandate.retry ? (
           <TaskDetail label="Operator retry" value={String(mandate.retry)} />
         ) : null}
-        <TaskDetail label="Repository" value={fields.repository} />
-        <TaskDetail label="Workflow" value={fields['workflow.path']} />
-        <TaskDetail label="Run" value={fields['run.id']} />
-        <TaskDetail label="Conclusion" value={fields['run.conclusion']} />
-        <div className="task-workspace__detail">
-          <dt>Run link</dt>
-          <dd>
-            {runUrl?.startsWith('https://github.com/') ? (
-              <a href={runUrl} target="_blank" rel="noreferrer">
-                {runUrl}
-              </a>
+        {itemRows ? (
+          itemRows.map((row) =>
+            row.link ? (
+              <div key={row.label} className="task-workspace__detail">
+                <dt>{row.label}</dt>
+                <dd>
+                  {row.href ? (
+                    <a href={row.href} target="_blank" rel="noreferrer">
+                      {row.href}
+                    </a>
+                  ) : (
+                    unavailable(undefined)
+                  )}
+                </dd>
+              </div>
             ) : (
-              unavailable(runUrl)
-            )}
-          </dd>
-        </div>
+              <TaskDetail key={row.label} label={row.label} value={row.value} />
+            ),
+          )
+        ) : (
+          <>
+            <TaskDetail label="Repository" value={fields.repository} />
+            <TaskDetail label="Workflow" value={fields['workflow.path']} />
+            <TaskDetail label="Run" value={fields['run.id']} />
+            <TaskDetail label="Conclusion" value={fields['run.conclusion']} />
+            <div className="task-workspace__detail">
+              <dt>Run link</dt>
+              <dd>
+                {runUrl?.startsWith('https://github.com/') ? (
+                  <a href={runUrl} target="_blank" rel="noreferrer">
+                    {runUrl}
+                  </a>
+                ) : (
+                  unavailable(runUrl)
+                )}
+              </dd>
+            </div>
+          </>
+        )}
         <TaskDetail
           label="Action"
           value={`${action.kind} · Agent ${action.agentId}`}

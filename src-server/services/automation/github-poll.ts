@@ -30,6 +30,7 @@ import {
   type AutomationRefusalReason,
   type AutomationRule,
   type AutomationSource,
+  armedAutomationPollStreams,
   GITHUB_NEW_ITEM_EVENTS,
   type GitHubNewItemEventType,
   type GitHubNewItemResource,
@@ -421,19 +422,14 @@ export class GitHubPollAutomationPoller {
       const configuration = this.options.store.read();
       sources = configuration.sources.filter(isDuePollSource);
       if (existing) {
-        const armed = githubNewItemsPreviewEnabled(this.options.newItemsPreview)
-          ? sources.flatMap((source) =>
-              CREATED_STREAMS.filter(({ type }) =>
-                configuration.rules.some(
-                  (rule) =>
-                    rule.sourceId === source.id &&
-                    rule.mode !== 'off' &&
-                    rule.match.type === type &&
-                    sourceGrantsRuleAction(source, rule),
-                ),
-              ).map(({ resource }) => ({ sourceId: source.id, resource })),
-            )
-          : [];
+        const newItems = githubNewItemsPreviewEnabled(
+          this.options.newItemsPreview,
+        );
+        const armed = sources.flatMap((source) =>
+          armedAutomationPollStreams(source, configuration.rules, newItems)
+            .filter((stream) => stream !== 'workflow_run')
+            .map((resource) => ({ sourceId: source.id, resource })),
+        );
         existing.retainCreatedPollStreams(armed);
       }
     } catch (error) {

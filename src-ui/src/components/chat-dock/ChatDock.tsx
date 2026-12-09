@@ -235,6 +235,11 @@ import {
   uniqueChatKey,
 } from '../../workspace-panes/agents/childWorkSelectors';
 import { agentRunnability } from '../agent-runnability';
+import {
+  AUTOMATION_TASK_SUCCESSOR_REASON,
+  isAutomationRuleTaskChat,
+  useAutomationNewItemsEnabled,
+} from '../automationNewItems';
 import { Button } from '../Button';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { publishReferenceableConversations } from '../chat/conversationReferenceDrag';
@@ -1537,7 +1542,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const inventoryProjectId = inventoryProjectSlug
     ? projects.find((project) => project.slug === inventoryProjectSlug)?.id
     : undefined;
+  // #5869: a Task an automation rule started keeps its work in this chat.
+  const automationNewItems = useAutomationNewItemsEnabled();
+  const automationTaskChat =
+    automationNewItems &&
+    Boolean(activeSession) &&
+    isAutomationRuleTaskChat(durableTasks.data, {
+      sessionIds: [activeSession?.id, activeOrchestrationSession?.threadId],
+      taskId: activeOrchestrationSession?.inputOrigin?.taskId,
+    });
   const conversationBoundaryDialogs = useConversationBoundaryDialogs({
+    ...(automationTaskChat
+      ? { successorBlockedReason: AUTOMATION_TASK_SUCCESSOR_REASON }
+      : {}),
     apiBase,
     activeSession: hostConversation ? activeSession : null,
     allSessions: allSessions.filter((session) => chatBelongsToStation(session)),
@@ -2856,7 +2873,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     : undefined;
   const sideChatMenuOffer = sideChatMenuRow({
     previewOn: sideChatsEnabled,
-    canFork: conversationCanMutate,
+    canFork: conversationCanMutate && !automationTaskChat,
     relation: sideChatRelation.state,
     conversationId: activeSession?.conversationId,
     // What this tab knows now. A reopened chat's rows are read by its
@@ -4722,7 +4739,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           )
       : undefined;
   const latestForkSource = latestFork ? forkTurnSource(latestFork) : null;
-  if (latestForkSource)
+  if (latestForkSource && !automationTaskChat)
     previewActions.unshift({
       key: 'fork',
       label: 'Fork chat',
@@ -6789,12 +6806,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     openUserSelectedConversationInScopedPane
                                   }
                                   onForkFromTurn={
-                                    hostConversation
+                                    hostConversation && !automationTaskChat
                                       ? handleForkFromTurn
                                       : undefined
                                   }
                                   onResendFromMessage={
-                                    hostConversation
+                                    hostConversation && !automationTaskChat
                                       ? handleResendFromMessage
                                       : undefined
                                   }
