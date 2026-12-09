@@ -437,8 +437,11 @@ describe('environment CLI commands', () => {
     ).toBe(false);
   });
 
-  test.each([{ flags: [] }, { flags: ['--force'] }])(
-    'approving without --number refuses on non-interactive stdin (%j)',
+  test.each([
+    { mode: 'without force', flags: [] },
+    { mode: 'with force', flags: ['--force'] },
+  ])(
+    'approving without --number refuses on non-interactive stdin $mode',
     async ({ flags }) => {
       const request = makeAccessApi([
         {
