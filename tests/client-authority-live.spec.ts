@@ -773,8 +773,9 @@ test.describe
       ).toBeGreaterThanOrEqual(1);
     });
 
-    // biome-ignore lint/correctness/noEmptyPattern: Playwright requires fixture destructuring before testInfo
-    test('revoked credential quarantines the protected view and retains a repair path', async ({}, testInfo) => {
+    test('revoked credential quarantines the protected view and retains a repair path', async ({
+      browser,
+    }, testInfo) => {
       const alpha = stations.alpha!;
       const page = openContexts[0]!.pages()[0]!;
 

@@ -651,7 +651,7 @@ describe('environment CLI commands', () => {
           status: 'pending',
         },
       ]);
-      const request = vi.fn<typeof station>(async (...args) => {
+      const request = vi.fn<OperatorJsonRequest>(async (...args) => {
         if (String(args[1]).endsWith('/confirm'))
           throw Object.assign(new Error('731904'), { status, code });
         return station(...args);

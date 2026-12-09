@@ -77,8 +77,8 @@ describe('device pairing request actions (#765 D5)', () => {
 
   it('a direct confirm needs matchNumber before any fetch', async () => {
     await expect(
-      // @ts-expect-error JavaScript callers can omit the required number.
       confirmDevicePairingRequest(
+        // @ts-expect-error JavaScript callers can omit the required number.
         { requestId: 'req-1' },
         'https://station.test',
       ),

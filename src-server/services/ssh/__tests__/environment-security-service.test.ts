@@ -25,6 +25,7 @@ import {
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { DEVICE_WITHOUT_HOST_SHELL } from '../../../__test-utils__/owner-standing.js';
 import { createLogger } from '../../../utils/logger.js';
+import type { DevicePairingService } from '../device-pairing-service.js';
 
 const ENVIRONMENT_SECURITY_RECORD_RELATIVE_PATH = 'security/environment.json';
 
@@ -59,35 +60,16 @@ interface EnvironmentSecurityServiceInstance {
       activity?: { lastSeenFrom?: 'loopback' | 'lan' | 'tailnet' };
     },
   ): boolean;
-  readonly devicePairing: {
-    setDeviceApprovalAuthority(
-      deviceId: string,
-      granted: boolean,
-      approval: { kind: string },
-    ): { id: string; scope: string };
-    createOffer(input: { endpoint: string; scope?: string }): {
-      offerId: string;
-      challenge: string;
-    };
-    requestPairing(input: {
-      offerId: string;
-      proof: string;
-      deviceName: string;
-    }): { requestId: string };
-    confirmRequest(
-      requestId: string,
-      approval: { kind: 'presented-credential' | 'unauthenticated' },
-    ): unknown;
-    exchange(input: { offerId: string; proof: string; requestId: string }): {
-      device: { id: string };
-      credential: string;
-    };
-    identifyDevice(candidate: string): {
-      usageCount: number | null;
-      lastSeenFrom: string | null;
-    } | null;
-    revokeDevice(deviceId: string, actor: 'operator-credential'): unknown;
-  };
+  readonly devicePairing: Pick<
+    DevicePairingService,
+    | 'setDeviceApprovalAuthority'
+    | 'createOffer'
+    | 'requestPairing'
+    | 'confirmRequest'
+    | 'exchange'
+    | 'identifyDevice'
+    | 'revokeDevice'
+  >;
 }
 
 interface EnvironmentSecurityServiceConstructor {

@@ -168,7 +168,7 @@ describe('a device asking for access, at the top of the page', () => {
       document.activeElement,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     state.requests = [request({ source: { requestId: 'req-2' } })];
     rerender(<PendingAccessRequests />);
     fireEvent.click(screen.getByRole('button', { name: 'Review' }));
