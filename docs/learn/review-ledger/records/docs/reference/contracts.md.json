@@ -420,7 +420,11 @@
 
     "packages/contracts/src/delegation-group.ts",
 
-    "packages/contracts/src/automation.ts"
+    "packages/contracts/src/automation.ts",
+
+    "src-server/services/automation/automation-intent.ts",
+
+    "src-server/services/automation/__tests__/automation-intent.test.ts"
   ],
 
   "checks": [
