@@ -1342,7 +1342,9 @@ for (const width of [390, 1280]) {
         },
       }),
     );
-    await page.goto('/?dock=open');
+    await page.goto(
+      width === 390 ? '/?dock=open' : '/?dock=open&maximize=true',
+    );
     await openNewChatForViewport(page);
     const modal = page.getByRole('region', { name: 'New chat', exact: true });
     const reason = modal.getByText(
@@ -1352,6 +1354,11 @@ for (const width of [390, 1280]) {
     await expect(reason).toBeVisible();
     const recovery = modal.getByRole('link', { name: 'Open providers' });
     await expect(recovery).toHaveAttribute('href', '/customize/providers');
+    await recovery.click({ trial: true });
+    if (width === 390)
+      expect((await recovery.boundingBox())?.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
     await expect(
       modal.getByText('Private catalog provider diagnostic'),
     ).toHaveCount(0);

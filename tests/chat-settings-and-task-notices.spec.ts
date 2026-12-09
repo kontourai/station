@@ -1097,34 +1097,50 @@ for (const viewport of [PHONE, DESKTOP]) {
   });
 }
 
-test('a failed provider recovery chunk leaves the refusal visible with a reload action', async ({
-  page,
-}) => {
-  await page.setViewportSize(PHONE);
-  await seedProviderRefusalChat(page);
-  const recoveryChunk = /\/assets\/ProviderAmbiguityRecovery-[^/]+\.js$/;
-  await page.route(recoveryChunk, (route) => route.abort());
-  const refusal = (route: import('@playwright/test').Route) =>
-    route.fulfill(
-      foregroundProviderAmbiguityRefusal('Private fixture diagnostic'),
-    );
-  await page.route('**/api/orchestration/chat', refusal);
-  await page.route('**/api/orchestration/chat/**/continue', refusal);
-  await openChat(page, PHONE);
-  await page.locator('.chat-input textarea').fill('Send the prepared summary');
-  await page.getByRole('button', { name: /^Send(?: to .+)?$/ }).click();
+test.describe('provider recovery asset failure', () => {
+  test.use({ serviceWorkers: 'block' });
 
-  const note = page.locator('[data-delivery-state="not-sent"]');
-  await expect(note.getByRole('status').first()).toHaveText('Not sent');
-  const reason = page.locator('.message-delivery-notice');
-  await expect(reason).toContainText('Couldn’t start: more than one provider');
-  await expect(reason.getByText('Couldn’t load provider help.')).toBeVisible();
-  await page.unroute(recoveryChunk);
-  await Promise.all([
-    page.waitForEvent('domcontentloaded'),
-    reason.getByRole('button', { name: 'Reload' }).click(),
-  ]);
-  await expect(
-    page.getByRole('log', { name: 'Conversation transcript' }),
-  ).toBeVisible();
+  test('a failed provider recovery chunk leaves the refusal visible with a reload action', async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await seedProviderRefusalChat(page);
+    const recoveryChunk = /\/assets\/ProviderAmbiguityRecovery-[^/]+\.js$/;
+    let failedChunkRequests = 0;
+    await page.route(recoveryChunk, (route) => {
+      failedChunkRequests += 1;
+      return route.abort();
+    });
+    const refusal = (route: import('@playwright/test').Route) =>
+      route.fulfill(
+        foregroundProviderAmbiguityRefusal('Private fixture diagnostic'),
+      );
+    await page.route('**/api/orchestration/chat', refusal);
+    await page.route('**/api/orchestration/chat/**/continue', refusal);
+    await openChat(page, PHONE);
+    await page
+      .locator('.chat-input textarea')
+      .fill('Send the prepared summary');
+    await page.getByRole('button', { name: /^Send(?: to .+)?$/ }).click();
+
+    const note = page.locator('[data-delivery-state="not-sent"]');
+    await expect(note.getByRole('status').first()).toHaveText('Not sent');
+    const reason = page.locator('.message-delivery-notice');
+    await expect(reason).toContainText(
+      'Couldn’t start: more than one provider',
+    );
+    await expect(
+      reason.getByText('Couldn’t load provider help.'),
+    ).toBeVisible();
+    expect(failedChunkRequests).toBeGreaterThan(0);
+
+    await page.unroute(recoveryChunk);
+    await Promise.all([
+      page.waitForEvent('domcontentloaded'),
+      reason.getByRole('button', { name: 'Reload' }).click(),
+    ]);
+    await expect(
+      page.getByRole('log', { name: 'Conversation transcript' }),
+    ).toBeVisible();
+  });
 });
