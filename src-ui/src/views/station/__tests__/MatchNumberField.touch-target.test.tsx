@@ -66,10 +66,10 @@ describe.skipIf(!chromiumAvailable)('matching number field layout', () => {
           `<!doctype html><html data-theme="${theme}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body><main style="padding:24px">${markup}</main></body></html>`,
         );
         const field = page.getByRole('textbox', {
-          name: 'Number shown on Phone · Safari',
+          name: 'Number shown on the device',
         });
         const fieldSize = await field.boundingBox();
-        expect(fieldSize?.width).toBeCloseTo(touch ? 300 : 276);
+        expect(fieldSize?.width).toBeCloseTo(touch ? 292 : 268);
         const boxes = await page
           .locator('.pairing-code-field__cell')
           .evaluateAll((cells) =>
@@ -82,16 +82,15 @@ describe.skipIf(!chromiumAvailable)('matching number field layout', () => {
         for (const box of boxes) {
           expect(box.y).toBe(boxes[0]?.y);
           expect(box.width).toBeCloseTo(touch ? 44 : 40);
-          expect(box.height).toBe(touch ? 52 : 48);
+          expect(box.height).toBe(48);
           expect(box.x + box.width).toBeLessThan(width);
         }
         const third = boxes[2]!;
         const fourth = boxes[3]!;
         const first = boxes[0]!;
         const second = boxes[1]!;
-        expect(fourth.x - (third.x + third.width)).toBeGreaterThan(
-          second.x - (first.x + first.width),
-        );
+        expect(fourth.x - (third.x + third.width)).toBeCloseTo(12);
+        expect(second.x - (first.x + first.width)).toBeCloseTo(4);
         expect(
           await field.evaluate((element) =>
             Number.parseFloat(getComputedStyle(element).fontSize),

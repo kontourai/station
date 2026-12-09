@@ -405,7 +405,7 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
 
   const approve = () => {
     fireEvent.change(
-      screen.getByRole('textbox', { name: 'Number shown on Test Phone' }),
+      screen.getByRole('textbox', { name: 'Number shown on the device' }),
       { target: { value: '482913' } },
     );
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
@@ -417,7 +417,9 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     renderCard(basePairing({ requiresAccountBinding: true }));
     review();
     expect(opened).toHaveBeenCalledWith(
-      expect.objectContaining({ detail: { mode: 'pair-host' } }),
+      expect.objectContaining({
+        detail: { mode: 'pair-host', focusRequestId: 'pair-req-1' },
+      }),
     );
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(pairingMocks.confirmPairing).not.toHaveBeenCalled();

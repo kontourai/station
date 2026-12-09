@@ -450,7 +450,7 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
   const shown = await numberShownOnPhone(phone);
   const wrong = `${(Number(shown[0]) + 1) % 10}${shown.slice(1)}`;
   await phoneRequestCard
-    .getByRole('textbox', { name: 'Number shown on Phone E2E' })
+    .getByRole('textbox', { name: 'Number shown on the device' })
     .fill(wrong);
   await phoneRequestCard.getByRole('button', { name: 'Approve' }).click();
   await expect(
@@ -475,7 +475,7 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
   });
   await expect(confirmButton).toBeVisible();
   await phoneRequestCard
-    .getByRole('textbox', { name: 'Number shown on Phone E2E' })
+    .getByRole('textbox', { name: 'Number shown on the device' })
     .fill(await numberShownOnPhone(phone));
   await confirmButton.click();
   await expect(

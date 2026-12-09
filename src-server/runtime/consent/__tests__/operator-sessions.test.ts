@@ -1771,7 +1771,10 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
       expect(await status.json()).toEqual({ status: 'pending' });
     }
     const review = await reviewChange(h, signed, transaction.id);
-    expect(review.html).toContain('Number shown on “New browser”');
+    expect(review.html).toContain('Number shown on the device');
+    expect(review.html).toContain(
+      'Type the six digits “New browser” shows. A different number turns the request down.',
+    );
     expect(review.html).toContain('name="matchNumber"');
     expect(review.html).not.toContain('value="' + pending.matchNumber + '"');
     const result = await commitChange(
@@ -1914,8 +1917,14 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
       /<script type="module" nonce="[^"]+">([\s\S]*?)<\/script>/,
     )![1];
     let normalizeEntry: (() => void) | undefined;
+    const cells = Array.from({ length: 6 }, () => ({
+      textContent: '',
+      toggleAttribute() {},
+    }));
+    const error = { textContent: '' };
     const input = {
       value: '',
+      setAttribute() {},
       removeAttribute() {},
       addEventListener(name: string, handler: () => void) {
         if (name === 'input') normalizeEntry = handler;
@@ -1923,8 +1932,8 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
     };
     runInNewContext(script, {
       document: {
-        getElementById: (id: string) =>
-          id === 'match-number' ? input : { textContent: '' },
+        getElementById: (id: string) => (id === 'match-number' ? input : error),
+        querySelectorAll: () => cells,
         createElement: () => ({ setAttribute() {} }),
         querySelector: () => ({ addEventListener() {}, after() {} }),
       },
@@ -1936,14 +1945,17 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
       '482\u2009913',
       '482-913',
       '４８２９１３',
-      '4829137',
     ]) {
       input.value = raw;
       normalizeEntry?.();
-      expect(input.value.replace(/ /g, '')).toBe(
-        normalizeMatchNumberEntry(raw),
-      );
+      expect(input.value).toBe(normalizeMatchNumberEntry(raw));
+      expect(cells.map((cell) => cell.textContent).join('')).toBe(input.value);
     }
+    input.value = '4829137';
+    normalizeEntry?.();
+    expect(input.value).toBe('');
+    expect(cells.every((cell) => cell.textContent === '')).toBe(true);
+    expect(error.textContent).toBe('That’s more than six digits.');
   });
 
   test('an operator session can deny a pending request without a passkey, and the denied request is gone', async () => {

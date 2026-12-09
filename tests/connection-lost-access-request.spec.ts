@@ -332,7 +332,7 @@ test.describe('a paired connection that lost access (station#3850)', () => {
           name: `${deviceName} is asking to connect`,
         });
         const entry = review.getByRole('textbox', {
-          name: `Number shown on ${deviceName}`,
+          name: 'Number shown on the device',
         });
         await expect(entry).toBeVisible();
         await expect(

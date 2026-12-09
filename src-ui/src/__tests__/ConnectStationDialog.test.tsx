@@ -673,9 +673,11 @@ describe('Connect Station grant composition', () => {
     await waitFor(() => expect(wire.start).toHaveBeenCalledOnce());
     await screen.findByText('Waiting for https://destination.test to approve.');
     expect(
-      screen.getByText(
-        'Whoever approves on https://destination.test types this number.',
-      ),
+      screen.getByText('Whoever approves types this number.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Where to approve it')).toBeTruthy();
+    expect(
+      screen.getByText('At the top of Station › Devices with access'),
     ).toBeTruthy();
     expect(screen.getByText('007 120')).toBeTruthy();
     fireEvent.click(
@@ -687,7 +689,7 @@ describe('Connect Station grant composition', () => {
         <ConnectStationDialog {...mounted.props} isOpen={false} />
       </QueryClientProvider>,
     );
-    expect(screen.getByText(/007 120/)).toBeTruthy();
+    expect(screen.getByText('Waiting for approval · 007 120')).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: 'Review Station connection' }),
     );

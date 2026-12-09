@@ -124,7 +124,7 @@ describe('a device asking for access, at the top of the page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     const dialog = screen.getByRole('dialog');
     const field = within(dialog).getByRole('textbox', {
-      name: 'Number shown on Phone · Safari',
+      name: 'Number shown on the device',
     });
     const approve = within(dialog).getByRole('button', { name: 'Approve' });
     expect(document.activeElement).toBe(field);
@@ -133,6 +133,13 @@ describe('a device asking for access, at the top of the page', () => {
     fireEvent.click(approve);
     expect(state.confirm).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toBe('Type all six digits.');
+    fireEvent.change(field, { target: { value: '482913' } });
+    fireEvent.paste(field, { clipboardData: { getData: () => '4829137' } });
+    fireEvent.click(approve);
+    expect(state.confirm).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'That’s more than six digits.',
+    );
     fireEvent.change(field, { target: { value: '482913' } });
     fireEvent.click(approve);
     expect(state.confirm).toHaveBeenCalledWith(
@@ -219,7 +226,7 @@ describe('a device asking for access, at the top of the page', () => {
   });
 
   it.each([
-    [409, 'match_number_mismatch', 'That number didn’t match'],
+    [409, 'match_number_mismatch', 'Number didn’t match'],
     [
       410,
       'offer_unavailable',
@@ -240,7 +247,14 @@ describe('a device asking for access, at the top of the page', () => {
         ),
       );
       const result = screen.getByRole('heading', { name: message });
-      expect(document.activeElement).toBe(result);
+      if (code === 'match_number_mismatch') {
+        expect(document.activeElement).toBe(screen.getByRole('dialog'));
+        expect(screen.getByRole('alert').textContent).toContain(
+          'The request from Phone · Safari was turned down. If it’s your device, ask for access again on it. It will show a new number.',
+        );
+      } else {
+        expect(document.activeElement).toBe(result);
+      }
       expect(screen.queryByRole('textbox')).toBeNull();
     },
   );
@@ -345,7 +359,8 @@ describe('a device asking for access, at the top of the page', () => {
     fireEvent.click(within(rows[1]!).getByRole('button', { name: 'Review' }));
     expect(
       screen.getByRole('textbox', {
-        name: 'Number shown on Chrome on a laptop',
+        name: 'Number shown on the device',
+        description: /Chrome on a laptop/,
       }),
     ).toBeTruthy();
   });
@@ -421,7 +436,7 @@ describe('a device asking for access, at the top of the page', () => {
       );
       expect(document.activeElement).toBe(screen.getByRole('textbox'));
       expect(screen.getByRole('alert').textContent).toBe(
-        'Type the number Phone · Safari shows.',
+        'Type all six digits.',
       );
     });
   });

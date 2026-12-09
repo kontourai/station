@@ -5,6 +5,28 @@ import {
 
 export { formatMatchNumber } from './match-number-display.js';
 
+export const pairingApprovalCopy = {
+  mismatchTitle: 'Number didn’t match',
+  mismatchMessage: (deviceName: string) =>
+    `The request from ${deviceName} was turned down. If it’s your device, ask for access again on it. It will show a new number.`,
+  decided:
+    'That request has already been decided or has expired. Nothing was changed.',
+  incomplete: 'Type all six digits.',
+  overlong: 'That’s more than six digits.',
+  numberLabel: 'Number shown on the device',
+  numberHelp: (deviceName: string) =>
+    `Type the six digits “${deviceName}” shows. A different number turns the request down.`,
+};
+
+export const pairingUpgradeCopy = {
+  update_required:
+    'This Station now asks whoever approves to type a number your device shows. Update Station on this device, then ask again.',
+  match_number_upgrade_required:
+    'The Station needs an update before it can take a request from this device. Update Station there, or connect with a code from it.',
+  match_number_required:
+    'Approving now needs the six-digit number the device shows. Update Station on this device, then approve again.',
+} as const;
+
 /**
  * The ONE map of pairing-state copy (station#3849).
  *
@@ -102,11 +124,11 @@ const PAIRING_STATE_COPY: Record<
   (stationLabel: string | undefined) => PairingStateCopy
 > = {
   'mismatch-access-request': (label) => ({
-    title: 'Number didn’t match',
+    title: pairingApprovalCopy.mismatchTitle,
     message: `${sentenceSubject(label)} turned this request down because the number typed there didn’t match this one. Ask again to get a new number.`,
   }),
   'mismatch-device': (label) => ({
-    title: 'Number didn’t match',
+    title: pairingApprovalCopy.mismatchTitle,
     message: `${sentenceSubject(label)} turned this device down because the number typed there didn’t match. Ask for access again if that was you.`,
   }),
   'legacy-pending': () => ({

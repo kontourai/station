@@ -51,20 +51,13 @@
 }
 
 .pairing-code-field--number {
-  width: min(100%, 276px);
+  width: min(100%, calc(6 * max(40px, var(--touch-target-min, 0px)) + 28px));
 }
 .pairing-code-field--number .pairing-code-field__cell {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  min-height: var(--touch-target-min, 0px);
 }
 .pairing-code-field__gap {
-  flex: 0 0 12px;
-}
-@media (pointer: coarse) {
-  .pairing-code-field--number {
-    width: min(100%, 300px);
-  }
-  .pairing-code-field--number .pairing-code-field__cell {
-    height: 52px;
-  }
+  flex: 0 0 4px;
 }

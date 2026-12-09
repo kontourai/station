@@ -9,6 +9,10 @@ import {
 } from '@kontourai/station-contracts/application-session';
 import type { AutomationConfiguration } from '@kontourai/station-contracts/automation';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import {
+  pairingApprovalCopy,
+  pairingUpgradeCopy,
+} from '@kontourai/station-contracts/pairing-copy';
 import { isPersonalTokenScope } from '@kontourai/station-contracts/personal-tokens';
 import { humanPrincipal as deploymentHumanPrincipal } from '@kontourai/station-contracts/principal';
 import { resolveProjectCheckoutStaleThresholds } from '@kontourai/station-contracts/project-checkout-freshness';
@@ -15535,8 +15539,7 @@ function pairingErrorStatus(
 
 const PAIRING_MATCH_UPDATE_REQUIRED = {
   error: 'update_required',
-  message:
-    'This Station now asks whoever approves to type a number your device shows. Update Station on this device, then ask again.',
+  message: pairingUpgradeCopy.update_required,
 } as const;
 
 const MATCH_NUMBER_ON_PASSKEY_PAGE = {
@@ -17772,7 +17775,7 @@ export function configureDevicePairingHostRoutes(
         error.code === 'match_number_mismatch'
       )
         throw new ConsentCommitRefusedError(
-          'The number did not match.',
+          pairingApprovalCopy.mismatchTitle,
           false,
           error.code,
         );
@@ -17781,7 +17784,7 @@ export function configureDevicePairingHostRoutes(
         (error.code === 'request_decided' || error.code === 'request_not_found')
       )
         throw new ConsentCommitRefusedError(
-          'That request already ended.',
+          pairingApprovalCopy.decided,
           false,
           'not_pending',
         );
@@ -18295,8 +18298,7 @@ export function configureDevicePairingHostRoutes(
         return c.json(
           {
             error: error.code,
-            message:
-              'Approving now needs the six-digit number the device shows. Update Station on this device, then approve again.',
+            message: pairingUpgradeCopy.match_number_required,
           },
           400,
         );
@@ -18306,7 +18308,7 @@ export function configureDevicePairingHostRoutes(
         error.code === 'match_number_invalid'
       ) {
         return c.json(
-          { error: error.code, message: 'Type all six digits.' },
+          { error: error.code, message: pairingApprovalCopy.incomplete },
           400,
         );
       }

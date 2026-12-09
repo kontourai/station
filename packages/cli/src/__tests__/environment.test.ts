@@ -634,12 +634,12 @@ describe('environment CLI commands', () => {
     {
       status: 409,
       code: 'match_number_mismatch',
-      copy: 'That number didn’t match',
+      copy: 'Number didn’t match. The request from “Phone” was turned down. If it’s your device, ask for access again on it. It will show a new number.',
     },
     {
       status: 410,
       code: 'offer_unavailable',
-      copy: 'That request was already decided or has expired',
+      copy: 'That request has already been decided or has expired. Nothing was changed.',
     },
   ])(
     'approval uses fixed copy for $code and conceals the typed digits',

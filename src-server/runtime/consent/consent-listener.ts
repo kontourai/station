@@ -42,9 +42,11 @@
  * ALLOWED_ORIGINS — that would make consent pages trusted callers of the
  * whole API.
  */
+
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import { createAdaptorServer } from '@hono/node-server';
+import { pairingApprovalCopy } from '@kontourai/station-contracts/pairing-copy';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import {
@@ -118,21 +120,20 @@ function escapeHtml(value: string): string {
   });
 }
 
-const PAGE_STYLE = `:root{color-scheme:dark;font-family:ui-sans-serif,system-ui,sans-serif;background:#090e14;color:#e8edf4}*{box-sizing:border-box}
-body{margin:0;min-height:100svh;display:grid;place-items:center;padding:20px}main{width:min(560px,100%);border:1px solid #334155;border-radius:18px;background:#111923;padding:24px;box-shadow:0 24px 70px #0008}
-.eyebrow{color:#5eead4;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}h1{font-size:24px;margin:10px 0 8px}p{color:#aab7c7;line-height:1.55;margin:0 0 18px}
-ul{list-style:none;margin:0 0 22px;padding:0;display:grid;gap:10px}li{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere;padding:13px 14px;border:1px solid #3f4c5f;border-radius:12px;background:#17212e}li span{font-size:13px;color:#9aa9ba}
-.warning{border-left:3px solid #fb7185;padding:10px 12px;background:#fb718512;color:#fecdd3;border-radius:6px;margin-bottom:22px}.actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
-button{min-height:44px;border-radius:10px;padding:0 18px;font:inherit;font-weight:650;cursor:pointer}.deny{border:1px solid #475569;background:#111923;color:#e8edf4}.approve{border:1px solid #5eead4;background:#5eead4;color:#09211d}
-.comparison{border:2px solid #5eead4;border-radius:12px;padding:16px;margin:18px 0}.comparison strong{display:block;font-size:32px;letter-spacing:.14em;overflow-wrap:anywhere}.comparison p{margin:8px 0 0}
-.match{display:grid;gap:6px;margin:0 0 22px}
-.match label{color:#e8edf4;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
-.match input{width:9ch;min-height:52px;padding:0 12px;border:1px solid #3f4c5f;border-radius:12px;background:#17212e;color:#e8edf4;font:600 28px/1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.18em;font-variant-numeric:tabular-nums}
-.match input:focus{outline:2px solid #5eead4;outline-offset:2px}
-.match input[aria-invalid=true]{border-color:#fbbf24}
-.match p{margin:0;font-size:13px}
-#match-error{color:#fde68a}
-#match-error:empty{display:none}
+const PAGE_STYLE = `:root{color-scheme:light dark;font-family:ui-sans-serif,system-ui,sans-serif;--page:light-dark(#f1f5f9,#090e14);--ink:light-dark(#152234,#e8edf4);--muted:light-dark(#475569,#aab7c7);--card:light-dark(#fff,#111923);--field:light-dark(#f5f8fa,#17212e);--line:light-dark(#9aaabd,#3f4c5f);--accent:light-dark(#0f766e,#5eead4);background:var(--page);color:var(--ink)}*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;padding:20px}main{width:min(560px,100%);border:1px solid var(--line);border-radius:18px;background:var(--card);padding:24px;box-shadow:0 24px 70px light-dark(#0f172a18,#0008)}
+.eyebrow{color:var(--accent);font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}h1{font-size:24px;margin:10px 0 8px}h2{font-size:18px;margin:0 0 6px}p{color:var(--muted);line-height:1.55;margin:0 0 18px}
+ul{list-style:none;margin:0 0 22px;padding:0;display:grid;gap:10px}li{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--field)}li span{font-size:13px;color:var(--muted)}
+.warning{border-left:3px solid #fb7185;padding:10px 12px;background:#fb718512;color:light-dark(#9f1239,#fecdd3);border-radius:6px;margin-bottom:22px}.actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+button{min-height:44px;border-radius:10px;padding:0 18px;font:inherit;font-weight:650;cursor:pointer}.deny{border:1px solid var(--line);background:var(--card);color:var(--ink)}.approve{border:1px solid var(--accent);background:var(--accent);color:light-dark(#fff,#09211d)}
+.comparison{border:2px solid var(--accent);border-radius:12px;padding:16px;margin:18px 0}.comparison strong{display:block;font-size:32px;letter-spacing:.14em;overflow-wrap:anywhere}.comparison p{margin:8px 0 0}
+.match{display:grid;gap:6px;margin:0 0 22px}.pairing-card-label{color:var(--muted);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.match-entry{position:relative;width:min(100%,268px)}.match-cells{display:flex;gap:4px}
+.match-cell{flex:1 1 0;min-width:0;height:48px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--field);font:600 20px/1 ui-monospace,SFMono-Regular,monospace;font-variant-numeric:tabular-nums}
+.match-cell:nth-child(4){margin-inline-start:8px}
+.match-entry:focus-within .match-cell[data-current]{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:1px}
+.match input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;opacity:.01;cursor:text}
+.match p{margin:0;font-size:13px}#match-error{color:light-dark(#92400e,#fde68a)}#match-error:empty{display:none}
 button:disabled{opacity:.45;cursor:wait}form[hidden]{display:none}
 @media(max-width:480px){main{padding:20px}.actions{display:grid;grid-template-columns:1fr}.actions form,.actions button{width:100%}}`;
 
@@ -140,23 +141,32 @@ const STEP_UP_SCRIPT = `
 const form = document.querySelector('form');
 const matchField = document.getElementById('match-number');
 const matchError = document.getElementById('match-error');
-const normalize = value => value.normalize('NFKC').replace(/\\D/g, '');
+const cells = matchField ? document.querySelectorAll('.match-cell') : [];
 if (matchField) matchField.addEventListener('input', () => {
-  matchField.removeAttribute('aria-invalid');
-  matchError.textContent = '';
-  const digits = normalize(matchField.value);
-  matchField.value = digits.length === 6 ? digits.slice(0, 3) + ' ' + digits.slice(3) : digits;
+  const digits = matchField.value.normalize('NFKC').replace(/\\D/g, '');
+  matchField.value = digits.length > 6 ? '' : digits;
+  if (digits.length > 6) {
+    matchField.setAttribute('aria-invalid', 'true');
+    matchError.textContent = ${JSON.stringify(pairingApprovalCopy.overlong)};
+  } else {
+    matchField.removeAttribute('aria-invalid');
+    matchError.textContent = '';
+  }
+  cells.forEach((cell, index) => {
+    cell.textContent = matchField.value[index] || '';
+    cell.toggleAttribute('data-current', index === matchField.value.length);
+  });
 });
-const status = document.createElement('p'); status.setAttribute('role','status'); form.after(status);
+const status = document.createElement('div'); status.setAttribute('role','status'); form.after(status);
 const decode = value => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0));
 const encode = value => btoa(String.fromCharCode(...new Uint8Array(value))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const decision = event.submitter?.value === 'deny' ? 'deny' : 'approve';
-  const matchNumber = decision === 'approve' && matchField ? normalize(matchField.value) : undefined;
+  const matchNumber = decision === 'approve' && matchField ? matchField.value : undefined;
   if (matchNumber !== undefined && !/^[0-9]{6}$/.test(matchNumber)) {
     matchField.setAttribute('aria-invalid', 'true');
-    matchError.textContent = 'Type all six digits.';
+    if (!matchError.textContent) matchError.textContent = ${JSON.stringify(pairingApprovalCopy.incomplete)};
     matchField.focus();
     return;
   }
@@ -175,19 +185,26 @@ form.addEventListener('submit', async event => {
     const body = await result.json();
     form.hidden = true;
     if (!result.ok) {
-      status.textContent = body.error === 'match_number_mismatch'
-        ? 'That number didn’t match, so this request was turned down. If the device is yours, ask for access again on it. It will show a new number.'
-        : body.error === 'match_number_invalid'
-          ? 'Type all six digits, then reopen this review. Nothing was applied.'
-          : body.error === 'target_changed'
-        ? 'This changed since you asked. Nothing was applied; open a new request.'
-        : body.error === 'session_ended'
-          ? 'Your operator session ended; sign in again. Nothing was applied.'
-        : body.error === 'commit_refused' && body.detail
-          ? body.detail + ' Nothing was applied. Reopen this review to try again.'
-          : body.error === 'not_pending'
-            ? 'This request expired or was already decided. Nothing further was applied. Open a new request.'
-            : 'The change was refused. Nothing was applied. Reopen this review to try again.';
+      if (body.error === 'match_number_mismatch') {
+        status.setAttribute('role', 'alert');
+        const title = document.createElement('h2');
+        title.textContent = ${JSON.stringify(pairingApprovalCopy.mismatchTitle)};
+        const detail = document.createElement('p');
+        detail.textContent = matchField.dataset.mismatch;
+        status.append(title, detail);
+        return;
+      }
+      status.textContent = body.error === 'match_number_invalid'
+        ? ${JSON.stringify(pairingApprovalCopy.incomplete)}
+        : body.error === 'target_changed'
+          ? 'This changed since you asked. Nothing was applied; open a new request.'
+          : body.error === 'session_ended'
+            ? 'Your operator session ended; sign in again. Nothing was applied.'
+            : body.error === 'commit_refused' && body.detail
+              ? body.detail + ' Nothing was applied. Reopen this review to try again.'
+              : body.error === 'not_pending'
+                ? (matchField ? ${JSON.stringify(pairingApprovalCopy.decided)} : 'This request expired or was already decided. Nothing further was applied. Open a new request.')
+                : 'The change was refused. Nothing was applied. Reopen this review to try again.';
       return;
     }
     status.textContent = body.status === 'denied'
@@ -252,12 +269,16 @@ function reviewPage(
   const comparison = description.comparisonCode
     ? `<section class="comparison" aria-label="Comparison code"><span>Comparison code</span><strong>${escapeHtml(description.comparisonCode)}</strong><p>Check this matches the code shown where you started sign-in.</p></section>`
     : '';
+  const matchDevice = description.matchNumberDeviceName ?? 'the device';
   const numberField =
     transaction.entry === 'match-number'
       ? `<div class="match">
-<label for="match-number">Number shown on “${escapeHtml(description.matchNumberDeviceName ?? 'the device')}”</label>
-<input id="match-number" name="matchNumber" inputmode="numeric" pattern="[0-9 ]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" maxlength="16" autofocus aria-describedby="match-help match-error">
-<p id="match-help">Type the six digits on its screen. A different number turns the request down.</p>
+<label class="pairing-card-label" for="match-number">${pairingApprovalCopy.numberLabel}</label>
+<div class="match-entry">
+<div class="match-cells" aria-hidden="true"><span class="match-cell" data-current></span>${'<span class="match-cell"></span>'.repeat(5)}</div>
+<input id="match-number" name="matchNumber" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" autofocus aria-describedby="match-help match-error" data-mismatch="${escapeHtml(pairingApprovalCopy.mismatchMessage(matchDevice))}">
+</div>
+<p id="match-help">${escapeHtml(pairingApprovalCopy.numberHelp(matchDevice))}</p>
 <p id="match-error" role="alert"></p>
 </div>`
       : '';

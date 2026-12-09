@@ -568,7 +568,9 @@ describe('environment access pairing', () => {
         { endpoint: API_BASE },
         pairing(store, vi.fn().mockRejectedValue(mismatch)),
       ),
-    ).rejects.toThrow(/the number typed there didn’t match/);
+    ).rejects.toThrow(
+      /^Number didn’t match\. .*turned this request down because the number typed there didn’t match/,
+    );
 
     const older = pairing(store);
     older.requestAccess.mockRejectedValue(

@@ -33,6 +33,9 @@ import {
 import {
   formatMatchNumber,
   normalizeMatchNumberEntry,
+  pairingApprovalCopy,
+  pairingStateCopy,
+  pairingUpgradeCopy,
 } from '@kontourai/station-contracts/pairing-copy';
 import { authenticatedFetch } from '@kontourai/station-sdk/client';
 import { readExistingEnvironmentSecurityRecord } from '@kontourai/station-shared/environment-security-record';
@@ -1440,15 +1443,13 @@ export async function pairSavedStation(
   } catch (error) {
     const { code } = pairingErrorSignal(error);
     if (code === 'match_number_upgrade_required')
-      throw new Error(
-        `${origin} needs an update before it can take access requests. Update Station there, or pair with a code from it.`,
-      );
+      throw new Error(pairingUpgradeCopy.match_number_upgrade_required);
     if (code === 'match_number_missing')
       throw new Error(
         `${origin} didn’t send a number with this request. Run this again.`,
       );
     if (code === 'update_required')
-      throw new Error('Update Station on this device, then ask again.');
+      throw new Error(pairingUpgradeCopy.update_required);
     throw new Error(
       `Could not request device access from ${origin}: ${describeApiError(
         code ?? (error instanceof Error ? error.message : error),
@@ -1503,10 +1504,8 @@ export async function pairSavedStation(
         status === 403 &&
         (error as { reason?: unknown } | null)?.reason === 'match_mismatch'
       ) {
-        throw new Error(
-          origin +
-            ' turned this request down: the number typed there didn’t match. Run this again to get a new number.',
-        );
+        const copy = pairingStateCopy('mismatch-access-request', origin);
+        throw new Error(`${copy.title}. ${copy.message}`);
       }
       if (code === 'request_denied' || status === 403) {
         throw new Error(`${origin} turned this request down (${requestId}).`);
@@ -2448,26 +2447,23 @@ async function runLocalAccessCommand(
     action === 'approve'
       ? await response.catch((error: unknown) => {
           const { code, status } = pairingErrorSignal(error);
-          if (code === 'match_number_mismatch')
+          if (code === 'match_number_mismatch') {
             throw new Error(
-              `That number didn’t match, so the request from ${deviceLabel} was turned down. If it’s your device, ask for access again on it.`,
+              `${pairingApprovalCopy.mismatchTitle}. ${pairingApprovalCopy.mismatchMessage(deviceLabel)}`,
             );
+          }
           if (
             status === 404 ||
             status === 410 ||
             code === 'request_decided' ||
             code === 'offer_unavailable'
           )
-            throw new Error(
-              'That request was already decided or has expired. Nothing was changed.',
-            );
+            throw new Error(pairingApprovalCopy.decided);
           if (
             code === 'match_number_required' ||
             code === 'match_number_invalid'
           )
-            throw new Error(
-              'Approving needs the six digits the device shows. Nothing was changed.',
-            );
+            throw new Error(pairingApprovalCopy.incomplete);
           throw new Error(
             'The Station could not approve this access request. Check its status before trying again.',
           );

@@ -1405,6 +1405,224 @@
     "project-overview-settings-light-mobile": [
       "src-ui/src/views/project-settings/OverviewNotificationsSection.tsx",
       "src-ui/src/views/ProjectSettingsView.tsx"
+    ],
+    "access-request-review-decided-dark-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-multiple-dark-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-invalid-address-dark-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-authentication-required-dark-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-operator-required-dark-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-link-decided-dark-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connect-request-update-required-dark-desktop": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-station-update-required-dark-desktop": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connections-manager-inline-dark-desktop": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-account-dark-desktop": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-mismatch-dark-desktop": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-decided-dark-desktop": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-old-approver-dark-desktop": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connect-station-peer-collapsed-dark-desktop": [
+      "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
+    ],
+    "connect-station-peer-mismatch-dark-desktop": [
+      "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
+    ],
+    "access-request-review-decided-light-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-multiple-light-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-invalid-address-light-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-authentication-required-light-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-operator-required-light-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-link-decided-light-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connect-request-update-required-light-desktop": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-station-update-required-light-desktop": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connections-manager-inline-light-desktop": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-account-light-desktop": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-mismatch-light-desktop": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-decided-light-desktop": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-old-approver-light-desktop": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connect-station-peer-collapsed-light-desktop": [
+      "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
+    ],
+    "connect-station-peer-mismatch-light-desktop": [
+      "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
+    ],
+    "access-request-review-decided-dark-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-multiple-dark-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-invalid-address-dark-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-authentication-required-dark-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-operator-required-dark-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-link-decided-dark-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connect-request-update-required-dark-mobile": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-station-update-required-dark-mobile": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connections-manager-inline-dark-mobile": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-account-dark-mobile": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-mismatch-dark-mobile": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-decided-dark-mobile": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-old-approver-dark-mobile": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connect-station-peer-mismatch-dark-mobile": [
+      "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
+    ],
+    "access-request-review-decided-light-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-multiple-light-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-invalid-address-light-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-authentication-required-light-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-operator-required-light-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-link-decided-light-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connect-request-update-required-light-mobile": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-station-update-required-light-mobile": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connections-manager-inline-light-mobile": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-account-light-mobile": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-mismatch-light-mobile": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-decided-light-mobile": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-old-approver-light-mobile": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connect-station-peer-mismatch-light-mobile": [
+      "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
+    ],
+    "connect-request-legacy-pending-dark-desktop": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-chrome-mismatch-dark-desktop": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-legacy-pending-light-desktop": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-chrome-mismatch-light-desktop": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-legacy-pending-dark-mobile": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-chrome-mismatch-dark-mobile": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-legacy-pending-light-mobile": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connect-request-chrome-mismatch-light-mobile": [
+      "packages/connect/src/react/DevicePairingPanel.tsx"
     ]
   }
 }

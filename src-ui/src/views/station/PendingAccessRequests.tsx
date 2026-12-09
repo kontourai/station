@@ -11,6 +11,7 @@ import {
   PAIRING_SCOPE_DESCRIPTIONS,
   type PairingScope,
 } from '@kontourai/station-contracts/environment-security';
+import { pairingApprovalCopy } from '@kontourai/station-contracts/pairing-copy';
 import {
   DevicePairingRequestActionError,
   useAttentionQuery,
@@ -133,9 +134,7 @@ export function PendingAccessRequests({
       attention.isSuccess &&
       !focusedRow &&
       openedFocus.current !== apiBase + ':' + focusRequest ? (
-        <p role="status">
-          That access request has already been decided or has expired.
-        </p>
+        <p role="status">{pairingApprovalCopy.decided}</p>
       ) : null}
       <ul className="station-requests" aria-label="Devices asking for access">
         {requests.map((request) => {

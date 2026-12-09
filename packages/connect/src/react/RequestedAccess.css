@@ -78,20 +78,13 @@
 .match-number {
   display: grid;
   justify-items: center;
-  gap: var(--k-space-1, 4px);
+  gap: var(--space-3, 6px);
   margin-block: var(--k-space-5, 20px);
   text-align: center;
 }
 .match-number--compact {
   display: inline-grid;
   margin-block: 0;
-}
-.match-number__label {
-  color: var(--k-text-secondary);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 .match-number__value {
   color: var(--k-text);
@@ -120,6 +113,19 @@
 }
 .match-number-field {
   display: grid;
-  gap: var(--k-space-1, 4px);
+  gap: var(--space-3, 6px);
   min-width: 0;
+}
+
+.pairing-card-label {
+  color: var(--text-secondary, #999);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pairing-wait__destinations {
+  display: grid;
+  gap: var(--k-space-1, 4px);
 }

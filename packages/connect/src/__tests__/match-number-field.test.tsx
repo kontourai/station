@@ -22,17 +22,17 @@ function ReviewNumber() {
   );
 }
 
-test('pasting a grouped number fills all six cells and an overlong paste preserves the entry', () => {
+test('pasting a grouped number fills all six cells and an overlong paste clears the previous entry', () => {
   render(<ReviewNumber />);
   const field = screen.getByRole<HTMLInputElement>('textbox', {
-    name: 'Number shown on Phone · Safari',
+    name: 'Number shown on the device',
   });
   expect(field.value).toBe('');
   expect(field.getAttribute('aria-describedby')).toBeTruthy();
   fireEvent.paste(field, { clipboardData: { getData: () => '482 913' } });
   expect(field.value).toBe('482913');
   fireEvent.paste(field, { clipboardData: { getData: () => '007 120 5' } });
-  expect(field.value).toBe('482913');
+  expect(field.value).toBe('');
   expect(screen.getByRole('alert').textContent).toBe(
     'That’s more than six digits.',
   );

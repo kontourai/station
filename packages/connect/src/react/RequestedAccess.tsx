@@ -9,6 +9,7 @@ import {
 import {
   formatMatchNumber,
   normalizeMatchNumberEntry,
+  pairingApprovalCopy,
 } from '@kontourai/station-contracts/pairing-copy';
 import { type Ref, useId, useState } from 'react';
 import { FULL_DEVICE_ACCESS_SCOPE } from '../core/deviceActivity';
@@ -172,7 +173,7 @@ export function MatchNumber({
         compact ? 'match-number match-number--compact' : 'match-number'
       }
     >
-      <span aria-hidden="true" className="match-number__label">
+      <span aria-hidden="true" className="pairing-card-label">
         Your number
       </span>
       <strong aria-hidden="true" className="match-number__value">
@@ -181,6 +182,20 @@ export function MatchNumber({
       <span className="match-number__spoken">Your number: {spoken}.</span>
       {note ? <span className="match-number__note">{note}</span> : null}
     </Wrapper>
+  );
+}
+
+export function MatchNumberApprovalLocations({
+  stationName,
+}: {
+  stationName: string;
+}) {
+  return (
+    <div className="pairing-wait__destinations">
+      <strong className="pairing-card-label">Where to approve it</strong>
+      <span>In Notifications on {stationName}</span>
+      <span>At the top of Station › Devices with access</span>
+    </div>
   );
 }
 
@@ -206,8 +221,8 @@ export function MatchNumberField({
   const errorId = id + '-error';
   return (
     <div className="match-number-field">
-      <label className="match-number__label" htmlFor={id}>
-        Number shown on the device
+      <label className="pairing-card-label" htmlFor={id}>
+        {pairingApprovalCopy.numberLabel}
       </label>
       <SegmentedCodeField
         length={6}
@@ -220,18 +235,21 @@ export function MatchNumberField({
           value,
           disabled,
           inputMode: 'numeric',
-          pattern: '[0-9 ]*',
+          pattern: '[0-9]*',
           autoComplete: 'off',
           autoCorrect: 'off',
           autoCapitalize: 'off',
           spellCheck: false,
           enterKeyHint: 'done',
-          'aria-label': 'Number shown on ' + deviceName,
           'aria-describedby': error ? helpId + ' ' + errorId : helpId,
           'aria-invalid': error ? true : undefined,
           onChange: (event) => {
             const digits = normalizeMatchNumberEntry(event.currentTarget.value);
-            if (digits.length > 6) return;
+            if (digits.length > 6) {
+              onChange('');
+              onError(pairingApprovalCopy.overlong);
+              return;
+            }
             onChange(digits);
             onError(null);
           },
@@ -241,7 +259,8 @@ export function MatchNumberField({
               event.clipboardData.getData('text'),
             );
             if (digits.length > 6) {
-              onError('That’s more than six digits.');
+              onChange('');
+              onError(pairingApprovalCopy.overlong);
               return;
             }
             onChange(digits);
@@ -250,8 +269,7 @@ export function MatchNumberField({
         }}
       />
       <p id={helpId} className="match-number__note">
-        Type the six digits {deviceName} shows. A different number turns the
-        request down.
+        {pairingApprovalCopy.numberHelp(deviceName)}
       </p>
       {error && (
         <p id={errorId} role="alert" className="pairing-error">

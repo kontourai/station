@@ -77,7 +77,6 @@ export {
   accessRequestNeedsOwnAddress,
   clearPendingExchange,
   decodeDevicePairingPayload,
-  describeAccessRequestFailure,
   encodeDevicePairingPayload,
   exchangeDevicePairing,
   isTransportFailure,
@@ -90,7 +89,6 @@ export {
   retirePendingExchangeAfterReview,
   savePendingExchange,
   setNativePairingExchangeTransport,
-  stationAddressForDisplay,
 } from './core/devicePairing';
 export type {
   EndpointCompatibility,
@@ -132,6 +130,10 @@ export {
   pairingDeepLinkScheme,
   parsePairingDeepLink,
 } from './core/pairingDeepLink';
+export {
+  describeAccessRequestFailure,
+  stationAddressForDisplay,
+} from './core/pairingFailureCopy';
 export type {
   CompletePaired,
   CompletePendingPairingOptions,
@@ -231,6 +233,7 @@ export {
   elevatedLabels,
   keptScopeForApproval,
   MatchNumber,
+  MatchNumberApprovalLocations,
   MatchNumberField,
   RequestedScopeChecklist,
   requestedScopeTokens,

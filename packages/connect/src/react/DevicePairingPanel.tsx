@@ -15,7 +15,11 @@ import {
   DEVICE_PAIRING_OFFER_TTL_MS,
   MATCH_NUMBER_PATTERN,
 } from '@kontourai/station-contracts/environment-security';
-import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
+import {
+  pairingApprovalCopy,
+  pairingStateCopy,
+  pairingUpgradeCopy,
+} from '@kontourai/station-contracts/pairing-copy';
 import {
   parseStationRoutesResponse,
   STATION_ROUTES_PATH,
@@ -47,8 +51,6 @@ import {
   checkPairingAddress,
   clearPendingExchange,
   decodeDevicePairingPayload,
-  describeAccessRequestFailure,
-  describePairingRequestFailure,
   encodeDevicePairingPayload,
   knownOperatorCli,
   loadPendingExchange,
@@ -59,7 +61,6 @@ import {
   retirePendingExchangeAfterReview,
   type ScannedPairingOffer,
   savePendingExchange,
-  stationAddressForDisplay,
 } from '../core/devicePairing';
 import { normalizeHostInput } from '../core/hostInput';
 import { MOBILE_APP_DOWNLOADS } from '../core/mobileAppDownloads';
@@ -73,6 +74,11 @@ import {
   rememberPairingEndpoint,
   suggestPairingEndpoint,
 } from '../core/pairingEndpointSuggestion';
+import {
+  describeAccessRequestFailure,
+  describePairingRequestFailure,
+  stationAddressForDisplay,
+} from '../core/pairingFailureCopy';
 import {
   isPairableEndpoint,
   type PairingRoute,
@@ -103,6 +109,7 @@ import {
   FULL_DEVICE_ACCESS_SCOPE,
   keptScopeForApproval,
   MatchNumber,
+  MatchNumberApprovalLocations,
   MatchNumberField,
   RequestedScopeChecklist,
   requestedScopeTokens,
@@ -1205,14 +1212,11 @@ export function JoinDevicePairingPanel({
 
   const ownedMismatch = pending && pending.requestId === mismatchedRequestId;
   if (numberMismatch || ownedMismatch) {
+    const copy = pairingStateCopy('mismatch-access-request', pendingLabel);
     return (
-      <div className="pairing-wait">
-        <strong role="alert">Number didn’t match</strong>
-        <p>
-          {ownedMismatch
-            ? pairingStateCopy('mismatch-access-request', pendingLabel).message
-            : error}
-        </p>
+      <div className="pairing-wait" role="alert">
+        <strong>{copy.title}</strong>
+        <p>{ownedMismatch ? copy.message : error}</p>
         <button
           type="button"
           style={primaryBtnStyle}
@@ -1309,15 +1313,9 @@ export function JoinDevicePairingPanel({
           <>
             <MatchNumber
               value={matchNumber}
-              note={'Whoever approves on ' + target + ' types this number.'}
+              note="Whoever approves types this number."
             />
-            <div className="pairing-wait__destinations">
-              <strong className="pairing-card-label">
-                Where to approve it
-              </strong>
-              <span>In Notifications on {target}</span>
-              <span>At the top of Station › Devices with access</span>
-            </div>
+            <MatchNumberApprovalLocations stationName={target} />
           </>
         ) : null}
         {matchNumber && (
@@ -2108,10 +2106,12 @@ export function HostDevicePairingPanel({
       ? personalApprovalSelection.requests
       : new Set<string>();
   const [devices, setDevices] = useState<PairedDevice[]>([]);
-  const [error, setErrorState] = useState<string | null>(null);
+  const [error, setErrorState] = useState<
+    string | { title: string; message: string } | null
+  >(null);
   const errorOwner = useRef<'poll' | 'action' | null>(null);
   const setError = useCallback(
-    (message: string | null, owner: 'poll' | 'action' = 'action') => {
+    (message: typeof error, owner: 'poll' | 'action' = 'action') => {
       errorOwner.current = message ? owner : null;
       setErrorState(message);
     },
@@ -2405,7 +2405,9 @@ export function HostDevicePairingPanel({
         ? entryFor(request).value
         : undefined;
     if (typed !== undefined && !MATCH_NUMBER_PATTERN.test(typed)) {
-      setEntry(request, { error: 'Type all six digits.' });
+      setEntry(request, {
+        error: entryFor(request).error ?? pairingApprovalCopy.incomplete,
+      });
       matchInputs.current.get(matchEntryKey(request))?.focus();
       return;
     }
@@ -2537,26 +2539,27 @@ export function HostDevicePairingPanel({
         return;
       }
       if (!response.ok) {
-        if (action === 'approve' && response.status === 409) {
+        if (action === 'approve' && [400, 409].includes(response.status)) {
           const decision = await response
             .clone()
             .json()
             .catch(() => null);
+          if (decision?.error === 'match_number_required') {
+            setError(pairingUpgradeCopy.match_number_required);
+            return;
+          }
           if (decision?.error === 'match_number_mismatch') {
             setEntry(request, { value: '', error: null });
-            setError(
-              'That number didn’t match, so the request from ' +
-                request.deviceName +
-                ' was turned down.',
-            );
+            setError({
+              title: pairingApprovalCopy.mismatchTitle,
+              message: pairingApprovalCopy.mismatchMessage(request.deviceName),
+            });
             await refresh();
             return;
           }
           if (decision?.error === 'request_decided') {
             setEntry(request, { value: '', error: null });
-            setError(
-              'That request has already been decided or has expired. Nothing was changed.',
-            );
+            setError(pairingApprovalCopy.decided);
             await refresh();
             return;
           }
@@ -2920,7 +2923,7 @@ export function HostDevicePairingPanel({
       {focusRequestId && !error && visibleRequests.length === 0 && (
         <p role="status">
           {requestsLoaded
-            ? 'That request has already been decided or has expired. Nothing was changed.'
+            ? pairingApprovalCopy.decided
             : 'Loading access request…'}
         </p>
       )}
@@ -3898,7 +3901,14 @@ export function HostDevicePairingPanel({
       )}
       {error && (
         <div className="pairing-error" role="alert">
-          <p>{error}</p>
+          {typeof error === 'string' ? (
+            <p>{error}</p>
+          ) : (
+            <>
+              <strong>{error.title}</strong>
+              <p>{error.message}</p>
+            </>
+          )}
           {operatorLink && !operatorLink.requestId && (
             <p>
               <a

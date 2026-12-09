@@ -8,6 +8,7 @@ import {
 } from '@kontourai/station-connect';
 import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
 import { MATCH_NUMBER_PATTERN } from '@kontourai/station-contracts/environment-security';
+import { pairingApprovalCopy } from '@kontourai/station-contracts/pairing-copy';
 import {
   DevicePairingRequestActionError,
   StationStepUpRequiredError,
@@ -81,7 +82,7 @@ export function AccessRequestReview({
   }, [requestIsPending]);
 
   useEffect(() => {
-    if (viewResult) heading.current?.focus();
+    if (viewResult === 'stale') heading.current?.focus();
   }, [viewResult]);
 
   useEffect(() => {
@@ -116,14 +117,14 @@ export function AccessRequestReview({
       }
       if (failure.code === 'match_number_required' && staged) {
         setMode('here');
-        setFieldError('Type the number ' + request.deviceName + ' shows.');
+        setFieldError(pairingApprovalCopy.incomplete);
         return;
       }
       if (
         failure.code === 'match_number_required' ||
         failure.code === 'match_number_invalid'
       ) {
-        setFieldError('Type all six digits.');
+        setFieldError(pairingApprovalCopy.incomplete);
         return;
       }
       if (failure.code === 'match_number_mismatch') {
@@ -165,7 +166,7 @@ export function AccessRequestReview({
   function approve() {
     if (!canApprove || busy || viewResult) return;
     if (mode === 'here' && !MATCH_NUMBER_PATTERN.test(number)) {
-      setFieldError('Type all six digits.');
+      setFieldError(fieldError ?? pairingApprovalCopy.incomplete);
       input.current?.focus();
       return;
     }
@@ -213,7 +214,6 @@ export function AccessRequestReview({
           <>
             {canDeny && (
               <Button
-                variant="danger"
                 disabled={busy}
                 onClick={() => {
                   setError(null);
@@ -244,21 +244,16 @@ export function AccessRequestReview({
         <PageCallout
           tone="warning"
           calloutId="access-request-mismatch"
-          ariaLabel="Number mismatch"
+          ariaLabel={pairingApprovalCopy.mismatchTitle}
+          title={pairingApprovalCopy.mismatchTitle}
+          titleAs="h2"
+          role="alert"
         >
-          <h2 tabIndex={-1} ref={heading}>
-            That number didn’t match
-          </h2>
-          <p>The request from {request.deviceName} was turned down.</p>
-          <p>
-            If it’s your device, ask for access again on it. It will show a new
-            number.
-          </p>
+          <p>{pairingApprovalCopy.mismatchMessage(request.deviceName)}</p>
         </PageCallout>
       ) : viewResult === 'stale' ? (
         <h2 tabIndex={-1} ref={heading}>
-          That request has already been decided or has expired. Nothing was
-          changed.
+          {pairingApprovalCopy.decided}
         </h2>
       ) : (
         <form

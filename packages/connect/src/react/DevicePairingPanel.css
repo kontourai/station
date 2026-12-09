@@ -369,13 +369,6 @@
 /* The connect screen's code form: small-caps labels, the code drawn in ten
    cells (a dash after the fifth is part of what is shown), and a Connect that
    stays in reach on a phone while the card scrolls behind it. */
-.pairing-card-label {
-  color: var(--text-secondary, #999);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
 /* One rhythm in the card: 6px inside a field group (label, field, helper),
    16px between groups, and 20px above the primary button. */
 .pairing-card-form {
@@ -449,9 +442,4 @@
   /* The warning's own ink, which holds its contrast on the soft fill in both
      themes; the lighter status colour does not on a light page. */
   color: var(--warning-text);
-}
-
-.pairing-wait__destinations {
-  display: grid;
-  gap: var(--k-space-1, 4px);
 }
