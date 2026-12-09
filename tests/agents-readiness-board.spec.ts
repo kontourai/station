@@ -10,6 +10,7 @@ import {
   FIX_VERBS,
   readAgentCatalog,
   seedAgent,
+  testWithReadyEngine as test,
   waitForAgentRemoved,
   waitForAgentsRail,
   waitForSeededAgent,
@@ -17,7 +18,6 @@ import {
 import {
   type AuthenticatedE2ERequest,
   expect,
-  test,
 } from './helpers/authenticated-request';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
@@ -28,7 +28,7 @@ import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
  *  - two bands, engines on this machine first, the user's own agents second
  *    (`src-ui/src/components/agent-provenance.ts`);
  *  - a Ready row's action is Chat, and it opens a chat with that agent through
- *    the same picker §5 describes;
+ *    that Agent selected in the start composer;
  *  - a non-ready row offers exactly ONE fixing verb, mapped from the server's
  *    `unavailableFix.kind`, and details preserve its `unavailableReason`
  *    by `src-ui/src/components/AgentReadinessCell.tsx`.
@@ -76,28 +76,6 @@ async function readCatalogRecord(
   );
   expect(record, `${slug} is missing from /api/agents`).toBeTruthy();
   return record as CatalogAgent;
-}
-
-/**
- * A row the SERVER calls runnable. `agentRunnability` is `available !== false`
- * and nothing else, so this is the same question the badge answers — asked of
- * the API rather than of the page it is meant to be checking.
- *
- * A board with no runnable row at all fails here, loudly: a Station with no
- * usable engine and no usable model connection cannot demonstrate §2's Ready
- * half, and silently passing would be a conditional green.
- */
-async function firstRunnableAgent(
-  request: AuthenticatedE2ERequest,
-): Promise<CatalogAgent> {
-  const runnable = (await readAgentCatalog(request)).filter(
-    (agent) => agent.available !== false,
-  );
-  expect(
-    runnable.length,
-    'no agent in /api/agents is runnable, so the Ready half of the readiness board cannot be observed on this host',
-  ).toBeGreaterThan(0);
-  return runnable[0];
 }
 
 /**
@@ -180,8 +158,14 @@ test.describe('Agents readiness board', () => {
   test("a Ready row's Chat action opens a chat with that agent", async ({
     page,
     authenticatedRequest,
+    readyEngine,
   }) => {
-    const runnable = await firstRunnableAgent(authenticatedRequest);
+    await waitForSeededAgent(authenticatedRequest, readyEngine.id);
+    const runnable = await readCatalogRecord(
+      authenticatedRequest,
+      readyEngine.id,
+    );
+    expect(runnable.available).not.toBe(false);
 
     await page.goto('/agents');
     await waitForAgentsRail(page);
@@ -192,17 +176,20 @@ test.describe('Agents readiness board', () => {
     await expect(action).toHaveText('Chat');
     await action.click();
 
-    // §5: the same rows, in a picker. The agent whose Chat was pressed is in
-    // it and selectable, and choosing it lands on a real composer.
-    const picker = page.getByRole('dialog');
-    await expect(picker).toBeVisible({ timeout: 15_000 });
-    await picker
-      .getByRole('button', { name: new RegExp(runnable.name) })
-      .first()
-      .click();
-    await expect(page.getByPlaceholder(/^Type a message/)).toBeVisible({
-      timeout: 20_000,
-    });
+    const draft = page.getByRole('region', { name: 'New chat', exact: true });
+    const composer = draft.getByRole('form', { name: 'Start work' });
+    await expect(
+      composer.getByRole('textbox', {
+        name: 'What would you like done?',
+        exact: true,
+      }),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(
+      composer.getByRole('button', {
+        name: `${runnable.name}; Default`,
+        exact: true,
+      }),
+    ).toBeVisible();
   });
 });
 
