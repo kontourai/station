@@ -36,7 +36,7 @@ import { type UpdateTarget, useUpdateNotices } from './updatesEvents';
 import '../../views/SettingsView.css';
 
 /** Plain-text facts a support thread needs, kept out of the dialog itself. */
-export function updatesDiagnostics({
+function updatesDiagnostics({
   profile,
   appVersion,
   desktop,
