@@ -122,7 +122,13 @@ export function AttentionHistoryItem({
   );
   const recoveryAction = failure?.action;
   const recovery = recoveryAction && (
-    <ProviderAmbiguityRecovery className="notification-history__action" />
+    <ProviderAmbiguityRecovery
+      className="notification-history__action"
+      onOpen={(target) => {
+        navigateToAttentionTarget(target);
+        onClose();
+      }}
+    />
   );
   // A failed row's one footer action is its next step: the cause's own
   // recovery when the failure names one, otherwise the session itself.

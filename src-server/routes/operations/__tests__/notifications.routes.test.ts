@@ -875,6 +875,49 @@ describe('Notification Routes', () => {
     });
   });
 
+  test('only a session reader lists the detailed provider ambiguity notification', async () => {
+    const alpha = (
+      await svc.scheduleEnveloped(
+        'turn-completion',
+        {
+          title: 'Your agent couldn’t start',
+          body: 'More than one provider is turned on and Station can’t tell which one to use.',
+          category: 'turn-failed',
+          metadata: { failureCode: 'model_provider_ambiguous' },
+        },
+        {
+          v: 1,
+          source: { kind: 'system', subsystem: 'turn-completion' },
+          audience: { kind: 'session-readers', sessionId: 'alpha-session' },
+          target: { kind: 'session', sessionId: 'alpha-session' },
+          urgency: 'failed',
+          interrupt: 'default',
+        },
+      )
+    ).notification;
+    const hostedApp = createNotificationRoutes(svc, {
+      readAuthorityForRequest: (request) =>
+        hostedAuthority(
+          request.headers.get('x-test-tenant') as 'alpha' | 'bravo',
+        ),
+      canReadSession: (sessionId, scope) =>
+        sessionId === `${scope.tenantExecutionContext?.tenantId}-session`,
+    });
+    const list = async (tenant: 'alpha' | 'bravo') =>
+      json(
+        await hostedApp.request('/', { headers: { 'x-test-tenant': tenant } }),
+      );
+    expect((await list('alpha')).data).toEqual([
+      expect.objectContaining({
+        id: alpha.id,
+        metadata: expect.objectContaining({
+          failureCode: 'model_provider_ambiguous',
+        }),
+      }),
+    ]);
+    expect((await list('bravo')).data).toEqual([]);
+  });
+
   test('hosted list and mutations retain bravo and unbound scheduler/API rows while allowing only alpha', async () => {
     const alpha = await svc.schedule('orchestration', {
       title: 'Alpha only',

@@ -1196,7 +1196,17 @@ function SessionFailedAction({ item }: { item: SessionFailedAttentionItem }) {
         href={item.openHref}
         onOpen={() => mutation.mutateAsync(item.id)}
       />
-      {action && <ProviderAmbiguityRecovery className="attention-open-link" />}
+      {action && (
+        <ProviderAmbiguityRecovery
+          className="attention-open-link"
+          onOpen={(href) =>
+            void openThenAcknowledge({
+              acknowledge: () => mutation.mutateAsync(item.id),
+              navigate: () => navigateToAttentionTarget(href),
+            })
+          }
+        />
+      )}
     </>
   );
 }

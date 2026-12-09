@@ -6,15 +6,18 @@ import {
 import type { CSSProperties } from 'react';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import { useNavigationOptional } from '../contexts/NavigationContext';
+import { isPlainLeftClick } from '../utils/attentionOpen';
 
 export function ProviderAmbiguityRecovery({
   environmentId,
   className,
   style,
+  onOpen,
 }: {
   environmentId?: string | null;
   className?: string;
   style?: CSSProperties;
+  onOpen?: (href: string) => void;
 }) {
   const { namespace, observation } = useAuthorityPersistence();
   const allowed =
@@ -35,16 +38,10 @@ export function ProviderAmbiguityRecovery({
       style={style}
       onClick={(event) => {
         event.stopPropagation();
-        if (
-          !navigation ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.shiftKey ||
-          event.altKey
-        )
-          return;
+        if ((!onOpen && !navigation) || !isPlainLeftClick(event)) return;
         event.preventDefault();
-        navigation.navigate(MODEL_PROVIDER_AMBIGUOUS_ACTION.href);
+        if (onOpen) onOpen(MODEL_PROVIDER_AMBIGUOUS_ACTION.href);
+        else navigation?.navigate(MODEL_PROVIDER_AMBIGUOUS_ACTION.href);
       }}
     >
       {MODEL_PROVIDER_AMBIGUOUS_ACTION.label}
