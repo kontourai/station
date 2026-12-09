@@ -15,6 +15,7 @@ import {
 import { classifyManagedModelBinding } from '@kontourai/station-contracts/managed-model-binding';
 import { isApprovalMode } from '@kontourai/station-contracts/provider';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
+import { mcpToolApprovalKey } from '@kontourai/station-shared/mcp-tool-selection';
 import type { Tool } from '../../types';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { connectionStatusLabel } from '../../utils/execution';
@@ -193,6 +194,9 @@ export function formFromAgent(agent: AgentLike): AgentFormData {
  * with its own defaults for those.
  */
 export function cloneableAgentFields(agent: AgentLike): Partial<AgentFormData> {
+  const mcpServers = (agent.toolsConfig?.mcpServers ?? []).filter(
+    (server) => server !== 'station-control',
+  );
   return {
     name: agent.name || '',
     description: agent.description || '',
@@ -210,14 +214,18 @@ export function cloneableAgentFields(agent: AgentLike): Partial<AgentFormData> {
         : null,
     maxSteps: agent.maxSteps?.toString() || '',
     tools: {
-      mcpServers: [...(agent.toolsConfig?.mcpServers || [])],
+      mcpServers,
       mcpMode: agent.toolsConfig?.mcpMode,
       mcpLoading: agent.toolsConfig?.mcpLoading,
       stationInstructions: agent.toolsConfig?.stationInstructions,
       available: [...(agent.toolsConfig?.available || [])],
-      autoApprove: [...(agent.toolsConfig?.autoApprove || [])],
-      askBeforeUse: [...(agent.toolsConfig?.askBeforeUse || [])],
-      // A copy needs its own opt-in to use tools with nobody present.
+      autoApprove: [],
+      askBeforeUse: [
+        ...new Set([
+          ...(agent.toolsConfig?.askBeforeUse ?? []),
+          ...mcpServers.map((server) => mcpToolApprovalKey(server)),
+        ]),
+      ],
       unattendedAutoApprove: [],
       browser: agent.toolsConfig?.browser !== false,
     },
@@ -226,6 +234,7 @@ export function cloneableAgentFields(agent: AgentLike): Partial<AgentFormData> {
       modelConnectionId: agent.execution?.modelConnectionId || '',
       runtimeOptions: { ...(agent.execution?.runtimeOptions || {}) },
       modelOptions: { ...(agent.execution?.modelOptions || {}) },
+      approvalMode: 'ask',
     },
     icon: agent.icon || '',
     skills: [...(agent.skills || [])],

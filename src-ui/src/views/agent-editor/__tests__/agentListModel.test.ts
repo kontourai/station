@@ -1,0 +1,118 @@
+// @vitest-environment jsdom
+
+import {
+  agentId,
+  engineConnectionId,
+} from '@kontourai/station-contracts/agent-identity';
+import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
+import type { IntegrationViewModel } from '@kontourai/station-sdk';
+import { expect, test } from 'vitest';
+import type { AgentData } from '../../../contexts/AgentsContext';
+import { agentRunsOn } from '../../../lib/agentRunsOn';
+import type { ProviderConnection } from '../../provider-settings/types';
+import { agentToolProblem, buildAgentList } from '../agentListModel';
+
+type Probe = NonNullable<IntegrationViewModel['probe']>;
+type Authorization = NonNullable<Probe['authorization']>['state'];
+
+function tool(
+  id: string,
+  displayName: string,
+  state: Authorization,
+): IntegrationViewModel {
+  return {
+    id,
+    displayName,
+    enabled: true,
+    probe: { ok: false, authorization: { state } },
+  } as IntegrationViewModel;
+}
+
+test('an agent whose tool server needs sign-in says so under its name, derived from tool server status fixtures', () => {
+  const linear = tool('linear', 'Linear', 'never-authorized');
+  const github = tool('github', 'GitHub', 'token-expired-refresh-failed');
+  const drive = tool('drive', 'Drive', 'client-id-required');
+  const slack = {
+    ...tool('slack', 'Slack', 'never-authorized'),
+    enabled: false,
+  };
+  const calendar = tool('calendar', 'Calendar', 'awaiting-operator-consent');
+  const catalog = [linear, github, drive, slack, calendar];
+  const line = (...mcpServers: string[]) =>
+    agentToolProblem({ toolsConfig: { mcpServers } }, catalog);
+  expect(line('linear')).toBe('Linear needs sign-in');
+  expect(line('github')).toBe('GitHub needs sign-in');
+  expect(line('slack', 'drive', 'linear', 'github')).toBe(
+    'Linear and GitHub need sign-in',
+  );
+  expect(line('linear', 'github', 'calendar')).toBe(
+    '3 tool servers need sign-in',
+  );
+  expect(line('slack', 'drive')).toBe('Drive needs setup');
+  expect(line('slack')).toBe('Slack is turned off');
+  expect(line('missing')).toBeUndefined();
+});
+
+test('a ready-made engine reads the same status as its Engines row, and Station Assistant reads Ready with its route', () => {
+  const claude: AgentConnectionView = {
+    kind: 'agent',
+    id: engineConnectionId('claude'),
+    name: 'Claude Code',
+    type: 'claude',
+    status: 'ready',
+    enabled: true,
+    capabilities: ['agent-runtime'],
+    prerequisites: [],
+    config: { engineId: 'claude' },
+    setup: { state: 'ready', configured: true, detected: true },
+  };
+  const found: AgentConnectionView = {
+    ...claude,
+    id: engineConnectionId('found'),
+    setup: { state: 'available', configured: false, detected: true },
+  };
+  const provider: ProviderConnection = {
+    kind: 'model',
+    id: 'provider',
+    name: 'Fixture provider',
+    type: 'openai-compat',
+    status: 'ready',
+    enabled: true,
+    capabilities: ['llm'],
+    prerequisites: [],
+    config: {},
+  };
+  const station: AgentData = {
+    slug: agentId('station'),
+    name: 'Station Assistant',
+    available: true,
+    model: 'Fixture model',
+    execution: { modelConnectionId: provider.id },
+  };
+  const blocked: AgentData = {
+    slug: agentId('blocked'),
+    name: 'Blocked',
+    available: false,
+    unavailableReason: 'The engine needs attention.',
+  };
+  const list = buildAgentList({
+    agents: [station, blocked],
+    engines: [found, claude],
+    providers: [provider],
+    unconnected: [],
+    readinessKnown: true,
+    managedStateFor: () => undefined,
+  });
+  expect(
+    list.readyMade.map(({ engine }) => [engine.id, engine.status.label]),
+  ).toEqual([['claude', 'Not checked']]);
+  expect(list.station?.status?.label).toBe('Ready');
+  expect(agentRunsOn(station, [claude], [provider]).text).toBe(
+    'Station · Fixture provider · Fixture model',
+  );
+  expect(list.authored[0]?.status).toEqual({
+    label: "Can't start",
+    tone: 'caution',
+    reason: 'The engine needs attention.',
+  });
+});

@@ -1,0 +1,82 @@
+import type { EngineAccounts } from '@kontourai/station-contracts/engine-accounts';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { classifyManagedModelBinding } from '@kontourai/station-contracts/managed-model-binding';
+import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
+import type { AgentData } from '../contexts/AgentsContext';
+import { connectionEngineId } from '../utils/execution';
+import { subscriptionName } from '../views/providers/provider-rows';
+
+type RunsOnAgent = Pick<
+  AgentData,
+  | 'execution'
+  | 'engineDisplayName'
+  | 'connectionName'
+  | 'engineId'
+  | 'model'
+  | 'modelOptions'
+>;
+
+export function agentRunsOn(
+  agent: RunsOnAgent,
+  engines: readonly ConnectionConfig[] = [],
+  providers: readonly ConnectionConfig[] = [],
+  defaults?: {
+    providerId?: string;
+    model?: string;
+    accounts?: EngineAccounts;
+  },
+) {
+  const connectionId = agent.execution?.agentConnectionId;
+  const connection = engines.find((item) => item.id === connectionId);
+  const engineId = connection
+    ? (connectionEngineId(connection) ?? agent.engineId ?? connection.type)
+    : (agent.engineId ?? (connectionId ? undefined : 'station'));
+  const engine =
+    connection?.name ??
+    agent.engineDisplayName ??
+    agent.connectionName ??
+    (engineId ? engineDisplayLabel(engineId) : undefined) ??
+    'Engine unavailable';
+  const managedBinding =
+    engineId === 'station'
+      ? classifyManagedModelBinding({
+          declaredConnectionId: agent.execution?.modelConnectionId,
+          appDefaultConnectionId: defaults?.providerId,
+          connections: providers,
+        })
+      : undefined;
+  const providerId =
+    managedBinding?.kind === 'resolved'
+      ? managedBinding.connectionId
+      : connection?.config.proxyConnectionId;
+  const providerConnection = providers.find((item) => item.id === providerId);
+  const subscription =
+    !providerId &&
+    (engineId === 'claude' || engineId === 'codex' || engineId === 'muse');
+  const provider =
+    providerConnection?.name ??
+    (subscription ? subscriptionName(engineId) : undefined);
+  const accounts = subscription ? defaults?.accounts : undefined;
+  const accountRef =
+    agent.execution?.credentialProfileRef ?? accounts?.activeProfileRef;
+  const account =
+    accounts && accounts.accounts.length > 1
+      ? accounts.accounts.find((item) => item.ref === accountRef)?.label
+      : undefined;
+  const modelId =
+    agent.execution?.modelId ??
+    agent.model ??
+    (engineId === 'station' ? defaults?.model : undefined);
+  const model =
+    agent.modelOptions?.find((item) => item.id === modelId)?.name ??
+    modelId ??
+    undefined;
+
+  return {
+    engine,
+    provider,
+    account,
+    model,
+    text: [engine, provider, account, model].filter(Boolean).join(' · '),
+  };
+}

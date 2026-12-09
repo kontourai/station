@@ -1,0 +1,142 @@
+// @vitest-environment jsdom
+
+import { agentId } from '@kontourai/station-contracts/agent-identity';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { PageFrame } from '../components/page-frame';
+import type { AgentData } from '../contexts/AgentsContext';
+import { AgentsListPage } from '../views/agent-editor/AgentsListPage';
+
+const state = vi.hoisted(() => ({
+  query: {
+    data: undefined as AgentData[] | undefined,
+    isSuccess: true,
+    isLoading: false,
+    isError: false,
+    catalogState: undefined as 'reconciling' | undefined,
+    refetch: vi.fn(),
+  },
+}));
+
+vi.mock('@kontourai/station-sdk', () => ({
+  useAgentsQuery: () => state.query,
+  useEngineConnectionsQuery: () => ({}),
+  useModelConnectionsQuery: () => ({}),
+  useIntegrationsQuery: () => ({}),
+}));
+vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
+  useEngineAccountsQuery: () => ({}),
+}));
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => undefined,
+}));
+vi.mock('../contexts/ConfigContext', () => ({
+  useConfig: () => null,
+}));
+vi.mock('../hooks/useACPConnections', () => ({
+  useUnregisteredACPConnections: () => ({}),
+}));
+vi.mock('../hooks/useDevicePresentation', () => ({
+  useDevicePresentation: () => undefined,
+}));
+vi.mock('../hooks/useManagedEngines', () => ({
+  useManagedEngineStateFor: () => () => undefined,
+}));
+
+const station: AgentData = {
+  slug: agentId('station'),
+  name: 'Station Assistant',
+  available: true,
+};
+const writer: AgentData = {
+  slug: agentId('writer'),
+  name: 'Writer',
+  model: 'Fixture model',
+};
+
+function renderList(agents: AgentData[] = []) {
+  return render(
+    <PageFrame spec={{ title: 'Agents' }} routeIdentity="agents">
+      <AgentsListPage agents={agents} onNew={vi.fn()} onCopy={vi.fn()} />
+    </PageFrame>,
+  );
+}
+
+beforeEach(() => {
+  Object.assign(state.query, {
+    data: undefined,
+    isSuccess: true,
+    isError: false,
+    catalogState: undefined,
+  });
+  state.query.refetch.mockClear();
+});
+afterEach(cleanup);
+
+test('says what an agent is, in one line under the title', () => {
+  renderList();
+  const heading = screen.getByRole('heading', { level: 1, name: 'Agents' });
+  expect(heading.nextElementSibling?.textContent).toBe(
+    'An agent is instructions, skills and tools, running on an engine, provider, account and model.',
+  );
+});
+
+test('lists your agents first, each with what it runs on', () => {
+  renderList([
+    station,
+    writer,
+    { slug: agentId('a-reviewer'), name: 'A reviewer' },
+  ]);
+  const yourAgents = screen.getByRole('region', { name: 'Your agents' });
+  const readyMade = screen.getByRole('region', { name: 'Ready-made' });
+  expect(
+    yourAgents.compareDocumentPosition(readyMade) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    within(yourAgents)
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+  ).toEqual(['A reviewer', 'Writer']);
+  expect(within(yourAgents).getByText('Station · Fixture model')).toBeTruthy();
+  expect(
+    within(readyMade)
+      .getByRole('link', { name: 'Station Assistant' })
+      .getAttribute('href'),
+  ).toBe('/agents/station');
+});
+
+test('a reconciling catalog keeps the row and withholds stale readiness', () => {
+  state.query.catalogState = 'reconciling';
+  renderList([writer]);
+  expect(screen.getByRole('link', { name: 'Writer' })).toBeTruthy();
+  expect(screen.queryByText('Ready', { exact: true })).toBeNull();
+});
+
+test('a failed refresh keeps stale rows with one retry', () => {
+  state.query.isError = true;
+  state.query.isSuccess = false;
+  renderList([writer]);
+  expect(screen.getByRole('link', { name: 'Writer' })).toBeTruthy();
+  expect(screen.getByText('Couldn’t refresh agents')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(state.query.refetch).toHaveBeenCalledOnce();
+});
+
+test('a failed first read offers retry and waits for an answer before showing the empty state', () => {
+  state.query.isError = true;
+  state.query.isSuccess = false;
+  renderList();
+  expect(screen.queryByText('No agents of your own yet')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(state.query.refetch).toHaveBeenCalledOnce();
+});

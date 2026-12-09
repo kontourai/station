@@ -17,7 +17,6 @@ import {
   type AgentRunnability,
   agentRunnability,
 } from '../../components/agent-runnability';
-import { GLOBAL_CONTEXT } from '../../components/modals/new-chat-modal-utils';
 import {
   type AgentData,
   useAgentActions,
@@ -28,10 +27,8 @@ import { useConfig } from '../../contexts/ConfigContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useAIEnrich } from '../../hooks/useAIEnrich';
 import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
-import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { useUrlSelection } from '../../hooks/useUrlSelection';
-import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import type { NavigationView, Tool } from '../../types';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import {
@@ -41,10 +38,6 @@ import {
 import { StationUiError } from '../../utils/StationUiError';
 import type { EngineKind } from './AgentEditorEngineSelection';
 import { resolveAgentEditorReadState } from './agentEditorReadState';
-import {
-  buildAgentsViewEmptyContent,
-  buildAgentsViewItems,
-} from './agentsViewHelpers';
 import {
   agentSaveErrorMessage,
   buildAgentPayload,
@@ -107,13 +100,7 @@ export function useAgentsViewModel({
   onNavigate,
 }: UseAgentsViewModelArgs) {
   const liveAgents = useAgents();
-  /**
-   * archive#3751: whether the readiness words on these rows describe the
-   * runtime as it is NOW. `/api/agents` serves the last stable catalog while
-   * the runtime is mid-reconciliation and says so (`catalogState`), which the
-   * SDK used to drop.
-   */
-  const readinessKnown = useAgentCatalogReconciling() !== true;
+  const readinessKnown = !useAgentCatalogReconciling();
   const appConfig = useConfig();
   const { createAgent, updateAgent, deleteAgent } = useAgentActions();
   const { enrich, isEnriching } = useAIEnrich();
@@ -156,7 +143,6 @@ export function useAgentsViewModel({
   const [pendingCreatedSlug, setPendingCreatedSlug] = useState<string | null>(
     null,
   );
-  const [search, setSearch] = useState('');
   const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
     data?: ConnectionConfig[];
   };
@@ -354,55 +340,6 @@ export function useAgentsViewModel({
   );
 
   const allAgents = liveAgents.length > 0 ? liveAgents : agents;
-  const filteredAgents = useMemo(() => {
-    const q = search.toLowerCase();
-    return allAgents.filter(
-      (agent) =>
-        !q ||
-        agent.name.toLowerCase().includes(q) ||
-        agent.slug.toLowerCase().includes(q),
-    );
-  }, [allAgents, search]);
-
-  // archive#3843: the rail's one fixing verb names the machine an engine would be
-  // set up on. Read from the same status query the rest of the app uses.
-  const devicePresentation = useDevicePresentation();
-  const listItems = useMemo(
-    () =>
-      buildAgentsViewItems(
-        filteredAgents,
-        {
-          onChat: (agent) =>
-            dispatchNewChatIntent({
-              selection: {
-                context: agent.project || GLOBAL_CONTEXT,
-                agentSlug: agent.slug,
-              },
-            }),
-          onFix: navigateFix,
-        },
-        { readinessKnown, devicePresentation },
-      ),
-    [devicePresentation, filteredAgents, readinessKnown],
-  );
-
-  /*
-   * DESIGN.md §2's empty state is about having no AGENTS, and this slot is the
-   * detail pane with nothing selected. Rendering it unconditionally printed
-   * "No agents of your own yet" beside a rail listing four, so
-   * it renders only when the claim is true; otherwise SplitPaneLayout's own
-   * "Select an agent to edit" stands.
-   */
-  const authoredAgents = allAgents.filter((agent) => !agent.engineDefault);
-  const emptyContent =
-    authoredAgents.length === 0
-      ? buildAgentsViewEmptyContent({
-          agentsCount: authoredAgents.length,
-          onCreateBlank: () => {
-            handleNew();
-          },
-        })
-      : undefined;
 
   // The selection is URL-driven, so browser navigation must restore the
   // editor state as well as its mode. Entering /agents/new outside handleNew
@@ -562,20 +499,6 @@ export function useAgentsViewModel({
       { created: '1' },
     );
   }, [dirty, pendingCreatedSlug]);
-
-  // A selection is a route change, and a dirty form's route change is already
-  // arbitrated by the unsaved guard (`registerNavigationGuard`). Wrapping that
-  // navigation in `guard` as well asked "Discard?" twice for one decision, so
-  // a dirty form only navigates here; the URL effect above resets the
-  // per-record state once the navigation is admitted.
-  function handleSelect(slug: string) {
-    urlSelect(slug);
-    if (dirty) return;
-    setIsCreating(false);
-    setEngineKindOverride(null);
-    setActionError(null);
-    setValidationErrors({});
-  }
 
   function handleNew(initialForm?: Partial<AgentFormData>) {
     if (dirty && !initialForm && urlSlug !== 'new') {
@@ -916,16 +839,11 @@ export function useAgentsViewModel({
 
   return {
     DiscardModal,
-    // the UNFILTERED collection — `listItems` is
-    // already search-narrowed — so a stale/typed query never gets blamed
-    // for an emptiness a genuinely-empty agent roster caused on its own.
-    agentsCollectionEmpty: allAgents.length === 0,
     appConfig,
     availableSkills,
     availableTools,
     dirty,
     editorId,
-    emptyContent,
     enrich,
     error,
     form,
@@ -937,7 +855,6 @@ export function useAgentsViewModel({
       void refetchAgent();
     },
     handleSave,
-    handleSelect,
     integrationTools,
     isAcp,
     isCreating,
@@ -946,7 +863,6 @@ export function useAgentsViewModel({
     isLocked,
     isPlugin,
     isSaving,
-    listItems,
     locked,
     loadError:
       blockingLoadError ??
@@ -969,12 +885,10 @@ export function useAgentsViewModel({
       void refetchAgentTools?.();
     },
     onNavigate,
-    search,
     selectedAgent,
     selectedSlug,
     setForm,
     setIsLocked,
-    setSearch,
     setSavedForm,
     startingPointChosen,
     copyPicking,

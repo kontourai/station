@@ -15,21 +15,9 @@
  * is why no skill could be attached to anything on a fresh home.
  */
 
-import {
-  act,
-  fireEvent,
-  render as renderComponent,
-  renderHook,
-  screen,
-  waitFor,
-} from '@testing-library/react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AgentData } from '../../../contexts/AgentsContext';
-import {
-  OPEN_NEW_CHAT_EVENT,
-  readNewChatIntent,
-} from '../../../lib/newChatIntent';
 
 const state = {
   agents: [] as AgentData[],
@@ -251,70 +239,7 @@ test('a pending tools query does not prevent fresh agent detail from becoming ed
   expect(result.current.form.name).toBe('Writer');
 });
 
-test.each(['connection-broken', 'cli-missing'] as const)(
-  '%s repair from the Agents row opens its specific engine connection',
-  (kind) => {
-    state.agents = [
-      agent({
-        slug: 'opencode',
-        name: 'OpenCode',
-        available: false,
-        unavailableReason: 'OpenCode initialization timed out.',
-        unavailableFix: { kind, target: 'oc/work laptop' },
-        execution: { agentConnectionId: 'oc/work laptop' },
-      }),
-    ];
-    const { result } = render();
-    renderComponent(result.current.listItems[0].trailing);
-    fireEvent.click(screen.getByRole('button', { name: /^Set up OpenCode/ }));
-    expect(navigate).toHaveBeenCalledWith(
-      '/customize/engines/oc%2Fwork%20laptop',
-    );
-  },
-);
-
-test('Chat on a project-owned Agent carries its identity and project through the dock parser', () => {
-  state.agents = [
-    agent({
-      slug: 'project-helper',
-      name: 'Project Helper',
-      project: 'demo',
-      available: true,
-    }),
-  ];
-  const { result } = render();
-  const received: ReturnType<typeof readNewChatIntent>[] = [];
-  const listener = (event: Event) => {
-    received.push(readNewChatIntent(event));
-    event.preventDefault();
-  };
-  window.addEventListener(OPEN_NEW_CHAT_EVENT, listener);
-  try {
-    renderComponent(<>{result.current.listItems[0].trailing}</>);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Chat with Project Helper' }),
-    );
-    expect(received[0]?.selection).toEqual({
-      context: 'demo',
-      agentSlug: 'project-helper',
-    });
-  } finally {
-    window.removeEventListener(OPEN_NEW_CHAT_EVENT, listener);
-  }
-});
-
-describe('AC5 — a created Agent is in the list and selected, with no reload', () => {
-  test('shows the authored-agent empty state beneath engine-only rows', () => {
-    state.agents = [
-      agent({ slug: 'codex', name: 'Codex', engineDefault: true }),
-    ];
-    const { result } = render();
-    expect(renderToStaticMarkup(result.current.emptyContent)).toContain(
-      'No agents of your own yet',
-    );
-    expect(result.current.listItems).toHaveLength(1);
-  });
-
+describe('creating and opening an agent', () => {
   test('an explicitly broken provider blocks Create and keyboard save', async () => {
     MODEL_CONNECTIONS.push({
       id: 'broken-model',
@@ -383,21 +308,6 @@ describe('AC5 — a created Agent is in the list and selected, with no reload', 
       expect(navigate).toHaveBeenLastCalledWith('/agents/writer-2', {
         created: '1',
       }),
-    );
-  });
-
-  test('the refreshed catalog renders the new row without a reload', async () => {
-    const { result, rerender } = render();
-    expect(result.current.listItems).toHaveLength(0);
-    // What the create mutation's `['agents']` invalidation delivers.
-    state.agents = [
-      agent({ slug: 'writer', name: 'Writer', engineId: 'station' }),
-    ];
-    rerender();
-    await waitFor(() =>
-      expect(result.current.listItems.map((item) => item.id)).toEqual([
-        'writer',
-      ]),
     );
   });
 });
@@ -983,8 +893,6 @@ describe('persisted detail remains authoritative while the collection reconciles
     expect(result.current.dirty).toBe(true);
     select.mockClear();
 
-    act(() => result.current.handleSelect('agent-b'));
-    expect(select).toHaveBeenCalledExactlyOnceWith('agent-b');
     act(() => result.current.handleNew());
     expect(select).toHaveBeenLastCalledWith('new');
     // Still the loaded record until the navigation is admitted.

@@ -50,6 +50,8 @@ On a phone: A "‹ Customize" back link, then list rows with "Runs on" as one tr
 4. **Engines are shown as "Ready-made", with the same honest statuses as Customize › Engines.** Station Assistant reads "Ready" with its real route, which fixes the "Not set up" contradiction. There is no blanket READY. _(copy, layout; slice 5.1)_
 5. **A ready-made agent offers "Copy to customize".** Station's engine agents are editable, so this is a shortcut, not a lock. _(copy; slice 5.1)_
 
+Ready-made starts with Station Assistant, followed by engines already added in Customize. Engines only found on the computer stay in Engines until added.
+
 ### `agents-skills-tools-02` Agent overview
 
 On a phone: The tabs become a list of section rows, each pushing its own page. Duplicate and Chat are pinned at the bottom.

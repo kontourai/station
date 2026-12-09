@@ -1,13 +1,8 @@
-import { useAgentsQuery } from '@kontourai/station-sdk';
-import { Button } from '../components/Button';
-import { AgentGlyph } from '../components/icons/Glyph';
 import { GLOBAL_CONTEXT } from '../components/modals/new-chat-modal-utils';
-import { SplitPaneLayout } from '../components/SplitPaneLayout';
-import { AGENTS_PANE_ID } from '../components/split-pane-metrics';
-import { ErrorState } from '../components/state';
 import { type AgentData } from '../contexts/AgentsContext';
 import { dispatchNewChatIntent } from '../lib/newChatIntent';
 import type { NavigationView } from '../types';
+import { AgentsListPage } from './agent-editor/AgentsListPage';
 import { AgentsViewEditorPane } from './agent-editor/AgentsViewEditorPane';
 import { useAgentsViewModel } from './agent-editor/useAgentsViewModel';
 import './editor-layout.css';
@@ -23,20 +18,12 @@ interface AgentsViewProps {
 
 export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
   const {
-    isLoading: agentsLoading,
-    isError: agentsLoadFailed,
-    error: agentsLoadError,
-    refetch: refetchAgents,
-  } = useAgentsQuery();
-  const {
     DiscardModal,
-    agentsCollectionEmpty,
     appConfig,
     availableSkills,
     availableTools,
     dirty,
     editorId,
-    emptyContent,
     enableError,
     enableInFlight,
     enrich,
@@ -49,7 +36,6 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
     handleNew,
     handleRetryLoad,
     handleSave,
-    handleSelect,
     integrationTools,
     isAcp,
     isCreating,
@@ -58,7 +44,6 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
     isLocked,
     isPlugin,
     isSaving,
-    listItems,
     loadError,
     locked,
     notFound,
@@ -70,10 +55,8 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
     activationFailure,
     onRetryActivation,
     selectedSlug,
-    search,
     setForm,
     setIsLocked,
-    setSearch,
     startingPointChosen,
     copyPicking,
     setCopyPicking,
@@ -93,57 +76,7 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
 
   return (
     <>
-      {/* empty-state action: creation and filter reset are adjacent */}
-      <SplitPaneLayout
-        paneId={AGENTS_PANE_ID}
-        listClassName="entrance-stagger"
-        compact
-        label="agents"
-        title="Agents"
-        items={listItems}
-        loading={agentsLoading}
-        selectedId={editorId}
-        onSelect={handleSelect}
-        onDeselect={handleDeselect}
-        onSearch={setSearch}
-        searchValue={search}
-        listFilteredEmptyNoun="agents"
-        collectionEmpty={agentsCollectionEmpty}
-        searchPlaceholder="Search agents…"
-        onAdd={() => handleNew()}
-        addLabel="New agent"
-        // archive#4463: when the list is genuinely
-        // empty (no filter active), authoredAgents.length is always 0 too, so
-        // the detail pane's create-first-run card is always showing beside
-        // this — and its description was the exact same sentence. The card
-        // is the trusted surface for "how to get started"; the list keeps
-        // only the title, so there is one owner of the guidance.
-        listEmptyTitle="No agents yet"
-        // A failed read with nothing listed is the layout's own error state
-        // with Retry; with stale agents still listed, one banner says so.
-        error={agentsLoadFailed ? agentsLoadError : undefined}
-        onRetry={() => void refetchAgents()}
-        listErrorTitle="Couldn't load agents"
-        listIntro={
-          agentsLoadFailed && listItems.length > 0 ? (
-            <ErrorState
-              variant="compact"
-              title="Couldn’t refresh agents"
-              description="This list may be out of date."
-              action={
-                <Button size="sm" onClick={() => void refetchAgents()}>
-                  Retry
-                </Button>
-              }
-            />
-          ) : undefined
-        }
-        emptyIcon={<AgentGlyph />}
-        emptyDescription="Select an agent to edit, or create a new one."
-        // A failed read proves nothing about whether agents exist, so the
-        // "No agents of your own yet" create card waits for a real answer.
-        emptyContent={agentsLoadFailed ? undefined : emptyContent}
-      >
+      {editorId ? (
         <AgentsViewEditorPane
           // The page no longer remounts per selection (#2992), so the pane's
           // own state — an open overflow menu or delete confirmation — is
@@ -211,7 +144,14 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
           activationFailure={activationFailure}
           onRetryActivation={onRetryActivation}
         />
-      </SplitPaneLayout>
+      ) : (
+        <AgentsListPage
+          agents={agents}
+          onNew={handleNew}
+          onCopy={handleDuplicate}
+          onFix={handleFixAgent}
+        />
+      )}
 
       <DiscardModal />
     </>

@@ -19,7 +19,7 @@ import {
 import { toggleIntegrationToolAutoApprove } from '../views/agent-editor/utils';
 
 describe('agents view utils', () => {
-  test('cloneableAgentFields excludes credentials, tool env, the unattended opt-in, and ownership', () => {
+  test('a copy preserves restrictions and starts without the source grants, credentials or project', () => {
     expect(
       cloneableAgentFields({
         slug: 'source',
@@ -30,12 +30,12 @@ describe('agents view utils', () => {
         skills: ['safe-skill'],
         project: 'private-project',
         toolsConfig: {
-          mcpServers: ['safe-server'],
+          mcpServers: ['safe-server', 'station-control'],
           mcpMode: 'replace',
           mcpLoading: 'on-demand',
-          askBeforeUse: ['mcp/safe-server/*'],
+          askBeforeUse: ['mcp/safe-server/write'],
           available: ['safe-server_read'],
-          autoApprove: ['safe-server_read'],
+          autoApprove: ['safe-server_read', 'mcp/safe-server/*'],
           unattendedAutoApprove: ['safe-server_read'],
           env: { PATH: '/tmp/must-not-copy' },
         } as AgentTools,
@@ -45,6 +45,7 @@ describe('agents view utils', () => {
           runtimeOptions: { effort: 'high' },
           modelOptions: { thinking: 'medium' },
           credentialProfileRef: 'account-a',
+          approvalMode: 'never',
         },
       }),
     ).toEqual({
@@ -59,9 +60,9 @@ describe('agents view utils', () => {
         mcpServers: ['safe-server'],
         mcpMode: 'replace',
         mcpLoading: 'on-demand',
-        askBeforeUse: ['mcp/safe-server/*'],
+        askBeforeUse: ['mcp/safe-server/write', 'mcp/safe-server/*'],
         available: ['safe-server_read'],
-        autoApprove: ['safe-server_read'],
+        autoApprove: [],
         // #2613: the unattended opt-in is a standing grant the editor can't
         // show yet (#2658), so a copy starts without it.
         unattendedAutoApprove: [],
@@ -74,6 +75,7 @@ describe('agents view utils', () => {
         modelConnectionId: 'model-a',
         runtimeOptions: { effort: 'high' },
         modelOptions: { thinking: 'medium' },
+        approvalMode: 'ask',
       },
       icon: '🧠',
       skills: ['safe-skill'],

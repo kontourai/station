@@ -49,7 +49,9 @@ interface ConnectionSectionSignals {
  * purpose, and a probe that never ran is not a failure. Whether the failure
  * is a sign-in is the probe's own authorization record.
  */
-function toolProblem(item: IntegrationViewModel): ConnectionProblem | null {
+export function toolProblem(
+  item: IntegrationViewModel,
+): ConnectionProblem | null {
   const probe = item.probe;
   if (item.enabled === false || !probe || probe.ok) return null;
   const name = item.displayName ?? item.id;

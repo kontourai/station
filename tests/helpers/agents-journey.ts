@@ -15,7 +15,7 @@ import type { AuthenticatedE2ERequest } from './authenticated-request';
  */
 
 /** DESIGN.md §2 band labels, as `src-ui/src/components/agent-provenance.ts` spells them. */
-export const ENGINE_BAND_LABEL = 'AI apps';
+export const ENGINE_BAND_LABEL = 'Ready-made';
 export const AUTHORED_BAND_LABEL = 'Your agents';
 
 /**
@@ -209,18 +209,18 @@ export async function readyAgentConnections(
 /** The rail row for `name`, as one `.split-pane__item-row` (row + trailing). */
 export function agentRow(page: Page, name: string): Locator {
   return page
-    .locator('.split-pane__item-row')
-    .filter({ has: page.locator('.split-pane__item', { hasText: name }) });
+    .locator('.agents-list .page-row')
+    .filter({ has: page.getByRole('link', { name, exact: true }) });
 }
 
 /** The row's ONE server-derived state word (`AgentReadinessCell` part="status"). */
 export function agentRowStatus(page: Page, name: string): Locator {
-  return agentRow(page, name).locator('.agent-readiness__status');
+  return agentRow(page, name).locator('.status-pill');
 }
 
 /** The row's trailing action cell: Chat when Ready, otherwise the one repair. */
 export function agentRowAction(page: Page, name: string): Locator {
-  return agentRow(page, name).locator('.split-pane__item-trailing button');
+  return agentRow(page, name).locator('.page-row__control button');
 }
 
 /**
@@ -229,8 +229,7 @@ export function agentRowAction(page: Page, name: string): Locator {
  * content, so a spec that starts asserting too early measures the skeleton.
  */
 export async function waitForAgentsRail(page: Page): Promise<void> {
-  await page.waitForSelector('.split-pane', { timeout: 20_000 });
-  await expect(page.locator('.split-pane__item').first()).toBeVisible({
+  await expect(page.locator('.agents-list .page-row').first()).toBeVisible({
     timeout: 20_000,
   });
 }
