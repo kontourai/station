@@ -33,6 +33,7 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   home: null,
 
   agents: SPLIT_PANE,
+  'standing-agents': SPLIT_PANE,
   'agent-new': SPLIT_PANE,
   'agent-edit': SPLIT_PANE,
 
