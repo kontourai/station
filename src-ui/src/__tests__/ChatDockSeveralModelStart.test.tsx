@@ -7,7 +7,10 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { FOREGROUND_MESSAGE_INDETERMINATE_CODE } from '@kontourai/station-contracts/orchestration';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
-import type { ForegroundMessageInput } from '@kontourai/station-sdk/client';
+import {
+  type ForegroundMessageInput,
+  setClientCredentialResolver,
+} from '@kontourai/station-sdk/client';
 import type { fetchEngineAccounts } from '@kontourai/station-sdk/engine-accounts';
 import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -21,7 +24,14 @@ import {
   within,
 } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
 import {
   durableMentionAuthority,
   mentionToken,
@@ -54,6 +64,7 @@ import {
 
 const fixture = vi.hoisted(() => ({
   preview: true,
+  autopilot: false,
   paired: false,
   visualSkills: false,
   approvalSupported: true,
@@ -222,6 +233,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useFeaturePreviewsQuery: () => ({
     data: [
       { id: 'several-model-start', enabled: fixture.preview },
+      { id: 'autopilot-mode', enabled: fixture.autopilot },
       { id: 'paired-station-chats', enabled: fixture.paired },
       { id: 'visual-skills', enabled: fixture.visualSkills },
     ],
@@ -349,6 +361,7 @@ beforeEach(() => {
     removeListener: () => {},
   }));
   fixture.preview = true;
+  fixture.autopilot = false;
   fixture.paired = false;
   fixture.visualSkills = false;
   fixture.approvalSupported = true;
@@ -371,6 +384,15 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     async (input: RequestInfo | URL, options?: RequestInit) => {
+      if (
+        fixture.autopilot &&
+        String(input).startsWith(
+          'http://station.test/config/autopilot-grants/sessions/',
+        ) &&
+        (options?.method ?? 'GET') === 'GET'
+      ) {
+        return Response.json({ success: true, data: { active: false } });
+      }
       if (
         String(input) === 'http://station.test/api/orchestration/chat' &&
         options?.method === 'POST'
@@ -1270,6 +1292,50 @@ test('an over-long first draft is kept and nothing is sent', async () => {
     CHAT_INPUT_MAX_CHARS + 1,
   );
 });
+
+test.each([true, false])(
+  'keeps Autopilot in the reply composer with the several-model preview %s',
+  async (preview) => {
+    fixture.preview = preview;
+    fixture.autopilot = true;
+    setClientCredentialResolver(() => ({
+      origin: fixture.scope.apiBase,
+      requestAuthority: fixture.scope,
+    }));
+    onTestFinished(() => setClientCredentialResolver(undefined));
+    await openDraft();
+    expect(screen.queryByRole('button', { name: 'Autopilot off' })).toBeNull();
+    if (preview) {
+      await chooseModels(['B']);
+      expect(
+        screen.getByRole('button', { name: /^Remove model Model B/ }),
+      ).toBeTruthy();
+      if (!screen.queryByRole('button', { name: 'Add model' }))
+        openRunSettings();
+      expect(screen.getByRole('button', { name: 'Add model' })).toBeTruthy();
+    } else {
+      expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
+    }
+
+    fireEvent.click(
+      screen.getByRole('button', { name: preview ? 'Start 2 chats' : 'Start' }),
+    );
+    await waitFor(() => expect(starts).toHaveLength(1));
+    await act(async () => answer(0, 'worktree'));
+    if (preview) {
+      await waitFor(() => expect(starts).toHaveLength(2));
+      await act(async () => answer(1, 'worktree'));
+    }
+
+    const chip = await screen.findByRole('button', { name: 'Autopilot off' });
+    expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /^Remove model Model B/ }),
+    ).toBeNull();
+    fireEvent.click(chip);
+    expect(screen.getByRole('dialog', { name: 'Autopilot' })).toBeTruthy();
+  },
+);
 
 test('preview off sends the ordinary first message and its retry', async () => {
   fixture.preview = false;
