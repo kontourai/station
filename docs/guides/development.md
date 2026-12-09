@@ -286,6 +286,51 @@ operator's browser for the installed UI on the target Station's own ports.
 The Browser pane blocks those ports and can open the explicitly admitted dev
 origin on its separate port.
 
+### Use a custom frontend in the desktop app
+
+The Nightly and Dev desktop apps on macOS can load a UI build folder, such as
+a worktree's `dist-ui`, in place of the bundled interface. The app keeps its
+sign-ins, running Stations and agents. This is phase 1 of
+[#6060](https://github.com/kontourai/station/issues/6060): pinned build folders
+only, with no Vite dev server and no live reload.
+
+1. Build the UI in the worktree: `npm run build:native-client`. Build from the
+   same release as the installed app when you can, because a UI from another
+   version may call native commands or server routes the app lacks.
+2. In the desktop app, choose **View › Use Custom Frontend…**, then pick the
+   build folder. Station shows the folder, its file count and a fingerprint.
+   Choose **Use Custom Frontend** to approve it, and the windows reload with
+   that build.
+3. To go back, choose **View › Restore Bundled Frontend**. It works even when
+   the custom interface is blank.
+
+The custom frontend has everything the bundled interface has on this device:
+native commands, saved credentials and the sign-in of every Station the app
+uses. Nothing else changes. The server sees the same Device and person, and no
+Station, command, Station Control tool or CLI action can choose or clear the
+frontend. Only the native menu and dialogs can.
+
+The approval pins one exact build:
+
+- Station reads the folder into memory when you approve it and serves that
+  copy. Later edits on disk, by you or by an agent, are never served.
+- Links inside the folder are refused, and the folder must have a top-level
+  `index.html`.
+- The choice is saved for this device only, as `custom-frontend.json` in the
+  app's config directory. It is outside the Station home and never synced.
+- At each launch, the app starts on the bundled interface. It loads the custom
+  frontend only after you confirm it again, and only if the folder is still at
+  the same real path with the same fingerprint. Otherwise it forgets the choice
+  and tells you why. To use a new build, choose the folder again.
+- The build gets no Content Security Policy hashes from the bundled build. It
+  runs under the app's configured policy plus the per-response nonce Tauri adds
+  where the HTML carries its token.
+
+The menu items are absent from Stable builds, from `npm run dev:desktop` (a
+`tauri dev` build loads its UI from the Vite server, so there is nothing to
+replace), from Windows and Linux (which have no app menu to restore from), and
+from any machine with a [managed policy](managed-policy.md) installed.
+
 ### Running a second Station in development mode
 
 To edit Station's own code while a browser workspace shows the change live, run
