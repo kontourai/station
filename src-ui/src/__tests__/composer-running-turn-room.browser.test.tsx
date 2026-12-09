@@ -7,38 +7,49 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 // Controls that need an API provider are stubbed; the four chips on the row
 // (Agent, Engine & model, Mode, Approval) are the real components.
-const composerControls = (autopilot = false): Plugin => ({
+const composerControls = ({
+  autopilot = false,
+  workspace = autopilot,
+  fullToolbar = false,
+} = {}): Plugin => ({
   name: 'composer-controls',
   setup(builder) {
     const modules: Record<string, string> = {
-      KeyboardShortcutsContext: 'export const setShortcutContext = () => {};',
+      KeyboardShortcutsContext:
+        'export const setShortcutContext = () => {}; export const withShortcutHint = (label) => label;',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
     };
     const names = [
-      'ComposerActionsMenu',
-      'VoiceOrb',
       'ComposerIconAction',
-      'ComposerStopButton',
       'SessionModelPicker',
       'PortableDraftsMenu',
       'FileMentionAutocomplete',
       'SessionReferencePicker',
       'ComposerAttachmentStrip',
-      'FileAttachmentInput',
       'SlashCommandSelector',
       'ModelCatalogUnavailableState',
       'ComposerContextUsage',
       'ContextPercentage',
     ];
+    if (!fullToolbar) {
+      names.push(
+        'ComposerActionsMenu',
+        'VoiceOrb',
+        'ComposerStopButton',
+        'FileAttachmentInput',
+      );
+    }
     for (const name of names) modules[name] = `export const ${name}=()=>null;`;
     modules.ModelSelector = 'export const ModelSelectorAutocomplete=()=>null;';
     if (autopilot) {
       modules['chat-workspace-preview'] =
-        'export const useChatWorkspacePreview = () => ({enabled:true});';
-      modules.FileAttachmentInput = `export const FileAttachmentInput=()=><div className="attachment-wrapper"><button type="button" aria-label="Attach files" /></div>;`;
-      modules.VoiceOrb = `export const VoiceOrb=()=><button type="button" className="voice-orb" aria-label="Speak message" />;`;
-      modules.ComposerActionsMenu = `export const ComposerActionsMenu=()=><button type="button" className="composer-actions-menu__trigger" aria-label="Composer actions" />;`;
+        `export const useChatWorkspacePreview = () => ({enabled:${workspace}});`;
+      if (!fullToolbar) {
+        modules.FileAttachmentInput = `export const FileAttachmentInput=()=><div className="attachment-wrapper"><button type="button" aria-label="Attach files" /></div>;`;
+        modules.VoiceOrb = `export const VoiceOrb=()=><button type="button" className="voice-orb" aria-label="Speak message" />;`;
+        modules.ComposerActionsMenu = `export const ComposerActionsMenu=()=><button type="button" className="composer-actions-menu__trigger" aria-label="Composer actions" />;`;
+      }
     }
     builder.onResolve({ filter: /./ }, (args) => {
       const name = args.path.split('/').at(-1)!;
@@ -56,7 +67,12 @@ const composerControls = (autopilot = false): Plugin => ({
 const controls = composerControls();
 
 /** A phone composer during a running turn, with or without a draft. */
-function runningTurn(input: string, width = 390, autopilot = false) {
+function runningTurn(
+  input: string,
+  width = 390,
+  autopilot = false,
+  differentDefault = false,
+) {
   return `
     import React, {useRef} from 'react';
     import {createRoot} from 'react-dom/client';
@@ -64,14 +80,20 @@ function runningTurn(input: string, width = 390, autopilot = false) {
     import './src-ui/src/views/settings/AutopilotPostureControl.css';
     function App(){
       const textareaRef=useRef(null);
+      const actionsTrigger=useRef(null);
       const noop=()=>{};
       return <div className="chat-dock__body" style={{height:700,width:${width},display:'flex',flexDirection:'column',justifyContent:'flex-end'}}>
         <ChatInputArea agentSlug="claude" sessionId="fixture" input=${JSON.stringify(input)} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={true} busyFollowUp="steer" onQueueFollowUp={noop} modelSupportsAttachments={true} fontSize={14} dockHeight={700} apiBase="http://station.test" canModelSelect={true}
           availableModels={[{id:'claude-opus-4-5',name:'Claude Opus 4.5 with extended context'}]} agentDefaultModel="claude-opus-4-5" modelQuery={null} commandQuery={null} slashCommands={[]}
           agentLabel="Claude Code" agentIcon={<svg width="24" height="24"/>}
+          ${differentDefault ? 'agentEngineMove={{to:"Alternate engine",nextTurn:false}}' : ''}
           ${
             autopilot
-              ? `voiceState="idle" onVoiceStart={noop} onVoiceStop={noop} secondaryActions={{}}
+              ? `voiceState="idle" voiceSupported onVoiceStart={noop} onVoiceStop={noop}
+                secondaryActions={{
+                  triggerRef: actionsTrigger, commandLauncherDisabled: false, commandLauncherShortcut: '',
+                  onOpenDelegation: noop, onOpenCommandLauncher: noop,
+                }}
                 autopilot={<button type="button" aria-label="Autopilot off" className="choice-trigger autopilot-chip">
                   <span className="autopilot-chip__dot" />
                   <span className="autopilot-chip__label">Autopilot</span>
@@ -150,7 +172,7 @@ test('the desktop split button puts Send after a wider mode control', async () =
 test('Autopilot, Model and Run setup remain reachable in a busy phone composer', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(
     runningTurn('A follow-up', 390, true),
-    [deviceSettingsStub, composerControls(true)],
+    [deviceSettingsStub, composerControls({ autopilot: true })],
     { isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } },
   );
   try {
@@ -186,3 +208,70 @@ test('Autopilot, Model and Run setup remain reachable in a busy phone composer',
     await browser.close();
   }
 });
+
+test.each([
+  { width: 360, workspace: true },
+  { width: 390, workspace: true },
+  { width: 360, workspace: false },
+  { width: 390, workspace: false },
+])(
+  'a busy composer keeps Send beside setup at $width px with Chat workspace $workspace',
+  async ({ width, workspace }) => {
+    const { browser, page, errors } = await scrollBrowserFixture(
+      runningTurn('A follow-up', width, true, workspace),
+      [
+        deviceSettingsStub,
+        composerControls({ autopilot: true, workspace, fullToolbar: true }),
+      ],
+      { isMobile: true, hasTouch: true, viewport: { width, height: 844 } },
+    );
+    try {
+      await page.addStyleTag({
+        content: resolveCssImports(
+          resolve(import.meta.dirname, '../index.css'),
+        ),
+      });
+      const row = page.locator('.chat-controls-row');
+      const setup = row.getByRole('button', {
+        name: workspace
+          ? /^Run setup.*Default differs/
+          : /with extended context/,
+      });
+      const send = row.locator('.chat-input__send-btn');
+      await row.getByRole('button', { name: 'Attach files' }).waitFor();
+      await row.getByRole('button', { name: 'Autopilot off' }).waitFor();
+      await setup.waitFor();
+      await send.waitFor();
+      const buttons = await row.getByRole('button').evaluateAll((elements) =>
+        elements.map((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return {
+            label: element.getAttribute('aria-label'),
+            x,
+            y,
+            width,
+            height,
+            hit: element.contains(
+              document.elementFromPoint(x + width / 2, y + height / 2),
+            ),
+          };
+        }),
+      );
+      for (const button of buttons) {
+        expect(button.width, button.label ?? '').toBeGreaterThanOrEqual(44);
+        expect(button.height, button.label ?? '').toBeGreaterThanOrEqual(44);
+        expect(button.x, button.label ?? '').toBeGreaterThanOrEqual(0);
+        expect(button.x + button.width, button.label ?? '').toBeLessThanOrEqual(
+          width,
+        );
+        expect(button.hit, button.label ?? '').toBe(true);
+      }
+      expect((await send.boundingBox())?.y, JSON.stringify(buttons)).toBe(
+        (await setup.boundingBox())?.y,
+      );
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
