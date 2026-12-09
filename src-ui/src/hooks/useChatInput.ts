@@ -897,6 +897,8 @@ export function useChatInput({
       : undefined;
   const {
     error: attachmentError,
+    refusedAttachments,
+    dismissRefusedAttachment,
     selectFiles: selectAttachmentFiles,
     selectFilesWithResult,
     stageFiles,
@@ -1028,7 +1030,7 @@ export function useChatInput({
   }, [sessionId, attachmentStages, updateChat, cancelAttachmentStage]);
 
   const handleModelSelect = useCallback(
-    (model: SelectableModel) => {
+    (model: SelectableModel, keepPickerOpen = false) => {
       if (!sessionId) return;
       const agentModelId =
         typeof agentDefaultModel === 'string' ? agentDefaultModel : undefined;
@@ -1063,7 +1065,7 @@ export function useChatInput({
           content: `Model selected: **${model.providerName ? `${model.providerName} · ` : ''}${model.name}**`,
         });
       }
-      closeModel();
+      if (!keepPickerOpen) closeModel();
     },
     [
       sessionId,
@@ -1353,6 +1355,8 @@ export function useChatInput({
       input,
       attachments,
       attachmentError,
+      refusedAttachments,
+      dismissRefusedAttachment,
       attachmentStages,
       sendBlockedReason,
       attachmentNotice,
@@ -1405,6 +1409,8 @@ export function useChatInput({
       removeQuote,
       attachments,
       attachmentError,
+      refusedAttachments,
+      dismissRefusedAttachment,
       attachmentStages,
       sendBlockedReason,
       attachmentNotice,

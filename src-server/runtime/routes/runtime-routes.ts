@@ -1,6 +1,9 @@
 import { hostname } from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
-import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import {
+  type EngineConnectionId,
+  engineConnectionId,
+} from '@kontourai/station-contracts/agent-identity';
 import {
   APPLICATION_SESSION_HEADER,
   APPLICATION_SESSION_NATIVE_HEADER,
@@ -231,7 +234,10 @@ import {
   SESSION_LOCAL_PROJECT_ID_METADATA_KEY,
   SESSION_LOCAL_PROJECT_ID_REFUSED_METADATA_KEY,
 } from '../../services/orchestration/session-project-identity.js';
-import { createProjectChatDefaultsService } from '../../services/projects/project-chat-defaults.js';
+import {
+  createProjectChatDefaultsService,
+  readProjectChatWorktreeBase,
+} from '../../services/projects/project-chat-defaults.js';
 import { createProjectCheckoutFreshnessReader } from '../../services/projects/project-checkout-freshness.js';
 import type {
   ProjectMembershipAuthority,
@@ -454,7 +460,12 @@ import { KnowledgeIndexAdapterRegistry } from '../../knowledge-index/index-adapt
 import { CONVERSATION_STORE_ADAPTER_ID } from '../../knowledge-store/adapters/conversation-store.js';
 import { isLocalKnowledgeSourceRequestCurrent } from '../../knowledge-store/knowledge-source-observation-policy.js';
 import type { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
-import { createMemoryBriefProvider } from '../../knowledge-store/memory-brief-provider.js';
+import {
+  createMemoryBriefProvider,
+  type MemoryBriefProviderDeps,
+  privateMemoryAccess,
+  withMemoryBriefRequest,
+} from '../../knowledge-store/memory-brief-provider.js';
 import { MemoryReviewService } from '../../knowledge-store/memory-review.js';
 import {
   MEMORY_ADAPTER_ID,
@@ -1068,6 +1079,7 @@ import type {
 import { ServerUpdateCoordinator } from '../../services/server-update/server-update-coordinator.js';
 import { createConversationIntentSummaryEvidenceCatalog } from '../../services/session-summary/conversation-intent-summary-source.js';
 import { ExistingAgentSetupImportModule } from '../../services/setup/existing-agent-setup-import.js';
+import { SetupBundleService } from '../../services/setup-bundle/setup-bundle-service.js';
 import {
   AnswerShareService,
   NO_CHANNEL_LOG_OBSERVER,
@@ -1296,6 +1308,7 @@ import {
   createRuntimeSystemRouteDeps,
   readExecutionTargetAgent,
 } from './runtime-route-support.js';
+import { createSetupBundleRoutes } from './setup-bundle-routes.js';
 import { composeSteppedEngine } from './stepped-engine-composition.js';
 import { createTaskBasisMcpInitialRead } from './task-basis-mcp-initial-read.js';
 import {
@@ -1591,6 +1604,11 @@ export interface ConfigureRuntimeRoutesContext {
   // `builtinAgentEngineConnectionId` — Voice is deliberately NOT rebound
   // (speech-to-speech, not a chat engine). Threaded to `createConfigRoutes`.
   rebindBuiltinAgents?: () => Promise<void>;
+  /** #5995: the engine a plugin install gives an Agent that names none. */
+  describePluginAgentEngineChoice?: () => Promise<{
+    defaultConnectionId: EngineConnectionId | null;
+    connectionIds: EngineConnectionId[];
+  }>;
 }
 
 interface ConfigureRuntimeRoutesResult {
@@ -4721,6 +4739,19 @@ export function configureRuntimeRoutes(
           description:
             'List retained plugin recovery material and manual recovery guidance.',
         }),
+        ...(context.describePluginAgentEngineChoice
+          ? {
+              agentEngineChoice: {
+                preview: context.featurePreviews.bind({
+                  id: 'plugin-agent-engine-choice',
+                  label: 'Plugin Agent engine choice',
+                  description:
+                    "Installing a plugin puts each of its Agents that names no engine on the engine your Station's Agent uses, and lets you pick another first.",
+                }),
+                describe: context.describePluginAgentEngineChoice,
+              },
+            }
+          : {}),
         onTelemetryRemoval: async (publisher, reason) => {
           return context
             .getUsageTelemetry?.()
@@ -8665,6 +8696,23 @@ export function configureRuntimeRoutes(
         }
         return projectDelegationAttemptClaim(record, input.attemptId);
       },
+      withPrivateMemoryBrief: (c, send) => {
+        const provider = memoryBriefProvider;
+        if (!isPersonalHost || !provider) return send();
+        let authority: SessionReadAuthority;
+        try {
+          authority = conversationReadAuthorityForContext(c);
+        } catch {
+          return send();
+        }
+        if (authority.mode !== 'personal') return send();
+        const request = c.req.raw;
+        knowledgeReadAuthorities.set(request, authority);
+        return withMemoryBriefRequest(
+          (session) => provider(request, session),
+          send,
+        );
+      },
       executeForegroundMessage: stationServerEntry((input) =>
         executeExecutionTargetMessage(
           { ...input, readAuthority: readAuthorityForExecution(input.userId) },
@@ -9295,8 +9343,11 @@ export function configureRuntimeRoutes(
     }
     await next();
   });
+  const warnedMemoryPitfalls = new Map<string, Set<string>>();
   // Assigned where the private memory objects exist, later in this function.
-  let memoryBriefProvider: RuntimeContext['memoryBrief'] | undefined;
+  let memoryBriefProvider:
+    | ReturnType<typeof createMemoryBriefProvider>
+    | undefined;
   context.app.route(
     '/api/agents',
     createChatRoutes({
@@ -9304,6 +9355,59 @@ export function configureRuntimeRoutes(
       fileConversationOwnerId: (request) => {
         const authority = knowledgeReadAuthorities.get(request);
         return authority?.mode === 'personal' ? authority.userId : undefined;
+      },
+      memoryPitfall: async (request, sessionId, action) => {
+        if (!memoryEnabled()) return false;
+        const owner =
+          context.orchestrationService.sessionRecordedOwnerId(sessionId);
+        const project =
+          context.orchestrationEventStore?.readConversationProjectSlug(
+            sessionId,
+          );
+        if (
+          !owner ||
+          !project ||
+          context.orchestrationService.sessionDispatchFacts(sessionId)
+            .delegatedChild
+        )
+          return false;
+        const access = privateMemoryAccess(memoryAccessDeps, request, owner);
+        if (!access) return false;
+        const matches = await access.read((scope, root, assertCurrent) =>
+          memoryReview.matchingPitfallIds(
+            scope,
+            root,
+            assertCurrent,
+            project,
+            action,
+          ),
+        );
+        if (
+          !matches?.length ||
+          !access.isCurrent() ||
+          context.orchestrationService.sessionRecordedOwnerId(sessionId) !==
+            owner ||
+          context.orchestrationEventStore?.readConversationProjectSlug(
+            sessionId,
+          ) !== project ||
+          context.orchestrationService.sessionDispatchFacts(sessionId)
+            .delegatedChild
+        )
+          return false;
+        let warned = warnedMemoryPitfalls.get(sessionId);
+        if (!warned) {
+          warned = new Set();
+          warnedMemoryPitfalls.set(sessionId, warned);
+          if (warnedMemoryPitfalls.size > 5000) {
+            const oldest = warnedMemoryPitfalls.keys().next().value;
+            if (oldest !== undefined) warnedMemoryPitfalls.delete(oldest);
+          }
+        }
+        if (warned.size >= 64) return false;
+        const pitfallId = matches[0];
+        if (!pitfallId || warned.has(pitfallId)) return false;
+        warned.add(pitfallId);
+        return true;
       },
       memoryBrief: (request, session) =>
         memoryBriefProvider
@@ -11458,6 +11562,10 @@ export function configureRuntimeRoutes(
           { success: false, error: 'Terminal access refused' },
           403,
         );
+      conversationRequestAuthorities.set(
+        request,
+        conversationReadAuthorityForContext(c),
+      );
       const ticket = terminalTickets.mint(request, terminalIdentity(request));
       return ticket
         ? c.json({ success: true, data: ticket })
@@ -11605,12 +11713,19 @@ export function configureRuntimeRoutes(
         },
         // The caller's id is the one a chat start records under
         // (`resolveActorPrincipal` reads this same resolver).
-        chatDefaults: (c, project, options) =>
-          projectChatDefaults.view(
+        chatDefaults: async (c, project, options) => {
+          const view = projectChatDefaults.view(
             project,
             resolveOrchestrationRequestPrincipal(c).id,
             options,
-          ),
+          );
+          if (!options.includeWorktreeBase) return view;
+          const worktreeBase = await readProjectChatWorktreeBase(
+            project,
+            await context.orchestrationService.resolveStationDefaultWorkspaceIsolation?.(),
+          );
+          return worktreeBase ? { ...view, worktreeBase } : view;
+        },
         identityMutationCurrent: (request, choosingDirectory) => {
           return (
             isRequestPrincipalCurrent(request) &&
@@ -13090,11 +13205,17 @@ export function configureRuntimeRoutes(
   const memoryReview = new MemoryReviewService({
     manager: memoryRootManager,
     home: context.configLoader.getProjectHomeDir(),
+    workspaceForProject: (slug) => {
+      try {
+        const cwd = context.storageAdapter.getProject(slug).workingDirectory;
+        return cwd ? resolve(expandTilde(cwd)) : undefined;
+      } catch {
+        return undefined;
+      }
+    },
   });
-  // The chat seam asks for the signed-in person's brief on a new session's first turn.
-  memoryBriefProvider = createMemoryBriefProvider({
+  const memoryAccessDeps: Omit<MemoryBriefProviderDeps, 'review'> = {
     manager: memoryRootManager,
-    review: memoryReview,
     enabled: memoryEnabled,
     authority: (request) => knowledgeReadAuthorities.get(request),
     isRequestCurrent: (request) =>
@@ -13105,6 +13226,10 @@ export function configureRuntimeRoutes(
     mayReadRoot: (request, root) => mayUseKnowledgeRoot(request, root, 'view'),
     guardReadResponse: (request, roots, response) =>
       guardKnowledgeReadResponse(request, roots, response),
+  };
+  memoryBriefProvider = createMemoryBriefProvider({
+    ...memoryAccessDeps,
+    review: memoryReview,
   });
   const memoryRootPreviewGuard = async (
     c: import('hono').Context,
@@ -14728,6 +14853,29 @@ export function configureRuntimeRoutes(
       projectMembershipAuthority(request).operator(),
     operatorId: () => getCachedUser().alias,
   });
+  if (!isHostedTenantExecutionRequired()) {
+    const setupBundles = new SetupBundleService({
+      featurePreviews: context.featurePreviews,
+      projects: context.projectService,
+      layouts: context.storageAdapter,
+      agents: context.agentService,
+      applyAgentConfigurationMutation: context.applyAgentConfigurationMutation,
+      skills: context.skillService,
+      scheduler: schedulerService,
+      homeDir: context.configLoader.getProjectHomeDir(),
+      logger: context.logger,
+      dedicatedSchedulesAvailable: scheduledConversationRuns !== undefined,
+    });
+    context.app.route(
+      '/api/setup-bundles',
+      createSetupBundleRoutes({
+        service: setupBundles,
+        operator: automationOperator,
+        jobOwner: agentSchedule.jobOwner,
+        logger: context.logger,
+      }),
+    );
+  }
   context.app.route(
     '/automations',
     createAutomationRoutes(

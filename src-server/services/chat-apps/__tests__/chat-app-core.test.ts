@@ -1,6 +1,7 @@
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { parseChatDeliveryLogEntry } from '@kontourai/station-contracts/chat-app';
 import {
   DISCORD_CAPABILITIES,
   type DiscordGatewayConfiguration,
@@ -8,11 +9,13 @@ import {
 import { orchestrationStorePath } from '@kontourai/station-shared/sqlite-store-integrity';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { CHAT_APPS_MIGRATION } from '../../../domain/migrations/025-chat-apps.js';
 import { createLogger } from '../../../utils/logger.js';
 import { DiscordAuthorizationService } from '../../discord/discord-authorization.js';
 import { DiscordGatewayConfigurationStore } from '../../discord/discord-gateway-config-store.js';
 import { DiscordGatewayService } from '../../discord/discord-gateway-service.js';
 import { ChatAppCore, splitChatText } from '../chat-app-core.js';
+import type { ChatChannelAdapter } from '../chat-channel-adapter-registry.js';
 
 const makeTempDir = trackTempDirs();
 const guildId = '1' + '23456789' + '012345678';
@@ -74,6 +77,272 @@ class GatewaySocket {
     for (const listener of this.listeners.get(event) ?? []) listener(...args);
   }
 }
+
+describe('kernel-registered chat channel adapters', () => {
+  const app = 'acme.ops:matrix';
+  const destination = {
+    externalWorkspaceId: 'example.test',
+    externalChannelId: '!room:example.test',
+    externalThreadId: '$thread',
+  };
+  const link = {
+    app,
+    externalUserId: '@person:example.test',
+    principalId: 'person-1',
+    linkedAt: now,
+  };
+  const binding = {
+    ...destination,
+    id: 'binding-1',
+    app,
+    target: { kind: 'project' as const, projectId: 'project-1' },
+    boundByPrincipalId: 'operator',
+    boundAt: now,
+  };
+  const context = {
+    ...destination,
+    app,
+    direction: 'outbound' as const,
+    action: 'notify' as const,
+    principalId: link.principalId,
+    projectId: binding.target.projectId,
+  };
+  const killSwitch = {
+    app,
+    disabled: true,
+    updatedAt: now,
+    updatedByPrincipalId: 'operator',
+  };
+
+  test('persists adapter policy and records delivery and refusal receipts', async () => {
+    const homeDir = makeTempDir('station-chat-channel-');
+    const send = vi
+      .fn<ChatChannelAdapter['send']>()
+      .mockResolvedValue({ externalMessageId: '$delivered' });
+    const adapter = { id: app, version: 1, send } satisfies ChatChannelAdapter;
+    const core = new ChatAppCore(homeDir, [adapter]);
+    await expect(core.deliver(context, 'unbound')).resolves.toBe(false);
+    expect(send).not.toHaveBeenCalled();
+    core.links.link(link, () => true);
+    core.bind(binding, () => true);
+
+    const reopened = new ChatAppCore(homeDir, [adapter]);
+    expect(reopened.links.lookup(app, link.externalUserId)).toEqual({
+      state: 'linked',
+      link,
+    });
+    expect(reopened.resolveBinding(context)).toEqual(binding);
+    await expect(reopened.deliver(context, 'Update')).resolves.toBe(true);
+    expect(send).toHaveBeenCalledExactlyOnceWith(destination, 'Update');
+
+    reopened.setKillSwitch(killSwitch, () => true);
+    const restarted = new ChatAppCore(homeDir, [adapter]);
+    await expect(restarted.deliver(context, 'Disabled')).resolves.toBe(false);
+    expect(send).toHaveBeenCalledTimes(1);
+    const receipts = restarted.deliveryLog();
+    expect(
+      receipts.map((entry) => parseChatDeliveryLogEntry(entry)?.outcome),
+    ).toEqual([
+      { state: 'refused', reason: 'app-disabled' },
+      { state: 'delivered', externalMessageId: '$delivered' },
+      { state: 'refused', reason: 'channel-unbound' },
+    ]);
+    expect(receipts[1]).toMatchObject(context);
+  });
+
+  const conversationTarget = {
+    kind: 'conversation' as const,
+    conversationId: 'conversation-1',
+  };
+  test.each([
+    {
+      target: binding.target,
+      matchingContext: context,
+      mismatch: { projectId: 'project-2' },
+    },
+    {
+      target: conversationTarget,
+      matchingContext: {
+        ...context,
+        conversationId: conversationTarget.conversationId,
+      },
+      mismatch: { conversationId: 'conversation-2' },
+    },
+  ])(
+    'refuses delivery to a different $target.kind than the channel binding',
+    async ({ target, matchingContext, mismatch }) => {
+      const homeDir = makeTempDir('station-chat-channel-');
+      const send = vi.fn(async () => ({ externalMessageId: '$delivered' }));
+      const core = new ChatAppCore(homeDir, [{ id: app, version: 1, send }]);
+      core.bind({ ...binding, target }, () => true);
+
+      const wrongContext = { ...matchingContext, ...mismatch };
+      await expect(core.deliver(wrongContext, 'Wrong target')).resolves.toBe(
+        false,
+      );
+      expect(send).not.toHaveBeenCalled();
+      expect(core.deliveryLog()[0]).toMatchObject({
+        ...wrongContext,
+        outcome: { state: 'refused', reason: 'channel-unbound' },
+      });
+      await expect(core.deliver(matchingContext, 'Update')).resolves.toBe(true);
+      expect(send).toHaveBeenCalledExactlyOnceWith(destination, 'Update');
+    },
+  );
+
+  test('persisted rows cannot authorize an unregistered adapter and invalid ids cannot deliver', async () => {
+    const homeDir = makeTempDir('station-chat-channel-');
+    const send = vi
+      .fn<ChatChannelAdapter['send']>()
+      .mockResolvedValue({ externalMessageId: '$delivered' });
+    const core = new ChatAppCore(homeDir, [{ id: app, version: 1, send }]);
+    core.links.link(link, () => true);
+    core.bind(binding, () => true);
+
+    const withoutAdapter = new ChatAppCore(homeDir);
+    expect(withoutAdapter.links.lookup(app, link.externalUserId)).toEqual({
+      state: 'unlinked',
+    });
+    expect(withoutAdapter.resolveBinding(context)).toBeUndefined();
+    expect(() => withoutAdapter.bind(binding, () => true)).toThrow(
+      'Invalid channel binding',
+    );
+    expect(() => withoutAdapter.links.link(link, () => true)).toThrow(
+      'Chat app is unavailable',
+    );
+    expect(withoutAdapter.isDisabled(app)).toBe(true);
+    expect(() => withoutAdapter.setKillSwitch(killSwitch, () => true)).toThrow(
+      'Invalid chat app kill switch',
+    );
+    await expect(
+      withoutAdapter.deliver(context, () => send(destination, 'unknown')),
+    ).resolves.toBe(false);
+    await expect(
+      core.deliver({ ...context, app: 'matrix/../../slack' }, 'invalid'),
+    ).resolves.toBe(false);
+    expect(send).not.toHaveBeenCalled();
+    expect(core.deliveryLog().map((entry) => entry.outcome)).toEqual([
+      { state: 'refused', reason: 'not-connected' },
+    ]);
+  });
+
+  test('upgrading the legacy tables preserves Slack policy and receipts', async () => {
+    const homeDir = makeTempDir('station-chat-channel-');
+    const send = vi.fn(async () => ({ externalMessageId: '1700000000.1234' }));
+    expect(
+      () => new ChatAppCore(homeDir, [{ id: 'slack', version: 1, send }]),
+    ).toThrow('Invalid or duplicate chat channel adapter');
+    const slackContext = {
+      app: 'slack',
+      externalWorkspaceId: 'TABC123',
+      externalChannelId: 'CABC123',
+      direction: 'outbound' as const,
+      action: 'notify' as const,
+    };
+    const slackSwitch = { ...killSwitch, app: 'slack' };
+    const slackLink = { ...link, app: 'slack', externalUserId: 'UABC123' };
+    const slackBinding = {
+      ...binding,
+      app: 'slack',
+      externalWorkspaceId: slackContext.externalWorkspaceId,
+      externalChannelId: slackContext.externalChannelId,
+      externalThreadId: undefined,
+    };
+    const prior = {
+      ...slackContext,
+      id: 'previous-delivery',
+      createdAt: now,
+      outcome: { state: 'delivered', externalMessageId: '1700000000.1000' },
+    };
+    const path = orchestrationStorePath(homeDir);
+    mkdirSync(dirname(path), { recursive: true });
+    const legacy = new DatabaseSync(path);
+    try {
+      legacy.exec(CHAT_APPS_MIGRATION);
+      legacy
+        .prepare(
+          'INSERT INTO chat_identity_links (app, external_user_id, record) VALUES (?, ?, ?)',
+        )
+        .run('slack', slackLink.externalUserId, JSON.stringify(slackLink));
+      legacy
+        .prepare(
+          'INSERT INTO chat_channel_bindings (app, workspace_id, channel_id, thread_id, record) VALUES (?, ?, ?, ?, ?)',
+        )
+        .run(
+          'slack',
+          slackBinding.externalWorkspaceId,
+          slackBinding.externalChannelId,
+          '',
+          JSON.stringify(slackBinding),
+        );
+      legacy
+        .prepare(
+          'INSERT INTO chat_app_kill_switches (app, record) VALUES (?, ?)',
+        )
+        .run('slack', JSON.stringify(slackSwitch));
+      legacy
+        .prepare('INSERT INTO chat_delivery_log (id, record) VALUES (?, ?)')
+        .run(prior.id, JSON.stringify(prior));
+    } finally {
+      legacy.close();
+    }
+
+    const core = new ChatAppCore(homeDir);
+    expect(core.links.lookup('slack', slackLink.externalUserId)).toEqual({
+      state: 'linked',
+      link: slackLink,
+    });
+    expect(core.resolveBinding(slackContext)).toEqual(slackBinding);
+    await expect(core.deliver(slackContext, send)).resolves.toBe(false);
+    expect(send).not.toHaveBeenCalled();
+    core.setKillSwitch({ ...slackSwitch, disabled: false }, () => true);
+    await expect(core.deliver(slackContext, send)).resolves.toBe(true);
+    expect(parseChatDeliveryLogEntry(core.deliveryLog()[0])?.outcome).toEqual({
+      state: 'delivered',
+      externalMessageId: '1700000000.1234',
+    });
+    expect(core.deliveryLog().at(-1)).toEqual(prior);
+
+    const upgraded = new DatabaseSync(path);
+    try {
+      const indexes = upgraded
+        .prepare("SELECT name FROM sqlite_schema WHERE type = 'index'")
+        .all();
+      expect(indexes.map(({ name }) => name)).toEqual(
+        expect.arrayContaining([
+          'chat_identity_link_head',
+          'chat_channel_binding_head',
+          'chat_app_kill_switch_head',
+        ]),
+      );
+      for (const [table, columns] of [
+        ['chat_identity_links', 'external_user_id, record'],
+        [
+          'chat_channel_bindings',
+          'workspace_id, channel_id, thread_id, record',
+        ],
+        ['chat_app_kill_switches', 'record'],
+      ]) {
+        expect(() =>
+          upgraded.exec(`UPDATE ${table} SET record = record`),
+        ).toThrow('chat app records are append-only');
+        expect(() => upgraded.exec(`DELETE FROM ${table}`)).toThrow(
+          'chat app records are append-only',
+        );
+        const insert = upgraded.prepare(
+          `INSERT INTO ${table} (app, ${columns}) SELECT ?, ${columns} FROM ${table} LIMIT 1`,
+        );
+        for (const invalidApp of ['', 'a'.repeat(130)]) {
+          expect(() => insert.run(invalidApp)).toThrow(
+            'CHECK constraint failed: length(app) BETWEEN 1 AND 129',
+          );
+        }
+      }
+    } finally {
+      upgraded.close();
+    }
+  });
+});
 
 describe('messaging core at the Discord and SQLite seams', () => {
   test('the kill switch survives reopening the SQLite store', () => {

@@ -22,6 +22,11 @@ Start on the right. If Start wraps, it stays at the trailing edge of the
 toolbar. The reply's next-turn destination notice and conversation status/resync
 action stay above the box when present.
 
+When a reply composer refuses a file type, the chip shows the filename and
+**Not attached**, and the composer notice explains the refusal. The file stays
+out of the draft's uploads and outgoing message. Remove the chip to dismiss its
+reason.
+
 Agent & model is a quiet ghost pill with overlapping Agent and engine marks, a
 secondary-weight model label, and the shared caret. The Agent mark names the
 Agent, so the label spends its text on the model; without an Agent mark it reads
@@ -394,7 +399,13 @@ connection. Returning to an earlier Session of the selected Agent can resume
 its engine context when Station verifies the original binding and engine
 support.
 
-New chat, the active composer and the handoff dialog use the shared model picker.
+With the Chat workspace preview enabled, the reply composer's model chip opens a
+searchable picker anchored to the chip on desktop and in a sheet on phones. It
+uses the current engine's catalog for changes within this chat and shows
+thinking effort on the selected model. The other engines appear under one
+**New chat** action. A compatible Agent uses the existing handoff flow.
+
+New chat, the default reply composer and the handoff dialog use the shared model picker.
 Their catalogs prefer the executing engine's models; another engine's profile
 aliases are not offered. Handoff runtime settings are retained with the exact
 request when a lost response requires a safe retry.
@@ -614,8 +625,12 @@ draft. Clearing or editing a manually enlarged compact field resumes content
 sizing; the full-size editor keeps its manual size.
 
 The header loads its [Help controller](../../src-ui/src/components/header/HelpMenuController.tsx)
-when Help first opens, then retains its launcher while a prompt is sending,
-even if the menu closes. The [menu surface](../../src-ui/src/components/header/HelpMenuSurface.tsx)
+during idle time or when Help first opens. On Home, the idle warm-up waits
+until Start work has painted. If the idle load fails while Help is closed,
+opening Help retries once and shows the loading skeleton. If that retry fails,
+reopening Help shows the error and Retry, even if Help was closed when the
+request failed. Selecting Retry starts the next load. The header retains its
+launcher while a prompt is sending, even if the menu closes. The [menu surface](../../src-ui/src/components/header/HelpMenuSurface.tsx)
 keeps both prompts and chunk-load errors outside the clipped mobile toolbar,
 with focus entry and click-away dismissal. A chunk-load error leaves the
 workspace visible and offers an in-place Retry or a full-page Reload.
@@ -1321,12 +1336,13 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    Terminal pane binds to the dock's Project). Panel toggles (Changed files, Task
    context) are not composer actions: they are rows of the dock header's More menu
    and of the phone's Actions sheet.
-   The `side-chats` Feature Preview adds one row at the head of **This
-   conversation**: **Open a side chat**, with its cost ("Re-reads this chat") as
-   the row's hint, and a **Back to …** link ahead of the agent in a side chat's
-   header (a **Back to parent chat** row of the phone's Actions sheet). Each is
-   one definition: `SideChatMenuRow` and `SideChatBackLink`. With the preview off
-   neither renders. A side chat is an ordinary fork with a marker and takes no
+   With both `side-chats` and `chat-workspace` enabled, the shared chat header
+   lists **Open a side chat** under **This chat**, with **Re-reads this chat** as
+   its hint. The leading slot shows the side chat's **Back to …** link. With
+   only `side-chats` enabled, `SideChatMenuRow` renders the action in the
+   composer menu. The desktop header and the phone's Actions sheet provide the
+   return action. Both headers use `SideChatBackLink` when they display that
+   link. A side chat is an ordinary fork with a marker and takes no
    question: the row calls the same fork action **Fork from here** uses and opens
    an empty side chat. One function, `sideChatMenuRow`, decides whether the row
    is offered (the preview is on, the chat is one a person can fork, and it is
@@ -1353,6 +1369,13 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    holds"). On a phone the meta row scrolls sideways and hides while typing on a
    short screen, so the dock's Actions sheet (⋯) repeats the meter as a
    Conversation stats row naming the share used; it opens the same stats panel.
+   With the `autopilot-mode` Feature Preview on, the meta row also carries the
+   **Autopilot** chip (`AutopilotPostureControl`), not a strip above the input
+   (2026-12-08). It reads "Autopilot" when off and "Autopilot · 1h left" in the
+   caution ink when on, and its menu (a popover on desktop, a bottom sheet on a
+   phone) arms the chat tree for a chosen duration or stops it, stating the scope
+   and end time. Opening it never arms anything; it hides when managed policy
+   blocks arming and no grant is active.
 
 ### 3.1 Provider and model picker
 

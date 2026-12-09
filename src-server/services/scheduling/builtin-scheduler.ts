@@ -8,6 +8,7 @@ import {
   type SchedulerConcurrencyDisposition,
   type SchedulerEvent,
   type SchedulerManualRunReceipt,
+  sameDedicatedScheduleTarget,
   schedulerJobSlugCandidates,
 } from '@kontourai/station-contracts/scheduler';
 import type {
@@ -2014,12 +2015,15 @@ export class BuiltinScheduler implements ISchedulerProvider {
    * set when the request key had already created a job, which is answered
    * as it was and never stored again.
    */
-  async createJob(opts: AddJobOpts): Promise<{
+  async createJob(
+    opts: AddJobOpts,
+    initiallyDisabled = false,
+  ): Promise<{
     readonly output: string;
     readonly name: string;
     readonly replayed?: true;
   }> {
-    return this.storeNewJob(opts);
+    return this.storeNewJob(opts, initiallyDisabled);
   }
 
   /**
@@ -2028,7 +2032,10 @@ export class BuiltinScheduler implements ISchedulerProvider {
    * scheduler's retry-capacity test does, because it starts each run right
    * after `addJob` and expects the earlier runs to still be invoking.
    */
-  private storeNewJob(opts: AddJobOpts): {
+  private storeNewJob(
+    opts: AddJobOpts,
+    initiallyDisabled = false,
+  ): {
     readonly output: string;
     readonly name: string;
     readonly replayed?: true;
@@ -2077,7 +2084,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
             budget: normalizeMonitorBudget(opts.monitor.budget),
           }
         : undefined,
-      enabled: true,
+      enabled: !initiallyDisabled,
       createdAt,
     });
     // An explicit slug is the caller's identity: a taken one is refused. A
@@ -2324,12 +2331,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
         const accepted = acceptedTarget(next)!;
         const prior = job.target;
         update.target =
-          accepted.kind === 'dedicated' &&
-          prior?.kind === 'dedicated' &&
-          prior.agent === accepted.agent &&
-          JSON.stringify(prior.workspace ?? null) ===
-            JSON.stringify(accepted.workspace ?? null) &&
-          prior.conversationId
+          sameDedicatedScheduleTarget(accepted, prior) && prior?.conversationId
             ? { ...accepted, conversationId: prior.conversationId }
             : accepted;
       }

@@ -1,0 +1,7 @@
+{
+  "revision": "d9a69cc993931dfdc884b524b060fb79ca94745b",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Added the install-time engine choice paragraph; checked against recordPluginAgentInstallEngine (sync) and describePluginAgentEngineChoice.","inputs":["docs/guides/agent-configuration.md","src-server/runtime/bootstrap/station-runtime.ts"]}
+  ]
+}

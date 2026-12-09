@@ -18,8 +18,9 @@ See [Session Goals](api.md#session-goals) for commands and uncertain outcomes.
 
 A Session that started in a worktree of its own records what became of its
 output once: `GET` or `POST /api/orchestration/sessions/:threadId/worktree-settlement`
-(discarded, kept, released or cleaned up without a decision). No composer
-control calls it yet. See [Worktree output settlement](api.md#worktree-output-settlement).
+(discarded, kept, released or cleaned up without a decision). Any Session of
+the conversation names it. A chat's Details calls it to discard the chat's
+worktree. See [Worktree output settlement](api.md#worktree-output-settlement).
 
 For foreground chat, the canonical execution surface is
 `POST /api/orchestration/chat`. It accepts an

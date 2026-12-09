@@ -1,6 +1,7 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { mcpToolApprovalKey } from '@kontourai/station-shared/mcp-tool-selection';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { withMemoryPitfallCheck } from '../../../knowledge-store/memory-pitfall.js';
 import {
   createGuardianConversationReader,
   GUARDIAN_ESCALATE_AFTER_CONSECUTIVE,
@@ -40,6 +41,44 @@ const tool = {
   toolArgs: { scope: 'current' },
 };
 const invocation = { agentSlug: 'engine-lab', conversationId: 'thread-1' };
+
+test('pre-tool advice is scoped to the active session and cannot replace a security refusal', async () => {
+  const shell = {
+    ...tool,
+    toolName: 'bash',
+    toolArgs: { command: 'npm test' },
+  };
+  const options = { interaction: 'managed' } as const;
+  const check = vi.fn(async () => true);
+  const denied = createEvaluator({
+    untrustedContentPermission: async () => 'deny',
+  });
+  const allowed = createEvaluator({ isGranted: () => true });
+
+  await withMemoryPitfallCheck('thread-1', check, async () => {
+    expect(await denied(shell, invocation, options)).toMatchObject({
+      behavior: 'deny',
+      denial: { policyDenied: true },
+    });
+    expect(check).not.toHaveBeenCalled();
+    expect(
+      await allowed(shell, { ...invocation, conversationId: 'other' }, options),
+    ).toMatchObject({
+      behavior: 'allow',
+    });
+    expect(check).not.toHaveBeenCalled();
+    expect(await allowed(shell, invocation, options)).toMatchObject({
+      behavior: 'deny',
+      denial: {
+        reason: expect.stringContaining('confirmed Private Memory pitfall'),
+      },
+    });
+    expect(check).toHaveBeenCalledWith({
+      toolName: 'bash',
+      command: 'npm test',
+    });
+  });
+});
 
 describe('createStagedPreToolPolicyEvaluator', () => {
   beforeEach(() => vi.mocked(toolDenials.add).mockClear());

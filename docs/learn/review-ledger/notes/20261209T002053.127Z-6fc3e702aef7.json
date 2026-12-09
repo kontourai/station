@@ -1,0 +1,13 @@
+{
+  "revision": "df322d2cf057794b9e68e657e974529fe8a4f7a3",
+
+  "notes": [
+    {"path":"docs/guides/native-model-channel-lab.md","note":"Checked the Windows launcher lifecycle in the heavy-check and Biome callers. The runner preserves queued results, errors when a reaped launcher gives no result, and recognizes receiver EOF already observed by Node. Job settlement still requires the guard and output evidence or an explicit abort acknowledgement. The Station weight probe uses the unchanged POSIX owned-process path.","inputs":["scripts/lib/owned-process.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the Windows launcher lifecycle in the heavy-check and Biome callers. The runner preserves queued results, errors when a reaped launcher gives no result, and recognizes receiver EOF already observed by Node. Job settlement still requires the guard and output evidence or an explicit abort acknowledgement. The Station weight probe uses the unchanged POSIX owned-process path.","inputs":["scripts/lib/owned-process.mjs"]},
+
+    {"path":"docs/reference/station-weight.md","note":"Checked the Windows launcher lifecycle in the heavy-check and Biome callers. The runner preserves queued results, errors when a reaped launcher gives no result, and recognizes receiver EOF already observed by Node. Job settlement still requires the guard and output evidence or an explicit abort acknowledgement. The Station weight probe uses the unchanged POSIX owned-process path.","inputs":["scripts/lib/owned-process.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the Windows launcher lifecycle in the heavy-check and Biome callers. The runner preserves queued results, errors when a reaped launcher gives no result, and recognizes receiver EOF already observed by Node. Job settlement still requires the guard and output evidence or an explicit abort acknowledgement. The Station weight probe uses the unchanged POSIX owned-process path.","inputs":["scripts/lib/owned-process.mjs"]}
+  ]
+}

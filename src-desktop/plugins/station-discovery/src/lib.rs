@@ -5,30 +5,33 @@ use tauri::{
     Runtime,
 };
 
-#[cfg(target_os = "windows")]
-mod windows;
+// Windows and macOS desktop share one bounded mdns-sd browser.
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+mod desktop;
 
 #[cfg(target_os = "ios")]
 tauri::ios_plugin_binding!(init_plugin_station_discovery);
 
 pub fn init<R: Runtime>(
-    #[cfg(target_os = "windows")] admission: fn(&tauri::AppHandle<R>) -> bool,
+    #[cfg(any(target_os = "windows", target_os = "macos"))] admission: fn(
+        &tauri::AppHandle<R>,
+    ) -> bool,
 ) -> TauriPlugin<R> {
     let builder = Builder::new("station-discovery");
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
     let builder = builder.invoke_handler(tauri::generate_handler![
-        windows::prepare,
-        windows::discover,
-        windows::cancel
+        desktop::prepare,
+        desktop::discover,
+        desktop::cancel
     ]);
     builder
         .setup(move |_app, _api| {
-            #[cfg(target_os = "windows")]
+            #[cfg(any(target_os = "windows", target_os = "macos"))]
             {
                 use tauri::Manager;
-                _app.manage(windows::DiscoveryState::default());
+                _app.manage(desktop::DiscoveryState::default());
                 let app = _app.clone();
-                _app.manage(windows::DiscoveryAdmission(std::sync::Arc::new(
+                _app.manage(desktop::DiscoveryAdmission(std::sync::Arc::new(
                     move || admission(&app),
                 )));
             }

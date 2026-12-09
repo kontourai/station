@@ -1,0 +1,7 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"The threat model changed one sentence to name macOS desktop alongside Windows on the same desktop-nearby admission path. Checked citing pages: their claims do not depend on the desktop platform list.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

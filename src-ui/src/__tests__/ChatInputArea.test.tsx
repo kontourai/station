@@ -15,6 +15,7 @@ import {
 import type React from 'react';
 import { createRef, useState } from 'react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { ChatWorkspacePreviewContext } from '../app-shell/chat-workspace-preview';
 import { ChatInputArea } from '../components/chat/ChatInputArea';
 import {
   mentionToken,
@@ -26,6 +27,7 @@ import {
   startConversationReferenceDrag,
 } from '../components/chat/conversationReferenceDrag';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
+import { useComposerAttachments } from '../hooks/useComposerAttachments';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 
 /** A custom-appearance hook selector, from the contract (APPEARANCE_HOOKS). */
@@ -146,6 +148,32 @@ function renderChatInputArea(overrides: Record<string, unknown> = {}) {
   return props;
 }
 
+function ReplyComposerWithDocumentRefusal({
+  onAddAttachments,
+}: {
+  onAddAttachments: Parameters<
+    typeof useComposerAttachments
+  >[0]['onAddAttachments'];
+}) {
+  const uploads = useComposerAttachments({
+    apiBase: 'http://localhost:3242',
+    attachments: [],
+    stages: [],
+    capabilities: { images: true, files: false },
+    onAddAttachments,
+    onStagesChange: vi.fn(),
+  });
+  return (
+    <ChatInputArea
+      {...chatInputAreaProps({ fileAttachmentsSupported: false })}
+      selectAttachmentFiles={uploads.selectFiles}
+      attachmentError={uploads.error}
+      refusedAttachments={uploads.refusedAttachments}
+      onDismissRefusedAttachment={uploads.dismissRefusedAttachment}
+    />
+  );
+}
+
 function accountSendMode(
   mode?: 'steer' | 'queue',
   status: React.ContextType<
@@ -165,7 +193,79 @@ function accountSendMode(
   };
 }
 
+const current = { id: 'fast', name: 'Fast', engineName: 'Station' };
+const alternative = { id: 'large', name: 'Large', engineName: 'Station' };
+const other = {
+  id: 'external',
+  name: 'External',
+  engineName: 'Codex',
+  executionAgentId: 'codex',
+};
+
+function PreviewComposer({
+  onModelSelect,
+}: {
+  onModelSelect: (model: string) => void;
+}) {
+  const [query, setQuery] = useState<string | null>(null);
+  const [selected, setSelected] = useState(current.id);
+  return (
+    <ChatWorkspacePreviewContext.Provider
+      value={{
+        enabled: true,
+        foldLeft: false,
+        foldRight: false,
+        foldSidebar: false,
+        spanDock: false,
+        workspaceWidth: 1000,
+      }}
+    >
+      <ChatInputArea
+        {...chatInputAreaProps()}
+        availableModels={[current, alternative, other]}
+        currentModel={selected}
+        executionEngineLabel="Station"
+        modelQuery={query}
+        onModelOpen={() => setQuery('')}
+        onModelClose={() => setQuery(null)}
+        onModelSelect={(model) => {
+          onModelSelect(model.id);
+          setSelected(model.id);
+        }}
+      />
+    </ChatWorkspacePreviewContext.Provider>
+  );
+}
+
 describe('ChatInputArea', () => {
+  test('the preview model chip opens a searchable picker with only current-engine choices enabled', async () => {
+    const onModelSelect = vi.fn();
+    render(<PreviewComposer onModelSelect={onModelSelect} />);
+    fireEvent.click(
+      screen.getByRole('button', { name: /^(Model|Engine & model):.*Fast/ }),
+    );
+    const options = within(
+      await screen.findByRole('dialog', { name: 'Engine & model' }),
+    );
+    expect(
+      await options.findByRole('button', { name: 'External' }),
+    ).toHaveProperty('disabled', true);
+    expect(options.getAllByText('Other engines start a new chat')).toHaveLength(
+      1,
+    );
+    fireEvent.change(options.getByRole('searchbox'), {
+      target: { value: 'Large' },
+    });
+    expect(options.queryByRole('button', { name: 'Fast' })).toBeNull();
+    fireEvent.click(options.getByRole('button', { name: 'Large' }));
+    expect(onModelSelect).toHaveBeenCalledWith('large');
+    expect(
+      options
+        .getByRole('button', { name: 'Large' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
   test('follows the account default until choosing a mode for this Session', async () => {
     const props = chatInputAreaProps({
       turnInFlight: true,
@@ -1737,6 +1837,35 @@ describe('ChatInputArea', () => {
     );
     expect(onRemoveAttachment).toHaveBeenCalledTimes(1);
     expect(onRemoveAttachment).toHaveBeenCalledWith('att-second');
+  });
+
+  test('shows a refused document with its reason until the file is dismissed', async () => {
+    const onAddAttachments = vi.fn();
+
+    render(
+      <ReplyComposerWithDocumentRefusal onAddAttachments={onAddAttachments} />,
+    );
+    const file = new File(['Meeting notes'], 'notes.txt', {
+      type: 'text/plain',
+    });
+    fireEvent.paste(screen.getByRole('textbox', { name: 'Message' }), {
+      clipboardData: { files: [file] },
+    });
+
+    const list = await screen.findByRole('list', {
+      name: 'Attachment selections',
+    });
+    expect(within(list).getByText('notes.txt')).toBeTruthy();
+    expect(within(list).getByText('Not attached')).toBeTruthy();
+    const reason = 'This agent does not support document attachments.';
+    expect(screen.getByText(reason).closest('[role="status"]')).toBeTruthy();
+    expect(onAddAttachments).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      within(list).getByRole('button', { name: 'Remove notes.txt' }),
+    );
+    expect(screen.queryByText('notes.txt')).toBeNull();
+    expect(screen.queryByText(reason)).toBeNull();
   });
 
   test('nothing is rendered for the strip when there are no attachments', () => {

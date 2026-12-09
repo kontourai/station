@@ -32,7 +32,11 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
-import { resolveStartContextFromProjectSlug } from '../../hooks/startContext';
+import {
+  resolveStartContextFromProjectSlug,
+  useWorktreeBaseRefresh,
+  worktreeBaseNoteForStation,
+} from '../../hooks/startContext';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import {
@@ -555,10 +559,8 @@ export function NewChatModal({
   );
   const bindProject = useBindStartProject();
   // #3350: the dock names a project the list has not loaded yet. Until it
-  // has, nothing can say which context (and so which Agent and Model) a
-  // start would use: the chips wait and Start is unavailable.
-  // It also covers the one render after the list arrives and before the
-  // context effect below moves the selection onto the dock's project.
+  // has, the chips wait and Start is unavailable. The same applies while
+  // an untouched selection catches up with a restored dock Project.
   const resolvedStartContext = resolveStartContextFromProjectSlug(
     activeProjectSlug,
     projects,
@@ -567,9 +569,7 @@ export function NewChatModal({
   const contextPending =
     !contextChosen &&
     !contextSelectionTouchedRef.current &&
-    (resolvedStartContext === undefined ||
-      (selectedContext === GLOBAL_CONTEXT &&
-        resolvedStartContext !== GLOBAL_CONTEXT));
+    resolvedStartContext !== selectedContext;
   const setupReturn = useNewChatSetupReturn({
     authority: requestAuthority,
     collapseDockForSetup: true,
@@ -786,18 +786,9 @@ export function NewChatModal({
       setSelectedAgentIndex(0);
       return;
     }
-    if (
-      selectedContext === GLOBAL_CONTEXT &&
-      !contextSelectionTouchedRef.current
-    ) {
-      const preferredContext = resolveNewChatInitialContext(
-        activeProjectSlug,
-        projects,
-      );
-      if (preferredContext !== GLOBAL_CONTEXT) {
-        setSelectedContext(preferredContext);
-        setSelectedAgentIndex(0);
-      }
+    if (contextPending && resolvedStartContext !== undefined) {
+      setSelectedContext(resolvedStartContext);
+      setSelectedAgentIndex(0);
     }
   }, [
     activeProjectSlug,
@@ -806,9 +797,20 @@ export function NewChatModal({
     returnedFromSetup,
     projectCatalogResolved,
     projectsLoaded,
+    contextPending,
+    resolvedStartContext,
     startSelection,
     setSelectFeedback,
   ]);
+
+  const worktreeBaseNoteForEnvironment = (environmentId: string | undefined) =>
+    worktreeBaseNoteForStation(
+      selectionModel.projectChatDefaults,
+      effectiveExecutionStationId(
+        environmentId,
+        selectedProject?.defaultEnvironment,
+      ),
+    );
 
   const handleSelect = (
     agent: AgentData,
@@ -840,6 +842,10 @@ export function NewChatModal({
     )
       return;
     if (setupReturn.pending) return;
+    if (worktreeBaseNoteForEnvironment(choice?.environmentId)) {
+      setShowChatOptions(true);
+      return;
+    }
     if (
       composer &&
       (runtimeError ||
@@ -1240,6 +1246,7 @@ export function NewChatModal({
     );
   };
 
+  const selectAfterAccountCheck = useEffectEvent(handleSelect);
   const startWorkingDefaults = useEffectEvent(
     (ready?: AgentData, prepare?: AgentData) => {
       // The last owner before the chat starts: a start held for a sign-in
@@ -1275,7 +1282,7 @@ export function NewChatModal({
             decided = true;
             if (!accepted) onBoundStart?.('refused');
           };
-          handleSelect(ready, {
+          selectAfterAccountCheck(ready, {
             choice: startSelection?.model,
             onOutcome: decide,
           });
@@ -1606,7 +1613,13 @@ export function NewChatModal({
       selectedDraftContextIds.includes(item.id),
     ),
   );
+  const worktreeBaseNote = worktreeBaseNoteForEnvironment(startEnvironmentId);
+  useWorktreeBaseRefresh(
+    showStart && historyActive && Boolean(worktreeBaseNote),
+    selectionModel.refetchProjectChatDefaults,
+  );
   const canStart =
+    !worktreeBaseNote &&
     (Boolean(prompt.trim()) || Boolean(experience) || contextSelected) &&
     Boolean(
       draftAgent &&
@@ -2274,6 +2287,7 @@ export function NewChatModal({
               )
             }
             canStart={canStart}
+            startUnavailableReason={worktreeBaseNote}
             pending={submitting}
             onStart={() => {
               if (draftAgent) handleSelect(draftAgent, { composer: true });

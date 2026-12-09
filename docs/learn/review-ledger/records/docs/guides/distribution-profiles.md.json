@@ -26,7 +26,9 @@
 
     "src-ui/src/views/RegistryView.tsx",
 
-    "src-ui/src/views/project-settings/LayoutsSection.tsx"
+    "src-ui/src/views/project-settings/LayoutsSection.tsx",
+
+    "packages/sdk/src/query-domains/projectLayoutCatalog.ts"
   ],
 
   "checks": [

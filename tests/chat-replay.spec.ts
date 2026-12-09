@@ -36,6 +36,18 @@ async function seedReplayShell(page: Page) {
     );
   });
   await page.route(
+    '**/api/orchestration/session-reads/conv-running/turn-directory*',
+    (route) => {
+      const url = new URL(route.request().url());
+      if (route.request().method() !== 'GET' || url.searchParams.has('cursor'))
+        return rejectUnexpectedFixtureRequest(route);
+      return route.fulfill({
+        ...json({ success: false, error: 'Session not found' }),
+        status: 404,
+      });
+    },
+  );
+  await page.route(
     /\/api\/(?:orchestration\/agent-schedule\/conv-running|orchestration\/sessions\/(?:conv-running|conv-review|delegated-review)\/event-window|projects\/default\/chat-defaults|terminal\/runs)(?:\?.*)?$/,
     async (route) => {
       if (route.request().method() !== 'GET')

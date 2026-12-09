@@ -76,6 +76,7 @@ export const ENGINE_SWITCH_CATCH_UP_MESSAGE =
   'This conversation now runs on a different engine. Briefly summarize where things stand and what you would do next, then wait for my reply.';
 
 interface ConversationHandoffDialogProps {
+  agentPreset?: string;
   apiBase: string;
   conversationId: string;
   sessionId: string;
@@ -267,6 +268,7 @@ export function ConversationHandoffDialog({
   conversationId,
   sessionId,
   currentAgentId,
+  agentPreset,
   executionPreset,
   projectSlug,
   agents,
@@ -315,14 +317,18 @@ export function ConversationHandoffDialog({
   const candidates = useMemo(
     () =>
       chatReady.filter((agent) =>
-        executionPreset
-          ? agent.slug === currentAgentId
-          : Boolean(onStage) || agent.slug !== currentAgentId,
+        agentPreset
+          ? agent.slug === agentPreset
+          : executionPreset
+            ? agent.slug === currentAgentId
+            : Boolean(onStage) || agent.slug !== currentAgentId,
       ),
-    [chatReady, currentAgentId, executionPreset, onStage],
+    [agentPreset, chatReady, currentAgentId, executionPreset, onStage],
   );
   const [targetId, setTargetId] = useState<string | undefined>(
-    restoredIntent?.targetId ?? (executionPreset ? currentAgentId : undefined),
+    restoredIntent?.targetId ??
+      agentPreset ??
+      (executionPreset ? currentAgentId : undefined),
   );
   const target = agents.find((candidate) => candidate.slug === targetId);
   const executionAgentId = restoredIntent

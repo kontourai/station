@@ -46,7 +46,7 @@ export function createFeaturePreviewRoutes(
     id: 'desktop-nearby',
     label: 'Desktop Nearby discovery',
     description:
-      'Allow a connected Windows desktop to browse local-network Station advertisements for a bounded foreground request. Results still require explicit pairing.',
+      'Allow a connected Windows or macOS desktop app to browse local-network Station advertisements for a bounded foreground request. Results still require explicit pairing.',
   });
 
   app.get('/desktop-nearby/admission', (c) => {

@@ -1,0 +1,13 @@
+{
+  "revision": "63e374e8ac0f9838ba19654c0b6fe71d086be8bf",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked composer sizing, the draft reservation, and touch targets against the same mounted browser assertions. The fixture now supplies both settings hooks used by the composer dependency graph. The implementation and design claims are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the cited composer sizing fixture and its responsive assertions. The settings stub lets the fixture reach the same desktop and phone geometry checks. Start now loads entry styles before the component styles, as the guide prescribes.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the fixture guard route and resource classification. The fixture policy test now compiles the composer graph with the shared virtual settings module. It is classified as a child-process test and runs in the pull request policy gate without launching a browser.","inputs":["docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the resource manifest against its instruction to classify new child-process tests. The fixture policy suite is now classified because its composer bundle check launches the compiler child.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

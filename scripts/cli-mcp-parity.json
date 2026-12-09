@@ -29,6 +29,11 @@
       "route": "POST /api/tasks/:taskId/resume",
       "exempt": "person-only",
       "reason": "Only the operator in person may resume an ended Task; a CLI call on the host carries the same home credential an agent's shell could, so it cannot present that witness."
+    },
+    "worktree-discard": {
+      "route": "POST /api/orchestration/sessions/:threadId/worktree-settlement",
+      "exempt": "person-only",
+      "reason": "Only a person may discard a chat's worktree and branch; the route refuses agents, and a CLI call on the host carries the same home credential an agent's shell could."
     }
   },
   "cli": {
@@ -958,6 +963,18 @@
     "setup local": {
       "exempt": "local-host",
       "reason": "First-run setup of this machine/hosted target."
+    },
+    "setup-bundle export": {
+      "exempt": "person-only",
+      "reason": "The Station operator reviews and transfers setup across Stations through the Feature Preview."
+    },
+    "setup-bundle import": {
+      "exempt": "person-only",
+      "reason": "The Station operator reviews and transfers setup across Stations through the Feature Preview."
+    },
+    "setup-bundle preview": {
+      "exempt": "person-only",
+      "reason": "The Station operator reviews and transfers setup across Stations through the Feature Preview."
     },
     "shortcut": {
       "exempt": "local-host",

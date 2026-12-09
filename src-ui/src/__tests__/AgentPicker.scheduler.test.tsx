@@ -250,3 +250,43 @@ test("the engine-bound row reason names Station's engine", () => {
     "Automations run on Station's engine. This agent uses another engine.",
   );
 });
+
+describe('the scheduled Agent picker inside the New automation dialog', () => {
+  beforeEach(() => {
+    catalogRead.loaded = true;
+    catalogRead.settled = true;
+    catalogRead.failed = false;
+    useAgents.mockReturnValue([agent('station'), agent('reviewer')]);
+    document.documentElement.style.setProperty(
+      '--layer-surface-popover',
+      '9250',
+    );
+  });
+
+  test('opens above its dialog host, ready to filter', () => {
+    try {
+      // The dialog's layer, stated inline: jsdom loads no stylesheet.
+      render(
+        <div style={{ position: 'fixed', zIndex: 10000 }}>
+          <AgentPicker value="station" onChange={vi.fn()} />
+        </div>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: /station/ }));
+
+      const picker = screen.getByRole('dialog', {
+        name: 'Choose scheduled Agent',
+      });
+      const overlay = picker.closest<HTMLElement>(
+        '.responsive-surface-overlay',
+      );
+      expect(
+        overlay?.style.getPropertyValue('--responsive-host-raised-layer'),
+      ).toBe('10001');
+      expect(document.activeElement).toBe(
+        screen.getByRole('textbox', { name: 'Filter agents' }),
+      );
+    } finally {
+      document.documentElement.style.removeProperty('--layer-surface-popover');
+    }
+  });
+});

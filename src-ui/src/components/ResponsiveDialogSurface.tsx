@@ -24,7 +24,12 @@ import { tabStops, wrapTabFocus } from '../utils/focusable';
 import { ComposerTextarea } from './ComposerChoiceSummary';
 import { useDialogHistoryHost } from './DialogHistoryHost';
 import { registerDialogHistory } from './dialog-history';
-import { type OverlayLayer, OverlayLayerContext } from './overlay-layer';
+import {
+  hostLayerOf,
+  layerToken,
+  type OverlayLayer,
+  OverlayLayerContext,
+} from './overlay-layer';
 import { useResponsiveSheetGesture } from './useResponsiveSheetGesture';
 
 type InitialFocusPolicy = 'always' | 'desktop' | 'panel';
@@ -362,6 +367,27 @@ export function ResponsiveDialogSurface({
     };
   }, [anchorRef, isMobile, open, yieldingParent]);
 
+  // A popover opened from a surface on a higher layer — a picker inside a
+  // dialog, a sheet from the system layer — would paint BEHIND its own host
+  // at `--layer-surface-popover`. It takes the layer just above whatever hosts
+  // its trigger instead, read from computed style (`hostLayerOf`), so no
+  // caller has to know which host it sits in.
+  const [hostRaisedLayer, setHostRaisedLayer] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!open || resolvedLayer !== 'popover') {
+      setHostRaisedLayer(null);
+      return;
+    }
+    const ownLayer = layerToken('--layer-surface-popover');
+    const hostLayer = hostLayerOf(
+      anchorRef?.current ?? returnFocusTarget ?? null,
+      parentOverlay,
+    );
+    setHostRaisedLayer(
+      Number.isFinite(ownLayer) && hostLayer >= ownLayer ? hostLayer + 1 : null,
+    );
+  }, [anchorRef, open, parentOverlay, resolvedLayer, returnFocusTarget]);
+
   useLayoutEffect(() => {
     if (!open) {
       capturedReturnFocus.current = false;
@@ -584,6 +610,11 @@ export function ResponsiveDialogSurface({
       style={{
         ...visualViewport.style,
         ...anchorVars,
+        ...(hostRaisedLayer !== null
+          ? ({
+              '--responsive-host-raised-layer': hostRaisedLayer,
+            } as CSSProperties)
+          : {}),
         ...overlayStyle,
         ...(!open ? { display: 'none' } : {}),
       }}

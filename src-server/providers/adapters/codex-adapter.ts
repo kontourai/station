@@ -1070,6 +1070,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     connectionId: engineConnectionId('codex'),
     builtin: true,
     engineId: engineId('codex'),
+    privateMemoryFirstTurn: true as const,
     abortSettlement: 'await',
     workloadScope: 'engine-process' as const,
     recovery: {

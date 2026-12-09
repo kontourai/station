@@ -113,10 +113,16 @@
      refusal, focus lands here, and the field must still say where. */
   border-color: var(--st-danger);
 }
+/* One control treatment for the form's inputs, selects and the Agent
+   trigger: the same height, border and fill, in the body face. Only a cron
+   field is code, and the cron editor styles its own. */
 .schedule__field input,
 .schedule__field textarea,
-.schedule__field select {
-  padding: 0.625rem 0.75rem;
+.schedule__field select,
+.schedule__field .agent-picker__trigger {
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
   font-size: var(--st-prose);
   /* The UI font: a name, a chat choice or an instruction is prose. Mono stays
      in the cron fields, the syntax table and the next-fire times below. */
@@ -125,15 +131,27 @@
   color: var(--text-primary);
   border: 1px solid var(--border-primary);
   border-radius: 0.5rem;
-  outline: none;
-  resize: vertical;
   transition:
     border-color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
 }
+/* The text controls draw their focus as the ring below; the Agent trigger
+   keeps the global keyboard-focus outline. */
+.schedule__field input,
+.schedule__field textarea,
+.schedule__field select {
+  outline: none;
+}
+.schedule__field textarea {
+  resize: vertical;
+}
+.schedule__field input[type="checkbox"] {
+  min-height: 0;
+}
 .schedule__field input:focus,
 .schedule__field textarea:focus,
-.schedule__field select:focus {
+.schedule__field select:focus,
+.schedule__field .agent-picker__trigger:focus-visible {
   border-color: var(--accent-primary);
   box-shadow: 0 0 0 3px
     color-mix(in srgb, var(--accent-primary) 12%, transparent);
@@ -145,17 +163,18 @@
 }
 
 /* ── Friendly schedule modes ── */
-.schedule-mode-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
+/* The schedule stacks a choice, its fields and a summary: they need more air
+   than a label needs from its control. */
+.schedule__field--schedule > .schedule-mode-editor__tabs ~ * {
+  margin-block-start: var(--k-space-2);
 }
 
 /* The mode tabs are the shared segmented control (components/Segmented.css);
    only the equal widths are the form's own. */
 fieldset.schedule-mode-editor__tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   margin: 0;
   min-inline-size: 0;
 }
@@ -166,7 +185,6 @@ fieldset.schedule-mode-editor__tabs {
   outline-offset: 2px;
 }
 
-.schedule-mode-editor__row,
 .schedule-mode-editor__time-row {
   display: flex;
   align-items: center;
@@ -174,14 +192,9 @@ fieldset.schedule-mode-editor__tabs {
   flex-wrap: wrap;
 }
 
-.schedule-mode-editor__sentence,
 .schedule-mode-editor__time-row > span:first-child {
   color: var(--text-secondary);
   font-size: var(--st-prose);
-}
-
-.schedule-mode-editor__number {
-  width: 5.5rem;
 }
 
 .schedule-mode-editor__weekly {
@@ -191,9 +204,9 @@ fieldset.schedule-mode-editor__tabs {
 }
 
 .schedule-mode-editor__days {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 0.375rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
   margin: 0;
   padding: 0;
   min-width: 0;
@@ -201,8 +214,10 @@ fieldset.schedule-mode-editor__tabs {
 }
 
 .schedule-mode-editor__day {
-  min-width: 0;
-  min-height: 42px;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  flex: none;
+  padding: 0;
   border: 1px solid var(--border-primary);
   border-radius: 50%;
   background: var(--bg-secondary);
@@ -232,14 +247,19 @@ fieldset.schedule-mode-editor__tabs {
   );
 }
 
-.schedule-mode-editor__local-label,
-.schedule-mode-editor__note {
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
+.schedule-mode-editor__time-row input[type="time"] {
+  inline-size: auto;
+}
+.schedule-mode-editor__time-row input[type="number"] {
+  inline-size: 6rem;
 }
 
-.schedule-mode-editor__note {
-  line-height: 1.45;
+/* Why Create is disabled, at the start of the footer's action row. */
+.schedule__submit-hint {
+  margin-inline-end: auto;
+  align-self: center;
+  color: var(--text-muted);
+  font-size: var(--k-text-sm);
 }
 
 /* ── Divider between form sections ── */
@@ -420,8 +440,8 @@ fieldset.schedule-mode-editor__tabs {
   background: color-mix(in srgb, var(--k-text) 5%, transparent);
   padding: 0.2rem 0.5rem;
   border-radius: 0.375rem;
-  font-family: var(--font-mono);
   font-size: var(--st-label);
+  font-variant-numeric: tabular-nums;
   border: 1px solid var(--border-primary);
 }
 
@@ -455,11 +475,21 @@ fieldset.schedule-mode-editor__tabs {
     font-size: var(--st-heading);
   }
 
+  /* Seven 44px circles do not fit a phone sheet's width: the row becomes
+     seven equal columns, each a 44px-tall pill whose gap completes the 44px
+     spacing between targets. */
+  .schedule-mode-editor__days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--k-space-1);
+  }
   .schedule-mode-editor__day {
-    min-height: 44px;
+    inline-size: auto;
+    block-size: 44px;
+    border-radius: var(--st-radius-pill);
   }
 
-  /* "Exact interval" stays on one line in a third of a phone's width. */
+  /* Four repeat tabs stay on one line in a phone's width. */
   .schedule-mode-editor__tab {
     padding-inline: var(--k-space-2);
   }
@@ -489,14 +519,18 @@ fieldset.schedule-mode-editor__tabs {
   color: var(--text-muted);
 }
 
+/* Layer and anchoring belong to `ResponsiveDialogSurface` and the shared
+   `.composer-popover-*` shell; a z-index here is trapped inside the overlay's
+   stacking context and could never lift the panel above its dialog. */
 .agent-picker__dropdown {
-  z-index: calc(var(--layer-dialog) + 1);
-  background: var(--st-overlay);
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-radius-card);
-  max-height: 280px;
-  overflow: auto;
-  box-shadow: var(--st-elev-2);
+  --composer-popover-width: 440px;
+}
+/* The trigger, the list and a click outside already say where this is and
+   how to leave on desktop; the phone sheet keeps its title and close. */
+.composer-popover-overlay:not([data-sheet])
+  > .agent-picker__dropdown
+  > .responsive-dialog-header {
+  display: none;
 }
 
 .agent-picker__filter-wrap {

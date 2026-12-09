@@ -628,6 +628,7 @@ export type StationSection =
 
 export type NavigationView =
   | { type: 'home' }
+  | { type: 'chats'; chatId?: string }
   | { type: 'agents' }
   | { type: 'agent-new' }
   | {

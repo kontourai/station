@@ -1,0 +1,7 @@
+{
+  "revision": "a26c4b3c6ba151f5b084babfb2728a0184bb43b1",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the denial sentence against desktop.rs: on macOS browse() sends one plain mDNS query (socket2 on the first private IPv4 interface) before ServiceDaemon::new(); EHOSTUNREACH/EPERM/EACCES map to permission-denied (unit-tested with an injected send), and the native adapter attaches the macOS remedy shown by the Nearby panel. A real denied prompt was not observed.","inputs":["docs/guides/connections.md","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]}
+  ]
+}

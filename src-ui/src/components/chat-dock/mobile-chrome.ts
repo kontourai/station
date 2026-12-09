@@ -55,5 +55,9 @@ export function isMobileDockFullscreen({
  * predicate.
  */
 export function isDockOwnedViewType(viewType: string): boolean {
-  return viewType !== 'layout' && viewType !== 'workspace-pane';
+  return (
+    viewType !== 'layout' &&
+    viewType !== 'workspace-pane' &&
+    viewType !== 'chats'
+  );
 }

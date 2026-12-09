@@ -201,7 +201,7 @@ records delivery differences.
 
 - **Run** (delegated run) — a Session plus the delegated tasks it started, directly or through its own delegated tasks, shown together in Home and the chat inbox: the root row leads, and its **subtasks** fold under it with a count ("2 subtasks") and a per-state summary of those subtasks ([run grouping](../src-ui/src/views/sessions/run-groups.ts)). A task joins a run only through a recorded parent link (the parent's thread id, or a task id that matches exactly one scoped owner); shared characteristics never join unrelated work. In Home and the inbox, a durable Task also folds its owned chats as **sessions**; a recorded delegation link takes precedence when both relationships exist. Not the same as an **Agent run**, which is one agent's work inside one Session.
 - **Direct chat** — an immediate conversation entry point. Starting a direct chat does not silently create or infer a Task.
-- **Automation** — scheduled work: a trigger (a cron, interval or one-time schedule), an **automation target**, and a delivery. Each run of a targeted automation is a framed Station turn in its conversation, on that conversation's engine, under its normal approval mode. The surface is **Automations** (`/automations`; `/schedule` redirects); the wire names stay `scheduler` (`/api/scheduler/*`, `SCHEDULER_OPERATOR_SURFACE`). A job with no target is the legacy Station-engine run whose output is a file. Its `name` is an internal slug that routes and runs are keyed by; people read and rename its display name (`displayName`, falling back to the slug). GitHub event rules (#3439) are a future trigger, not a separate product; each such rule has a mode: `off`, `observe` (records `would-start`/`suppressed` decisions and never acts) or `live`. See [the decision](decisions/automations-unify-schedules.md).
+- **Automation** — scheduled work: a trigger (a cron, interval or one-time schedule), an **automation target**, and a delivery. Each run of a targeted automation is a framed Station turn in its conversation, on that conversation's engine, under its normal approval mode. The surface is **Automations** (`/automations`; `/schedule` redirects); the wire names stay `scheduler` (`/api/scheduler/*`, `SCHEDULER_OPERATOR_SURFACE`). A job with no target is the legacy Station-engine run whose output is a file. Its `name` is an internal slug that routes and runs are keyed by; people read and rename its display name (`displayName`, falling back to the slug). Completed GitHub workflow runs can trigger Automations through the GitHub automation feature previews (#3439). Each rule has a mode: `off`, `observe` (records `would-start`/`suppressed` decisions and never acts) or `live`. See [the decision](decisions/automations-unify-schedules.md).
 - **Automation target** — where an automation's runs land (`SchedulerJob.target`): an existing conversation, or a **dedicated** conversation the automation owns, started by its first run. A run acts as the automation's recorded creator; an agent may target only its own conversation.
 - **Milestone** — one moment the Station's operator waits for in one of their own chats: a turn finished, was stopped or failed, or a chat needs a person. A session id and a time only, never text and never a conversation. The **milestone feed** (`milestone-feed` Feature Preview, `station milestones`) is a read you repeat: Station answers it at once from its event record and holds nothing between two reads, so it is not a log you subscribe to, and it covers the events still in the live record (a chat attached from outside Station is not in it yet). Only the operator reads it. See the [API](reference/api.md#milestone-feed).
 - **Check-back** — a one-time follow-up an agent schedules into its own conversation (`schedule_wake_up`): at most 24 hours ahead, 3 waiting per chat, 20 per hour. The chat lists its check-backs with the automations targeting it, under "Automations". Not "wake-up" in user-facing copy.
@@ -421,12 +421,10 @@ retired names.
 > tab groups and splits; a pane or page may hold **panels**. The user's choices
 > across all of that are the **arrangement**.
 
-## Shell kernel and distribution manifests (designed, not built)
+## Shell kernel and distribution manifests
 
 These terms name accepted design in
 [design/shell-plugins-distributions.md](design/shell-plugins-distributions.md).
-Nothing computes them yet except where an entry says so. Use them only for
-that design until their slices ship.
 
 - **Distribution** — always qualify it. **Release distribution** is how Station
   binaries reach users: trains and channels
@@ -447,9 +445,10 @@ that design until their slices ship.
   default filler. Today's Home-role grant is the existing partial case
   ([`workspace-home-role.ts`](../packages/contracts/src/workspace-home-role.ts)).
 - **Safe mode** — a kernel boot state that loads no plugin browser code and
-  shows sign-in, Settings and the plugin manager. It is not built. It is
-  unrelated to the `--safe-mode` flag that `station triage` passes to the
-  Claude CLI.
+  gives the Station operator access to installed-plugin recovery.
+  [Safe mode guide](guides/plugins.md#safe-mode)
+  [`station triage`](../packages/cli/src/commands/triage.ts) passes its own
+  `--safe-mode` flag to the Claude CLI for the triage subprocess.
 - **Layout subject** — the project a Layout is *about*, separate from its
   owner (`LayoutOwner`). A project layout's subject is its project; a Board
   has none; a personal project layout is principal-owned with a project
