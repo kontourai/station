@@ -1,4 +1,3 @@
-import { join } from 'node:path';
 import type { RepositoryAcquisition } from '@kontourai/station-contracts/project';
 import { expect } from '@playwright/test';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -164,15 +163,8 @@ for (const width of [1440, 390]) {
         await cancel.press('Escape');
         await expect(creating).toBeVisible();
         await expect(page.locator('.responsive-sheet-handle')).toHaveCount(0);
-        const saveShot = (screen: string) =>
-          process.env.STATION_LANE_K_SHOTS
-            ? join(
-                process.env.STATION_LANE_K_SHOTS,
-                `${screen}-${width}-${theme}.png`,
-              )
-            : testInfo.outputPath(`${screen}-${width}-${theme}.png`);
         await creating.screenshot({
-          path: saveShot('projects-04'),
+          path: testInfo.outputPath(`projects-04-${width}-${theme}.png`),
           animations: 'disabled',
         });
 
@@ -205,7 +197,7 @@ for (const width of [1440, 390]) {
           expect(primary!.y).toBeLessThan((await aside.boundingBox())!.y);
         }
         await recovery.screenshot({
-          path: saveShot('projects-05'),
+          path: testInfo.outputPath(`projects-05-${width}-${theme}.png`),
           animations: 'disabled',
         });
         await aside.click();

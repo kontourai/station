@@ -107,8 +107,8 @@ without adding a model API key:
    is interrupted, reopen **New project** and choose **Finish setup**. Station
    rechecks the clone before creation and retains its source and exact commit.
    Then add documents or connected tools in **Files & connections**. See
-   [repository setup and recovery](../guides/connections.md#start-a-project-from-a-repository)
-   and [document import](../guides/knowledge.md#import-documents-from-your-computer).
+   [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
+   and [document import](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#import-documents-from-your-computer).
    From a chat draft, open its Project picker and choose **Create project**.
    Enter a name for a blank Project or choose what to start with. Station
    selects the created Project and keeps the draft ready to send.

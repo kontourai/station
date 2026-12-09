@@ -351,14 +351,10 @@ for (const width of [1440, 390]) {
             fieldBounds.y + fieldBounds.height,
           );
         }
-        const saveShot = () =>
-          process.env.STATION_LANE_K_SHOTS
-            ? join(
-                process.env.STATION_LANE_K_SHOTS,
-                `project-search-${width}-${theme}.png`,
-              )
-            : testInfo.outputPath(`project-search-${width}-${theme}.png`);
-        await palette.screenshot({ path: saveShot(), animations: 'disabled' });
+        await palette.screenshot({
+          path: testInfo.outputPath(`project-search-${width}-${theme}.png`),
+          animations: 'disabled',
+        });
         await input.fill('removed scope');
         await expect(
           palette.getByText("Can't find that project on this Station."),
