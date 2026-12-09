@@ -208,6 +208,10 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         // must be absent here, or its presence later proves nothing. Asserted
         // once before any poll, so a fixture that never paired reports THAT
         // rather than the auth limiter's 429 thirty seconds later.
+        await expect(
+          page.locator('main#station-main'),
+          'the paired browser must mount the shell before its session is revoked',
+        ).toBeAttached({ timeout: 15_000 });
         expect(
           await protectedRouteStatus(page),
           'the paired fixture must reach a protected route — this device holds a real issued session',
