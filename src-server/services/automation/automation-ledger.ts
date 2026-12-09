@@ -2826,7 +2826,7 @@ class SqliteAutomationLedger implements AutomationLedger {
       };
       for (const row of this.db
         .prepare('SELECT * FROM automation_poll_state')
-        .all() as unknown as PollStateRow[])
+        .all() as PollStateRow[])
         add(
           row.source_id,
           {
