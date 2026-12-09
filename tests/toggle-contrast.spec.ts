@@ -35,6 +35,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { build } from 'esbuild';
 import { contrastRatio } from './helpers/color-contrast';
+import { workspaceConnectSource } from './helpers/workspace-connect-source';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -60,14 +61,14 @@ const HARNESS_SOURCE = `
 import './src-ui/src/index.css';
 import './src-ui/src/views/page-layout.css';
 import './src-ui/src/views/SettingsView.css';
-import './src-ui/src/workspace-panes/browser-pane/BrowserPane.css';
+import './src-ui/src/views/settings/BrowserDevicesSection.css';
 import { createRoot } from 'react-dom/client';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toggle } from './src-ui/src/components/Toggle';
 import { SettingsToggle } from './src-ui/src/views/settings/feature-toggle';
 import { PageRow } from './src-ui/src/components/PageRow';
-import { BrowserAgentSettingsPanel } from './src-ui/src/workspace-panes/browser-pane/BrowserAgentSettingsPanel';
+import { BrowserAgentSettingsPanel } from './src-ui/src/views/settings/BrowserAgentSettingsPanel';
 
 function Row({ label, initial, size }) {
   const [checked, setChecked] = useState(initial);
@@ -129,9 +130,7 @@ function Gallery() {
       <Feature label="Feature on" initial={true} />
       <PageRowToggle label="Row off" initial={false} />
       <PageRowToggle label="Row on" initial={true} />
-      <div className="browser-pane" style={{ height: 'auto' }}>
-        <BrowserAgentSettingsPanel apiBase="" api={api} projectSlug="alpha" />
-      </div>
+      <BrowserAgentSettingsPanel apiBase="" api={api} projectSlug="alpha" />
     </div>
   );
 }
@@ -151,7 +150,11 @@ test.beforeAll(async () => {
     bundle: true,
     format: 'iife',
     jsx: 'automatic',
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: {
+      'process.env.NODE_ENV': '"production"',
+      'import.meta.env': '{"DEV":false}',
+    },
+    plugins: [workspaceConnectSource],
     // Fonts and favicons do not affect any colour measured here. Root-absolute
     // ones are served by the app, and the vendor's relative font files are
     // emptied rather than inlined.
@@ -174,10 +177,16 @@ test.beforeAll(async () => {
 });
 
 async function mount(page: Page, theme: (typeof THEMES)[number]) {
-  await page.setContent(
-    `<!doctype html><html data-theme="${theme}"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+  const origin = 'http://toggle-contrast.localhost/';
+  await page.route(origin, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><html data-theme="${theme}"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="margin:0"><div id="host" style="padding:16px;color:var(--text-primary)"><div id="root"></div><span data-testid="paint-probe">Probe</span></div></body></html>`,
+    }),
   );
+  await page.goto(origin);
+  await page.unroute(origin);
   await page.addStyleTag({ content: harnessStyles });
   // A reading taken mid-transition reports the previous state's colour.
   await page.addStyleTag({
@@ -445,7 +454,7 @@ test.describe('shared Toggle track contrast (#2441)', () => {
     }
   });
 
-  test('at 390px the Browser pane switch keeps its state word, fits, and has a 44px hit area', async ({
+  test('at 390px the Browser settings switch keeps its state word, fits, and has a 44px hit area', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -454,7 +463,9 @@ test.describe('shared Toggle track contrast (#2441)', () => {
       const sw = page.getByRole('switch', {
         name: "Let agents run JavaScript in this Project's pages",
       });
-      const word = page.locator('.browser-pane .station-toggle__state');
+      const word = page
+        .getByRole('region', { name: 'Agent JavaScript' })
+        .locator('.station-toggle__state');
       await expect(word).toHaveText('Off');
       await expect(word).toHaveAttribute('aria-hidden', 'true');
       await sw.click();
@@ -465,7 +476,7 @@ test.describe('shared Toggle track contrast (#2441)', () => {
       expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
       expect(
         await hitAreaReach(sw),
-        'Browser pane switch 44px hit area around the track',
+        'Browser settings switch 44px hit area around the track',
       ).toEqual([true, true, true, true]);
       expect(
         await page.evaluate(

@@ -9,17 +9,20 @@ type DeveloperPreview =
 
 export async function seedDeveloperPreview(
   page: Page,
-  preview: DeveloperPreview,
+  ...previews: DeveloperPreview[]
 ) {
-  await page.addInitScript((key) => {
+  await page.addInitScript((keys) => {
     localStorage.setItem(
       'station-device-settings-v1',
       JSON.stringify({
         version: 2,
-        values: { developerToolsEnabled: true, [key]: true },
+        values: {
+          developerToolsEnabled: true,
+          ...Object.fromEntries(keys.map((key) => [key, true])),
+        },
       }),
     );
-  }, preview);
+  }, previews);
   await page.route('**/api/me/preferences', (route) => {
     if (route.request().method() !== 'GET')
       return rejectUnexpectedFixtureRequest(route);
