@@ -658,6 +658,61 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     );
   }, 15_000);
 
+  test('answers busy when a previously listed folder has one timed-out verification probe', async () => {
+    const { call, projects, store, previews } = await setup();
+    const repo = createRepository();
+    const checkout = join(repo, '..', 'kept');
+    git(repo, 'worktree', 'add', '--quiet', '-b', 'kept', checkout);
+    projects.set('one', {
+      id: 'project-one',
+      slug: 'one',
+      workingDirectory: repo,
+    });
+    recordWorktree(store, 'kept', repo, checkout);
+    await previews.setEnabled('kept-worktree-sizes', true);
+    const route = '/api/projects/one/worktrees';
+    expect(await call(READ_ONLY, 'GET', route)).toMatchObject({
+      status: 200,
+      json: {
+        data: { kept: [{ conversationId: 'kept', folderState: 'present' }] },
+      },
+    });
+    const probing = deferred();
+    const release = deferred();
+    const realpath = fsPromises.realpath;
+    vi.spyOn(fsPromises, 'realpath').mockImplementation(async (...args) => {
+      if (args[0] === checkout) {
+        probing.resolve();
+        await release.promise;
+      }
+      return realpath(...args);
+    });
+    const open = vi.spyOn(fsPromises, 'opendir');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const reading = call(READ_ONLY, 'GET', `${route}/sizes`);
+      await probing.promise;
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(await reading).toMatchObject({
+        status: 200,
+        json: {
+          data: {
+            complete: true,
+            sizes: [
+              {
+                conversationId: 'kept',
+                size: { state: 'not-measured', reason: 'busy' },
+              },
+            ],
+          },
+        },
+      });
+      expect(open.mock.calls.some(([path]) => path === checkout)).toBe(false);
+    } finally {
+      release.resolve();
+    }
+  });
+
   test('shares two hung filesystem slots between sizes and the list without starting another probe', async () => {
     const { call, projects, store, previews } = await setup();
     const repo = createRepository();

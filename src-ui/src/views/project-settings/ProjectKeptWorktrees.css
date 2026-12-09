@@ -22,6 +22,9 @@
 
 .project-kept-worktrees__size {
   display: block;
-  white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.project-kept-worktrees__size-reason {
+  color: var(--k-text-muted);
 }

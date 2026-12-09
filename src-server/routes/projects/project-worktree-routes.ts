@@ -102,22 +102,17 @@ export function createProjectWorktreeRoutes(deps: {
       const data = deps.worktreeSizes.read(
         JSON.stringify([project.id, authority.mode, authority.userId]),
         result.present,
+        { projectId: project.id, retry: c.req.query('retry') === '1' },
       );
-      if (deps.worktreeSizes.busy()) {
-        const answered = new Set(
-          data.sizes.map(({ conversationId }) => conversationId),
-        );
-        for (const row of result.inventory.kept) {
-          if (answered.has(row.conversationId) || row.folderState !== 'unread')
-            continue;
-          data.sizes.push({
-            conversationId: row.conversationId,
-            size: {
-              state: 'not-measured',
-              reason: row.turnRunning ? 'turn-running' : 'busy',
-            },
-          });
-        }
+      for (const row of result.inventory.kept) {
+        if (row.folderState !== 'unread') continue;
+        data.sizes.push({
+          conversationId: row.conversationId,
+          size: {
+            state: 'not-measured',
+            reason: 'busy',
+          },
+        });
       }
       return c.json({ success: true, data }, 200, NO_STORE);
     } catch (error) {

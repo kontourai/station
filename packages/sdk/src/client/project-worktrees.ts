@@ -22,10 +22,11 @@ export async function getProjectWorktrees(
 export async function getProjectWorktreeSizes(
   apiBase: string,
   slug: string,
-  options?: ClientRequestOptions,
+  options?: ClientRequestOptions & { retry?: boolean },
 ): Promise<ProjectWorktreeSizesRead> {
+  const retry = options?.retry ? '?retry=1' : '';
   const response = await getJson(
-    `${apiBase}/api/projects/${encodeURIComponent(slug)}/worktrees/sizes`,
+    `${apiBase}/api/projects/${encodeURIComponent(slug)}/worktrees/sizes${retry}`,
     options,
   );
   return readEnvelopeData<ProjectWorktreeSizesRead>(

@@ -2217,33 +2217,44 @@ describe('Kept worktrees in Chat workspace', () => {
         await screen.findByRole('button', {
           name: 'Measured',
           description:
-            '1.0 KB. Shared storage can make this estimate larger than the space freed when you remove the folder.',
+            '1.0 KB Sizes are estimates. Shared storage can change how much space removal frees.',
         }),
       ).toBe(measured);
       expect(
+        screen.getByText(
+          'Sizes are estimates. Shared storage can change how much space removal frees.',
+        ).hidden,
+      ).toBe(false);
+      expect(screen.getByText('Reached one million entries.').hidden).toBe(
+        false,
+      );
+      expect(
         screen.getByRole('button', {
           name: 'Partial',
-          description:
-            'More than 2.0 KB. Station stopped counting after one million entries.',
+          description: 'At least 2.0 KB Reached one million entries.',
         }),
       ).toBeTruthy();
       expect(
         screen.getByRole('button', {
           name: 'Unknown',
-          description: 'Size unknown. Station could not read this folder.',
+          description: 'Size unknown Could not read folder.',
         }),
       ).toBeTruthy();
     },
   );
 
-  function mountSizeRows(answer: () => Response, turnRunning = false) {
+  function mountSizeRows(
+    answer: (search: string) => Response,
+    turnRunning = false,
+  ) {
     sdkMocks.previews = [{ id: 'kept-worktree-sizes', enabled: true }];
     const sizeRead = vi.fn(answer);
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string) => {
-        const path = new URL(input).pathname;
-        if (path === '/api/projects/demo/worktrees/sizes') return sizeRead();
+        const { pathname: path, search } = new URL(input);
+        if (path === '/api/projects/demo/worktrees/sizes')
+          return sizeRead(search);
         if (path !== '/api/projects/demo/worktrees')
           throw new Error(`Unexpected request: ${input}`);
         return Response.json({
@@ -2314,39 +2325,82 @@ describe('Kept worktrees in Chat workspace', () => {
       fireEvent.click(retry);
       expect(
         await screen.findByText('1.0 KB', {
-          selector: '.project-kept-worktrees__size',
+          selector: '.project-kept-worktrees__size > span:first-child',
         }),
       ).toBeTruthy();
     },
   );
 
-  test('shows that measurement is paused while a turn is running', async () => {
-    mountSizeRows(
-      () =>
-        Response.json({
-          success: true,
-          data: {
-            sizes: [
-              {
-                conversationId: 'chat',
-                size: { state: 'not-measured', reason: 'turn-running' },
-              },
-            ],
-            complete: true,
-          },
-        }),
-      true,
+  const sized = {
+    state: 'measured',
+    bytes: 1024,
+    measuredAt: '2026-12-01T00:00:00.000Z',
+  };
+  function oneSize(size: object) {
+    return Response.json({
+      success: true,
+      data: {
+        sizes: [{ conversationId: 'chat', size }],
+        complete: true,
+      },
+    });
+  }
+
+  test('shows a visible unreadable reason and retries it on request', async () => {
+    const { sizeRead } = mountSizeRows((search) =>
+      oneSize(search === '?retry=1' ? sized : { state: 'unreadable' }),
+    );
+    expect((await screen.findByText('Could not read folder.')).hidden).toBe(
+      false,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Retry worktree sizes' }),
     );
     expect(
-      await screen.findByRole('button', {
-        name: 'Kept chat',
-        description: 'Measuring paused during turn',
-      }),
-    ).toBeTruthy();
-    expect(screen.queryByText('Measuring…')).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Retry worktree sizes' }),
-    ).toBeNull();
+      (
+        await screen.findByText('1.0 KB', {
+          selector: '.project-kept-worktrees__size > span:first-child',
+        })
+      ).hidden,
+    ).toBe(false);
+    expect(sizeRead).toHaveBeenLastCalledWith('?retry=1');
+  });
+
+  test('polls a paused measurement and updates it after the turn ends without reloading', async () => {
+    vi.useFakeTimers();
+    focusManager.setFocused(true);
+    const { view, sizeRead } = mountSizeRows(
+      () => oneSize({ state: 'not-measured', reason: 'turn-running' }),
+      true,
+    );
+    try {
+      await act(async () => vi.advanceTimersByTimeAsync(100));
+      expect(
+        screen.getByRole('button', {
+          name: 'Kept chat',
+          description: 'Measuring paused during turn',
+        }),
+      ).toBeTruthy();
+      expect(screen.queryByText('Measuring…')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Retry worktree sizes' }),
+      ).toBeNull();
+      sizeRead.mockImplementationOnce(() => oneSize(sized));
+      await act(async () => vi.advanceTimersByTimeAsync(14_000));
+      expect(sizeRead).toHaveBeenCalledTimes(1);
+      await act(async () => vi.advanceTimersByTimeAsync(1_000));
+      expect(sizeRead).toHaveBeenCalledTimes(2);
+      expect(
+        screen.getByText('1.0 KB', {
+          selector: '.project-kept-worktrees__size > span:first-child',
+        }).hidden,
+      ).toBe(false);
+      expect(screen.queryByText('Running')).toBeNull();
+    } finally {
+      view.unmount();
+      focusManager.setFocused(undefined);
+      vi.useRealTimers();
+    }
   });
 
   test('polls only in a visible page, then clears the queued announcement and offers retry', async () => {
@@ -2371,9 +2425,9 @@ describe('Kept worktrees in Chat workspace', () => {
       expect(
         screen
           .getByText('Measuring…', {
-            selector: '.project-kept-worktrees__size',
+            selector: '.project-kept-worktrees__size > span:first-child',
           })
-          .getAttribute('aria-busy'),
+          .parentElement?.getAttribute('aria-busy'),
       ).toBe('true');
       expect(sizeRead).toHaveBeenCalledTimes(1);
       await act(async () => vi.advanceTimersByTimeAsync(3_000));

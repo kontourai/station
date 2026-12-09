@@ -3,11 +3,12 @@ export const WORKTREE_PROBE_MS = 2_000;
 
 export class WorktreeFilesystemBusy extends Error {}
 
-/** A timed-out call holds its slot until the OS returns. */
+/** A started call holds its slot until the OS returns, even after cancellation. */
 export function createWorktreeFilesystemBudget() {
   let active = 0;
   let hung = 0;
   const waiting = new Set<() => void>();
+  const available = new Set<() => void>();
   const busy = () => hung >= FILESYSTEM_SLOTS;
   const wake = () => {
     for (const notify of waiting) notify();
@@ -34,23 +35,36 @@ export function createWorktreeFilesystemBudget() {
     signal?.throwIfAborted();
     active++;
     let overdue = false;
-    const timer = setTimeout(() => {
+    const markHung = () => {
+      if (overdue) return;
       overdue = true;
       hung++;
       if (busy()) wake();
-    }, WORKTREE_PROBE_MS);
+    };
+    const timer = setTimeout(markHung, WORKTREE_PROBE_MS);
     timer.unref();
+    signal?.addEventListener('abort', markHung, { once: true });
     try {
       return await operation();
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', markHung);
+      const wasBusy = busy();
       if (overdue) hung--;
       active--;
       wake();
+      if (wasBusy) for (const notify of available) notify();
     }
   }
 
-  return { busy, run };
+  return {
+    busy,
+    run,
+    onAvailable(notify: () => void): () => void {
+      available.add(notify);
+      return () => available.delete(notify);
+    },
+  };
 }
 
 export type WorktreeFilesystemBudget = ReturnType<

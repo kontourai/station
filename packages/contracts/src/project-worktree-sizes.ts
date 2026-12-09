@@ -7,6 +7,7 @@ export type ProjectWorktreeSize =
         | 'time'
         | 'entries'
         | 'other-device'
+        | 'changed'
         | 'links-changed'
         | 'link-limit'
         | 'directory-limit';

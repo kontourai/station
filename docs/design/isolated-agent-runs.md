@@ -267,8 +267,8 @@ listed in the [API reference](../reference/api.md#kept-project-worktrees).
 
 The **Kept worktree sizes** preview queues a separate background metadata
 read after listing verified folders. The request can return before the
-walk starts. A single reader measures the least recently active folder
-first. It walks without following symbolic links or
+walk starts. A single reader rotates across Projects and measures the least
+recently active folder in each Project first. It walks without following symbolic links or
 descending onto another device. POSIX sizes use allocated blocks and Windows
 sizes use logical bytes. Shared hard-linked bytes count only when every link
 was found in the folder. Windows volumes without enough link metadata can
@@ -277,10 +277,14 @@ estimate counts more than once. Its number describes the folder's estimated
 size, and the space reclaimed can differ. Station limits each walk to one
 minute, one million entries, 250,000 hard-link groups, and 16 MiB of pending
 directory paths. The five-second request budget covers its list read only.
-A timed-out walk can report its partial count once. Up to 512 completed
-results stay in memory for 24 hours or until chat activity changes. A turn
-starting cancels that chat's measurement. Turning off the preview, stopping
-Station, or five minutes without a size request stops queued and active work.
+A timed-out walk keeps its partial count for one hour. Unreadable results
+can be retried immediately and otherwise expire after 30 seconds. Other
+results stay in memory for up to 24 hours. The cache holds 512 entries and
+activity changes invalidate a result. A turn starting cancels that chat's
+measurement. Turning off the preview, stopping Station, or five minutes
+without a new queue entry or explicit retry stops queued and active work.
+An aborted walk releases the reader. Its pending filesystem call still holds
+one of the two shared slots until it returns.
 
 An ephemeral start
 (a webhook delivery) is hidden and never continued, so it keeps the cleanup
