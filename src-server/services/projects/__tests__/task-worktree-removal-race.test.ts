@@ -88,12 +88,21 @@ describe('Task worktree removal races (#4507)', () => {
     const { parent, repo, metadata } = await taskWorktree();
     const tip = git(metadata.path, 'rev-parse', 'HEAD').trim();
     const other = join(parent, 'late-task-checkout');
-    const service = new WorktreeProvisioningService(racingRunner(
-      (args) => args.includes('update-ref') && args.includes('-d'),
-      () => git(repo, 'worktree', 'add', '--force', other, metadata.branch),
-    ));
-    const result = await service.finalizeForTask({ metadata, taskId: 'task-race', terminalState: 'completed' });
-    expect(result).toMatchObject({ outcome: 'kept', reason: 'checked-out-elsewhere' });
+    const service = new WorktreeProvisioningService(
+      racingRunner(
+        (args) => args.includes('update-ref') && args.includes('-d'),
+        () => git(repo, 'worktree', 'add', '--force', other, metadata.branch),
+      ),
+    );
+    const result = await service.finalizeForTask({
+      metadata,
+      taskId: 'task-race',
+      terminalState: 'completed',
+    });
+    expect(result).toMatchObject({
+      outcome: 'kept',
+      reason: 'checked-out-elsewhere',
+    });
     expect(existsSync(metadata.path)).toBe(false);
     expect(git(other, 'branch', '--show-current').trim()).toBe(metadata.branch);
     expect(git(other, 'rev-parse', 'HEAD').trim()).toBe(tip);

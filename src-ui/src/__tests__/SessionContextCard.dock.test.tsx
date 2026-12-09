@@ -141,6 +141,7 @@ vi.mock(
       const settlement = {
         state: 'settled',
         outcome: 'discarded',
+        evidence: {},
         settledAt: new Date().toISOString(),
       };
       fixture.worktree = { ...fixture.worktree, settlement };
@@ -1424,6 +1425,66 @@ describe('the chat’s own worktree', () => {
     ).toHaveProperty('disabled', true);
   });
 
+  test.each([
+    [present.head, 'Leave folder, discard branch'],
+    [null, 'Leave folder and finish'],
+  ] as const)(
+    'leaving a folder sends the branch head shown (%s)',
+    async (head, label) => {
+      fixture.authority = AUTHORITY;
+      fixture.worktree = kept;
+      fixture.worktreeInspection = {
+        state: 'folder-not-worktree',
+        head,
+        pathKind: 'folder',
+        commitsNotOnBase: head !== null,
+        baseBranch: 'main',
+        leftByDiscard: false,
+        turnRunning: false,
+        branchCheckedOutElsewhere: false,
+      };
+      const row = await worktreeRow();
+      fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+      const dialog = within(await screen.findByRole('alertdialog'));
+      const button = await dialog.findByRole('button', { name: label });
+      expect(
+        dialog.getByText('/work/demo-worktrees/thread-1').getAttribute('dir'),
+      ).toBe('ltr');
+      fireEvent.click(button);
+      await waitFor(() => expect(fixture.discards).toHaveLength(1));
+      const { request } = fixture.discards[0] as {
+        request: Record<string, unknown>;
+      };
+      expect(request.leaveFolder).toBe(true);
+      expect(request.expectedHead).toBe(head ?? undefined);
+      expect(request.acceptUncommittedLoss).toBeUndefined();
+    },
+  );
+
+  test('Clear record sends only the empty-state choice', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.worktree = kept;
+    fixture.worktreeInspection = {
+      state: 'missing',
+      folderMissing: true,
+      nothingLeftToDiscard: true,
+      canClearRecord: true,
+    };
+    const row = await worktreeRow();
+    fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    fireEvent.click(
+      await dialog.findByRole('button', { name: 'Clear record' }),
+    );
+    await waitFor(() => expect(fixture.discards).toHaveLength(1));
+    expect(fixture.discards[0]).toMatchObject({
+      request: { requestKey: expect.any(String), expectedAbsent: true },
+    });
+    expect(
+      (fixture.discards[0] as { request: object }).request,
+    ).not.toHaveProperty('expectedHead');
+  });
+
   test('a worktree that is already gone, with no discard started, cannot be discarded', async () => {
     fixture.authority = AUTHORITY;
     fixture.worktree = kept;
@@ -1550,7 +1611,7 @@ describe('the chat’s own worktree', () => {
 
       fixture.worktree = {
         ...kept,
-        settlement: { state: 'settled', outcome: 'discarded' },
+        settlement: { state: 'settled', outcome: 'discarded', evidence: {} },
       };
       await act(async () => {
         await client.invalidateQueries({ queryKey: ['session-worktree'] });

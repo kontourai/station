@@ -40,7 +40,8 @@ export const TASK_WORKTREE_STORE_FILE = 'task-worktrees.json';
  * Why a terminal Task's worktree was kept instead of removed. `policy`:
  * its cleanup policy keeps it. `uncommitted` / `unpushed`: removing it would
  * lose work. `session-running`: a Session in it has a running turn, and
- * finalization is retried when that turn ends. `failed`: finalization
+ * finalization is retried when that turn ends. `checked-out-elsewhere`:
+ * the branch was kept because another checkout needs it. `failed`: finalization
  * could not complete (see `detail`).
  */
 export type TaskWorktreeKeptReason =
@@ -48,6 +49,7 @@ export type TaskWorktreeKeptReason =
   | 'uncommitted'
   | 'unpushed'
   | 'session-running'
+  | 'checked-out-elsewhere'
   | 'unsafe-config'
   | 'failed';
 
@@ -80,6 +82,7 @@ const KEPT_REASONS: readonly TaskWorktreeKeptReason[] = [
   'uncommitted',
   'unpushed',
   'session-running',
+  'checked-out-elsewhere',
   'unsafe-config',
   'failed',
 ];

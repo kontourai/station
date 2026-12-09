@@ -565,7 +565,9 @@ function worktreeNamedFor(
     Boolean(expectedSuffix) &&
     metadata.branch.split('/').at(-1) === expectedSuffix &&
     basename(
-      allowReplacement ? recordedWorktreePath(metadata.path) : canonicalizePath(metadata.path),
+      allowReplacement
+        ? recordedWorktreePath(metadata.path)
+        : canonicalizePath(metadata.path),
     ) === expectedSuffix
   );
 }
@@ -623,7 +625,11 @@ export function sessionExitWorktreeMetadata(
       typeof candidate.preserveOnFailure === 'boolean' &&
       typeof candidate.createdAt === 'string'
     ) {
-      return worktreeNamedFor(candidate as WorktreeSessionMetadata, sessionId, allowReplacement)
+      return worktreeNamedFor(
+        candidate as WorktreeSessionMetadata,
+        sessionId,
+        allowReplacement,
+      )
         ? (candidate as WorktreeSessionMetadata)
         : undefined;
     }
@@ -955,14 +961,21 @@ export class WorktreeProvisioningService {
         withinDeadline(
           git.run(args, { ...runOptions, timeoutMs }),
           timeoutMs,
-          () => { throw new GitCommandTimeoutError(`git ${gitSubcommand(args)}`, timeoutMs); },
+          () => {
+            throw new GitCommandTimeoutError(
+              `git ${gitSubcommand(args)}`,
+              timeoutMs,
+            );
+          },
         ),
     };
     this.ownRepository = (folder, projectRoot, openOptions) =>
       withinDeadline(
         ownRepository(folder, projectRoot, openOptions),
         timeoutMs,
-        () => { throw new GitCommandTimeoutError('Opening the repository', timeoutMs); },
+        () => {
+          throw new GitCommandTimeoutError('Opening the repository', timeoutMs);
+        },
         (late) => void late.dispose(),
       );
   }
@@ -1232,7 +1245,8 @@ export class WorktreeProvisioningService {
         return {
           outcome: 'kept',
           reason: 'failed',
-          detail: head.kind === 'refused' ? head.detail : BRANCH_UNREADABLE.detail,
+          detail:
+            head.kind === 'refused' ? head.detail : BRANCH_UNREADABLE.detail,
         };
       const tip = head.commit;
       const unique = await this.git.run(
@@ -1282,7 +1296,8 @@ export class WorktreeProvisioningService {
       if (!branch.removed)
         return {
           outcome: 'kept',
-          reason: branch.kept === 'moved' ? 'unpushed' : 'checked-out-elsewhere',
+          reason:
+            branch.kept === 'moved' ? 'unpushed' : 'checked-out-elsewhere',
           detail:
             branch.kept === 'moved'
               ? 'The worktree was removed. Its branch changed during cleanup and was kept.'
@@ -1340,7 +1355,10 @@ export class WorktreeProvisioningService {
     if (shape !== 'directory' || !checkouts.registered) {
       if (!inspectDiscard) {
         return checkouts.atPath
-          ? { kind: 'different-checkout', reason: differentCheckout(checkouts.atPath) }
+          ? {
+              kind: 'different-checkout',
+              reason: differentCheckout(checkouts.atPath),
+            }
           : { kind: 'unregistered-folder' };
       }
       const opened = await this.openOwnRepository(metadata);
@@ -1604,7 +1622,9 @@ export class WorktreeProvisioningService {
         ...('kept' in branch && branch.kept ? { branchKept: branch.kept } : {}),
         ...removed,
         ...(request.leaveFolder ? { leftFolder } : {}),
-        ...(leftFolder ? { registrationLeft: checkouts.atPath !== undefined } : {}),
+        ...(leftFolder
+          ? { registrationLeft: checkouts.atPath !== undefined }
+          : {}),
       };
     } finally {
       await repository.dispose();
@@ -1665,13 +1685,15 @@ export class WorktreeProvisioningService {
       return { shape: 'foreign' };
     if (dirname(layout.commonDir) === layout.gitDir)
       return { shape: 'private-git-storage' };
-    if (layout.commonDir !== commonDir)
-      return { shape: 'foreign' };
-    const pointer = await readSmallRegularFile(join(layout.gitDir, 'gitdir'), 8 * 1024)
-      .catch(() => null);
+    if (layout.commonDir !== commonDir) return { shape: 'foreign' };
+    const pointer = await readSmallRegularFile(
+      join(layout.gitDir, 'gitdir'),
+      8 * 1024,
+    ).catch(() => null);
     return pointer &&
-      recordedWorktreePath(resolve(layout.gitDir, pointer.toString('utf8').trim())) ===
-        join(recordedWorktreePath(metadata.path), '.git')
+      recordedWorktreePath(
+        resolve(layout.gitDir, pointer.toString('utf8').trim()),
+      ) === join(recordedWorktreePath(metadata.path), '.git')
       ? { shape: 'directory', gitDir: layout.gitDir }
       : { shape: 'replaced' };
   }
@@ -1720,7 +1742,10 @@ export class WorktreeProvisioningService {
     const repo = real
       ? ['--git-dir', repository.commonDir]
       : ['-C', repository.top, ...repository.repoArgs];
-    const env = { ...(real ? undefined : repository.env), GIT_NO_REPLACE_OBJECTS: '1' };
+    const env = {
+      ...(real ? undefined : repository.env),
+      GIT_NO_REPLACE_OBJECTS: '1',
+    };
     const ref = `refs/heads/${branch}`;
     const tip = await this.git.run(
       [...repo, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`],
@@ -1772,7 +1797,7 @@ export class WorktreeProvisioningService {
         '--untracked-files=all',
         '--ignored=traditional',
       ],
-      { env: worktree.env },
+      { env: { ...worktree.env, GIT_NO_REPLACE_OBJECTS: '1' } },
     );
     const lines = changes.stdout.split('\n').filter(Boolean);
     const ignoredEntries = lines.filter((line) =>
@@ -1800,7 +1825,8 @@ export class WorktreeProvisioningService {
     const hasSubmoduleStorage = () =>
       registeredWorktreeContainsSubmodules(repository.commonDir, metadata.path);
     if (await hasSubmoduleStorage()) return SUBMODULE_REFUSAL;
-    const removalShape = async () => (await this.sessionWorktreeLocation(metadata)).shape;
+    const removalShape = async () =>
+      (await this.sessionWorktreeLocation(metadata)).shape;
     const initialShape = await removalShape();
     if (initialShape !== 'directory' && initialShape !== 'missing')
       return { kind: 'refused', reason: initialShape };
@@ -1836,7 +1862,10 @@ export class WorktreeProvisioningService {
           ...(force ? ['--force'] : []),
           metadata.path,
         ],
-        { allowAnyCode: true, env: repository.env },
+        {
+          allowAnyCode: true,
+          env: { ...repository.env, GIT_NO_REPLACE_OBJECTS: '1' },
+        },
       );
     // Git checks populated submodules before checking for uncommitted files.
     // Without that check, --force would remove even a manually populated submodule.
@@ -1852,7 +1881,10 @@ export class WorktreeProvisioningService {
       if (await hasSubmoduleStorage()) return SUBMODULE_REFUSAL;
       const shape = await removalShape();
       if (shape !== 'directory')
-        return { kind: 'refused', reason: shape === 'missing' ? 'replaced' : shape };
+        return {
+          kind: 'refused',
+          reason: shape === 'missing' ? 'replaced' : shape,
+        };
       if (!(await this.branchCheckouts(metadata)).registered)
         return { kind: 'refused', reason: 'replaced' };
       removed = await remove(true);
@@ -1887,8 +1919,8 @@ export class WorktreeProvisioningService {
   }
 
   /**
-   * #4771: deletes the branch only while it still points at `tip`, against
-   * the repository's real git directory (see `finalizeForTask`).
+   * Delete at the confirmed tip in the real Git directory. A checked copy
+   * can contain a separate packed-refs file. The runner disables reference hooks.
    */
   private async deleteOwnBranch(
     repository: LiveRepository,
@@ -1906,7 +1938,9 @@ export class WorktreeProvisioningService {
       { allowCodes: [0, 1, 128] },
     );
     if (deleted.code !== 0) {
-      if (/is at [a-f0-9]+ but expected [a-f0-9]+$/.test(deleted.stderr.trimEnd()))
+      if (
+        /is at [a-f0-9]+ but expected [a-f0-9]+$/.test(deleted.stderr.trimEnd())
+      )
         return { removed: false, kept: 'moved' };
       return {
         removed: false,
@@ -1915,17 +1949,31 @@ export class WorktreeProvisioningService {
     }
     const checkouts = await this.branchCheckouts(metadata, true);
     // A stale record for a foreign folder can still name this branch.
-    if (checkouts.elsewhere || (checkouts.registered &&
-        (await this.sessionWorktreeLocation(metadata)).shape === 'directory')) {
+    if (
+      checkouts.elsewhere ||
+      (checkouts.registered &&
+        (await this.sessionWorktreeLocation(metadata)).shape === 'directory')
+    ) {
       const restored = await this.git.run(
         [...gitDir, 'update-ref', '--no-deref', ref, tip, ''],
         { allowCodes: [0, 1, 128] },
       );
-      if (restored.code !== 0 && !/(?:dangling symref|reference) already exists$/.test(restored.stderr.trimEnd()))
-        throw new Error(`git update-ref could not restore the branch: ${restored.stderr.trim()}`);
+      if (
+        restored.code !== 0 &&
+        !/(?:dangling symref|reference) already exists$/.test(
+          restored.stderr.trimEnd(),
+        )
+      )
+        throw new Error(
+          `git update-ref could not restore the branch: ${restored.stderr.trim()}`,
+        );
       return { removed: false, kept: 'checked-out-elsewhere' };
     }
-    const remaining = await this.ownBranchTip(repository, metadata.branch, true);
+    const remaining = await this.ownBranchTip(
+      repository,
+      metadata.branch,
+      true,
+    );
     if (remaining.kind === 'refused') throw new Error(remaining.detail);
     if (remaining.kind === 'missing') return { removed: true };
     return remaining.commit === tip
@@ -1959,7 +2007,8 @@ export class WorktreeProvisioningService {
     let worktree: 'present' | 'absent' | 'unknown';
     try {
       worktree =
-        lstatOrMissing(metadata.path) || (await this.branchCheckouts(metadata, true)).atPath
+        lstatOrMissing(metadata.path) ||
+        (await this.branchCheckouts(metadata, true)).atPath
           ? 'present'
           : 'absent';
     } catch {
@@ -1967,7 +2016,12 @@ export class WorktreeProvisioningService {
     }
     return {
       worktree,
-      branch: branch.kind === 'tip' ? 'present' : branch.kind === 'missing' ? 'absent' : 'unknown',
+      branch:
+        branch.kind === 'tip'
+          ? 'present'
+          : branch.kind === 'missing'
+            ? 'absent'
+            : 'unknown',
     };
   }
 
@@ -2109,23 +2163,35 @@ export class WorktreeProvisioningService {
       if (problem) throw new Error(problem);
       const checkouts = await this.branchCheckouts(metadata);
       if (!checkouts.registered)
-        throw new Error('Worktree cleanup target is not registered to its session branch');
+        throw new Error(
+          'Worktree cleanup target is not registered to its session branch',
+        );
       const opened = await this.openOwnRepository(metadata);
       if ('refused' in opened) throw new Error(opened.refused.detail);
       const { repository } = opened;
       try {
         const head = await this.ownBranchTip(repository, metadata.branch);
         if (head.kind === 'refused') throw new Error(head.detail);
-        const removed = await this.removeOwnWorktree(repository, metadata, true);
+        const removed = await this.removeOwnWorktree(
+          repository,
+          metadata,
+          true,
+        );
         if (removed.kind === 'refused') {
           if (removed.reason === 'submodules') {
             request.onPreserved?.('submodules');
             return await this.preserve(request);
           }
-          throw new Error(removed.detail ?? `Worktree cleanup refused (${removed.reason}).`);
+          throw new Error(
+            removed.detail ?? `Worktree cleanup refused (${removed.reason}).`,
+          );
         }
         if (head.kind === 'tip' && !checkouts.elsewhere) {
-          const branch = await this.deleteOwnBranch(repository, metadata, head.commit);
+          const branch = await this.deleteOwnBranch(
+            repository,
+            metadata,
+            head.commit,
+          );
           if ('failure' in branch) throw new Error(branch.failure);
         }
       } finally {
@@ -2181,7 +2247,11 @@ export class WorktreeProvisioningService {
   private async branchCheckouts(
     metadata: WorktreeSessionMetadata,
     allowReplacement = false,
-  ): Promise<{ registered: boolean; elsewhere: boolean; atPath?: WorktreeListEntry }> {
+  ): Promise<{
+    registered: boolean;
+    elsewhere: boolean;
+    atPath?: WorktreeListEntry;
+  }> {
     const repoRoot = (
       await this.git.run([
         '-C',
@@ -2196,7 +2266,9 @@ export class WorktreeProvisioningService {
     ) {
       throw new Error('Invalid worktree cleanup repository');
     }
-    const pathForComparison = allowReplacement ? recordedWorktreePath : canonicalizePath;
+    const pathForComparison = allowReplacement
+      ? recordedWorktreePath
+      : canonicalizePath;
     const expectedPath = pathForComparison(metadata.path);
     const branchSuffix = metadata.branch.split('/').at(-1);
     if (!branchSuffix || basename(expectedPath) !== branchSuffix) {
@@ -2221,7 +2293,9 @@ export class WorktreeProvisioningService {
       path: pathForComparison(entry.path),
     }));
     const atPath = entries.find((entry) => entry.path === expectedPath);
-    const onBranch = entries.filter((entry) => entry.branch === metadata.branch);
+    const onBranch = entries.filter(
+      (entry) => entry.branch === metadata.branch,
+    );
     return {
       registered: atPath?.branch === metadata.branch,
       atPath,

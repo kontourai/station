@@ -50,35 +50,38 @@ const requestKey = z
   .regex(/^[A-Za-z0-9._:-]+$/);
 
 /** Strict: an `actor` (or any other field) is not the caller's to name. */
-const settlementRequestSchema = z.discriminatedUnion('outcome', [
-  z
-    .object({
-      requestKey,
-      outcome: z.literal('discarded'),
-      acceptUncommittedLoss: z.boolean().optional(),
-      leaveFolder: z.literal(true).optional(),
-      expectedAbsent: z.literal(true).optional(),
-      expectedHead: z
-        .string()
-        .regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/)
-        .optional(),
-    })
-    .strict(),
-  z.object({ requestKey, outcome: z.literal('kept') }).strict(),
-  z
-    .object({
-      requestKey,
-      outcome: z.literal('released'),
-      pullRequest: pullRequestLinkIdentitySchema,
-    })
-    .strict(),
-]).refine(
-  (request) =>
-    request.outcome !== 'discarded' ||
-    !request.expectedAbsent ||
-    (request.expectedHead === undefined && request.leaveFolder === undefined &&
-      request.acceptUncommittedLoss !== true),
-);
+const settlementRequestSchema = z
+  .discriminatedUnion('outcome', [
+    z
+      .object({
+        requestKey,
+        outcome: z.literal('discarded'),
+        acceptUncommittedLoss: z.boolean().optional(),
+        leaveFolder: z.literal(true).optional(),
+        expectedAbsent: z.literal(true).optional(),
+        expectedHead: z
+          .string()
+          .regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/)
+          .optional(),
+      })
+      .strict(),
+    z.object({ requestKey, outcome: z.literal('kept') }).strict(),
+    z
+      .object({
+        requestKey,
+        outcome: z.literal('released'),
+        pullRequest: pullRequestLinkIdentitySchema,
+      })
+      .strict(),
+  ])
+  .refine(
+    (request) =>
+      request.outcome !== 'discarded' ||
+      !request.expectedAbsent ||
+      (request.expectedHead === undefined &&
+        request.leaveFolder === undefined &&
+        request.acceptUncommittedLoss !== true),
+  );
 
 /**
  * What a person can do about each way `git worktree remove` fails; the
@@ -133,8 +136,7 @@ function discardBlocker(
     return inspection.checkout === 'other-branch'
       ? 'worktree-other-branch'
       : 'worktree-detached';
-  if (inspection.state === 'unreadable')
-    return undefined;
+  if (inspection.state === 'unreadable') return undefined;
   if ('containsSubmodules' in inspection && inspection.containsSubmodules)
     return 'worktree-has-submodules';
   if (inspection.turnRunning) return 'session-running';
@@ -305,7 +307,7 @@ export function createWorktreeOutputSettlementRoutes(deps: {
           ? "This Session runs in its Task's worktree, which is settled with the Task."
           : 'This Session did not start in a worktree of its own.',
       );
-    let result = await settlements
+    const result = await settlements
       .settle({
         sessionId: id,
         metadata: worktree.metadata,
@@ -329,27 +331,14 @@ export function createWorktreeOutputSettlementRoutes(deps: {
       );
     const discarding = parsed.request.outcome === 'discarded';
     if (result.kind === 'refused') {
-      if (
-        discarding &&
-        result.reason === 'already-settled' &&
-        result.settlement?.state === 'settled' &&
-        result.settlement.outcome === 'discarded' &&
-        (parsed.request.expectedHead === undefined ||
-          parsed.request.expectedHead === result.settlement.headCommit)
-      ) {
-        result = { kind: 'existing', settlement: result.settlement };
-      } else {
-        const copy = discarding
-          ? DISCARD_REFUSAL_COPY[result.reason]
-          : undefined;
-        return refusal(
-          c,
-          result.reason,
-          copy ?? result.detail ?? 'Station could not settle this worktree.',
-          result.settlement,
-          copy !== undefined,
-        );
-      }
+      const copy = discarding ? DISCARD_REFUSAL_COPY[result.reason] : undefined;
+      return refusal(
+        c,
+        result.reason,
+        copy ?? result.detail ?? 'Station could not settle this worktree.',
+        result.settlement,
+        copy !== undefined,
+      );
     }
     return c.json(
       {

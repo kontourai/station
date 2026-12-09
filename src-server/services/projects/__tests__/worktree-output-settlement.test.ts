@@ -655,13 +655,23 @@ describe('discard through the Session route (#6049)', () => {
       409,
     );
     expect(service.read('session-a')).toBeUndefined();
-    const cleared = await route.discard('clear-record', undefined, undefined, { expectedAbsent: true });
+    const cleared = await route.discard('clear-record', undefined, undefined, {
+      expectedAbsent: true,
+    });
     expect(cleared.status).toBe(201);
-    expect(await cleared.json()).toMatchObject({ data: { settlement: {
-      state: 'settled', outcome: 'discarded', evidence: {
-        folderAlreadyMissing: true, removedWorktree: false, removedBranch: false,
+    expect(await cleared.json()).toMatchObject({
+      data: {
+        settlement: {
+          state: 'settled',
+          outcome: 'discarded',
+          evidence: {
+            folderAlreadyMissing: true,
+            removedWorktree: false,
+            removedBranch: false,
+          },
+        },
       },
-    } } });
+    });
   });
 
   test('a broken Session branch is unreadable even after the folder and Git record are gone', async () => {
@@ -820,9 +830,14 @@ describe('discard through the Session route (#6049)', () => {
       success: true,
       data: { status: 'existing', settlement },
     });
-    const differentHead = await route.discard('third-device', git(repo, 'rev-parse', 'main'));
+    const differentHead = await route.discard(
+      'third-device',
+      git(repo, 'rev-parse', 'main'),
+    );
     expect(differentHead.status).toBe(409);
-    expect(await differentHead.json()).toMatchObject({ code: 'already-settled' });
+    expect(await differentHead.json()).toMatchObject({
+      code: 'already-settled',
+    });
     const noHead = await route.discard('fourth-device', undefined);
     expect(noHead.status).toBe(200);
     const mismatch = await route.discard('first-device', a.head, true);
@@ -1831,7 +1846,10 @@ describe('a crash between the Git effect and the record converges (#4771)', () =
           // Git dropped the registration although the folder is still there.
           expect(git(repo, 'worktree', 'list')).not.toContain('session-a');
 
-          expect(await inspect()).toMatchObject({ state: 'folder-not-worktree', leftByDiscard: true });
+          expect(await inspect()).toMatchObject({
+            state: 'folder-not-worktree',
+            leftByDiscard: true,
+          });
           expect(await discard('second')).toMatchObject({
             kind: 'refused',
             reason: 'folder-left-behind',
@@ -1861,23 +1879,47 @@ describe('a crash between the Git effect and the record converges (#4771)', () =
         const held = join(a.metadata.path, 'held');
         const release = await undeletable(held);
         try {
-          const first = await settlementRoute(service, a.metadata).discard('first', a.head, true);
+          const first = await settlementRoute(service, a.metadata).discard(
+            'first',
+            a.head,
+            true,
+          );
           expect(first.status).toBe(409);
           expect(await first.json()).toMatchObject({ code: 'removal-failed' });
           expect(store.read('session-a')?.record.state).toBe('pending');
-          expect(git(repo, 'worktree', 'list', '--porcelain')).not.toContain(a.metadata.path);
+          expect(git(repo, 'worktree', 'list', '--porcelain')).not.toContain(
+            a.metadata.path,
+          );
           const retry = settlementRoute(service, a.metadata, OTHER);
-          expect(await retry.inspect()).toMatchObject({ state: 'folder-not-worktree', leftByDiscard: true, head: a.head });
-          const result = await retry.discard('leave-partial', a.head, undefined, { leaveFolder: true });
+          expect(await retry.inspect()).toMatchObject({
+            state: 'folder-not-worktree',
+            leftByDiscard: true,
+            head: a.head,
+          });
+          const result = await retry.discard(
+            'leave-partial',
+            a.head,
+            undefined,
+            { leaveFolder: true },
+          );
           expect(result.status).toBe(200);
           expect(readFileSync(join(held, 'held.txt'), 'utf8')).toBe('held\n');
           expect(branchExists(repo, a.metadata.branch)).toBe(false);
           expect(store.read('session-a')?.record).toMatchObject({
-            state: 'settled', actor: OWNER, requestKey: 'first', evidence: {
-              leftFolder: true, leftFolderBy: OTHER, registrationLeft: false, removedWorktree: false, removedBranch: true,
+            state: 'settled',
+            actor: OWNER,
+            requestKey: 'first',
+            evidence: {
+              leftFolder: true,
+              leftFolderBy: OTHER,
+              registrationLeft: false,
+              removedWorktree: false,
+              removedBranch: true,
             },
           });
-          expect(store.read('session-a')?.record.evidence).not.toHaveProperty('hadUncommittedChanges');
+          expect(store.read('session-a')?.record.evidence).not.toHaveProperty(
+            'hadUncommittedChanges',
+          );
         } finally {
           await release();
         }
@@ -1936,7 +1978,10 @@ describe('a crash between the Git effect and the record converges (#4771)', () =
       'is never recorded as discarded, nor its folder deleted, while the folder is still there (accepting loss: %s)',
       async (accept) => {
         const { repo, store, a, discard, inspect } = await halfRemoved();
-        expect(await inspect()).toMatchObject({ state: 'folder-not-worktree', leftByDiscard: true });
+        expect(await inspect()).toMatchObject({
+          state: 'folder-not-worktree',
+          leftByDiscard: true,
+        });
         const refusal = await discard('retry-1', accept);
         expect(refusal).toMatchObject({
           kind: 'refused',
@@ -1970,7 +2015,10 @@ describe('a crash between the Git effect and the record converges (#4771)', () =
     test('a folder that lost its .git file to the removal says the same, not "something else"', async () => {
       const { a, discard, inspect } = await halfRemoved();
       rmSync(join(a.metadata.path, '.git'));
-      expect(await inspect()).toMatchObject({ state: 'folder-not-worktree', leftByDiscard: true });
+      expect(await inspect()).toMatchObject({
+        state: 'folder-not-worktree',
+        leftByDiscard: true,
+      });
       expect(await discard('retry-1', true)).toMatchObject({
         kind: 'refused',
         reason: 'folder-left-behind',
@@ -2131,6 +2179,58 @@ describe('cleanup policy without a decision (#4771)', () => {
       }),
     ).toMatchObject({ kind: 'refused', reason: 'already-settled' });
   });
+
+  test.each(['clean', 'dirty', 'new branch head'] as const)(
+    'Session cleanup starts without force and preserves a moved branch (%s)',
+    async (state) => {
+      const runner = new SpawnGitCommandRunner();
+      const removals: string[][] = [];
+      let exactlyBeforeRemoval: (() => void) | undefined;
+      const worktrees = new WorktreeProvisioningService({
+        run: (args, options) => {
+          if (args.includes('worktree') && args.includes('remove')) {
+            removals.push(args);
+            exactlyBeforeRemoval?.();
+            exactlyBeforeRemoval = undefined;
+          }
+          return runner.run(args, options);
+        },
+      });
+      const { repo, service } = fixture({ worktrees });
+      const a = await sessionWorktree(repo, 'session-a', { cleanup: true });
+      if (state === 'dirty')
+        writeFileSync(join(a.metadata.path, 'uncommitted.txt'), 'change');
+      let moved: string | undefined;
+      if (state === 'new branch head') {
+        exactlyBeforeRemoval = () => {
+          git(a.metadata.path, 'commit', '--allow-empty', '-m', 'later change');
+          moved = git(a.metadata.path, 'rev-parse', 'HEAD');
+        };
+      }
+      expect(
+        await service.finalizeSessionExit({
+          sessionId: 'session-a',
+          metadata: a.metadata,
+          terminalState: 'completed',
+        }),
+      ).toBe('removed');
+      expect(existsSync(a.metadata.path)).toBe(false);
+      expect(removals.map((args) => args.includes('--force'))).toEqual(
+        state === 'dirty' ? [false, true] : [false],
+      );
+      expect(branchExists(repo, a.metadata.branch)).toBe(
+        state === 'new branch head',
+      );
+      if (state === 'new branch head') {
+        expect(moved).toMatch(/^[a-f0-9]{40}$/);
+        expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(moved);
+      }
+      expect(service.read('session-a')?.evidence.afterCleanup).toMatchObject({
+        worktree: 'absent',
+        branch: state === 'new branch head' ? 'present' : 'absent',
+      });
+    },
+  );
 
   test('a decision made first stands when cleanup later removes the worktree', async () => {
     const { repo, service } = fixture();
@@ -2787,7 +2887,11 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
     const a = await sessionWorktree(repo, 'session-a');
     const other = await sessionWorktree(repo, 'session-other');
     const record = git(a.metadata.path, 'rev-parse', '--absolute-git-dir');
-    const unrelated = git(other.metadata.path, 'rev-parse', '--absolute-git-dir');
+    const unrelated = git(
+      other.metadata.path,
+      'rev-parse',
+      '--absolute-git-dir',
+    );
     rmSync(a.metadata.path, { recursive: true });
     rmSync(other.metadata.path, { recursive: true });
     mkdirSync(a.metadata.path);
@@ -2798,7 +2902,10 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
     expect(initial.match(/^prunable /gm)).toHaveLength(2);
     const route = settlementRoute(service, a.metadata);
     expect(await route.inspect()).toMatchObject({
-      state: 'folder-not-worktree', head: a.head, pathKind: 'folder', leftByDiscard: false,
+      state: 'folder-not-worktree',
+      head: a.head,
+      pathKind: 'folder',
+      leftByDiscard: false,
     });
 
     const refused = await route.discard('ordinary', a.head);
@@ -2808,7 +2915,9 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
     expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(a.head);
     expect(readFileSync(file)).toEqual(original);
 
-    const result = await route.discard('leave-folder', a.head, undefined, { leaveFolder: true });
+    const result = await route.discard('leave-folder', a.head, undefined, {
+      leaveFolder: true,
+    });
     expect(result.status).toBe(201);
     expect(existsSync(file)).toBe(true);
     expect(readFileSync(file)).toEqual(original);
@@ -2816,11 +2925,21 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
     expect(existsSync(unrelated)).toBe(true);
     expect(git(repo, 'rev-parse', other.metadata.branch)).toBe(other.head);
     expect(branchExists(repo, a.metadata.branch)).toBe(false);
-    expect(commands.some((args) => args.includes('worktree') && args.includes('remove'))).toBe(false);
+    expect(
+      commands.some(
+        (args) => args.includes('worktree') && args.includes('remove'),
+      ),
+    ).toBe(false);
     expect(service.read('session-a')?.evidence).toMatchObject({
-      leftFolder: true, leftFolderBy: OWNER, registrationLeft: true, removedWorktree: false, removedBranch: true,
+      leftFolder: true,
+      leftFolderBy: OWNER,
+      registrationLeft: true,
+      removedWorktree: false,
+      removedBranch: true,
     });
-    expect(service.read('session-a')?.evidence).not.toHaveProperty('hadUncommittedChanges');
+    expect(service.read('session-a')?.evidence).not.toHaveProperty(
+      'hadUncommittedChanges',
+    );
   });
 
   test('branch-only discard keeps a checkout that switched to another branch', async () => {
@@ -2830,20 +2949,30 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
     const file = join(a.metadata.path, 'personal.txt');
     writeFileSync(file, 'work in progress');
     const route = settlementRoute(service, a.metadata);
-    expect(await route.inspect()).toMatchObject({ state: 'folder-not-worktree', head: a.head });
-    const response = await route.discard('leave-checkout', a.head, undefined, { leaveFolder: true });
+    expect(await route.inspect()).toMatchObject({
+      state: 'folder-not-worktree',
+      head: a.head,
+    });
+    const response = await route.discard('leave-checkout', a.head, undefined, {
+      leaveFolder: true,
+    });
     expect(response.status).toBe(201);
     expect(branchExists(repo, a.metadata.branch)).toBe(false);
     expect(git(a.metadata.path, 'branch', '--show-current')).toBe('personal');
     expect(readFileSync(file, 'utf8')).toBe('work in progress');
-    expect(service.read('session-a')?.evidence).toMatchObject({ registrationLeft: true, leftFolder: true });
+    expect(service.read('session-a')?.evidence).toMatchObject({
+      registrationLeft: true,
+      leftFolder: true,
+    });
   });
 
   test('branch-only discard refuses when the real worktree is intact', async () => {
     const { repo, service } = fixture();
     const a = await sessionWorktree(repo, 'session-a');
     const route = settlementRoute(service, a.metadata);
-    const response = await route.discard('intact', a.head, true, { leaveFolder: true });
+    const response = await route.discard('intact', a.head, true, {
+      leaveFolder: true,
+    });
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ code: 'folder-is-worktree' });
     expect(service.read('session-a')).toBeUndefined();
@@ -2851,23 +2980,47 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
   });
 
   test.each(['moved', 'checked-out-elsewhere'] as const)(
-    'branch-only discard refuses when the branch is %s', async (change) => {
+    'branch-only discard refuses when the branch is %s',
+    async (change) => {
       const { repo, parent, service } = fixture();
       const a = await sessionWorktree(repo, 'session-a');
       git(repo, 'worktree', 'remove', a.metadata.path);
       const file = a.metadata.path;
       writeFileSync(file, 'keep my file');
       const route = settlementRoute(service, a.metadata);
-      expect(await route.inspect()).toMatchObject({ state: 'folder-not-worktree', head: a.head, pathKind: 'file-or-link' });
+      expect(await route.inspect()).toMatchObject({
+        state: 'folder-not-worktree',
+        head: a.head,
+        pathKind: 'file-or-link',
+      });
       if (change === 'moved') {
-        git(repo, 'update-ref', `refs/heads/${a.metadata.branch}`, git(repo, 'rev-parse', 'main'));
+        git(
+          repo,
+          'update-ref',
+          `refs/heads/${a.metadata.branch}`,
+          git(repo, 'rev-parse', 'main'),
+        );
       } else {
-        git(repo, 'worktree', 'add', join(parent, 'another-checkout'), a.metadata.branch);
+        git(
+          repo,
+          'worktree',
+          'add',
+          join(parent, 'another-checkout'),
+          a.metadata.branch,
+        );
       }
       const head = git(repo, 'rev-parse', a.metadata.branch);
-      const response = await route.discard('protected-branch', a.head, undefined, { leaveFolder: true });
+      const response = await route.discard(
+        'protected-branch',
+        a.head,
+        undefined,
+        { leaveFolder: true },
+      );
       expect(response.status).toBe(409);
-      expect(await response.json()).toMatchObject({ code: change === 'moved' ? 'branch-moved' : 'branch-checked-out-elsewhere' });
+      expect(await response.json()).toMatchObject({
+        code:
+          change === 'moved' ? 'branch-moved' : 'branch-checked-out-elsewhere',
+      });
       expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(head);
       expect(readFileSync(file, 'utf8')).toBe('keep my file');
       expect(service.read('session-a')).toBeUndefined();
@@ -2877,30 +3030,54 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
   test('a checkout from another repository is recognized before any pending discard', async () => {
     const { repo, service } = fixture();
     const a = await sessionWorktree(repo, 'session-a');
-    const originalRecord = git(a.metadata.path, 'rev-parse', '--absolute-git-dir');
+    const originalRecord = git(
+      a.metadata.path,
+      'rev-parse',
+      '--absolute-git-dir',
+    );
     const { repo: foreign } = repository('foreign-repo');
     rmSync(a.metadata.path, { recursive: true });
     git(foreign, 'worktree', 'add', '-b', 'foreign-work', a.metadata.path);
-    const foreignRecord = git(a.metadata.path, 'rev-parse', '--absolute-git-dir');
+    const foreignRecord = git(
+      a.metadata.path,
+      'rev-parse',
+      '--absolute-git-dir',
+    );
     const foreignHead = git(a.metadata.path, 'rev-parse', 'HEAD');
-    writeFileSync(join(a.metadata.path, 'foreign.txt'), 'work in progress in the other repository');
-    expect(git(repo, 'worktree', 'list', '--porcelain')).toContain(a.metadata.path);
+    writeFileSync(
+      join(a.metadata.path, 'foreign.txt'),
+      'work in progress in the other repository',
+    );
+    expect(git(repo, 'worktree', 'list', '--porcelain')).toContain(
+      a.metadata.path,
+    );
     const route = settlementRoute(service, a.metadata);
-    expect(await route.inspect()).toMatchObject({ state: 'folder-not-worktree', head: a.head, leftByDiscard: false });
+    expect(await route.inspect()).toMatchObject({
+      state: 'folder-not-worktree',
+      head: a.head,
+      leftByDiscard: false,
+    });
     for (const key of ['first', 'second', 'third']) {
       const refusal = await route.discard(key, a.head, true);
       expect(refusal.status).toBe(409);
       expect(await refusal.json()).toMatchObject({ code: 'worktree-replaced' });
       expect(service.read('session-a')).toBeUndefined();
     }
-    const result = await route.discard('leave-foreign', a.head, undefined, { leaveFolder: true });
+    const result = await route.discard('leave-foreign', a.head, undefined, {
+      leaveFolder: true,
+    });
     expect(result.status).toBe(201);
     expect(existsSync(originalRecord)).toBe(true);
     expect(existsSync(foreignRecord)).toBe(true);
     expect(git(a.metadata.path, 'rev-parse', 'HEAD')).toBe(foreignHead);
-    expect(readFileSync(join(a.metadata.path, 'foreign.txt'), 'utf8')).toBe('work in progress in the other repository');
+    expect(readFileSync(join(a.metadata.path, 'foreign.txt'), 'utf8')).toBe(
+      'work in progress in the other repository',
+    );
     expect(branchExists(repo, a.metadata.branch)).toBe(false);
-    expect(service.read('session-a')?.evidence).toMatchObject({ registrationLeft: true, leftFolder: true });
+    expect(service.read('session-a')?.evidence).toMatchObject({
+      registrationLeft: true,
+      leftFolder: true,
+    });
   });
 
   test('an independent clone at the path is refused by ordinary discard', async () => {
@@ -2911,13 +3088,78 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
     git(repo, 'clone', foreign, a.metadata.path);
     const foreignHead = git(a.metadata.path, 'rev-parse', 'HEAD');
     const route = settlementRoute(service, a.metadata);
-    expect(await route.inspect()).toMatchObject({ state: 'folder-not-worktree', head: a.head });
+    expect(await route.inspect()).toMatchObject({
+      state: 'folder-not-worktree',
+      head: a.head,
+    });
     const refusal = await route.discard('clone', a.head, true);
     expect(refusal.status).toBe(409);
     expect(await refusal.json()).toMatchObject({ code: 'worktree-replaced' });
     expect(service.read('session-a')).toBeUndefined();
     expect(git(a.metadata.path, 'rev-parse', 'HEAD')).toBe(foreignHead);
     expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(a.head);
+  });
+
+  test('clear record makes no Git writes and refuses mutually exclusive choices', async () => {
+    const runner = new SpawnGitCommandRunner();
+    const commands: string[][] = [];
+    const worktrees = new WorktreeProvisioningService({
+      run: (args, options) => {
+        commands.push(args);
+        return runner.run(args, options);
+      },
+    });
+    const { repo, service } = fixture({ worktrees });
+    const a = await sessionWorktree(repo, 'session-a');
+    git(repo, 'worktree', 'remove', a.metadata.path);
+    git(repo, 'update-ref', '-d', `refs/heads/${a.metadata.branch}`, a.head);
+    commands.length = 0;
+
+    const route = settlementRoute(service, a.metadata);
+    const invalid = await route.discard('both-choices', a.head, undefined, {
+      expectedAbsent: true,
+    });
+    expect(invalid.status).toBe(400);
+    expect(service.read('session-a')).toBeUndefined();
+    const result = await route.discard('clear', undefined, undefined, {
+      expectedAbsent: true,
+    });
+    expect(result.status).toBe(201);
+    expect(
+      commands.some(
+        (args) =>
+          args.includes('update-ref') ||
+          (args.includes('worktree') &&
+            ['add', 'remove', 'prune'].some((action) => args.includes(action))),
+      ),
+    ).toBe(false);
+  });
+
+  test('a branch-only choice becomes an ordinary discard if the folder was removed', async () => {
+    const { repo, service } = fixture();
+    const a = await sessionWorktree(repo, 'session-a');
+    const record = git(a.metadata.path, 'rev-parse', '--absolute-git-dir');
+    rmSync(a.metadata.path, { recursive: true });
+    mkdirSync(a.metadata.path);
+    writeFileSync(join(a.metadata.path, 'personal.txt'), 'leave this alone');
+    const route = settlementRoute(service, a.metadata);
+    expect(await route.inspect()).toMatchObject({
+      state: 'folder-not-worktree',
+      head: a.head,
+    });
+    rmSync(a.metadata.path, { recursive: true });
+    const result = await route.discard('left-then-gone', a.head, undefined, {
+      leaveFolder: true,
+    });
+    expect(result.status).toBe(201);
+    expect(existsSync(record)).toBe(false);
+    expect(branchExists(repo, a.metadata.branch)).toBe(false);
+    expect(service.read('session-a')?.evidence).toMatchObject({
+      leftFolder: false,
+      folderAlreadyMissing: true,
+      removedWorktree: true,
+      removedBranch: true,
+    });
   });
 
   test('clear record refuses a branch recreated after inspection', async () => {
@@ -2927,9 +3169,15 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
     const ref = `refs/heads/${a.metadata.branch}`;
     git(repo, 'update-ref', '-d', ref, a.head);
     const route = settlementRoute(service, a.metadata);
-    expect(await route.inspect()).toMatchObject({ state: 'missing', nothingLeftToDiscard: true, canClearRecord: true });
+    expect(await route.inspect()).toMatchObject({
+      state: 'missing',
+      nothingLeftToDiscard: true,
+      canClearRecord: true,
+    });
     git(repo, 'update-ref', ref, a.head, '');
-    const refusal = await route.discard('recreated', undefined, undefined, { expectedAbsent: true });
+    const refusal = await route.discard('recreated', undefined, undefined, {
+      expectedAbsent: true,
+    });
     expect(branchExists(repo, a.metadata.branch)).toBe(true);
     expect(refusal.status).toBe(409);
     expect(await refusal.json()).toMatchObject({ code: 'discard-not-empty' });
@@ -2949,15 +3197,22 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
     const { repo, parent, service } = fixture({ worktrees });
     const a = await sessionWorktree(repo, 'session-a');
     const raced = join(parent, 'late-checkout');
-    onDelete = () => { git(repo, 'worktree', 'add', '--force', raced, a.metadata.branch); };
-    const response = await settlementRoute(service, a.metadata).discard('delete-race', a.head);
+    onDelete = () => {
+      git(repo, 'worktree', 'add', '--force', raced, a.metadata.branch);
+    };
+    const response = await settlementRoute(service, a.metadata).discard(
+      'delete-race',
+      a.head,
+    );
     expect(response.status).toBe(201);
     expect(branchExists(repo, a.metadata.branch)).toBe(true);
     expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(a.head);
     expect(git(raced, 'branch', '--show-current')).toBe(a.metadata.branch);
     expect(git(raced, 'status', '--porcelain')).toBe('');
     expect(service.read('session-a')?.evidence).toMatchObject({
-      removedWorktree: true, removedBranch: false, branchKept: 'checked-out-elsewhere',
+      removedWorktree: true,
+      removedBranch: false,
+      branchKept: 'checked-out-elsewhere',
     });
   });
 });

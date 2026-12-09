@@ -191,7 +191,11 @@ export function createSqliteWorktreeOutputSettlementStore(
           throw new Error('Worktree output settlement was not recorded.');
         return { kind: 'inserted', stored: inserted };
       }),
-    choosePendingLeaveFolder: ({ record, owner: previousOwner }, actor, owner) =>
+    choosePendingLeaveFolder: (
+      { record, owner: previousOwner },
+      actor,
+      owner,
+    ) =>
       transaction(() => {
         const updated = db
           .prepare(`UPDATE worktree_output_settlements
@@ -209,7 +213,9 @@ export function createSqliteWorktreeOutputSettlementStore(
             record.requestKey,
             previousOwner ? JSON.stringify(previousOwner) : null,
           ) as { changes: number | bigint };
-        return Number(updated.changes) === 1 ? read(record.sessionId) : undefined;
+        return Number(updated.changes) === 1
+          ? read(record.sessionId)
+          : undefined;
       }),
     settlePending: (input) =>
       transaction(() => {

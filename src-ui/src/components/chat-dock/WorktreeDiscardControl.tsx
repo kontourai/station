@@ -47,9 +47,7 @@ function discardLosses(
       : { lines: [], blocked: true };
   const present = inspection.state === 'present' ? inspection : undefined;
   const lines = [
-    ...(present?.uncommittedChanges
-      ? ['Changes that are not committed']
-      : []),
+    ...(present?.uncommittedChanges ? ['Changes that are not committed'] : []),
     ...(inspection.commitsNotOnBase === true
       ? [`Commits that are not on ${inspection.baseBranch}`]
       : inspection.commitsNotOnBase === null
@@ -98,7 +96,8 @@ export function WorktreeDiscardControl({
     read && 'blockedDetail' in read ? read.blockedDetail : undefined;
   const refusalMessage = discardRefusalMessage(discard.error);
   const mustReopen =
-    refusalMessage !== undefined && discard.error instanceof ChatHttpError &&
+    refusalMessage !== undefined &&
+    discard.error instanceof ChatHttpError &&
     (discard.error.code === 'branch-moved' ||
       discard.error.code === 'folder-is-worktree' ||
       discard.error.code === 'discard-not-empty');
@@ -174,7 +173,9 @@ export function WorktreeDiscardControl({
           clearRecord
             ? 'Clear record'
             : otherFolder
-              ? otherFolder.head ? 'Leave folder, discard branch' : 'Leave folder and finish'
+              ? otherFolder.head
+                ? 'Leave folder, discard branch'
+                : 'Leave folder and finish'
               : present?.uncommittedChanges && !losses.blocked
                 ? 'Discard worktree and changes'
                 : 'Discard worktree'
@@ -183,8 +184,7 @@ export function WorktreeDiscardControl({
         pending={discard.isPending}
         error={
           discard.error
-            ? (refusalMessage ??
-              userFacingErrorMessage(discard.error))
+            ? (refusalMessage ?? userFacingErrorMessage(discard.error))
             : null
         }
         onCancel={close}
@@ -193,10 +193,14 @@ export function WorktreeDiscardControl({
             clearRecord
               ? { expectedAbsent: true }
               : otherFolder
-                ? { leaveFolder: true, expectedHead: otherFolder.head ?? undefined }
+                ? {
+                    leaveFolder: true,
+                    expectedHead: otherFolder.head ?? undefined,
+                  }
                 : {
                     expectedHead: present?.head ?? missingHead,
-                    acceptUncommittedLoss: present?.uncommittedChanges || undefined,
+                    acceptUncommittedLoss:
+                      present?.uncommittedChanges || undefined,
                   },
             { onSuccess: close },
           )
