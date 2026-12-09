@@ -11,14 +11,21 @@ import { COMPUTERS_PATH } from '../connections-hub/connection-sections';
 import '../project-page-frame.css';
 import '../ProjectPage.css';
 
+export function useSelectedNativeRelay() {
+  const { captureCredentialEvidence, isCredentialEvidenceCurrent } =
+    useConnections();
+  const evidence = captureCredentialEvidence();
+  return Boolean(
+    evidence?.nativeBrokerRoute && isCredentialEvidenceCurrent(evidence),
+  );
+}
+
 export function ProjectLoadState({
   query,
 }: {
   query: ReturnType<typeof useScopedProjectPageViewQuery>;
 }) {
-  const { captureCredentialEvidence, isCredentialEvidenceCurrent } =
-    useConnections();
-  const evidence = captureCredentialEvidence();
+  const selectedNativeRelay = useSelectedNativeRelay();
   const { navigate } = useNavigation();
   const [retrySequence, bumpRetry] = useReducer(
     (sequence: number) => sequence + 1,
@@ -31,7 +38,7 @@ export function ProjectLoadState({
 
   let content: ReactNode;
   if (!query.requestScope?.isCurrent()) {
-    if (evidence?.nativeBrokerRoute && isCredentialEvidenceCurrent(evidence)) {
+    if (selectedNativeRelay) {
       content = (
         <ErrorState
           title="Sign in to this Station account"

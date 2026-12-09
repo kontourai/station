@@ -3991,17 +3991,18 @@ function projectOverviewScreens(): Screen[] {
               [`${api}/shared-work`, respond([])],
               [
                 `${api}/channels`,
-                respond(
-                  surface === 'general-channel'
-                    ? [
-                        {
-                          channelId: '378864c0-195c-4ada-85cc-6243318ba592',
-                          name: 'general',
-                          isDefault: true,
-                        },
-                      ]
-                    : [],
-                ),
+                respond({
+                  channels:
+                    surface === 'general-channel'
+                      ? [
+                          {
+                            channelId: '378864c0-195c-4ada-85cc-6243318ba592',
+                            name: 'general',
+                            isDefault: true,
+                          },
+                        ]
+                      : [],
+                }),
               ],
               [
                 '**/api/read-markers/summary',

@@ -31,7 +31,10 @@ import { ProjectFrame } from './project-page/ProjectFrame';
 import { ProjectHeldBanner } from './project-page/ProjectHeldBanner';
 import { ProjectKnowledgeSection } from './project-page/ProjectKnowledgeSection';
 import { ProjectLibrarySection } from './project-page/ProjectLibrarySection';
-import { ProjectLoadState } from './project-page/ProjectLoadState';
+import {
+  ProjectLoadState,
+  useSelectedNativeRelay,
+} from './project-page/ProjectLoadState';
 import { useProjectDestination } from './project-page/ProjectNavigation';
 import { ProjectOverviewSection } from './project-page/ProjectOverviewSection';
 import { ProjectRoom } from './project-page/ProjectRoom';
@@ -47,6 +50,7 @@ export function ProjectPage({
   page?: 'overview' | 'files';
 }) {
   const projectQuery = useScopedProjectPageViewQuery(slug);
+  const selectedNativeRelay = useSelectedNativeRelay();
   const requestScope = projectQuery.requestScope;
   if (
     !requestScope?.isCurrent() ||
