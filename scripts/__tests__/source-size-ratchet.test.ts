@@ -107,6 +107,7 @@ describe('source size ratchet', () => {
     for (const path of [
       'src-ui/src/__tests__/Pane.tsx',
       'src-server/fixtures/pane.tsx',
+      'src-server/__fixtures__/pane.tsx',
       'src-server/generated/pane.tsx',
       'src-ui/src/pane.generated.tsx',
       'src-ui/outside-root.tsx',

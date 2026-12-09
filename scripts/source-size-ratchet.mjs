@@ -9,7 +9,8 @@ const LIMITS = { files: 1000, functions: 700 };
 const ROOT = /^(?:src-ui\/src|src-server)\//;
 const SCRIPT = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const STYLESHEET = /\.(?:css|scss)$/;
-const EXCLUDED_DIRECTORY = /\/(?:__generated__|generated|test|tests|e2e)\//;
+const EXCLUDED_DIRECTORY =
+  /\/(?:__fixtures__|__generated__|generated|test|tests|e2e)\//;
 const GENERATED_NAME = /[.-](?:generated|gen)\.[^/]+$/;
 const LEADING_COMMENTS = /^(?:\s|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/)*/;
 const GENERATED_HEADER =
