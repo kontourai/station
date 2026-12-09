@@ -272,7 +272,7 @@ the original offer expiry; the server remains the authority for proof expiry.
 These guarantees rely on browser persistence and do not promise recovery after
 site-data deletion or storage/device failure.
 
-`renderPairingEndpointSuggestions` is an optional host-owned render slot on the
-connection modal. Station's UI uses React Query to fetch authenticated endpoint
-suggestions only while hosting pairing, and applies an address only after the
-operator chooses it. The connect package does not depend on React Query.
+The host pairing panel takes its addresses from the Station's routes
+(`GET /api/system/routes`) and checks a typed address with
+`checkPairingEndpoint` (`POST /api/pairing/endpoint-check`) before making a
+code. The connect package does not depend on React Query.

@@ -1282,6 +1282,10 @@ import {
 } from './conversation-start-ports.js';
 import { createFullAccessRefusalIdentity } from './full-access-refusal-identity.js';
 import {
+  configurePairingEndpointCheckRoute,
+  type PairingEndpointCheckOptions,
+} from './pairing-endpoint-check-route.js';
+import {
   composeProjectLifecycle,
   composeScheduledProjectRuns,
 } from './project-lifecycle-composition.js';
@@ -1348,7 +1352,7 @@ function hostReachabilityRouteOptions(
     servedOrigins: () =>
       context.consentChannel?.publication
         ? Promise.resolve(context.consentChannel.publication.appOrigins)
-        : ingress.resolve(),
+        : ingress.resolveOwned(),
     magicDnsHost: () => ingress.magicDnsHost(),
     environmentId,
   });
@@ -3951,8 +3955,14 @@ export function configureRuntimeRoutes(
     {
       operatorCli: () =>
         operatorCliCommand(context.buildProvenanceSnapshot?.channel),
-      resolvePublicIngressOrigin: publicIngressOriginResolver(context.port)
-        .resolve,
+      resolveOwnedIngressOrigins: publicIngressOriginResolver(context.port)
+        .resolveOwned,
+      endpointCheck: {
+        environmentId: async () =>
+          (await context.environmentSecurityService.getPublicHandshake())
+            .environmentId,
+        runner: createTailscaleRunner(),
+      },
       ...(context.hostReachabilityPreview
         ? {
             reachability: hostReachabilityRouteOptions(
@@ -17084,14 +17094,25 @@ export function configureDevicePairingHostRoutes(
      * #3557: Station groups for people. Omitted, the people routes answer
      * 404 (a harness that does not exercise them).
      */
-    /** Daemon-validated HTTPS Serve origins for this Station, never client headers. */
-    resolvePublicIngressOrigin?: () => Promise<readonly string[] | undefined>;
+    /**
+     * Daemon-validated HTTPS Serve origins this Station owns, never client
+     * headers: what the endpoint suggestions offer and the allowed-address
+     * list reports as Station's own. A shared Serve origin is neither, so an
+     * operator can still allow it explicitly (#6048).
+     */
+    resolveOwnedIngressOrigins?: () => Promise<readonly string[] | undefined>;
     /**
      * #6048: why a phone cannot reach this Station, and making it reachable
      * on the operator's tailnet. Omitted (a hosted runtime, a harness), the
      * reachability routes answer 404.
      */
     reachability?: StationReachabilityRouteOptions;
+    /**
+     * #6048: checking that a typed address answers as this Station before a
+     * pairing code carries it. Omitted (a harness), the check answers 404 and
+     * Connect a device makes the code unchecked, as before.
+     */
+    endpointCheck?: PairingEndpointCheckOptions;
     groups?: {
       groupOf(principalId: string): StationGroup;
       assignments(): StationGroupAssignment[];
@@ -17736,7 +17757,7 @@ export function configureDevicePairingHostRoutes(
     if (!current()) return c.json({ error: 'unauthorized' }, 401);
     let endpoints: readonly string[] | undefined;
     try {
-      endpoints = await options.resolvePublicIngressOrigin?.();
+      endpoints = await options.resolveOwnedIngressOrigins?.();
     } catch {
       endpoints = undefined;
     }
@@ -17778,6 +17799,20 @@ export function configureDevicePairingHostRoutes(
         return false;
       }
     },
+    approvalRequiresOperator,
+  });
+  configurePairingEndpointCheckRoute(app, {
+    options: options.endpointCheck,
+    isPrincipalCurrent: (request) => {
+      try {
+        return isRequestPrincipalCurrent(request) === true;
+      } catch {
+        return false;
+      }
+    },
+    // The offer route's own rule: whoever may make the code may check the
+    // address it will carry.
+    mayCreateOffer: (request) => options.isApprovalCurrent?.(request) === true,
     approvalRequiresOperator,
   });
   app.post('/api/pairing/offers', async (c) => {
@@ -19094,7 +19129,7 @@ export function configureDevicePairingHostRoutes(
   };
   const fixedAllowedAddresses = async () => {
     const fixed = allowedAddresses!.fixed();
-    const served = await options.resolvePublicIngressOrigin?.().catch(() => []);
+    const served = await options.resolveOwnedIngressOrigins?.().catch(() => []);
     return {
       own: [...new Set([...fixed.own, ...(served ?? [])])],
       startup: fixed.startup,

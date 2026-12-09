@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_STATION_ROUTES,
+  parseStationEndpointCheck,
   parseStationReachability,
   parseStationRoutesResponse,
   parseStationTailnetPublication,
@@ -282,5 +283,45 @@ describe('parseStationTailnetPublishFailure', () => {
     ).toEqual({ error: 'serve_unverified' });
     expect(parseStationTailnetPublishFailure({ error: 'nope' })).toBeNull();
     expect(parseStationTailnetPublishFailure('remove_failed')).toBeNull();
+  });
+});
+
+describe('parseStationEndpointCheck', () => {
+  it('keeps each known result for an HTTPS origin', () => {
+    for (const result of [
+      'same-station',
+      'different-station',
+      'unreachable',
+    ] as const) {
+      expect(
+        parseStationEndpointCheck({
+          endpoint: 'https://box.example.com:8443',
+          result,
+        }),
+      ).toEqual({ endpoint: 'https://box.example.com:8443', result });
+    }
+  });
+
+  it('refuses an unknown result, a non-origin or a non-HTTPS endpoint', () => {
+    expect(
+      parseStationEndpointCheck({
+        endpoint: 'https://box.example.com',
+        result: 'maybe',
+      }),
+    ).toBeNull();
+    expect(
+      parseStationEndpointCheck({
+        endpoint: 'https://box.example.com/path',
+        result: 'same-station',
+      }),
+    ).toBeNull();
+    expect(
+      parseStationEndpointCheck({
+        endpoint: 'http://192.168.1.2:3141',
+        result: 'same-station',
+      }),
+    ).toBeNull();
+    expect(parseStationEndpointCheck({ result: 'same-station' })).toBeNull();
+    expect(parseStationEndpointCheck(null)).toBeNull();
   });
 });

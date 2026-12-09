@@ -231,11 +231,23 @@ async function composedHarness() {
       }
     ).data.origins;
   };
+  /** An operator read of one host pairing route, as JSON. */
+  const operatorRead = async (path: string) => {
+    const response = await context.app.request(
+      `http://localhost${path}`,
+      { headers: { Authorization: `Bearer ${OPERATOR_TOKEN}` } },
+      { incoming: { socket: { remoteAddress: '127.0.0.1' } } } as never,
+    );
+    const text = await response.text();
+    expect(response.status, text).toBe(200);
+    return JSON.parse(text) as unknown;
+  };
   return {
     port,
     requestAccess,
     accessRequest,
     sharingOrigins,
+    operatorRead,
     shutdown: () => result.deviceToolchainService?.shutdown(),
   };
 }
@@ -410,6 +422,66 @@ describe('runtime routes: the sign-in origin picker reads the same origin policy
         sources: ['tailscale-serve'],
         unavailable: 'not-a-browser-origin',
       });
+    } finally {
+      await h.shutdown();
+    }
+  });
+});
+
+describe('runtime routes: Station offers only the Serve origins it owns (#6048)', () => {
+  afterEach(() => {
+    tailscale.status = undefined;
+    tailscale.serve = undefined;
+    tailscale.calls = 0;
+  });
+
+  /** Its own listener on :3773, plus :8443 shared with another app. */
+  function ownedAndShared(port: number) {
+    return JSON.stringify({
+      TCP: { '3773': { HTTPS: true }, '8443': { HTTPS: true } },
+      Web: {
+        [`${NODE}:3773`]: {
+          Handlers: { '/': { Proxy: `http://127.0.0.1:${port}` } },
+        },
+        [`${NODE}:8443`]: {
+          Handlers: {
+            '/': { Proxy: `http://127.0.0.1:${port}` },
+            '/other/': { Proxy: 'http://127.0.0.1:5000' },
+          },
+        },
+      },
+    });
+  }
+
+  test('the endpoint suggestions leave out a Serve origin shared with another app', async () => {
+    tailscale.status = STATUS_JSON;
+    const h = await composedHarness();
+    tailscale.serve = ownedAndShared(h.port);
+    try {
+      expect(await h.operatorRead('/api/pairing/endpoint-suggestions')).toEqual(
+        { endpoints: [PUBLISHED], source: 'tailscale-serve' },
+      );
+      // The shared origin is refused as Origin, which is why it is not offered.
+      await expectOriginForbidden(
+        await h.accessRequest(`https://${NODE}:8443`),
+      );
+    } finally {
+      await h.shutdown();
+    }
+  });
+
+  test("the allowed addresses list a shared Serve origin as nobody's, so the operator can still allow it", async () => {
+    tailscale.status = STATUS_JSON;
+    const h = await composedHarness();
+    tailscale.serve = ownedAndShared(h.port);
+    try {
+      const { addresses } = (await h.operatorRead(
+        '/api/pairing/allowed-addresses',
+      )) as { addresses: { origin: string; kind: string }[] };
+      expect(addresses).toContainEqual({ origin: PUBLISHED, kind: 'own' });
+      expect(addresses.map((entry) => entry.origin)).not.toContain(
+        `https://${NODE}:8443`,
+      );
     } finally {
       await h.shutdown();
     }

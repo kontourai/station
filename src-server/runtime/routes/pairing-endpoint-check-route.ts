@@ -1,0 +1,110 @@
+/**
+ * #6048 slice 6: before Connect a device puts a typed address in a pairing
+ * code, the host checks that the address answers as this Station. Mounted by
+ * `configureDevicePairingHostRoutes`, which supplies the caller checks; the
+ * probe lives in `services/connections/tailscale-serve-exposure.ts`.
+ *
+ * The host reads the address, not the browser, so a missing CORS header
+ * cannot hide the answer. The read is the public Station handshake, with no
+ * credentials, so it can tell only which Station (if any) answers there. The
+ * caller must be one who may make a pairing code, and never an agent: this
+ * makes the host fetch an address someone typed.
+ */
+import {
+  STATION_ENDPOINT_CHECK_PATH,
+  type StationEndpointCheck,
+} from '@kontourai/station-contracts/station-routes';
+import type { HonoServerConfig } from '@voltagent/server-hono';
+import type { Context } from 'hono';
+import {
+  checkStationEndpoint,
+  type StationEndpointProbe,
+  type TailscaleRunner,
+} from '../../services/connections/tailscale-serve-exposure.js';
+import { isAgentOriginatedRequest } from '../mcp/station-control-caller.js';
+
+export interface PairingEndpointCheckOptions {
+  readonly environmentId: () => Promise<string>;
+  readonly runner: TailscaleRunner;
+  readonly probe?: StationEndpointProbe;
+}
+
+/** Checks running at once; more are refused rather than queued. */
+const MAX_CONCURRENT_CHECKS = 4;
+
+type HonoApp = Parameters<NonNullable<HonoServerConfig['configureApp']>>[0];
+
+/** The HTTPS origin to check, or `undefined` for anything else. */
+function checkableOrigin(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 2048) return undefined;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password)
+    return undefined;
+  const host = url.hostname.toLowerCase();
+  // A pairing code never carries a loopback address: it would point the
+  // phone at itself. The panel refuses one before asking.
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host === '[::1]' ||
+    /^127\./.test(host)
+  )
+    return undefined;
+  return url.origin;
+}
+
+export function configurePairingEndpointCheckRoute(
+  app: HonoApp,
+  input: {
+    readonly options: PairingEndpointCheckOptions | undefined;
+    readonly isPrincipalCurrent: (request: Request) => boolean;
+    /** Whether this caller may make a pairing code (the offer route's rule). */
+    readonly mayCreateOffer: (request: Request) => boolean;
+    readonly approvalRequiresOperator: (c: Context) => Response;
+  },
+): void {
+  let running = 0;
+  app.post(STATION_ENDPOINT_CHECK_PATH, async (c) => {
+    const options = input.options;
+    if (!options) return c.json({ error: 'not_found' }, 404);
+    const request = c.req.raw;
+    if (!input.isPrincipalCurrent(request))
+      return c.json({ error: 'unauthorized' }, 401);
+    if (isAgentOriginatedRequest(request) || !input.mayCreateOffer(request))
+      return input.approvalRequiresOperator(c);
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      body = undefined;
+    }
+    const endpoint = checkableOrigin(
+      body && typeof body === 'object'
+        ? (body as { endpoint?: unknown }).endpoint
+        : undefined,
+    );
+    if (!endpoint) return c.json({ error: 'invalid_request' }, 400);
+    if (running >= MAX_CONCURRENT_CHECKS) return c.json({ error: 'busy' }, 429);
+    running += 1;
+    let result: StationEndpointCheck['result'];
+    try {
+      result = await checkStationEndpoint({
+        origin: endpoint,
+        environmentId: await options.environmentId(),
+        runner: options.runner,
+        probe: options.probe,
+      });
+    } finally {
+      running -= 1;
+    }
+    if (!input.isPrincipalCurrent(request))
+      return c.json({ error: 'unauthorized' }, 401);
+    c.header('Cache-Control', 'no-store');
+    return c.json({ endpoint, result } satisfies StationEndpointCheck);
+  });
+}

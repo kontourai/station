@@ -40,12 +40,12 @@ import type {
   StationRoute,
   StationTailnetPublishError,
 } from '@kontourai/station-contracts/station-routes';
-import { isRecord } from '../../utils/is-record.js';
 import {
   parseMagicDnsHost,
   parseServeOwnedOrigins,
   TAILSCALE_MACOS_APP_CLI,
-} from '../tailscale/public-ingress-origin.js';
+} from '@kontourai/station-shared/tailscale';
+import { isRecord } from '../../utils/is-record.js';
 
 export interface TailscaleRunResult {
   readonly stdout: string;
@@ -464,6 +464,49 @@ export function createStationEndpointProbe(
 }
 
 const probeStationEndpoint = createStationEndpointProbe();
+
+/**
+ * Whether a typed address answers as this Station, before Connect a device
+ * puts it in a pairing code (#6048). The same handshake probe as publishing:
+ * an HTTPS GET of `/.well-known/station/v1` with no credentials, no
+ * redirects, a 5-second bound and a 64 KiB cap, answering only which
+ * Station (if any) is there. For this node's own MagicDNS name it dials one
+ * of the node's Tailscale IPs, as publishing does, because this computer may
+ * not resolve its own name while a phone can. Any other name resolves
+ * normally. Never throws.
+ */
+export async function checkStationEndpoint(input: {
+  readonly origin: string;
+  readonly environmentId: string;
+  readonly runner: TailscaleRunner;
+  readonly probe?: StationEndpointProbe;
+}): Promise<'same-station' | 'different-station' | 'unreachable'> {
+  let hostname: string;
+  try {
+    hostname = new URL(input.origin).hostname.toLowerCase();
+  } catch {
+    return 'unreachable';
+  }
+  let addresses: readonly string[] = [];
+  if (hostname.endsWith('.ts.net')) {
+    try {
+      const node = await readNodeState(input.runner);
+      if (node.state === 'ready' && node.host === hostname)
+        addresses = node.addresses;
+    } catch {
+      addresses = [];
+    }
+  }
+  try {
+    return await (input.probe ?? probeStationEndpoint)(
+      input.origin,
+      input.environmentId,
+      addresses,
+    );
+  } catch {
+    return 'unreachable';
+  }
+}
 
 /** HTTPS ports tried in order: the default, then Tailscale's usual second. */
 const TAILNET_PUBLISH_PORTS: readonly number[] = [

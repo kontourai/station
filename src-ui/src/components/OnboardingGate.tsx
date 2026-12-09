@@ -1,4 +1,3 @@
-import { PairingEndpointSuggestions } from './PairingEndpointSuggestions';
 import { StationExtensionsAccess } from './registry/StationExtensionsAccess';
 /**
  * OnboardingGate keeps the shell available when a Station endpoint is
@@ -861,9 +860,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         authenticatedRequest={
           profile.isDesktop ? authenticatedFetch : undefined
         }
-        renderPairingEndpointSuggestions={(input) => (
-          <PairingEndpointSuggestions {...input} />
-        )}
         onReconnectLocalService={
           profile.isDesktop ? reconnectLocalService : undefined
         }

@@ -28,7 +28,6 @@ import {
 import {
   Fragment,
   type InputHTMLAttributes,
-  type ReactNode,
   type Ref,
   useCallback,
   useEffect,
@@ -77,6 +76,10 @@ import {
   type PairingDeepLinkChannel,
   readPairingCode,
 } from '../core/pairingDeepLink';
+import {
+  checkPairingEndpoint,
+  PAIRING_ENDPOINT_CHECK_COPY,
+} from '../core/pairingEndpointCheck';
 import {
   rememberPairingEndpoint,
   suggestPairingEndpoint,
@@ -2004,7 +2007,6 @@ export function HostDevicePairingPanel({
   onCancel,
   initialClientChannel = 'stable',
   onReconnect,
-  renderPairingEndpointSuggestions,
   quickPair = false,
 }: {
   /**
@@ -2013,11 +2015,6 @@ export function HostDevicePairingPanel({
    * access and address form stays available under "Other options".
    */
   quickPair?: boolean;
-  renderPairingEndpointSuggestions?: (input: {
-    apiBase: string;
-    request: typeof fetch;
-    onSuggest: (endpoint: string) => void;
-  }) => ReactNode;
   apiBase: string;
   publicEndpoint: string;
   getCredential: () => string | undefined;
@@ -2119,9 +2116,6 @@ export function HostDevicePairingPanel({
   const [endpoint, setEndpoint] = useState(
     () => suggestPairingEndpoint(apiBase) ?? publicEndpoint,
   );
-  const acceptEndpointSuggestion = useCallback((suggestion: string) => {
-    setEndpoint(suggestion);
-  }, []);
   const [scopePreset, setScopePreset] = useState<
     PairingScopePreset | 'full-device'
   >(DEFAULT_PAIRING_SCOPE_PRESET);
@@ -2655,11 +2649,27 @@ export function HostDevicePairingPanel({
   };
 
   const creatingOffer = useRef(false);
-  /** Resolves whether a pairing code now exists for `target`. */
-  const createOffer = async (target: string = endpoint): Promise<boolean> => {
+  // #6048: a typed address that did not answer as this Station, kept until
+  // the address changes or the code is made anyway.
+  const [endpointCheck, setEndpointCheck] = useState<{
+    endpoint: string;
+    result: 'different-station' | 'unreachable';
+  } | null>(null);
+  const [checkingEndpoint, setCheckingEndpoint] = useState(false);
+  /**
+   * Resolves whether a pairing code now exists for `target`. With `check`,
+   * an address the Station did not report itself is first asked for this
+   * Station's handshake; a definite other answer stops here with a
+   * "Create anyway" choice.
+   */
+  const createOffer = async (
+    target: string = endpoint,
+    options: { check?: boolean } = {},
+  ): Promise<boolean> => {
     if (creatingOffer.current) return false;
     pollingPaused.current = false;
     setError(null);
+    setEndpointCheck(null);
     setAuthBlocked(false);
     setOperatorHandoff(false);
     creatingOffer.current = true;
@@ -2675,6 +2685,24 @@ export function HostDevicePairingPanel({
             : 'Use a reachable HTTPS address for a pairing code. For a local HTTP address, choose Nearby Stations or enter the address on the phone and request access.',
         );
         return false;
+      }
+      if (
+        options.check &&
+        !(routes ?? []).some((route) => route.url === address.origin)
+      ) {
+        setCheckingEndpoint(true);
+        try {
+          const result = await checkPairingEndpoint(
+            authenticatedFetch,
+            address.origin,
+          );
+          if (result === 'different-station' || result === 'unreachable') {
+            setEndpointCheck({ endpoint: address.origin, result });
+            return false;
+          }
+        } finally {
+          setCheckingEndpoint(false);
+        }
       }
       const response = await authenticatedFetch('/api/pairing/offers', {
         method: 'POST',
@@ -2911,6 +2939,7 @@ export function HostDevicePairingPanel({
             value={endpoint}
             onChange={(event) => {
               setEndpoint(event.target.value);
+              setEndpointCheck(null);
             }}
             style={{
               ...inputStyle,
@@ -2931,18 +2960,36 @@ export function HostDevicePairingPanel({
           </small>
         )}
       </div>
-      {renderPairingEndpointSuggestions?.({
-        apiBase,
-        request: async (input, init) => authenticatedFetch(String(input), init),
-        onSuggest: acceptEndpointSuggestion,
-      })}
+      {endpointCheck && (
+        <div
+          role="status"
+          data-testid="pairing-endpoint-check"
+          style={{
+            display: 'grid',
+            gap: 'var(--k-space-2, 8px)',
+            justifyItems: 'start',
+          }}
+        >
+          <small style={{ color: 'var(--status-warning, #e0a040)' }}>
+            {PAIRING_ENDPOINT_CHECK_COPY[endpointCheck.result]}
+          </small>
+          <button
+            type="button"
+            className="pairing-link-btn"
+            disabled={creating}
+            onClick={() => void createOffer(endpointCheck.endpoint)}
+          >
+            Create anyway
+          </button>
+        </div>
+      )}
       <button
         type="button"
-        onClick={() => void createOffer()}
+        onClick={() => void createOffer(endpoint, { check: true })}
         disabled={creating}
         style={primaryBtnStyle}
       >
-        Create pairing code
+        {checkingEndpoint ? 'Checking the address…' : 'Create pairing code'}
       </button>
     </>
   );

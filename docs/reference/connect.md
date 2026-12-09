@@ -1173,12 +1173,16 @@ available empty inventory differs from unavailable/corrupt or partial recovery.
 Explicit retirement follows operator review/revocation and does not itself revoke
 remote access. Browser storage or device loss is outside this persistence guarantee.
 
-The optional `renderPairingEndpointSuggestions` modal slot accepts host-owned
-content with `{apiBase, request, onSuggest}`. Station's host UI fetches the
-permission-protected raw endpoint inventory with React Query and shows an exact
-HTTPS address with an explicit Use action. It never overwrites entered/remembered
-addresses automatically. Host QR creation requires a reachable nonloopback HTTPS
-address, matching the decoder, which retains HTTPS and strict HTTP loopback
+Before a typed address goes into a code, **Create pairing code** asks the host
+whether it answers as this Station (`checkPairingEndpoint`,
+`POST /api/pairing/endpoint-check`). A different Station or no answer stops
+with a message and **Create anyway**; a host without the check, or any other
+refusal, creates the code unchecked. An address the Station already reported
+as a route is not checked
+([Connections](../guides/connections.md#check-a-typed-address)). The
+host-owned `renderPairingEndpointSuggestions` slot was removed: the routes
+list already offers every Serve origin this Station owns. Host QR creation
+requires a reachable nonloopback HTTPS address, matching the decoder, which retains HTTPS and strict HTTP loopback
 compatibility. The offer service also accepts private-network HTTP, but the panel
 does not create a secret-bearing code for it. Native LAN
 HTTP uses the separate direct access flow instead of secret QR invitations.

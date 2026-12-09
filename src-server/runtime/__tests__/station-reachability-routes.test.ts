@@ -14,6 +14,7 @@ import {
   PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
 } from '@kontourai/station-contracts';
 import {
+  STATION_ENDPOINT_CHECK_PATH,
   STATION_REACHABILITY_PATH,
   STATION_TAILNET_PUBLISH_PATH,
   STATION_TAILNET_UNPUBLISH_PATH,
@@ -22,7 +23,10 @@ import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
-import type { TailscaleRunResult } from '../../services/connections/tailscale-serve-exposure.js';
+import type {
+  StationEndpointProbe,
+  TailscaleRunResult,
+} from '../../services/connections/tailscale-serve-exposure.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import { DevicePairingService } from '../../services/ssh/device-pairing-service.js';
@@ -83,14 +87,14 @@ function preview(enabled: () => boolean): FeaturePreviewSelector {
   } as FeaturePreviewSelector;
 }
 
-function fakeTailscale(options: { offFails?: boolean } = {}) {
+function fakeTailscale(options: { offFails?: boolean; status?: string } = {}) {
   let serveJson = SERVE_JSON;
   const calls: string[][] = [];
   const runner = vi.fn(
     async (args: readonly string[]): Promise<TailscaleRunResult> => {
       calls.push([...args]);
       const ok = (stdout = '') => ({ stdout, stderr: '', exitCode: 0 });
-      if (args[0] === 'status') return ok(STATUS_JSON);
+      if (args[0] === 'status') return ok(options.status ?? STATUS_JSON);
       if (args[0] === 'serve' && args[1] === 'status') return ok(serveJson);
       if (args[0] === 'serve' && args[1] === '--bg') {
         const port = args[2]!.replace('--https=', '');
@@ -127,6 +131,9 @@ function createHarness(
       origin: string,
       environmentId: string,
     ) => Promise<'same-station' | 'different-station' | 'unreachable'>;
+    /** The typed-address check's probe; omitted, the check is not mounted. */
+    checkProbe?: StationEndpointProbe;
+    status?: string;
   } = {},
 ) {
   const homeDir = makeTempDir('station-reachability-routes-');
@@ -178,7 +185,10 @@ function createHarness(
       allowedOrigins: ['https://station.example.test'],
     },
   });
-  const tailscale = fakeTailscale({ offFails: options.offFails });
+  const tailscale = fakeTailscale({
+    offFails: options.offFails,
+    status: options.status,
+  });
   const invalidate = vi.fn();
   const security = {
     authorizeCredential: (credential: string) =>
@@ -211,6 +221,15 @@ function createHarness(
       probeDeadlineMs: 0,
       probeIntervalMs: 0,
     },
+    ...(options.checkProbe
+      ? {
+          endpointCheck: {
+            environmentId: async () => ENVIRONMENT_ID,
+            runner: tailscale.runner,
+            probe: options.checkProbe,
+          },
+        }
+      : {}),
   });
   const request = (path: string, init: RequestInit = {}, peer = REMOTE_PEER) =>
     app.request(path, init, {
@@ -468,5 +487,112 @@ describe('reachability routes', () => {
       ['serve', '--https=8444', 'off'],
     ]);
     expect(JSON.parse(h.tailscale.serveJson())).toEqual(JSON.parse(SERVE_JSON));
+  });
+});
+
+describe('the typed-address check (#6048)', () => {
+  const answering = (
+    answer: 'same-station' | 'different-station' | 'unreachable',
+  ) => vi.fn<StationEndpointProbe>(async () => answer);
+
+  test.each(['same-station', 'different-station', 'unreachable'] as const)(
+    'reports %s for the origin the operator typed',
+    async (answer) => {
+      const probe = answering(answer);
+      const h = createHarness({ checkProbe: probe });
+      const reply = await h.post(
+        STATION_ENDPOINT_CHECK_PATH,
+        MASTER_CREDENTIAL,
+        {
+          endpoint: 'https://station.example.com:8443/some/path',
+        },
+      );
+      expect(reply.status).toBe(200);
+      expect(reply.headers.get('cache-control')).toBe('no-store');
+      expect(await reply.json()).toEqual({
+        endpoint: 'https://station.example.com:8443',
+        result: answer,
+      });
+      // Only the origin is probed, against this Station's own id, and a
+      // name that is not this node's resolves normally.
+      expect(probe).toHaveBeenCalledWith(
+        'https://station.example.com:8443',
+        ENVIRONMENT_ID,
+        [],
+      );
+    },
+  );
+
+  test("dials this node's own MagicDNS name on its Tailscale address", async () => {
+    const probe = answering('same-station');
+    const h = createHarness({
+      checkProbe: probe,
+      status: JSON.stringify({
+        ...JSON.parse(STATUS_JSON),
+        Self: {
+          ...JSON.parse(STATUS_JSON).Self,
+          TailscaleIPs: ['fd7a:115c:a1e0::1', '100.101.102.103'],
+        },
+      }),
+    });
+    const reply = await h.post(STATION_ENDPOINT_CHECK_PATH, MASTER_CREDENTIAL, {
+      endpoint: `https://${HOST}:8444`,
+    });
+    expect(reply.status).toBe(200);
+    expect(probe).toHaveBeenCalledWith(`https://${HOST}:8444`, ENVIRONMENT_ID, [
+      'fd7a:115c:a1e0::1',
+      '100.101.102.103',
+    ]);
+  });
+
+  test.each([
+    ['plain HTTP', 'http://192.168.1.20:3141'],
+    ['a loopback address', 'https://127.0.0.1:3141'],
+    ['localhost', 'https://localhost'],
+    ['credentials in the address', 'https://user:pw@station.example.com'],
+    ['not an address', 'station.example.com'],
+  ])('refuses %s without probing', async (_name, endpoint) => {
+    const probe = answering('same-station');
+    const h = createHarness({ checkProbe: probe });
+    const reply = await h.post(STATION_ENDPOINT_CHECK_PATH, MASTER_CREDENTIAL, {
+      endpoint,
+    });
+    expect(reply.status).toBe(400);
+    expect(probe).not.toHaveBeenCalled();
+  });
+
+  test('the browser a `station open` link signed in on this computer may check', async () => {
+    const probe = answering('same-station');
+    const h = createHarness({ checkProbe: probe });
+    const credential = await hostBrowser(h);
+    const reply = await h.request(STATION_ENDPOINT_CHECK_PATH, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://station.example.test',
+        Cookie: `station-device=${credential}`,
+      },
+      body: JSON.stringify({ endpoint: 'https://station.example.com' }),
+    });
+    expect(reply.status, await reply.clone().text()).toBe(200);
+    expect(probe).toHaveBeenCalledTimes(1);
+  });
+
+  test('an unauthenticated caller is refused and nothing is fetched', async () => {
+    const probe = answering('same-station');
+    const h = createHarness({ checkProbe: probe });
+    const reply = await h.post(STATION_ENDPOINT_CHECK_PATH, undefined, {
+      endpoint: 'https://station.example.com',
+    });
+    expect(reply.status).toBe(401);
+    expect(probe).not.toHaveBeenCalled();
+  });
+
+  test('a host without the check answers 404, which the panel reads as unchecked', async () => {
+    const h = createHarness();
+    const reply = await h.post(STATION_ENDPOINT_CHECK_PATH, MASTER_CREDENTIAL, {
+      endpoint: 'https://station.example.com',
+    });
+    expect(reply.status).toBe(404);
   });
 });

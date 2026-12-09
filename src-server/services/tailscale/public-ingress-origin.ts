@@ -53,6 +53,19 @@ interface PublicIngressOriginResolver {
    */
   resolve(): Promise<readonly string[] | undefined>;
   /**
+   * The subset of {@link resolve} this Station owns
+   * ({@link parseServeOwnedOrigins}), read by the same cached lookup, or
+   * `undefined` when there is none. Never throws.
+   *
+   * These are the only Serve addresses Station offers a person: its routes,
+   * the endpoint suggestions and its own allowed addresses. A shared origin
+   * (another app's handler beside Station's, a raw TCP forward, Funnel) is
+   * still a valid pairing endpoint for a request that already arrived through
+   * it, but a page served there is refused as `Origin`, so offering it would
+   * hand out an address Station then turns away (#6048).
+   */
+  resolveOwned(): Promise<readonly string[] | undefined>;
+  /**
    * This node's MagicDNS name, read by the same cached lookup, or `undefined`
    * when Tailscale is absent or offline. Never throws.
    */
@@ -230,6 +243,10 @@ export function createPublicIngressOriginResolver(input: {
     },
     async resolve() {
       return (await read()).origins;
+    },
+    async resolveOwned() {
+      const owned = (await read()).ownedOrigins;
+      return owned && owned.length > 0 ? owned : undefined;
     },
     async magicDnsHost() {
       return (await read()).host;
