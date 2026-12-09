@@ -2,6 +2,7 @@ import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { MS_PER_MINUTE } from '@kontourai/station-contracts/time';
 import { getCachedUser } from '../../routes/system/auth.js';
 import { runtimeEventLoopLag } from '../../telemetry/metrics.js';
+import { isUnloadedBuiltinBrowserEntry } from '../../tools/station-browser-policy.js';
 import { awaitSettlementWithin } from '../../utils/bounded-async.js';
 import {
   beginSyncWork,
@@ -120,6 +121,7 @@ export async function runRuntimeHealthChecks(
 
       for (const id of spec.tools.mcpServers) {
         const status = context.mcpConnectionStatus.get(id);
+        if (isUnloadedBuiltinBrowserEntry(id, status)) continue;
         const metadata = context.integrationMetadata.get(id);
 
         integrations.push({
