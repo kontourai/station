@@ -1664,7 +1664,7 @@ describe('App home route resolution', () => {
       },
     });
 
-    test('on a wide fine-pointer screen: one chat owner, the centre’s, and the region host stays', async () => {
+    test('desktop Chats routes shortcuts through a single chat controller', async () => {
       window.history.replaceState({}, '', '/chats?project=demo');
       hooks.chatWorkspace = true;
       hooks.regionModel = openBottom();
@@ -1674,7 +1674,7 @@ describe('App home route resolution', () => {
 
       expect(screen.getByTestId('fullscreen-chat-controller')).toBeTruthy();
       expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
-      expect(registerRegionSurfaceHost).toHaveBeenCalled();
+      expect(registerRegionSurfaceHost).not.toHaveBeenCalled();
 
       openChatsStore.focus({ sessionId: 'fixture' });
       window.dispatchEvent(new CustomEvent('station:open-new-chat'));
