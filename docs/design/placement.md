@@ -1954,8 +1954,8 @@ per conversation.** Below the fold nothing above changes.
   While a shown dock region holds this Project's `coding:terminal`, the lower
   panel is not drawn (below the fold the drill-in offers **Move here**);
   opening it from the rail takes the Terminal out of the dock, hiding a
-  region that leaves empty, as a placement does
-  ([useDockedCodingTerminal](../../src-ui/src/app-shell/useDockedCodingTerminal.ts)).
+  region that leaves empty, as a placement does. This described the retired
+  built-in Coding layout.
 - **Panel memory is a generic device setting** (`layoutPanels`,
   [device-settings.ts](../../packages/contracts/src/device-settings.ts);
   record logic in [layout-panels-record.ts](../../src-ui/src/lib/layout-panels-record.ts),

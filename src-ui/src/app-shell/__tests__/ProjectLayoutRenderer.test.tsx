@@ -9,7 +9,6 @@ import {
   WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
 } from '@kontourai/station-contracts/workspace-coding-panels';
 import { paneAdaptationFromLayoutTab } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, within } from '@testing-library/react';
 import { type ReactNode, useEffect } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -17,17 +16,9 @@ import { navigationStore } from '../../contexts/navigation-store';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { createBrowserPreviewPaneInstance } from '../../workspace-panes/browserPreviewPaneInstance';
 import { createFilePreviewPaneInstance } from '../../workspace-panes/filePreviewPaneInstance';
-import { workspacePaneHostScopeKey } from '../../workspace-panes/workspacePaneHostNavigation';
 import { requestCenterChatPage } from '../chat-placement';
 
 const layoutQueryMock = vi.fn();
-
-/** The Views panel's Browser launcher runs a React Query mutation. */
-function _withQueryClient(ui: ReactNode) {
-  return (
-    <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>
-  );
-}
 
 const catalogMock = vi.fn();
 const navigationMock = vi.hoisted(() => ({
@@ -368,23 +359,6 @@ import {
   resolveBuiltinCodingPanePopOut,
 } from '../ProjectLayoutRenderer';
 
-/**
- * Drill the Coding stack into one of the host's panes, as its Views list
- * does: the host's panes render only once the reader has drilled in.
- */
-function _drillIntoHostPane(instanceId?: string) {
-  const document = hostMock.mock.lastCall?.[0].document as {
-    instances: { instanceId: string }[];
-    scope: Parameters<typeof workspacePaneHostScopeKey>[0];
-  };
-  act(() =>
-    navigationStore.setActiveWorkspacePane(
-      instanceId ?? document.instances[0]!.instanceId,
-      workspacePaneHostScopeKey(document.scope),
-    ),
-  );
-}
-
 describe('ProjectLayoutRenderer', () => {
   afterEach(() => {
     deviceSettingsStore.resetMany([
@@ -554,49 +528,6 @@ describe('ProjectLayoutRenderer', () => {
     expect(screen.getByText('Current layout view')).toBeTruthy();
     expect(screen.queryByText('Chat workspace rendered')).toBeNull();
   });
-
-  function _codingCatalog() {
-    const coding = paneAdaptationFromLayoutTab(
-      {
-        id: 'coding',
-        label: 'Coding',
-        component: { kind: 'builtin-component', name: 'coding' },
-      },
-      {
-        layoutSlug: 'coding',
-        instanceScope: 'project:project-uuid:source:builtin:coding',
-        modeContextRequirement: { project: true, source: true },
-        boundContext: { projectId: 'project-uuid', sourceId: 'builtin:coding' },
-      },
-    )!;
-    return {
-      projectId: 'project-uuid',
-      projectSlug: 'project-route',
-      entries: [
-        {
-          instance: coding.instance,
-          availability: { state: 'available' },
-          descriptor: coding.descriptor,
-        },
-        {
-          instance:
-            createWorkspaceCodingFileBrowserPaneInstance('project-uuid')!,
-          availability: { state: 'available' },
-          descriptor: WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
-        },
-        {
-          instance: createWorkspaceCodingDiffPaneInstance('project-uuid')!,
-          availability: { state: 'available' },
-          descriptor: WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR,
-        },
-      ],
-    };
-  }
-
-  const _stackCrumbs = () =>
-    within(screen.getByRole('list', { name: 'Breadcrumb' }))
-      .getAllByRole('listitem')
-      .map((item) => item.textContent);
 
   test('awaits bounded typed pop-out results without exposing native details', async () => {
     const coding = paneAdaptationFromLayoutTab(
