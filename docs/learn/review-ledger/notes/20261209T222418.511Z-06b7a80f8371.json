@@ -1,0 +1,55 @@
+{
+  "revision": "cc1e7eb3cafc8bce087cbd30640ef47ac01eb0bf",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the start composer and active chat state boundaries. The modal still owns draft selection and the dock owns sends. Comparison labels are local chat state and add no new persistence owner.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the fresh draft action and shortcut, model picker effort settings, and comparison labels against the mounted dock and isolated browser. The first admission releases the draft and each worktree receipt still gates the next start.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat-start/StartMenus.tsx","src-ui/src/components/chat-start/StartPickerMenus.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/components/session/SessionModelPicker.tsx","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the start selection and offer guards. The normal sign-in and setup path still owns a held start. The fresh draft action stays unavailable until the Agent can run.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked re-anchoring the draft during a background send. The action leaves the draft visible in the current chat pane and adds no pane or cross-pane routing.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the chat pane's opening and focus rules. The draft action creates a chat in the existing dock and leaves placement, navigation ownership, and pane hosts as described.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Checked the added comparison marker on active UI state. It drives visible captions and adds no tape field, replay event, or persisted data.","inputs":["docs/design/session-tape-replay.md","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the Model picker reuse. The extra selection footer is supplied only in a several-model start. Agent model defaults and the Agent editor use the existing controls.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the settings table change. The fresh draft action and per-model effort change no options or requirements in this guide.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the added-model mode of the existing picker. Connection setup, provider availability, and the ordinary model selection rules remain as documented.","inputs":["docs/guides/connections.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the preview registration and Settings row. Send and start another is a UI-only default-off preview. Several-model choices stay under the existing preview.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the phone composer and chat rows in the browser. Send and start another uses the existing overflow control. The model picker replaces the phone Run setup sheet before taking focus.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the picker change against the Agent configuration flow. The optional add-model footer is used only by the new-chat draft and does not change the Station Control or Agent configuration path.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the new default-off UI preview registration against the campaign notes. It changes no campaign status or rollout requirement on this page.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the mounted request assertions and receipt gate. Standard chat uses the existing endpoint and body. Each effort travels in the existing target options and the captions add no response field.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the dock's draft send options and comparison marker. The new default-off action adds no configuration property or Station setting outside the Feature Preview.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked that the draft action uses the ordinary chat lifecycle and the same Project. A comparison is transient UI state and does not add a kind of chat or Project.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked when the fresh draft opens, what a refusal keeps, and where effort and comparison model labels appear. Desktop uses the button and phone uses More start options.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the dock change against Board chat launch. The additional action is local to the new-chat draft and does not change Board cards, proposals, or their navigation.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the two default-off UI previews against the registry. Their descriptions cover comparing effort and keeping a fresh draft for either one or several models.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked that the optional footer is specific to adding a model to a new chat. The example's Agent model configuration and default selection stay the same.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked the preview-off new-chat composer and its mounted request contract. The draft action and added models are opt-in, so the capture still illustrates the ordinary start.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked the preview-off new-chat composer, the unchanged Start button, and the Model picker default. The optional draft and comparison actions remain hidden in the capture's configuration.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Checked the StartComposer slots and Home parity. The ordinary Project start does not supply the draft action or comparison picker slot, so the capture remains representative.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Checked the Project start form against the shared composer. The new controls are optional slots for the chat dock, so the Project capture still shows the ordinary path.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the comparison caption in InboxRow.css. It uses the existing row grid and text tokens. The new line adds no motion and does not change the swipe or reduced-motion rules.","inputs":["docs/design/motion.md","src-ui/src/components/inbox-row/InboxRow.css"]}
+  ]
+}
