@@ -153,10 +153,7 @@ async function startProjectTask(
   const chatHeader = page.locator('.chat-dock__header');
   await expect(chatHeader).toBeVisible();
   await expect(chatHeader).toContainText(prompt);
-  if (options.settle) {
-    await ensureChatDockOpen(page);
-    await completeStartedTurn(page, prompt);
-  }
+  if (options.settle) await completeStartedTurn(page, prompt);
 }
 
 async function mockStationModelProviders(
@@ -1639,7 +1636,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
       },
     );
     await page.goto('/');
-    await startProjectTask(page, { settle: true });
+    await startProjectTask(page);
+    await ensureChatDockOpen(page);
+    await completeStartedTurn(page, 'Start the project task.');
 
     await page.locator('.chat-input .attachment-input').setInputFiles({
       name: 'launcher-context.md',

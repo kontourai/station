@@ -1922,9 +1922,9 @@ read-only timeline. Chat actions also keeps background tasks, connection
 management where needed, and chat settings. Its geometry action is **Full screen**
 or **Exit full screen**; the open phone bar also shows the same switch as a
 44px **Full screen chat** / **Restore chat size** control (#4391). Restore
-returns the chat to where it rested before it went full screen: its bar, or
-the size it was left at. Collapsing a chat that is not full screen stays on the
-header control. No resize or navigation action requires a gesture;
+returns the chat to its last open size. A new chat opened full from Home
+restores to Half. The header control collapses an open chat. Resize and
+navigation also work through the labelled controls. See
 [phone dock sizes](../guides/responsive-ui.md#phone-dock-sizes) lists the
 sizes a dragged bar rests on.
 
