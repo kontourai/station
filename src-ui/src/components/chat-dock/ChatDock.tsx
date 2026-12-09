@@ -5085,6 +5085,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     inboxDraftReturnFocus.current = opener ? captureReturnFocus(opener) : null;
     setShowNewChatModal(true);
   };
+  const focusPaletteChatComposer = (item: (typeof taskItems)[number]) => {
+    const id =
+      item.chatSessionId ??
+      (item.conversationId &&
+        Object.entries(activeChatsStore.getSnapshot()).find(
+          ([, chat]) =>
+            chat.conversationId === item.conversationId &&
+            chatBelongsToStation(chat, conversationConnection),
+        )?.[0]);
+    if (id) requestComposerFocus(id);
+  };
   const openPaletteChatInDock = (item: (typeof taskItems)[number]) => {
     if (item.environmentId) return;
     if (isFullscreenPlacement) {
@@ -5111,6 +5122,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (isMobile) setDockState(true, true);
     else if (isFullscreenPlacement) setDockState(true, false);
     else applyDockSnap('half');
+    focusPaletteChatComposer(item);
   };
   const paletteProjectSlug =
     routeActiveProjectSlug ?? newChatDefaultProjectSlug;
@@ -5178,15 +5190,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             onActivated: revealCenterChat,
             onSelectChat: (item: (typeof taskItems)[number]) => {
               revealCenterChat();
-              const id =
-                item.chatSessionId ??
-                (item.conversationId &&
-                  Object.entries(activeChatsStore.getSnapshot()).find(
-                    ([, chat]) =>
-                      chat.conversationId === item.conversationId &&
-                      chatBelongsToStation(chat, conversationConnection),
-                  )?.[0]);
-              if (id) requestComposerFocus(id);
+              focusPaletteChatComposer(item);
             },
             onOpenInDock: openPaletteChatInDock,
             onOpenDockConversation: (
