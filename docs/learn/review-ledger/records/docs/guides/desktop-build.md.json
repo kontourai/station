@@ -242,9 +242,7 @@
 
     "src-ui/src/platform/native/DesktopWindowShortcuts.tsx",
 
-    "src-ui/src/platform/native/WindowsCaption.css",
-
-    "src-desktop/src/custom_frontend.rs"
+    "src-ui/src/platform/native/WindowsCaption.css"
   ],
 
   "checks": [
