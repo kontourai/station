@@ -46,6 +46,7 @@ test('reviewed create stays off, reserves the id, writes secrets separately, and
   let attachmentId: string | undefined;
   const attachedAgent = () => ({
     name: 'Fixture Agent',
+    prompt: '',
     tools: {
       mcpServers: ['fixture-tool'],
       mcpServerInstances: attachmentId ? { 'fixture-tool': attachmentId } : {},

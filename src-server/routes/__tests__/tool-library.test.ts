@@ -797,8 +797,8 @@ test('Give it to agents keeps independent Project outcomes and prompts on the fi
     logger,
     () => session,
   );
-  hooks.registerApprovalRequester(session, (tool) =>
-    ask({ type: 'tool-approval', ...tool }),
+  hooks.registerApprovalRequester(session, async (tool) =>
+    (await ask({ type: 'tool-approval', ...tool })) === true,
   );
   try {
     const pending = hooks.beforeToolCall!(
