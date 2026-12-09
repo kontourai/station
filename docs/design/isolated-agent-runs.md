@@ -217,8 +217,9 @@ folder has already been deleted. The check also applies when an older discard
 is retried. For a populated submodule outside that record, a plain
 `git worktree remove` can refuse before a forced removal would have been
 attempted. If a Task needs a new checkout after its old folder disappears,
-Station refuses to forget the old Git record when it still holds submodule
-repositories.
+Station preserves the old Git record when it holds submodule repositories.
+Dispatch refuses before it would clear the record or use Git to replace
+the checkout at the same path.
 
 **Cleanup policy.** Session-exit cleanup records
 `cleaned-up-without-decision` only when it removed the worktree and no

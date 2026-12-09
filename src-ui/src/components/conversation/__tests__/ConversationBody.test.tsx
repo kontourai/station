@@ -792,16 +792,25 @@ describe('the composer of a chat with a worktree record', () => {
         credential: 'fixture-token',
         requestAuthority: hostAuthority.current,
       }));
-      const request = vi.fn<typeof fetch>(async (input) =>
-        Response.json({
+      const request = vi.fn<typeof fetch>(async (input) => {
+        const { pathname } = new URL(String(input));
+        if (pathname.endsWith('/worktree-settlement'))
+          return Response.json({
+            success: true,
+            data: { settlement, worktree: null },
+          });
+        if (pathname.startsWith('/api/orchestration/agent-schedule/'))
+          return Response.json({
+            success: true,
+            data: { wakeUps: [], jobProposals: [], jobs: [] },
+          });
+        if (pathname === '/api/terminal/runs')
+          return Response.json({ success: true, data: { runs: [] } });
+        return Response.json({
           success: true,
-          data: String(input).endsWith('/worktree-settlement')
-            ? { settlement, worktree: null }
-            : String(input).endsWith('/api/agents')
-              ? [agent]
-              : [],
-        }),
-      );
+          data: pathname === '/api/agents' ? [agent] : [],
+        });
+      });
       vi.stubGlobal('fetch', request);
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false } },

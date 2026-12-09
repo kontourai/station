@@ -346,47 +346,47 @@ describe('automatic worktree operations with local submodule commits', () => {
     });
   });
 
-  test('Task reprovisioning preserves Git-stored submodule data at a missing previous path', async () => {
-    const { parent, repo } = fixture();
-    addSubmodule(parent, repo);
-    const worktrees = new WorktreeProvisioningService();
-    const provisionAt = (worktreeBaseDir: string) =>
-      worktrees.provisionForTask({
-        repoPath: repo,
-        taskId: 'task-a',
-        providerKind: 'codex',
-        isolation: { mode: 'worktree', policy: { worktreeBaseDir } },
-      });
-    const { metadata } = await provisionAt(join(parent, 'previous'));
-    const { sub, gitDir, head } = initializeSubmodule(metadata.path);
-    expect(git(sub, 'rev-list', '--branches', '--not', '--remotes')).toBe(head);
-    expect(
-      git(metadata.path, 'status', '--porcelain', '--ignore-submodules=all'),
-    ).toBe('');
-    rmSync(metadata.path, { recursive: true });
+  test.each(['previous', 'current'])(
+    'Task reprovisioning preserves Git-stored submodule data at a missing checkout (requested base: %s)',
+    async (requestedBase) => {
+      const { parent, repo } = fixture();
+      addSubmodule(parent, repo);
+      const worktrees = new WorktreeProvisioningService();
+      const provisionAt = (worktreeBaseDir: string) =>
+        worktrees.provisionForTask({
+          repoPath: repo,
+          taskId: 'task-a',
+          providerKind: 'codex',
+          isolation: { mode: 'worktree', policy: { worktreeBaseDir } },
+        });
+      const { metadata } = await provisionAt(join(parent, 'previous'));
+      const { sub, gitDir, head } = initializeSubmodule(metadata.path);
+      expect(git(sub, 'rev-list', '--branches', '--not', '--remotes')).toBe(
+        head,
+      );
+      expect(
+        git(metadata.path, 'status', '--porcelain', '--ignore-submodules=all'),
+      ).toBe('');
+      rmSync(metadata.path, { recursive: true });
 
-    const retry = await provisionAt(join(parent, 'current')).then(
-      (result) => ({ provenance: result.provenance }),
-      (error: unknown) => ({ error }),
-    );
-    expect(retry).toEqual({
-      error: expect.objectContaining({
-        message: expect.stringContaining('Git still holds submodule data'),
-      }),
-    });
-    expect(
-      git(
-        repo,
-        '--git-dir',
-        gitDir,
-        '--work-tree',
-        repo,
-        'rev-parse',
-        'refs/heads/keepme',
-      ),
-    ).toBe(head);
-    expect(branchExists(repo, metadata.branch)).toBe(true);
-  });
+      await expect(provisionAt(join(parent, requestedBase))).rejects.toThrow(
+        'Git still holds submodule data for the previous Task worktree.',
+      );
+      expect(existsSync(metadata.path)).toBe(false);
+      expect(
+        git(
+          repo,
+          '--git-dir',
+          gitDir,
+          '--work-tree',
+          repo,
+          'rev-parse',
+          'refs/heads/keepme',
+        ),
+      ).toBe(head);
+      expect(branchExists(repo, metadata.branch)).toBe(true);
+    },
+  );
 });
 
 describe('discard through the Session route (#6049)', () => {
@@ -506,13 +506,20 @@ describe('discard through the Session route (#6049)', () => {
     const route = settlementRoute(service, a.metadata);
     const first = await route.discard('first-device', a.head);
     expect(first.status).toBe(201);
-    const { data } = await first.json();
+    const settlement = service.read('session-a');
+    expect(settlement).toMatchObject({
+      state: 'settled',
+      outcome: 'discarded',
+    });
+    expect(await first.json()).toMatchObject({
+      data: { status: 'recorded', settlement },
+    });
 
     const second = await route.discard('second-device', a.head);
     expect(second.status).toBe(200);
     expect(await second.json()).toEqual({
       success: true,
-      data: { status: 'existing', settlement: data.settlement },
+      data: { status: 'existing', settlement },
     });
     const mismatch = await route.discard('first-device', a.head, true);
     expect(mismatch.status).toBe(409);

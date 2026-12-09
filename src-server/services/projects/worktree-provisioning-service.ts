@@ -304,6 +304,9 @@ const UNCOMMITTED_REFUSAL = {
   reason: 'uncommitted-changes',
 } as const;
 
+const TASK_SUBMODULE_DATA =
+  'Git still holds submodule data for the previous Task worktree. Save that data and remove the worktree with Git before retrying.';
+
 const SUBMODULE_REFUSAL = { kind: 'refused', reason: 'submodules' } as const;
 
 function gitRefusedDirtyWorktree(stderr: string): boolean {
@@ -972,6 +975,14 @@ export class WorktreeProvisioningService {
     // folders are gone, then check the branch out again instead of refusing
     // it. Other worktrees' records are never touched, even when their
     // folders are missing (an unmounted volume, a move in progress).
+    if (
+      found.staleOwnPath &&
+      (await registeredWorktreeContainsSubmodules(
+        found.commonDir,
+        found.staleOwnPath,
+      ))
+    )
+      throw new Error(TASK_SUBMODULE_DATA);
     for (const stale of found.staleElsewhere)
       await this.forgetMissingRegistration(found.commonDir, stale);
     const startedAt = performance.now();
@@ -982,7 +993,7 @@ export class WorktreeProvisioningService {
         owner,
         policy,
         reuseOwnBranch: true,
-        reuseOwnMissingPath: found.staleOwnPath,
+        reuseOwnMissingPath: found.staleOwnPath !== undefined,
       });
       worktreeProvisionTotal.add(1, {
         outcome: 'success',
@@ -1068,9 +1079,7 @@ export class WorktreeProvisioningService {
       const record = join(admin, name);
       if (worktreeRecordFolder(record, gitdir) !== folder) continue;
       if (recordContainsSubmodules(record))
-        throw new Error(
-          'Git still holds submodule data for the previous Task worktree. Save that data and remove the worktree with Git before retrying.',
-        );
+        throw new Error(TASK_SUBMODULE_DATA);
       await rm(record, { recursive: true, force: true });
     }
   }
@@ -1784,7 +1793,7 @@ export class WorktreeProvisioningService {
         : removed.code !== 128
           ? 'incomplete'
           : // Git's own sentence, not the path, which may hold the word.
-            /^fatal: cannot remove a locked working tree(?:,|\r?\n|$)/.test(
+            /^fatal: cannot remove a locked working tree(?:[,;]|\r?\n|$)/.test(
                 removed.stderr,
               )
             ? 'locked'
@@ -2162,7 +2171,7 @@ export class WorktreeProvisioningService {
         commonDir: string;
         branchExists: boolean;
         /** Git still registers this branch at the derived path, now gone. */
-        staleOwnPath: boolean;
+        staleOwnPath: string | undefined;
         /** Gone folders git still registers this branch at, elsewhere. */
         staleElsewhere: string[];
       }
@@ -2234,7 +2243,9 @@ export class WorktreeProvisioningService {
         staleOwnPath:
           !checkedOutElsewhere &&
           !existsSync(worktreePath) &&
-          own.some((entry) => entry.path === expectedPath),
+          own.some((entry) => entry.path === expectedPath)
+            ? expectedPath
+            : undefined,
         staleElsewhere: checkedOutElsewhere
           ? []
           : own
