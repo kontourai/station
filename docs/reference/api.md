@@ -6456,9 +6456,16 @@ referenced secure field has no resolved value, the launch fails before the
 program starts. Station reads expansion values from the resolved tool server
 environment only.
 
-List and detail reads return `hiddenArgumentIndexes` for older literal
-credential arguments, each replaced by a fixed marker. The server can still
-run from its stored definition. With command-choice authorization, send
+List and detail reads return `hiddenArgumentIndexes` when they replace an
+older literal credential or a non-string argument with the fixed marker.
+Other string arguments keep their original positions and values. An unexpected
+classification error hides every argument and causes launch writes to fail
+validation. A portable export without secrets withholds the argument list when
+any entry is hidden. An unexpected classification error withholds arguments
+in either export mode.
+
+The server can still run a stored definition with an older literal credential.
+With command-choice authorization, send
 `moveArguments: [{index, name}]` and the current receipt to the environment
 route. Indexes are zero-based. Each named secure field receives the original
 argument under the definition lock and the argument is replaced with its

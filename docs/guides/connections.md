@@ -2427,7 +2427,8 @@ paths, headers and JSON stay visible. A **Move** suggestion lets you put a
 possible secret in a secure field or **Keep as setting**. If an older launch
 has a hidden argument, open **Advanced** and choose **Move to secure fields**
 or **Replace arguments**. Moving keeps the same argument for the next launch.
-Use **Raw JSON** to edit an argument with a line break.
+Replace the arguments if any stored entry is invalid or Station cannot
+classify the launch. Use **Raw JSON** to edit an argument with a line break.
 
 Changing a local launch or adding, replacing, or removing a saved environment
 variable turns the server off. Review the saved settings and choose **Check
