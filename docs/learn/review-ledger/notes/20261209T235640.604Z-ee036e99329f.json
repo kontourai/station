@@ -1,0 +1,33 @@
+{
+  "revision": "f20710a130e21ae8691ad0b182ea38545938500e",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the new source-size section. It describes a local static gate and its verification caller. The operations terms for qualification and release receipts remain accurate.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"The npm command and the UI contract chain addition use existing managed installs and npm run conventions. The package manager, dependency, and lifecycle fields on this branch are unchanged.","inputs":["docs/design/pnpm-workspace-installation.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"The new line-count gate has its own command. The architecture ratchet and its existing update rules still resolve.","inputs":["docs/guides/code-hygiene.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the pre-push registry and the verify:static chain. The size check uses existing path selection and the timings in the table remain historical measurements.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The manifest diff adds a source-only verification step. The dependency, install, and supply-chain policy commands documented here are unchanged.","inputs":["docs/guides/dependency-security.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the new npm script and its verify:static caller. Local and hosted lane ownership, the managed install command, and the landing path remain accurate.","inputs":["docs/guides/development.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"The manifest edit adds the size checker to the static chain. The documentation review and export commands discussed here retain their existing behavior.","inputs":["docs/guides/repository-knowledge-graph.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the manifest and process coverage partition against the ratchet CLI, including the scoped pre-push route and the verify:static route. The real scan accepted 4,605 files and refused a staged probe above both defaults.","inputs":["docs/guides/testing.md","scripts/__tests__/guardrail-execution-coverage.test.ts","package.json#/scripts","scripts/source-size-ratchet.mjs"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"The gate:ui-contracts chain still calls each documented UI copy and CSS check. It now also runs a physical line-count check.","inputs":["docs/guides/ui-copy.md","package.json#/scripts"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"The new check is a member of the existing static chain. The public receipt command, lane identity, and promotion conditions retain their documented contracts.","inputs":["docs/reference/verification-receipts.md","package.json#/scripts"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked CLI fixture registration and bounded Git subprocesses against the scoped scripts guidance. The source-size checker uses the existing focused verification route.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The testing guide adds a static limit on tracked server source. Existing fixture, profiling, and server evidence routes remain accurate.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The testing guide adds a static limit on tracked renderer source. Existing UI behavior and rendered-evidence routes remain accurate.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The size scan excludes test sources and fixtures. The testing guide still points test authors to their existing fixture, profiling, and mutation routes.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}
