@@ -1,5 +1,6 @@
 import { restoreHeldPairingExchanges } from '../core/pendingPairingExchangeJournal';
 import './DevicePairingPanel.css';
+import '@kontourai/station-sdk/choice-tile.css';
 import {
   DEFAULT_PAIRING_SCOPE_PRESET,
   type DevicePairingExchangeAccess,
@@ -1617,7 +1618,9 @@ export function JoinDevicePairingPanel({
           <HttpConnectionConsent consent={httpConsent} />
           {directEndpoint && !ownAddressTarget && (
             <details className="pairing-target">
-              <summary>Connection details</summary>
+              <summary className="pairing-disclosure">
+                Connection details
+              </summary>
               <span className="pairing-target__address">{directEndpoint}</span>
             </details>
           )}
@@ -3138,15 +3141,7 @@ export function HostDevicePairingPanel({
                       ? 'Approve account-bound Device'
                       : 'Choose approval mode'}
                   </legend>
-                  <label
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'auto minmax(0, 1fr)',
-                      columnGap: 8,
-                      alignItems: 'start',
-                      minHeight: 44,
-                    }}
-                  >
+                  <label className="requested-access__option choice-tile">
                     <input
                       type="radio"
                       name={`approval-mode-${request.requestId}`}
@@ -3198,7 +3193,9 @@ export function HostDevicePairingPanel({
                     </span>
                   </label>
                   <details>
-                    <summary>Account details</summary>
+                    <summary className="pairing-disclosure">
+                      Account details
+                    </summary>
                     <div style={{ overflowWrap: 'anywhere' }}>
                       Account provider: {request.accountCandidate.issuer}
                       <br />
@@ -3208,15 +3205,7 @@ export function HostDevicePairingPanel({
                   {!request.requireAccountBinding &&
                     request.source === 'tailnet' &&
                     request.requester && (
-                      <label
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: 'auto minmax(0, 1fr)',
-                          columnGap: 8,
-                          alignItems: 'start',
-                          minHeight: 44,
-                        }}
-                      >
+                      <label className="requested-access__option choice-tile">
                         <input
                           type="radio"
                           name={`approval-mode-${request.requestId}`}
@@ -3259,15 +3248,7 @@ export function HostDevicePairingPanel({
                       </label>
                     )}
                   {!request.requireAccountBinding && (
-                    <label
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'auto minmax(0, 1fr)',
-                        columnGap: 8,
-                        alignItems: 'start',
-                        minHeight: 44,
-                      }}
-                    >
+                    <label className="requested-access__option choice-tile">
                       <input
                         type="radio"
                         name={`approval-mode-${request.requestId}`}
@@ -3676,11 +3657,10 @@ export function HostDevicePairingPanel({
             {OFFERED_SCOPE_PRESETS.map((preset) => (
               <label
                 key={preset}
-                style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}
+                className="requested-access__option choice-tile"
               >
                 <input
                   type="radio"
-                  style={{ accentColor: 'var(--accent-primary, #8b7cf6)' }}
                   name="pairing-scope-preset"
                   value={preset}
                   checked={scopePreset === preset}
@@ -3701,6 +3681,7 @@ export function HostDevicePairingPanel({
               Station address
               <input
                 aria-label="Pairing endpoint"
+                className="pairing-field"
                 placeholder="https://"
                 inputMode="url"
                 autoCapitalize="none"
@@ -3708,12 +3689,11 @@ export function HostDevicePairingPanel({
                 onChange={(event) => {
                   setEndpoint(event.target.value);
                 }}
-                style={{
-                  ...inputStyle,
-                  ...(endpointIsLoopback
+                style={
+                  endpointIsLoopback
                     ? { borderColor: 'var(--status-error, #e66)' }
-                    : {}),
-                }}
+                    : undefined
+                }
               />
             </label>
             {endpointIsLoopback ? (

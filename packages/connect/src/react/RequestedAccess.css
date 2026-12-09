@@ -16,7 +16,7 @@
   cursor: pointer;
   font-size: 0.85rem;
   /* A comfortable tap target on a phone. */
-  min-height: 44px;
+  min-block-size: var(--touch-target-min, 44px);
   display: flex;
   align-items: center;
   text-decoration: underline;
@@ -40,11 +40,11 @@
   display: flex;
   font-size: 0.9rem;
   gap: 10px;
-  min-height: 44px;
+  min-block-size: var(--touch-target-min, 44px);
   padding: 6px 0;
 }
 
-.requested-access__option input {
+.requested-access__option > input[type="checkbox"] {
   flex: none;
   height: 18px;
   margin: 2px 0 0;

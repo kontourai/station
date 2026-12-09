@@ -4214,6 +4214,10 @@ token stylesheet; the imported control CSS handles its own reduced-motion state.
 The `@kontourai/station-sdk/action-control.css` entry exposes the same stylesheet
 for shells that must style legacy class-based actions before any lazy component loads.
 
+Import `@kontourai/station-sdk/choice-tile.css` for full-row radio targets.
+Apply `choice-tile` to the label with its native radio as a direct child. The
+host supplies the row layout and the `--touch-target-min` token.
+
 ### `Pill`
 
 Inline label/tag component.

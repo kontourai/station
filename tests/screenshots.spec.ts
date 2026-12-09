@@ -8090,7 +8090,7 @@ function shareAnswerPairingScreens(): Screen[] {
           }
           const dialog = page.getByRole('dialog', { name: 'Provenance' });
           await dialog
-            .getByRole('button', { name: /Share this answer/ })
+            .getByRole('button', { name: 'Share answer (turn turn-0)' })
             .click();
           await dialog
             .getByRole('button', { name: 'Request pairing for this browser' })

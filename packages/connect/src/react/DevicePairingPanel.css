@@ -72,6 +72,11 @@
   color: var(--text-secondary, #999);
   overflow-wrap: anywhere;
 }
+.pairing-disclosure {
+  min-block-size: var(--touch-target-min, 0px);
+  align-content: center;
+  cursor: pointer;
+}
 .pairing-error {
   display: grid;
   gap: 6px;
@@ -390,6 +395,7 @@
 }
 .pairing-field {
   box-sizing: border-box;
+  min-block-size: var(--touch-target-min, 0px);
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--border-primary, #333);
@@ -402,7 +408,7 @@
 /* iOS zooms into any field below 16px, and a thumb needs 44px. */
 @media (pointer: coarse) {
   .pairing-field {
-    min-height: 44px;
+    min-block-size: var(--touch-target-min, 44px);
     font-size: 16px;
   }
 }
