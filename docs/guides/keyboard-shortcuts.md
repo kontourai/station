@@ -65,7 +65,7 @@ Running an item usually closes the palette and returns focus to the opener.
 **Reset command history** keeps the palette open to show the result. A message
 from another Station shows where it was found if it cannot open here.
 
-With the [Chat workspace preview](../design/chat-composer.md#chat-workspace-preview)
+With the [Chat workspace preview](https://github.com/kontourai/station/blob/main/docs/design/chat-composer.md#chat-workspace-preview)
 enabled, **⌘O** on macOS or **Ctrl+O** on Windows and Linux opens the chat
 palette. Use the arrow keys to move and Enter to open the selected chat.
 Ctrl+Enter opens it in the dock. Escape closes the palette.
