@@ -271,12 +271,13 @@ client does not report what it shows.
 
 ### Project notification scope (#5072)
 
-Finished-chat and approval alerts use the Station delivery settings. Their
-records still carry the session's local Project for attribution and routing.
+Finished-chat and approval alerts follow the Station delivery settings.
+Their records still carry the session's local Project for attribution and routing.
 Project levels saved during the Overview preview remain in preferences and
 apply to agent notifications. The inbox action **Mute agent notifications
 from this project** sets the Project's agent notification level to Off.
-Finished-chat and approval alerts continue to follow the Station settings.
+A focused surface showing that Project counts as watching its `done` and
+`info` agent notifications, as if it showed the session.
 
 ## Approval actions in the running client
 
