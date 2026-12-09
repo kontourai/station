@@ -1,5 +1,4 @@
 import type { StagedAttachmentReference } from '@kontourai/station-contracts/attachment-staging';
-import type { ToolApprovalChoiceLimits } from '@kontourai/station-shared/tool-request-preview';
 /**
  * `station delegate` — hand Station a Task (create) and headlessly supervise
  * it (status, events, continue, respond, interrupt), or discover ready
@@ -129,7 +128,10 @@ import {
   type OnRequestMode,
   resolveOnRequestMode,
 } from './model-options.js';
-import { terminalApprovalDecisions } from './operate/keys.js';
+import {
+  type PublishedApprovalChoices,
+  terminalApprovalDecisions,
+} from './operate/keys.js';
 import {
   approvalDecisionPlaceholder,
   buildApprovalsRespondCommand,
@@ -151,11 +153,12 @@ const VALID_DECISIONS = terminalApprovalDecisions().map(
 function buildDelegateRespondCommand(
   taskId: string,
   requestId: string,
-  limits?: ToolApprovalChoiceLimits,
+  source?: PublishedApprovalChoices,
 ): string {
-  return `station delegate respond ${shellQuote(taskId)} ${shellQuote(
-    requestId,
-  )} ${approvalDecisionPlaceholder(limits)}`;
+  const choices = approvalDecisionPlaceholder(source);
+  return choices
+    ? `station delegate respond ${shellQuote(taskId)} ${shellQuote(requestId)} ${choices}`
+    : 'Open the request in Station.';
 }
 
 /**

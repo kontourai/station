@@ -9,11 +9,12 @@
  *
  * TTY-free: no `readline`/`node:tty`/`node:http`/`fetch` imports here.
  */
+
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import {
   APPROVAL_SESSION_GRANTS_MENU_LABEL,
   approvalDecisions,
 } from '@kontourai/station-shared/input-request';
-import type { ToolApprovalChoiceLimits } from '@kontourai/station-shared/tool-request-preview';
 import type { ApprovalDecision, KeyInfo } from './types.js';
 
 export type OperateKeyBinding =
@@ -37,14 +38,14 @@ export const APPROVAL_DECISION_BY_BINDING: Partial<
   cancel: 'cancel',
 };
 
-export function terminalApprovalDecisions({
-  singleCallApproval,
-  approvalOnceUnavailable,
-}: ToolApprovalChoiceLimits = {}) {
+export interface PublishedApprovalChoices {
+  allowedDecisions?: AllowedApprovalDecision[];
+}
+
+export function terminalApprovalDecisions(source?: PublishedApprovalChoices) {
+  if (source) return source.allowedDecisions ?? [];
   return approvalDecisions({
     sessionGrantLabel: APPROVAL_SESSION_GRANTS_MENU_LABEL,
-    singleCallApproval,
-    canAllow: !approvalOnceUnavailable,
     includeCancel: true,
   });
 }

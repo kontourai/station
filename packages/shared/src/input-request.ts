@@ -1,4 +1,9 @@
+import { actionsFromApprovalDecisions } from '@kontourai/station-contracts/notification';
+
+export { APPROVAL_NOTIFICATION_SCOPE_ACTIONS } from '@kontourai/station-contracts/notification';
+
 import type {
+  AllowedApprovalDecision,
   InputRequestBody,
   InputRequestContent,
   InputRequestCustomAnswer,
@@ -1041,12 +1046,6 @@ export function inputRequestAnswerTexts(
 
 // --- Decisions -----------------------------------------------------------
 
-type ApprovalChoice =
-  | (InputRequestDecisionOption & { decision: 'accept' })
-  | (InputRequestDecisionOption & { decision: 'acceptForSession' })
-  | (InputRequestDecisionOption & { decision: 'decline' })
-  | { decision: 'cancel' };
-
 export interface ApprovalDecisionRequest {
   onceLabel?: string;
   sessionGrantLabel?: string;
@@ -1068,8 +1067,8 @@ export function approvalDecisions({
   singleCallApproval,
   includeCancel,
   canAllow = true,
-}: ApprovalDecisionRequest = {}): ApprovalChoice[] {
-  const choices: ApprovalChoice[] = [];
+}: ApprovalDecisionRequest = {}): AllowedApprovalDecision[] {
+  const choices: AllowedApprovalDecision[] = [];
   if (canAllow) {
     choices.push({
       id: 'allow-once',
@@ -1121,6 +1120,24 @@ export function approvalDecisions({
 }
 
 /** The decision body rendered by the inline card, approval sheet and toast. */
+export function publishedApprovalDecisionBody(
+  choices: readonly AllowedApprovalDecision[] | undefined,
+  canAllow = true,
+): InputRequestDecisionBody {
+  return {
+    kind: 'decision',
+    options: (choices ?? []).flatMap((choice) => {
+      if (
+        choice.decision === 'cancel' ||
+        (!canAllow && choice.decision !== 'decline')
+      )
+        return [];
+      const { decision: _decision, ...option } = choice;
+      return [option];
+    }),
+  };
+}
+
 export function approvalDecisionBody(
   sessionGrantLabel: string | undefined,
   serverGrantLabel?: string,
@@ -1142,30 +1159,11 @@ export function approvalDecisionBody(
   };
 }
 
-export const APPROVAL_NOTIFICATION_SCOPE_ACTIONS = {
-  server: 'acceptForSessionServer',
-  rule: 'acceptForSessionRule',
-  all: 'acceptForSessionAll',
-} as const;
-
 /** The published actions consumed by the approval inbox and notification bell. */
 export function approvalNotificationActions(
   request: ApprovalDecisionRequest = {},
 ) {
-  return approvalDecisions(request)
-    .filter((option) => option.decision !== 'cancel')
-    .map((option) => ({
-      id: option.sessionGrantScope
-        ? APPROVAL_NOTIFICATION_SCOPE_ACTIONS[option.sessionGrantScope]
-        : option.decision,
-      label: option.label,
-      variant:
-        option.decision === 'decline'
-          ? ('danger' as const)
-          : option.decision === 'accept'
-            ? ('primary' as const)
-            : ('secondary' as const),
-    }));
+  return actionsFromApprovalDecisions(approvalDecisions(request));
 }
 
 /**

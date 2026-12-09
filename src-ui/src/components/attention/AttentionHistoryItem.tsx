@@ -1,3 +1,4 @@
+import { actionsFromApprovalDecisions } from '@kontourai/station-contracts/notification';
 import type { AttentionItem } from '@kontourai/station-sdk';
 import type { MouseEvent, ReactNode } from 'react';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
@@ -70,8 +71,14 @@ export function AttentionHistoryItem({
    * dismiss) on every row; the footer holds only the row's actions, right
    * aligned with the primary one last, and is absent when there are none.
    */
+  const openOnly =
+    item.kind === 'approval' &&
+    item.source.notificationSource === 'approval-inbox' &&
+    item.allowedDecisions === undefined;
   const exactRequest =
-    item.kind === 'approval' ? item.requestReference : undefined;
+    item.kind === 'approval' && item.allowedDecisions
+      ? item.requestReference
+      : undefined;
   // archive#1914: a failed session has no notification to delete; its
   // dismissal acknowledges this version of the failure. The host holds that
   // write behind an Undo, the same one the Notifications page offers. It is
@@ -82,8 +89,9 @@ export function AttentionHistoryItem({
     label: ACKNOWLEDGE_ATTENTION_ACTION.label,
     onSelect: () => onMarkDone(item),
   };
-  const rowItems: RowMenuItem[] =
-    item.kind === 'approval'
+  const rowItems: RowMenuItem[] = openOnly
+    ? []
+    : item.kind === 'approval'
       ? [
           {
             id: 'dismiss',
@@ -203,6 +211,15 @@ export function AttentionHistoryItem({
       ) : (
         <div className="notification-history__footer-row">
           <div className="notification-history__actions">
+            {openOnly && href && (
+              <a
+                className="notification-history__action"
+                href={href}
+                onClick={(event) => follow(event, href)}
+              >
+                Open
+              </a>
+            )}
             {item.kind === 'needs_input' &&
               item.inputReference &&
               !isPeerHostedAttentionItem(item) &&
@@ -218,7 +235,10 @@ export function AttentionHistoryItem({
             {/* Only reached without an exact request: that one answers
                   through its inline decision, never this generic action. */}
             {item.kind === 'approval' &&
-              item.actions.map((action) => (
+              (item.source.notificationSource === 'approval-inbox'
+                ? actionsFromApprovalDecisions(item.allowedDecisions)
+                : item.actions
+              ).map((action) => (
                 <NoticeAction
                   key={action.id}
                   type="button"

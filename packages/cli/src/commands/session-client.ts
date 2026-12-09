@@ -14,6 +14,7 @@ import {
   type ExecutionTarget,
   executionProfileAgentId,
 } from '@kontourai/station-contracts/execution-target';
+import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import { isAcpFamilyEngine } from '@kontourai/station-contracts/provider';
 import {
   authenticatedFetch,
@@ -22,13 +23,12 @@ import {
   inspectAttentionRequest,
   sendExecutionMessage,
 } from '@kontourai/station-sdk/client';
-import {
-  type ToolApprovalChoiceLimits,
-  toolApprovalChoiceLimits,
-} from '@kontourai/station-shared/tool-request-preview';
 import { describeApiError, printJson, requestJson } from './core-api.js';
 import { EXIT_ON_REQUEST_FAIL, type OnRequestMode } from './model-options.js';
-import { terminalApprovalDecisions } from './operate/keys.js';
+import {
+  type PublishedApprovalChoices,
+  terminalApprovalDecisions,
+} from './operate/keys.js';
 
 export interface CliSessionSummary {
   id: string;
@@ -61,7 +61,7 @@ export interface CliSessionClient {
  * request` (managed) event is normalized into for CLI surfacing, regardless
  * of which dispatch path produced it.
  */
-export interface PendingRequestNotice extends ToolApprovalChoiceLimits {
+export interface PendingRequestNotice extends PublishedApprovalChoices {
   requestId: string;
   requestType: string;
   title: string;
@@ -69,11 +69,12 @@ export interface PendingRequestNotice extends ToolApprovalChoiceLimits {
 
 /** Wire decisions supported by this request and its adapter. */
 export function approvalDecisionPlaceholder(
-  limits?: ToolApprovalChoiceLimits,
+  source?: PublishedApprovalChoices,
 ): string {
-  return `<${terminalApprovalDecisions(limits)
-    .map(({ decision }) => decision)
-    .join('|')}>`;
+  const decisions = terminalApprovalDecisions(source ?? {});
+  return decisions.length
+    ? `<${[...new Set(decisions.map(({ decision }) => decision))].join('|')}>`
+    : '';
 }
 
 /**
@@ -83,11 +84,12 @@ export function approvalDecisionPlaceholder(
 export function buildApprovalsRespondCommand(
   threadId: string,
   requestId: string,
-  limits?: ToolApprovalChoiceLimits,
+  source?: PublishedApprovalChoices,
 ): string {
-  return `station approvals respond ${shellQuote(threadId)} ${shellQuote(
-    requestId,
-  )} ${approvalDecisionPlaceholder(limits)}`;
+  const choices = approvalDecisionPlaceholder(source);
+  return choices
+    ? `station approvals respond ${shellQuote(threadId)} ${shellQuote(requestId)} ${choices}`
+    : 'Open the request in Station.';
 }
 
 /**
@@ -110,7 +112,7 @@ function printPendingRequestNotice({
     `Pending ${requestType} request${
       title ? `: ${title}` : ''
     } (id: ${requestId}) on thread ${threadId} — the turn is waiting for a response.\n` +
-      `Respond: ${buildApprovalsRespondCommand(threadId, requestId, limits)}\n`,
+      `${limits.allowedDecisions?.length ? 'Respond: ' : ''}${buildApprovalsRespondCommand(threadId, requestId, limits)}\n`,
   );
 }
 
@@ -558,13 +560,9 @@ async function confirmPendingRequest(
       !inspected.requiresAnswers
     ) {
       const limits = {
-        ...toolApprovalChoiceLimits(
-          candidate.payload,
-          candidate.provider ?? inspected.provider,
+        allowedDecisions: readAllowedApprovalDecisions(
+          candidate.allowedDecisions,
         ),
-        ...(inspected.approvalOnceUnavailable
-          ? { approvalOnceUnavailable: true as const }
-          : {}),
       };
       return {
         requestId: candidate.requestId,
@@ -1188,7 +1186,9 @@ function consumeOrchestrationEvents({
                 ? event.requestType
                 : 'unknown',
             title: typeof event.title === 'string' ? event.title : '',
-            ...toolApprovalChoiceLimits(event.payload, event.provider),
+            allowedDecisions: readAllowedApprovalDecisions(
+              event.allowedDecisions,
+            ),
           },
           typeof event.eventId === 'string' ? event.eventId : undefined,
         ) === true
@@ -1244,7 +1244,9 @@ function consumeOrchestrationEvents({
       )
         return;
       if (event.method === 'request.opened')
-        event.payload = toolApprovalChoiceLimits(raw.payload, raw.provider);
+        event.allowedDecisions = readAllowedApprovalDecisions(
+          raw.allowedDecisions,
+        );
       if (early.length >= 512 || bufferedBytes + bytes > 1024 * 1024) {
         throw new Error(
           'Chat observation exceeded its early-event buffer before acceptance. Inspect the conversation; do not retry automatically.',

@@ -537,7 +537,7 @@ function renderFooter(state: OperateState): string[] {
     ? state.sessions[state.focusedThreadId]
     : undefined;
   const selected = session?.approvals[session.selectedApprovalIndex];
-  const decisions = terminalApprovalDecisions(selected);
+  const decisions = terminalApprovalDecisions(selected ?? {});
   const legend = OPERATE_KEYBINDINGS.filter(({ binding }) => {
     const decision = APPROVAL_DECISION_BY_BINDING[binding];
     return (
@@ -546,5 +546,8 @@ function renderFooter(state: OperateState): string[] {
   })
     .map((entry) => `${entry.keys}:${entry.binding}`)
     .join('  ');
-  return ['FOOTER', `  ${legend}`];
+  return [
+    'FOOTER',
+    `  ${legend}${selected && !decisions.length ? '  Open the request in Station.' : ''}`,
+  ];
 }

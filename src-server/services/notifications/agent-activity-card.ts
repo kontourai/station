@@ -10,7 +10,9 @@
  * Nothing here reads transcripts, prompts, tool output, code or paths — the
  * input type does not carry them.
  */
+
 import { createHash } from 'node:crypto';
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import {
   isNativePushSessionReference,
   NATIVE_PUSH_SESSION_REFERENCE_FIELDS,
@@ -179,6 +181,7 @@ export interface AgentActivitySnapshot {
    * session is a different entry even when no observation saw it leave.
    */
   entryKey: string;
+  allowedDecisions?: AllowedApprovalDecision['decision'][];
   /**
    * Done, but raises no "Agent finished": the finish is held (a detached
    * session awaiting its release) or announced elsewhere (`finishQuiet`).
@@ -192,6 +195,7 @@ export interface AgentActivitySnapshot {
 export interface AgentActivityAlertEntry {
   /** Stable across rebuilds and restarts; see {@link agentActivityEntryId}. */
   id: string;
+  allowedDecisions?: AllowedApprovalDecision['decision'][];
   /** What a tap on a single-session alert opens; see {@link agentActivitySessionReference}. */
   session?: AgentActivitySessionReference;
   phase: AgentActivityPhase;
@@ -350,6 +354,9 @@ export function buildAgentActivityCard(input: {
     active: active ? 'true' : 'false',
     activity_active_count: String(activeCount),
     activity_attention_count: String(attentionCount),
+    ...(ordered[0]?.allowedDecisions
+      ? { allowedDecisions: ordered[0].allowedDecisions.join(',') }
+      : {}),
   };
   const topPhase = ordered[0]?.phase;
   const hero = ordered[0]
@@ -372,6 +379,7 @@ export function buildAgentActivityCard(input: {
       return {
         id: agentActivityEntryId({ stationId, ...s }),
         ...(session ? { session } : {}),
+        ...(s.allowedDecisions ? { allowedDecisions: s.allowedDecisions } : {}),
         phase: s.phase,
         title: clean(s.title, TITLE_MAX) || 'Untitled session',
         project: clean(s.project, PROJECT_MAX),
@@ -406,6 +414,9 @@ export function agentActivityAlertFields(
   if (entries.length === 1) {
     return {
       alert_id: first.id,
+      ...(first.allowedDecisions
+        ? { alert_allowedDecisions: first.allowedDecisions.join(',') }
+        : {}),
       alert_title: clean(
         isCutOff(first)
           ? CUT_OFF_ALERT_TITLE
@@ -467,6 +478,8 @@ export function composeAgentActivityPlaintext(
       active: card.base.active ?? 'false',
     };
     if (rowCount > 0 && card.topPhase) fields.activity_phase = card.topPhase;
+    if (rowCount > 0 && card.base.allowedDecisions !== undefined)
+      fields.allowedDecisions = card.base.allowedDecisions;
     card.rows.slice(0, rowCount).forEach((row, index) => {
       fields[`activity_line_${index}`] = row;
     });

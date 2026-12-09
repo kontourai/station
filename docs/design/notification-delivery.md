@@ -289,6 +289,15 @@ the same `perProject` level, from silently muting turn and approval alerts.
 
 ## Approval actions in the running client
 
+The Station hosting a Session attaches `allowedDecisions` to each approval
+opening and reconstructs it for stored openings whose policy it can recover.
+Paired observations and approval-inbox notifications carry those choices
+forward. A client that has only an older observation or notification opens the
+request in Station while it waits for the choice list. The host also checks
+the current opening before dispatching a notification action. Phone activity
+cards say **Open** because tapping opens Station. The sealed push carries the
+decision IDs without the request body or grant labels.
+
 The in-app approval toast sends the selected decision and opens its originating
 conversation. An accepted approval action in notification history or Attention
 also opens that conversation; a runtime Activity link is converted to the chat

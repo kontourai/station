@@ -1337,6 +1337,25 @@ describe('approval inbox notifications', () => {
         state: 'open',
         request,
       });
+      let signalRewriteEntered!: () => void;
+      let releaseRewrite!: () => void;
+      const rewriteEntered = new Promise<void>((resolve) => {
+        signalRewriteEntered = resolve;
+      });
+      const rewriteReleased = new Promise<void>((resolve) => {
+        releaseRewrite = resolve;
+      });
+      const schedule = notificationService.schedule.bind(notificationService);
+      const isUrl = 'mode' in payload && payload.mode === 'url';
+      const rewrite = isUrl
+        ? vi
+            .spyOn(notificationService, 'schedule')
+            .mockImplementationOnce(async (...args) => {
+              signalRewriteEntered();
+              await rewriteReleased;
+              return schedule(...args);
+            })
+        : undefined;
       const unsubscribe = wireApprovalInboxNotifications(
         bus,
         provider,
@@ -1344,6 +1363,16 @@ describe('approval inbox notifications', () => {
         logger,
       );
       try {
+        if (isUrl) {
+          await rewriteEntered;
+          const duringRewrite = await notificationService.get(previous.id);
+          expect(duringRewrite?.actions).toEqual([]);
+          await expect(
+            notificationService.action(previous.id, 'accept'),
+          ).resolves.toBe('not-actionable');
+          expect(orchestrationService.dispatch).not.toHaveBeenCalled();
+        }
+        releaseRewrite();
         await notificationService.drainAsyncDispatch();
         const restored = (await notificationService.list()).find(
           ({ id }) => id === previous.id,
@@ -1351,6 +1380,8 @@ describe('approval inbox notifications', () => {
         expect(restored?.status).toBe('delivered');
         expect(restored?.actions?.map(({ id }) => id)).toEqual(decisions);
       } finally {
+        releaseRewrite();
+        rewrite?.mockRestore();
         unsubscribe();
       }
     },
@@ -1639,7 +1670,7 @@ describe('approval inbox notifications', () => {
     const [orchestrationNotification] = await notificationService.list();
     await expect(
       notificationService.action(orchestrationNotification.id, 'allow-all'),
-    ).rejects.toThrow('Unsupported orchestration approval action');
+    ).resolves.toBe('not-actionable');
 
     const registryApprovalPromise = approvalRegistry.register('approval-2', {
       metadata: {
@@ -1660,7 +1691,7 @@ describe('approval inbox notifications', () => {
 
     await expect(
       notificationService.action(registryNotification.id, 'allow-all'),
-    ).rejects.toThrow('Unsupported registry approval action');
+    ).resolves.toBe('not-actionable');
 
     approvalRegistry.resolve('approval-2', false);
     await expect(registryApprovalPromise).resolves.toBe(false);

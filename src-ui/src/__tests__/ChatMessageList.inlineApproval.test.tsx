@@ -14,7 +14,9 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { _setApiBase } from '@kontourai/station-sdk';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -26,6 +28,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { publishApprovalDecisions } from '../../../src-server/services/orchestration/approval-choices';
 
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [],
@@ -71,7 +74,10 @@ const { windowEvents } = vi.hoisted(() => ({
 // into the card is the real one.
 vi.mock('../hooks/orchestration/useSessionEventWindow', () => ({
   useSessionEventWindow: () => ({
-    events: windowEvents.current,
+    events: windowEvents.current.map(({ sequence, event }) => ({
+      sequence,
+      event: publishApprovalDecisions(event as CanonicalRuntimeEvent),
+    })),
     handoffs: [],
     contextBoundaries: [],
     hasMore: false,
@@ -572,6 +578,7 @@ describe('#2316 inline approval card', () => {
                       state: 'awaiting-approval',
                       needsApproval: true,
                       approvalId: 'registry-approval-1',
+                      allowedDecisions: approvalDecisions(),
                     },
                   ],
                 },

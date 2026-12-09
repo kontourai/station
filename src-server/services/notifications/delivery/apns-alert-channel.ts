@@ -45,7 +45,9 @@
  *   its Live Activity stay), and only while it is still the token sent to.
  *   Never throws: every failure is caught and logged without the token.
  */
+
 import { createHash } from 'node:crypto';
+import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import type {
   Notification,
   NotificationEnvelopeV1,
@@ -359,7 +361,8 @@ export function apnsAlertCollapseId(
  */
 export function composeApnsAlertPlaintext(input: {
   stationId: string;
-  notification: Pick<Notification, 'id' | 'title' | 'body'>;
+  notification: Pick<Notification, 'id' | 'title' | 'body' | 'metadata'> &
+    Partial<Pick<Notification, 'source'>>;
   urgency: NotificationUrgency;
   hideContent: boolean;
   now: number;
@@ -379,6 +382,16 @@ export function composeApnsAlertPlaintext(input: {
         }
       : {}),
   };
+  const choices =
+    input.notification.source === 'approval-inbox'
+      ? readAllowedApprovalDecisions(
+          input.notification.metadata?.allowedDecisions,
+        )
+      : undefined;
+  if (choices)
+    base.allowedDecisions = [
+      ...new Set(choices.map(({ decision }) => decision)),
+    ].join(',');
   if (input.hideContent) return JSON.stringify(base);
   // Display form (#3382); every cut, here and below, re-bounds the raw text
   // so it ends in "…" and keeps the title's "(+N lines)" count.

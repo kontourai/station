@@ -1,3 +1,4 @@
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { describe, expect, it } from 'vitest';
 import { classifyKey, OPERATE_KEYBINDINGS } from '../commands/operate/keys.js';
 import { render } from '../commands/operate/render.js';
@@ -26,6 +27,10 @@ function stateWithTwoSessionsAndApprovals(): OperateState {
       requestId: 'req-1',
       method: 'request.opened',
       requestType: 'approval',
+      allowedDecisions: approvalDecisions({
+        sessionGrantLabel: 'Allow for this session',
+        includeCancel: true,
+      }),
       title: 'Allow Bash',
       payload: { toolName: 'Bash', toolInput: { command: 'ls' } },
     },
@@ -39,6 +44,10 @@ function stateWithTwoSessionsAndApprovals(): OperateState {
       requestId: 'req-2',
       method: 'request.opened',
       requestType: 'approval',
+      allowedDecisions: approvalDecisions({
+        sessionGrantLabel: 'Allow for this session',
+        includeCancel: true,
+      }),
       title: 'Allow Edit',
       payload: { toolName: 'Edit', toolInput: { file_path: 'a.ts' } },
     },
@@ -88,6 +97,7 @@ describe('operate/state: keypress -> intent (table-driven)', () => {
         method: 'request.opened',
         requestId: 'req-reports',
         requestType: 'approval',
+        allowedDecisions: approvalDecisions({ includeCancel: true }),
         provider: 'claude',
         title: 'Allow Reports',
         payload: { toolName: 'mcp__reports__read', singleCallApproval: true },
@@ -193,6 +203,10 @@ describe('operate/state: keypress -> intent (table-driven)', () => {
         method: 'request.opened',
         requestId: 'req-dead',
         requestType: 'approval',
+        allowedDecisions: approvalDecisions({
+          sessionGrantLabel: 'Allow for this session',
+          includeCancel: true,
+        }),
         title: 'Allow Bash',
       }),
     );
@@ -223,6 +237,10 @@ describe('operate/state: keypress -> intent (table-driven)', () => {
         method: 'request.opened',
         requestId: 'req-live',
         requestType: 'approval',
+        allowedDecisions: approvalDecisions({
+          sessionGrantLabel: 'Allow for this session',
+          includeCancel: true,
+        }),
         title: 'Allow Edit',
       }),
     );
@@ -249,6 +267,10 @@ describe('operate/state: keypress -> intent (table-driven)', () => {
         method: 'request.opened',
         requestId: 'req-question',
         requestType: 'approval',
+        allowedDecisions: approvalDecisions({
+          sessionGrantLabel: 'Allow for this session',
+          includeCancel: true,
+        }),
         title: 'The agent has questions for you',
         payload: { questionnaire: { questions: [] } },
       },

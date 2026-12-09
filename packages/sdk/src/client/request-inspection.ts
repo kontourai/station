@@ -2,6 +2,7 @@ import type {
   AttentionRequestInspection,
   AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
+import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import { normalizeRequestAnswerability } from '@kontourai/station-contracts/orchestration';
 import { type ClientRequestOptions, getJson } from './http';
 
@@ -59,8 +60,12 @@ export function parseAttentionRequestInspection(
       throw new Error('Request inspection has incomplete answerability');
     if (data.canRespond && !answerability.answerable)
       throw new Error('Request inspection has inconsistent answerability');
+    const allowedDecisions = readAllowedApprovalDecisions(
+      data.allowedDecisions,
+    );
     return {
       state: 'open',
+      ...(allowedDecisions ? { allowedDecisions } : {}),
       reference: { ...reference },
       requestType: data.requestType,
       provider: data.provider,

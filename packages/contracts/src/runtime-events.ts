@@ -5,6 +5,7 @@ import type { ClaudeArtifactLink } from './claude-artifact.js';
 import type { ClientOrigin } from './client-origin.js';
 import type { CustomAppearanceProposalReference } from './custom-appearance.js';
 import type { HtmlReplyReference } from './html-reply.js';
+import type { AllowedApprovalDecision } from './input-request.js';
 import type { PrincipalRef } from './principal.js';
 import {
   type ApprovalMode,
@@ -980,6 +981,8 @@ export interface ToolCompletedEvent extends CanonicalRuntimeEventBase {
  * that turn is aborted (`@kontourai/station-shared/request-settlement`).
  */
 export interface RequestOpenedEvent extends CanonicalRuntimeEventBase {
+  /** Host-authored choices. Absent on older peers means unavailable. */
+  allowedDecisions?: AllowedApprovalDecision[];
   method: 'request.opened';
   requestId: string;
   /** False for an asynchronous question; absent retains blocking behavior. */

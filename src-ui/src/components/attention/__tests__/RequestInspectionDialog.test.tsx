@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+
 import {
   attentionRequestQueryKey,
   setClientCredentialResolver,
 } from '@kontourai/station-sdk';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -36,6 +38,7 @@ const open = {
   openedAt: '2026-09-04T00:00:00Z',
   answerability: { answerable: true },
   canRespond: true,
+  allowedDecisions: approvalDecisions({ onceLabel: 'Approve once' }),
 };
 const response = (data: unknown) =>
   new Response(JSON.stringify({ success: true, data }), {

@@ -1,6 +1,5 @@
 import type { AttentionRequestReference } from '@kontourai/station-contracts/attention';
 import { useApiQuery, useQueryClient } from '@kontourai/station-sdk';
-import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { useMutation, useMutationState } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -196,7 +195,10 @@ export function useExactRequestDecision(
       !answer.answerAllowed ||
       query.data?.state !== 'open' ||
       !query.data.canRespond ||
-      query.data.requiresAnswers
+      query.data.requiresAnswers ||
+      !query.data.allowedDecisions?.some(
+        (choice) => choice.decision === decision,
+      )
     )
       return;
     inFlight.current = true;
@@ -368,11 +370,8 @@ export function RequestInspectionDialog({
               </p>
             ) : (
               <ResponsiveSurfaceActions className="request-inspection-actions">
-                {approvalDecisions({
-                  onceLabel: 'Approve once',
-                  canAllow:
-                    result?.state !== 'open' || !result.approvalOnceUnavailable,
-                })
+                {(result.allowedDecisions ?? [])
+                  .slice()
                   .reverse()
                   .map((choice) => {
                     const kind = choice.decision;

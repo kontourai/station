@@ -25,6 +25,10 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import {
+  type AllowedApprovalDecision,
+  readAllowedApprovalDecisions,
+} from '@kontourai/station-contracts/input-request';
 import type { RequestAnswerability } from '@kontourai/station-contracts/orchestration';
 import {
   normalizeRequestAnswerability,
@@ -40,7 +44,6 @@ import {
   respondToRequest,
 } from '@kontourai/station-sdk/client';
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
-import { toolApprovalChoiceLimits } from '@kontourai/station-shared/tool-request-preview';
 import {
   optionalValueFlag,
   type ParsedCoreArgs,
@@ -70,6 +73,7 @@ interface PendingApproval {
   requestEventId?: string;
   singleCallApproval?: true;
   approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
   title: string;
   toolName?: string;
   ageMs?: number;
@@ -216,7 +220,7 @@ function derivePendingApprovals(
         ? { requestEventId: event.eventId }
         : {}),
       title: typeof event.title === 'string' ? event.title : '',
-      ...toolApprovalChoiceLimits(payload, event.provider ?? session?.provider),
+      allowedDecisions: readAllowedApprovalDecisions(event.allowedDecisions),
       toolName:
         typeof payload?.toolName === 'string' ? payload.toolName : undefined,
       ageMs: createdAt ? Date.now() - Date.parse(createdAt) : undefined,

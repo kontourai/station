@@ -16,6 +16,7 @@ import {
   type SetupIncompleteAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import type { DevicePairingRequest } from '@kontourai/station-contracts/environment-security';
+import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
 import {
   type Notification,
@@ -1025,6 +1026,9 @@ export class AttentionProjectionService {
             ...(typeof peerRequest.callerCanRespond === 'boolean'
               ? { callerCanRespond: peerRequest.callerCanRespond }
               : {}),
+            ...(peerRequest.allowedDecisions
+              ? { allowedDecisions: peerRequest.allowedDecisions }
+              : {}),
             ...(peerRequest.approvalOnceUnavailable === true
               ? { approvalOnceUnavailable: true as const }
               : {}),
@@ -1162,6 +1166,9 @@ export class AttentionProjectionService {
         notificationSource: notification.source,
       },
       actions: notification.actions ?? [],
+      allowedDecisions: readAllowedApprovalDecisions(
+        notification.metadata?.allowedDecisions,
+      ),
       ...(requestReference ? { requestReference } : {}),
     };
   }

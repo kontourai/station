@@ -1,19 +1,10 @@
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import {
   collectRuntimeEventContentRefs,
   hasRuntimeEventContentRefs,
 } from '@kontourai/station-contracts/runtime-event-content';
 import { useApprovalContentQuery } from '@kontourai/station-sdk/runtime-event-content';
-import {
-  type ToolRequestRuleGrant,
-  type ToolRequestServerGrant,
-  type ToolRequestSessionGrant,
-  toolApprovalPolicy,
-  toolRequestAllGrantFromPayload,
-  toolRequestFromPayload,
-  toolRequestRuleGrantFromPayload,
-  toolRequestServerGrantFromPayload,
-  toolRequestSessionGrantFromPayload,
-} from '@kontourai/station-shared/tool-request-preview';
+import { toolRequestFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import {
   type ReactNode,
   useEffect,
@@ -41,13 +32,7 @@ export interface ApprovalContentGate {
   allowable: boolean;
   /** Resolved arguments to show in place of the stored ones. */
   args?: unknown;
-  sessionGrant?: ToolRequestSessionGrant;
-  canAllowOnce?: boolean;
-  serverGrant?: ToolRequestServerGrant;
-  /** `null`: the resolved request offers no command-prefix grant. */
-  ruleGrant?: ToolRequestRuleGrant | null;
-  /** Whether the resolved request offers the session-wide grant. */
-  allGrant?: boolean;
+  allowedDecisions?: AllowedApprovalDecision[];
   retry: () => void;
 }
 
@@ -192,18 +177,10 @@ function ApprovalContentLoader({
         data.args ??
         toolRequestFromPayload(payload).toolInput ??
         toolCall.args,
-      canAllowOnce: toolApprovalPolicy(payload, data.request.provider).once,
-      sessionGrant: toolRequestSessionGrantFromPayload(
-        payload,
-        data.request.provider,
-      ),
-      serverGrant: toolRequestServerGrantFromPayload(
-        payload,
-        data.request.provider,
-      ),
-      ruleGrant:
-        toolRequestRuleGrantFromPayload(payload, data.request.provider) ?? null,
-      allGrant: toolRequestAllGrantFromPayload(payload, data.request.provider),
+      allowedDecisions:
+        data.request.method === 'request.opened'
+          ? data.request.allowedDecisions
+          : undefined,
       retry,
     });
   }, [data, isError, refetch, threadId, requestEventId, target]);

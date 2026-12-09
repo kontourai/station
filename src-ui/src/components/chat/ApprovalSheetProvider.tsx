@@ -1,4 +1,3 @@
-import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import {
   type ReactNode,
   useCallback,
@@ -230,25 +229,22 @@ export function ApprovalSheetProvider({
   const approvals = requests.filter(
     (request) => pendingRequestKind(request) !== 'input',
   );
-  const canTrust =
+  const onceDecision = approvals.every(
+    (request) =>
+      request.allowedDecisions?.some(
+        (choice) => choice.decision === 'accept',
+      ) && !request.approvalContentEvent,
+  );
+  const sessionDecision =
     (!target?.station ||
       target.station.capabilities.approvalTrustTool.state === 'allowed') &&
     approvals.every(
       (request) =>
-        request.approvalSessionGrant === 'tool' &&
-        !request.approvalContentEvent,
+        request.allowedDecisions?.some(
+          (choice) =>
+            choice.decision === 'acceptForSession' && choice.bulkToolGrant,
+        ) && !request.approvalContentEvent,
     );
-  const bulkDecisions = approvalDecisions({
-    canAllow: approvals.every((request) => !request.approvalOnceUnavailable),
-    sessionGrantLabel: 'Allow these tools for this session',
-    singleCallApproval: !canTrust,
-  });
-  const onceDecision = bulkDecisions.find(
-    (choice) => choice.decision === 'accept',
-  );
-  const sessionDecision = bulkDecisions.find(
-    (choice) => choice.decision === 'acceptForSession',
-  );
   const [bulk, setBulk] = useState<'once' | 'trust' | null>(null);
   const allowAll = async (action: 'once' | 'trust') => {
     if (bulk || !(action === 'trust' ? sessionDecision : onceDecision)) return;
@@ -286,8 +282,8 @@ export function ApprovalSheetProvider({
           sessionDecision
             ? [
                 {
-                  key: sessionDecision.id,
-                  label: sessionDecision.label,
+                  key: 'bulk-session',
+                  label: 'Allow these tools for this session',
                   disabled: bulk !== null,
                   onSelect: () => void allowAll('trust'),
                 },

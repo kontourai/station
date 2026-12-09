@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   afterEach,
   beforeEach,
@@ -14,6 +15,7 @@ import {
   vi,
 } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
+import { restoreApprovalDecisions } from '../../../../src-server/services/orchestration/approval-choices.js';
 import { describeApiError } from '../commands/core-api.js';
 import {
   getProfileCredentialStore,
@@ -22,6 +24,18 @@ import {
 import { upsertProfile } from '../commands/profile-store.js';
 import { consumeSseFrames } from '../commands/session-client.js';
 import { readBody } from './helpers/http-test-helpers.js';
+
+function publishFixtureEvent(event: Record<string, unknown>) {
+  if (event.method !== 'request.opened') return event;
+  return restoreApprovalDecisions(event as unknown as RequestOpenedEvent);
+}
+
+const defaultWireDecisions = [
+  expect.objectContaining({ decision: 'accept' }),
+  expect.objectContaining({ decision: 'acceptForSession' }),
+  expect.objectContaining({ decision: 'decline' }),
+  expect.objectContaining({ decision: 'cancel' }),
+];
 
 type AgentRecord = {
   slug: string;
@@ -782,13 +796,15 @@ describe('CLI core commands over HTTP', () => {
             };
             for (const event of [opening, ...chatRequestEvents]) {
               pendingChatEventsResponse.write(
-                `data: ${JSON.stringify({
-                  provider: 'codex',
-                  threadId: chatThreadId,
-                  createdAt: '2026-04-18T00:00:00.000Z',
-                  turnId: acceptedChatTurnId,
-                  ...event,
-                })}\n\n`,
+                `data: ${JSON.stringify(
+                  publishFixtureEvent({
+                    provider: 'codex',
+                    threadId: chatThreadId,
+                    createdAt: '2026-04-18T00:00:00.000Z',
+                    turnId: acceptedChatTurnId,
+                    ...event,
+                  }),
+                )}\n\n`,
               );
             }
             if (chatInputText === 'trigger request opened') {
@@ -964,7 +980,7 @@ describe('CLI core commands over HTTP', () => {
               session,
               events: events.map((event, index) => ({
                 sequence: index + 1,
-                event: { threadId, ...event },
+                event: publishFixtureEvent({ threadId, ...event }),
               })),
               hasMore: false,
               watermark: events.length,
@@ -973,14 +989,17 @@ describe('CLI core commands over HTTP', () => {
           return;
         }
         if (state.detailOmitsSession.has(threadId)) {
-          sendJson(200, { success: true, data: { events } });
+          sendJson(200, {
+            success: true,
+            data: { events: events.map(publishFixtureEvent) },
+          });
           return;
         }
         sendJson(200, {
           success: true,
           data: {
             session,
-            events,
+            events: events.map(publishFixtureEvent),
             ...(state.runtimeSessionRecoveries[threadId]
               ? { recovery: state.runtimeSessionRecoveries[threadId] }
               : {}),
@@ -3239,6 +3258,7 @@ describe('CLI core commands over HTTP', () => {
         requestEventId: 'evt-open-1',
         title: 'Run rm -rf tmp/?',
         ageMs: expect.any(Number),
+        allowedDecisions: defaultWireDecisions,
         // station#1782: the joined summary carried no decoration, and
         // `normalizeRequestAnswerability` folds that to `answerable: true` —
         // the reader cannot observe a remote adapter registry, so the
@@ -3709,6 +3729,7 @@ describe('CLI core commands over HTTP', () => {
         requestId: last.requestId,
         requestType: 'approval',
         title: last.title,
+        allowedDecisions: defaultWireDecisions,
       });
       expect(payload.lifecycleState).toBe('needs_input');
       if (pending) {
@@ -3716,6 +3737,7 @@ describe('CLI core commands over HTTP', () => {
           requestId: pending,
           requestType: 'approval',
           title: pending === first.requestId ? first.title : second.title,
+          allowedDecisions: defaultWireDecisions,
           respondCommand: `station approvals respond ${threadId} ${pending} <accept|acceptForSession|decline|cancel>`,
         });
       } else {

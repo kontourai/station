@@ -67,6 +67,10 @@ import {
 } from '@kontourai/station-contracts/html-reply';
 import type { SessionGrantScope } from '@kontourai/station-contracts/input-request';
 import {
+  type AllowedApprovalDecision,
+  readAllowedApprovalDecisions,
+} from '@kontourai/station-contracts/input-request';
+import {
   type LearningReviewRevisionRef,
   parseLearningContextContributions,
 } from '@kontourai/station-contracts/learning-review';
@@ -433,6 +437,7 @@ import type { UsageTelemetryProperties } from '../usage-telemetry-inventory.js';
 import { AdapterRetirement } from './adapter-retirement.js';
 import type { ResolveAdoptedChildExecutionBinding } from './adopted-child-execution-binding.js';
 import type { AdoptionLedger, AdoptionReservation } from './adoption-ledger.js';
+import { publishApprovalDecisions } from './approval-choices.js';
 import {
   ApprovalPosture,
   type ApprovalPostureDecision,
@@ -1653,7 +1658,8 @@ function samePeerPendingRequest(
     a.threadId === b.threadId &&
     a.body === b.body &&
     a.callerCanRespond === b.callerCanRespond &&
-    a.approvalOnceUnavailable === b.approvalOnceUnavailable
+    a.approvalOnceUnavailable === b.approvalOnceUnavailable &&
+    JSON.stringify(a.allowedDecisions) === JSON.stringify(b.allowedDecisions)
   );
 }
 
@@ -1667,6 +1673,7 @@ export interface PeerReportedPendingRequest {
   body?: string;
   callerCanRespond?: boolean;
   approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
 }
 
 /** Every peer delegation Activity record's thread id starts with this. */
@@ -6073,6 +6080,9 @@ export class OrchestrationService {
       );
     const id = idRefused ? undefined : rawId;
     const reported = input.pendingRequest;
+    const allowedDecisions = readAllowedApprovalDecisions(
+      reported?.allowedDecisions,
+    );
     const title = reported?.title?.trim();
     const body = reported?.body?.trim();
     // The binding pair is stored only whole and within bounds; a cut id
@@ -6102,6 +6112,7 @@ export class OrchestrationService {
           ...(typeof reported?.callerCanRespond === 'boolean'
             ? { callerCanRespond: reported.callerCanRespond }
             : {}),
+          ...(allowedDecisions ? { allowedDecisions } : {}),
           ...(reported?.approvalOnceUnavailable === true
             ? { approvalOnceUnavailable: true as const }
             : {}),
@@ -13781,6 +13792,28 @@ export class OrchestrationService {
               'request_content_not_loaded',
               'Load the full request before allowing it.',
             );
+          const allowedDecisions =
+            contentRequest?.allowedDecisions ??
+            (contentRequest &&
+            binding?.required &&
+            contentStore &&
+            command.viewedContentDigest === binding.viewedContentDigest
+              ? contentStore.resolveCanonicalEventContent(contentRequest)
+                  .allowedDecisions
+              : undefined);
+          if (
+            allowedDecisions &&
+            !allowedDecisions.some(
+              (choice) =>
+                choice.decision === command.decision &&
+                (choice.decision === 'cancel' ||
+                  choice.sessionGrantScope === command.sessionGrantScope),
+            )
+          )
+            throw new RequestEventGuardError(
+              'request_verification_unavailable',
+              'Open the request to review its current choices.',
+            );
           const inputForm = inputRequestFromRequestEvent(
             currentQuestionRequest?.state === 'found' &&
               currentQuestionRequest.event.payload.method === 'request.opened'
@@ -19317,8 +19350,9 @@ export class OrchestrationService {
     // The SAFE wrapper (B4): a sanitizer exception must never drop this
     // event or crash the adapter stream — it logs and forces every claiming
     // block unattested instead.
-    event = safeSanitizeUIBlockEventProvenance(event, (message, meta) =>
-      this.options.logger.warn(message, meta),
+    event = safeSanitizeUIBlockEventProvenance(
+      publishApprovalDecisions(event),
+      (message, meta) => this.options.logger.warn(message, meta),
     );
     let declined = false;
     if (this.discardedDraftThreads.has(event.threadId)) {

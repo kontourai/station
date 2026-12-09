@@ -1,8 +1,9 @@
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import {
+  actionsFromApprovalDecisions,
   BLOCKING_NOTIFICATION_CATEGORIES,
   type Notification,
-  type NotificationAction,
 } from '@kontourai/station-contracts/notification';
 import {
   requestBoundCallIds,
@@ -13,23 +14,15 @@ import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import {
   APPROVAL_NOTIFICATION_SCOPE_ACTIONS,
-  approvalNotificationActions,
+  approvalDecisions,
   inputRequestFromRequestEvent,
   inputRequestUrlFromRequestEvent,
   isCardAnsweredRequestEvent,
 } from '@kontourai/station-shared/input-request';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
 import {
-  SESSION_ALL_GRANT_LABEL,
-  STATION_BROWSER_SERVER_GRANT_LABEL,
-  toolApprovalPolicy,
-  toolRequestAllGrantFromPayload,
   toolRequestFromPayload,
-  toolRequestGrantLabel,
   toolRequestIsPlanReview,
-  toolRequestRuleGrantFromPayload,
-  toolRequestServerGrantFromPayload,
-  toolRequestSessionGrantFromPayload,
 } from '@kontourai/station-shared/tool-request-preview';
 import type { INotificationProvider } from '../../providers/provider-interfaces.js';
 import { approvalInboxOps } from '../../telemetry/metrics.js';
@@ -37,6 +30,7 @@ import { errorMessage } from '../../utils/error-message.js';
 import { boundedText } from '../automation/automation-operator.js';
 import { ON_ACTIVITY_CARD_METADATA_KEY } from '../notifications/delivery/card-alerted-categories.js';
 import type { NotificationService } from '../notifications/notification-service.js';
+import { restoreApprovalDecisions } from '../orchestration/approval-choices.js';
 import type { EventBus } from '../orchestration/event-bus.js';
 import type { EventStore } from '../orchestration/event-store.js';
 import type { RequestReplayOutcome } from '../orchestration/open-requests.js';
@@ -278,9 +272,8 @@ export class ApprovalInboxNotificationProvider
     clientOrigin?: ClientOrigin,
   ): Promise<void> {
     const target = this.targetsByNotificationId.get(notificationId);
-    if (!target) {
-      return;
-    }
+    if (!target)
+      throw new Error('Open the request to review its current choices.');
 
     approvalInboxOps.add(1, {
       action: actionId,
@@ -288,6 +281,20 @@ export class ApprovalInboxNotificationProvider
     });
 
     if (target.kind === 'orchestration') {
+      const current = this.readRequestOutcome(
+        target.threadId,
+        target.requestId,
+      );
+      if (
+        current.state === 'open' &&
+        !actionsFromApprovalDecisions(
+          orchestrationApprovalChoices(
+            current.request,
+            this.requiresContentLoad(current.request),
+          ),
+        ).some(({ id }) => id === actionId)
+      )
+        throw new Error('Open the request to review its current choices.');
       const decision = mapOrchestrationDecision(actionId);
       const command = {
         type: 'respondToRequest' as const,
@@ -598,7 +605,7 @@ export function wireApprovalInboxNotifications(
   // when its actions must change.
   const scheduleOrchestrationApproval = async (
     event: RequestOpenedEvent,
-    actions: NotificationAction[],
+    allowedDecisions: AllowedApprovalDecision[] | undefined,
     refresh: boolean,
   ) => {
     const projectSlug = provider.resolveProjectSlug(event.threadId);
@@ -616,9 +623,10 @@ export function wireApprovalInboxNotifications(
         title: event.title || 'Provider approval needed',
         body: waitingTask ? `${waitingTask}: ${body}` : body,
         priority: 'high',
-        actions,
+        actions: actionsFromApprovalDecisions(allowedDecisions),
         dedupeTag: buildOrchestrationRequestKey(event),
         metadata: {
+          ...(allowedDecisions ? { allowedDecisions } : {}),
           detail: runtimeEventContentDisplayText(event.description),
           provider: event.provider,
           ...(projectSlug ? { projectSlug } : {}),
@@ -659,7 +667,7 @@ export function wireApprovalInboxNotifications(
     for (const request of requests)
       await scheduleOrchestrationApproval(
         request,
-        orchestrationApprovalActions(request, true),
+        orchestrationApprovalChoices(request, true),
         true,
       );
   };
@@ -682,6 +690,7 @@ export function wireApprovalInboxNotifications(
           relayKey &&
           typeof relayThread === 'string' &&
           provider.isListedSession(relayThread);
+        const allowedDecisions = approvalDecisions();
         const notification = await notificationService.schedule(
           APPROVAL_INBOX_SOURCE,
           {
@@ -689,10 +698,11 @@ export function wireApprovalInboxNotifications(
             title: 'Approval needed',
             body: formatRegistryApprovalBody(message.data),
             priority: 'high',
-            actions: approvalNotificationActions(),
+            actions: actionsFromApprovalDecisions(allowedDecisions),
             dedupeTag:
               relayKey ?? `approval:${message.data?.approvalId ?? 'unknown'}`,
             metadata: {
+              allowedDecisions,
               agentName: message.data?.agentName,
               agentSlug: message.data?.agentSlug,
               approvalId: message.data?.approvalId,
@@ -747,7 +757,7 @@ export function wireApprovalInboxNotifications(
         if (provider.isReadOnlyAttachedSession(event.threadId)) return;
         await scheduleOrchestrationApproval(
           event,
-          orchestrationApprovalActions(
+          orchestrationApprovalChoices(
             event,
             !isCardAnsweredRequestEvent(event) &&
               provider.requiresContentLoad(event),
@@ -806,19 +816,17 @@ export function wireApprovalInboxNotifications(
       notificationService,
       logger,
       snapshots,
-      async (event, publishedActions) => {
-        const allowedActions = new Set(
-          orchestrationApprovalActions(
-            event,
-            !isCardAnsweredRequestEvent(event) &&
-              provider.requiresContentLoad(event),
-          ).map(({ id }) => id),
+      async (event, previous) => {
+        const choices = orchestrationApprovalChoices(
+          event,
+          !isCardAnsweredRequestEvent(event) &&
+            provider.requiresContentLoad(event),
         );
-        const actions = publishedActions.filter(({ id }) =>
-          allowedActions.has(id),
-        );
-        if (actions.length < publishedActions.length)
-          await scheduleOrchestrationApproval(event, actions, true);
+        if (
+          JSON.stringify(choices) !==
+          JSON.stringify(previous.metadata?.allowedDecisions)
+        )
+          await scheduleOrchestrationApproval(event, choices, true);
       },
     );
   });
@@ -841,7 +849,7 @@ async function convergeHydratedOrchestrationApprovals(
   hydrated: { notification: Notification; revision: number }[],
   refreshActions: (
     event: RequestOpenedEvent,
-    publishedActions: NotificationAction[],
+    previous: Notification,
   ) => Promise<void>,
 ): Promise<void> {
   const relayTwins = new Map<string, (typeof hydrated)[number]>();
@@ -905,11 +913,10 @@ async function convergeHydratedOrchestrationApprovals(
     if (outcome.state === 'open') {
       const request = outcome.request;
       if (
-        notification.actions?.length &&
         target.requestKey === buildOrchestrationRequestKey(request) &&
         (!target.requestEventId || target.requestEventId === request.eventId)
       ) {
-        await refreshActions(request, notification.actions);
+        await refreshActions(request, notification);
       }
       continue;
     }
@@ -1025,77 +1032,18 @@ function relayedRegistryRequest(
   return undefined;
 }
 
-function orchestrationApprovalActions(
+function orchestrationApprovalChoices(
   event: RequestOpenedEvent,
   needsLoad: boolean,
-): NotificationAction[] {
-  // #1545: the standing grant has to say what it grants. "Allow for
-  // Session" reads as a grant for the one call in front of you, and it is
-  // a grant for every later call to the same tool in this session. This
-  // label is PERSISTED on the notification and rendered verbatim by
-  // `AttentionCard`'s `ApprovalActions`, so naming the tool here is the
-  // only way the durable card says it — fixing the live toast alone left
-  // the inbox row still reading "Allow for Session".
-  //
-  // `toolRequestGrantLabel` is the label the toast and inline card use:
-  // it collapses an `mcp__<server>__<tool>` wire name, stays generic
-  // rather than reaching for `event.title` (adapter display text; for
-  // Codex the literal shell command), names a folder grant as one
-  // (#2915), and is undefined for a plan exit, which offers none (#2916).
-  //
-  // #2915: an edit-mode answer lasts until the user changes mode only
-  // because the answering caller records an Auto posture, which only
-  // the orchestration command route (the `setApprovalMode` authority)
-  // may do. An answer from this card is sent as a one-call accept, so
-  // the card does not offer "Auto-accept file edits for this session".
-  const grant = toolRequestSessionGrantFromPayload(
-    event.payload,
-    event.provider,
+): AllowedApprovalDecision[] | undefined {
+  const restored = restoreApprovalDecisions(event);
+  if (restored.method !== 'request.opened') return undefined;
+  return restored.allowedDecisions?.filter(
+    (choice) =>
+      choice.decision !== 'cancel' &&
+      !choice.requiresApprovalMode &&
+      (!needsLoad || choice.decision === 'decline'),
   );
-  // The narrower command-prefix choice sits before the whole-tool one.
-  const ruleGrant = toolRequestRuleGrantFromPayload(
-    event.payload,
-    event.provider,
-  );
-  const grantLabel =
-    grant === 'edit-mode'
-      ? undefined
-      : toolRequestGrantLabel(
-          toolRequestFromPayload(event.payload).toolName,
-          grant,
-        );
-  // #3390: a form is answered with content on its own card, against
-  // the exact event the person saw; this card's decisions carry
-  // neither and would be refused, so it offers only the way there.
-  // A link is opened from its own card too: an Allow here would say
-  // the person opened a link nobody showed them.
-  //
-  // docs/design/event-content-spill.md: a request whose content
-  // (or a tool call it gates) was stored out of line, or whose
-  // binding cannot be read, must be loaded whole before it can be
-  // allowed, so its card offers only Deny; opening the card is
-  // the way to review and allow it. A bound call that arrives
-  // later, or a refused allow, rewrites the card (below).
-  return isCardAnsweredRequestEvent(event)
-    ? []
-    : approvalNotificationActions({
-        canAllow:
-          !needsLoad && toolApprovalPolicy(event.payload, event.provider).once,
-        sessionGrantLabel: grantLabel,
-        ruleGrantLabel: ruleGrant?.label,
-        serverGrantLabel:
-          toolRequestServerGrantFromPayload(event.payload, event.provider) ===
-          'server'
-            ? STATION_BROWSER_SERVER_GRANT_LABEL
-            : undefined,
-        allGrantLabel: toolRequestAllGrantFromPayload(
-          event.payload,
-          event.provider,
-        )
-          ? SESSION_ALL_GRANT_LABEL
-          : undefined,
-        singleCallApproval: event.payload?.singleCallApproval === true,
-      });
 }
 
 function buildOrchestrationRequestKey(

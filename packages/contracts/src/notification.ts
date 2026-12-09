@@ -1,3 +1,7 @@
+import {
+  type AllowedApprovalDecision,
+  readAllowedApprovalDecisions,
+} from './input-request.js';
 import type { SurfaceId } from './presence.js';
 
 export type NotificationPriority = 'low' | 'normal' | 'high' | 'urgent';
@@ -29,6 +33,44 @@ export interface Notification {
   metadata?: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
+}
+
+export const APPROVAL_INBOX_NOTIFICATION_SOURCE = 'approval-inbox';
+
+export const APPROVAL_NOTIFICATION_SCOPE_ACTIONS = {
+  server: 'acceptForSessionServer',
+  rule: 'acceptForSessionRule',
+  all: 'acceptForSessionAll',
+} as const;
+
+export function actionsFromApprovalDecisions(
+  choices: readonly AllowedApprovalDecision[] | undefined,
+): NotificationAction[] {
+  return (choices ?? [])
+    .filter((choice) => choice.decision !== 'cancel')
+    .map((choice) => ({
+      id: choice.sessionGrantScope
+        ? APPROVAL_NOTIFICATION_SCOPE_ACTIONS[choice.sessionGrantScope]
+        : choice.decision,
+      label: choice.label,
+      variant:
+        choice.decision === 'decline'
+          ? 'danger'
+          : choice.decision === 'accept'
+            ? 'primary'
+            : 'secondary',
+    }));
+}
+
+/** Approval inbox buttons always come from the published choice list. */
+export function publishedNotificationActions(
+  notification: Pick<Notification, 'source' | 'actions' | 'metadata'>,
+): NotificationAction[] {
+  return notification.source === APPROVAL_INBOX_NOTIFICATION_SOURCE
+    ? actionsFromApprovalDecisions(
+        readAllowedApprovalDecisions(notification.metadata?.allowedDecisions),
+      )
+    : (notification.actions ?? []);
 }
 
 export interface ScheduleNotificationOpts {

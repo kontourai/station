@@ -2270,6 +2270,9 @@ Keybindings:
 (This table is transcribed from `packages/cli/src/commands/operate/keys.ts`'s
 `OPERATE_KEYBINDINGS` — the canonical source; the two must not drift.)
 
+The host supplies the choices for each approval. A pending request from an
+older Station without that list directs you to open it in Station.
+
 For a single-call approval, the footer omits `s` and only `a` can approve the
 call. The `chat` and `delegate` response hints list only the decisions available
 for that request.

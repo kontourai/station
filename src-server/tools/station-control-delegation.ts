@@ -33,6 +33,10 @@ import type {
   WorkspaceTarget,
 } from '@kontourai/station-contracts/execution-target';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
+import {
+  type AllowedApprovalDecision,
+  readAllowedApprovalDecisions,
+} from '@kontourai/station-contracts/input-request';
 import type { StagedConversationHandoff } from '@kontourai/station-contracts/orchestration';
 import {
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
@@ -99,10 +103,7 @@ import {
   StationRequestTimeoutError,
 } from '@kontourai/station-sdk/client';
 import { DelegationFileRefusal } from '@kontourai/station-shared/delegation-files';
-import {
-  type ToolApprovalChoiceLimits,
-  toolApprovalChoiceLimits,
-} from '@kontourai/station-shared/tool-request-preview';
+import { type ToolApprovalChoiceLimits } from '@kontourai/station-shared/tool-request-preview';
 import { codexDelegatedGitPlan } from '../providers/adapters/codex-confinement.js';
 import {
   ACP_UNKNOWN_FAILURE_GUIDANCE,
@@ -1749,6 +1750,7 @@ export interface DelegatedTaskSnapshot {
     id: string;
     singleCallApproval?: true;
     approvalOnceUnavailable?: true;
+    allowedDecisions?: AllowedApprovalDecision[];
     title?: string;
     type?: string;
     /**
@@ -4182,13 +4184,27 @@ function pendingRequestPresentation(
   event: Record<string, unknown>,
 ): ToolApprovalChoiceLimits & {
   body?: string;
+  allowedDecisions?: AllowedApprovalDecision[];
 } {
   const request = presentableOpenRequest(event);
   if (!request) return {};
   const body = presentOpenRequest(request).body;
+  const allowedDecisions = readAllowedApprovalDecisions(event.allowedDecisions);
   return {
+    ...(allowedDecisions ? { allowedDecisions } : {}),
     ...(body ? { body } : {}),
-    ...toolApprovalChoiceLimits(request.payload, event.provider),
+    ...(allowedDecisions
+      ? {
+          ...(!allowedDecisions.some(
+            ({ decision }) => decision === 'acceptForSession',
+          )
+            ? { singleCallApproval: true as const }
+            : {}),
+          ...(!allowedDecisions.some(({ decision }) => decision === 'accept')
+            ? { approvalOnceUnavailable: true as const }
+            : {}),
+        }
+      : {}),
   };
 }
 
@@ -5166,6 +5182,9 @@ function peerPendingRequestOf(
   const request = snapshot.pendingRequest;
   if (!request || typeof request.id !== 'string' || !request.id.trim())
     return null;
+  const allowedDecisions = readAllowedApprovalDecisions(
+    request.allowedDecisions,
+  );
   const eventId =
     typeof request.eventId === 'string' && request.eventId.trim()
       ? request.eventId
@@ -5183,6 +5202,7 @@ function peerPendingRequestOf(
     ...(typeof request.callerCanRespond === 'boolean'
       ? { callerCanRespond: request.callerCanRespond }
       : {}),
+    ...(allowedDecisions ? { allowedDecisions } : {}),
     ...(request.approvalOnceUnavailable === true
       ? { approvalOnceUnavailable: true as const }
       : {}),

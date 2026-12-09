@@ -14,6 +14,7 @@ import type { BoardReference } from '@kontourai/station-contracts/board';
 import type { ChatHostImageMap } from '@kontourai/station-contracts/chat-host-images';
 import type { ClientOriginSender } from '@kontourai/station-contracts/client-origin';
 import type {
+  AllowedApprovalDecision,
   InputRequestForm,
   InputRequestRecord,
   InputRequestUrl,
@@ -289,6 +290,7 @@ export interface ChatMessage {
     /** #2915: see `MessagePart.approvalSessionGrant`. */
     approvalSessionGrant?: ToolRequestSessionGrant;
     approvalOnceUnavailable?: true;
+    allowedDecisions?: AllowedApprovalDecision[];
     /** See `MessagePart.approvalServerGrant`. */
     approvalServerGrant?: ToolRequestServerGrant;
     /** See `MessagePart.approvalRuleGrant`. */

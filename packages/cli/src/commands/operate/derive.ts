@@ -6,10 +6,10 @@
  * performs I/O or imports `readline`/`node:tty`/`node:http`/`fetch`.
  */
 
+import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import { normalizeRequestAnswerability } from '@kontourai/station-contracts/orchestration';
 import { isUnevaluatedFlowGateObservation } from '@kontourai/station-contracts/runtime-events';
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
-import { toolApprovalChoiceLimits } from '@kontourai/station-shared/tool-request-preview';
 import type {
   FlowRunSnapshotInput,
   OperateApproval,
@@ -92,7 +92,7 @@ export function derivePendingApprovalsForSession(
         ? { isQuestion: true }
         : {}),
       title: typeof event.title === 'string' ? event.title : '',
-      ...toolApprovalChoiceLimits(payload, event.provider),
+      allowedDecisions: readAllowedApprovalDecisions(event.allowedDecisions),
       toolName:
         typeof payload?.toolName === 'string' ? payload.toolName : undefined,
       toolInput: payload?.toolInput,

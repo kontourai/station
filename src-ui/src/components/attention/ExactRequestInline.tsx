@@ -1,6 +1,5 @@
 import type { AttentionRequestReference } from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
@@ -119,7 +118,9 @@ function ExactRequestDecisionRow({
   const detailsId = useId();
   const openLink = openHref ? (
     <a className="exact-request__link" href={openHref} onClick={onOpen}>
-      Open chat
+      {result?.state === 'open' && result.allowedDecisions === undefined
+        ? 'Open'
+        : 'Open chat'}
     </a>
   ) : null;
 
@@ -190,13 +191,13 @@ function ExactRequestDecisionRow({
   }
 
   const loading = query.isLoading;
+  if (result?.state === 'open' && result.allowedDecisions === undefined)
+    return openLink;
   const actions = (
     <div className="exact-request__actions">
       {open}
-      {approvalDecisions({
-        onceLabel: 'Approve once',
-        canAllow: result?.state !== 'open' || !result.approvalOnceUnavailable,
-      })
+      {(result?.state === 'open' ? (result.allowedDecisions ?? []) : [])
+        .slice()
         .reverse()
         .map((choice) => {
           const kind = choice.decision;

@@ -1,6 +1,8 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import type { DelegationAttemptView } from '@kontourai/station-sdk/client';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import {
   afterEach,
   beforeEach,
@@ -37,6 +39,7 @@ interface DelegatedTaskRecord {
     id: string;
     title?: string;
     type?: string;
+    allowedDecisions?: AllowedApprovalDecision[];
     singleCallApproval?: true;
   };
   // station#979 review r1 HIGH fix regression test: set when the create/
@@ -337,6 +340,13 @@ describe('station delegate over HTTP', () => {
                   id: 'req-pending-1',
                   title: 'Approve the write?',
                   type: 'approval',
+                  allowedDecisions: approvalDecisions({
+                    sessionGrantLabel:
+                      body.prompt === 'trigger pending single call'
+                        ? undefined
+                        : 'Allow for this session',
+                    includeCancel: true,
+                  }),
                   ...(body.prompt === 'trigger pending single call'
                     ? { singleCallApproval: true as const }
                     : {}),
@@ -662,6 +672,10 @@ describe('station delegate over HTTP', () => {
             id: 'req-pending-1',
             title: 'Approve the write?',
             type: 'approval',
+            allowedDecisions: approvalDecisions({
+              sessionGrantLabel: 'Allow for this session',
+              includeCancel: true,
+            }),
           };
         }
         if (body.message === 'trigger status probe failure') {
@@ -749,6 +763,9 @@ describe('station delegate over HTTP', () => {
                     requestId: 'req-canonical',
                     requestType: 'approval',
                     title: 'Review change',
+                    allowedDecisions: approvalDecisions({
+                      includeCancel: true,
+                    }),
                     ...(record.singleCallApproval
                       ? { payload: { singleCallApproval: true } }
                       : {}),

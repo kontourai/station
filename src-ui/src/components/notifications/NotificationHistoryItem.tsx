@@ -1,4 +1,6 @@
+import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import type { Notification } from '@kontourai/station-contracts/notification';
+import { publishedNotificationActions } from '@kontourai/station-contracts/notification';
 import type { ReactNode } from 'react';
 import {
   type AnswerabilityView,
@@ -80,16 +82,23 @@ export function NotificationHistoryItem({
   const noticeId = notice
     ? `notification-answerability-${notification.id}`
     : undefined;
-  const actions = notification.actions ?? [];
-  const rowItems: RowMenuItem[] = [
-    {
-      id: 'dismiss',
-      label: DISMISS_ACTIVITY_ACTION.label,
-      disabled: isDismissPending,
-      onSelect: () => onDismiss(notification.id),
-    },
-    ...menuItems,
-  ];
+  const actions = publishedNotificationActions(notification);
+  const openOnly =
+    notification.source === 'approval-inbox' &&
+    notification.status === 'delivered' &&
+    readAllowedApprovalDecisions(notification.metadata?.allowedDecisions) ===
+      undefined;
+  const rowItems: RowMenuItem[] = openOnly
+    ? []
+    : [
+        {
+          id: 'dismiss',
+          label: DISMISS_ACTIVITY_ACTION.label,
+          disabled: isDismissPending,
+          onSelect: () => onDismiss(notification.id),
+        },
+        ...menuItems,
+      ];
   return (
     <NotificationHistoryRow
       items={rowItems}
@@ -119,6 +128,11 @@ export function NotificationHistoryItem({
       )}
       <InboxContextLine parts={context} compact />
       {feedback}
+      {openOnly && (
+        <NoticeAction type="button" onClick={onOpen}>
+          Open
+        </NoticeAction>
+      )}
       {actions.length > 0 && (
         <div className="notification-history__footer-row">
           <div className="notification-history__actions">

@@ -7,9 +7,11 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import {
+  APPROVAL_INBOX_NOTIFICATION_SOURCE,
   type Notification,
   type NotificationAudience,
   type NotificationEnvelopeV1,
+  publishedNotificationActions,
   type ScheduleNotificationOpts,
   type SurfaceId,
   TURN_COMPLETION_NOTIFICATION_SOURCE,
@@ -1201,7 +1203,13 @@ export class NotificationService {
         unknown
       >,
     );
-    if (options.notifyProvider) {
+    if (
+      options.notifyProvider &&
+      (result.notification.source !== APPROVAL_INBOX_NOTIFICATION_SOURCE ||
+        publishedNotificationActions(result.notification).some(
+          ({ id }) => id === 'decline',
+        ))
+    ) {
       const provider = this.providers.get(result.notification.source);
       if (provider?.handleDismiss) {
         this.dispatch('provider-dismiss', () =>
@@ -1558,6 +1566,13 @@ export class NotificationService {
       if (notification?.status !== 'delivered') {
         return { result: undefined };
       }
+      if (
+        notification.source === APPROVAL_INBOX_NOTIFICATION_SOURCE &&
+        !publishedNotificationActions(notification).some(
+          ({ id }) => id === actionId,
+        )
+      )
+        return { result: undefined };
       if (notification.actionLease?.phase === 'dispatching')
         return { result: undefined };
       if (
@@ -2173,7 +2188,14 @@ function toPublicNotification(notification: StoredNotification): Notification {
       metadata: { link: '/automations' },
     });
   }
-  return structuredClone(publicNotification);
+  return structuredClone(
+    publicNotification.source === APPROVAL_INBOX_NOTIFICATION_SOURCE
+      ? {
+          ...publicNotification,
+          actions: publishedNotificationActions(publicNotification),
+        }
+      : publicNotification,
+  );
 }
 
 const NOTIFICATION_FIELDS = new Set([
