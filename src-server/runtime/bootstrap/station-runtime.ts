@@ -994,6 +994,8 @@ export class StationRuntime {
       this.isClaudeCoordinatorSession(threadId),
     resolveCoordinatorStationControl: async (threadId) =>
       this.orchestrationService?.resolveCoordinatorStationControl(threadId),
+    resolveAgentStationControl: async (threadId) =>
+      this.orchestrationService?.resolveAgentStationControl(threadId),
     coordinatorGenerationForSession: (threadId) =>
       coordinatorGeneration(
         this.orchestrationEventStore.conversationForSession(threadId)
@@ -1458,6 +1460,7 @@ export class StationRuntime {
     );
   }
   private coordinatorSessionPreview?: FeaturePreviewSelector;
+  private chatStationToolsPreview?: FeaturePreviewSelector;
   /** #5062/#5065/#5068: the `project-coordination` preview's composition. */
   /**
    * Composed with the services; absent until then, so every reader below
@@ -2178,6 +2181,12 @@ export class StationRuntime {
       this.bindMemberPasskeysPreview();
       this.bindAccountSharingSettingPreview();
       this.bindCoordinatorSessionPreview();
+      this.chatStationToolsPreview = this.featurePreviews.bind({
+        id: 'chat-station-tools',
+        label: 'Station tools from chat',
+        description:
+          "Add Station tools to a chat's Agent from the chat menu. A running Claude chat gains them before its next message; they load on demand.",
+      });
       this.openCodeNativeEnginePreview = this.featurePreviews.bind({
         id: 'opencode-native-engine',
         label: 'OpenCode native engine',
@@ -2689,7 +2698,59 @@ export class StationRuntime {
   private async resolveBuiltinEngineBinding(
     appConfig: AppConfig,
   ): Promise<BuiltinAgentEngineBinding | null> {
+    const explicitConnectionId = appConfig.builtinAgentEngineConnectionId;
+    const binding = await this.computeBuiltinEngineBinding(
+      appConfig,
+      await this.listEngineConnections(),
+    );
+    // Record an adoption so the choice stops being a per-boot guess. Reading
+    // readiness again must never take back an engine that is already the
+    // built-in agent's — see the recorder's docblock for the failure this
+    // closes.
+    await recordAdoptedBuiltinEngine({
+      configLoader: this.configLoader,
+      explicitConnectionId,
+      binding,
+      logger: this.logger,
+    });
+    return binding;
+  }
+
+  /**
+   * #5995: what a plugin install offers a contributed Agent that names no
+   * engine — the engine Station's default Agent runs on now, resolved
+   * exactly as `resolveBuiltinEngineBinding` resolves it but recording
+   * nothing, and the engine connections an Agent may name.
+   */
+  async describePluginAgentEngineChoice(): Promise<{
+    defaultConnectionId: EngineConnectionId | null;
+    connectionIds: EngineConnectionId[];
+  }> {
     const connections = await this.listEngineConnections();
+    const binding = await this.computeBuiltinEngineBinding(
+      await this.configLoader.loadAppConfig(),
+      connections,
+    );
+    return {
+      defaultConnectionId: binding?.connectionId ?? null,
+      connectionIds: connections
+        .filter(
+          (seed) =>
+            seed.enabled &&
+            seed.capabilities.includes('agent-runtime') &&
+            resolveEngineCapabilityMatrix(seed.id, {
+              type: seed.type,
+              engineId: seed.engineId,
+            }).engineId !== 'station',
+        )
+        .map((seed) => seed.id),
+    };
+  }
+
+  private async computeBuiltinEngineBinding(
+    appConfig: AppConfig,
+    connections: Awaited<ReturnType<StationRuntime['listEngineConnections']>>,
+  ): Promise<BuiltinAgentEngineBinding | null> {
     const readyExternalEngines = connections
       .filter(
         (seed) =>
@@ -2713,23 +2774,11 @@ export class StationRuntime {
         this.providerService.listProviderConnections(),
       ) !== null;
 
-    const explicitConnectionId = appConfig.builtinAgentEngineConnectionId;
-    const binding = resolveBuiltinAgentEngineBinding({
-      explicitConnectionId,
+    return resolveBuiltinAgentEngineBinding({
+      explicitConnectionId: appConfig.builtinAgentEngineConnectionId,
       stationChatReady,
       readyExternalEngines,
     });
-    // Record an adoption so the choice stops being a per-boot guess. Reading
-    // readiness again must never take back an engine that is already the
-    // built-in agent's — see the recorder's docblock for the failure this
-    // closes.
-    await recordAdoptedBuiltinEngine({
-      configLoader: this.configLoader,
-      explicitConnectionId,
-      binding,
-      logger: this.logger,
-    });
-    return binding;
   }
 
   /**
@@ -4958,6 +5007,7 @@ export class StationRuntime {
           orchestrationEventStore: this.orchestrationEventStore,
           hostImagesPreview: this.chatHostImagesPreview,
           coordinatorSessionPreview: this.coordinatorSessionPreview,
+          chatStationToolsPreview: this.chatStationToolsPreview,
           projectSessionContext: this.projectCoordination?.sessionContext,
           projectCoordinatorEffort: (projectSlug) => {
             if (this.projectCoordination?.enabled() !== true) return undefined;
@@ -6086,6 +6136,8 @@ export class StationRuntime {
         transcriber: localMedia.transcriber,
       },
       rebindBuiltinAgents: () => this.rebindBuiltinAgents(),
+      describePluginAgentEngineChoice: () =>
+        this.describePluginAgentEngineChoice(),
     });
     this.schedulerService = schedulerService;
     this.notificationService = notificationService;

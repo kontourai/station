@@ -183,6 +183,8 @@ export type SessionWorktreeInspection =
       kind: 'present';
       head: string;
       dirty: boolean;
+      /** Ignored paths `git status` listed; a removal deletes them too. */
+      ignoredEntries: number;
       /** Another checkout has the Session's branch checked out. */
       checkedOutElsewhere: boolean;
     }
@@ -214,9 +216,36 @@ export type SessionWorktreeDiscard =
         | 'branch-moved'
         | 'branch-checked-out-elsewhere'
         | 'unsafe-config'
+        /** On disk, and not listed by Git as this Session's worktree. */
+        | 'folder-left'
         | SessionWorktreeShapeRefusal;
       detail: string;
     };
+
+/** What a person is told when a worktree's folder outlived its removal. */
+export function folderLeftDetail(path: string): string {
+  return `Part of this worktree is still at ${path}, and Git no longer lists it as this chat's worktree. If you have not put that folder to another use, delete it, then discard again.`;
+}
+
+/**
+ * Why `git worktree remove` did not remove a worktree. `locked` and
+ * `refused` are Git declining before it deleted anything (a worktree locked
+ * in Git; any other refusal). `incomplete` is Git stopping partway: it
+ * could not delete a file or folder, part of the folder may be gone, and Git
+ * no longer lists the worktree.
+ */
+export type WorktreeRemovalFailure = 'locked' | 'refused' | 'incomplete';
+
+/** `git worktree remove` did not remove the worktree. */
+export class WorktreeRemovalError extends Error {
+  constructor(
+    message: string,
+    readonly failure: WorktreeRemovalFailure,
+  ) {
+    super(message);
+    this.name = 'WorktreeRemovalError';
+  }
+}
 
 function lstatOrMissing(path: string): Stats | undefined {
   try {
@@ -294,6 +323,8 @@ export interface GitCommandRunner {
     options?: {
       cwd?: string;
       allowCodes?: number[];
+      /** Resolve whatever the exit code is; the caller reads it. */
+      allowAnyCode?: boolean;
       env?: NodeJS.ProcessEnv;
       /** Stop the command when it runs longer than this. */
       timeoutMs?: number;
@@ -450,26 +481,35 @@ function assertWorktreeMetadataTaskBinding(
   assertWorktreeNameBinding(metadata, taskWorktreeOwnerKey(taskId));
 }
 
+/** Whether a worktree's branch and folder carry the name made for `threadId`. */
+function worktreeNamedFor(
+  metadata: Pick<WorktreeSessionMetadata, 'branch' | 'path'>,
+  threadId: string,
+): boolean {
+  const expectedSuffix = worktreeSessionSegment(threadId);
+  return (
+    Boolean(expectedSuffix) &&
+    metadata.branch.split('/').at(-1) === expectedSuffix &&
+    basename(canonicalizePath(metadata.path)) === expectedSuffix
+  );
+}
+
 function assertWorktreeNameBinding(
   metadata: WorktreeSessionMetadata,
   threadId: string,
 ): void {
-  const expectedSuffix = worktreeSessionSegment(threadId);
-  const branchSuffix = metadata.branch.split('/').at(-1);
-  if (
-    !expectedSuffix ||
-    branchSuffix !== expectedSuffix ||
-    basename(canonicalizePath(metadata.path)) !== expectedSuffix
-  ) {
+  if (!worktreeNamedFor(metadata, threadId))
     throw new Error('Worktree cleanup metadata is not bound to its session');
-  }
 }
 
 /**
  * The worktree a Session's exit finalizes: the one its own `session.started`
  * record names and that Session owns. #4507: a Task-owned worktree outlives
  * its Sessions and is finalized when the Task finishes, so none is returned
- * for it.
+ * for it. Nor for a later Session of a conversation (#5990): its start record
+ * carries the conversation's worktree, which is named for and owned by the
+ * conversation's first Session, so it is not this Session's to finalize or
+ * settle.
  */
 export function sessionExitWorktreeMetadata(
   events: unknown[],
@@ -505,11 +545,9 @@ export function sessionExitWorktreeMetadata(
       typeof candidate.preserveOnFailure === 'boolean' &&
       typeof candidate.createdAt === 'string'
     ) {
-      assertWorktreeMetadataSessionBinding(
-        candidate as WorktreeSessionMetadata,
-        sessionId,
-      );
-      return candidate as WorktreeSessionMetadata;
+      return worktreeNamedFor(candidate as WorktreeSessionMetadata, sessionId)
+        ? (candidate as WorktreeSessionMetadata)
+        : undefined;
     }
   }
   return undefined;
@@ -717,6 +755,7 @@ export class SpawnGitCommandRunner implements GitCommandRunner {
     options: {
       cwd?: string;
       allowCodes?: number[];
+      allowAnyCode?: boolean;
       env?: NodeJS.ProcessEnv;
       timeoutMs?: number;
     } = {},
@@ -754,7 +793,7 @@ export class SpawnGitCommandRunner implements GitCommandRunner {
       child.on('close', (code) => {
         const exitCode = code ?? 1;
         const result = { stdout, stderr, code: exitCode };
-        if (allowCodes.includes(exitCode)) {
+        if (options.allowAnyCode || allowCodes.includes(exitCode)) {
           resolve(result);
           return;
         }
@@ -1254,7 +1293,7 @@ export class WorktreeProvisioningService {
       return {
         kind: 'present',
         head: head.commit,
-        dirty: (await this.worktreeStatus(worktree)).dirty,
+        ...(await this.worktreeStatus(worktree)),
         checkedOutElsewhere: checkouts.elsewhere,
       };
     } finally {
@@ -1420,6 +1459,20 @@ export class WorktreeProvisioningService {
         );
         if (result.kind === 'refused') return result;
         removed = result;
+      } else if (shape === 'directory') {
+        // #5990: the folder is on disk and Git does not list it as this
+        // chat's worktree. That is what an interrupted `git worktree remove`
+        // leaves (Git drops the registration even when it could not delete
+        // every file), and also what a folder someone has since put to
+        // another use looks like. Station cannot tell the two apart and
+        // deletes neither: a person removes the folder, and discards again.
+        // Without this refusal the branch would go and the discard would be
+        // recorded while the folder was still there.
+        return {
+          kind: 'refused',
+          reason: 'folder-left',
+          detail: folderLeftDetail(metadata.path),
+        };
       }
       const branch =
         tip.kind === 'tip' && !kept
@@ -1612,7 +1665,9 @@ export class WorktreeProvisioningService {
         ...(acceptUncommittedLoss ? ['--force'] : []),
         metadata.path,
       ],
-      { allowCodes: [0, 128], env: repository.env },
+      // Every exit is read here. Git refuses with 128, and stops partway
+      // through deleting the folder with another code (255 on POSIX).
+      { allowAnyCode: true, env: repository.env },
     );
     if (removed.code === 0)
       return {
@@ -1621,11 +1676,21 @@ export class WorktreeProvisioningService {
         ignoredEntries: status.ignoredEntries,
       };
     // Without `--force`, git itself refuses a worktree that gained a change
-    // after the check above; the change is kept.
-    if (/modified or untracked files/.test(removed.stderr))
+    // after the check above; the change is kept. Only a refusal (128) is
+    // read for it: another exit's text names paths, which may hold the words.
+    if (
+      removed.code === 128 &&
+      /modified or untracked files/.test(removed.stderr)
+    )
       return UNCOMMITTED_REFUSAL;
-    throw new Error(
-      `git worktree remove failed: ${removed.stderr.trim() || removed.stdout.trim()}`,
+    throw new WorktreeRemovalError(
+      `git worktree remove failed with code ${removed.code}: ${removed.stderr.trim() || removed.stdout.trim()}`,
+      removed.code !== 128
+        ? 'incomplete'
+        : // Git's own sentence, not the path, which may hold the word.
+          /cannot remove a locked working tree/.test(removed.stderr)
+          ? 'locked'
+          : 'refused',
     );
   }
 

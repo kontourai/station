@@ -272,6 +272,18 @@ export const pluginInstallSchema = z.object({
    * and only when it asked for this source.
    */
   proposalId: z.string().uuid().optional(),
+  /**
+   * #5995: the engine connection each contributed Agent runs on, by Agent
+   * slug; `null` is Station's own engine. Applies only to an Agent the
+   * preview offered an `engine` for, while the `plugin-agent-engine-choice`
+   * Feature Preview is on. Gated for clients by `pluginAgentEngines`.
+   */
+  agentEngines: z
+    .record(z.string().min(1).max(128), z.string().min(1).max(256).nullable())
+    .refine((value) => Object.keys(value).length <= 64, {
+      message: 'At most 64 Agents',
+    })
+    .optional(),
 });
 
 /**

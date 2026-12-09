@@ -1,0 +1,7 @@
+{
+  "revision": "58dd4e8f8c44b49fb2a42eccf140b7d531de6e1e",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Confirmed the formatter only wrapped the selector. The responsive hover and keyboard focus behavior still applies to all controls, and the answer metadata stays visible.","inputs":["src-ui/src/components/control-surfaces.css"]}
+  ]
+}

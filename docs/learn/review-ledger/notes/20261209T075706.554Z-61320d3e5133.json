@@ -1,0 +1,7 @@
+{
+  "revision": "6aa60a98801e5203a095e527fa900a8a829449e3",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Added 'Add Station tools from a chat' describing the preview, the attach route, on-demand loading, person-owned live add, the soft failure code and other-engine behaviour; checked against the implementation and tests in this branch.","inputs":["docs/guides/self-configuring-agent.md"]}
+  ]
+}

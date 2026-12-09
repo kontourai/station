@@ -1038,13 +1038,7 @@ export async function grantPermissions(
 export async function rebindGrantsAfterContentChange(
   projectHomeDir: string,
   pluginName: string,
-  manifest: Pick<
-    PluginManifest,
-    | 'permissions'
-    | 'providers'
-    | 'serverModule'
-    | 'operationalEventSubscriptions'
-  >,
+  manifest: ManifestPermissionDeclarations,
   artifact?: CapturedPluginPermissionArtifact,
 ): Promise<{ retained: string[]; withdrawn: string[] }> {
   let outcome: { retained: string[]; withdrawn: string[] } = {
@@ -1099,14 +1093,18 @@ export async function rebindGrantsAfterContentChange(
   return outcome;
 }
 
+type ManifestPermissionDeclarations = Pick<
+  PluginManifest,
+  | 'permissions'
+  | 'providers'
+  | 'serverModule'
+  | 'operationalEventSubscriptions'
+  | 'chatChannels'
+  | 'automationTriggers'
+>;
+
 export function requiredPermissionsForManifest(
-  manifest: Pick<
-    PluginManifest,
-    | 'permissions'
-    | 'providers'
-    | 'serverModule'
-    | 'operationalEventSubscriptions'
-  >,
+  manifest: ManifestPermissionDeclarations,
 ): string[] {
   const permissions = new Set(manifest.permissions ?? []);
   if (manifest.providers?.length) {
@@ -1125,17 +1123,14 @@ export function requiredPermissionsForManifest(
       permissions.add('events.read-payload');
     }
   }
+  if (manifest.chatChannels?.length) permissions.add('chat.channels.register');
+  if (manifest.automationTriggers?.length)
+    permissions.add('automations.triggers.register');
   return [...permissions];
 }
 
 export function assertGrantablePermissions(
-  manifest: Pick<
-    PluginManifest,
-    | 'permissions'
-    | 'providers'
-    | 'serverModule'
-    | 'operationalEventSubscriptions'
-  >,
+  manifest: ManifestPermissionDeclarations,
   requested: string[],
 ): void {
   const declared = new Set(requiredPermissionsForManifest(manifest));

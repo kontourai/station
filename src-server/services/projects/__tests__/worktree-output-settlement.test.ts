@@ -3,8 +3,9 @@
  * temporary directories and a real orchestration SQLite store. The forge is
  * the only fake: a pull request provider answering by identity.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   realpathSync,
@@ -26,7 +27,10 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import type { WorktreeOutputSettlementStore } from '../../orchestration/worktree-output-settlement-store.js';
 import { WorktreeOutputSettlementService } from '../worktree-output-settlement-service.js';
-import { WorktreeProvisioningService } from '../worktree-provisioning-service.js';
+import {
+  WorktreeProvisioningService,
+  WorktreeRemovalError,
+} from '../worktree-provisioning-service.js';
 
 const makeTempDir = trackTempDirs();
 const closers: Array<() => Promise<void>> = [];
@@ -721,6 +725,233 @@ describe('a crash between the Git effect and the record converges (#4771)', () =
     ).toMatchObject({
       kind: 'recorded',
       settlement: { outcome: 'kept', actor: OWNER },
+    });
+  });
+
+  // #5990: Git drops a worktree's registration even when it could not delete
+  // every file in it (one open in another program, a folder it may not
+  // write). What is left is a folder Git no longer lists. Station deletes no
+  // folder Git will not vouch for: it refuses, and a person deletes it.
+  describe('a removal Git could not finish', () => {
+    /**
+     * Makes `folder` one Git cannot delete, the way a person's machine
+     * does: a folder nothing may be removed from (POSIX), or a folder a
+     * running program has as its working folder (Windows). Returns the undo.
+     */
+    async function undeletable(folder: string): Promise<() => Promise<void>> {
+      mkdirSync(folder);
+      writeFileSync(join(folder, 'held.txt'), 'held\n');
+      if (process.platform !== 'win32') {
+        chmodSync(folder, 0o555);
+        return async () => chmodSync(folder, 0o755);
+      }
+      const holder = spawn(
+        process.execPath,
+        ['-e', "process.stdout.write('ready'); setInterval(() => {}, 1000);"],
+        { cwd: folder, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true },
+      );
+      const exited = new Promise<void>((resolve) =>
+        holder.once('exit', () => resolve()),
+      );
+      await new Promise<void>((resolve, reject) => {
+        holder.once('error', reject);
+        holder.stdout.once('data', () => resolve());
+        // A holder that died before it was ready must not hang the test.
+        void exited.then(() => reject(new Error('the holder exited early')));
+      });
+      return async () => {
+        holder.kill();
+        await exited;
+      };
+    }
+
+    // The whole course against real Git, with nothing simulated: Git stops
+    // partway (it exits 255, not the 128 of a refusal), Station says so
+    // rather than failing, deletes nothing itself, and finishes once the
+    // person has removed what was left. A file owner who may delete
+    // anything (root) cannot stage this.
+    test.skipIf(process.getuid?.() === 0)(
+      'Git stopping partway is a removal failure, then a folder left behind, then a discard that finishes',
+      async () => {
+        const { repo, store, service } = fixture();
+        const a = await sessionWorktree(repo, 'session-a');
+        const held = join(a.metadata.path, 'held');
+        const release = await undeletable(held);
+        const discard = (requestKey: string) =>
+          discardBy(service, a, { requestKey, acceptUncommittedLoss: true });
+        const inspect = () =>
+          service.inspectForDiscard({
+            sessionId: 'session-a',
+            metadata: a.metadata,
+          });
+        try {
+          const failure = await discard('first').catch(
+            (error: unknown) => error,
+          );
+          expect(failure).toBeInstanceOf(WorktreeRemovalError);
+          expect((failure as WorktreeRemovalError).failure).toBe('incomplete');
+          expect(store.read('session-a')?.record.state).toBe('pending');
+          // The folder Git could not delete is still there (on Windows the
+          // file in it is not: only the folder was held).
+          expect(existsSync(held)).toBe(true);
+          expect(branchExists(repo, a.metadata.branch)).toBe(true);
+          // Git dropped the registration although the folder is still there.
+          expect(git(repo, 'worktree', 'list')).not.toContain('session-a');
+
+          expect(await inspect()).toEqual({ state: 'left-behind' });
+          expect(await discard('second')).toMatchObject({
+            kind: 'refused',
+            reason: 'folder-left-behind',
+          });
+          expect(existsSync(held)).toBe(true);
+          expect(store.read('session-a')?.record.state).toBe('pending');
+        } finally {
+          await release();
+        }
+        rmSync(a.metadata.path, { recursive: true, force: true });
+        expect(await discard('third')).toMatchObject({
+          settlement: {
+            state: 'settled',
+            outcome: 'discarded',
+            evidence: { removedBranch: true },
+          },
+        });
+        expect(branchExists(repo, a.metadata.branch)).toBe(false);
+      },
+    );
+
+    test('a worktree locked in Git is refused before anything is deleted, and discards once unlocked', async () => {
+      const { repo, store, service } = fixture();
+      const a = await sessionWorktree(repo, 'session-a');
+      git(repo, 'worktree', 'lock', a.metadata.path);
+      const failure = await discardBy(service, a, {
+        requestKey: 'first',
+      }).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(WorktreeRemovalError);
+      expect((failure as WorktreeRemovalError).failure).toBe('locked');
+      expect(existsSync(join(a.metadata.path, 'session-a.txt'))).toBe(true);
+      expect(store.read('session-a')?.record.state).toBe('pending');
+      git(repo, 'worktree', 'unlock', a.metadata.path);
+      expect(
+        await discardBy(service, a, { requestKey: 'second' }),
+      ).toMatchObject({
+        settlement: { state: 'settled', outcome: 'discarded' },
+      });
+      expect(existsSync(a.metadata.path)).toBe(false);
+      expect(branchExists(repo, a.metadata.branch)).toBe(false);
+    });
+
+    async function halfRemoved() {
+      const { repo, store, service } = fixture();
+      const a = await sessionWorktree(repo, 'session-a');
+      writeFileSync(join(a.metadata.path, 'left.txt'), 'left behind\n');
+      rmSync(join(repo, '.git', 'worktrees'), { recursive: true, force: true });
+      expect(git(repo, 'worktree', 'list')).not.toContain('session-a');
+      intentBy(store, a, thisProcess('a-process-long-gone'));
+      const discard = (requestKey: string, acceptUncommittedLoss?: true) =>
+        service.settle({
+          sessionId: 'session-a',
+          metadata: a.metadata,
+          actor: OWNER,
+          stillAuthorized: allowed,
+          request: {
+            requestKey,
+            outcome: 'discarded',
+            ...(acceptUncommittedLoss ? { acceptUncommittedLoss } : {}),
+          },
+        });
+      const inspect = () =>
+        service.inspectForDiscard({
+          sessionId: 'session-a',
+          metadata: a.metadata,
+        });
+      return { repo, store, a, discard, inspect };
+    }
+
+    test.each([[undefined], [true as const]])(
+      'is never recorded as discarded, nor its folder deleted, while the folder is still there (accepting loss: %s)',
+      async (accept) => {
+        const { repo, store, a, discard, inspect } = await halfRemoved();
+        expect(await inspect()).toEqual({ state: 'left-behind' });
+        const refusal = await discard('retry-1', accept);
+        expect(refusal).toMatchObject({
+          kind: 'refused',
+          reason: 'folder-left-behind',
+        });
+        // It names the folder for the person to delete.
+        expect(refusal.kind === 'refused' && refusal.detail).toContain(
+          a.metadata.path,
+        );
+        expect(existsSync(join(a.metadata.path, 'left.txt'))).toBe(true);
+        expect(branchExists(repo, a.metadata.branch)).toBe(true);
+        expect(store.read('session-a')?.record.state).toBe('pending');
+      },
+    );
+
+    test('is finished by a discard once a person has deleted the folder', async () => {
+      const { repo, a, discard, inspect } = await halfRemoved();
+      rmSync(a.metadata.path, { recursive: true, force: true });
+      expect(await inspect()).toEqual({ state: 'missing' });
+      expect(await discard('retry-1')).toMatchObject({
+        kind: 'existing',
+        settlement: {
+          state: 'settled',
+          outcome: 'discarded',
+          evidence: { removedBranch: true },
+        },
+      });
+      expect(branchExists(repo, a.metadata.branch)).toBe(false);
+    });
+
+    test('a folder that lost its .git file to the removal says the same, not "something else"', async () => {
+      const { a, discard, inspect } = await halfRemoved();
+      rmSync(join(a.metadata.path, '.git'));
+      expect(await inspect()).toEqual({ state: 'left-behind' });
+      expect(await discard('retry-1', true)).toMatchObject({
+        kind: 'refused',
+        reason: 'folder-left-behind',
+      });
+      expect(existsSync(join(a.metadata.path, 'left.txt'))).toBe(true);
+    });
+
+    // The folder may be nobody's leftover at all: a person can have put it
+    // to use since. It is theirs, and stays.
+    test('a live worktree put on another branch at that path is left alone', async () => {
+      const { repo, store, service } = fixture();
+      const a = await sessionWorktree(repo, 'session-a');
+      intentBy(store, a, thisProcess('a-process-long-gone'));
+      git(a.metadata.path, 'switch', '--quiet', '-c', 'someone-elses-work');
+      writeFileSync(join(a.metadata.path, 'theirs.txt'), 'not committed\n');
+
+      expect(
+        await service.settle({
+          sessionId: 'session-a',
+          metadata: a.metadata,
+          actor: OWNER,
+          stillAuthorized: allowed,
+          request: {
+            requestKey: 'retry-1',
+            outcome: 'discarded',
+            acceptUncommittedLoss: true,
+          },
+        }),
+      ).toMatchObject({ kind: 'refused', reason: 'folder-left-behind' });
+      expect(existsSync(join(a.metadata.path, 'theirs.txt'))).toBe(true);
+      expect(git(a.metadata.path, 'symbolic-ref', '--short', 'HEAD')).toBe(
+        'someone-elses-work',
+      );
+    });
+
+    test('before any discard began, such a folder is simply not a worktree', async () => {
+      const { repo, service } = fixture();
+      const a = await sessionWorktree(repo, 'session-a');
+      rmSync(join(repo, '.git', 'worktrees'), { recursive: true, force: true });
+      expect(
+        await service.inspectForDiscard({
+          sessionId: 'session-a',
+          metadata: a.metadata,
+        }),
+      ).toEqual({ state: 'missing' });
     });
   });
 

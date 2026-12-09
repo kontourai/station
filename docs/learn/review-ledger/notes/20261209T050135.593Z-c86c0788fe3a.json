@@ -1,0 +1,7 @@
+{
+  "revision": "6f5e10c487959c222c1cc067f0ca5f241462d15e",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"settings.md change is the autopilot-mode row wording (adds the composer control); nothing cited here changed.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]}
+  ]
+}

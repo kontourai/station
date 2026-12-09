@@ -394,7 +394,11 @@ export function usePluginManagementViewModel() {
   async function install(
     skipList?: string[],
     dataPolicy: 'preserve' | 'retain-and-reset' = 'preserve',
-    options?: { installAgainWhileInactive?: boolean },
+    options?: {
+      installAgainWhileInactive?: boolean;
+      /** #5995: the engine each contributed Agent runs on. */
+      agentEngines?: Record<string, string | null>;
+    },
   ) {
     const source = installSource.trim();
     if (!source) return;
@@ -471,6 +475,7 @@ export function usePluginManagementViewModel() {
           label: 'Install again anyway',
           invoke: () => {
             void install(skipList, dataPolicy, {
+              ...options,
               installAgainWhileInactive: true,
             });
           },
@@ -516,6 +521,9 @@ export function usePluginManagementViewModel() {
         ...(proposalId ? { proposalId } : {}),
         skip: skipList || Array.from(previewSkips),
         dataPolicy,
+        ...(options?.agentEngines
+          ? { agentEngines: options.agentEngines }
+          : {}),
         expectedInstallation: basis.installationRevision,
         consent: {
           registryTrustRevision: basis.registryTrustRevision,

@@ -39,6 +39,11 @@
       "route": "POST /api/tasks/:taskId/resume",
       "exempt": "person-only",
       "reason": "Only the operator in person may resume an ended Task; a CLI call on the host carries the same home credential an agent's shell could, so it cannot present that witness."
+    },
+    "worktree-discard": {
+      "route": "POST /api/orchestration/sessions/:threadId/worktree-settlement",
+      "exempt": "person-only",
+      "reason": "Only a person may discard a chat's worktree and branch; the route refuses agents, and a CLI call on the host carries the same home credential an agent's shell could."
     }
   },
   "cli": {

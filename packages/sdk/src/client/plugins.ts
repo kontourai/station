@@ -89,6 +89,7 @@ export async function checkPluginUpdates(
 export type InstalledPluginRecord =
   | (PluginManifest & {
       hasBundle?: boolean;
+      browserDisabled?: true;
       retainedOnRemoval?: boolean;
       installationReadiness?: PluginInstallationReadiness;
       /**

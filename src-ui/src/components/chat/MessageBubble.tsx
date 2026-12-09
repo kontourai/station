@@ -964,8 +964,9 @@ function MessageBubbleComponent({
                 ? {
                     envelope: msg.provenance,
                     statedInRow: {
-                      engine: engine !== null,
+                      engine: !chatWorkspace && engine !== null,
                       model:
+                        !chatWorkspace &&
                         modelIdentity.source === 'envelope' &&
                         modelIdentity.claims.length > 0,
                     },
@@ -1167,6 +1168,24 @@ function MessageBubbleComponent({
         <CopyGlyph />
       </button>
     ) : null;
+  const plainAnswer = chatWorkspace && isAssistant && !sender;
+  const answerModel =
+    modelIdentity.source === 'envelope'
+      ? (modelIdentity.claims.find((claim) => claim.slot !== 'requested') ??
+        modelIdentity.claims[0])
+      : undefined;
+  const answerMeta = plainAnswer
+    ? [
+        answerModel
+          ? answerModel.slot === 'requested'
+            ? `Requested ${answerModel.value}`
+            : answerModel.value
+          : msg.model && modelIdentityLabel(msg.model),
+        envelope && absoluteTime(settledAt),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
   const time =
     isMobile && Number.isFinite(settledAt)
       ? messageTime(settledAt, Date.now())
@@ -1250,7 +1269,7 @@ function MessageBubbleComponent({
         !afterMarker
           ? ' message-row--exchange-start'
           : ''
-      }`}
+      }${plainAnswer ? ' message-row--workspace-answer' : ''}`}
       data-surface="message"
       // Another agent's message arrives as a user turn; it reads as the agent's.
       data-message-role={sender ? 'assistant' : msg.role}
@@ -1260,7 +1279,9 @@ function MessageBubbleComponent({
       // both read it, so it is set on the row.
       style={sender ? agentAccentStyle(sender) : undefined}
     >
-      {!isMobile && <div className="message-row__avatar">{avatarContent}</div>}
+      {!isMobile && !plainAnswer && (
+        <div className="message-row__avatar">{avatarContent}</div>
+      )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the right-click is a pointer shortcut to the bubble's own ⋯, which is the keyboard path to the same menu. */}
       <div
         style={{
@@ -1306,7 +1327,7 @@ function MessageBubbleComponent({
           <IncomingAgentHeader sender={sender} origin={msg.stationOrigin} />
         )}
         {!isMobile && !chatWorkspace && metadataControls}
-        {!isMobile && metadataIdentity}
+        {!isMobile && !plainAnswer && metadataIdentity}
         {rewound ? (
           <div className="message__rewound-badge">
             <StatusChip tone="neutral">Rewound</StatusChip>
@@ -1470,6 +1491,7 @@ function MessageBubbleComponent({
         )}
       </div>
       {chatWorkspace &&
+      !rowIsLiveTurn &&
       !(isStreamingMessage && activeSession.isThinking) &&
       !sender &&
       (isAssistant || msg.role === 'user') ? (
@@ -1501,6 +1523,9 @@ function MessageBubbleComponent({
                 projectSlug={activeSession.projectSlug}
               />
             )}
+          {answerMeta && (
+            <span className="message-action-bar__meta">{answerMeta}</span>
+          )}
         </MessageActionBar>
       ) : (
         isMobile && !chatWorkspace && mobileDetails

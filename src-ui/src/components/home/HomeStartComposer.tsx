@@ -1,11 +1,13 @@
 import { useNewChatDefaultCapability } from '@kontourai/station-sdk';
 import React, {
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
+import { markHomeStartPainted } from '../../app-shell/after-home-paint';
 import { type AgentData, useAgents } from '../../contexts/AgentsContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -14,7 +16,11 @@ import {
   useScopedProjectRunLocationsQuery,
   useScopedProjectsQuery,
 } from '../../contexts/ProjectsContext';
-import { resolveStartContextFromProjectSlug } from '../../hooks/startContext';
+import {
+  resolveStartContextFromProjectSlug,
+  useWorktreeBaseRefresh,
+  worktreeBaseNoteForStation,
+} from '../../hooks/startContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCatalog';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
@@ -226,6 +232,14 @@ export function HomeStartComposer({
   // Home keeps its own.
   const dockHoldsComposer =
     isDockOpen && (Boolean(activeChat) || dockDraftOpen);
+  useEffect(() => {
+    if (projectSlug || dockHoldsComposer) return;
+    // The first callback runs before the browser paints the mounted form.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(markHomeStartPainted);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [projectSlug, dockHoldsComposer]);
   const visualSkillsEnabled = useSurfaceVisibilityFlags().has(
     VISUAL_SKILLS_PREVIEW_ID,
   );
@@ -605,7 +619,19 @@ export function HomeStartComposer({
   // guidance does not repeat it.
   const setupAgents =
     agent && !signInTarget && !agentRunnability(agent).runnable ? [agent] : [];
+  const worktreeBaseNoteFor = (target: typeof agent) =>
+    worktreeBaseNoteForStation(
+      selection.projectChatDefaults,
+      stationFor(target),
+    );
+  const worktreeBaseNote = worktreeBaseNoteFor(signInTarget?.agent ?? agent);
+  const composerHidden = !projectSlug && dockHoldsComposer;
+  useWorktreeBaseRefresh(
+    !composerHidden && Boolean(worktreeBaseNote),
+    selection.refetchProjectChatDefaults,
+  );
   const canStart =
+    !worktreeBaseNote &&
     Boolean(prompt.trim()) &&
     !chooseEngineFirst &&
     !loading &&
@@ -631,6 +657,10 @@ export function HomeStartComposer({
    * was bound to; the dock checks it again before it starts the chat.
    */
   const startWith = (target: typeof agent, bound?: NewChatStartBinding) => {
+    if (worktreeBaseNoteFor(target)) {
+      if (bound) firstRun?.declineDefault();
+      return;
+    }
     if (inFlight.current) return;
     // Whether the dock accepted the bound start and said so: after that the
     // default belongs to the record, and nothing here releases it.
@@ -792,7 +822,8 @@ export function HomeStartComposer({
     if (!pendingStart) return;
     void refreshSetupRef.current().catch(() => undefined);
   }, [pendingStart?.token, beat]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: startWith is a fresh closure each render; this runs once per pending start, when it can run.
+  const resumeStart = useEffectEvent(startWith);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: this runs once per pending start, when it can run.
   useEffect(() => {
     if (!pendingStart) return;
     if (refusal) {
@@ -822,7 +853,7 @@ export function HomeStartComposer({
         firstRun?.declineDefault();
         return;
       }
-      startWith(resumeAgent, held.binding);
+      resumeStart(resumeAgent, held.binding);
     })();
   }, [pendingStart, resumeReady, refusal]);
 
@@ -840,7 +871,7 @@ export function HomeStartComposer({
       ? 'Start your first conversation'
       : undefined;
   const startSurface = (
-    <div hidden={!projectSlug && dockHoldsComposer}>
+    <div hidden={composerHidden}>
       <StartComposer
         compact={compact}
         heading={firstHeading}
@@ -849,6 +880,7 @@ export function HomeStartComposer({
         startBlockedReason={
           chooseEngineFirst ? 'Choose an engine above to start' : undefined
         }
+        startUnavailableReason={worktreeBaseNote}
         lede={firstSession ? lede : undefined}
         firstRun={firstSession}
         hideLocation={firstSession && !stationChoosable}
