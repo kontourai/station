@@ -34,3 +34,19 @@ released that reply, and Station accepted the last chat in its own worktree.
 
 The loading preferences and unsupported engine cases used controlled browser
 state in the isolated instance. Neither case sent a chat request.
+
+## Current scripted verification
+
+| Viewport | Scenario | Result |
+| --- | --- | --- |
+| 1440 × 900 | Three models | Three requests returned worktree receipts. |
+| 1440 × 900 | Stop | The third chat was skipped. The late worktree reply updated the notice. |
+| 390 × 844 | Middle refusal | Station returned HTTP 400. The [refused chat kept the written draft](phone-refused-draft.png). |
+| 390 × 844 | No answer | The browser simulated a network failure for the middle request. The [notice linked to the unconfirmed chat](phone-unconfirmed.png). |
+| 390 × 844 | No commit | Add model was absent and the [first-commit reason](phone-first-commit.png) described Start. |
+| 390 × 844 | Explicit permissions | A scripted model that could not use the choice was disabled. No request was sent. |
+| 1440 × 900 | Preview off | Add model was absent. One ordinary request returned a worktree receipt. |
+
+The new crops contain only the relevant draft, notice or reason. The sample
+Project was restored to its original branch. The preview was turned back on
+before the isolated instance was stopped.
