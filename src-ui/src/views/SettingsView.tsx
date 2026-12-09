@@ -9,7 +9,6 @@ import { useStationRoutesPreview } from '../components/connections/useStationRou
 import { SectionNavigation } from '../components/SectionNavigation';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { useTelemetryStatus } from '../hooks/useTelemetryStatus';
-import { CHAT_RETURN_BEHAVIOR_OPTIONS } from '../lib/composerReturnKey';
 import { describeStationFailure } from '../utils/stationFailure';
 import { AccountPreferencesSection } from './settings/AccountPreferencesSection';
 import { DeveloperFeatures } from './settings/DeveloperFeatures';
@@ -1681,30 +1680,25 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       <PageRow
                         title="Return in chat"
                         status={<SettingsScopeBadge scope="device" />}
-                        description="Shift+Return adds a line. Ctrl/Cmd+Return sends."
+                        description="Automatic sends on desktop and adds a line on touch devices."
                         control={
                           <select
                             className="editor-select"
                             aria-label="Return in chat"
                             value={chatReturnBehavior}
                             onChange={(event) => {
-                              const choice = CHAT_RETURN_BEHAVIOR_OPTIONS.find(
-                                ({ value }) => value === event.target.value,
-                              );
-                              if (choice)
-                                setDeviceSetting(
-                                  'chatReturnBehavior',
-                                  choice.value,
-                                );
+                              const value = event.target.value;
+                              if (
+                                value === 'auto' ||
+                                value === 'send' ||
+                                value === 'newline'
+                              )
+                                setDeviceSetting('chatReturnBehavior', value);
                             }}
                           >
-                            {CHAT_RETURN_BEHAVIOR_OPTIONS.map(
-                              ({ value, label }) => (
-                                <option key={value} value={value}>
-                                  {label}
-                                </option>
-                              ),
-                            )}
+                            <option value="auto">Automatic</option>
+                            <option value="send">Send message</option>
+                            <option value="newline">Insert a line</option>
                           </select>
                         }
                       />
