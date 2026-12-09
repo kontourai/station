@@ -445,8 +445,8 @@ test.each([1440, 390])(
               name: 'Add and sign in to servers in Customize › Tools',
             });
             expect(
-              await toolsFooter.evaluate(
-                (link) => link.parentElement?.matches('p.editor-hint'),
+              await toolsFooter.evaluate((link) =>
+                link.parentElement?.matches('p.editor-hint'),
               ),
             ).toBe(true);
             const server = page.getByText('Reports', { exact: true });
