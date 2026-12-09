@@ -76,6 +76,13 @@ export function useSessionWorktree(
     },
     // Whatever the answer, the row reads what Station has now. The folder is
     // gone after a discard, so what was read from it is stale too.
+    // A refusal is an answer: the next try is a new request, which may
+    // differ (the dialog reads what would be lost again). Only a request
+    // with no answer keeps its key, so a retry completes what it started.
+    onError: (error) => {
+      if (typeof (error as { status?: unknown } | null)?.status === 'number')
+        requestKey.current = null;
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ['git-status'] }),

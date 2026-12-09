@@ -205,6 +205,33 @@ function PullRequestsRow({
   );
 }
 
+/**
+ * Why Station refused a discard, by the refusal's code. The generic words
+ * for a failed request ("Try again in a moment") hide the one thing the
+ * person can do about each of these.
+ */
+const DISCARD_REFUSAL_COPY: Readonly<Record<string, string>> = {
+  'removal-failed':
+    'Station could not remove the folder. A file in it may be open, the folder may be read-only, or the worktree may be locked in Git. Fix that, then discard again.',
+  'folder-left-behind':
+    'Part of the folder is still on disk. Delete it yourself, then discard again.',
+  'session-running': 'A turn is running here. Wait for it to finish.',
+  'uncommitted-changes':
+    'The folder has changes that were not here a moment ago. Close this and open Discard again to see them.',
+  'branch-moved':
+    'The branch gained a commit a moment ago. Close this and open Discard again to see it.',
+  'branch-checked-out-elsewhere':
+    'Its branch is checked out in another folder. Switch that folder to another branch first.',
+};
+
+function discardFailure(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  return (
+    (typeof code === 'string' ? DISCARD_REFUSAL_COPY[code] : undefined) ??
+    userFacingErrorMessage(error)
+  );
+}
+
 /** What became of a chat's worktree, in the row's own words. */
 const WORKTREE_OUTCOME = {
   discarded: 'Discarded',
@@ -223,11 +250,20 @@ function discardLosses(
   unfinished: boolean,
 ): { lines: string[]; blocked: boolean } {
   if (!inspection) return { lines: [], blocked: true };
+  // Station deletes no folder Git will not vouch for: the person does.
+  if (inspection.state === 'left-behind')
+    return {
+      lines: [
+        'Part of the folder is still on disk, and Git no longer lists it as this chat’s worktree.',
+        'Delete the folder yourself, then discard again.',
+      ],
+      blocked: true,
+    };
   if (inspection.state === 'missing')
     return unfinished
       ? {
           lines: [
-            'Part of the folder may still be there. Discarding removes what is left.',
+            'The folder is already gone. Discarding finishes the removal.',
           ],
           blocked: false,
         }
@@ -335,23 +371,28 @@ function WorktreeRow({ conversationId }: { conversationId: string }) {
               {userFacingErrorMessage(inspection.error)}
             </p>
           ) : (
-            <ul className="session-context-card__losses">
-              {losses.lines.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
+            <>
+              <ul className="session-context-card__losses">
+                {losses.lines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              {read?.state === 'left-behind' ? (
+                <p className="session-context-card__left-behind">
+                  <bdi dir="ltr">{worktree.path}</bdi>
+                </p>
+              ) : null}
+            </>
           )
         }
         confirmLabel={
           present?.uncommittedChanges
             ? 'Discard worktree and changes'
-            : unfinished && !present
-              ? 'Discard what is left'
-              : 'Discard worktree'
+            : 'Discard worktree'
         }
         confirmDisabled={losses.blocked}
         pending={discard.isPending}
-        error={discard.error ? userFacingErrorMessage(discard.error) : null}
+        error={discard.error ? discardFailure(discard.error) : null}
         onCancel={close}
         onConfirm={() =>
           discard.mutate(
@@ -360,8 +401,9 @@ function WorktreeRow({ conversationId }: { conversationId: string }) {
                   expectedHead: present.head,
                   acceptUncommittedLoss: present.uncommittedChanges,
                 }
-              : // Git no longer checks what is left; the person accepts it.
-                { acceptUncommittedLoss: true },
+              : // An unfinished discard whose folder is gone: it is completed
+                // as it was first asked for.
+                {},
             { onSuccess: close },
           )
         }

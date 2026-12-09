@@ -7,6 +7,7 @@ import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import type { WorktreeOutputSettlementService } from '../../../services/projects/worktree-output-settlement-service.js';
+import { WorktreeRemovalError } from '../../../services/projects/worktree-provisioning-service.js';
 import { createWorktreeOutputSettlementRoutes } from '../worktree-output-settlement.js';
 
 const PRINCIPAL = 'human:test:owner';
@@ -422,19 +423,49 @@ describe('worktree output settlement route (#4771)', () => {
     );
   });
 
-  test('a removal Git could not finish answers a plain error, not a bare failure', async () => {
+  test('a removal Git could not finish is a refusal a person can act on', async () => {
     const f = fixture();
-    f.settle.mockRejectedValue(new Error('git worktree remove failed: locked'));
+    f.settle.mockRejectedValue(
+      new WorktreeRemovalError('git worktree remove failed: denied', false),
+    );
     const response = await post(f.app, {
       requestKey: 'discard-1',
       outcome: 'discarded',
     });
-    // A refusal a person can act on, with a code a client can branch on.
     expect(response.status).toBe(409);
     const body = (await response.json()) as { code: string; error: string };
     expect(body.code).toBe('removal-failed');
     expect(body.error).toContain('open in another program');
-    expect(body.error).not.toContain('git worktree');
+    // Git's own text is not the person's to read.
+    expect(body.error).not.toContain('denied');
+  });
+
+  test('a worktree locked in Git says so', async () => {
+    const f = fixture();
+    f.settle.mockRejectedValue(
+      new WorktreeRemovalError('git worktree remove failed: is locked', true),
+    );
+    const response = await post(f.app, {
+      requestKey: 'discard-1',
+      outcome: 'discarded',
+    });
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as { error: string }).error).toContain(
+      'git worktree unlock',
+    );
+  });
+
+  // Any other failure removed nothing this route can vouch for, and is not
+  // dressed as a removal failure.
+  test('a failure that is not Git refusing the removal is not called one', async () => {
+    const f = fixture();
+    f.settle.mockRejectedValue(new Error('store is closed'));
+    const response = await post(f.app, {
+      requestKey: 'discard-1',
+      outcome: 'discarded',
+    });
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain('removal-failed');
   });
 
   test('an expected head that is not a commit id is refused before any settlement', async () => {

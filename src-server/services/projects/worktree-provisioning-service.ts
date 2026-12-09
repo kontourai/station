@@ -216,9 +216,31 @@ export type SessionWorktreeDiscard =
         | 'branch-moved'
         | 'branch-checked-out-elsewhere'
         | 'unsafe-config'
+        /** On disk, and not listed by Git as this Session's worktree. */
+        | 'folder-left'
         | SessionWorktreeShapeRefusal;
       detail: string;
     };
+
+/** What a person is told when a worktree's folder outlived its removal. */
+export function folderLeftDetail(path: string): string {
+  return `Part of this worktree is still at ${path}, and Git no longer lists it as this chat's worktree. Delete that folder yourself, then discard again.`;
+}
+
+/**
+ * Git refused or could not finish `git worktree remove`. `locked` when the
+ * worktree is locked in Git, which stops the removal before anything is
+ * deleted; otherwise part of the folder may already be gone.
+ */
+export class WorktreeRemovalError extends Error {
+  constructor(
+    message: string,
+    readonly locked: boolean,
+  ) {
+    super(message);
+    this.name = 'WorktreeRemovalError';
+  }
+}
 
 function lstatOrMissing(path: string): Stats | undefined {
   try {
@@ -1421,7 +1443,6 @@ export class WorktreeProvisioningService {
       if (kept && checkouts.registered && shape === 'directory')
         return discardRefusal(kept, metadata.branch);
       let removed = { hadUncommittedChanges: false, ignoredEntries: 0 };
-      let removedWorktree = checkouts.registered;
       if (checkouts.registered) {
         const result = await this.removeOwnWorktree(
           repository,
@@ -1431,14 +1452,19 @@ export class WorktreeProvisioningService {
         if (result.kind === 'refused') return result;
         removed = result;
       } else if (shape === 'directory') {
-        const refused = await this.removeUnregisteredWorktreeFolder(
-          metadata,
-          request.acceptUncommittedLoss,
-        );
-        if (refused) return refused;
-        removedWorktree = true;
-        // Git could not say what the folder held; the request accepted that.
-        removed = { hadUncommittedChanges: true, ignoredEntries: 0 };
+        // #5990: the folder is on disk and Git does not list it as this
+        // chat's worktree. That is what an interrupted `git worktree remove`
+        // leaves (Git drops the registration even when it could not delete
+        // every file), and also what a folder someone has since put to
+        // another use looks like. Station cannot tell the two apart and
+        // deletes neither: a person removes the folder, and discards again.
+        // Without this refusal the branch would go and the discard would be
+        // recorded while the folder was still there.
+        return {
+          kind: 'refused',
+          reason: 'folder-left',
+          detail: folderLeftDetail(metadata.path),
+        };
       }
       const branch =
         tip.kind === 'tip' && !kept
@@ -1446,7 +1472,7 @@ export class WorktreeProvisioningService {
           : { removed: false, ...(kept ? { kept } : {}) };
       return {
         kind: 'discarded',
-        removedWorktree,
+        removedWorktree: checkouts.registered,
         removedBranch: branch.removed,
         ...('kept' in branch && branch.kept ? { branchKept: branch.kept } : {}),
         ...removed,
@@ -1454,56 +1480,6 @@ export class WorktreeProvisioningService {
     } finally {
       await repository.dispose();
     }
-  }
-
-  /**
-   * #5990: removes what an interrupted `git worktree remove` left behind.
-   * Git drops a worktree's registration even when it could not delete every
-   * file in it (one open in another program, a folder it may not write). The
-   * folder is then still on disk and no longer a checkout Git will operate
-   * on, so a discard that only asked Git would record a removal that did not
-   * happen. Nothing is removed unless the request accepts losing what the
-   * folder holds (Git can no longer say whether that is committed) and the
-   * folder's own `.git` file still names a worktree of this repository.
-   */
-  private async removeUnregisteredWorktreeFolder(
-    metadata: WorktreeSessionMetadata,
-    acceptUncommittedLoss: boolean,
-  ): Promise<Extract<SessionWorktreeDiscard, { kind: 'refused' }> | undefined> {
-    if (!acceptUncommittedLoss)
-      return {
-        kind: 'refused',
-        reason: 'uncommitted-changes',
-        detail:
-          'Part of the worktree folder is left from a removal that did not finish, and Git can no longer check what it holds. Discard again to remove what is left.',
-      };
-    const link = /^gitdir: (.+)$/m.exec(
-      await readFile(join(metadata.path, '.git'), 'utf8'),
-    );
-    const commonDir = (
-      await this.git.run([
-        '-C',
-        metadata.repoPath,
-        'rev-parse',
-        '--path-format=absolute',
-        '--git-common-dir',
-      ])
-    ).stdout.trim();
-    if (
-      !link ||
-      !commonDir ||
-      canonicalizePath(dirname(resolve(metadata.path, link[1].trim()))) !==
-        canonicalizePath(join(commonDir, 'worktrees'))
-    )
-      return {
-        kind: 'refused',
-        reason: 'replaced',
-        detail: SHAPE_DETAIL.replaced,
-      };
-    await rm(metadata.path, { recursive: true, force: true });
-    if (lstatOrMissing(metadata.path))
-      throw new Error('worktree folder removal failed');
-    return undefined;
   }
 
   /**
@@ -1693,8 +1669,9 @@ export class WorktreeProvisioningService {
     // after the check above; the change is kept.
     if (/modified or untracked files/.test(removed.stderr))
       return UNCOMMITTED_REFUSAL;
-    throw new Error(
+    throw new WorktreeRemovalError(
       `git worktree remove failed: ${removed.stderr.trim() || removed.stdout.trim()}`,
+      /\blocked\b/.test(removed.stderr),
     );
   }
 

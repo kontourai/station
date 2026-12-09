@@ -354,6 +354,15 @@
   gap: var(--k-space-2);
 }
 
+/* The folder a person must delete by hand: whole, so it can be selected. */
+.session-context-card__left-behind {
+  margin: var(--k-space-2) 0 0;
+  overflow-wrap: anywhere;
+  font-family: var(--k-font-mono, monospace);
+  font-size: var(--k-text-sm);
+  user-select: all;
+}
+
 /* What a discard of the chat's worktree loses, one line each. */
 .session-context-card__losses {
   margin: 0;
