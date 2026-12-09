@@ -4,10 +4,10 @@ import { isCurrentInboxItem } from '../../views/home/conversation-read-state';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { SearchGlyph } from '../icons/Glyph';
+import { LazyBoundary } from '../LazyBoundary';
 import { NewChatAction } from '../NewChatAction';
 import { useChatSidebarSlots } from '../project-sidebar/chat-sidebar-slots';
 import { ErrorState, FilteredEmpty, SkeletonBlock } from '../state';
-import { ChatPalette } from './ChatPalette';
 import { ChatWorkspaceScope } from './ChatWorkspaceScope';
 import { useInboxGroups } from './useInboxGroups';
 import {
@@ -25,6 +25,9 @@ import './ChatWorkspaceLists.css';
 type InboxController = ReturnType<typeof useInboxPanelController>;
 const SIDEBAR_PAGE_SIZE = 5;
 const NO_ITEMS: HomeWorkItem[] = [];
+
+const loadChatPalette = () =>
+  import('./ChatPalette').then(({ ChatPalette }) => ({ default: ChatPalette }));
 
 function SidebarRows({
   rows,
@@ -202,8 +205,8 @@ export function ChatWorkspaceLists({
   return (
     <>
       {!isMobile &&
-        [...slots].map(([key, slot]) => {
-          if (slot.kind === 'tools') {
+        slots.map(({ name, element }) => {
+          if (name === 'tools') {
             return createPortal(
               <div className="chat-sidebar-toolbar">
                 <Button
@@ -261,11 +264,11 @@ export function ChatWorkspaceLists({
                   />
                 )}
               </div>,
-              slot.element,
-              key,
+              element,
+              name,
             );
           }
-          if (slot.kind === 'ungrouped') {
+          if (name === 'ungrouped') {
             return createPortal(
               ungrouped.map((group) => (
                 <section
@@ -279,63 +282,68 @@ export function ChatWorkspaceLists({
                   <SidebarRows {...rowsProps} rows={group.rows} />
                 </section>
               )),
-              slot.element,
-              key,
+              element,
+              name,
             );
           }
-          if (slot.kind === 'start') {
-            const name =
-              controller.scope.projectNames.get(slot.slug) ?? slot.slug;
+          if (name.startsWith('start:')) {
+            const slug = name.slice('start:'.length);
+            const projectName = controller.scope.projectNames.get(slug) ?? slug;
             return createPortal(
               <NewChatAction
                 iconOnly
                 size="sm"
                 className="chat-sidebar-group__new"
-                title={`New chat in ${name}`}
-                aria-label={`New chat in ${name}`}
+                title={`New chat in ${projectName}`}
+                aria-label={`New chat in ${projectName}`}
                 onClick={(event) =>
-                  onNewChat({ slug: slot.slug, name }, event.currentTarget)
+                  onNewChat({ slug, name: projectName }, event.currentTarget)
                 }
               />,
-              slot.element,
-              key,
+              element,
+              name,
             );
           }
-          const group = byLocalProject.get(slot.slug);
+          const group = byLocalProject.get(name.slice('project:'.length));
           return group
             ? createPortal(
                 <div className="chat-sidebar-group">
                   <SidebarRows {...rowsProps} rows={group.rows} />
                 </div>,
-                slot.element,
-                key,
+                element,
+                name,
               )
             : null;
         })}
       {paletteOpen && (
-        <ChatPalette
-          id={paletteId}
-          anchor={anchor}
-          groups={matchingGroups}
-          scope={controller.scope}
-          query={query}
-          onQuery={(value) => {
-            controller.cancelActivation();
-            setQuery(value);
-            setOpenError(undefined);
+        <LazyBoundary
+          load={loadChatPalette}
+          shareAcrossMounts
+          pending={null}
+          componentProps={{
+            id: paletteId,
+            anchor,
+            groups: matchingGroups,
+            scope: controller.scope,
+            query,
+            onQuery: (value) => {
+              controller.cancelActivation();
+              setQuery(value);
+              setOpenError(undefined);
+            },
+            now: controller.now,
+            workFacts: options.workFacts,
+            activeChatSessionId,
+            onOpen: activate,
+            onClose: () => close(true),
+            onNewChat: paletteNewChat,
+            onSearchMessages: searchMessages,
+            newChatLabel: project ? `New chat in ${project.name}` : 'New chat',
+            pending,
+            loadError,
+            retry,
+            openError,
           }}
-          now={controller.now}
-          workFacts={options.workFacts}
-          activeChatSessionId={activeChatSessionId}
-          onOpen={activate}
-          onClose={() => close(true)}
-          onNewChat={paletteNewChat}
-          onSearchMessages={searchMessages}
-          newChatLabel={project ? `New chat in ${project.name}` : 'New chat'}
-          pending={pending}
-          loadError={loadError}
-          retry={retry}
-          openError={openError}
         />
       )}
     </>

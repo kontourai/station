@@ -14,6 +14,7 @@ import { Button } from '../Button';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { ErrorState, SkeletonBlock } from '../state';
+import { ChatSidebarSlot } from './chat-sidebar-slots';
 import type { ProjectLayoutChip } from './ProjectLayoutChips';
 import { sidebarLayoutPaneId } from './pill-region-placement';
 import { SidebarPopover } from './SidebarPopover';
@@ -33,8 +34,6 @@ const loadProjectLayoutChips = () =>
   }));
 
 /** The Project's channels and Task rooms load on demand. */
-import { ChatSidebarSlot } from './chat-sidebar-slots';
-
 const loadProjectSidebarConversations = () =>
   import('./ProjectSidebarConversations').then((module) => ({
     default: module.ProjectSidebarConversations,
@@ -360,9 +359,7 @@ export function ProjectSidebarRow({
             <span aria-hidden="true">{folded ? '›' : '⌄'}</span>
           </button>
         )}
-        {showProjectChats && (
-          <ChatSidebarSlot kind="start" slug={project.slug} />
-        )}
+        {showProjectChats && <ChatSidebarSlot name={`start:${project.slug}`} />}
         {showReorderHandle && (
           <button
             type="button"
@@ -402,7 +399,7 @@ export function ProjectSidebarRow({
             />
           )}
           {showProjectChats && (
-            <ChatSidebarSlot kind="project" slug={project.slug} />
+            <ChatSidebarSlot name={`project:${project.slug}`} />
           )}
           {showChips && conversations}
         </>

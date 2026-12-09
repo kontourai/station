@@ -255,7 +255,6 @@ function ProjectSidebarImpl() {
   const [resizing, setResizing] = useState(false);
   // The resize edge belongs to the expanded desktop sidebar: the collapsed
   // rail has a fixed width and the phone drawer is not a column.
-  const resizable = chatWorkspace && !isMobile && !effectiveCollapsed;
   const showProjectChats = chatWorkspace && !isMobile && !effectiveCollapsed;
   // One set of props for every part the quiet chunk draws.
   const quietProps = {
@@ -412,7 +411,7 @@ function ProjectSidebarImpl() {
           onKeyDown={handleNavigationKeyDown}
           data-resizing={resizing || undefined}
           style={
-            resizable && sidebarWidth.width !== null
+            showProjectChats && sidebarWidth.width !== null
               ? ({
                   '--sidebar-width': `${Math.max(SIDEBAR_MIN_WIDTH, Math.min(sidebarWidth.width, sidebarMaxWidth()))}px`,
                 } as CSSProperties)
@@ -512,7 +511,7 @@ function ProjectSidebarImpl() {
                 </svg>
               </button>
             </div>
-            {showProjectChats && <ChatSidebarSlot kind="tools" />}
+            {showProjectChats && <ChatSidebarSlot name="tools" />}
             {isLoading && projects.length === 0
               ? // Cold start: hold the list shape with pulsing rows instead of a
                 // blank gap until projects resolve.
@@ -565,7 +564,7 @@ function ProjectSidebarImpl() {
                 />
               );
             })}
-            {showProjectChats && <ChatSidebarSlot kind="ungrouped" />}
+            {showProjectChats && <ChatSidebarSlot name="ungrouped" />}
             {archivedCount > 0 && !effectiveCollapsed && (
               <DisclosureToggle
                 className="sidebar__archived-toggle"
@@ -611,7 +610,7 @@ function ProjectSidebarImpl() {
             componentProps={{ part: 'footer', ...quietProps }}
             pending={null}
           />
-          {resizable && (
+          {showProjectChats && (
             <ResizeEdge
               label="Resize sidebar"
               edge="end"

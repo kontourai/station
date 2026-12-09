@@ -15,9 +15,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppViewContent } from './app-shell/AppViewContent';
 import { LayoutChatPlacementContext } from './app-shell/chat-placement';
 import {
+  type ChatWorkspacePreview,
   ChatWorkspacePreviewContext,
   ChatWorkspaceStatusContext,
-  useChatWorkspaceGeometry,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
 } from './app-shell/chat-workspace-preview';
 import { HomeRoutePendingSkeleton } from './app-shell/HomeRoutePendingSkeleton';
 import { PromptLinkHost } from './app-shell/PromptLinkHost';
@@ -49,10 +50,7 @@ import {
   StationDetailsHost,
   WorkspaceStationState,
 } from './components/notifications/StationConditions';
-import {
-  ChatSidebarSlotsContext,
-  createChatSidebarSlots,
-} from './components/project-sidebar/chat-sidebar-slots';
+import { ChatSidebarSlotsProvider } from './components/project-sidebar/chat-sidebar-slots';
 import { ProjectSidebar } from './components/project-sidebar/ProjectSidebar';
 import { Empty, ErrorState, useRetainedReadFailure } from './components/state';
 import { StationConnectionsProvider } from './connections/StationConnectionsContext';
@@ -110,6 +108,9 @@ const loadShortcutsCheatsheet = () =>
  */
 const loadDeferredAppOverlays = () =>
   import('./components/DeferredAppOverlays');
+
+const loadChatWorkspaceGeometry = () =>
+  import('./app-shell/ChatWorkspaceGeometrySource');
 
 // Update availability is asynchronous chrome: it never contributes to the
 // first painted shell, and only presents a banner after its status request
@@ -246,10 +247,14 @@ function App({
   } = useNavigation();
   const isMobileViewport = useIsMobile();
   const workspaceRoot = useRef<HTMLDivElement>(null);
-  const chatWorkspace = useChatWorkspaceGeometry(
-    useSurfaceVisibilityFlags().has('chat-workspace'),
-    workspaceRoot,
-  );
+  const chatWorkspaceEnabled =
+    useSurfaceVisibilityFlags().has('chat-workspace');
+  const measureChatWorkspace = chatWorkspaceEnabled && !isMobileViewport;
+  const [geometry, setGeometry] = useState<ChatWorkspacePreview>();
+  const chatWorkspace = (measureChatWorkspace && geometry) || {
+    ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
+    enabled: chatWorkspaceEnabled,
+  };
   const {
     available: availableDockSlotPlacements,
     effective: effectiveDockSlotPlacement,
@@ -906,6 +911,17 @@ function App({
                 </div>
               </ChatWorkspacePreviewContext.Provider>
             </div>
+            {measureChatWorkspace && (
+              <LazyBoundary
+                load={loadChatWorkspaceGeometry}
+                shareAcrossMounts
+                pending={null}
+                componentProps={{
+                  root: workspaceRoot,
+                  onGeometry: setGeometry,
+                }}
+              />
+            )}
           </ChatAuthRecoveryProvider>
         </LayoutChatPlacementContext.Provider>
       </ProjectsProvider>
@@ -1016,7 +1032,6 @@ function HomeRouteError({
 }
 
 function AppWithStationConnections(props: Parameters<typeof App>[0]) {
-  const [chatSidebarSlots] = useState(createChatSidebarSlots);
   const [statusFilter, setStatusFilter] =
     useState<InboxStatusFilter>('All statuses');
   const status = useMemo(
@@ -1025,11 +1040,11 @@ function AppWithStationConnections(props: Parameters<typeof App>[0]) {
   );
   return (
     <StationConnectionsProvider>
-      <ChatSidebarSlotsContext.Provider value={chatSidebarSlots}>
+      <ChatSidebarSlotsProvider>
         <ChatWorkspaceStatusContext.Provider value={status}>
           <App {...props} />
         </ChatWorkspaceStatusContext.Provider>
-      </ChatSidebarSlotsContext.Provider>
+      </ChatSidebarSlotsProvider>
     </StationConnectionsProvider>
   );
 }

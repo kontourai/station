@@ -17,8 +17,7 @@ import type { InboxPanelControllerOptions } from '../components/chat-dock/useInb
 import type { WorkspaceSideChatInventory } from '../components/chat-dock/WorkspaceChatRows';
 import {
   ChatSidebarSlot,
-  ChatSidebarSlotsContext,
-  createChatSidebarSlots,
+  ChatSidebarSlotsProvider,
 } from '../components/project-sidebar/chat-sidebar-slots';
 import { useListRefresh } from '../components/refresh/ListRefresh';
 import { conversationStateKey } from '../connections/station-state';
@@ -268,7 +267,7 @@ test('the palette keeps a stored chat open request alive through Ctrl+Enter', as
       };
     });
   mount('palette', open);
-  const search = screen.getByRole('combobox', { name: 'Search chats' });
+  const search = await screen.findByRole('combobox', { name: 'Search chats' });
   await user.type(search, 'Second');
   expect(screen.queryByRole('option', { name: /first selection/i })).toBeNull();
   await user.keyboard('{Control>}{Enter}{/Control}');
@@ -283,7 +282,6 @@ test('the palette keeps a stored chat open request alive through Ctrl+Enter', as
 
 test('a resolved side chat follows its parent in the sidebar and palette', async () => {
   const user = userEvent.setup();
-  const slots = createChatSidebarSlots();
   const client = new QueryClient();
   clients.push(client);
   const parent = item('parent', 'Main question');
@@ -317,9 +315,9 @@ test('a resolved side chat follows its parent in the sidebar and palette', async
           observation: null,
         }}
       >
-        <ChatSidebarSlotsContext.Provider value={slots}>
+        <ChatSidebarSlotsProvider>
           <aside aria-label="Project chats">
-            <ChatSidebarSlot kind="project" slug="workshop" />
+            <ChatSidebarSlot name="project:workshop" />
           </aside>
           <ChatWorkspaceLists
             items={[child, parent]}
@@ -342,7 +340,7 @@ test('a resolved side chat follows its parent in the sidebar and palette', async
             onNewChat={() => {}}
             onSearchMessages={() => {}}
           />
-        </ChatSidebarSlotsContext.Provider>
+        </ChatSidebarSlotsProvider>
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>
   );
@@ -350,7 +348,9 @@ test('a resolved side chat follows its parent in the sidebar and palette', async
   const sidebar = within(
     screen.getByRole('complementary', { name: 'Project chats' }),
   );
-  const palette = within(screen.getByRole('dialog', { name: 'Open chat' }));
+  const palette = within(
+    await screen.findByRole('dialog', { name: 'Open chat' }),
+  );
   expect(sidebar.getAllByRole('button')[0]).toBe(
     sidebar.getByRole('button', { name: /Side question/i }),
   );
