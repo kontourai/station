@@ -24,7 +24,7 @@ export function createProjectKeptWorktreeReader(deps: {
   const activity = createSessionActivityReader(deps);
 
   return async (input: {
-    project: { id: string; slug: string; workingDirectory?: string };
+    project: { id: string; slug: string; repositoryDirectory?: string };
     authority: SessionReadAuthority;
     includeUnrecorded: boolean;
   }): Promise<ProjectWorktreesRead> => {
@@ -74,7 +74,7 @@ export function createProjectKeptWorktreeReader(deps: {
       }
       return listing;
     };
-    const current = await list(project.workingDirectory);
+    const current = await list(project.repositoryDirectory);
     const kept = await Promise.all(
       open.map(async ({ repoPath, ...row }) => {
         const entries = repoPath ? await list(repoPath) : current;

@@ -224,7 +224,11 @@ describe('Project worktrees through the chat route', () => {
       createProjectWorktreeRoutes({
         project: (slug) =>
           slug === 'example'
-            ? { id: 'project-example', slug, workingDirectory: project.repo }
+            ? {
+                id: 'project-example',
+                slug,
+                repositoryDirectory: project.repo,
+              }
             : undefined,
         current: () => true,
         authority: () =>

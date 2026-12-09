@@ -12350,13 +12350,14 @@ export function configureRuntimeRoutes(
       createProjectWorktreeRoutes({
         project: (slug) => {
           try {
-            const { id, workingDirectory } =
-              context.storageAdapter.getProject(slug);
+            const project = context.storageAdapter.getProject(slug);
+            const repositoryDirectory = project.workingDirectory
+              ? resolve(expandTilde(project.workingDirectory))
+              : undefined;
             return {
-              id,
+              id: project.id,
               slug,
-              workingDirectory:
-                workingDirectory && expandTilde(workingDirectory),
+              repositoryDirectory,
             };
           } catch {
             return undefined;
