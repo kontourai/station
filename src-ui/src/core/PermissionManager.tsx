@@ -8,17 +8,9 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { Button } from '../components/Button';
-import { LazyBoundary, LazyBoundaryError } from '../components/LazyBoundary';
+import { PermissionRequestModal } from '../components/modals/PermissionRequestModal';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useNativeConsentBroker } from '../platform/native/useNativeConsentBroker';
-
-const loadPermissionRequest = () =>
-  import('../components/modals/PermissionRequestModal').then(
-    ({ PermissionRequestModal }) => ({
-      default: PermissionRequestModal,
-    }),
-  );
 
 // ── Types ──────────────────────────────────────────────
 
@@ -280,20 +272,10 @@ export function PermissionManager({ children }: { children: ReactNode }) {
     <PermissionContext.Provider value={value}>
       {children}
       {pending && (
-        <LazyBoundary
-          load={loadPermissionRequest}
-          componentProps={{
-            request: pending,
-            onApprove: handleApprove,
-            onDeny: handleDeny,
-          }}
-          pending={null}
-          unavailable={(onRetry) => (
-            <>
-              <LazyBoundaryError onRetry={onRetry} />
-              <Button onClick={handleDeny}>Deny request</Button>
-            </>
-          )}
+        <PermissionRequestModal
+          request={pending}
+          onApprove={handleApprove}
+          onDeny={handleDeny}
         />
       )}
     </PermissionContext.Provider>

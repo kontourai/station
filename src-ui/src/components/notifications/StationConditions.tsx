@@ -6,16 +6,21 @@ import {
   type BannerItem,
   useBanners,
 } from '../../contexts/banner-store';
-import { OPEN_CONNECTIONS_MODAL_EVENT } from '../../lib/connectionModalEvents';
+import {
+  useActiveStationName,
+  useCachedStationStatus,
+} from '../../hooks/useActiveStationName';
+import {
+  OPEN_CONNECTIONS_MODAL_EVENT,
+  openConnectionsModal,
+} from '../../lib/connectionModalEvents';
 import { Button } from '../Button';
-import { LazyBoundary } from '../LazyBoundary';
+import { Dialog } from '../Dialog';
 import {
   OPEN_STATION_DETAILS_EVENT,
   openStationDetails,
 } from './stationDetailsEvents';
 import './StationConditions.css';
-
-const loadStationDetails = () => import('./StationDetailsDialog');
 
 function isStationCondition(item: BannerItem) {
   return (
@@ -77,6 +82,8 @@ function Condition({
 /** Local connection facts remain readable when the selected server is unavailable. */
 export function StationDetailsHost() {
   const { activeConnection, apiBase } = useConnections();
+  const activeStationName = useActiveStationName();
+  const build = useCachedStationStatus()?.build;
   const conditions = useStationConditions();
   const scope = JSON.stringify([activeConnection?.id, apiBase]);
   const [openScope, setOpenScope] = useState<string | null>(null);
@@ -94,21 +101,44 @@ export function StationDetailsHost() {
     setOpenScope((current) => (current === scope ? current : null));
   }, [scope]);
   if (openScope !== scope) return null;
-  const close = () => setOpenScope(null);
   return (
-    <LazyBoundary
-      load={loadStationDetails}
-      pending={null}
-      componentProps={{
-        onClose: close,
-        showManage: !conditions.some((item) =>
+    <Dialog
+      title="Station details"
+      closeLabel="Close Station details"
+      onClose={() => setOpenScope(null)}
+      size="sm"
+      footer={
+        !conditions.some((item) =>
           item.actions?.some((action) => action.label === 'Manage Stations'),
-        ),
-        children: conditions.map((item) => (
-          <Condition key={item.id} item={item} onLeaveDetails={close} />
-        )),
-      }}
-    />
+        ) && (
+          <Button onClick={() => openConnectionsModal({ mode: 'list' })}>
+            Manage Stations
+          </Button>
+        )
+      }
+    >
+      <p>{activeStationName || 'Selected Station'}</p>
+      <p className="station-condition__detail">
+        {activeConnection?.url ?? apiBase}
+      </p>
+      {/* #4402: which build this Station runs, when it reports one. */}
+      {build?.shortSha && (
+        <p className="station-condition__detail">
+          {`Build ${build.channel ? `${build.channel} · ` : ''}${build.shortSha}`}
+        </p>
+      )}
+      {conditions.length ? (
+        conditions.map((item) => (
+          <Condition
+            key={item.id}
+            item={item}
+            onLeaveDetails={() => setOpenScope(null)}
+          />
+        ))
+      ) : (
+        <p>No additional Station notices.</p>
+      )}
+    </Dialog>
   );
 }
 
