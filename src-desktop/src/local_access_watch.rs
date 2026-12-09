@@ -234,7 +234,11 @@ fn review_link(
     id: &str,
     pending: &[Request],
 ) -> Option<crate::notification_feed::NotificationOpen> {
-    if current != Some(target) || !pending.iter().any(|request| request.request_id == id) {
+    if current != Some(target)
+        || !pending
+            .iter()
+            .any(|request| request.request_id == id && request.expires_at > now_ms())
+    {
         return None;
     }
     let query = url::form_urlencoded::Serializer::new(String::new())
@@ -255,6 +259,14 @@ fn review_in_app(app: &AppHandle, target: &Target, id: &str) {
     let pending = request(target, "list", None)
         .and_then(pending_requests)
         .unwrap_or_default();
+    let saved = crate::read_station_profile_contents(app)
+        .and_then(|contents| crate::parse_station_profile_store(&contents))
+        .is_ok_and(|store| {
+            store.profiles.iter().any(|profile| {
+                crate::exact_origin(&profile.endpoint).ok().as_deref()
+                    == Some(target.origin.as_str())
+            })
+        });
     let link = {
         let watch = app.state::<LocalAccessWatch>();
         let state = watch.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -264,13 +276,6 @@ fn review_in_app(app: &AppHandle, target: &Target, id: &str) {
         handled_request(app);
         return;
     };
-    let saved = crate::read_station_profile_contents(app)
-        .and_then(|contents| crate::parse_station_profile_store(&contents))
-        .is_ok_and(|store| {
-            store.profiles.iter().any(|profile| {
-                crate::exact_origin(&profile.endpoint).ok().as_deref() == Some(link.origin.as_str())
-            })
-        });
     if !saved {
         app.dialog()
             .message("Open this Station in the Station app to review it.")
@@ -382,7 +387,8 @@ mod tests {
         let target = review_target(4101);
         let switched = review_target(4102);
         let pending = pending_fixture("pending", now_ms() + 60_000);
-        let expired = pending_fixture("pending", now_ms());
+        let mut expired = pending.clone();
+        expired[0].expires_at = now_ms();
         let decided = pending_fixture("confirmed", now_ms() + 60_000);
         assert!(review_link(Some(&switched), &target, "request-id", &pending).is_none());
         assert!(review_link(Some(&target), &target, "request-id", &expired).is_none());
