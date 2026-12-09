@@ -247,7 +247,7 @@ test.describe('Mobile surface sweep at 390x844', () => {
     await expect(page).toHaveURL((url) => url.pathname === '/station');
   });
 
-  test('the project layout chips scroll in one row inside the drawer and keep the 44px floor', async ({
+  test('the Project views stack in the drawer and keep the 44px floor', async ({
     page,
   }) => {
     await page.goto(`/projects/${SWEEP_PROJECT_SLUG}`);
@@ -269,9 +269,10 @@ test.describe('Mobile surface sweep at 390x844', () => {
     );
     expect(boxes.length).toBe(SWEEP_LAYOUTS.length);
 
-    // One line that scrolls sideways, not a wrap (#2150): every chip on one
-    // row, and the row itself inside the drawer rather than the page.
-    expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
+    await expect(row).toHaveAttribute('aria-orientation', 'vertical');
+    const tops = boxes.map((box) => box.top);
+    expect(tops).toEqual([...tops].sort((left, right) => left - right));
+    expect(new Set(tops).size).toBe(SWEEP_LAYOUTS.length);
     const undersized = boxes
       .filter((box) => box.width < 44 || box.height < 44)
       .map(
@@ -286,15 +287,20 @@ test.describe('Mobile surface sweep at 390x844', () => {
     expect(rowBox).not.toBeNull();
     expect(rowBox!.x + rowBox!.width).toBeLessThanOrEqual(drawerRight + 0.5);
 
-    // The seeded layouts overflow the drawer, so the row really scrolls, and
-    // the chips past its edge are reachable: scrolling brings the last one
-    // inside the row's own box.
-    const overflows = await row.evaluate(
-      (element) => element.scrollWidth > element.clientWidth,
-    );
-    expect(overflows, 'the seeded chips no longer overflow the row').toBe(true);
+    expect(
+      await row.evaluate((element) => element.scrollWidth),
+    ).toBeLessThanOrEqual(await row.evaluate((element) => element.clientWidth));
+    const tabStop = chips.and(row.locator('[tabindex="0"]'));
+    await expect(tabStop).toHaveCount(1);
+    await tabStop.press('Home');
+    await expect(chips.first()).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(chips.nth(1)).toBeFocused();
+    await page.keyboard.press('End');
     const last = chips.last();
-    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeFocused();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await last.click({ trial: true });
     const lastBox = await last.boundingBox();
     expect(lastBox).not.toBeNull();
     expect(lastBox!.x + lastBox!.width).toBeLessThanOrEqual(
