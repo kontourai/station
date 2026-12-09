@@ -110,7 +110,7 @@ test('a new project offers its three steps and removes them after the first chat
   ).toBe('0');
   expect(screen.getByRole('button', { name: 'Start a chat' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Plan a task' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Add files' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Add files' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Plan a task' }));
   fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
   expect(fixture.shape).toHaveBeenCalledWith({

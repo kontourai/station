@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '../../components/Button';
 import { HomeStartComposer } from '../../components/home/HomeStartComposer';
+import { InlineLink } from '../../components/InlineLink';
 import { PageSection } from '../../components/PageSection';
 import '../../components/Segmented.css';
 import { useNavigationActions } from '../../contexts/NavigationContext';
@@ -24,8 +25,9 @@ export function ProjectOverviewComposer({
   const [pickedMode, setPickedMode] = useState<'chat' | 'task'>();
   const taskMode = pickedMode ? pickedMode === 'task' : taskRequested;
   const [focus, setFocus] = useState(0);
-  const { navigate, setProject } = useNavigationActions();
-  const settings = `/projects/${encodeURIComponent(project.slug)}/settings`;
+  const { navigate } = useNavigationActions();
+  const projectPath = `/projects/${encodeURIComponent(project.slug)}`;
+  const settings = `${projectPath}/settings`;
 
   function choose(next: 'chat' | 'task') {
     setPickedMode(next);
@@ -97,16 +99,16 @@ export function ProjectOverviewComposer({
               </Button>
             </li>
             <li>
-              <Button
-                variant="ghost"
-                onClick={() =>
+              <InlineLink
+                className="project-overview__next-link"
+                to={
                   project.workingDirectory
-                    ? setProject(project.slug, { page: 'files' })
-                    : navigate(settings, { section: 'workspace' })
+                    ? `${projectPath}/files`
+                    : `${settings}?section=workspace`
                 }
               >
                 {project.workingDirectory ? 'Add files' : 'Choose a folder'}
-              </Button>
+              </InlineLink>
             </li>
           </ul>
         </PageSection>
