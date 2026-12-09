@@ -928,7 +928,9 @@ configuration; omission preserves the prior engine-specific behavior.
 loading. The session resolver carries these as `toolServerMode` and
 `toolServerLoading`. A resolved server's `allowedTools` contains exact original
 MCP names (empty means none); `disabledTools` excludes names independently, and
-`toolNames` is catalog metadata for known-tool exclusions. See the
+`toolNames` is catalog metadata for known-tool exclusions. `wildcardReviewed` is
+runtime evidence that the saved source review matches the current installation.
+Claude uses it only for an MCP source Station delivered to that session. See the
 [Agent Tools guide](../guides/agent-configuration.md#mcp-tool-configuration) for delivery limits.
 
 `OrchestrationSessionSummary.openRequestIds` is present when the server reads

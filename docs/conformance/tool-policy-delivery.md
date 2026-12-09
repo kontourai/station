@@ -100,11 +100,10 @@ external interaction back to the engine's own permission flow before those
 stages, and the external adapters carry no unattended principal for them to
 read.
 
-Handing interaction back is also all Station does about consent on that path:
-without an authored `askBeforeUse` rule, the engine asks before tool calls its
-own rules and classifier do not already allow. Explicit Ask rules are described
-below. What that leaves open, and
-what Station ships instead, is the Accepted-gap section below.
+The engine asks before tool calls its own rules and classifier do not already
+allow. Authored `askBeforeUse` rules and the source-consent check below can
+require an Ask on calls Station intercepts. The Accepted-gap section describes
+the remaining coverage limits.
 
 ACP is partial at its protocol `requestPermission` callback through the same
 staged evaluator. It has the unattended gap above and an additional coverage
@@ -203,8 +202,12 @@ Project policy is a source ceiling, separate from per-action approval.
 checks exact Project bindings for Project-authored agents and source selections
 for all agents used in a Project. Source-wide grants bind to an instance after
 explicit consent. Launch checks the current instance, and legacy grants without
-a recorded instance stay inactive until reviewed. Session resolution validates inherited defaults;
-managed native loading validates added Project tools. Dormant-session recovery
+a recorded instance stay inactive until reviewed. When Claude asks Station to
+decide, a Station MCP wildcard can answer only for a reviewed source Station
+delivered dynamically to that session. A same-named source configured in
+Claude still requires consent before Station can honor the wildcard. The
+session resolver validates inherited defaults, and managed native loading
+validates added Project tools. Dormant-session recovery
 uses the same authored-definition gate as new sessions. Permission refusals and
 unreadable Project defaults or policy stop startup; they cannot fall back to an
 engine without the Agent definition. The staged pre-tool policy
