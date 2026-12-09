@@ -290,7 +290,7 @@ type GitHubCredential = Awaited<
  * secret-binding id resolved through the integration resolver, or no
  * credential at all. The caller settles a returned grant exactly once.
  */
-export async function resolveGitHubCredential(input: {
+async function resolveGitHubCredential(input: {
   binding: string | undefined;
   resolver: IntegrationSecretResolver | undefined;
   integrationId: string;
