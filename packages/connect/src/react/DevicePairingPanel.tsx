@@ -2107,8 +2107,14 @@ export function HostDevicePairingPanel({
       : new Set<string>();
   const [devices, setDevices] = useState<PairedDevice[]>([]);
   const [error, setErrorState] = useState<
-    string | { title: string; message: string } | null
+    string | { title?: string; message: string } | null
   >(null);
+  const decisionMessage = error && typeof error !== 'string' ? error : null;
+  const decisionMessageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (decisionMessage)
+      decisionMessageRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [decisionMessage]);
   const errorOwner = useRef<'poll' | 'action' | null>(null);
   const setError = useCallback(
     (message: typeof error, owner: 'poll' | 'action' = 'action') => {
@@ -2545,7 +2551,7 @@ export function HostDevicePairingPanel({
             .json()
             .catch(() => null);
           if (decision?.error === 'match_number_required') {
-            setError(pairingUpgradeCopy.match_number_required);
+            setError({ message: pairingUpgradeCopy.match_number_required });
             return;
           }
           if (decision?.error === 'match_number_mismatch') {
@@ -2559,7 +2565,7 @@ export function HostDevicePairingPanel({
           }
           if (decision?.error === 'request_decided') {
             setEntry(request, { value: '', error: null });
-            setError(pairingApprovalCopy.decided);
+            setError({ message: pairingApprovalCopy.decided });
             await refresh();
             return;
           }
@@ -2593,7 +2599,10 @@ export function HostDevicePairingPanel({
             : undefined;
         setError(
           response.status === 401
-            ? "This device's access to this Station needs review. Reconnect it, then try again."
+            ? {
+                message:
+                  "This device's access to this Station needs review. Reconnect it, then try again.",
+              }
             : // station#1490: this Station refuses to approve THIS request from
               // a session that presented no credential — the "a request cannot
               // approve itself" line this panel already prints to the joiner,
@@ -2920,6 +2929,12 @@ export function HostDevicePairingPanel({
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
+      {decisionMessage && (
+        <div className="pairing-error" role="alert" ref={decisionMessageRef}>
+          {decisionMessage.title && <strong>{decisionMessage.title}</strong>}
+          <p>{decisionMessage.message}</p>
+        </div>
+      )}
       {focusRequestId && !error && visibleRequests.length === 0 && (
         <p role="status">
           {requestsLoaded
@@ -3899,16 +3914,9 @@ export function HostDevicePairingPanel({
           </details>
         </section>
       )}
-      {error && (
+      {typeof error === 'string' && error && (
         <div className="pairing-error" role="alert">
-          {typeof error === 'string' ? (
-            <p>{error}</p>
-          ) : (
-            <>
-              <strong>{error.title}</strong>
-              <p>{error.message}</p>
-            </>
-          )}
+          <p>{error}</p>
           {operatorLink && !operatorLink.requestId && (
             <p>
               <a

@@ -243,6 +243,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     connectionLabel: string;
     title: string;
     message: string;
+    reason?: 'match_mismatch';
   } | null>(null);
   const credentialRequired = activeConnection?.credentialState === 'required';
   const connectionEvidence = `${activeConnection?.id ?? ''}:${activeConnection?.lastSuccessAt ?? ''}:${activeConnection?.credentialState ?? ''}`;
@@ -653,12 +654,13 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       priority: BANNER_PRIORITY.connectionBlocking,
       tone: 'warning',
       badge: pairingFailure.title,
-      // The copy says "this device" without naming a Station, which reads as
-      // the Station in front of the reader. When that is a different one, say
-      // whose answer this is rather than withhold it.
-      message: pairingFailureIsForActiveConnection
-        ? pairingFailure.message
-        : `${pairingFailureSubjectName}: ${pairingFailure.message}`,
+      message:
+        pairingFailure.reason === 'match_mismatch'
+          ? pairingStateCopy('mismatch-device', pairingFailureSubjectName)
+              .message
+          : pairingFailureIsForActiveConnection
+            ? pairingFailure.message
+            : `${pairingFailureSubjectName}: ${pairingFailure.message}`,
       actions: [
         {
           label: 'Request access again',
@@ -803,6 +805,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
                   'That Station',
                 title,
                 message,
+                reason,
               });
               setPendingExchange(null);
               setIgnoredPendingRequestId(effectivePendingExchange.requestId);

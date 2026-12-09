@@ -334,7 +334,11 @@ vi.mock('../contexts/NavigationContext', () => ({
 // running. Substituting it lets a test drive the one thing OnboardingGate
 // actually decides: what the shell shows once a request reaches a terminal
 // outcome. `null` (the default) keeps every other test's reconciler inert.
-let pairingReconcilerOutcome: { title: string; message: string } | null = null;
+let pairingReconcilerOutcome: {
+  title: string;
+  message: string;
+  reason?: 'match_mismatch';
+} | null = null;
 let pairingReconcilerSucceeded = false;
 // Opt-in: mount the REAL reconciler (and so the real pairing completion loop)
 // for the tests that prove the gate keeps an approval request polling.
@@ -371,7 +375,11 @@ vi.mock('../components/PendingPairingReconciler', async () => {
     onTerminalFailure,
     onCompleted,
   }: {
-    onTerminalFailure: (title: string, message: string) => void;
+    onTerminalFailure: (
+      title: string,
+      message: string,
+      reason?: 'match_mismatch',
+    ) => void;
     onCompleted: () => void;
   }) => {
     useEffect(() => {
@@ -383,6 +391,7 @@ vi.mock('../components/PendingPairingReconciler', async () => {
       onTerminalFailure(
         pairingReconcilerOutcome.title,
         pairingReconcilerOutcome.message,
+        pairingReconcilerOutcome.reason,
       );
       // Mount-only: one outcome per mounted request, like the real owner.
     }, []);
@@ -2062,6 +2071,29 @@ describe('OnboardingGate', () => {
         /Tailnet Station declined this device/,
       );
       expect(banner.textContent).toContain('Station B');
+    });
+
+    test('names the other Station once in a matching-number refusal', async () => {
+      seedTwoStationsWithBRequesting();
+      const message =
+        'Station B turned this device down because the number typed there didn’t match. Ask for access again if that was you.';
+      pairingReconcilerOutcome = {
+        title: 'Number didn’t match',
+        message,
+        reason: 'match_mismatch',
+      };
+
+      render(
+        <OnboardingGate>
+          <div>App</div>
+          <StationDetailsSurface />
+        </OnboardingGate>,
+      );
+
+      expect(
+        (await screen.findByText(/Station B turned this device down/))
+          .textContent,
+      ).toBe(message);
     });
 
     test('does not let B’s decline pass as the active Station’s state', async () => {

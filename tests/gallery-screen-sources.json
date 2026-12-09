@@ -1415,9 +1415,6 @@
     "access-request-review-invalid-address-dark-desktop": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
-    "access-request-review-authentication-required-dark-desktop": [
-      "src-ui/src/views/station/StationDevices.tsx"
-    ],
     "access-request-review-operator-required-dark-desktop": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
@@ -1463,9 +1460,6 @@
       "src-ui/src/views/station/StationDevices.tsx"
     ],
     "access-request-review-invalid-address-light-desktop": [
-      "src-ui/src/views/station/StationDevices.tsx"
-    ],
-    "access-request-review-authentication-required-light-desktop": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
     "access-request-review-operator-required-light-desktop": [
@@ -1515,9 +1509,6 @@
     "access-request-review-invalid-address-dark-mobile": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
-    "access-request-review-authentication-required-dark-mobile": [
-      "src-ui/src/views/station/StationDevices.tsx"
-    ],
     "access-request-review-operator-required-dark-mobile": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
@@ -1560,9 +1551,6 @@
       "src-ui/src/views/station/StationDevices.tsx"
     ],
     "access-request-review-invalid-address-light-mobile": [
-      "src-ui/src/views/station/StationDevices.tsx"
-    ],
-    "access-request-review-authentication-required-light-mobile": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
     "access-request-review-operator-required-light-mobile": [
@@ -1623,6 +1611,22 @@
     ],
     "connect-request-chrome-mismatch-light-mobile": [
       "packages/connect/src/react/DevicePairingPanel.tsx"
+    ],
+    "connections-manager-authentication-required-dark-desktop": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-authentication-required-light-desktop": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-authentication-required-dark-mobile": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "connections-manager-authentication-required-light-mobile": [
+      "src-ui/src/components/OnboardingGate.tsx",
+      "src-ui/src/views/station/StationDevices.tsx"
     ]
   }
 }

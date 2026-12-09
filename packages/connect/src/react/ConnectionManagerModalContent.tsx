@@ -1296,7 +1296,9 @@ export function ConnectionManagerModalContent({
               id="station-connect-modal-title"
               className="station-connect-modal-title"
             >
-              {getConnectionManagerTitle(panel, !noCameraFound)}
+              {panel === 'pair-host' && focusRequestId
+                ? 'Review access request'
+                : getConnectionManagerTitle(panel, !noCameraFound)}
             </h2>
             {/*
              * station#4513: this subtitle and the footer's

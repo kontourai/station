@@ -7072,7 +7072,6 @@ function pairingReviewScreens(): Screen[] {
     'access-request-review-decided',
     'access-request-review-multiple',
     'access-request-review-invalid-address',
-    'access-request-review-authentication-required',
     'access-request-review-operator-required',
     'access-request-link-decided',
   ] as const;
@@ -7155,10 +7154,6 @@ function pairingReviewScreens(): Screen[] {
               });
               const refusals = {
                 'access-request-review-decided': [409, 'request_decided'],
-                'access-request-review-authentication-required': [
-                  401,
-                  'authentication_required',
-                ],
                 'access-request-review-operator-required': [
                   403,
                   'approval_requires_operator',
@@ -7235,7 +7230,6 @@ function pairingReviewScreens(): Screen[] {
             if (
               state === 'access-request-review-mismatch' ||
               state === 'access-request-review-decided' ||
-              state === 'access-request-review-authentication-required' ||
               state === 'access-request-review-operator-required'
             ) {
               await entry.fill('482914');
@@ -7254,9 +7248,7 @@ function pairingReviewScreens(): Screen[] {
                 await expect(dialog).toBeFocused();
               } else {
                 await expect(dialog.getByRole('alert')).toContainText(
-                  state === 'access-request-review-authentication-required'
-                    ? 'Reconnect it, then try again.'
-                    : 'It asks for the number.',
+                  'It asks for the number the device shows.',
                 );
               }
             }
@@ -7284,7 +7276,14 @@ function pairingRequesterScreens(): Screen[] {
         ] as const
       ).map((state): Screen => {
         const device = viewport === MOBILE ? 'mobile' : 'desktop';
-        const mismatch = state === 'mismatch' || state === 'chrome-mismatch';
+        const chromeMismatch = state === 'chrome-mismatch';
+        const mismatch = state === 'mismatch' || chromeMismatch;
+        const pendingStation = {
+          endpoint: 'https://waiting.gallery.test',
+          id: 'gallery-waiting-station',
+          label: 'Waiting Station',
+          environmentId: '00000000-0000-4000-8000-000000000532',
+        };
         const refusal =
           state === 'update-required' || state === 'station-update-required';
         let cleanup: (() => Promise<void>) | undefined;
@@ -7300,6 +7299,9 @@ function pairingRequesterScreens(): Screen[] {
               ? undefined
               : `${GALLERY_CONNECTION_NAME}, Waiting for approval. Your number is 4 8 2, 9 1 3., Station menu`,
           beforeGoto: async (page) => {
+            const exchangeMatch = chromeMismatch
+              ? `${pendingStation.endpoint}${PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH}`
+              : exchangePath;
             const handshakePath = `**${PUBLIC_STATION_HANDSHAKE_PATH}`;
             const oldStation = (route: Route) =>
               fulfillGalleryStationHandshake(route, false, {
@@ -7325,29 +7327,43 @@ function pairingRequesterScreens(): Screen[] {
                         deviceName: 'Phone · Safari',
                       } satisfies DevicePairingAccessRequestResponse,
                     });
-            const exchange = (route: Route) =>
-              mismatch
+            const exchange = (route: Route) => {
+              const headers = chromeMismatch
+                ? {
+                    'Access-Control-Allow-Origin': new URL(page.url()).origin,
+                    'Access-Control-Allow-Credentials': 'true',
+                    'Access-Control-Allow-Headers':
+                      'content-type, x-station-client-protocol',
+                    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+                  }
+                : undefined;
+              if (chromeMismatch && route.request().method() === 'OPTIONS')
+                return route.fulfill({ status: 204, headers });
+              expect(route.request().method()).toBe('POST');
+              return mismatch
                 ? route.fulfill({
                     status: 403,
+                    headers,
                     json: { error: 'request_denied', reason: 'match_mismatch' },
                   })
                 : route.fulfill({
                     status: 409,
                     json: { error: 'request_not_confirmed' },
                   });
+            };
             if (state === 'station-update-required')
               await page.route(handshakePath, oldStation);
             await page.route(accessPath, requested);
-            await page.route(exchangePath, exchange);
+            await page.route(exchangeMatch, exchange);
             cleanup = async () => {
               if (state === 'station-update-required')
                 await page.unroute(handshakePath, oldStation);
               await page.unroute(accessPath, requested);
-              await page.unroute(exchangePath, exchange);
+              await page.unroute(exchangeMatch, exchange);
             };
           },
           afterGoto: async (page) => {
-            if (state === 'legacy-pending' || state === 'chrome-mismatch') {
+            if (state === 'legacy-pending' || chromeMismatch) {
               await page.evaluate(
                 ({
                   requestId,
@@ -7355,8 +7371,30 @@ function pairingRequesterScreens(): Screen[] {
                   targetConnectionId,
                   targetConnectionLabel,
                   legacy,
+                  pendingStation,
                 }) => {
-                  const endpoint = location.origin;
+                  const endpoint = pendingStation?.endpoint ?? location.origin;
+                  if (pendingStation) {
+                    const key = 'station-connect-connections';
+                    const profiles = JSON.parse(
+                      localStorage.getItem(key) ?? '[]',
+                    );
+                    const newValue = JSON.stringify([
+                      ...profiles,
+                      {
+                        profileVersion: 4,
+                        id: pendingStation.id,
+                        name: pendingStation.label,
+                        url: endpoint,
+                        environmentId: pendingStation.environmentId,
+                        credentialState: 'required',
+                      },
+                    ]);
+                    localStorage.setItem(key, newValue);
+                    window.dispatchEvent(
+                      new StorageEvent('storage', { key, newValue }),
+                    );
+                  }
                   const requestedAt = Date.now();
                   localStorage.setItem(
                     `station-pairing-pending-exchange:v1:${endpoint}:direct`,
@@ -7382,16 +7420,24 @@ function pairingRequesterScreens(): Screen[] {
                 },
                 {
                   requestId,
-                  environmentId: GALLERY_ENVIRONMENT_ID,
-                  targetConnectionId: GALLERY_CONNECTION_ID,
-                  targetConnectionLabel: GALLERY_CONNECTION_NAME,
+                  environmentId: chromeMismatch
+                    ? pendingStation.environmentId
+                    : GALLERY_ENVIRONMENT_ID,
+                  targetConnectionId: chromeMismatch
+                    ? pendingStation.id
+                    : GALLERY_CONNECTION_ID,
+                  targetConnectionLabel: chromeMismatch
+                    ? pendingStation.label
+                    : GALLERY_CONNECTION_NAME,
+                  pendingStation: chromeMismatch ? pendingStation : undefined,
                   legacy: state === 'legacy-pending',
                 },
               );
-              if (state === 'chrome-mismatch') {
+              if (chromeMismatch) {
                 await expect(
                   page.getByText(
-                    `${GALLERY_CONNECTION_NAME} turned this device down because the number typed there didn’t match. Ask for access again if that was you.`,
+                    `${pendingStation.label} turned this device down because the number typed there didn’t match. Ask for access again if that was you.`,
+                    { exact: true },
                   ),
                 ).toBeVisible();
                 return;
@@ -7470,7 +7516,14 @@ function pairingManagerScreens(): Screen[] {
   return [DESKTOP, MOBILE].flatMap((viewport) =>
     (['dark', 'light'] as const).flatMap((theme) =>
       (
-        ['inline', 'account', 'mismatch', 'decided', 'old-approver'] as const
+        [
+          'inline',
+          'account',
+          'mismatch',
+          'decided',
+          'old-approver',
+          'authentication-required',
+        ] as const
       ).map((state): Screen => {
         const device = viewport === MOBILE ? 'mobile' : 'desktop';
         const account = state === 'account';
@@ -7552,16 +7605,23 @@ function pairingManagerScreens(): Screen[] {
               expect(route.request().postDataJSON()).toEqual({
                 matchNumber: '482914',
               });
-              decided = state !== 'old-approver';
+              decided = state === 'mismatch' || state === 'decided';
               return route.fulfill({
-                status: state === 'old-approver' ? 400 : 409,
+                status:
+                  state === 'old-approver'
+                    ? 400
+                    : state === 'authentication-required'
+                      ? 401
+                      : 409,
                 json: {
                   error:
                     state === 'old-approver'
                       ? 'match_number_required'
-                      : state === 'mismatch'
-                        ? 'match_number_mismatch'
-                        : 'request_decided',
+                      : state === 'authentication-required'
+                        ? 'authentication_required'
+                        : state === 'mismatch'
+                          ? 'match_number_mismatch'
+                          : 'request_decided',
                 },
               });
             };
@@ -7584,7 +7644,10 @@ function pairingManagerScreens(): Screen[] {
                 OPEN_CONNECTIONS_MODAL_EVENT,
               );
             }
-            const dialog = page.getByRole('dialog');
+            const dialog = page.getByRole(
+              'dialog',
+              account ? { name: 'Review access request' } : {},
+            );
             const requests = dialog.getByRole('region', {
               name: 'Device access requests',
             });
@@ -7621,9 +7684,11 @@ function pairingManagerScreens(): Screen[] {
                   ? 'Number didn’t match'
                   : state === 'decided'
                     ? 'That request has already been decided'
-                    : 'Update Station on this device, then approve again.',
+                    : state === 'authentication-required'
+                      ? 'Reconnect it, then try again.'
+                      : 'Update Station on this device, then approve again.',
             });
-            await expect(alert).toBeVisible();
+            await expect(alert).toBeInViewport({ ratio: 1 });
           },
           cleanup: async () => cleanup?.(),
         };
