@@ -15,6 +15,7 @@
       ],
       "modules": [
         "ProjectFileTransactions",
+        "SetupBundleService",
         "ProjectIdentity",
         "Project tool defaults",
         "TaskDispatcher and TaskGraph",

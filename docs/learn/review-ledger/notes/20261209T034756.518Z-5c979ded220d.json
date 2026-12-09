@@ -1,0 +1,7 @@
+{
+  "revision": "8fff6292019237e1c04cbe987867c5555b9bc51d",
+
+  "notes": [
+    {"path":"docs/design/operator-device-access.md","note":"DevicePairingPanel change is limited to the join paste/scan reader and the address-check import; the operator device access design (fingerprints, groups, tokens, passkeys) is unaffected. No prose change.","inputs":["docs/design/operator-device-access.md","packages/connect/src/react/DevicePairingPanel.tsx"]}
+  ]
+}

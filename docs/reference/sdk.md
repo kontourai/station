@@ -12,6 +12,14 @@ entry point. Exports select TypeScript/TSX source and host components may also
 need CSS, React and a Query Client. See the [package README](../../packages/sdk/README.md)
 for source distribution and a checked authoring example.
 
+Use the root for documented host hooks and `/workspace-pane` for opt-in Pane
+composition. The `/coding-file-mentions-query` and `/developer-runtime`
+subpaths retain first-party app compatibility. Plugin authors can import
+`useCodingFileMentionCandidatesQuery` from the root. See the
+[export audit](../design/extensibility-audit.md#sdk-export-audit) for the full
+inventory and the [plugin guide](../guides/plugins.md#directory-structure) for
+package structure.
+
 The React-free client exports `mutateBinary(url, method, options, blob)` for
 binary requests. Pass a captured `requestScope` to bind dispatch and response
 reads to that Station authority; the helper sends `application/octet-stream`.
@@ -7402,6 +7410,12 @@ The client barrel exports `getPersonalBoard`, `proposePersonalBoard`,
 under `/api/me/boards/:slug`; ownership comes from authenticated request identity,
 never a supplied user ID. A returned `PersonalBoardDocument` contains the Layout,
 its saved definition, optional proposal and opaque whole-record revision.
+
+`getPersonalBoard` takes `inspectSurface: true` in its request options to
+include the accepted surface and definition or proposal validation issues.
+Pass `expectedRevision` with that option to check whether a previously read
+revision is stale. Station Control's `get_personal_board` also accepts a
+`candidate` definition for dry-run validation of an edit or a new Board.
 
 A proposal uses `POST /proposal`, `{revision, definition}`. Null revision creates
 a new draft-only Board; editing an existing one requires its current revision.

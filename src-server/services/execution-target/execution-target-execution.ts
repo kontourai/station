@@ -12,6 +12,7 @@ import type { AttentionRequestReference } from '@kontourai/station-contracts/att
 import type { ChatAttachmentInput } from '@kontourai/station-contracts/chat-attachment';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { ConversationContextBoundaryProjection } from '@kontourai/station-contracts/conversation-context-boundary';
+import type { CoordinatorForegroundTurnContext } from '@kontourai/station-contracts/coordinator';
 import type {
   ExecutionResolutionReceipt,
   ExecutionTarget,
@@ -174,7 +175,8 @@ export interface ForegroundMessageContext {
   dispatchOrigin?: TurnDispatchOrigin;
 }
 
-export interface ForegroundMessageInput {
+export interface ForegroundMessageInput
+  extends CoordinatorForegroundTurnContext {
   skillExperience?: SkillExperienceStartInputV1;
   expectedInputRequest?: AttentionRequestReference;
   target: ExecutionTarget;
@@ -529,6 +531,7 @@ export interface ExecutionTargetExecutionDependencies
       clientOrigin?: ClientOrigin;
       principal?: PrincipalRef;
       submissionDigest?: string | null;
+      clientObservation?: ForegroundMessageInput['clientObservation'];
       mcpPromptOrigin?: import('@kontourai/station-contracts/mcp-prompts').VerifiedMcpPromptOrigin;
       dispatchOrigin?: TurnDispatchOrigin;
       /**
@@ -816,6 +819,7 @@ export async function executeForegroundMessage(
       'expectedInputRequest',
       'skillExperience',
       'mcpPromptOrigin',
+      'clientObservation',
     ]);
   }
   const message = input.message.trim();
@@ -1858,6 +1862,7 @@ export async function executeForegroundMessage(
       input.principal ||
       input.mcpPromptOrigin ||
       input.personAuthored ||
+      input.clientObservation ||
       submissionDigest ||
       context?.inboxPlacement ||
       context?.dispatchOrigin ||
@@ -1880,6 +1885,9 @@ export async function executeForegroundMessage(
             ? { mcpPromptOrigin: input.mcpPromptOrigin }
             : {}),
           ...(input.personAuthored ? { personAuthored: true as const } : {}),
+          ...(input.clientObservation
+            ? { clientObservation: input.clientObservation }
+            : {}),
         }
       : undefined,
   );

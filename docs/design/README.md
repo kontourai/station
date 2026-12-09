@@ -54,6 +54,7 @@ category.
 - [entity-hierarchy.md](entity-hierarchy.md) — Design: Entity Hierarchy & Navigation Restructure
 - [event-content-spill.md](event-content-spill.md) — Event content spill: keep runtime events small, store large values once
 - [event-store-ledger-migration.md](event-store-ledger-migration.md) — EventStore ledger migration order
+- [extensibility-audit.md](extensibility-audit.md) — Station extensibility audit
 - [first-release-agents-skills-tools.md](first-release-agents-skills-tools.md) — First-release design: Agents, Skills and Tools
 - [first-release-apps.md](first-release-apps.md) — First-release design: Apps
 - [first-release-automations-inbox.md](first-release-automations-inbox.md) — First-release design: Automations and inbox

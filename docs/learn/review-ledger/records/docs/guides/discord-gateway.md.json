@@ -22,7 +22,9 @@
 
     "src-server/services/discord/discord-turn-relay-store.ts",
 
-    "packages/contracts/src/settings-registry.ts"
+    "packages/contracts/src/settings-registry.ts",
+
+    "src-server/domain/migrations/032-chat-channel-adapters.ts"
   ],
 
   "checks": [
