@@ -4,28 +4,27 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
 import type { PreviewItem } from '../components/ImagePreviewContent';
-import { LazyBoundary } from '../components/LazyBoundary';
+import { LazyBoundary, LazyBoundaryError } from '../components/LazyBoundary';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../components/ResponsiveDialogSurface';
 import { SkeletonBlock } from '../components/state';
+import { retryableUiChunk } from '../lib/retryableUiChunk';
 
-const loadImagePreviewContent = () =>
-  import('../components/ImagePreviewContent');
-const loadFilePreviewContent = () => import('../components/FilePreviewContent');
+const loadPreviewSurface = retryableUiChunk(
+  'PreviewSurface',
+  () => import('../components/PreviewSurface'),
+);
 
 interface PreviewContextType {
   openPreview: (item: PreviewItem, items?: PreviewItem[]) => void;
   closePreview: () => void;
-}
-
-function isImage(item: PreviewItem): boolean {
-  return item.mediaType.startsWith('image/');
 }
 
 const PreviewContext = createContext<PreviewContextType | undefined>(undefined);
@@ -33,6 +32,18 @@ const PreviewContext = createContext<PreviewContextType | undefined>(undefined);
 export function PreviewProvider({ children }: { children: ReactNode }) {
   const [current, setCurrent] = useState<PreviewItem | null>(null);
   const [items, setItems] = useState<PreviewItem[]>([]);
+
+  useEffect(() => {
+    const preload = () => void loadPreviewSurface().catch(() => {});
+    if (typeof globalThis.requestIdleCallback === 'function') {
+      const handle = globalThis.requestIdleCallback(preload, {
+        timeout: 2_000,
+      });
+      return () => globalThis.cancelIdleCallback?.(handle);
+    }
+    const timer = setTimeout(preload, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   const openPreview = useCallback(
     (item: PreviewItem, allItems?: PreviewItem[]) => {
@@ -55,6 +66,15 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
     [openPreview, closePreview],
   );
 
+  const isImage = current?.mediaType.startsWith('image/');
+  const previewHeader = (
+    <ResponsiveDialogHeader
+      title={current?.name || (isImage ? 'Image preview' : 'File preview')}
+      closeLabel="Close preview"
+      onClose={closePreview}
+    />
+  );
+
   return (
     <PreviewContext.Provider value={value}>
       {children}
@@ -64,53 +84,41 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
           ariaLabel="Preview"
           layer="dialog"
           overlayClassName={
-            isImage(current)
+            isImage
               ? 'image-preview-overlay image-preview-overlay--gallery'
               : 'image-preview-overlay'
           }
           panelClassName={
-            isImage(current)
+            isImage
               ? 'image-preview-panel image-preview-panel--gallery'
               : 'image-preview-panel'
           }
-          sheetGesture={!isImage(current)}
+          sheetGesture={!isImage}
         >
-          {isImage(current) ? (
-            <LazyBoundary
-              load={loadImagePreviewContent}
-              componentProps={{
-                current,
-                items,
-                onSelect: setCurrent,
-                onClose: closePreview,
-              }}
-              pending={
-                <>
-                  <ResponsiveDialogHeader
-                    title={current.name || 'Image preview'}
-                    closeLabel="Close preview"
-                    onClose={closePreview}
-                  />
-                  <SkeletonBlock count={1} label="Loading image preview" />
-                </>
-              }
-            />
-          ) : (
-            <>
-              <ResponsiveDialogHeader
-                title={current.name || 'File preview'}
-                closeLabel="Close preview"
-                onClose={closePreview}
-              />
-              <LazyBoundary
-                load={loadFilePreviewContent}
-                componentProps={{ current }}
-                pending={
-                  <SkeletonBlock count={1} label="Loading file preview" />
-                }
-              />
-            </>
-          )}
+          <LazyBoundary
+            load={loadPreviewSurface}
+            componentProps={{
+              current,
+              items,
+              onSelect: setCurrent,
+              onClose: closePreview,
+            }}
+            pending={
+              <>
+                {previewHeader}
+                <SkeletonBlock count={1} label="Loading preview" />
+              </>
+            }
+            unavailable={(onRetry) => (
+              <>
+                {previewHeader}
+                <LazyBoundaryError
+                  onRetry={onRetry}
+                  surface={{ id: 'preview', label: 'this preview' }}
+                />
+              </>
+            )}
+          />
         </ResponsiveDialogSurface>
       )}
     </PreviewContext.Provider>
