@@ -42,7 +42,7 @@ these two — there is no third shape.
 - **Also present, nested:** `src-ui/src/views/SkillsView.tsx` renders a `<SplitPaneLayout>` for
   its skills list *inside* an outer `.page--full` root wrapper (see §1.2) — the two skeletons are
   not mutually exclusive at different DOM levels; a page-layout root can host a `SplitPaneLayout`
-  as its primary content when the page itself needs chrome (e.g. `GuidanceTabs`) above the
+  as its primary content when the page itself needs chrome (e.g. the Skills page tabs) above the
   list+detail pane. For the purposes of the six-view mapping in §3, each named view's *governing*
   skeleton is judged by the shape of its primary content, not by which root CSS class technically
   wraps it.
@@ -206,14 +206,11 @@ The rule now:
   `flush` + `body: 'fill'` (the shared `SPLIT_PANE` spec, and only it) gives a rail beside a detail
   pane, any other spec gives `SkeletonBlock`, and a route with no frame keeps the unshaped
   `SkeletonList` because nothing has named an arriving page.
-  Three facts the frame cannot supply are read through the SAME function the arriving view reads
-  them with, never a second copy: the **Guidance tab** (`views/guidance-tab.ts` — its Commands tab
-  is a single-column list under the same `SPLIT_PANE` spec that makes Skills a pane),
-  the **list/detail breakpoint** (`useStackedListDetail`, because below it a split pane shows one
-  side and opens on the detail whenever the route names a record; it is narrower than the phone
-  breakpoint, so a foldable open in portrait shows both), and the pane's **persisted collapse**
-  (`split-pane-metrics.ts`, whose pane ids are declared once and imported by both the view that
-  mounts the pane and the placeholder). Getting the last one wrong is a 252 px jump.
+  The placeholder uses the shared **list/detail breakpoint** (`useStackedListDetail`).
+  Below that breakpoint, a route that names a selected record opens on the detail.
+  For Agents it also reads the pane's **persisted collapse** from `split-pane-metrics.ts`
+  using the same pane id as the arriving view. Skills uses the split-pane frame,
+  with Your skills and Browse tabs above the content and commands as a list filter.
   There is no timer and no cap on the departing body. React shows a Suspense fallback — hiding the
   boundary's previous children with `display: none` — when an **urgent** update suspends, and
   Station's navigation is urgent (`App.tsx` calls a plain `setCurrentView` for clicks and

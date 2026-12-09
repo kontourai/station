@@ -2868,13 +2868,10 @@ refresh and conditional publication, mid-session expiry/401, scope refusals,
 launch refusal and confined Claude configuration delivery. These are local checks;
 live provider acceptance of the proxy design is **NOT_VERIFIED**.
 The [account sign-in capture](../learn/media/oauth-mcp-sign-in-comparison.png)
-is from an isolated Station with a local fake authorization server; the
-[tool assignment capture](../learn/media/oauth-mcp-picker-comparison.png) shows
-mounted browser components with synthetic API responses. Neither shows a live
-remote-server sign-in or tool call. Both were taken before the visual refresh,
-so buttons, status words and corners look different now. The sign-in capture
-also predates the tool server's single action row: its Reconnect and Save show,
-and Disable and Delete sit in a **More tool server actions** menu.
+shows the shared Station account and editable scopes in the tool server editor.
+The [tool assignment capture](../learn/media/oauth-mcp-picker-comparison.png)
+shows an earlier version of the Agent picker. Both use mounted browser
+components with sample API responses and end before a remote sign-in or tool call.
 
 ## Developer services and computers
 
