@@ -277,6 +277,14 @@ This note captures a survey-inspired isolation pattern without making git worktr
 For the proposed run lifecycle below, isolation is opt-in. Current delegated
 Project starts apply the [parallel writer policy](#parallel-station-writers).
 
+With **Parallel worktree changes** enabled, an active Session’s detail can
+show paths also changed in another active Session’s worktree. Station uses
+the same active writer selection as delegated start, then compares separate
+worktrees of the same Git repository within the caller’s readable Project
+Sessions. It checks staged, unstaged, and non-ignored untracked paths, plus
+commits since the recorded start for Station-provisioned worktrees. The
+warning reflects the workspace read and leaves both sessions running.
+
 ## Run Shape
 
 An isolated run should record:

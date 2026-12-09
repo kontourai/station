@@ -2011,6 +2011,30 @@ correct:
 | `GET /api/orchestration/sessions/:threadId/events` | JSON array, one-shot response | A point-in-time replay of everything persisted so far. Not a stream — call it again to see new events (or use `event-page` below to poll a cursor). |
 | `GET /api/orchestration/events` | `text/event-stream` (SSE), long-lived connection | The live feed. Optional `?threadId=<id>` query param narrows it to one session; omitted, it streams every session the caller can read. |
 
+### Parallel worktree changes
+
+Enable `parallel-worktree` under **Settings → Advanced → Feature previews**.
+`GET /api/orchestration/sessions/:threadId?view=workspace-collisions-v1`
+returns `data.workspaceFileCollisions`, a list of `{otherSessionId, paths}`
+for overlaps with readable active Sessions in separate worktrees of the
+same repository and Project. An unreadable Session returns 404.
+
+`GET /api/orchestration/sessions/:threadId/checkpoints?diff=<turnId>`
+returns a unified patch in `data.patch` between the turn's recorded baseline
+and settle checkpoints. The caller needs current principal and Session
+mutation authority before the read and before delivery. The checkpoint
+metadata listing without `diff` uses Session read authority.
+
+Send `{ "phase": "undo" }` to
+`POST /api/orchestration/sessions/:threadId/checkpoints/:turnId/restore-preview`
+to preview restoring the turn's baseline. The current tree must match the
+turn's settle checkpoint. Confirm with the ordinary `/restore` route and
+the preview's `previewId` and `currentTreeSha` as `expectedCurrentTreeSha`.
+The restore rechecks authority and tree identity, records a recovery ref,
+and writes an audit entry. Authorized requests to these preview operations return a
+typed `feature_preview_disabled` 404 while the preview is off. This also
+applies to confirming a previously issued Undo preview.
+
 ### Exact inventory input detail
 
 `GET /api/orchestration/sessions/:threadId/inputs/:eventId?turnId=...`

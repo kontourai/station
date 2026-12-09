@@ -85,7 +85,6 @@ import {
 } from './task-experiences';
 import { AutomationStepChoices } from './task-workspace/AutomationStepChoices';
 import { TaskCapabilityPath } from './task-workspace/TaskCapabilityPath';
-import { TaskCodeReviewPanel } from './task-workspace/TaskCodeReviewPanel';
 import { TaskLearningPanel } from './task-workspace/TaskLearningPanel';
 import { TaskMemoryPanel } from './task-workspace/TaskMemoryPanel';
 import {
@@ -100,6 +99,7 @@ import {
   TaskRoomRail,
   TaskRoomResults,
 } from './task-workspace/TaskRoomPage';
+import { TaskRoomVerification } from './task-workspace/TaskRoomVerification';
 import { TaskSupervisionPanel } from './task-workspace/TaskSupervisionPanel';
 import { TaskTurnReferenceView } from './task-workspace/TaskTurnReferenceView';
 import { TaskUserInputReferences } from './task-workspace/TaskUserInputReferences';
@@ -854,20 +854,16 @@ function TaskWorkspaceContent({
             }}
           />
         )}
-        {reviewEnabled &&
-          supervisionAuthority &&
-          (graph.task.workspaceBinding?.repoRoot ||
-            graph.task.taskWorktree ||
-            graph.task.taskWorktreeUnknown) && (
-            <TaskCodeReviewPanel
-              key={`${supervisionAuthority.apiBase}:${supervisionAuthority.authorityKey}:${projectId}:${graph.task.id}:${graph.task.createdAt}`}
-              authority={supervisionAuthority}
-              projectId={projectId}
-              taskId={graph.task.id}
-              taskCreatedAt={graph.task.createdAt}
-              visible={tab === 'Overview'}
-            />
-          )}
+        {reviewEnabled && supervisionAuthority && (
+          <TaskRoomVerification
+            key={`${supervisionAuthority.apiBase}:${supervisionAuthority.authorityKey}:${projectId}:${graph.task.id}:${graph.task.createdAt}`}
+            authority={supervisionAuthority}
+            projectId={projectId}
+            projectSlug={projectSlug}
+            graph={graph}
+            visible={tab === 'Overview'}
+          />
+        )}
         {supervisionAuthority && (
           <TaskSupervisionPanel
             projectSlug={projectSlug}
