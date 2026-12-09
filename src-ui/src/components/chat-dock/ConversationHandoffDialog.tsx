@@ -288,9 +288,8 @@ export function ConversationHandoffDialog({
   onClose,
   returnFocusTarget,
 }: ConversationHandoffDialogProps) {
-  const workspaceSwitch = Boolean(
-    useChatWorkspacePreview().enabled && executionPreset?.executionAgentId,
-  );
+  const workspaceSwitch =
+    useChatWorkspacePreview().enabled && Boolean(executionPreset);
   const onStage = workspaceSwitch ? undefined : stageAgent;
   const restoredIntent = useRef(
     readPendingIntent(apiBase, conversationId),
