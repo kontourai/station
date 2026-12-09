@@ -208,6 +208,31 @@ export function StartPickerMenus({
     (entry) => entry.slug === menu.agentSlug,
   );
   if (!agent) return null;
+  if (menu.kind === 'station')
+    return (
+      <StationMenu
+        anchor={menu.trigger}
+        layer={layer}
+        selectedId={effectiveExecutionStationId(
+          start.modelChoiceFor(agent)?.environmentId,
+          viewModel.selectedProject?.defaultEnvironment,
+        )}
+        projectSelected={Boolean(viewModel.selectedProject)}
+        onChoose={(environmentId) => {
+          start.setExecutionEnvironment(agent, environmentId);
+          // Another Station runs its own engines: choosing one continues
+          // straight to that Station's engine and model, which Start needs.
+          if (environmentId === 'current') close();
+          else
+            setMenu({
+              kind: 'model',
+              trigger: menu.trigger,
+              agentSlug: agent.slug,
+            });
+        }}
+        onClose={close}
+      />
+    );
   const pickerProps = {
     anchor: menu.trigger,
     layer,
@@ -234,31 +259,6 @@ export function StartPickerMenus({
       />
     );
   }
-  if (menu.kind === 'station')
-    return (
-      <StationMenu
-        anchor={menu.trigger}
-        layer={layer}
-        selectedId={effectiveExecutionStationId(
-          start.modelChoiceFor(agent)?.environmentId,
-          viewModel.selectedProject?.defaultEnvironment,
-        )}
-        projectSelected={Boolean(viewModel.selectedProject)}
-        onChoose={(environmentId) => {
-          start.setExecutionEnvironment(agent, environmentId);
-          // Another Station runs its own engines: choosing one continues
-          // straight to that Station's engine and model, which Start needs.
-          if (environmentId === 'current') close();
-          else
-            setMenu({
-              kind: 'model',
-              trigger: menu.trigger,
-              agentSlug: agent.slug,
-            });
-        }}
-        onClose={close}
-      />
-    );
   return (
     <StartModelPicker
       {...pickerProps}
