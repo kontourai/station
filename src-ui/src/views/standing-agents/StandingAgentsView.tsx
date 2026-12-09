@@ -10,9 +10,10 @@ import {
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { Field, Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
-import { ErrorState, SkeletonBlock } from '../../components/state';
+import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
@@ -227,9 +228,11 @@ function StandingAgentWorkspace({
           />
         </>
       ) : (
-        <section className="standing-agent-panel content-stack">
-          <h2>No standing agents yet</h2>
-          <p>Give a recurring responsibility its own agent and home chat.</p>
+        <section className="standing-agent-panel standing-agent-setup">
+          <Empty
+            title="Create a standing agent"
+            description="Give a recurring responsibility its own home chat."
+          />
         </section>
       )}
       <DiscardModal />
@@ -426,14 +429,19 @@ function StandingAgentSetup({
               variant="compact"
             />
           ) : null}
-          <div className="standing-agent-actions">
-            <Button disabled={pending} onClick={() => setProposal(undefined)}>
-              Back
-            </Button>
-            <Button type="submit" variant="primary" disabled={pending}>
-              Create standing agent
-            </Button>
-          </div>
+          <ActionRow
+            overflowLabel="Proposal actions"
+            secondary={
+              <Button disabled={pending} onClick={() => setProposal(undefined)}>
+                Back
+              </Button>
+            }
+            primary={
+              <Button type="submit" variant="primary" disabled={pending}>
+                Create standing agent
+              </Button>
+            }
+          />
         </form>
       ) : (
         <form
@@ -479,16 +487,19 @@ function StandingAgentSetup({
               rows={4}
             />
           </Field>
-          <div className="standing-agent-actions">
-            <Button onClick={onCancel}>Cancel</Button>
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={!starter && !intent.trim()}
-            >
-              Review proposal
-            </Button>
-          </div>
+          <ActionRow
+            overflowLabel="Setup actions"
+            secondary={<Button onClick={onCancel}>Cancel</Button>}
+            primary={
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={!starter && !intent.trim()}
+              >
+                Review proposal
+              </Button>
+            }
+          />
         </form>
       )}
     </section>

@@ -4,10 +4,12 @@ import type {
   StandingAgentRoutineRun,
 } from '@kontourai/station-contracts/standing-agents';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { Field } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
-import { ErrorState, SkeletonList } from '../../components/state';
+import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { describeStationFailure } from '../../utils/stationFailure';
 import {
   useStandingAgentMutation,
@@ -138,7 +140,7 @@ export function StandingAgentInspector({
               edit({
                 memory: [
                   ...fields.memory,
-                  { id: crypto.randomUUID(), text: '' },
+                  { id: randomCorrelationId(), text: '' },
                 ],
               })
             }
@@ -266,7 +268,7 @@ function StandingAgentRoutines({
               }
             />
           ) : null}
-          {query.data?.length === 0 ? <p>No routines yet.</p> : null}
+          {query.data?.length === 0 ? <Empty title="Add a routine" /> : null}
           {query.data?.map((routine) => (
             <div
               key={routine.id}
@@ -274,36 +276,43 @@ function StandingAgentRoutines({
             >
               <strong>{routine.name}</strong>
               {routine.cron ? <p>{routine.cron} UTC</p> : null}
-              <div className="standing-agent-actions">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={routine.enabled}
+              <ActionRow
+                overflowLabel="Routine actions"
+                secondary={
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={routine.enabled}
+                      disabled={mutation.isPending}
+                      onChange={(event) => {
+                        setFeedback(undefined);
+                        mutation.mutate({
+                          method: 'POST',
+                          path: `${path}/${routine.id}/${event.target.checked ? 'enable' : 'disable'}`,
+                        });
+                      }}
+                    />
+                    Scheduled
+                  </label>
+                }
+                primary={
+                  <Button
+                    aria-label={`Run ${routine.name} now`}
                     disabled={mutation.isPending}
-                    onChange={(event) => {
+                    onClick={() => {
                       setFeedback(undefined);
-                      mutation.mutate({
-                        method: 'POST',
-                        path: `${path}/${routine.id}/${event.target.checked ? 'enable' : 'disable'}`,
-                      });
+                      mutation.mutate(
+                        { method: 'POST', path: `${path}/${routine.id}/run` },
+                        {
+                          onSuccess: (receipt) => setFeedback(receipt?.outcome),
+                        },
+                      );
                     }}
-                  />
-                  Scheduled
-                </label>
-                <Button
-                  aria-label={`Run ${routine.name} now`}
-                  disabled={mutation.isPending}
-                  onClick={() => {
-                    setFeedback(undefined);
-                    mutation.mutate(
-                      { method: 'POST', path: `${path}/${routine.id}/run` },
-                      { onSuccess: (receipt) => setFeedback(receipt?.outcome) },
-                    );
-                  }}
-                >
-                  Run now
-                </Button>
-              </div>
+                  >
+                    Run now
+                  </Button>
+                }
+              />
             </div>
           ))}
           {feedback === 'completed' ? (
@@ -379,21 +388,26 @@ function StandingAgentRoutines({
                   onChange={(event) => setPrompt(event.target.value)}
                 />
               </Field>
-              <div className="standing-agent-actions">
-                <Button
-                  onClick={() => setShowForm(false)}
-                  disabled={mutation.isPending}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={mutation.isPending}
-                >
-                  Create paused routine
-                </Button>
-              </div>
+              <ActionRow
+                overflowLabel="Routine setup actions"
+                secondary={
+                  <Button
+                    onClick={() => setShowForm(false)}
+                    disabled={mutation.isPending}
+                  >
+                    Cancel
+                  </Button>
+                }
+                primary={
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    disabled={mutation.isPending}
+                  >
+                    Create paused routine
+                  </Button>
+                }
+              />
             </form>
           ) : (
             <Button onClick={() => setShowForm(true)}>Add routine</Button>

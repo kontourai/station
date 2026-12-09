@@ -1,6 +1,7 @@
 .standing-agent-layout {
-  display: grid;
-  grid-template-columns: minmax(10rem, 0.7fr) minmax(0, 2fr) minmax(16rem, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  overflow: auto;
   min-block-size: 0;
   block-size: 100%;
 }
@@ -13,15 +14,24 @@
 }
 
 .standing-agent-list {
+  flex: 1 1 10rem;
+  min-inline-size: min(100%, 10rem);
   border-inline-end: 1px solid var(--k-line);
 }
 
 .standing-agent-inspector {
+  flex: 1 1 16rem;
+  min-inline-size: min(100%, 16rem);
   border-inline-start: 1px solid var(--k-line);
 }
 
+.standing-agent-setup,
 .standing-agent-conversation {
-  min-inline-size: 0;
+  flex: 3 1 24rem;
+  min-inline-size: min(100%, 24rem);
+}
+
+.standing-agent-conversation {
   min-block-size: 0;
   display: flex;
   flex-direction: column;
@@ -39,13 +49,6 @@
   border-block-start: 1px solid var(--k-line);
 }
 
-.standing-agent-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-space-2);
-}
-
 .standing-agent-panel p,
 .standing-agent-panel dd {
   overflow-wrap: anywhere;
@@ -57,20 +60,6 @@
   inline-size: 100%;
 }
 
-@media (max-width: 860px) {
-  .standing-agent-layout {
-    grid-template-columns: minmax(0, 1fr);
-    block-size: auto;
-    overflow: auto;
-  }
-
-  .standing-agent-list,
-  .standing-agent-inspector {
-    border-inline: 0;
-    border-block-end: 1px solid var(--k-line);
-  }
-
-  .standing-agent-conversation:has(.chat-workspace-pane) {
-    block-size: 75svh;
-  }
+.standing-agent-conversation:has(.chat-workspace-pane) {
+  min-block-size: 70svh;
 }
