@@ -418,7 +418,9 @@
 
     "packages/contracts/src/project-room-coordinator.ts",
 
-    "packages/contracts/src/delegation-group.ts"
+    "packages/contracts/src/delegation-group.ts",
+
+    "packages/contracts/src/attention-request-instance.ts"
   ],
 
   "checks": [
