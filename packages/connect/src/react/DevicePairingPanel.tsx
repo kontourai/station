@@ -2970,7 +2970,7 @@ export function HostDevicePairingPanel({
             justifyItems: 'start',
           }}
         >
-          <small style={{ color: 'var(--status-warning, #e0a040)' }}>
+          <small style={{ color: 'var(--warning-text)' }}>
             {PAIRING_ENDPOINT_CHECK_COPY[endpointCheck.result]}
           </small>
           <button
