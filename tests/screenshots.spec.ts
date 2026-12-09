@@ -4440,7 +4440,7 @@ function projectOverviewScreens(): Screen[] {
               } else if (surface === 'legacy-review-pending') {
                 await expect(
                   page.getByRole('button', { name: 'Approve', exact: true }),
-                ).toBeVisible();
+                ).toBeInViewport({ ratio: 0.9 });
               } else {
                 await expect(page.getByText(/No Flow runs yet/)).toBeVisible();
               }

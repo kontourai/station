@@ -245,3 +245,7 @@
   > :is(.split-pane__divider, .split-pane__detail-inline-host) {
   display: none;
 }
+
+.project-detail .review-layout .split-pane__right--sheet {
+  position: static;
+}

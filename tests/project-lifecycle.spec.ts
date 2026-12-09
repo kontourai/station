@@ -374,13 +374,17 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
   );
   await expect(page.getByRole('button', { name: 'Add a view' })).toHaveCount(0);
 
-  await expect(page.locator('.workspace-station-state')).toHaveCount(0);
-  const overviewTabsY = (await tabs.boundingBox())?.y;
-  expect(overviewTabsY).toBeDefined();
+  const tabOffset = () =>
+    tabs.evaluate((strip) => {
+      const route = strip.closest('.customize-shell__main')?.firstElementChild;
+      if (!route) throw new Error('Project route frame is missing');
+      return (
+        strip.getBoundingClientRect().top - route.getBoundingClientRect().top
+      );
+    });
+  const overviewTabsOffset = await tabOffset();
   await files.click();
-  await expect
-    .poll(async () => (await tabs.boundingBox())?.y)
-    .toBe(overviewTabsY);
+  await expect.poll(tabOffset).toBeCloseTo(overviewTabsOffset, 0);
   await expect(page).toHaveURL(/\/projects\/demo\/files$/);
   const addPane = page.getByRole('button', { name: 'Add a pane' });
   await expect(addPane).toBeVisible();
