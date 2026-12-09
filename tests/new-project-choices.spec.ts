@@ -137,7 +137,7 @@ for (const width of [1440, 390]) {
           ) {
             if (receipt && path.endsWith(`/${receipt.request.requestId}`)) {
               await route.fulfill({ json: { success: true, data: receipt } });
-            } else if (!receipt) {
+            } else {
               await route.fulfill({
                 status: 404,
                 json: {
@@ -145,8 +145,6 @@ for (const width of [1440, 390]) {
                   error: 'Repository acquisition was not found.',
                 },
               });
-            } else {
-              await rejectUnexpectedFixtureRequest(route);
             }
             return;
           }

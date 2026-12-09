@@ -74,11 +74,11 @@ test('the Project rail Search scopes to the Project slug and stays out of the co
     );
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     const input = await screen.findByRole('combobox', {
-      name: "Search this Project's work",
+      name: "Search this project's work",
     });
     fireEvent.change(input, { target: { value: 'zebrafinch' } });
     expect(
-      await screen.findByText('No matching work in this Project', undefined, {
+      await screen.findByText('No matching work in this project', undefined, {
         timeout: 3000,
       }),
     ).toBeTruthy();
