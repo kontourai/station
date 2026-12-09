@@ -85,6 +85,13 @@ export interface ProjectAgentDraft {
   tools: NonNullable<AgentSpec['tools']>;
 }
 
+export type ToolAttachmentResult = {
+  agent: string;
+} & (
+  | { outcome: 'attached' | 'already-attached' }
+  | { outcome: 'refused'; reason: string }
+);
+
 export interface ProjectAuthoredAgent {
   slug: string;
   projectId: string;

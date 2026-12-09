@@ -19,6 +19,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { toolServerUsers } from '../../lib/agentAttachments';
 import { useCustomizeDetailHeader } from '../CustomizeSectionFrame';
 import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
+import { GiveToAgentsPicker } from './GiveToAgentsPicker';
 import { toolServerStatus } from './toolServerStatus';
 
 const POSTURE = {
@@ -99,6 +100,7 @@ export function ToolServerPage({
   const secretsId = useId();
   const [advancedOpen, setAdvancedOpen] = useState(isNew);
   const [choosing, setChoosing] = useState(false);
+  const [addingAgents, setAddingAgents] = useState(false);
   const name = form.displayName || form.id || 'New tool server';
   const builtin = form.builtin || form.kind === 'builtin';
   const status = toolServerStatus({ ...form, restartRequired });
@@ -226,6 +228,14 @@ export function ToolServerPage({
       ) : (
         <p className="tool-server-muted">No agents yet</p>
       )}
+      {!builtin && form.instanceId && (
+        <Button
+          disabled={form.enabled === false || restartRequired}
+          onClick={() => setAddingAgents(true)}
+        >
+          Add to agent
+        </Button>
+      )}
     </PageSection>
   );
   return (
@@ -245,6 +255,12 @@ export function ToolServerPage({
           <summary>See why</summary>
           <p>{status.reason}</p>
         </details>
+      )}
+      {addingAgents && form.instanceId && (
+        <GiveToAgentsPicker
+          source={{ id: form.id, instanceId: form.instanceId, name }}
+          onClose={() => setAddingAgents(false)}
+        />
       )}
       {mobile && !isNew && usedBy}
       <div className="page-columns">

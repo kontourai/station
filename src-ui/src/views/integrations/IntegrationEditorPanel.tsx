@@ -489,7 +489,7 @@ export function IntegrationEditorPanel({
       actionOutcome={actionOutcome}
       advanced={advanced}
       secrets={secrets}
-      savePending={savePending || toolsApplyPending}
+      savePending={savePending || toolsApplyPending === true}
       actionPending={reconnectPending || lifecyclePending}
       pendingDisabledTools={pendingDisabledTools}
       onToggleEnabled={onToggleEnabled}

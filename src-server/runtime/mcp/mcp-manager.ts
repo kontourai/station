@@ -21,6 +21,7 @@ import { DEFAULT_SERVER_PORT } from '@kontourai/station-shared/ports';
 import type { FetchLike } from '@modelcontextprotocol/client';
 import type { Tool } from '@voltagent/core';
 import type { ConfigLoader } from '../../domain/config-loader.js';
+import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import { wrapPlatformMutationGatedTools } from '../../services/evidence/platform-mutation-gate.js';
 import { connectedAccountOwnerIdForTurnAccount } from '../../services/identity/connected-account-owner.js';
 import type { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
@@ -484,6 +485,13 @@ export async function loadAgentTools(
       const toolId = entry;
       claim = custody.acquire(toolId, 'managed');
       const toolDef = await configLoader.loadIntegration(entry);
+      const boundInstance = spec.tools.mcpServerInstances?.[entry];
+      if (
+        boundInstance &&
+        readIntegrationInstanceId(configLoader.getProjectHomeDir(), entry) !==
+          boundInstance
+      )
+        continue;
       if (!claim.isCurrent()) throw new MCPLocalCustodyError('stale');
 
       if (toolDef.enabled === false) {

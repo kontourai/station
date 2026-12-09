@@ -95,6 +95,7 @@ interface SessionAgentResolverOptions {
   loadAgentSpec: (slug: string) => Promise<AgentSpec | null>;
   /** Resolve a Station tool-server id (`ToolDef.id`, kind 'mcp'); `null` when unknown. */
   resolveToolServer: (id: string) => Promise<ToolDef | null>;
+  toolServerInstanceId?: (id: string) => string | undefined;
   /** Resolve a Station skill id to its installed on-disk directory; `null` when unknown. */
   resolveSkillDir: (id: string) => Promise<string | null>;
   logger?: { warn?: (message: string, ...args: unknown[]) => void };
@@ -636,6 +637,12 @@ export function createSessionAgentResolver(
             async (id) => {
               const toolDef = await resolveToolServer(id);
               if (!toolDef) return { ok: false, reason: 'not-found' };
+              const boundInstance = spec.tools?.mcpServerInstances?.[id];
+              if (
+                boundInstance &&
+                options.toolServerInstanceId?.(id) !== boundInstance
+              )
+                return { ok: false, reason: 'not-found' };
               if (
                 toolDef.credentialOwnership &&
                 input.provider !== 'station-agent' &&

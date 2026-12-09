@@ -313,6 +313,18 @@ A skill can also declare itself runnable as a slash command, which is how a reus
 
 Station speaks the Model Context Protocol for tools. An integration is an MCP server that exposes tools; a tool is one callable function from that server.
 
+Customize › Tools groups added and built-in servers. A server’s last check
+determines its connection status. Open it to choose tools, review its address,
+or manage sign-in and secrets. Save delivers tool selection changes through
+Station’s activation step, which can report that a restart is required.
+
+Used by shows agents that name the server and the built-in relationships
+provided by Station. A new attachment made from the server page asks for
+approval in ordinary interactive use on supported engines. A separate
+Autopilot grant can apply during an Autopilot run. New chats receive the
+configured server set, and withdrawal can retire a running session’s tools.
+
+
 The built-in Station Agent receives visual replies through its default
 station-control attachment. For an authored Claude/Codex Agent, attach
 station-control and select `html_preview` and `html_render`; ACP must attach the

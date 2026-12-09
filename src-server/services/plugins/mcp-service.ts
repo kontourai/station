@@ -42,7 +42,10 @@ import type {
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import type { ConfigLoader } from '../../domain/config-loader.js';
-import { markIntegrationEnabledExplicit } from '../../domain/config-loader-storage.js';
+import {
+  markIntegrationEnabledExplicit,
+  readIntegrationInstanceId,
+} from '../../domain/config-loader-storage.js';
 import {
   isBuiltinStationControl,
   isRuntimeManagedIntegrationId,
@@ -480,6 +483,10 @@ export class MCPService {
 
   async listIntegrations(): Promise<ToolMetadata[]> {
     return this.configLoader.listIntegrations();
+  }
+
+  installedInstanceId(id: string): string | undefined {
+    return readIntegrationInstanceId(this.configLoader.getProjectHomeDir(), id);
   }
 
   /**

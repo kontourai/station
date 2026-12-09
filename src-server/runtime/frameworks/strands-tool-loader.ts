@@ -9,6 +9,7 @@ import {
 } from '@kontourai/station-shared/mcp-tool-selection';
 import { FunctionTool, McpClient } from '@strands-agents/sdk';
 import { z } from 'zod';
+import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import { wrapPlatformMutationGatedTools } from '../../services/evidence/platform-mutation-gate.js';
 import { createMCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
 import {
@@ -214,6 +215,15 @@ export async function loadStrandsTools(options: {
     try {
       claim = opts.mcpCustody.acquire(toolId, 'managed');
       const toolDef = await opts.configLoader.loadIntegration(toolId);
+      const boundInstance = spec.tools.mcpServerInstances?.[toolId];
+      if (
+        boundInstance &&
+        readIntegrationInstanceId(
+          opts.configLoader.getProjectHomeDir(),
+          toolId,
+        ) !== boundInstance
+      )
+        continue;
       if (!claim.isCurrent()) throw new MCPLocalCustodyError('stale');
 
       if (toolDef.enabled === false) {

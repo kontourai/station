@@ -85,6 +85,8 @@ export interface LayoutRegistryActionInput {
  * consumers receive the resolved same-origin `iconUrl` only when it is valid.
  */
 export interface IntegrationViewModel extends ToolDef {
+  /** Local installation identity, available on a saved server's detail read. */
+  instanceId?: string;
   origin?: import('@kontourai/station-contracts/tool').ToolOrigin;
   /** Names of configured secret env vars; values and backing refs never cross the API. */
   secretEnvKeys?: string[];

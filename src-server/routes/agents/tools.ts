@@ -174,6 +174,7 @@ function integrationReadProjection(
     secretEnv,
     storedEnvNames,
     secretEnvRefs,
+    headers: _headers,
     oauthClient,
     ...safe
   } = def;
@@ -541,6 +542,7 @@ export function createToolRoutes(
         success: true,
         data: {
           ...integrationReadProjection(def),
+          instanceId: mcpService.installedInstanceId?.(def.id),
           ...coverageOf(
             def,
             Boolean(

@@ -4398,6 +4398,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/tool-library/catalog' },
     { method: 'GET', path: '/api/tool-library/requests' },
     { method: 'POST', path: '/api/tool-library/add' },
+    { method: 'POST', path: '/api/tool-library/attachments' },
     { method: 'POST', path: '/api/tool-library/sources/:id/discover' },
     { method: 'POST', path: '/api/tool-library/requests' },
     { method: 'POST', path: '/api/tool-library/requests/:id/:action' },

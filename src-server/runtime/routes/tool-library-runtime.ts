@@ -6,6 +6,7 @@ import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engi
 import type { OwnAccessView } from '@kontourai/station-contracts/tool-library';
 import { mcpToolDisabled } from '@kontourai/station-shared/mcp-tool-selection';
 import type { Context } from 'hono';
+import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import { getIntegrationRegistryProvider } from '../../providers/registries/registry.js';
 import { isNonPersonCaller } from '../../routes/plugins/plugin-person-approval.js';
 import { captureConfigurationMutation } from '../../routes/system/configuration-activation.js';
@@ -19,10 +20,12 @@ import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-r
 import { installRegistryIntegration } from '../../services/plugins/install-registry-integration.js';
 import { toolLibraryCatalog } from '../../services/plugins/tool-library-catalog.js';
 import {
+  attachAskFirstToolSource,
   ToolLibraryRefusal,
   ToolLibraryService,
 } from '../../services/plugins/tool-library-service.js';
 import type { ProjectMembershipAuthority } from '../../services/projects/project-membership-service.js';
+import { isRuntimeManagedIntegrationId } from '../bootstrap/station-control-runtime-env.js';
 import type { ConfigureRuntimeRoutesContext } from './runtime-routes.js';
 
 export function runtimeToolLibraryDependencies(
@@ -256,6 +259,84 @@ export function runtimeToolLibraryDependencies(
     },
     listAgents: () => context.agentService.listAgents(),
     getAgent: (slug) => context.agentService.getAgent(slug),
+    async attachSource(slug, source, actor, authorize) {
+      const home = context.configLoader.getProjectHomeDir();
+      const checkInstance = () => {
+        if (readIntegrationInstanceId(home, source.id) !== source.instanceId)
+          throw new ToolLibraryRefusal(
+            'conflict',
+            'The installed tool server changed. Open it again.',
+          );
+      };
+      if (isRuntimeManagedIntegrationId(source.id))
+        throw new ToolLibraryRefusal(
+          'forbidden',
+          'Built-in servers use their own access rules.',
+        );
+      checkInstance();
+      const def = await context.mcpService.getIntegration(source.id);
+      if (
+        def.kind !== 'mcp' ||
+        def.enabled === false ||
+        def.probe?.ok === false
+      )
+        throw new ToolLibraryRefusal(
+          'forbidden',
+          'Turn on and check the tool server first.',
+        );
+
+      const observed = await context.agentService.getAgent(slug);
+      const connectionId = observed.execution?.agentConnectionId;
+      const engine =
+        connectionId && connectionId !== 'station'
+          ? (await context.connectionService.listRuntimeConnections()).find(
+              (row) => row.id === connectionId,
+            )
+          : undefined;
+      const engineId =
+        connectionId && connectionId !== 'station'
+          ? engine && resolveEngineCapabilityMatrix(engine.id, engine).engineId
+          : 'station';
+      if (
+        (engineId !== 'station' && engineId !== 'claude') ||
+        engine?.enabled === false ||
+        (engineId === 'claude' &&
+          ((def.env && Object.keys(def.env).length > 0) ||
+            (def.credentialOwnership &&
+              def.transport !== 'sse' &&
+              def.transport !== 'streamable-http')))
+      )
+        throw new ToolLibraryRefusal(
+          'conflict',
+          'This engine cannot deliver this tool server with Ask me first.',
+        );
+
+      const result = await captureConfigurationMutation(
+        context.applyAgentConfigurationMutation,
+        async (begin) => {
+          await authorize();
+          return context.configLoader.mutateAgent(slug, (current) => {
+            if (
+              current.project !== actor.project?.slug ||
+              (current.execution?.agentConnectionId ?? 'station') !==
+                (connectionId ?? 'station')
+            )
+              throw new ToolLibraryRefusal(
+                'forbidden',
+                'This agent’s project or engine changed. Open it again.',
+              );
+            if (actor.project)
+              service.assertSources(actor.project.id, [source.id]);
+            checkInstance();
+            const updated = attachAskFirstToolSource(current, source);
+            if (updated) begin();
+            return updated;
+          });
+        },
+        { resolveAgentSlug: () => slug, activationMode: 'defer' },
+      );
+      return result.value ? 'attached' : 'already-attached';
+    },
     async saveAgent(slug, draft, project, authorize) {
       const engines = await context.connectionService.listRuntimeConnections();
       if (

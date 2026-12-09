@@ -182,7 +182,7 @@ function CustomizeSectionFrameInner({
             phone={phoneAdd}
           />
         )}
-        {sectionId === 'tools' && <OutsideClientsSection />}
+        {sectionId === 'tools' && !named && <OutsideClientsSection />}
         <PageHeaderScope>{children}</PageHeaderScope>
       </div>
     </DetailHeaderContext.Provider>

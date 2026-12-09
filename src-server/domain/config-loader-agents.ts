@@ -600,6 +600,15 @@ function mergeAgentConfigUpdate(
       };
     }
   }
+  if (updated.tools && submittedTools) {
+    const { mcpServerInstances: _untrusted, ...tools } = updated.tools;
+    updated.tools = {
+      ...tools,
+      ...(existing.tools?.mcpServerInstances
+        ? { mcpServerInstances: existing.tools.mcpServerInstances }
+        : {}),
+    };
+  }
   if (clearsProject) {
     delete updated.project;
   }

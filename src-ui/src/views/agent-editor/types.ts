@@ -29,7 +29,11 @@ export interface AgentFormData {
   tools: Required<
     Omit<
       AgentTools,
-      'mcpMode' | 'mcpLoading' | 'askBeforeUse' | 'stationInstructions'
+      | 'mcpMode'
+      | 'mcpLoading'
+      | 'askBeforeUse'
+      | 'stationInstructions'
+      | 'mcpServerInstances'
     >
   > &
     Pick<

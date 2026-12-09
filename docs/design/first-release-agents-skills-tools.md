@@ -25,7 +25,7 @@ Agents, Skills and Tools become items in the Customize page. An agent is one obj
 - Customize › Skills has two tabs. Your skills is a list beside a detail view, with chips All, Written by you, Added from Browse, From apps, Has a command. Browse is the shared catalogue filtered to skills, shown in place. Apps › Discover is the full catalogue.
 - "New skill" offers Write one, Import a .md file, Import from Codex… and Browse published skills. The Commands tab goes away, and the command word is a field on the skill.
 - Customize › Tools shows a list with honest status and "Used by", a server page, and one "Add tool server" dialog with "From the list" (the same catalogue filtered to tool servers) and "Your own".
-- The relationship is shown once, on the agent's Overview ("What PR reviewer is made of"). The agent's Skills and Tools tabs are the only places a skill or tool is attached to an agent. The Skills and Tools pages link back through "Used by".
+- The relationship is shown once, on the agent's Overview ("What PR reviewer is made of"). Attach a skill from the agent’s Skills tab. Give a tool server to an agent from the agent’s Tools tab or from the server’s Used by section. The server’s picker starts a fresh attachment at Ask me first when the agent’s engine can enforce it. Change the approval posture from the agent’s Tools tab.
 - Chat can create and edit agents (with an approval card) and propose tool servers. It navigates to the setup and the person completes the secret step.
 
 ## Before and after
