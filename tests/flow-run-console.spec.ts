@@ -330,7 +330,7 @@ test.describe('Flow run console layout', () => {
     await expect(
       page.getByRole('button', { name: /Keep gate evaluation/ }),
     ).toBeFocused();
-    expect(taskReads).toBeGreaterThan(0);
+    expect(taskReads).toBeGreaterThan(taskReadsBeforeInspect);
     expect(retained).toEqual({
       kind: 'gate-evaluation',
       ref: GATE_EVALUATION_REF,
