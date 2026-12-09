@@ -1,14 +1,14 @@
-import { realpath } from 'node:fs/promises';
-import { basename } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import type { ProjectWorktreesRead } from '@kontourai/station-contracts/workspace-isolation';
-import { mapWithConcurrency } from '../../utils/bounded-async.js';
-import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import {
-  canonicalPathThroughExistingAncestor,
-  isCanonicalPathWithin,
-} from '../../utils/path-containment.js';
+  mapWithConcurrency,
+  withinDeadline,
+} from '../../utils/bounded-async.js';
+import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
+import { isCanonicalPathWithin } from '../../utils/path-containment.js';
+import { expandTilde } from '../../utils/paths.js';
 import type { EventStore } from '../orchestration/event-store.js';
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
 import { createSessionActivityReader } from '../orchestration/session-activity-reader.js';
@@ -17,6 +17,8 @@ import {
   resolveProjectRepositoryForRead,
 } from './git-read-repository.js';
 import {
+  createWorktreePathProbes,
+  isMissingWorktreePath,
   readVerifiedWorktrees,
   WorktreeListingChangedError,
 } from './verified-worktrees.js';
@@ -37,40 +39,44 @@ type RepositoryRead =
   | { state: 'unread'; root: string; commonDir?: string }
   | { state: 'absent'; root: string };
 const READ_TIMEOUT_MS = 5_000;
+const SCAN_TIMEOUT_MS = 8_000;
+type PathProbes = ReturnType<typeof createWorktreePathProbes>;
 
-async function existingPath(path: string): Promise<string | undefined> {
+async function readListing(
+  repository: Repository,
+  probes: PathProbes,
+  signal: AbortSignal,
+): Promise<Listing> {
   try {
-    return await realpath(path);
-  } catch (error) {
-    if (
-      (error as NodeJS.ErrnoException).code === 'ENOENT' ||
-      (error as NodeJS.ErrnoException).code === 'ENOTDIR'
-    )
-      return undefined;
-    throw error;
-  }
-}
-
-async function readListing(repository: Repository): Promise<Listing> {
-  try {
-    return await readVerifiedWorktrees(repository, READ_TIMEOUT_MS);
+    return await readVerifiedWorktrees(
+      repository,
+      READ_TIMEOUT_MS,
+      probes.verify,
+      signal,
+    );
   } catch (error) {
     if (!(error instanceof WorktreeListingChangedError)) throw error;
+    signal.throwIfAborted();
     const retry = await resolveProjectRepositoryForRead(
       repository.top,
       repository.top,
       { timeoutMs: READ_TIMEOUT_MS },
     );
     if (!retry.ok || retry.commonDir !== repository.commonDir) throw error;
-    return readVerifiedWorktrees(retry, READ_TIMEOUT_MS);
+    return readVerifiedWorktrees(retry, READ_TIMEOUT_MS, probes.verify, signal);
   }
 }
 
-function repositoryReads() {
+function repositoryReads(
+  existingPath: (path: string) => Promise<string | undefined>,
+  probes: PathProbes,
+  signal: AbortSignal,
+) {
   const folders = new Map<string, Promise<RepositoryRead>>();
   const listings = new Map<string, Promise<Listing>>();
   const read = async (folder: string): Promise<RepositoryRead> => {
     const root = await existingPath(folder);
+    signal.throwIfAborted();
     if (!root) return { state: 'absent', root: folder };
     const repository = await resolveProjectRepositoryForRead(root, root, {
       timeoutMs: READ_TIMEOUT_MS,
@@ -82,7 +88,7 @@ function repositoryReads() {
       };
     let listing = listings.get(repository.commonDir);
     if (!listing) {
-      listing = readListing(repository);
+      listing = readListing(repository, probes, signal);
       listings.set(repository.commonDir, listing);
     }
     try {
@@ -113,19 +119,35 @@ function repositoryReads() {
 const UNSAFE_COMMAND_CHARACTER = /[^\p{L}\p{M}\p{Nd} ._+@,=~:/-]/u;
 const REVIEW_WORKTREE_NAME = /^review-[0-9a-f-]{36}$/u;
 
-function worktreeRemoveCommand(repo: string, path: string, windows: boolean) {
+export function worktreeRemoveCommand(
+  repo: string,
+  path: string,
+  windows: boolean,
+) {
   const paths = repo + path;
   const checked = windows ? paths.replaceAll('\\', '') : paths;
   if (UNSAFE_COMMAND_CHARACTER.test(checked)) return null;
+  if (windows) {
+    if ([repo, path].some((value) => /^[\\/]{2}/u.test(value))) return null;
+    const quote = (value: string) =>
+      `"${value.endsWith('\\') ? `${value}.` : value}"`;
+    return `git -C ${quote(repo)} worktree remove -- ${quote(path)}`;
+  }
   return `git -C '${repo}' worktree remove -- '${path}'`;
 }
 
 function folderState(
+  recordedPath: string,
   path: string | undefined,
   read: RepositoryRead | undefined,
 ): ProjectWorktreesRead['kept'][number]['folderState'] {
   if (!read || read.state === 'unread') return 'unread';
   if (read.state === 'absent') return 'not-checked';
+  if (
+    read.listing.unverified.has(recordedPath) ||
+    (path && read.listing.unverified.has(path))
+  )
+    return 'unread';
   if (
     path &&
     read.listing.entries.some((entry) => !entry.main && entry.path === path)
@@ -154,10 +176,35 @@ export function createProjectKeptWorktreeReader(deps: {
   stationDirectories: readonly string[];
   reviewWorkspaceDirectory: string;
 }) {
+  const probes = createWorktreePathProbes();
+  const existingPath = (path: string) =>
+    probes.realpath(path).catch((error: unknown) => {
+      if (isMissingWorktreePath(error)) return undefined;
+      throw error;
+    });
+  const canonicalAncestor = async (path: string, signal: AbortSignal) => {
+    let existing = expandTilde(path);
+    const missing: string[] = [];
+    while (true) {
+      signal.throwIfAborted();
+      try {
+        await probes.lstat(existing);
+      } catch (error) {
+        if (!isMissingWorktreePath(error)) throw error;
+        const parent = dirname(existing);
+        if (parent === existing) throw new Error('no existing ancestor');
+        missing.unshift(basename(existing));
+        existing = parent;
+        continue;
+      }
+      return join(await probes.realpath(existing), ...missing);
+    }
+  };
   const activity = createSessionActivityReader(deps);
-  const snapshot = (project: Project) => ({
+  const snapshot = (project: Project, signal: AbortSignal) => ({
     starts: deps.eventStore.listWorktreeStartRecords(project.id),
-    listings: repositoryReads(),
+    listings: repositoryReads(existingPath, probes, signal),
+    signal,
     exclusions: undefined as
       | Promise<
           | {
@@ -170,13 +217,13 @@ export function createProjectKeptWorktreeReader(deps: {
         >
       | undefined,
   });
-  const exclusionPaths = async (project: Project) => {
+  const exclusionPaths = async (project: Project, signal: AbortSignal) => {
     const catalog = deps.eventStore.listWorktreeStartRecords();
     const directories = deps.eventStore.listWorktreeCheckoutDirectories();
     if (catalog.truncated || !directories) return undefined;
     const paths = [...new Set(catalog.records.flatMap((row) => row.paths))];
     const resolvePaths = async (values: readonly string[]) =>
-      (await mapWithConcurrency(values, 16, existingPath)).filter(
+      (await mapWithConcurrency(values, 16, existingPath, signal)).filter(
         (path) => path !== undefined,
       );
     const projectFolders = [...deps.otherProjectDirectories(project.id)];
@@ -190,8 +237,8 @@ export function createProjectKeptWorktreeReader(deps: {
         [...new Set([...directories, ...deps.stationDirectories])],
         16,
         async (path) =>
-          (await existingPath(path)) ??
-          canonicalPathThroughExistingAncestor(path),
+          (await existingPath(path)) ?? canonicalAncestor(path, signal),
+        signal,
       ),
     ]);
     return {
@@ -205,7 +252,7 @@ export function createProjectKeptWorktreeReader(deps: {
   const read = async (
     input: ReadInput,
     shared: ReturnType<typeof snapshot>,
-  ): Promise<ProjectWorktreesRead> => {
+  ) => {
     const { project, authority, includeUnrecorded, mayDiscard } = input;
     const orchestration = deps.orchestrationService;
     const roots = shared.starts.records.map(({ threadId }) => threadId);
@@ -248,33 +295,39 @@ export function createProjectKeptWorktreeReader(deps: {
       }
     };
     recordListing(current);
-    const kept = await mapWithConcurrency(
+    const checked = await mapWithConcurrency(
       open,
       8,
       async ({ repoPath, ...row }) => {
         const read = repoPath ? await shared.listings(repoPath) : current;
         recordListing(read);
-        const state = await existingPath(row.path).then(
-          (path) => folderState(path, read),
-          () => 'unread' as const,
-        );
+        shared.signal.throwIfAborted();
+        const path = await existingPath(row.path).catch(() => null);
+        const state =
+          path === null ? 'unread' : folderState(row.path, path, read);
         return {
-          ...row,
-          folderState: state,
-          canDiscard:
-            mayDiscard &&
-            orchestration.canUserMutateSession(
-              row.conversationId,
-              authority.userId,
-              authority.tenantExecutionContext,
-            ),
+          canonicalPath: state === 'present' ? path : undefined,
+          row: {
+            ...row,
+            folderState: state,
+            canDiscard:
+              mayDiscard &&
+              orchestration.canUserMutateSession(
+                row.conversationId,
+                authority.userId,
+                authority.tenantExecutionContext,
+              ),
+          },
         };
       },
+      shared.signal,
     );
     let unrecordedLimited = false;
     let unrecorded: ProjectWorktreesRead['unrecorded'] = [];
     if (includeUnrecorded && current?.state === 'read') {
-      shared.exclusions ??= exclusionPaths(project).catch(() => undefined);
+      shared.exclusions ??= exclusionPaths(project, shared.signal).catch(
+        () => undefined,
+      );
       const excluded = await shared.exclusions;
       if (!excluded) unrecordedLimited = true;
       else {
@@ -311,45 +364,79 @@ export function createProjectKeptWorktreeReader(deps: {
         );
       }
     }
-    return {
-      kept,
+    const inventory: ProjectWorktreesRead = {
+      kept: checked.map(({ row }) => row),
       unrecorded,
       repositories: [...repositories.values()],
       inventoryLimited: shared.starts.truncated,
       ...(unrecordedLimited ? { unrecordedLimited: true } : {}),
     };
+    return {
+      inventory,
+      present: checked.flatMap(({ row, canonicalPath }) =>
+        canonicalPath
+          ? [
+              {
+                conversationId: row.conversationId,
+                lastActivityAt: row.lastActivityAt,
+                turnRunning: row.turnRunning,
+                path: canonicalPath,
+              },
+            ]
+          : [],
+      ),
+    };
   };
 
+  type Answer = Awaited<ReturnType<typeof read>>;
   type Waiter = {
     input: ReadInput;
-    resolve: (result: ProjectWorktreesRead) => void;
+    resolve: (result: Answer) => void;
     reject: (error: unknown) => void;
+    answer: Promise<Answer | undefined>;
+    expired: () => boolean;
   };
   const queued = new Map<string, Waiter[]>();
   const serial = createKeyedSerialQueue();
 
-  return (input: ReadInput): Promise<ProjectWorktreesRead> =>
-    new Promise((resolve, reject) => {
-      const { id, slug, repositoryDirectory } = input.project;
-      const key = JSON.stringify([id, slug, repositoryDirectory]);
-      const waiter = { input, resolve, reject };
-      const waiting = queued.get(key);
-      if (waiting) {
-        waiting.push(waiter);
-        return;
-      }
-      const batch = [waiter];
-      queued.set(key, batch);
-      void serial.run(key, async () => {
+  return (input: ReadInput, timeoutMs = SCAN_TIMEOUT_MS) => {
+    const { promise, resolve, reject } = Promise.withResolvers<Answer>();
+    let expired = false;
+    const answer = withinDeadline(promise, timeoutMs, () => {
+      expired = true;
+      return undefined;
+    });
+    const { id, slug, repositoryDirectory } = input.project;
+    const key = JSON.stringify([id, slug, repositoryDirectory]);
+    const waiter = { input, resolve, reject, answer, expired: () => expired };
+    const waiting = queued.get(key);
+    if (waiting) {
+      waiting.push(waiter);
+      return answer;
+    }
+    const batch = [waiter];
+    queued.set(key, batch);
+    void serial.run(key, async () => {
+      const controller = new AbortController();
+      try {
         await setImmediate();
         // Readers arriving during a scan wait for the next snapshot.
         queued.delete(key);
-        const shared = Promise.resolve().then(() => snapshot(input.project));
-        await Promise.all(
-          batch.map(({ input, resolve, reject }) =>
-            shared.then((value) => read(input, value)).then(resolve, reject),
-          ),
+        const live = batch.filter((entry) => !entry.expired());
+        if (!live.length) return;
+        const shared = Promise.resolve().then(() =>
+          snapshot(input.project, controller.signal),
         );
-      });
+        for (const entry of live) {
+          void shared
+            .then((value) => read(entry.input, value))
+            .then(entry.resolve, entry.reject);
+        }
+        await Promise.allSettled(live.map((entry) => entry.answer));
+      } finally {
+        controller.abort();
+      }
     });
+    return answer;
+  };
 }

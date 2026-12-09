@@ -137,7 +137,8 @@ Control callers receive a 404. The response is
   and operate scope. Account-bound devices have read access to this view.
   The folder state is `present`, `missing`, `unread`, or
   `not-checked` when Station reached the Git listing cap or could not find
-  the recorded repository.
+  the recorded repository. A permissions error verifying a registered
+  folder yields `unread`.
   It is newest first. Stopped Sessions still appear while their worktrees are
   kept. Task-owned, isolated delegated writer, and settled worktrees are excluded.
 - `unrecorded` contains `path`, `folderName`, and a nullable `branch` and
@@ -147,8 +148,9 @@ Control callers receive a 404. The response is
   checkouts containing the Station home or process working folder. It also
   excludes names used for reviews or provisioned worktrees. Both command
   paths must use only letters, combining marks, decimal digits, spaces,
-  `. _ + @ , = ~ : / -`, or backslashes on Windows. Other paths appear
-  without a copyable command.
+  `. _ + @ , = ~ : / -`, or backslashes on Windows. On Windows, the command
+  uses double quotes, adds a dot after a trailing backslash, and is
+  unavailable for UNC paths. Other unsafe paths also omit the command.
 - `repositories` gives each checked repository's `path`, `truncated` flag,
   and `unread` flag. Station checks up to 256 Git entries per repository. One
   failed repository read leaves its affected rows unreadable and the rest visible.
@@ -157,6 +159,18 @@ Control callers receive a 404. The response is
   it could not check all protected folders.
 
 Use the Session settlement route to inspect or discard a recorded worktree.
+Each list caller can wait up to eight seconds, after which the route returns
+503. Path probes have a two-second deadline and are reused while outstanding.
+
+`GET /api/projects/:slug/worktrees/sizes` has the same person-only Project
+and Session read checks. It returns a typed `feature_preview_disabled` 404
+before starting the worktree read when **Kept worktree sizes** is off. It
+measures only visible, verified kept folders. The response is
+`{success: true, data: {sizes: [{conversationId, size}], complete}}`.
+`size` is `measured` with `bytes` and `measuredAt`, `partial` with
+`atLeastBytes` and `stoppedBy` (`time`, `entries`, or `other-device`),
+`unreadable`, or `not-measured`. An incomplete response can leave rows for a
+later request. The size request has five seconds including folder verification.
 
 ### Session worktree settlement
 

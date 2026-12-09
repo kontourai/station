@@ -19,3 +19,9 @@
 .project-kept-worktrees__row-actions .page-row__link {
   min-block-size: 44px;
 }
+
+.project-kept-worktrees__size {
+  display: block;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

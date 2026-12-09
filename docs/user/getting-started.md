@@ -1756,7 +1756,12 @@ delete that folder yourself, then discard again. Station does not delete a
 folder it can no longer check with Git.
 
 You can also open **Project settings → Chat workspace → Kept worktrees** to
-open a chat or discard its worktree. Other linked checkouts leave out Project
+see which chats have kept folders. Turn on **Kept worktree sizes** in
+**Settings → Advanced → Feature previews** to see the size of each folder
+Station can check. **More than** means Station stopped before counting every
+entry. **Size unknown** means Station could not finish reading the folder.
+From the list you can open a chat or discard its worktree. Other linked
+checkouts leave out Project
 folders and checkouts where chats run directly. For paths with
 [safe command characters](https://github.com/kontourai/station/blob/main/docs/reference/api.md#kept-project-worktrees), the
 personal Station's owner can copy a Git command to run on the Station computer.

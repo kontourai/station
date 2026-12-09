@@ -2131,6 +2131,110 @@ describe('Kept worktrees in Chat workspace', () => {
     vi.unstubAllGlobals();
   });
 
+  test.each([false, true])(
+    'requests worktree sizes only with the preview on (%s)',
+    async (enabled) => {
+      sdkMocks.previews = [{ id: 'kept-worktree-sizes', enabled }];
+      const kept = ['Measured', 'Partial', 'Unknown', 'Unchecked'].map(
+        (title) => ({
+          conversationId: title.toLowerCase(),
+          title,
+          branch: 'chat/worktree',
+          path: `/workspace/${title}`,
+          lastActivityAt: '2026-12-01T00:00:00.000Z',
+          turnRunning: false,
+          folderState: title === 'Unchecked' ? 'unread' : 'present',
+          canDiscard: false,
+          discardPending: false,
+        }),
+      );
+      const pending = Promise.withResolvers<Response>();
+      let sizeRequests = 0;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: string) => {
+          switch (new URL(input).pathname) {
+            case '/api/projects/demo/worktrees':
+              return Response.json({
+                success: true,
+                data: {
+                  kept,
+                  repositories: [],
+                  unrecorded: [],
+                  inventoryLimited: false,
+                },
+              });
+            case '/api/projects/demo/worktrees/sizes':
+              sizeRequests++;
+              return pending.promise;
+            default:
+              throw new Error(`Unexpected request: ${input}`);
+          }
+        }),
+      );
+      renderProjectSettings('thread-execution', true);
+      const measured = await screen.findByRole('button', { name: 'Measured' });
+      expect(screen.getByText('Could not check folder')).toBeTruthy();
+      if (!enabled) {
+        expect(sizeRequests).toBe(0);
+        expect(screen.queryByText('Measuring…')).toBeNull();
+        expect(measured.getAttribute('aria-describedby')).toBeNull();
+        return;
+      }
+      await waitFor(() => expect(sizeRequests).toBe(1));
+      expect(screen.getAllByText('Measuring…')).toHaveLength(3);
+      expect(
+        screen.getAllByText('Measuring…')[0]?.getAttribute('aria-busy'),
+      ).toBe('true');
+      pending.resolve(
+        Response.json({
+          success: true,
+          data: {
+            complete: true,
+            sizes: [
+              {
+                conversationId: 'measured',
+                size: {
+                  state: 'measured',
+                  bytes: 1024,
+                  measuredAt: '2026-12-01T00:00:00.000Z',
+                },
+              },
+              {
+                conversationId: 'partial',
+                size: {
+                  state: 'partial',
+                  atLeastBytes: 2048,
+                  stoppedBy: 'entries',
+                },
+              },
+              { conversationId: 'unknown', size: { state: 'unreadable' } },
+            ],
+          },
+        }),
+      );
+      expect(
+        await screen.findByRole('button', {
+          name: 'Measured',
+          description: '1.0 KB',
+        }),
+      ).toBe(measured);
+      expect(
+        screen.getByRole('button', {
+          name: 'Partial',
+          description:
+            'More than 2.0 KB. Station stopped counting after 100,000 files.',
+        }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('button', {
+          name: 'Unknown',
+          description: 'Size unknown. Station could not read this folder.',
+        }),
+      ).toBeTruthy();
+    },
+  );
+
   test('shows chat activity and the read-only checkout and removes a discarded chat from the list', async () => {
     const row = {
       conversationId: 'kept-chat',

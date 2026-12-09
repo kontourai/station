@@ -1,5 +1,6 @@
 import { lstat, realpath } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import { withinDeadline } from '../../utils/bounded-async.js';
 import { execGit } from '../../utils/git-exec.js';
 import { readSmallRegularFile } from './git-directory-confinement.js';
 import {
@@ -10,8 +11,49 @@ import { parseWorktreeList } from './worktree-list-porcelain.js';
 
 /** Enough for any real set of session worktrees; bounds a hostile one. */
 const WORKTREE_LIST_LIMIT = 256;
+const PATH_PROBE_MS = 2_000;
 
 export class WorktreeListingChangedError extends Error {}
+
+function memoizePathProbe<T>() {
+  const inFlight = new Map<string, Promise<T>>();
+  return (key: string, probe: () => Promise<T>, onTimeout: () => T) => {
+    const pending = inFlight.get(key);
+    if (pending) return pending;
+    const physical = probe().finally(() => inFlight.delete(key));
+    const answer = withinDeadline(physical, PATH_PROBE_MS, onTimeout);
+    inFlight.set(key, answer);
+    return answer;
+  };
+}
+
+export function isMissingWorktreePath(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException).code;
+  return code === 'ENOENT' || code === 'ENOTDIR';
+}
+
+export function createWorktreePathProbes() {
+  const paths = memoizePathProbe<string>();
+  const stats = memoizePathProbe<Awaited<ReturnType<typeof lstat>>>();
+  const verifications = memoizePathProbe<LeadBack>();
+  const timedOut = () => {
+    throw new Error('Worktree path probe timed out');
+  };
+  const probeKey = (path: string) =>
+    process.platform === 'win32' ? path.replaceAll('/', '\\') : path;
+  const resolvePath = (path: string) =>
+    paths(probeKey(path), () => realpath(path), timedOut);
+  return {
+    realpath: resolvePath,
+    lstat: (path: string) => stats(probeKey(path), () => lstat(path), timedOut),
+    verify: (path: string, common: string) =>
+      verifications(
+        JSON.stringify([path, common]),
+        () => leadsBackTo(path, common, resolvePath),
+        () => ({ state: 'unreadable', path }),
+      ),
+  };
+}
 
 /**
  * The checkouts git reports as worktrees of the repository containing
@@ -58,10 +100,14 @@ export async function listVerifiedWorktrees(
 export async function readVerifiedWorktrees(
   repository: Extract<ProjectRepositoryForRead, { ok: true }>,
   timeoutMs: number,
+  verify = leadsBackTo,
+  signal?: AbortSignal,
 ): Promise<{
   entries: Array<{ path: string; branch: string | null; main: boolean }>;
+  unverified: ReadonlySet<string>;
   truncated: boolean;
 }> {
+  signal?.throwIfAborted();
   const { stdout } = await execGit(
     [...repository.repoArgs, 'worktree', 'list', '--porcelain', '-z'],
     {
@@ -71,26 +117,43 @@ export async function readVerifiedWorktrees(
       maxBuffer: 1024 * 1024,
     },
   );
+  signal?.throwIfAborted();
   if (!(await repository.unchanged()))
     throw new WorktreeListingChangedError(
       'Project repository changed while listing worktrees',
     );
 
   const verified = [];
+  const unverified = new Set<string>();
   const entries = parseWorktreeList(stdout);
   for (const [index, entry] of entries
     .slice(0, WORKTREE_LIST_LIMIT)
     .entries()) {
-    if (entry.prunable) continue;
-    const path = await leadsBackTo(entry.path, repository.commonDir);
-    if (path)
-      verified.push({ path, branch: entry.branch ?? null, main: index === 0 });
+    signal?.throwIfAborted();
+    const result = await verify(entry.path, repository.commonDir);
+    if (result.state === 'leads-back' && !entry.prunable)
+      verified.push({
+        path: result.path,
+        branch: entry.branch ?? null,
+        main: index === 0,
+      });
+    if (result.state === 'unreadable') {
+      unverified.add(entry.path);
+      unverified.add(result.path);
+    }
   }
-  return { entries: verified, truncated: entries.length > WORKTREE_LIST_LIMIT };
+  return {
+    entries: verified,
+    unverified,
+    truncated: entries.length > WORKTREE_LIST_LIMIT,
+  };
 }
 
+type LeadBack =
+  | { state: 'leads-back' | 'unreadable'; path: string }
+  | { state: 'not' };
+
 /**
- * `path`'s realpath when its `.git` leads back to `common`, else null.
  * `path` is whatever the repository's writers registered, so its `.git` is
  * read as a member-controlled file: not followed if it is a link, not
  * waited on if it is a FIFO, not read if it is not small.
@@ -98,22 +161,30 @@ export async function readVerifiedWorktrees(
 async function leadsBackTo(
   path: string,
   common: string,
-): Promise<string | null> {
+  resolvePath = realpath,
+): Promise<LeadBack> {
+  let checkout = path;
   try {
-    const checkout = await realpath(path);
+    checkout = await resolvePath(path);
     const dotGit = join(checkout, '.git');
     const stats = await lstat(dotGit);
     if (stats.isDirectory()) {
-      return (await realpath(dotGit)) === common ? checkout : null;
+      return (await resolvePath(dotGit)) === common
+        ? { state: 'leads-back', path: checkout }
+        : { state: 'not' };
     }
-    if (!stats.isFile()) return null;
+    if (!stats.isFile()) return { state: 'not' };
     const pointer = /^gitdir: ([^\r\n]+)/.exec(
       (await readSmallRegularFile(dotGit, 8 * 1024))?.toString('utf8') ?? '',
     );
-    if (!pointer) return null;
-    const gitdir = await realpath(resolve(checkout, pointer[1].trim()));
-    return dirname(gitdir) === join(common, 'worktrees') ? checkout : null;
-  } catch {
-    return null;
+    if (!pointer) return { state: 'not' };
+    const gitdir = await resolvePath(resolve(checkout, pointer[1].trim()));
+    return dirname(gitdir) === join(common, 'worktrees')
+      ? { state: 'leads-back', path: checkout }
+      : { state: 'not' };
+  } catch (error) {
+    return isMissingWorktreePath(error)
+      ? { state: 'not' }
+      : { state: 'unreadable', path: checkout };
   }
 }

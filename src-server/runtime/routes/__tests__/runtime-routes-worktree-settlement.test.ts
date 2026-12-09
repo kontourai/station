@@ -17,9 +17,11 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import * as fsPromises from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as wait } from 'node:timers/promises';
 import { serve } from '@hono/node-server';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { Hono } from 'hono';
@@ -33,6 +35,7 @@ import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principa
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
+import { worktreeRemoveCommand } from '../../../services/projects/project-kept-worktrees.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import * as verifiedWorktrees from '../../../services/projects/verified-worktrees.js';
 import { WorktreeOutputSettlementService } from '../../../services/projects/worktree-output-settlement-service.js';
@@ -40,6 +43,10 @@ import { WorktreeProvisioningService } from '../../../services/projects/worktree
 import * as gitRunner from '../../../utils/git-exec.js';
 import { createLogger } from '../../../utils/logger.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+
+vi.mock('node:fs/promises', async (importOriginal) => ({
+  ...(await importOriginal<typeof fsPromises>()),
+}));
 
 vi.mock('../runtime-route-support.js', () => {
   const stub = new Proxy({}, { get: () => () => undefined });
@@ -114,9 +121,67 @@ function commitRepository(repo: string) {
   git(repo, 'commit', '--quiet', '--no-gpg-sign', '-m', 'initial');
 }
 
+test('quotes removal commands for POSIX and Windows paths', () => {
+  expect(worktreeRemoveCommand('/repo with spaces', '/checkout', false)).toBe(
+    "git -C '/repo with spaces' worktree remove -- '/checkout'",
+  );
+  expect(worktreeRemoveCommand('C:\\', 'D:\\kept checkout', true)).toBe(
+    'git -C "C:\\." worktree remove -- "D:\\kept checkout"',
+  );
+  expect(worktreeRemoveCommand('C:\\repo', 'D:\\', true)).toBe(
+    'git -C "C:\\repo" worktree remove -- "D:\\."',
+  );
+  expect(
+    worktreeRemoveCommand('C:\\repo', '\\\\server\\share\\checkout', true),
+  ).toBeNull();
+  expect(
+    worktreeRemoveCommand('//server/share', 'C:\\checkout', true),
+  ).toBeNull();
+  expect(worktreeRemoveCommand('C:\\repo', 'D:\\%unsafe%', true)).toBeNull();
+});
+
+test.skipIf(process.platform !== 'win32')(
+  'passes the removal paths through cmd and Windows PowerShell',
+  () => {
+    const cwd = makeTempDir('worktree-command-');
+    const echo = join(cwd, 'echo.cjs');
+    writeFileSync(
+      echo,
+      'process.stdout.write(JSON.stringify(process.argv.slice(2)));\n',
+    );
+    writeFileSync(
+      join(cwd, 'git.cmd'),
+      `@"${process.execPath}" "${echo}" %*\r\n`,
+    );
+    const command = worktreeRemoveCommand('C:\\', 'D:\\kept checkout', true);
+    expect(command).not.toBeNull();
+    const args = [
+      '-C',
+      'C:\\.',
+      'worktree',
+      'remove',
+      '--',
+      'D:\\kept checkout',
+    ];
+    for (const [shell, flags] of [
+      ['cmd.exe', ['/d', '/c']],
+      ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command']],
+    ] as const) {
+      const output = execFileSync(shell, [...flags, command!], {
+        cwd,
+        encoding: 'utf8',
+        env: { ...process.env, PATH: `${cwd};${process.env.PATH ?? ''}` },
+        windowsHide: true,
+      });
+      expect(JSON.parse(output.trim())).toEqual(args);
+    }
+  },
+);
+
 describe('worktree settlement through the runtime route composition (#4771)', () => {
   const closers: Array<() => Promise<void>> = [];
   afterEach(async () => {
+    vi.useRealTimers();
     for (const close of closers.splice(0)) await close();
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
@@ -313,6 +378,195 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     };
     return { store, orchestration, call, homeDir, previews, projects };
   }
+
+  function recordWorktree(
+    store: EventStore,
+    id: string,
+    repo: string,
+    path: string,
+  ) {
+    const createdAt = new Date().toISOString();
+    store.upsertSession({
+      threadId: id,
+      provider: 'station-agent',
+      cwd: path,
+      status: 'ready',
+      createdAt,
+      updatedAt: createdAt,
+    });
+    store.appendEvent({
+      eventId: `${id}:started`,
+      threadId: id,
+      sessionId: id,
+      provider: 'station-agent',
+      method: 'session.started',
+      initialState: 'created',
+      createdAt,
+      metadata: {
+        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        localProjectId: 'project-one',
+        projectSlug: 'one',
+        worktree: { mode: 'worktree', path, branch: id, repoPath: repo },
+      },
+    });
+  }
+
+  test('refuses sizes with the preview off before any worktree filesystem call', async () => {
+    const { call, projects, store, previews } = await setup();
+    const repo = createRepository();
+    const checkout = join(repo, '..', 'kept');
+    git(repo, 'worktree', 'add', '--quiet', '-b', 'kept', checkout);
+    projects.set('one', {
+      id: 'project-one',
+      slug: 'one',
+      workingDirectory: repo,
+    });
+    recordWorktree(store, 'kept', repo, checkout);
+    const realpath = vi.spyOn(fsPromises, 'realpath');
+    const lstat = vi.spyOn(fsPromises, 'lstat');
+    const opendir = vi.spyOn(fsPromises, 'opendir');
+    const route = '/api/projects/one/worktrees/sizes';
+    expect(await call(READ_ONLY, 'GET', route)).toMatchObject({
+      status: 404,
+      json: {
+        code: 'feature_preview_disabled',
+        previewId: 'kept-worktree-sizes',
+        settingsPath:
+          '/settings?view=feature-previews&highlight=feature-previews',
+      },
+    });
+    expect(realpath).not.toHaveBeenCalled();
+    expect(lstat).not.toHaveBeenCalled();
+    expect(opendir).not.toHaveBeenCalled();
+    await previews.setEnabled('kept-worktree-sizes', true);
+    expect(await call(DELEGATION, 'GET', route)).toMatchObject({ status: 404 });
+    expect(opendir).not.toHaveBeenCalled();
+    expect(await call(READ_ONLY, 'GET', route)).toMatchObject({
+      status: 200,
+      json: {
+        data: {
+          complete: true,
+          sizes: [
+            {
+              conversationId: 'kept',
+              size: { state: 'measured', bytes: expect.any(Number) },
+            },
+          ],
+        },
+      },
+    });
+    expect(opendir).toHaveBeenCalledWith(checkout);
+  });
+
+  test('bounds each list caller and reuses a never-returning path probe in the next scan', async () => {
+    const { call, projects, orchestration, store } = await setup();
+    const repo = createRepository();
+    const checkout = join(repo, '..', 'kept');
+    git(repo, 'worktree', 'add', '--quiet', '-b', 'kept', checkout);
+    projects.set('one', {
+      id: 'project-one',
+      slug: 'one',
+      workingDirectory: repo,
+    });
+    recordWorktree(store, 'kept', repo, checkout);
+    const entered = deferred();
+    const resume = deferred();
+    const probing = deferred();
+    const nextListing = deferred();
+    const model = orchestration.listSessionReadModel.bind(orchestration);
+    vi.spyOn(orchestration, 'listSessionReadModel').mockImplementationOnce(
+      async (...args) => {
+        entered.resolve();
+        await resume.promise;
+        return model(...args);
+      },
+    );
+    const realpath = fsPromises.realpath;
+    let hungProbes = 0;
+    vi.spyOn(fsPromises, 'realpath').mockImplementation((...args) => {
+      if (
+        String(args[0]).replaceAll('\\', '/') !== checkout.replaceAll('\\', '/')
+      )
+        return realpath(...args);
+      hungProbes++;
+      probing.resolve();
+      return new Promise(() => {});
+    });
+    const readVerified = verifiedWorktrees.readVerifiedWorktrees;
+    vi.spyOn(verifiedWorktrees, 'readVerifiedWorktrees')
+      .mockImplementationOnce(readVerified)
+      .mockImplementationOnce((...args) => {
+        nextListing.resolve();
+        return readVerified(...args);
+      });
+    const route = '/api/projects/one/worktrees';
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const first = call(READ_ONLY, 'GET', route);
+    try {
+      await entered.promise;
+      // The path's two seconds extend past the caller's remaining second.
+      await vi.advanceTimersByTimeAsync(7_000);
+      resume.resolve();
+      await probing.promise;
+      const later = call(READ_ONLY, 'GET', route);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(
+        await Promise.race([first, wait(300, 'still waiting')]),
+      ).toMatchObject({
+        status: 503,
+        json: {
+          error:
+            "Station could not check this Project's worktrees in time. Try again in a moment.",
+        },
+      });
+      await nextListing.promise;
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(await later).toMatchObject({
+        status: 200,
+        json: {
+          data: { kept: [{ conversationId: 'kept', folderState: 'unread' }] },
+        },
+      });
+      expect(hungProbes).toBe(1);
+    } finally {
+      resume.resolve();
+      await vi.advanceTimersByTimeAsync(10_000);
+    }
+  });
+
+  test('shows a registered worktree as unread when its Git pointer cannot be checked', async () => {
+    const { call, projects, store } = await setup();
+    const repo = createRepository();
+    const checkout = join(repo, '..', 'kept');
+    const other = join(repo, '..', 'other');
+    git(repo, 'worktree', 'add', '--quiet', '-b', 'kept', checkout);
+    git(repo, 'worktree', 'add', '--quiet', '--detach', other);
+    projects.set('one', {
+      id: 'project-one',
+      slug: 'one',
+      workingDirectory: repo,
+    });
+    recordWorktree(store, 'kept', repo, checkout);
+    const lstat = fsPromises.lstat;
+    vi.spyOn(fsPromises, 'lstat').mockImplementation((...args) => {
+      if (args[0] === join(checkout, '.git') || args[0] === join(other, '.git'))
+        return Promise.reject(
+          Object.assign(new Error('permission denied'), { code: 'EACCES' }),
+        );
+      return lstat(...args);
+    });
+    expect(
+      await call(OPERATE, 'GET', '/api/projects/one/worktrees'),
+    ).toMatchObject({
+      status: 200,
+      json: {
+        data: {
+          kept: [{ conversationId: 'kept', folderState: 'unread' }],
+          unrecorded: [],
+        },
+      },
+    });
+  });
 
   async function chatDefaultsFixture(
     folder: string,
@@ -567,7 +821,10 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     expect(paths).toEqual([realpathSync(manual)]);
     expect(result.json.data.unrecorded[0]).toMatchObject({
       folderName: basename(realpathSync(manual)),
-      removeCommand: `git -C '${realpathSync(own)}' worktree remove -- '${realpathSync(manual)}'`,
+      removeCommand:
+        process.platform === 'win32'
+          ? `git -C "${realpathSync(own)}" worktree remove -- "${realpathSync(manual)}"`
+          : `git -C '${realpathSync(own)}' worktree remove -- '${realpathSync(manual)}'`,
     });
     if (process.platform !== 'win32') {
       execFileSync('sh', ['-c', result.json.data.unrecorded[0].removeCommand], {
@@ -886,8 +1143,8 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     const readVerified = verifiedWorktrees.readVerifiedWorktrees;
     const read = vi
       .spyOn(verifiedWorktrees, 'readVerifiedWorktrees')
-      .mockImplementationOnce(async (repository, timeout) => {
-        const listing = await readVerified(repository, timeout);
+      .mockImplementationOnce(async (...args) => {
+        const listing = await readVerified(...args);
         inProgress.resolve();
         await release.promise;
         return listing;
@@ -1014,16 +1271,18 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     let reads = 0;
     let cap = false;
     vi.spyOn(verifiedWorktrees, 'readVerifiedWorktrees').mockImplementation(
-      async (repository, timeout) => {
+      async (...args) => {
+        const [repository] = args;
         if (repository.top === originalRepo)
           throw new Error('simulated timed-out Git read');
         if (++reads === 1)
           throw new verifiedWorktrees.WorktreeListingChangedError(
             'repository changed',
           );
-        const listing = await readVerified(repository, timeout);
+        const listing = await readVerified(...args);
         return cap
           ? {
+              ...listing,
               entries: listing.entries.filter((entry) => entry.main),
               truncated: true,
             }

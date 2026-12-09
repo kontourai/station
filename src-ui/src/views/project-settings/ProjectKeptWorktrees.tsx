@@ -1,6 +1,12 @@
+import type { ProjectWorktreeSize } from '@kontourai/station-contracts/project-worktree-sizes';
+import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
-import { getProjectWorktrees } from '@kontourai/station-sdk/project-worktrees';
+import {
+  getProjectWorktreeSizes,
+  getProjectWorktrees,
+} from '@kontourai/station-sdk/project-worktrees';
 import { useQuery } from '@tanstack/react-query';
+import { useId } from 'react';
 import { Button } from '../../components/Button';
 import { Count } from '../../components/Count';
 import { WorktreeDiscardControl } from '../../components/chat-dock/WorktreeDiscardControl';
@@ -11,6 +17,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
+import { formatBytes } from '../../utils/formatBytes';
 import { projectWorktreesQueryKey } from '../../utils/projectWorktreesQueryKey';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
 import './ProjectKeptWorktrees.css';
@@ -21,6 +28,52 @@ const FOLDER_STATE_LABEL = {
   unread: 'Could not check folder',
   'not-checked': 'Folder unchecked',
 } as const;
+
+const SIZE_STOP_DESCRIPTION = {
+  time: 'Station stopped counting after 2 seconds.',
+  entries: 'Station stopped counting after 100,000 files.',
+  'other-device': 'Station stopped counting at a folder on another drive.',
+};
+
+function WorktreeSize({
+  id,
+  size,
+}: {
+  id: string;
+  size?: ProjectWorktreeSize;
+}) {
+  let label: string;
+  let description: string | undefined;
+  switch (size?.state) {
+    case 'measured':
+      label = formatBytes(size.bytes);
+      break;
+    case 'partial':
+      label = `More than ${formatBytes(size.atLeastBytes)}`;
+      description = SIZE_STOP_DESCRIPTION[size.stoppedBy];
+      break;
+    case 'unreadable':
+      label = 'Size unknown';
+      description = 'Station could not read this folder.';
+      break;
+    default:
+      label = 'Measuring…';
+  }
+  return (
+    <>
+      <span
+        className="project-kept-worktrees__size"
+        aria-busy={!size || size.state === 'not-measured' || undefined}
+        title={description}
+      >
+        {label}
+      </span>
+      <span id={id} hidden>
+        {description ? `${label}. ${description}` : label}
+      </span>
+    </>
+  );
+}
 
 export function ProjectKeptWorktrees({ slug }: { slug: string }) {
   const scope = useHostRequestAuthorityScope();
@@ -42,6 +95,52 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
     refetchOnWindowFocus: 'always',
   });
   const { data } = result;
+  const sizeId = useId();
+  const previews = useFeaturePreviewsQuery(
+    scope?.apiBase,
+    { enabled: !!scope?.isCurrent(), keepPreviousData: false },
+    scope ?? undefined,
+  );
+  const sizesEnabled =
+    !previews.isError &&
+    previews.data?.some(
+      ({ id, enabled }) => id === 'kept-worktree-sizes' && enabled,
+    );
+  const present = data?.kept.filter(
+    ({ folderState }) => folderState === 'present',
+  );
+  const sizes = useQuery({
+    queryKey: [
+      'project-worktree-sizes',
+      scope?.apiBase,
+      scope?.authorityKey,
+      slug,
+      present?.map(({ conversationId, lastActivityAt, turnRunning }) => [
+        conversationId,
+        lastActivityAt,
+        turnRunning,
+      ]),
+    ],
+    queryFn: ({ signal }) =>
+      getProjectWorktreeSizes(scope!.apiBase, slug, {
+        signal,
+        requestScope: scope!,
+      }),
+    enabled: !!scope?.isCurrent() && !!sizesEnabled && !!present?.length,
+    retry: false,
+    refetchInterval: ({ state }) =>
+      !state.error &&
+      state.data?.complete === false &&
+      state.dataUpdateCount <= 5
+        ? 2_000
+        : false,
+  });
+  const showSizes =
+    sizesEnabled &&
+    !(sizes.error instanceof StationHttpError && sizes.error.status === 404);
+  const sizeByConversation = new Map(
+    sizes.data?.sizes.map(({ conversationId, size }) => [conversationId, size]),
+  );
   const now = useCoarseNow(undefined, { enabled: !!data?.kept.length });
   const unsupported =
     !data &&
@@ -105,9 +204,14 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
         const status = row.discardPending
           ? 'Discard did not finish'
           : FOLDER_STATE_LABEL[row.folderState];
+        const descriptionId =
+          showSizes && row.folderState === 'present'
+            ? `${sizeId}-${row.conversationId}`
+            : undefined;
         return (
           <PageRow
             key={row.conversationId}
+            aria-describedby={descriptionId}
             className="project-kept-worktrees__row-actions"
             title={row.title}
             onSelect={() =>
@@ -123,6 +227,17 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
                 <time dateTime={row.lastActivityAt}>
                   {relativeTimeAgoFromIso(row.lastActivityAt, now)}
                 </time>
+                {descriptionId && (
+                  <WorktreeSize
+                    id={descriptionId}
+                    size={
+                      sizeByConversation.get(row.conversationId) ??
+                      (sizes.isError || sizes.data?.complete
+                        ? { state: 'unreadable' }
+                        : undefined)
+                    }
+                  />
+                )}
               </>
             }
             statusPlacement="label"

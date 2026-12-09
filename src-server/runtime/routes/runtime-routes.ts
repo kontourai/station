@@ -1035,6 +1035,7 @@ import {
 } from '../../services/projects/project-s3-sources.js';
 import type { ProjectService } from '../../services/projects/project-service.js';
 import { resolveProjectWorkspacePath } from '../../services/projects/project-workspace-path.js';
+import { createProjectWorktreeSizer } from '../../services/projects/project-worktree-sizes.js';
 import type { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
 import { orchestrationSessionWorkspaceDirectory } from '../../services/projects/session-workspace-directory.js';
 import { createTaskBasisAppReadModule } from '../../services/projects/task-basis-app-read-module.js';
@@ -12588,6 +12589,12 @@ export function configureRuntimeRoutes(
   );
   const projectWorktreeSettlements = context.worktreeOutputSettlements?.();
   if (context.orchestrationEventStore && projectWorktreeSettlements) {
+    const keptWorktreeSizesPreview = context.featurePreviews.bind({
+      id: 'kept-worktree-sizes',
+      label: 'Kept worktree sizes',
+      description:
+        'Show how much disk each kept chat worktree uses. Station reads each folder to measure it.',
+    });
     context.app.route(
       '/api/projects',
       createProjectWorktreeRoutes({
@@ -12609,6 +12616,8 @@ export function configureRuntimeRoutes(
         authority: conversationReadAuthorityForRequest,
         current: isRequestPrincipalCurrent,
         canReachDiscard: (request) => !isAdmittedAccountBoundRequest(request),
+        sizesPreview: keptWorktreeSizesPreview,
+        measureSizes: createProjectWorktreeSizer(),
         canReadUnrecorded: (request) =>
           isPersonalHost &&
           conversationReadAuthorityForRequest(request).mode === 'personal' &&
