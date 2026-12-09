@@ -17,6 +17,7 @@ import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
+import { retryableUiChunk } from '../../lib/retryableUiChunk';
 import { hasRealSavedConnection } from '../../lib/saved-connections';
 import {
   checkServerHealth,
@@ -25,12 +26,11 @@ import {
 import { recordStationUse } from '../../lib/stationSwitcher';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
+import type { NavigationView } from '../../types';
 import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
-import type { HelpMenuController } from './HelpMenuController';
 import { HelpMenuSurface } from './HelpMenuSurface';
-import type { HeaderHelpPrompt } from './utils';
 
 /**
  * The notification dropdown renders nothing until it is opened (its own first
@@ -61,14 +61,16 @@ const loadNotificationHistory = () =>
     default: m.NotificationHistory,
   }));
 
+const importHelpMenu = retryableUiChunk(
+  'HelpMenuController',
+  () => import('./HelpMenuController'),
+);
 const loadHelpMenu = () =>
-  import('./HelpMenuController').then((module) => ({
-    default: module.HelpMenuController,
-  }));
+  importHelpMenu().then((module) => ({ default: module.HelpMenuController }));
 const loadOverflowMenu = () =>
   import('./OverflowMenu').then((m) => ({ default: m.OverflowMenu }));
 interface HeaderActionsProps {
-  helpPrompts: HeaderHelpPrompt[];
+  currentView?: NavigationView;
   showHelp: boolean;
   showNotifications: boolean;
   showOverflow: boolean;
@@ -76,7 +78,6 @@ interface HeaderActionsProps {
   onCloseHelp: () => void;
   onCloseNotifications: () => void;
   onCloseOverflow: () => void;
-  onHelpPrompt: Parameters<typeof HelpMenuController>[0]['onSelectPrompt'];
   onOpenConnections: () => void;
   /** Opens the Station page; the Station menu's Manage Station. */
   onOpenStation: () => void;
@@ -192,7 +193,7 @@ function StationSwitchShortcut({ onToggle }: { onToggle: () => void }) {
 }
 
 export function HeaderActions({
-  helpPrompts,
+  currentView,
   showHelp,
   showNotifications,
   showOverflow,
@@ -200,7 +201,6 @@ export function HeaderActions({
   onCloseHelp,
   onCloseNotifications,
   onCloseOverflow,
-  onHelpPrompt,
   onOpenConnections,
   onOpenStation,
   onOpenProfile,
@@ -209,6 +209,24 @@ export function HeaderActions({
   onToggleOverflow,
   onViewAllNotifications,
 }: HeaderActionsProps) {
+  const [keepHelpMounted, setKeepHelpMounted] = useState(false);
+  useEffect(() => {
+    if (keepHelpMounted) return;
+    if (showHelp) {
+      setKeepHelpMounted(true);
+      return;
+    }
+    // Let Help warm its engine catalog after startup, before the first open.
+    const preload = () => setKeepHelpMounted(true);
+    if (typeof globalThis.requestIdleCallback === 'function') {
+      const handle = globalThis.requestIdleCallback(preload, {
+        timeout: 2_000,
+      });
+      return () => globalThis.cancelIdleCallback?.(handle);
+    }
+    const timer = setTimeout(preload, 0);
+    return () => clearTimeout(timer);
+  }, [keepHelpMounted, showHelp]);
   const profile = usePlatformProfile();
   const stationConditions = useStationConditions();
   const { activeConnection, connections, setActiveConnection } =
@@ -260,13 +278,9 @@ export function HeaderActions({
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.
   const [hasOpenedNotifications, setHasOpenedNotifications] = useState(false);
-  const [hasOpenedHelp, setHasOpenedHelp] = useState(false);
   useEffect(() => {
     if (showNotifications) setHasOpenedNotifications(true);
   }, [showNotifications]);
-  useEffect(() => {
-    if (showHelp) setHasOpenedHelp(true);
-  }, [showHelp]);
 
   /**
    * #2081. A plain toggle on `onClick` could not close this
@@ -575,7 +589,7 @@ export function HeaderActions({
         )}
       </div>
 
-      {(showHelp || hasOpenedHelp) && (
+      {(showHelp || keepHelpMounted) && (
         <LazyBoundary
           load={loadHelpMenu}
           unavailable={(onRetry) =>
@@ -585,11 +599,22 @@ export function HeaderActions({
           }
           componentProps={{
             isOpen: showHelp,
-            prompts: helpPrompts,
+            currentView,
             onClose: onCloseHelp,
-            onSelectPrompt: onHelpPrompt,
           }}
-          pending={null}
+          pending={
+            showHelp
+              ? createPortal(
+                  <p
+                    className="menu-surface app-toolbar__help-menu"
+                    role="status"
+                  >
+                    Loading help…
+                  </p>,
+                  document.body,
+                )
+              : null
+          }
         />
       )}
 

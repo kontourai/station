@@ -652,44 +652,6 @@ export function supersededPickNote(standing: ApprovalMode): string {
   return `Your approval pick was not applied: another device had already set it to **${approvalModeLabel(standing)}**.`;
 }
 
-/**
- * #2436 migration: a pick persisted by `main` (an `approvalMode` inside the
- * model-options bags) or by the unreleased #2449 branch (`pendingApprovalMode`
- * / `approvalModeOverride`) becomes a queued pick, so the server records it on
- * the next send. A persisted full access is dropped in every form (pending,
- * confirmed, or in a bag `main` resent every turn) rather than re-escalated
- * from stale state.
- */
-export function migratedApprovalPick(persisted: {
-  pendingApprovalMode?: unknown;
-  approvalModeOverride?: unknown;
-  requestedProviderOptions?: Record<string, unknown>;
-  providerOptions?: Record<string, unknown>;
-}): ApprovalMode | undefined {
-  // Even an unsent pending full access is dropped: re-escalating from state
-  // persisted before a reload is never what a later reader expects, and a
-  // pick of full access now needs an authority the old build never checked.
-  if (isApprovalMode(persisted.pendingApprovalMode))
-    return persisted.pendingApprovalMode === 'ask' ||
-      persisted.pendingApprovalMode === 'auto'
-      ? persisted.pendingApprovalMode
-      : undefined;
-  const confirmed = isApprovalMode(persisted.approvalModeOverride)
-    ? persisted.approvalModeOverride
-    : (persisted.requestedProviderOptions ?? persisted.providerOptions)
-        ?.approvalMode;
-  return confirmed === 'ask' || confirmed === 'auto' ? confirmed : undefined;
-}
-
-/** `bag` without a legacy `approvalMode`; the same reference when it has none. */
-export function withoutLegacyApprovalMode(
-  bag: Record<string, unknown> | undefined,
-): Record<string, unknown> | undefined {
-  if (!bag || !('approvalMode' in bag)) return bag;
-  const { approvalMode: _dropped, ...rest } = bag;
-  return rest;
-}
-
 /** Risk and neutral conversation changes stay distinct on the setup trigger. */
 export function approvalChoiceIndicators({
   mode,
