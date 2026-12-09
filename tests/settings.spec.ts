@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { ensureChatDockOpen } from './helpers/agents-journey';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { openHeaderSettings } from './helpers/orchestration';
 
@@ -801,8 +802,9 @@ test.describe('Settings', () => {
 
 test('Save remains clickable above an open resized dock', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/settings?dock=open');
+  await page.goto('/settings');
   await openAgentDefaults(page);
+  await ensureChatDockOpen(page);
   const prompt = page.locator('#systemPrompt');
   await prompt.fill(`${await prompt.inputValue()}\nDock occlusion check`);
   const save = page.locator('.settings__save-pill-btn');
@@ -1215,6 +1217,7 @@ test.describe('Settings discovery and preferences', () => {
     await page
       .getByRole('link', { name: 'Settings test models', exact: true })
       .click();
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await expect(
       page.getByRole('button', { name: 'Remove Alpha from favorites' }),
     ).toBeVisible();
