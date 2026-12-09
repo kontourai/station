@@ -1042,9 +1042,9 @@ export function inputRequestAnswerTexts(
 // --- Decisions -----------------------------------------------------------
 
 type ApprovalChoice =
-  | (InputRequestDecisionOption & {
-      decision: 'accept' | 'acceptForSession' | 'decline';
-    })
+  | (InputRequestDecisionOption & { decision: 'accept' })
+  | (InputRequestDecisionOption & { decision: 'acceptForSession' })
+  | (InputRequestDecisionOption & { decision: 'decline' })
   | { decision: 'cancel' };
 
 export interface ApprovalDecisionRequest {
