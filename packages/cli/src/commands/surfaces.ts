@@ -78,6 +78,7 @@ import {
   runKnowledgeReindex,
   runKnowledgeSearch,
 } from './knowledge.js';
+import { runSetupBundleCommand } from './setup-bundle.js';
 import { runWalkthroughCommand } from './walkthrough.js';
 
 /**
@@ -1869,6 +1870,9 @@ export async function runSurfaceCommand(
       return;
     case 'monitoring':
       await runMonitoringCommand(args);
+      return;
+    case 'setup-bundle':
+      await runSetupBundleCommand(args);
       return;
     case 'schedule':
       await runScheduleCommand(args);

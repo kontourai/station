@@ -64,6 +64,12 @@ coverage.
 It accepts the built-ins plus bounded legacy and registry-namespaced publisher
 IDs; see the [publisher ID grammar](usage-telemetry.md#plugin-publishers).
 
+`@kontourai/station-contracts/setup-bundle` validates the closed v1
+`station.setup-bundle` JSON envelope and its [operator API](api.md#portable-setup-bundles).
+The portable fields reuse the Project, Layout, Agent, Skill Markdown and
+scheduler contracts. The server checks resource names and credential shapes and
+resolves named references against the destination Station.
+
 ## Ownership rules
 
 - This package owns stable cross-package types and constants. Existing domain
