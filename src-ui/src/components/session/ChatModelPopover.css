@@ -6,6 +6,19 @@
   --responsive-header-padding: var(--k-space-2) var(--k-space-3);
 }
 
+.composer-popover-overlay[data-anchored][data-anchor-side="above"]
+  .chat-model-popover {
+  max-height: calc(
+    var(--responsive-anchor-top) - var(--app-toolbar-total-height) -
+    var(--k-space-2) * 2
+  );
+  overflow-y: hidden;
+}
+
+.chat-model-popover > :not(.chat-model-popover__catalog) {
+  flex-shrink: 0;
+}
+
 .chat-model-popover__footer,
 .chat-model-popover__catalog {
   padding-inline: var(--k-space-3);

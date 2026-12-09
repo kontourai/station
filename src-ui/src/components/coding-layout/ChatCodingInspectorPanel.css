@@ -39,3 +39,7 @@
   background: inherit;
   animation: none;
 }
+
+.chat-inspector__details .session-context-card__footer {
+  display: grid;
+}

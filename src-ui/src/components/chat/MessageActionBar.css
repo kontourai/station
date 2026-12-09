@@ -25,6 +25,7 @@
 }
 
 .message-action-bar__meta {
+  order: -1;
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
