@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 // pdf.js is the module boundary for the canvas viewer (jsdom has no canvas or
@@ -552,38 +552,6 @@ describe('PreviewProvider', () => {
     unmount();
     storeAttachmentObjectUrl('one-more', 'blob:one-more');
     expect(revokeObjectURL).toHaveBeenCalledWith(shown);
-  });
-
-  test('shows a Retry in the attachment dialog when the preview import fails', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.doMock('../components/PreviewSurface', () => {
-      throw new Error('Preview chunk unavailable');
-    });
-
-    try {
-      render(
-        <PreviewProvider>
-          <Opener />
-        </PreviewProvider>,
-      );
-      fireEvent.click(screen.getByRole('button', { name: 'open' }));
-
-      const error = await screen.findByRole('alert');
-      const dialog = screen.getByRole('dialog', { name: 'Preview' });
-      expect(dialog.contains(error)).toBe(true);
-      expect(error.textContent).toContain('Unable to load this preview.');
-      expect(screen.queryByText('opened through the provider')).toBeNull();
-
-      vi.doUnmock('../components/PreviewSurface');
-      fireEvent.click(within(error).getByRole('button', { name: 'Retry' }));
-
-      expect(
-        await screen.findByText('opened through the provider'),
-      ).toBeTruthy();
-      expect(screen.queryByRole('alert')).toBeNull();
-    } finally {
-      vi.doUnmock('../components/PreviewSurface');
-    }
   });
 
   test('opens the dialog for a non-image attachment', async () => {

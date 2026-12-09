@@ -258,6 +258,36 @@ describe('HeaderActions deferred dropdowns', () => {
     expect(stubs.releaseLaunchOwner).toHaveBeenCalledOnce();
   });
 
+  test('opening Help after a failed idle load renders prompts without an alert', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const rejectImport = vi.fn(() => {
+      throw new Error('Help chunk unavailable during idle');
+    });
+    vi.doMock('../components/header/HelpMenuController', rejectImport);
+
+    try {
+      const view = render(header());
+      await waitFor(() => expect(rejectImport).toHaveBeenCalledOnce());
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      vi.doUnmock('../components/header/HelpMenuController');
+      view.rerender(header({ showHelp: true }));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(
+        await screen.findByRole('button', { name: 'Check my Station' }),
+      ).toBeVisible();
+      expect(screen.queryByRole('alert')).toBeNull();
+    } finally {
+      vi.doUnmock('../components/header/HelpMenuController');
+      consoleError.mockRestore();
+    }
+  });
+
   test('a Help import rejected during idle has a focused Retry when opened', async () => {
     const consoleError = vi
       .spyOn(console, 'error')

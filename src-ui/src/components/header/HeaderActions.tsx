@@ -62,12 +62,17 @@ const loadNotificationHistory = () =>
     default: m.NotificationHistory,
   }));
 
-const importHelpMenu = retryableUiChunk(
-  'HelpMenuController',
-  () => import('./HelpMenuController'),
-);
-const loadHelpMenu = () =>
-  importHelpMenu().then((module) => ({ default: module.HelpMenuController }));
+function createHelpMenuLoad() {
+  const chunk = retryableUiChunk(
+    'HelpMenuController',
+    () => import('./HelpMenuController'),
+  );
+  return {
+    load: () =>
+      chunk.load().then((module) => ({ default: module.HelpMenuController })),
+    resetFailure: chunk.resetFailure,
+  };
+}
 const loadOverflowMenu = () =>
   import('./OverflowMenu').then((m) => ({ default: m.OverflowMenu }));
 interface HeaderActionsProps {
@@ -155,6 +160,38 @@ function ConnectionNameHint({
  * filter once there are enough to need one, so the chord then Enter flips back.
  */
 const STATION_SWITCH_WHEN = { not: 'browserFocused' } as const;
+function HelpMenuPending() {
+  return createPortal(
+    <div className="menu-surface app-toolbar__help-menu">
+      <SkeletonBlock count={1} label="Loading help" />
+    </div>,
+    document.body,
+  );
+}
+
+function HelpMenuLoadFailure({
+  isOpen,
+  onClose,
+  onRetry,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  onRetry: () => void;
+}) {
+  const [retryOnOpen, setRetryOnOpen] = useState(!isOpen);
+  const retried = useRef(false);
+  if (!isOpen && !retryOnOpen) setRetryOnOpen(true);
+  useEffect(() => {
+    if (!isOpen || !retryOnOpen || retried.current) return;
+    retried.current = true;
+    onRetry();
+  }, [isOpen, onRetry, retryOnOpen]);
+
+  if (!isOpen) return null;
+  if (retryOnOpen) return <HelpMenuPending />;
+  return <HelpMenuUnavailable onClose={onClose} onRetry={onRetry} />;
+}
+
 function HelpMenuUnavailable({
   onClose,
   onRetry,
@@ -210,6 +247,7 @@ export function HeaderActions({
   onToggleOverflow,
   onViewAllNotifications,
 }: HeaderActionsProps) {
+  const [helpMenu] = useState(createHelpMenuLoad);
   const [keepHelpMounted, setKeepHelpMounted] = useState(false);
   useEffect(() => {
     if (keepHelpMounted) return;
@@ -592,27 +630,23 @@ export function HeaderActions({
 
       {(showHelp || keepHelpMounted) && (
         <LazyBoundary
-          load={loadHelpMenu}
-          unavailable={(onRetry) =>
-            showHelp ? (
-              <HelpMenuUnavailable onClose={onCloseHelp} onRetry={onRetry} />
-            ) : null
-          }
+          load={helpMenu.load}
+          unavailable={(onRetry) => (
+            <HelpMenuLoadFailure
+              isOpen={showHelp}
+              onClose={onCloseHelp}
+              onRetry={() => {
+                helpMenu.resetFailure();
+                onRetry();
+              }}
+            />
+          )}
           componentProps={{
             isOpen: showHelp,
             currentView,
             onClose: onCloseHelp,
           }}
-          pending={
-            showHelp
-              ? createPortal(
-                  <div className="menu-surface app-toolbar__help-menu">
-                    <SkeletonBlock count={1} label="Loading help" />
-                  </div>,
-                  document.body,
-                )
-              : null
-          }
+          pending={showHelp ? <HelpMenuPending /> : null}
         />
       )}
 

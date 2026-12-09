@@ -20,23 +20,32 @@ function failedChunkUrl(error: unknown, chunk: string): URL | undefined {
 export function retryableUiChunk<Module extends object>(
   chunk: string,
   load: () => Promise<Module>,
-): () => Promise<Module> {
-  let recovered: Module | undefined;
+) {
+  let attempt: Promise<Module> | undefined;
+  let failed = false;
   let failedUrl: URL | undefined;
   let retries = 0;
 
-  return async () => {
-    if (recovered) return recovered;
+  const start = async () => {
     try {
       if (!failedUrl) return await load();
       const retry = new URL(failedUrl);
       retry.searchParams.set('station-retry', String(++retries));
       const module: Module = await import(/* @vite-ignore */ retry.href);
-      recovered = module;
       return module;
     } catch (error) {
+      failed = true;
       failedUrl ??= failedChunkUrl(error, chunk);
       throw error;
     }
+  };
+  return {
+    load: () => (attempt ??= start()),
+    resetFailure() {
+      if (failed) {
+        failed = false;
+        attempt = undefined;
+      }
+    },
   };
 }
