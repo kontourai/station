@@ -14,7 +14,11 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { promisify } from 'node:util';
-import { pairingScopePresetString } from '@kontourai/station-contracts/environment-security';
+import {
+  PAIRING_SCOPE_CODING_EXEC,
+  PAIRING_SCOPE_PRESETS,
+  pairingScopePresetString,
+} from '@kontourai/station-contracts/environment-security';
 import { expect } from '@playwright/test';
 import { localLabEnvironment } from '../scripts/lib/local-collaboration-process.mjs';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
@@ -921,7 +925,7 @@ async function delegateFromController(
   // prerequisite. Callers that intentionally send duplicates (redelivery,
   // race) issue each request explicitly.
   return api(fixture.controller.api, 'POST', '/api/orchestration/delegations', {
-    body: { prompt, target },
+    body: { prompt, target, clientTurnId: attemptIdFor('dispatch') },
     headers: operatorHeaders(fixture.controllerOperator),
   });
 }
@@ -953,7 +957,7 @@ async function delegateAttemptFromController(
   // in buildFixture. Callers that intentionally send duplicates (redelivery,
   // the race test) issue each request explicitly.
   return api(fixture.controller.api, 'POST', '/api/orchestration/delegations', {
-    body: { prompt, target, attemptId },
+    body: { prompt, target, attemptId, clientTurnId: attemptId },
     headers: operatorHeaders(fixture.controllerOperator),
   });
 }
@@ -1058,7 +1062,7 @@ async function postAttemptThroughLostAckProxy(
       'POST',
       '/api/orchestration/delegations',
       {
-        body: { prompt, target, attemptId },
+        body: { prompt, target, attemptId, clientTurnId: attemptId },
         headers: operatorHeaders(fixture.controllerOperator),
       },
     );
@@ -1497,6 +1501,27 @@ test.describe
       test.setTimeout(600_000);
       test.fixme(setupError !== undefined, 'setup failed');
       const current = fixture!;
+      const waitForCompletion = async (started: ApiResult) => {
+        const taskId = ((started.payload as JsonRecord).data as JsonRecord)
+          .taskId as string;
+        expect(taskId).toBeTruthy();
+        await poll(
+          'the control turn to finish on the receiver',
+          120_000,
+          async () => {
+            const response = await api(
+              current.receiver.api,
+              'GET',
+              `/api/orchestration/delegations/${encodeURIComponent(taskId)}`,
+              { headers: operatorHeaders(current.delegationCredential) },
+            );
+            const data = (response.payload as JsonRecord)?.data as
+              | JsonRecord
+              | undefined;
+            return response.status === 200 && data?.status === 'completed';
+          },
+        );
+      };
       const portable = await delegateFromController(
         current,
         delegationTarget(current) as unknown as JsonRecord,
@@ -1510,17 +1535,41 @@ test.describe
         current.receiverEnvironmentId,
       );
       expect(portableResolution.preparation).toBeUndefined();
+      await waitForCompletion(portable);
 
-      const directory = await delegateFromController(
-        current,
-        {
-          environment: { kind: 'saved', id: current.receiverEnvironmentId },
-          agent: current.museAgentSlug,
-          workspace: { kind: 'directory', cwd: current.receiverExecutionRoot },
-        },
-        `Return this token unchanged: directory-control-${Date.now()}`,
+      const target = {
+        environment: { kind: 'saved', id: current.receiverEnvironmentId },
+        agent: current.museAgentSlug,
+        workspace: { kind: 'directory', cwd: current.receiverExecutionRoot },
+      };
+      const prompt = `Return this token unchanged: directory-control-${Date.now()}`;
+      const refused = await delegateFromController(current, target, prompt);
+      expect(refused.status, JSON.stringify(refused.payload)).toBe(400);
+      expect((refused.payload as JsonRecord).error).toContain(
+        'choose a working folder',
       );
-      expect(directory.status, JSON.stringify(directory.payload)).toBe(200);
+
+      const scopePath = `/api/pairing/devices/${encodeURIComponent(current.peerDeviceId)}/scope`;
+      const headers = operatorHeaders(current.receiverOperator);
+      const scope = PAIRING_SCOPE_PRESETS.delegation;
+      const promoted = await api(current.receiver.api, 'POST', scopePath, {
+        body: { scope: [...scope, PAIRING_SCOPE_CODING_EXEC] },
+        headers,
+      });
+      expect(promoted.status, JSON.stringify(promoted.payload)).toBe(200);
+
+      let directory: ApiResult;
+      try {
+        directory = await delegateFromController(current, target, prompt);
+        expect(directory.status, JSON.stringify(directory.payload)).toBe(200);
+        await waitForCompletion(directory);
+      } finally {
+        const restored = await api(current.receiver.api, 'POST', scopePath, {
+          body: { scope },
+          headers,
+        });
+        expect(restored.status, JSON.stringify(restored.payload)).toBe(200);
+      }
       const directoryResolution = (
         (directory.payload as JsonRecord).data as JsonRecord
       ).resolution as JsonRecord;
@@ -1585,6 +1634,7 @@ test.describe
         {
           body: {
             message: `Return this token unchanged: ${followToken}`,
+            clientTurnId: followToken,
             environmentId: current.receiverEnvironmentId,
           },
           headers: operatorHeaders(current.controllerOperator),
@@ -2106,6 +2156,7 @@ test.describe
             prompt: claimedPrompt,
             target: delegationTarget(current) as unknown as JsonRecord,
             attemptId: claimedAttemptId,
+            clientTurnId: claimedAttemptId,
           },
           headers: operatorHeaders(secondCredential),
         },
@@ -2144,6 +2195,7 @@ test.describe
         {
           body: {
             prompt: 'direct receiver check',
+            clientTurnId: attemptIdFor('direct'),
             target: delegationTarget(current, {
               resourceId: OTHER_REMOTE_CANONICAL,
             }) as unknown as JsonRecord,
@@ -2240,9 +2292,9 @@ test.describe
       test.fixme(setupError !== undefined, 'setup failed');
       const current = fixture!;
       const baseline = await captureEffectBaseline(current);
-      // A peer credential saved under an environmentId the receiver will not
-      // confirm back: the controller's portable pre-wire check must refuse
-      // locally, before any dispatch.
+      const peerLabel = 'Portable proof misnamed environment';
+      // The controller must refuse before dispatch when a different Station
+      // answers at the saved address.
       const misnamed = await api(
         current.controller.api,
         'POST',
@@ -2253,7 +2305,7 @@ test.describe
             apiBase: current.receiver.api,
             credential: current.delegationCredential,
             scope: current.delegationScope,
-            label: 'Portable proof misnamed environment',
+            label: peerLabel,
           },
           headers: operatorHeaders(current.controllerOperator),
         },
@@ -2265,11 +2317,11 @@ test.describe
           environmentId: 'portable-proof-wrong-environment',
         }) as unknown as JsonRecord,
       );
-      expectPortableRefusal(
-        refused,
-        'receiver_execution_not_offered',
-        'This Station does not currently offer execution for the requested Project resource.',
-      );
+      expect(refused.status, JSON.stringify(refused.payload)).toBe(400);
+      expect(refused.payload).toEqual({
+        success: false,
+        error: `Paired Station '${peerLabel}' is not ready: Identity mismatch · a different Station answers at this address`,
+      });
       const removed = await api(
         current.controller.api,
         'DELETE',
@@ -2358,6 +2410,7 @@ test.describe
         {
           body: {
             message: 'follow-up after withdrawal',
+            clientTurnId: attemptIdFor('withdrawn'),
             environmentId: current.receiverEnvironmentId,
           },
           headers: operatorHeaders(current.controllerOperator),
