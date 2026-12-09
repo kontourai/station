@@ -2572,8 +2572,10 @@ whole test run.
   pool's `queue/` directory, and only the earliest N live tickets may claim a
   slot. A ticket whose waiter died is removed by the next reader.
 - The wait is bounded. After `STATION_HEAVY_CHECK_SLOT_WAIT_MS` (default 30
-  minutes) the check fails with exit status 1 and names the holders. It never
-  passes without running.
+  minutes) the slot runner exits with status 1 and names the holders. For a
+  slotted pre-push step, the hook reports an infrastructure failure, prints
+  the reproduction command, and refuses the push. A check that reaches a
+  finding prints its own guidance and also refuses the push.
 - A slotted check started inside another one (for example `test:focused`
   inside `docs:truth:gate`) runs under its ancestor's slot and prints one line
   naming it. `STATION_HEAVY_CHECK_SLOT_HELD` names the holder's exact claim
