@@ -263,18 +263,17 @@ test('keeps direct pairing methods usable at 390px without an advanced detour', 
   await expect(page.getByText(/Found a Station/)).toBeVisible();
   const deviceName = page.getByLabel('Name this device');
   await expect(deviceName).toHaveValue(/^[^·]+ · (?:HeadlessChrome|Chrome)$/);
-  await expect(page.getByRole('button', { name: 'Scan code' })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  );
   await expect(
-    page.getByRole('button', { name: 'Enter manually' }),
+    page.getByRole('button', { name: 'Scan a QR code' }),
+  ).toHaveAttribute('aria-pressed', 'false');
+  await expect(
+    page.getByRole('button', { name: 'Enter a pairing code' }),
   ).toHaveAttribute('aria-pressed', 'true');
 
   await deviceName.fill('Laptop browser');
   await page.setViewportSize({ width: 390, height: 520 });
   await expect(
-    page.getByRole('button', { name: 'Enter manually' }),
+    page.getByRole('button', { name: 'Enter a pairing code' }),
   ).toBeVisible();
   const cancel = page.getByRole('button', { name: 'Back' });
   await cancel.scrollIntoViewIfNeeded();
@@ -626,9 +625,9 @@ test('without a camera the manager types the code instead of scanning it', async
     await expect(
       page.getByRole('heading', { name: 'Enter a pairing code' }),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Scan code' })).toHaveCount(
-      0,
-    );
+    await expect(
+      page.getByRole('button', { name: 'Scan a QR code' }),
+    ).toHaveCount(0);
     await expect(
       page.getByRole('textbox', { name: 'Pairing code', exact: true }),
     ).toBeVisible();

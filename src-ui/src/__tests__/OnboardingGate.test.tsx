@@ -259,6 +259,9 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
     attemptLocalSelfProvisionOnce: (
       ...args: Parameters<typeof attemptLocalSelfProvisionOnceMock>
     ) => attemptLocalSelfProvisionOnceMock(...args),
+    // The phone welcome's inline code card saves through the real connection
+    // store, which this suite does not mount; its own suite covers it.
+    usePairedDeviceCompletion: () => async () => null,
     ConnectionManagerModal: ({
       isOpen,
       initialPanel,
@@ -269,8 +272,10 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
       onPairingSucceeded,
       renderConnectionDetails,
       onApprovalPending,
+      pairingClientChannel,
     }: {
       onApprovalPending?: (pending: PendingPairingExchange) => void;
+      pairingClientChannel?: string;
       isOpen: boolean;
       renderConnectionDetails?: (connection: SavedConnection) => ReactNode;
       initialPanel?: string;
@@ -286,6 +291,9 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
           Connection manager: {initialPanel ?? 'list'}
           <output data-testid="connection-manager-pairing-payload">
             {initialPairingPayload ?? ''}
+          </output>
+          <output data-testid="connection-manager-pairing-channel">
+            {pairingClientChannel ?? ''}
           </output>
           {pairingLinkError && <div role="alert">{pairingLinkError}</div>}
           {listFooterContent}
@@ -938,6 +946,74 @@ describe('OnboardingGate', () => {
       screen.getByRole('button', { name: 'Review and enable' }),
     ).toBeTruthy();
   });
+
+  test.each([
+    [
+      'a browser page on a Nightly Station',
+      false,
+      undefined,
+      'nightly',
+      'nightly',
+    ],
+    [
+      'a browser page on a released Station',
+      false,
+      undefined,
+      'stable',
+      'stable',
+    ],
+    [
+      'a browser page on an older Station that names no channel',
+      false,
+      undefined,
+      undefined,
+      'stable',
+    ],
+    [
+      'a browser page on a source checkout',
+      false,
+      undefined,
+      'source-checkout',
+      'stable',
+    ],
+    [
+      'the Nightly desktop app, whatever the Station says',
+      true,
+      'nightly',
+      'stable',
+      'nightly',
+    ],
+    [
+      'the released desktop app on a Nightly Station',
+      true,
+      'stable',
+      'nightly',
+      'stable',
+    ],
+    ['a development desktop build', true, 'dev', 'nightly', 'stable'],
+  ] as const)(
+    'Connect a device makes links for the app that matches %s (#6048)',
+    (_name, isTauri, channel, buildChannel, expected) => {
+      currentStatus = {
+        ...chatReadyStatus(),
+        build: buildChannel ? { channel: buildChannel } : undefined,
+      } as SystemStatus;
+      platformProfile = {
+        ...platformProfile,
+        isTauri,
+        ...(channel ? { channel } : {}),
+      } as typeof platformProfile;
+      openConnectionsModal({ mode: 'pair-host' });
+      render(
+        <OnboardingGate>
+          <div>App</div>
+        </OnboardingGate>,
+      );
+      expect(
+        screen.getByTestId('connection-manager-pairing-channel').textContent,
+      ).toBe(expected);
+    },
+  );
 
   test('consumes a connection request emitted before the deferred owner mounts', () => {
     currentStatus = chatReadyStatus();
@@ -1770,9 +1846,7 @@ describe('OnboardingGate', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Connect to your Station',
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Scan pairing QR code' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Scan a QR code' }));
     expect(screen.getByText('Connection manager: pair-device')).toBeTruthy();
   });
 
@@ -1795,7 +1869,7 @@ describe('OnboardingGate', () => {
       </OnboardingGate>,
     );
     const connect = await screen.findByRole('button', {
-      name: 'Scan pairing QR code',
+      name: 'Scan a QR code',
     });
     const presentSpy = vi.spyOn(bannerStore, 'present');
     const dismissSpy = vi.spyOn(bannerStore, 'dismiss');
@@ -1811,7 +1885,7 @@ describe('OnboardingGate', () => {
       </OnboardingGate>,
     );
 
-    expect(screen.getByRole('button', { name: 'Scan pairing QR code' })).toBe(
+    expect(screen.getByRole('button', { name: 'Scan a QR code' })).toBe(
       connect,
     );
     expect(dismissSpy).not.toHaveBeenCalledWith(BANNER_IDS.deviceConnection);
@@ -2387,9 +2461,7 @@ describe('OnboardingGate', () => {
     );
 
     expect(screen.queryByText('App')).toBeNull();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Scan pairing QR code' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Scan a QR code' }));
     expect(screen.getByText('Connection manager: pair-device')).toBeTruthy();
   });
 

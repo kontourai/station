@@ -193,7 +193,7 @@ gains operator authority from that role.
 Group changes and operator-managed personal-token API actions also require per-action
 step-up. The group review names Devices whose stored grants would gain full
 access. If that list changes before confirmation, open a fresh review. The passkey session cannot read `GET /api/pairing/people`, so **People** on the
-Station page (open it from **Settings → Devices**) and its token controls are unavailable to that session today. The Desktop
+Station page (open it from **Settings → Pairing**) and its token controls are unavailable to that session today. The Desktop
 can list People through its independent home-possession grant, but that grant
 cannot change groups or manage other people's tokens; signing in does not elevate
 those independently admitted requests. Only the operator credential (host CLI)

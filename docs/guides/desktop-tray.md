@@ -90,6 +90,10 @@ actions: **Open Station UI (port N)** opens its validated UI listener and
 **Open API docs (port N)** opens Swagger UI at `/ui` on its validated API
 listener. A Desktop-owned sidecar exposes its API-docs port and labels the UI
 as the desktop app because there is no second browser UI listener to claim.
+**Devices with access** counts the devices and clients connected now
+("Devices with access: 1 device · 1 client") and opens that list in the
+Station window; it reads "unavailable" when the count cannot be read
+([tray](../../src-desktop/src/tray.rs)).
 
 The desktop app's **More actions** menu includes **Open desktop tray** on
 desktop targets. macOS and Windows ask the native status item to reveal its

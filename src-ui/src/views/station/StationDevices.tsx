@@ -14,6 +14,7 @@ import {
   type PairingScope,
   parsePairingScope,
 } from '@kontourai/station-contracts/environment-security';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import {
   STATION_GROUP_LABELS,
   type StationPerson,
@@ -552,7 +553,7 @@ export function StationDevices() {
       <Empty
         variant="compact"
         label="Devices appear here once you approve them"
-        description="Connect a phone or computer, and it appears here once you approve it."
+        description="Choose Connect a device to add a phone or computer."
       />
     );
   else {
@@ -622,7 +623,7 @@ export function StationDevices() {
   return (
     <div className="station-section">
       <PageCreateAction
-        label="Connect a device"
+        label={PAIRING_LABELS.connectDevice}
         phone="inline"
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />

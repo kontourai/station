@@ -140,7 +140,7 @@ use `coding:exec`, `approval:full-access`, `access:approve`, `access:devices` an
 back to Admin restores it. Moving a person to Member re-authenticates their
 devices' live terminal and voice connections and takes back any full access
 they had given, as removing the scope does. The operator changes a group
-under **People** on the Station page (open it from **Settings → Devices**) or with
+under **People** on the Station page (open it from **Settings → Pairing**) or with
 `PUT /api/pairing/people/:principalId/group`; there is no CLI command for it
 yet. When a Member's device asks for full access, the refusal says the group
 is what stops it and points the operator at People, adding the device's own
@@ -213,7 +213,7 @@ as a device, so revoking a device does not reset it.
 ### People, groups and access tokens
 
 A device approved with a person's verified identity or account is tied to that
-person (#3557). **People** on the Station page (open it from **Settings → Devices**), shown only to the operator,
+person (#3557). **People** on the Station page (open it from **Settings → Pairing**), shown only to the operator,
 lists everyone with a tied device, a group or a token, what each tied device
 may use, and their personal access tokens.
 
@@ -234,7 +234,7 @@ A **personal access token** (`stp_…`) lets a script or integration act as a
 person, with Read or Read & operate, expiring after 30 days, 90 days, a year, or
 never. It never exceeds what the person's group allows. The operator makes and
 revokes anyone's tokens on People; a person manages their own under **Settings
-→ Devices → Pairing → Your access tokens**, from a device tied to them (the
+→ Pairing → Your access tokens**, from a device tied to them (the
 panel does not appear on other devices). The secret is shown once, when the
 token is made. A person tied by a Station local account can hold tokens too
 (#3586): the token acts as the account without a browser session, sees only

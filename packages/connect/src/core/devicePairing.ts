@@ -368,7 +368,7 @@ const PAIRING_REQUEST_FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   insufficient_scope:
     'This Station refused this access request. Ask its operator to review permissions.',
   origin_forbidden:
-    'This page’s address isn’t on the Station’s allowed addresses, so nothing was sent. Scan the square code instead, or allow this address on the Station: Station › Devices with access › Allowed addresses.',
+    'This page’s address isn’t on the Station’s allowed addresses, so nothing was sent. Use the Station app instead (scan the QR code with your phone’s Camera app), or allow this address on the Station: Station › Devices with access › Allowed addresses.',
   invalid_request:
     'This Station rejected these pairing details. Check the code and the device name, then try again.',
   request_denied:

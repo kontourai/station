@@ -232,7 +232,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     let connected_clients = MenuItem::with_id(
         app,
         "tray-connected-clients",
-        "Paired devices: unavailable",
+        "Devices with access: unavailable",
         false,
         None::<&str>,
     )?;
@@ -517,7 +517,7 @@ impl PrimaryHealthTarget for NativePrimaryHealthTarget<'_> {
         set_menu_item_enabled(&state.connections, "Customize", model.navigation_enabled);
         set_menu_item_enabled(
             &state.connected_clients,
-            "Paired devices",
+            "Devices with access",
             model.navigation_enabled,
         );
         set_menu_item_enabled(
@@ -606,8 +606,8 @@ fn apply_poller_failure_ui(state: &TrayState) {
     set_menu_item_enabled(&state.connections, "Customize", false);
     let _ = state
         .connected_clients
-        .set_text("Paired devices: unavailable");
-    set_menu_item_enabled(&state.connected_clients, "Paired devices", false);
+        .set_text("Devices with access: unavailable");
+    set_menu_item_enabled(&state.connected_clients, "Devices with access", false);
     set_menu_item_enabled(&state.desktop_updates, "Desktop app updates", false);
     let _ = state.server_updates.set_text(SERVER_UPDATE_SETTINGS_LABEL);
     set_menu_item_enabled(&state.server_updates, "Connected server updates", false);
@@ -1709,10 +1709,10 @@ struct ConnectedClientsResponse {
 /// every unavailable authority/transport/shape path stays explicitly unknown.
 fn connected_clients_label(app: &AppHandle, context: &TrayContext) -> String {
     let Some(origin) = context.snapshot.api_origin.as_deref() else {
-        return "Paired devices: unavailable".to_string();
+        return "Devices with access: unavailable".to_string();
     };
     let Ok(credential) = crate::native_credential_for_origin(app, &origin) else {
-        return "Paired devices: unavailable".to_string();
+        return "Devices with access: unavailable".to_string();
     };
     let endpoint = format!("{origin}/api/client-presence/summary");
     let request = match ureq::http::Request::builder()
@@ -1722,11 +1722,11 @@ fn connected_clients_label(app: &AppHandle, context: &TrayContext) -> String {
         .body(Vec::new())
     {
         Ok(request) => request,
-        Err(_) => return "Paired devices: unavailable".to_string(),
+        Err(_) => return "Devices with access: unavailable".to_string(),
     };
     let mut response = match crate::native_http_agent().run(request) {
         Ok(response) if response.status().as_u16() == 200 => response,
-        _ => return "Paired devices: unavailable".to_string(),
+        _ => return "Devices with access: unavailable".to_string(),
     };
     let mut body = String::new();
     if response
@@ -1737,10 +1737,10 @@ fn connected_clients_label(app: &AppHandle, context: &TrayContext) -> String {
         .is_err()
         || body.len() as u64 > CONNECTED_CLIENTS_BODY_LIMIT
     {
-        return "Paired devices: unavailable".to_string();
+        return "Devices with access: unavailable".to_string();
     }
     connected_clients_label_from_body(&body)
-        .unwrap_or_else(|| "Paired devices: unavailable".to_string())
+        .unwrap_or_else(|| "Devices with access: unavailable".to_string())
 }
 
 fn connected_clients_label_from_body(body: &str) -> Option<String> {
@@ -1752,7 +1752,7 @@ fn connected_clients_label_from_body(body: &str) -> Option<String> {
         return None;
     }
     if parsed.connected_devices == 0 && parsed.connected_clients == 0 {
-        return Some("Paired devices: none connected".to_string());
+        return Some("Devices with access: none connected".to_string());
     }
     let devices = match parsed.connected_devices {
         1 => "1 device".to_string(),
@@ -1762,7 +1762,7 @@ fn connected_clients_label_from_body(body: &str) -> Option<String> {
         1 => "1 client".to_string(),
         count => format!("{count} clients"),
     };
-    Some(format!("Paired devices: {devices} · {clients}"))
+    Some(format!("Devices with access: {devices} · {clients}"))
 }
 
 fn station_core_update_url(manifest: &ServiceManifest) -> Result<String, String> {
@@ -3269,21 +3269,21 @@ mod tests {
                 r#"{"connectedClients":0,"connectedDevices":0,"observedAt":1}"#
             )
             .as_deref(),
-            Some("Paired devices: none connected")
+            Some("Devices with access: none connected")
         );
         assert_eq!(
             connected_clients_label_from_body(
                 r#"{"connectedClients":1,"connectedDevices":1,"observedAt":1}"#
             )
             .as_deref(),
-            Some("Paired devices: 1 device · 1 client")
+            Some("Devices with access: 1 device · 1 client")
         );
         assert_eq!(
             connected_clients_label_from_body(
                 r#"{"connectedClients":5,"connectedDevices":2,"observedAt":1}"#
             )
             .as_deref(),
-            Some("Paired devices: 2 devices · 5 clients")
+            Some("Devices with access: 2 devices · 5 clients")
         );
         assert!(connected_clients_label_from_body("not-json").is_none());
         assert!(connected_clients_label_from_body(

@@ -23,61 +23,55 @@ final class StationRuntimeSmokeTests: XCTestCase {
             app.activate()
         }
 
-        let scan = app.buttons["Scan pairing QR code"]
+        // The welcome leads with the Camera app steps, then the inline code
+        // card (first-run-09, #6048). Its heading is the startup receipt.
+        let cameraSteps = app.staticTexts[
+            "Scan the code on your computer with your phone’s Camera app"
+        ]
         XCTAssertTrue(
-            waitForElement(scan, budget: 90),
-            "Station never exposed the fresh-phone QR welcome. Accessibility hierarchy:\n\(app.debugDescription)"
+            waitForElement(cameraSteps, budget: 90),
+            "Station never exposed the fresh-phone welcome. Accessibility hierarchy:\n\(app.debugDescription)"
         )
         if dismissSystemAlertIfPresent() {
             app.activate()
         }
-        XCTAssertTrue(scan.waitForExistence(timeout: 5))
-        XCTAssertTrue(scan.isHittable)
+        XCTAssertTrue(cameraSteps.waitForExistence(timeout: 5))
         let appFrame = app.frame
-        assertVisibleAction(scan, within: appFrame, label: "Scan pairing QR code")
-        let manual = app.buttons["Enter a pairing code"]
-        XCTAssertTrue(manual.isHittable)
-        assertVisibleAction(manual, within: appFrame, label: "Enter a pairing code")
+        assertContained(cameraSteps.frame, within: appFrame, label: "Camera app steps")
         XCTAssertFalse(app.buttons["Toggle menu"].exists,
                        "The protected workspace must not mount before a Station is configured.")
 
-        manual.tap()
-        let manualAddress = app.textFields["Station server address"]
-        if !manualAddress.waitForExistence(timeout: 2) {
-            if dismissSystemAlertIfPresent() {
-                app.activate()
-            }
-        }
-        XCTAssertTrue(
-            tap(manual, until: manualAddress, budget: 20),
-            "Manual pairing did not expose its Station address. Accessibility hierarchy:\n\(app.debugDescription)"
-        )
+        // The code card is inline, under the steps, with the real fields.
         let code = app.textFields["Pairing code"]
-        XCTAssertTrue(code.exists)
-        let manualTitle = app.staticTexts["Enter a pairing code"]
-        XCTAssertTrue(manualTitle.exists)
-        assertContained(manualAddress.frame, within: appFrame, label: "manual Station address")
+        let cardAddress = app.textFields["Station address"]
+        XCTAssertTrue(code.exists, "The inline code card has no Pairing code field. Accessibility hierarchy:\n\(app.debugDescription)")
+        XCTAssertTrue(cardAddress.exists)
+        XCTAssertGreaterThan(code.frame.minY, cameraSteps.frame.minY,
+                             "The code card must follow the Camera app steps.")
         assertContained(code.frame, within: appFrame, label: "Pairing code")
-        let manualTitleFrame = manualTitle.frame
-        manualAddress.tap()
+        assertContained(cardAddress.frame, within: appFrame, label: "card Station address")
+        let stepsFrame = cameraSteps.frame
+        XCTAssertTrue(scrollUntilHittable(cardAddress, in: app))
+        cardAddress.tap()
         RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-        XCTAssertTrue(manualAddress.isHittable)
-        assertContained(manualTitle.frame, within: appFrame, label: "focused manual title")
-        assertContained(manualAddress.frame, within: appFrame, label: "focused manual Station address")
-        XCTAssertEqual(manualTitle.frame.origin.x, manualTitleFrame.origin.x, accuracy: 1)
-        XCTAssertEqual(manualTitle.frame.width, manualTitleFrame.width, accuracy: 1)
+        XCTAssertTrue(cardAddress.isHittable)
+        assertContained(cardAddress.frame, within: appFrame, label: "focused card Station address")
+        assertContained(cameraSteps.frame, within: appFrame, label: "focused Camera app steps")
+        XCTAssertEqual(cameraSteps.frame.origin.x, stepsFrame.origin.x, accuracy: 1)
+        XCTAssertEqual(cameraSteps.frame.width, stepsFrame.width, accuracy: 1)
+        dismissKeyboardIfPresent(in: app)
 
-        // No code or request is submitted. Closing returns to the same welcome;
-        // address-based setup is a separate route: More ways to connect, then
-        // Manage Stations.
-        let closeManager = app.buttons["Close Station manager"]
-        XCTAssertTrue(closeManager.isHittable)
-        XCTAssertTrue(
-            dismissSurface(closeManager, untilGone: manualAddress),
-            "Manual pairing did not close. Accessibility hierarchy:\n\(app.debugDescription)"
-        )
-        XCTAssertTrue(waitForElement(scan, budget: 10))
-        XCTAssertTrue(scan.isHittable)
+        // The quieter routes sit below the card: Station's own scanner and
+        // nearby Stations, at a touch-target size, then the overflow.
+        let scan = app.buttons["Scan a QR code"]
+        let nearby = app.buttons["Find nearby Stations"]
+        XCTAssertTrue(scrollUntilHittable(nearby, in: app),
+                      "The welcome never scrolled its other routes into view. Accessibility hierarchy:\n\(app.debugDescription)")
+        assertVisibleAction(scan, within: appFrame, label: "Scan a QR code")
+        assertVisibleAction(nearby, within: appFrame, label: "Find nearby Stations")
+
+        // No code or request is submitted. Address-based setup is a separate
+        // route: More ways to connect, then Manage Stations.
         // WebKit exposes an aria-haspopup="menu" button as a generic element,
         // not an XCUIElement button, so look it up by label alone.
         let moreWays = app.descendants(matching: .any)["More ways to connect"].firstMatch
@@ -98,12 +92,18 @@ final class StationRuntimeSmokeTests: XCTestCase {
             "Station manager did not expose Connect a Station. Accessibility hierarchy:\n\(app.debugDescription)"
         )
 
-        let address = app.textFields["Station address"]
+        // The welcome's code card also has a "Station address" field. The
+        // dialog renders after it in the document, so its field is the last.
+        let title = app.staticTexts["Connect a Station"]
         XCTAssertTrue(
-            tap(connectStation, until: address, budget: 20),
-            "Station setup address input did not appear. Accessibility hierarchy:\n\(app.debugDescription)"
+            tap(connectStation, until: title, budget: 20),
+            "Station setup did not open. Accessibility hierarchy:\n\(app.debugDescription)"
         )
-        XCTAssertTrue(address.exists)
+        let addresses = app.textFields.matching(
+            NSPredicate(format: "label == %@", "Station address")
+        )
+        let address = addresses.element(boundBy: max(0, addresses.count - 1))
+        XCTAssertTrue(address.exists, "Station setup address input did not appear. Accessibility hierarchy:\n\(app.debugDescription)")
 
         assertContained(
             address.frame,
@@ -111,7 +111,6 @@ final class StationRuntimeSmokeTests: XCTestCase {
             label: "Station address"
         )
 
-        let title = app.staticTexts["Connect a Station"]
         XCTAssertTrue(title.exists)
         assertContained(title.frame, within: appFrame, label: "Connect a Station")
         let titleFrameBeforeAddressFocus = title.frame
@@ -222,6 +221,32 @@ final class StationRuntimeSmokeTests: XCTestCase {
                 return true
             }
         }
+    }
+
+    /// WKWebView's input accessory bar closes the keyboard; without one the
+    /// keyboard stays and the next hittability check says so.
+    private func dismissKeyboardIfPresent(in app: XCUIApplication) {
+        guard app.keyboards.count > 0 else { return }
+        let done = app.toolbars.buttons["Done"]
+        if done.exists && done.isHittable {
+            done.tap()
+            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 2)
+        }
+    }
+
+    /// The welcome is taller than the screen, so a control below the fold is
+    /// not hittable until the page scrolls. Swipe up at most `maxSwipes`
+    /// times, stopping as soon as the element can be tapped.
+    private func scrollUntilHittable(
+        _ element: XCUIElement,
+        in app: XCUIApplication,
+        maxSwipes: Int = 4
+    ) -> Bool {
+        for _ in 0..<maxSwipes {
+            if element.exists && element.isHittable { return true }
+            app.swipeUp()
+        }
+        return element.exists && element.isHittable
     }
 
     /// Uses one two-second budget for both discovery and dismissal so probing

@@ -725,11 +725,14 @@ server address: the phone needs a reachable HTTPS address, not localhost.
 The panel warns when the address is a loopback one, and remembers the last
 reachable address an offer was created with for that Station, offering it back
 as the field's starting value the next time (#2228).
-Scan the code with the phone camera to open the selected
-installed Station channel, then redeem the invitation. Creating it approves
-the selected access; no second approval is needed. Station’s in-app scanner reads
-that same QR (the app link of any channel), so **Scanner inside Station** under
-**More options**, which shows the raw payload instead, is optional.
+Scan the code with the phone's Camera app to open the selected
+installed Station channel, then redeem the invitation. Under the code the panel
+says which app it opens (**Opens Station** or **Opens Station Nightly**), and
+**Change** opens **More options** at **Station app on your phone**. Creating it
+approves the selected access; no second approval is needed. Station’s in-app
+scanner (**Scan a QR code** on the phone) reads that same QR (the app link of
+any channel), so **Scan with → Station app: Scan a QR code** under **More
+options**, which shows the raw payload instead, is optional.
 **Devices with access → Connect a device** also opens the invitation panel. The step
 ends with **Done**, and says new devices appear in **Devices with access** once
 approved; on a phone it is a full-height sheet.

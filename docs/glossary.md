@@ -24,8 +24,16 @@ running on a Station distinct.
   read "Connect a device" and "Remove" for what the protocol, the API paths and
   the CLI call pairing and revoking. A Device is named by its browser and
   system when it connects ("Windows · Chrome"), and its operator can rename it.
-  A device is connected with a code, a scanned square code, or an approved
-  access request, and is listed under Station › Devices with access.
+  A device is connected with a code, a scanned QR code, or an approved
+  access request, and is listed under Station › Devices with access (the
+  desktop tray uses the same name). The device being connected either scans
+  the QR code ("Scan a QR code": with the phone's Camera app, which opens the
+  Station app, or with Station's own scanner) or types the code and the
+  Station's address ("Enter a pairing code"). These labels live in one place,
+  `PAIRING_LABELS` in
+  [`pairing-copy.ts`](../packages/contracts/src/pairing-copy.ts). "Revoke"
+  stays only where it names something else: ending an outside app's MCP
+  access, or a phone's own operating-system permission.
 - **Allowed address** — a web address, other than the Station's own, whose
   Station pages may connect to it with a code. A device connected there uses
   only its own access, and voice isn't available there. Changed under

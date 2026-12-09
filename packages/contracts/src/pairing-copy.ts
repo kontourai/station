@@ -138,3 +138,34 @@ export function pairingStateCopy(
 export const PAIRING_STATE_COPY_IDS = Object.keys(
   PAIRING_STATE_COPY,
 ) as readonly PairingStateCopyId[];
+
+/**
+ * The words for connecting a device, in one place (#6048). Every surface that
+ * offers one of these actions names it the same way, so a person told to
+ * "Scan a QR code" on one screen finds a control with that name on the next.
+ *
+ * - `connectDevice` is the Station-side action: it shows a QR code and a
+ *   pairing code for another device to use. Every entry point on the computer
+ *   (the Station menu, the Station page, the tray) and the dialog it opens
+ *   use it.
+ * - `scanQrCode` and `enterPairingCode` are the two ways the device being
+ *   connected uses that code: point a camera at the QR code, or type the
+ *   pairing code.
+ * - `scanWithStation` is the scanner inside the Station app, for a phone that
+ *   already has Station open; `scanWithCamera` is the phone's own Camera app,
+ *   which opens the Station app from the QR code.
+ * - `removeDevice` ends a device's access. "Revoke" stays only where it names
+ *   a different thing: an outside app's sign-in grant, or a phone's own
+ *   operating-system permission.
+ * - `devicesWithAccess` is the list of connected devices, wherever it is
+ *   listed (the dialog, the desktop tray).
+ */
+export const PAIRING_LABELS = {
+  connectDevice: 'Connect a device',
+  scanQrCode: 'Scan a QR code',
+  enterPairingCode: 'Enter a pairing code',
+  scanWithStation: 'Scan with Station',
+  scanWithCamera: 'Camera app',
+  removeDevice: 'Remove',
+  devicesWithAccess: 'Devices with access',
+} as const;

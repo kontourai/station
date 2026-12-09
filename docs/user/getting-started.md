@@ -52,14 +52,15 @@ Its answer arrives in the same room with the Task brief attached, and the
 
 ### 6. Answer from your phone
 
-Open the Station name at the top of the computer’s window and choose
-**Connect a device**. If the dialog offers a pairing code, scan it with the
-phone app. Otherwise open the Station’s address in the phone’s browser, choose
-**Other ways to connect**, then **Enter Station address** and **Request
-access**. Under **Notifications** on the computer, choose **Review** and
-approve the phone. Open the Task on the phone, write a reply and send it; the
-room on the computer shows it. [Connect your phone](#connect-your-phone) has
-the address options and the approval steps.
+Open the Station menu (the Station name at the top of the computer’s window)
+and choose **Connect a device**. It shows a QR code, the app it opens (for
+example **Opens Station Nightly**), and a pairing code. Scan the QR code with
+the phone’s Camera app: the Station app opens and asks you to confirm. Without
+the app, open the address shown under the code in the phone’s browser and type
+the code there. When the computer has no address a phone can reach, the dialog
+says so instead of showing a code; [Connect your phone](#connect-your-phone)
+has the address options. Open the Task on the phone, write a reply and send
+it; the room on the computer shows it.
 
 ### How a turn works
 
@@ -195,17 +196,26 @@ Your computer runs Station and the agents. Your phone connects to it to read
 replies, continue chats, and review work. Start on your computer:
 
 1. Install and launch Station there using the options below.
-2. Open the Station name at the top of the computer’s window and choose
-   **Connect a device**. Station opens straight to a pairing code on a reachable
-   HTTPS address, and lists any other HTTPS addresses to switch to.
-   **Connect a device** on the Station page (open it from **Settings →
-   Devices**) opens the same screen. Any of your own
-   paired devices with full access can do this, not only the computer. If your
-   organization's policy allows only this computer to connect, these are
-   turned off and say so.
-3. On a new phone, open Station and choose **Scan pairing QR code**. Scan the
-   invitation from the computer. **Enter a pairing code** is available if the
-   camera cannot be used. Keep the computer running.
+2. Open the Station menu (the Station name at the top of the computer’s
+   window) and choose **Connect a device**. Station opens straight to a QR
+   code and a pairing code on a reachable HTTPS address, and lists any other
+   HTTPS addresses to switch to. Under the QR code it says which phone app the
+   code opens (**Opens Station** or **Opens Station Nightly**); **Change**
+   picks the other one. A Nightly computer, and a browser on a Nightly
+   Station, start on Station Nightly. **Connect a device** on the Station page
+   (**Station menu → Manage Station → Devices with access**) opens the same
+   screen. Any of your own paired devices with full access can do this, not
+   only the computer. If your organization's policy allows only this computer
+   to connect, these are turned off and say so.
+3. On the phone, scan the QR code with the **Camera** app and tap the Station
+   link it shows. The Station app opens and asks you to confirm. A new phone's
+   welcome screen explains these steps first, then offers **Enter a pairing
+   code**: type the code and the Station address shown under the QR code.
+   Station's own scanner (**Scan a QR code**) and **Find nearby Stations** are
+   below it. Keep the computer running.
+4. The phone says what it may do on the Station. It is listed under **Devices
+   with access** on the computer (and in the desktop tray), where **Remove**
+   ends its access.
 
 Scanning a pairing code on the phone needs a reachable HTTPS address, such as
 the computer's Tailscale HTTPS address, which Station lists first when it is
@@ -246,12 +256,12 @@ TestFlight testers. Without one of those, open the Station's reachable address
 or choose **No code? Ask for access** to ask someone at the computer to approve
 this browser.
 
-A browser opened with the host's one-time sign-in link can create invitations
-and manage paired devices. Choose Read-only, Standard or Full device access
-before creating the invitation;
-anyone holding it can pair once before it expires, without another approval.
-Cancel an unused invitation to prevent it being redeemed. Revoking a paired
-device removes access it already received.
+A browser opened with the computer's one-time sign-in link can create
+invitations and manage the devices with access. Choose Read-only, Standard or
+Full device access under **More options** before sharing the code;
+anyone holding it can connect once before it expires, without another approval.
+Cancel an unused invitation to prevent it being redeemed. Removing a device
+ends access it already received.
 
 From a terminal, run `station-nightly environment offer` on the computer
 running Station Nightly, whether the desktop app or `station-nightly start`
@@ -279,8 +289,8 @@ see [Connections](https://github.com/kontourai/station/blob/main/docs/guides/con
 for remote access. A pairing code grants access; it does not create a network route.
 
 If you have no Station yet, install and open it on your computer using the
-options below. The phone's connection manager offers QR scanning, pairing-code
-entry and **Connect a Station** for a host address. Broker route setup is a
+options below. The phone's connection manager offers **Scan a QR code**,
+**Enter a pairing code** and **Connect a Station** for a Station’s address. Broker route setup is a
 separate advanced option. You can start with an ordinary chat; custom Agents,
 remote tasks, and layouts are optional.
 

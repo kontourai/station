@@ -1372,7 +1372,7 @@ test.describe('compatibility-aware reconnect', () => {
                 .tap();
               await expect(
                 page.getByRole('heading', {
-                  name: 'Connect a phone or computer',
+                  name: 'Connect a device',
                   exact: true,
                 }),
               ).toBeVisible();
@@ -2198,7 +2198,7 @@ test.describe('compatibility-aware reconnect', () => {
                 name: 'Enter a pairing code',
               });
               await expect(
-                enter.getByRole('button', { name: 'Enter manually' }),
+                enter.getByRole('button', { name: 'Enter a pairing code' }),
               ).toHaveAttribute('aria-pressed', 'true');
               await expect(
                 enter.getByRole('button', { name: 'Connect', exact: true }),
@@ -2232,13 +2232,16 @@ test.describe('compatibility-aware reconnect', () => {
                 .getByRole('button', { name: 'Scan a QR code', exact: true })
                 .tap();
               const scan = page.getByRole('dialog', {
-                name: 'Scan a pairing code',
+                name: 'Scan a QR code',
               });
               // Headless Chromium has no camera, so the scanner gives way to
               // code entry instead of a camera error.
               await expect(scan.getByLabel('Pairing code')).toBeVisible();
               await expect(
-                scan.getByRole('button', { name: 'Scan code', exact: true }),
+                scan.getByRole('button', {
+                  name: 'Scan a QR code',
+                  exact: true,
+                }),
               ).toHaveCount(0);
               await expect(scan.getByText(/Camera error/)).toHaveCount(0);
               await scan
@@ -2266,7 +2269,7 @@ test.describe('compatibility-aware reconnect', () => {
                 })
                 .tap();
               const invite = page.getByRole('dialog', {
-                name: 'Connect a phone or computer',
+                name: 'Connect a device',
               });
               await expect(invite).toBeVisible();
               await invite

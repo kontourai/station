@@ -91,8 +91,11 @@ then the phrases the [first-release design](../design/first-release.md#words-tha
 retires, such as "model connection", "Chat inventory" and "Fork from here". An
 entry marked `pending` is tested but not yet enforced; deleting the flag
 enforces it. The pairing words ("Pair a device", "Pair phone", "Connect another
-device", "Approve another device") are enforced: the action is "Connect a
-device". The gate scans the Connect package's React copy owners
+device", "Approve another device", "Connect a phone or computer") are enforced:
+the action is "Connect a device". So are the phone's two ways to use a code
+("Scan pairing QR code" and "Scan code" are "Scan a QR code"; "Enter manually"
+is "Enter a pairing code") and "square code", which is "QR code". The labels
+live in `PAIRING_LABELS` in `packages/contracts/src/pairing-copy.ts`. The gate scans the Connect package's React copy owners
 (`packages/connect/src/react`) as well as the shared UI tree, so a retired
 phrase in its dialogs is caught; API and identifier terms such as `pairDevice`
 and `/api/pairing/devices` are not copy. Single words that design also retires (Connections, Plugins,

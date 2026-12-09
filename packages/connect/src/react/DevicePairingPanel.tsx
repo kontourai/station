@@ -19,7 +19,10 @@ import {
   type StationProfileCredentialRef,
 } from '@kontourai/station-contracts';
 import { DEVICE_PAIRING_OFFER_TTL_MS } from '@kontourai/station-contracts/environment-security';
-import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
+import {
+  PAIRING_LABELS,
+  pairingStateCopy,
+} from '@kontourai/station-contracts/pairing-copy';
 import {
   parseStationRoutesResponse,
   STATION_ROUTES_PATH,
@@ -342,8 +345,9 @@ function AddressCheckNote({
         </p>
         {pageAddress ? <code>{pageAddress}</code> : null}
         <p>
-          <strong>Scan the square code instead.</strong> It opens Station from
-          the Station’s own address, so this check passes.
+          <strong>Or use the Station app.</strong> Scan the QR code on the
+          computer with your phone’s Camera app. It opens the Station app, which
+          doesn’t need this page’s address on the list.
         </p>
         <p>
           <strong>Or allow this address</strong> on the Station: Station ›
@@ -1345,8 +1349,8 @@ export function JoinDevicePairingPanel({
         )}
         {pending.browserSession && (
           <span className="pairing-wait__help">
-            After approval, this browser stays paired until you revoke it or
-            clear its site data.
+            After approval, this browser stays connected until it is removed
+            from the Station or you clear its site data.
           </span>
         )}
         <button
@@ -1436,7 +1440,7 @@ export function JoinDevicePairingPanel({
       </small>
     </div>
   );
-  // The code the Station shows under its square code. On the card it leads, as
+  // The code the Station shows under its QR code. On the card it leads, as
   // the thing most people came to type, drawn in cells; in the dialog it
   // follows the address as it always has.
   const codeInputProps: InputHTMLAttributes<HTMLInputElement> = {
@@ -1459,7 +1463,7 @@ export function JoinDevicePairingPanel({
     <div className="pairing-field-group">
       {layout === 'card' && (
         <span className="pairing-card-label" aria-hidden="true">
-          Or type the code
+          Pairing code
         </span>
       )}
       {layout === 'card' ? (
@@ -1477,7 +1481,7 @@ export function JoinDevicePairingPanel({
         />
       )}
       <small id={codeHintId} className="pairing-field-hint">
-        Shown under the square code on your computer. It works for{' '}
+        Shown under the QR code on your computer. It works for{' '}
         {Math.round(DEVICE_PAIRING_OFFER_TTL_MS / 60_000)} minutes.
       </small>
     </div>
@@ -1516,7 +1520,7 @@ export function JoinDevicePairingPanel({
               aria-pressed={mode === 'scan'}
               style={mode === 'scan' ? primaryBtnStyle : secondaryBtnStyle}
             >
-              Scan code
+              {PAIRING_LABELS.scanQrCode}
             </button>
             <button
               type="button"
@@ -1524,7 +1528,7 @@ export function JoinDevicePairingPanel({
               aria-pressed={mode === 'manual'}
               style={mode === 'manual' ? primaryBtnStyle : secondaryBtnStyle}
             >
-              Enter manually
+              {PAIRING_LABELS.enterPairingCode}
             </button>
           </div>
         </fieldset>
@@ -1534,7 +1538,8 @@ export function JoinDevicePairingPanel({
           {restorableEndpoint && recoveryWarning && (
             <div className="pairing-error" role="alert">
               Previous pairing attempts could not be fully recovered. Check
-              paired devices on the computer before creating another invitation.
+              Devices with access on the computer before creating another
+              invitation.
             </div>
           )}
           {!ownAddressTarget && (
@@ -1735,7 +1740,7 @@ export function JoinDevicePairingPanel({
               enterKeyHint="next"
               placeholder={
                 layout === 'card'
-                  ? 'Also shown under the square code'
+                  ? 'Also shown under the QR code'
                   : 'https://station.example.ts.net'
               }
               value={manualEndpoint}
@@ -2166,6 +2171,16 @@ export function HostDevicePairingPanel({
   const endpointIsLoopback = useMemo(() => isLoopbackUrl(endpoint), [endpoint]);
 
   const downloads = MOBILE_APP_DOWNLOADS[clientChannel];
+  // The app the QR code opens, said under it (#6048): a phone with only the
+  // other channel installed opens nothing, so which one is never hidden.
+  const phoneAppName =
+    clientChannel === 'nightly' ? 'Station Nightly' : 'Station';
+  const moreOptionsRef = useRef<HTMLDetailsElement>(null);
+  const channelSelectRef = useRef<HTMLSelectElement>(null);
+  const changePhoneApp = () => {
+    if (moreOptionsRef.current) moreOptionsRef.current.open = true;
+    channelSelectRef.current?.focus();
+  };
 
   const authenticatedFetch = useCallback(
     async (path: string, init: RequestInit = {}) =>
@@ -2613,7 +2628,7 @@ export function HostDevicePairingPanel({
       await refresh();
     } catch {
       setError(
-        `This Station could not revoke “${device.name}”. Check the connection, then try again.`,
+        `This Station could not remove “${device.name}”. Check the connection, then try again.`,
       );
     } finally {
       deviceActionIdsRef.current.delete(device.id);
@@ -3523,11 +3538,28 @@ export function HostDevicePairingPanel({
                     </span>
                   </div>
                 )}
-                <p className="pairing-quick__hint">
-                  {qrTarget === 'app'
-                    ? 'Scan with your phone’s camera to open Station.'
-                    : 'In Station on your phone, choose Scan a QR code.'}
-                </p>
+                {qrTarget === 'app' ? (
+                  <p
+                    className="pairing-quick__hint"
+                    data-testid="pairing-qr-opens"
+                  >
+                    Scan it with your phone’s Camera app. Opens{' '}
+                    <strong>{phoneAppName}</strong>.{' '}
+                    <button
+                      type="button"
+                      className="pairing-link-btn"
+                      onClick={changePhoneApp}
+                      aria-label="Change which app the QR code opens"
+                    >
+                      Change
+                    </button>
+                  </p>
+                ) : (
+                  <p className="pairing-quick__hint">
+                    In Station on your phone, choose {PAIRING_LABELS.scanQrCode}
+                    .
+                  </p>
+                )}
                 <p className="pairing-quick__manual">
                   <span>Code</span>
                   <code>{offer.manualCode}</code>
@@ -3579,7 +3611,7 @@ export function HostDevicePairingPanel({
             )}
           </div>
           {offer ? (
-            <details className="pairing-quick__more">
+            <details className="pairing-quick__more" ref={moreOptionsRef}>
               <summary>More options</summary>
               <div className="pairing-quick__more-body">
                 <p className="pairing-quick__hint">
@@ -3595,13 +3627,16 @@ export function HostDevicePairingPanel({
                     }
                     className="pairing-select"
                   >
-                    <option value="app">Phone camera — open Station app</option>
-                    <option value="scanner">Scanner inside Station</option>
+                    <option value="app">Phone’s Camera app</option>
+                    <option value="scanner">
+                      Station app: {PAIRING_LABELS.scanQrCode}
+                    </option>
                   </select>
                 </label>
                 <label className="pairing-quick__field">
                   Station app on your phone
                   <select
+                    ref={channelSelectRef}
                     aria-label="Pairing client channel"
                     value={clientChannel}
                     onChange={(event) =>
@@ -3752,8 +3787,10 @@ export function HostDevicePairingPanel({
               }
               className="pairing-select"
             >
-              <option value="app">Phone camera — open Station app</option>
-              <option value="scanner">Scanner inside Station</option>
+              <option value="app">Phone’s Camera app</option>
+              <option value="scanner">
+                Station app: {PAIRING_LABELS.scanQrCode}
+              </option>
             </select>
           </label>
           <QRDisplay
@@ -3761,8 +3798,8 @@ export function HostDevicePairingPanel({
             size={240}
             label={
               qrTarget === 'app'
-                ? 'Open Station on your phone'
-                : 'Scan inside Station'
+                ? `Opens ${phoneAppName} on your phone`
+                : `In Station, choose ${PAIRING_LABELS.scanQrCode}`
             }
           />
           <div>
@@ -3874,10 +3911,12 @@ export function HostDevicePairingPanel({
             Copy browser link
           </button>
           <small style={{ color: 'var(--text-secondary, #999)' }}>
-            Install the selected Station app on your phone before scanning with
-            its camera. Already in Station? Choose “Scanner inside Station”
-            above, then “Scan a QR code” on your phone. Without a camera, use
-            “Enter a pairing code” with the manual code and Station address.
+            Install {phoneAppName} on your phone before scanning with its Camera
+            app. Already in Station? Choose “Station app:{' '}
+            {PAIRING_LABELS.scanQrCode}” above, then {PAIRING_LABELS.scanQrCode}{' '}
+            on your phone. Without a camera, choose{' '}
+            {PAIRING_LABELS.enterPairingCode} and type the code and the Station
+            address.
           </small>
         </div>
       )}

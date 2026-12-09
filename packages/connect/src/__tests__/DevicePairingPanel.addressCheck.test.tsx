@@ -143,7 +143,12 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
       'This Station can’t accept this page yet',
     );
     expect(note.textContent).toContain('Your code hasn’t been used');
-    expect(note.textContent).toContain('Scan the square code instead');
+    // The QR code opens the Station app, not a page at another address
+    // (#6048): the fix names the app, never "Station's own address".
+    expect(note.textContent).toContain(
+      'Scan the QR code on the computer with your phone’s Camera app. It opens the Station app',
+    );
+    expect(note.textContent).not.toContain('own address');
     expect(note.textContent).toContain(
       'Station › Devices with access › Allowed addresses',
     );
@@ -416,7 +421,7 @@ describe('the connect screen’s form (first-run-09 and 10)', () => {
     openCard();
     expect(
       screen.getByText(
-        'Shown under the square code on your computer. It works for 5 minutes.',
+        'Shown under the QR code on your computer. It works for 5 minutes.',
       ),
     ).toBeTruthy();
     expect(DEVICE_PAIRING_OFFER_TTL_MS).toBe(5 * 60_000);
@@ -434,7 +439,7 @@ describe('the connect screen’s form (first-run-09 and 10)', () => {
   test('the card has no pairing-method switch: scanning is the phone camera, typing is the form', () => {
     openCard();
     expect(screen.queryByText('Pairing method')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Scan code' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Scan a QR code' })).toBeNull();
   });
 
   test('a phone gets no Back or Paste: the screen around the form owns leaving', () => {
