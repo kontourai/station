@@ -618,7 +618,7 @@ describe('Connect Station grant composition', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Request selected access' }),
     );
-    await screen.findByText(/Waiting for approval/);
+    await screen.findByText('Waiting for https://destination.test to approve.');
     wire.complete.mockRejectedValueOnce(new StationHttpError(403, 'Forbidden'));
     fireEvent.click(screen.getByRole('button', { name: 'Check approval' }));
     await screen.findByText('Peer setup needs operator access on Kontour.');
@@ -657,18 +657,49 @@ describe('Connect Station grant composition', () => {
     expect(wire.start).not.toHaveBeenCalled();
   });
   test('a refused status read withdraws cached approval instead of presenting it as current', async () => {
+    const numbered = { ...pending, matchNumber: '007120' };
+    wire.start.mockImplementation(
+      async (_base, input: PeerEnrollmentInput) => ({
+        ...numbered,
+        id: input.id,
+      }),
+    );
+    wire.get.mockImplementation(async (_base, id) => ({ ...numbered, id }));
     const mounted = mount();
     await identify();
     fireEvent.click(
       screen.getByRole('button', { name: 'Request selected access' }),
     );
     await waitFor(() => expect(wire.start).toHaveBeenCalledOnce());
-    // While pending, the boundary is stated: approval happens elsewhere.
+    await screen.findByText('Waiting for https://destination.test to approve.');
     expect(
-      (await screen.findByText(/Waiting for approval/)).textContent,
-    ).toContain('This device can’t approve itself.');
+      screen.getByText(
+        'Whoever approves on https://destination.test types this number.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('007 120')).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Close Station setup' }),
+    );
+    expect(mounted.props.onClose).toHaveBeenCalledOnce();
+    mounted.rerender(
+      <QueryClientProvider client={mounted.client}>
+        <ConnectStationDialog {...mounted.props} isOpen={false} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText(/007 120/)).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review Station connection' }),
+    );
+    expect(mounted.props.onReopen).toHaveBeenCalledOnce();
+    mounted.rerender(
+      <QueryClientProvider client={mounted.client}>
+        <ConnectStationDialog {...mounted.props} />
+      </QueryClientProvider>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Check approval' }));
     await screen.findByText(/Peer access approved/);
+    expect(screen.queryByText(/007 120/)).toBeNull();
     wire.get.mockRejectedValue(new Error('Operator access denied'));
     await act(async () => {
       await mounted.client.invalidateQueries({
@@ -677,7 +708,9 @@ describe('Connect Station grant composition', () => {
     });
     await screen.findByText(/Couldn't read the request status/);
     expect(screen.queryByText(/Peer access approved/)).toBeNull();
-    expect(screen.queryByText(/Waiting for approval/)).toBeNull();
+    expect(
+      screen.queryByText('Waiting for https://destination.test to approve.'),
+    ).toBeNull();
     expect(wire.start).toHaveBeenCalledOnce();
   });
   test('a first Device can identify and pair without a controller scope while peer enrollment stays unavailable', async () => {

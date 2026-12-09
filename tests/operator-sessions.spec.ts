@@ -307,7 +307,10 @@ test('paired browser signs in and changes access only after consent-origin passk
     await expect(pairingReview).toBeVisible();
     for (const width of [390, 1440]) {
       for (const theme of ['light', 'dark']) {
-        await pairingPage.setViewportSize({ width, height: 900 });
+        await pairingPage.setViewportSize({
+          width,
+          height: width === 390 ? 844 : 900,
+        });
         await pairingPage.evaluate(
           (value) => document.documentElement.setAttribute('data-theme', value),
           theme,
@@ -370,10 +373,14 @@ test('paired browser signs in and changes access only after consent-origin passk
       pendingPairing.matchNumber,
     );
     const confirmPairing = pairingConsent.getByRole('button', {
-      name: 'Confirm with passkey',
+      name: 'Approve',
+      exact: true,
     });
     for (const width of [1440, 390]) {
-      await pairingConsent.setViewportSize({ width, height: 900 });
+      await pairingConsent.setViewportSize({
+        width,
+        height: width === 390 ? 844 : 900,
+      });
       const name = `consent-match-number-${width}-dark.png`;
       await pairingConsent.screenshot({ path: testInfo.outputPath(name) });
       retainCapture(name);

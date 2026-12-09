@@ -1641,38 +1641,47 @@ describe('device pairing panels', () => {
     }
   });
 
-  test('stops polling and explains when the Station denies direct access', async () => {
-    const fetchMock = mockRequesterFetch()
-      .mockResolvedValueOnce(
-        response(
-          {
-            environmentId: 'environment-denied',
-            offerId: 'offer-denied',
-            proof: 'proof-denied',
-            requestId: 'request-denied',
-            expiresAt: Date.now() + 60_000,
-          },
-          202,
-        ),
-      )
-      .mockResolvedValueOnce(response({ error: 'request_denied' }, 403));
-    const onPaired = vi.fn();
-    render(
-      <JoinDevicePairingPanel
-        initialMode="direct"
-        onPaired={onPaired}
-        onCancel={vi.fn()}
-      />,
-    );
+  test.each([
+    { reason: undefined, text: 'The Station declined this access request.' },
+    { reason: 'match_mismatch', text: 'Number didn’t match' },
+  ])(
+    'stops polling after direct access is denied ($reason)',
+    async ({ reason, text }) => {
+      const fetchMock = mockRequesterFetch()
+        .mockResolvedValueOnce(
+          response(
+            {
+              environmentId: 'environment-denied',
+              offerId: 'offer-denied',
+              proof: 'proof-denied',
+              requestId: 'request-denied',
+              expiresAt: Date.now() + 60_000,
+            },
+            202,
+          ),
+        )
+        .mockResolvedValueOnce(
+          response({ error: 'request_denied', reason }, 403),
+        );
+      const onPaired = vi.fn();
+      render(
+        <JoinDevicePairingPanel
+          initialMode="direct"
+          onPaired={onPaired}
+          onCancel={vi.fn()}
+        />,
+      );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
 
-    expect(
-      await screen.findByText('The Station declined this access request.'),
-    ).toBeTruthy();
-    expect(onPaired).not.toHaveBeenCalled();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
+      expect(await screen.findByText(text)).toBeTruthy();
+      expect(screen.queryByText('482 913')).toBeNull();
+      if (reason)
+        expect(screen.getByRole('button', { name: 'Ask again' })).toBeTruthy();
+      expect(onPaired).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    },
+  );
 
   test('explains a server-expired direct request without generic pairing advice', async () => {
     mockRequesterFetch()
