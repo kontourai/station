@@ -1,101 +1,69 @@
 import {
+  type IntegrationLifecycleResult,
   type IntegrationViewModel,
   useApplyIntegrationToolsMutation,
   useDeleteIntegrationMutation,
   useFeaturePreviewsQuery,
   useIntegrationQuery,
   useIntegrationsQuery,
-  useReconnectIntegrationMutation,
   useSaveIntegrationMutation,
-  useSetIntegrationEnabledMutation,
   useSetIntegrationRenderPermissionMutation,
 } from '@kontourai/station-sdk';
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../components/Button';
-import { SettingsGlyph } from '../components/icons/Glyph';
-import { LazyBoundary } from '../components/LazyBoundary';
-import { SplitPaneLayout } from '../components/SplitPaneLayout';
+import { PageGroup, PageGroupList } from '../components/PageGroup';
+import { PageRow } from '../components/PageRow';
+import { StatusChip } from '../components/StatusChip';
+import {
+  Empty,
+  ErrorState,
+  FilteredEmpty,
+  SkeletonList,
+} from '../components/state';
+import { Tag } from '../components/Tag';
+import { type AgentData, useAgents } from '../contexts/AgentsContext';
 import { useNavigation } from '../contexts/NavigationContext';
+import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { useUrlSelection } from '../hooks/useUrlSelection';
+import { toolServerUsers } from '../lib/agentAttachments';
 import { DeleteIntegrationModal } from './integrations/DeleteIntegrationModal';
 import { IntegrationEditorPanel } from './integrations/IntegrationEditorPanel';
+import { toolServerStatus } from './integrations/toolServerStatus';
+import { useToolServerActions } from './integrations/useToolServerActions';
 import {
   filterIntegrationItems,
-  formForSelectedIntegration,
   formToMcpJson,
   parseMcpJson,
 } from './integrations/utils';
 import './PluginManagementView.css';
 import './IntegrationsView.css';
-import './page-layout.css';
 import './editor-layout.css';
-import { userFacingErrorMessage } from '../utils/errorText';
 
-const loadSecretBindingsSection = () =>
-  import('./integrations/SecretBindingsSection').then((module) => ({
-    default: module.SecretBindingsSection,
-  }));
+const BLANK: IntegrationViewModel = {
+  id: '',
+  kind: 'mcp',
+  transport: 'stdio',
+  enabled: false,
+};
 
-type IntegrationDef = IntegrationViewModel;
-
-/** Compare only fields this editor submits; probe/list decoration is not a draft. */
-function integrationDraftSignature(form: IntegrationDef | null): string {
-  if (!form) return '';
-  const {
-    id,
-    kind,
-    transport,
-    command,
-    args,
-    endpoint,
-    displayName,
-    description,
-    enabled,
-    env,
-    secretEnv,
-    removeSecretEnvKeys,
-    secretEnvKeys,
-    contentTrust,
-    trustReadOnlyHints,
-    untrustedContentPermissions,
-  } = form;
-  return JSON.stringify({
-    id,
-    kind,
-    transport,
-    command,
-    args,
-    endpoint,
-    displayName,
-    description,
-    enabled,
-    env,
-    secretEnv,
-    removeSecretEnvKeys,
-    secretEnvKeys,
-    contentTrust,
-    trustReadOnlyHints,
-    untrustedContentPermissions,
-  });
-}
-
-/** The blank form a new tool server starts from. */
-function blankIntegration(): IntegrationDef {
+function fields(form: IntegrationViewModel | undefined) {
   return {
-    id: '',
-    kind: 'mcp',
-    transport: 'stdio',
-    command: '',
-    args: [],
-    env: {},
-    displayName: '',
-    description: '',
-    enabled: false,
+    displayName: form?.displayName,
+    description: form?.description,
+    transport: form?.transport,
+    command: form?.command,
+    args: form?.args,
+    endpoint: form?.endpoint,
+    env: form?.env,
+    secretEnv: form?.secretEnv,
+    removeSecretEnvKeys: form?.removeSecretEnvKeys,
+    oauthClient: form?.oauthClient,
+    contentTrust: form?.contentTrust,
+    trustReadOnlyHints: form?.trustReadOnlyHints,
+    untrustedContentPermissions: form?.untrustedContentPermissions,
   };
 }
 
-/* ── Integrations View ── */
 export function IntegrationsView({
   basePath = '/customize/tools',
   selection,
@@ -111,356 +79,397 @@ export function IntegrationsView({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { navigate } = useNavigation();
-  const {
-    data: integrations = [],
-    isLoading,
-    error: integrationsError,
-    refetch: refetchIntegrations,
-  } = useIntegrationsQuery();
-  const previews = useFeaturePreviewsQuery();
-  const trustControlsEnabled =
-    previews.data?.some(
-      (preview) =>
-        preview.id === 'integration-content-trust' && preview.enabled,
-    ) === true;
-  const [search, setSearch] = useState('');
-  const [message, setMessage] = useState<{
-    type: 'success' | 'warning' | 'error';
-    text: string;
-  } | null>(null);
+  const list = useIntegrationsQuery();
+  const agents = useAgents();
   const urlSelection = useUrlSelection(basePath);
   const { selectedId, select, deselect } = selection ?? urlSelection;
-  const [editForm, setEditForm] = useState<IntegrationDef | null>(null);
-  const [deleteConfirm, setDeleteConfirm] = useState(false);
-  const [isLocked, setIsLocked] = useState(true);
-  const [viewMode, setViewMode] = useState<'form' | 'raw'>('form');
-  const [rawJson, setRawJson] = useState('');
-  const [rawError, setRawError] = useState<string | null>(null);
-  const [pendingDisabledTools, setPendingDisabledTools] = useState<string[]>(
-    [],
+  const [restart, setRestart] = useState<Record<string, boolean>>({});
+  const [search, setSearch] = useState('');
+  function onLifecycle(id: string, result: IntegrationLifecycleResult) {
+    setRestart((current) => ({
+      ...current,
+      [id]: result.restartRequired === true,
+    }));
+  }
+  const servers = list.data ?? [];
+  if (selectedId) {
+    return (
+      <ToolServerEditor
+        key={selectedId}
+        id={selectedId}
+        summary={servers.find((server) => server.id === selectedId)}
+        embedded={Boolean(selection)}
+        restartRequired={restart[selectedId]}
+        onLifecycle={(result) => onLifecycle(selectedId, result)}
+        onClose={deselect}
+        onCreated={selection?.saved ?? select}
+        onDirtyChange={onDirtyChange}
+      />
+    );
+  }
+
+  const rows = filterIntegrationItems(servers, search);
+  const added = rows.filter(({ server }) => !server.builtin);
+  const builtIn = rows.filter(({ server }) => server.builtin);
+  const renderRow = ({ id, name, icon, server }: (typeof rows)[number]) => (
+    <ToolServerRow
+      key={id}
+      server={server}
+      restartRequired={restart[id]}
+      name={name}
+      icon={icon}
+      agents={agents}
+      onOpen={() => select(id)}
+      onResult={(result) => onLifecycle(id, result)}
+    />
   );
-  const queryClient = useQueryClient();
-  const removeSettledSecretMutation = (
-    variables: IntegrationDef & { isNew: boolean },
-  ) => {
-    queueMicrotask(() => {
-      const cache = queryClient.getMutationCache();
-      for (const mutation of cache.getAll()) {
-        if (mutation.state.variables === variables) cache.remove(mutation);
-      }
-    });
-  };
-
-  // Load full detail when selected
-  const { data: detailData } = useIntegrationQuery(selectedId ?? undefined, {
-    enabled: !!selectedId && selectedId !== 'new',
-  });
-
-  useEffect(() => {
-    if (detailData) {
-      setEditForm(detailData);
-      setPendingDisabledTools(detailData.disabledTools ?? []);
-    }
-  }, [detailData]);
-
-  const saveMutation = useSaveIntegrationMutation({
-    onSuccess: (_, variables) => {
-      if (variables.isNew) {
-        setEditForm(null);
-        (selection?.saved ?? select)(variables.id);
-      } else {
-        setEditForm((current) =>
-          current
-            ? {
-                ...current,
-                secretEnv: undefined,
-                removeSecretEnvKeys: undefined,
-              }
-            : current,
-        );
-      }
-      setMessage({ type: 'success', text: 'Saved' });
-      saveMutation.reset();
-      removeSettledSecretMutation(variables);
-    },
-    onError: (error, variables) => {
-      setEditForm((current) =>
-        current
-          ? {
-              ...current,
-              secretEnv: undefined,
-              removeSecretEnvKeys: undefined,
-            }
-          : current,
-      );
-      setMessage({ type: 'error', text: userFacingErrorMessage(error) });
-      saveMutation.reset();
-      removeSettledSecretMutation(variables);
-    },
-  });
-
-  const deleteMutation = useDeleteIntegrationMutation({
-    onSuccess: () => {
-      deselect();
-      setEditForm(null);
-    },
-    onError: (error) =>
-      setMessage({ type: 'error', text: userFacingErrorMessage(error) }),
-  });
-
-  const reconnectMutation = useReconnectIntegrationMutation({
-    onSuccess: () => {
-      setMessage({ type: 'success', text: 'Connection check completed.' });
-    },
-    onError: (error) =>
-      setMessage({ type: 'error', text: userFacingErrorMessage(error) }),
-  });
-
-  const renderPermMutation = useSetIntegrationRenderPermissionMutation({
-    onSuccess: () =>
-      setMessage({ type: 'success', text: 'Render permission updated' }),
-    onError: (error) =>
-      setMessage({ type: 'error', text: userFacingErrorMessage(error) }),
-  });
-  const enabledMutation = useSetIntegrationEnabledMutation({
-    onSuccess: (result) => {
-      setEditForm((current) => (current ? { ...current, ...result } : current));
-      setMessage(
-        result.restartRequired
-          ? {
-              type: 'warning',
-              text: 'Saved. Not yet live — restart required.',
-            }
-          : { type: 'success', text: 'Lifecycle updated' },
-      );
-    },
-    onError: (error) =>
-      setMessage({ type: 'error', text: userFacingErrorMessage(error) }),
-  });
-  const toolsMutation = useApplyIntegrationToolsMutation({
-    onSuccess: (result) => {
-      setEditForm((current) => (current ? { ...current, ...result } : current));
-      setMessage(
-        result.restartRequired
-          ? {
-              type: 'warning',
-              text: 'Saved. Not yet live — restart required.',
-            }
-          : { type: 'success', text: 'Tool changes applied' },
-      );
-    },
-    onError: (error) =>
-      setMessage({ type: 'error', text: userFacingErrorMessage(error) }),
-  });
-
-  // Render permission is a global per-server setting; read it from the list
-  // query (the detail endpoint returns only the ToolDef). Default allowed.
-  const selectedRenderAllowed =
-    integrations.find((integration) => integration.id === selectedId)
-      ?.renderAllowed ?? true;
-
-  /**
-   * `/customize/tools/new` is the section frame's add action, so the blank
-   * form has to exist for a route the user reached directly — not only for
-   * the in-page click that used to seed it. Without this the add action
-   * selected `new` and rendered nothing.
-   */
-  useEffect(() => {
-    if (selectedId === 'new' && !editForm) {
-      setEditForm(blankIntegration());
-      setViewMode('form');
-      setRawJson('');
-      setRawError(null);
-    }
-  }, [selectedId, editForm]);
-
-  const switchToRaw = () => {
-    if (editForm) setRawJson(formToMcpJson(editForm));
-    setRawError(null);
-    setViewMode('raw');
-  };
-
-  const switchToForm = () => {
-    if (rawJson.trim()) {
-      const { form, error } = parseMcpJson(rawJson, editForm);
-      setRawError(error);
-      if (form) setEditForm(form);
-      else return;
-    }
-    setViewMode('form');
-  };
-
-  const items = useMemo(
-    () => filterIntegrationItems(integrations, search),
-    [integrations, search],
-  );
-
-  const isNew = selectedId === 'new';
-  const draft = formForSelectedIntegration(selectedId, editForm);
-  const summary = integrations.find((item) => item.id === selectedId);
-  const renderedEditForm = draft
-    ? { ...summary, ...draft, tools: summary?.tools }
-    : null;
-  const locked = !!(renderedEditForm?.plugin && isLocked && !isNew);
-  const hasUnsavedIntegrationDraft =
-    isNew ||
-    (viewMode === 'raw'
-      ? rawJson !== formToMcpJson(renderedEditForm ?? blankIntegration())
-      : integrationDraftSignature(renderedEditForm) !==
-        integrationDraftSignature(detailData ?? null));
-  useEffect(() => {
-    onDirtyChange?.(hasUnsavedIntegrationDraft);
-  }, [hasUnsavedIntegrationDraft, onDirtyChange]);
 
   return (
-    <div className="integration-editor-stack">
-      <SplitPaneLayout
-        label="customize / tools"
-        title="Tool servers"
-        items={items}
-        loading={isLoading}
-        error={integrationsError}
-        onRetry={() => void refetchIntegrations()}
-        selectedId={selectedId}
-        onSelect={(id) => {
-          // Secret inputs must disappear in the same event as selection changes;
-          // waiting for the next detail query or a mutation callback retains
-          // plaintext from the previously selected server in rendered state.
-          setEditForm(null);
-          select(id);
-          setMessage(null);
-          setIsLocked(true);
-        }}
-        onDeselect={() => {
-          deselect();
-          setEditForm(null);
-          saveMutation.reset();
-        }}
-        onSearch={setSearch}
-        searchValue={search}
-        listFilteredEmptyNoun="tool servers"
-        collectionEmpty={integrations.length === 0}
-        searchPlaceholder="Search tool servers…"
-        /* The Customize item frame owns this section's single add action
-           (design P3: exactly one add entry per section), so the catalogue
-           of tool servers is opened from the list, not the header, until
-           Add tool server offers it in place. Inside the agent editor's
-           tool picker (`selection`), which has its own catalogue, it is
-           left out. */
-        listIntro={
-          selection ? undefined : (
-            <div className="integrations-view__list-actions">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => navigate('/registry/integrations')}
-              >
-                Browse tool servers
-              </Button>
-            </div>
+    <div className="tool-server-list content-stack">
+      <div className="content-stack">
+        <div
+          className="tool-server-flow"
+          role="group"
+          aria-label="How tool servers reach chats"
+        >
+          <Tag>Tool server</Tag>
+          <span aria-hidden="true">→</span>
+          <Tag>Agents you give it to</Tag>
+          <span aria-hidden="true">→</span>
+          <Tag>Their chats</Tag>
+        </div>
+        <p className="tool-server-muted">
+          Add a tool server once. Agents you give it to can use it in new chats.
+        </p>
+      </div>
+      <input
+        className="editor-input"
+        type="search"
+        aria-label="Search tool servers"
+        placeholder="Search tool servers…"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+      />
+      {list.error && (
+        <ErrorState
+          title="Could not load tool servers"
+          action={<Button onClick={() => void list.refetch()}>Retry</Button>}
+        />
+      )}
+      {list.isLoading ? (
+        <SkeletonList count={3} label="Loading tool servers" />
+      ) : servers.length === 0 && !list.error ? (
+        <Empty label="No tool servers yet" />
+      ) : rows.length === 0 && search ? (
+        <FilteredEmpty
+          query={search}
+          noun="tool servers"
+          onClear={() => setSearch('')}
+        />
+      ) : (
+        <>
+          {added.length > 0 && (
+            <PageGroup label="Added">
+              <PageGroupList>{added.map(renderRow)}</PageGroupList>
+            </PageGroup>
+          )}
+          {builtIn.length > 0 && (
+            <PageGroup
+              label="Built into Station"
+              description="Can be turned off."
+            >
+              <PageGroupList>{builtIn.map(renderRow)}</PageGroupList>
+            </PageGroup>
+          )}
+        </>
+      )}
+      {!selection && (
+        <Button
+          variant="secondary"
+          onClick={() => navigate('/registry/integrations')}
+        >
+          Browse tool servers
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function ToolServerRow({
+  server,
+  name,
+  icon,
+  agents,
+  restartRequired,
+  onOpen,
+  onResult,
+}: {
+  server: IntegrationViewModel;
+  name: string;
+  icon: React.ReactNode;
+  agents: AgentData[];
+  restartRequired?: boolean;
+  onOpen: () => void;
+  onResult: (result: IntegrationLifecycleResult) => void;
+}) {
+  const actions = useToolServerActions(server, onResult);
+  const status = toolServerStatus({ ...server, restartRequired });
+  const users = toolServerUsers(server.id, agents, server.enabled !== false);
+  const action =
+    status.action === 'Turn on'
+      ? actions.toggle
+      : status.action === 'Check now'
+        ? actions.check
+        : onOpen;
+  return (
+    <>
+      <PageRow
+        title={name}
+        icon={icon}
+        onSelect={onOpen}
+        description={
+          status.reason
+            ? status.reason.split('\n')[0].slice(0, 100)
+            : server.description
+        }
+        status={
+          actions.outcome ?? (
+            <StatusChip tone={status.tone}>{status.label}</StatusChip>
           )
         }
-        listEmptyTitle="No tool servers yet"
-        listEmptyDescription="Add your own tool server, or browse the list of tool servers."
-        emptyIcon={<SettingsGlyph />}
-        emptyDescription="Select a tool server to edit, or add a new one."
+        control={
+          status.action && (
+            <Button size="sm" onClick={action} disabled={actions.pending}>
+              {status.action}
+            </Button>
+          )
+        }
       >
-        {renderedEditForm && (
-          <IntegrationEditorPanel
-            key={selectedId}
-            editForm={renderedEditForm}
-            isNew={isNew}
-            locked={locked}
-            message={message}
-            viewMode={viewMode}
-            rawJson={rawJson}
-            rawError={rawError}
-            secretBindingRequireSave={hasUnsavedIntegrationDraft}
-            savePending={saveMutation.isPending}
-            reconnectPending={reconnectMutation.isPending}
-            lifecyclePending={enabledMutation.isPending}
-            toolsApplyPending={toolsMutation.isPending}
-            pendingDisabledTools={pendingDisabledTools}
-            onToggleEnabled={() =>
-              enabledMutation.mutate({
-                id: renderedEditForm.id,
-                enabled: renderedEditForm.enabled === false,
-              })
-            }
-            onToggleTool={(name) =>
-              setPendingDisabledTools((current) =>
-                current.includes(name)
-                  ? current.filter((value) => value !== name)
-                  : [...current, name],
-              )
-            }
-            onApplyTools={() =>
-              toolsMutation.mutate({
-                id: renderedEditForm.id,
-                disabledTools: pendingDisabledTools,
-              })
-            }
-            renderAllowed={selectedRenderAllowed}
-            renderPermPending={renderPermMutation.isPending}
-            onToggleRender={(allow) =>
-              renderPermMutation.mutate({
-                serverId: renderedEditForm.id,
-                allowRender: allow,
-              })
-            }
-            onReconnect={() => reconnectMutation.mutate(renderedEditForm.id)}
-            onDelete={() => setDeleteConfirm(true)}
-            onSave={() => {
-              const submission = {
-                ...renderedEditForm,
-                isNew: selectedId === 'new',
-              };
-              if (!submission.isNew && detailData) {
-                for (const field of [
-                  'contentTrust',
-                  'trustReadOnlyHints',
-                  'untrustedContentPermissions',
-                ] as const) {
-                  if (
-                    JSON.stringify(submission[field]) ===
-                    JSON.stringify(detailData[field])
-                  )
-                    delete submission[field];
-                }
-              }
-              saveMutation.mutate(submission);
-            }}
-            onSwitchToForm={switchToForm}
-            onSwitchToRaw={switchToRaw}
-            onRawJsonChange={(value) => {
-              setRawJson(value);
-              setRawError(null);
-            }}
-            onUpdate={(updater) =>
-              setEditForm((form) => (form ? updater(form) : form))
-            }
-            onUnlock={() => setIsLocked(false)}
-            trustControlsEnabled={trustControlsEnabled}
-          />
-        )}
-      </SplitPaneLayout>
+        <p className="tool-server-muted">
+          {users.length
+            ? users
+                .slice(0, 2)
+                .map((user) => user.name)
+                .join(', ')
+            : 'No agents yet'}
+          {users.length > 2 && ` +${users.length - 2}`}
+        </p>
+      </PageRow>
+      {actions.confirmation}
+    </>
+  );
+}
 
-      <LazyBoundary
-        load={loadSecretBindingsSection}
-        componentProps={{}}
-        pending={null}
+function ToolServerEditor({
+  id,
+  summary,
+  embedded,
+  restartRequired,
+  onLifecycle,
+  onClose,
+  onCreated,
+  onDirtyChange,
+}: {
+  id: string;
+  summary?: IntegrationViewModel;
+  embedded: boolean;
+  restartRequired?: boolean;
+  onLifecycle: (result: IntegrationLifecycleResult) => void;
+  onClose: () => void;
+  onCreated: (id: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
+  const isNew = id === 'new';
+  const detail = useIntegrationQuery(isNew ? undefined : id);
+  const previews = useFeaturePreviewsQuery();
+  const [draft, setDraft] = useState<IntegrationViewModel>();
+  const [disabledTools, setDisabledTools] = useState<string[]>();
+  const [viewMode, setViewMode] = useState<'form' | 'raw'>('form');
+  const [rawJson, setRawJson] = useState<string>();
+  const [rawError, setRawError] = useState<string | null>(null);
+  const [unlocked, setUnlocked] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const [message, setMessage] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const saved = isNew ? BLANK : detail.data;
+  const form = draft ?? saved;
+  const server = {
+    ...(form ?? { ...BLANK, id }),
+    ...summary,
+    ...form,
+    tools: summary?.tools,
+  };
+  const changedFields = fields(form);
+  const baseline = fields(saved);
+  const dirtyCount =
+    Object.entries(changedFields).filter(
+      ([key, value]) =>
+        JSON.stringify(value) !==
+        JSON.stringify(baseline[key as keyof typeof baseline]),
+    ).length +
+    Number(disabledTools !== undefined) +
+    Number(rawJson !== undefined);
+  const dirty = dirtyCount > 0 || Boolean(isNew && form?.id);
+  const { DiscardModal } = useUnsavedGuard(!embedded && dirty);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+  const save = useSaveIntegrationMutation();
+  const apply = useApplyIntegrationToolsMutation();
+  const remove = useDeleteIntegrationMutation();
+  const renderPermission = useSetIntegrationRenderPermissionMutation();
+  const actions = useToolServerActions(server, onLifecycle);
+  const saving = save.isPending || apply.isPending;
+
+  function discard() {
+    setDraft(undefined);
+    setDisabledTools(undefined);
+    setRawJson(undefined);
+    setRawError(null);
+    setMessage(null);
+  }
+
+  function fromRaw() {
+    if (rawJson === undefined) return form;
+    const parsed = parseMcpJson(rawJson, form ?? null);
+    if (!parsed.form || (!isNew && parsed.form.id !== id)) {
+      setRawError('Enter a valid MCP config for this tool server.');
+      return undefined;
+    }
+    return { ...form, ...parsed.form };
+  }
+
+  async function saveDraft() {
+    const next = fromRaw();
+    if (!next?.id || saving) return;
+    const pending = disabledTools;
+    const entries = Object.entries(fields(next)).filter(
+      ([key, value]) =>
+        JSON.stringify(value) !==
+        JSON.stringify(baseline[key as keyof typeof baseline]),
+    );
+    setMessage(null);
+    setRawJson(undefined);
+    setDraft(next.secretEnv ? { ...next, secretEnv: undefined } : next);
+    try {
+      if (isNew || entries.length > 0) {
+        await save.mutateAsync({
+          id: next.id,
+          kind: next.kind,
+          isNew,
+          ...Object.fromEntries(entries),
+        });
+        setDraft(undefined);
+      }
+      if (isNew) {
+        onCreated(next.id);
+        return;
+      }
+      if (pending) {
+        onLifecycle(await apply.mutateAsync({ id, disabledTools: pending }));
+        setDisabledTools(undefined);
+      }
+      setMessage({ type: 'success', text: 'Saved' });
+    } catch {
+      setMessage({
+        type: 'error',
+        text: 'Could not confirm the save. Review the saved settings before trying again.',
+      });
+    } finally {
+      save.reset();
+    }
+  }
+
+  if (!form) {
+    return detail.error ? (
+      <ErrorState
+        title="Could not load the tool server"
+        action={<Button onClick={() => void detail.refetch()}>Retry</Button>}
       />
-
-      {deleteConfirm && (
+    ) : (
+      <SkeletonList count={3} label="Loading tool server" />
+    );
+  }
+  return (
+    <>
+      <IntegrationEditorPanel
+        editForm={server}
+        isNew={isNew}
+        locked={Boolean(form.plugin && !unlocked)}
+        message={message}
+        viewMode={viewMode}
+        rawJson={rawJson ?? formToMcpJson(form)}
+        rawError={rawError}
+        dirtyCount={dirtyCount}
+        onDiscard={discard}
+        restartRequired={restartRequired}
+        secretBindingRequireSave={dirty}
+        savePending={saving}
+        reconnectPending={actions.pending}
+        pendingDisabledTools={disabledTools ?? form.disabledTools ?? []}
+        onToggleEnabled={actions.toggle}
+        onToggleTool={(name) => {
+          const current = disabledTools ?? form.disabledTools ?? [];
+          const toggled = current.includes(name)
+            ? current.filter((item) => item !== name)
+            : [...current, name];
+          const unchanged =
+            toggled.length === (form.disabledTools ?? []).length &&
+            toggled.every((item) => form.disabledTools?.includes(item));
+          setDisabledTools(unchanged ? undefined : toggled);
+        }}
+        renderAllowed={summary?.renderAllowed ?? true}
+        renderPermPending={renderPermission.isPending}
+        onToggleRender={(allowRender) =>
+          renderPermission.mutate({ serverId: id, allowRender })
+        }
+        onReconnect={actions.check}
+        actionOutcome={actions.outcome}
+        onDelete={() => setRemoveOpen(true)}
+        onSave={() => void saveDraft()}
+        onSwitchToForm={() => {
+          const next = fromRaw();
+          if (!next) return;
+          if (rawJson !== undefined) setDraft(next);
+          setRawJson(undefined);
+          setViewMode('form');
+        }}
+        onSwitchToRaw={() => {
+          setRawError(null);
+          setViewMode('raw');
+        }}
+        onRawJsonChange={(next) => {
+          setRawJson(next === formToMcpJson(form) ? undefined : next);
+          setRawError(null);
+        }}
+        onUpdate={(update) => setDraft(update(form))}
+        onUnlock={() => setUnlocked(true)}
+        trustControlsEnabled={previews.data?.some(
+          (preview) =>
+            preview.id === 'integration-content-trust' && preview.enabled,
+        )}
+      />
+      {actions.confirmation}
+      {removeOpen && (
         <DeleteIntegrationModal
-          integrationName={editForm?.displayName || selectedId || 'tool server'}
-          onCancel={() => setDeleteConfirm(false)}
+          integrationName={form.displayName || id}
+          onCancel={() => setRemoveOpen(false)}
           onConfirm={() => {
-            setDeleteConfirm(false);
-            if (selectedId) deleteMutation.mutate(selectedId);
+            setRemoveOpen(false);
+            remove.mutate(id, {
+              onSuccess: onClose,
+              onError: () =>
+                setMessage({
+                  type: 'error',
+                  text: 'Could not remove the tool server.',
+                }),
+            });
           }}
         />
       )}
-    </div>
+      <DiscardModal />
+    </>
   );
 }

@@ -1,0 +1,122 @@
+/** @vitest-environment jsdom */
+import { _setApiBase, type IntegrationViewModel } from '@kontourai/station-sdk';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import { NavigationProvider } from '../contexts/NavigationContext';
+import { IntegrationsView } from '../views/IntegrationsView';
+
+vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
+
+const clients: QueryClient[] = [];
+afterEach(() => {
+  cleanup();
+  for (const client of clients.splice(0)) client.clear();
+  vi.unstubAllGlobals();
+});
+
+const fixture: IntegrationViewModel[] = [
+  {
+    id: 'reports',
+    kind: 'mcp',
+    displayName: 'Reports',
+    enabled: false,
+    transport: 'streamable-http',
+  },
+  { id: 'calendar', kind: 'mcp', displayName: 'Calendar' },
+  {
+    id: 'station-docs',
+    kind: 'mcp',
+    displayName: 'Station Docs',
+    builtin: true,
+    probe: { ok: true, toolCount: 3, checkedAt: '2026-08-10T12:00:00Z' },
+  },
+];
+
+function mount(servers = fixture, onEnable?: () => Promise<void>) {
+  _setApiBase('http://station.test');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const path = new URL(input, 'http://station.test').pathname;
+      if (
+        path.endsWith('/integrations') &&
+        (!init?.method || init.method === 'GET')
+      )
+        return Response.json({ success: true, data: servers });
+      if (
+        path.endsWith('/integrations/reports/enabled') &&
+        init?.method === 'POST' &&
+        onEnable
+      ) {
+        expect(JSON.parse(String(init.body))).toEqual({ enabled: true });
+        await onEnable();
+        return Response.json({
+          success: true,
+          data: { ...servers[0], restartRequired: true },
+        });
+      }
+      throw new Error(`Unexpected fixture request: ${path}`);
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  return render(
+    <QueryClientProvider client={client}>
+      <NavigationProvider>
+        <IntegrationsView
+          selection={{ selectedId: null, select: vi.fn(), deselect: vi.fn() }}
+        />
+      </NavigationProvider>
+    </QueryClientProvider>,
+  );
+}
+
+test('shows a tool server reaching the agents you give it to and their new chats', async () => {
+  mount();
+  const flow = screen.getByRole('group', {
+    name: 'How tool servers reach chats',
+  });
+  expect(flow.textContent).toMatch(
+    /Tool server.*Agents you give it to.*Their chats/,
+  );
+  expect(
+    screen.getByText(
+      'Add a tool server once. Agents you give it to can use it in new chats.',
+    ),
+  ).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Reports' })).toBeTruthy();
+});
+
+test('each row offers the action its state needs and Turn on reports its outcome in the row', async () => {
+  let finish = () => {};
+  const completion = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  mount(fixture, () => completion);
+  const added = within(await screen.findByRole('region', { name: 'Added' }));
+  expect(added.getAllByRole('button', { name: 'Check now' })).toHaveLength(1);
+  fireEvent.click(added.getByRole('button', { name: 'Turn on' }));
+  expect(await added.findByText('Turning on…')).toBeTruthy();
+  finish();
+  expect(await added.findByText('Restart Station to apply')).toBeTruthy();
+  expect(added.queryByRole('button', { name: 'Turn on' })).toBeNull();
+});
+
+test('Station servers have their own group and show implicit users', async () => {
+  mount();
+  const builtIn = within(
+    await screen.findByRole('region', { name: /Built into Station/ }),
+  );
+  expect(builtIn.getByRole('button', { name: 'Station Docs' })).toBeTruthy();
+  expect(builtIn.getByText(/Station Assistant \(always\)/)).toBeTruthy();
+  expect(builtIn.queryByRole('button', { name: 'Remove' })).toBeNull();
+});

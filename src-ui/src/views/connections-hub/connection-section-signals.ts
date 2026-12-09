@@ -22,6 +22,7 @@ import {
   useModelConnectionsQuery,
 } from '@kontourai/station-sdk';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
+import { toolServerStatus } from '../integrations/toolServerStatus';
 import type { ProviderConnection } from '../provider-settings/types';
 import { filterModelProviders } from '../provider-settings/utils';
 import { useSubscriptionProviders } from '../providers/useSubscriptionProviders';
@@ -50,28 +51,16 @@ interface ConnectionSectionSignals {
  * is a sign-in is the probe's own authorization record.
  */
 function toolProblem(item: IntegrationViewModel): ConnectionProblem | null {
-  const probe = item.probe;
-  if (item.enabled === false || !probe || probe.ok) return null;
+  const status = toolServerStatus(item);
+  if (status.tone !== 'caution') return null;
   const name = item.displayName ?? item.id;
   const route = `/customize/tools/${encodeURIComponent(item.id)}`;
-  const state = probe.authorization?.state;
   const key = `tool:${item.id}`;
-  if (
-    state === 'never-authorized' ||
-    state === 'awaiting-operator-consent' ||
-    state === 'authorization-failed' ||
-    state === 'token-expired-refresh-failed'
-  )
+  if (status.action === 'Sign in' || status.action === 'Set up')
     return {
       key,
-      words: `${name} needs sign-in`,
-      fix: { label: 'Sign in', route },
-    };
-  if (state === 'client-id-required')
-    return {
-      key,
-      words: `${name} needs setup`,
-      fix: { label: 'Set up', route },
+      words: `${name} ${status.label.toLowerCase()}`,
+      fix: { label: status.action, route },
     };
   return {
     key,

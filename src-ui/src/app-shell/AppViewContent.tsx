@@ -422,7 +422,7 @@ function AppViewContentBody({
     currentView.type === 'connections-tool-edit'
   ) {
     return (
-      <CustomizeSectionFrame sectionId="tools">
+      <CustomizeSectionFrame sectionId="tools" phoneAdd="inline">
         <IntegrationsView />
       </CustomizeSectionFrame>
     );

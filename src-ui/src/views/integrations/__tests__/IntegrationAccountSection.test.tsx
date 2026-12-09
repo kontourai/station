@@ -22,6 +22,11 @@ vi.mock('../../../platform/openExternalLink', () => ({
   openExternalLink: open,
 }));
 
+vi.mock('../../../contexts/AgentsContext', () => ({ useAgents: () => [] }));
+vi.mock('../../../components/LazyBoundary', () => ({
+  LazyBoundary: () => null,
+}));
+
 import { IntegrationAccountSection } from '../IntegrationAccountSection';
 import { IntegrationEditorPanel } from '../IntegrationEditorPanel';
 

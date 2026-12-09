@@ -114,10 +114,10 @@ On a phone: Your skills and Browse are a segmented control under the title. A ta
 
 On a phone: A "‹ Customize" back link, grouped list rows and a full-width Add button.
 
-1. **A strip showing a tool server reaching the agents you add it to, and then their chats.** The claim "changes reach a chat on its next message, nothing restarts" needs a backend check. _(layout, backend check first; slice 5.7)_
-2. **Status uses the existing wording: Connected · N tools, Needs attention, Turned off, Not checked yet.** "Needs sign-in" needs the check error classified, which needs a backend check. _(copy, backend check first; slice 5.7)_
+1. **A strip showing a tool server reaching the agents you add it to, and then their chats.** Agents receive their configured servers when a new chat starts. Active sessions can retire when a change withdraws access. _(layout, backend check first; slice 5.7)_
+2. **Status uses the existing wording: Connected · N tools, Needs attention, Off, Not checked yet.** The last check records whether the server needs sign-in or setup. _(copy, backend check first; slice 5.7)_
 3. **"Used by" lists the agents that use each server.** It is derived from every agent's tool servers. UI only. Nothing says this today. _(new screen state; slice 5.7)_
-4. **One row action per state: Sign in, Check now, Turn on.** This replaces the global Apply and Restart. _(layout; slice 5.7)_
+4. **One row action per state: Sign in, Set up, Check now, Turn on.** A deferred activation reports that Station needs to restart. _(layout; slice 5.7)_
 5. **A "Built into Station" group that can be turned off but not removed.** This is the existing behaviour. _(copy; slice 5.7)_
 
 ### `agents-skills-tools-09` Tool server detail

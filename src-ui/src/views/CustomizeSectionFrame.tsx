@@ -44,8 +44,8 @@ const SECTION_COPY: Readonly<
     addLabel: 'Add provider',
   },
   tools: {
-    title: 'Tools',
-    subtitle: 'Connect tool servers and choose which agents use them',
+    title: 'Tool servers',
+    subtitle: '',
     addLabel: 'Add tool server',
   },
   knowledge: {
@@ -170,7 +170,9 @@ function CustomizeSectionFrameInner({
   };
   return (
     <DetailHeaderContext.Provider value={setPublished}>
-      <div className="pane-host customize-section-frame">
+      <div
+        className={`pane-host customize-section-frame customize-section-frame--${sectionId}`}
+      >
         {/* The same shared primary scale as every other page action on
           desktop; on a phone it floats instead of taking a row. */}
         {!published && !creating && !detail && section.addLabel && (
