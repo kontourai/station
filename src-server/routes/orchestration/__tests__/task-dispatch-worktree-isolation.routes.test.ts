@@ -432,7 +432,8 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
       'rev-parse',
       '--absolute-git-dir',
     ).trim();
-    rmSync(metadata.path, { recursive: true });
+    const previousPath = realpathSync(metadata.path);
+    rmSync(previousPath, { recursive: true });
 
     const response = await app.request(`/${taskId}/dispatch`, {
       method: 'POST',
@@ -446,7 +447,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
     expect(await response.json()).toMatchObject({
       code: 'task-worktree-has-submodules',
       error: expect.stringContaining('Git still holds submodule data'),
-      details: { worktreePath: metadata.path },
+      details: { worktreePath: previousPath },
     });
     expect(claude.startSession).not.toHaveBeenCalled();
     expect(existsSync(subGitDir)).toBe(true);
