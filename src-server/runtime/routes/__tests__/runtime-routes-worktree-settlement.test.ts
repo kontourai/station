@@ -6,7 +6,7 @@
  * settlement service. Stand-ins: the support services, and an operator
  * credential whose granted scope the test chooses.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -167,14 +167,15 @@ test.skipIf(process.platform !== 'win32')(
       ['cmd.exe', ['/d', '/c']],
       ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command']],
     ] as const) {
-      const output = execFileSync(shell, [...flags, command!], {
+      const result = spawnSync(shell, [...flags, command!], {
         cwd,
         encoding: 'utf8',
         env: { ...process.env, PATH: `${cwd};${process.env.PATH ?? ''}` },
         windowsHide: true,
         windowsVerbatimArguments: shell === 'cmd.exe',
       });
-      expect(JSON.parse(output.trim())).toEqual(args);
+      expect(result.status, result.error?.message ?? result.stderr).toBe(0);
+      expect(JSON.parse(result.stdout.trim())).toEqual(args);
     }
   },
 );

@@ -37,6 +37,7 @@ import { runAsStationServer } from '../../../security/station-server-scope.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { createSessionAgentResolver } from '../../../services/orchestration/session-agent-resolution.js';
 import { createProjectKeptWorktreeReader } from '../../../services/projects/project-kept-worktrees.js';
+import { createProjectWorktreeSizer } from '../../../services/projects/project-worktree-sizes.js';
 import { executeExecutionTargetMessage } from '../../../tools/station-control-delegation.js';
 import { StationRuntime } from '../station-runtime.js';
 
@@ -235,6 +236,8 @@ describe('Project worktrees through the chat route', () => {
           sessionReadAuthorityFromRequest(owner, undefined, undefined),
         canReadUnrecorded: () => true,
         canReachDiscard: () => true,
+        sizesPreview: { select: ({ disabled }) => disabled() },
+        measureSizes: createProjectWorktreeSizer(),
         readWorktrees: createProjectKeptWorktreeReader({
           orchestrationService: service,
           eventStore: store!,
