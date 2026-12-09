@@ -1045,7 +1045,9 @@ NsdManager for `_station._tcp.local.` services with TXT `v=1` and `transport`.
 It returns resolved private host/port hints and optional TXT `appOrigin`, never
 credentials or authenticated Station identity. With the default-off dynamic
 publication preview, the adapter prefers a valid canonical HTTPS DNS app hint
-while retaining private LAN endpoint validation and legacy LAN fallback.
+while retaining private LAN endpoint validation and legacy LAN fallback. A
+`transport=https` advertisement (a loopback-only host) is kept only with a valid
+`appOrigin` and never falls back to its LAN address and port.
 Android requires API 34 for resolver cancellation; earlier
 versions report unavailable. iOS declares the exact Bonjour service and local
 network usage description. A fixed declared service does not require the

@@ -38,6 +38,11 @@ engine sign-in permission.
 Opt-in DNS-SD publication exposes a service name, actual bound API port and
 private IPv4 address with TXT `v=1`, `transport=http`, plus an optional canonical
 HTTPS DNS `appOrigin` under the default-off dynamic publication preview.
+A loopback-only listener publishes only with that preview and exactly one owned
+HTTPS app origin: TXT `transport=https`, that origin's port, and the LAN address
+records of this computer. This reveals the node's tailnet MagicDNS name to the
+local network; nothing listens at the advertised LAN address, and clients connect
+only to `appOrigin`.
 Its local-operator setting does not widen the listener or firewall.
 DNS-SD names, address records and HTTPS app-origin hints are
 untrusted hints; a malicious LAN advertiser can supply a plausible name.
