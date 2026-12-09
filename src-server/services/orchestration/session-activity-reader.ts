@@ -283,14 +283,19 @@ export function createSessionActivityReader(deps: SessionActivityReaderDeps) {
         { purpose: 'project-activity', threadIds: input.threadIds },
       );
       return activityRows(sessions).flatMap(({ session, at }) => {
-        if (session.projectSlug !== input.slug) return [];
         const conversationId = session.conversationId ?? session.threadId;
         if (!input.canReadOwner(conversationId)) return [];
-        const worktree = recordedActivityWorktree(
+        const metadata =
           deps.orchestrationService.firstStartedMetadataOfThread(
             conversationId,
-          ),
-        );
+          );
+        const projectId = metadata?.localProjectId;
+        const matchesProject =
+          typeof projectId === 'string'
+            ? projectId === input.project.id
+            : session.projectSlug === input.project.slug;
+        if (!matchesProject) return [];
+        const worktree = recordedWorktree(metadata);
         if (!worktree || worktree.owner !== undefined) return [];
         return [
           {
