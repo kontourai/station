@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { deviceSettingsStub } from './device-settings-browser-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 // Controls that need an API provider are stubbed; the four chips on the row
@@ -10,8 +11,6 @@ const controls = (fullToolbar = false): Plugin => ({
   name: 'composer-controls',
   setup(builder) {
     const modules: Record<string, string> = {
-      DeviceSettingsContext:
-        'export const useDeviceSettings = () => ({chatReturnBehavior:"newline"}); export const useDeviceSettingsActions = () => ({});',
       KeyboardShortcutsContext:
         'export const setShortcutContext = () => {}; export const withShortcutHint = (label) => label;',
       UnconfirmedDiscardConfirm:
@@ -62,6 +61,7 @@ function composer(
   return `
     import React, {useEffect, useRef, useState} from 'react';
     import {createRoot} from 'react-dom/client';
+    ${preview ? "import './src-ui/src/components/control-surfaces.css';" : ''}
     import {ChatInputArea} from './src-ui/src/components/chat/ChatInputArea';
     import {ChatWorkspacePreviewContext} from './src-ui/src/app-shell/chat-workspace-preview';
     import {chatNextTurnStartsSession} from './src-ui/src/utils/engine';
@@ -161,6 +161,7 @@ function unclipped(selector: string) {
 
 test('a phone composer shows the next-turn destination in full above its Run setup trigger', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(composer(true), [
+    deviceSettingsStub,
     controls(),
   ]);
   try {
@@ -201,7 +202,10 @@ test('a phone composer shows the next-turn destination in full above its Run set
 
 /** Mount `composer`, with the app's design tokens, until Run setup is ready. */
 async function mounted(source: string, fullToolbar = false) {
-  const fixture = await scrollBrowserFixture(source, [controls(fullToolbar)]);
+  const fixture = await scrollBrowserFixture(source, [
+    deviceSettingsStub,
+    controls(fullToolbar),
+  ]);
   // Design tokens: the row and the Run setup sheet at their real widths.
   await fixture.page.addStyleTag({
     content: resolveCssImports(resolve('src-ui/src/index.css')),
@@ -236,6 +240,8 @@ test('the narrow Chat workspace composer keeps Run setup and Send in separate to
     await row.getByRole('button', { name: 'Attach files' }).waitFor();
     await row.getByRole('button', { name: 'Speak message' }).waitFor();
     await row.getByRole('button', { name: 'Composer actions' }).waitFor();
+    await row.getByRole('button', { name: 'More draft options' }).waitFor();
+    await row.getByRole('button', { name: /^Engine & model:/ }).waitFor();
 
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 844 });
@@ -551,7 +557,7 @@ function sheetFaults() {
 test('a freshly reopened context reservation enables a real composer submission', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(
     composer(false, { reopenFreshContext: true }),
-    [controls()],
+    [deviceSettingsStub, controls()],
     { viewport: { width: 390, height: 844 } },
     async (page) => {
       await page.route(
@@ -605,7 +611,7 @@ test('a freshly reopened context reservation enables a real composer submission'
 test('a staged Agent notice can be undone without clearing the composer', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(
     composer(false, { staged: true }),
-    [controls()],
+    [deviceSettingsStub, controls()],
     { viewport: { width: 390, height: 844 } },
   );
   try {

@@ -1,4 +1,7 @@
+import { resolve } from 'node:path';
+import { build } from 'esbuild';
 import { describe, expect, test } from 'vitest';
+import { deviceSettingsStub } from '../../src-ui/src/__tests__/device-settings-browser-fixture';
 import {
   evaluateFixturePolicy,
   fixturePolicyCommands,
@@ -7,6 +10,24 @@ import {
 
 const file = 'tests/legacy.spec.ts';
 const inspect = (source: string) => inspectBrowserFixture(source, file);
+
+test('the composer browser settings stub supplies the exports its component graph imports', async () => {
+  const { metafile } = await build({
+    absWorkingDir: resolve(import.meta.dirname, '../..'),
+    entryPoints: ['src-ui/src/components/chat/ChatInputArea.tsx'],
+    tsconfig: 'src-ui/tsconfig.json',
+    bundle: true,
+    format: 'esm',
+    packages: 'external',
+    write: false,
+    outdir: '/virtual',
+    metafile: true,
+    plugins: [deviceSettingsStub],
+  });
+  expect(metafile.inputs).toHaveProperty([
+    `${deviceSettingsStub.name}:DeviceSettingsContext`,
+  ]);
+});
 
 describe('browser fixture syntax policy', () => {
   test.each([

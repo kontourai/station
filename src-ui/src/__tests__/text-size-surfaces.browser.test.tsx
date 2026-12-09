@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { deviceSettingsStub } from './device-settings-browser-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 /**
@@ -35,8 +36,6 @@ const controls: Plugin = {
   setup(builder) {
     const modules: Record<string, string> = {
       useAgentSchedule: `export const useAgentSchedule=()=>({schedule:{wakeUps:[],jobProposals:[],automationProposals:[]},loaded:true,cancelWakeUp:{mutate(){}},approveWakeUp:{},declineWakeUp:{},declineProposal:{},approveProposal:{},confirmAutomationProposal:{},declineAutomationProposal:{}});`,
-      DeviceSettingsContext:
-        'export const useDeviceSettings = () => ({chatReturnBehavior:"newline"});',
       KeyboardShortcutsContext: 'export const setShortcutContext = () => {};',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
@@ -130,6 +129,7 @@ const COMBINATIONS = [
 
 test('on a phone every field stays at 16px or more, and the composer and a message row follow the Text size', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture, [
+    deviceSettingsStub,
     controls,
   ]);
   try {
@@ -194,6 +194,7 @@ test('on a phone every field stays at 16px or more, and the composer and a messa
 
 test('fixed-height controls hold their label at Compact and 125%', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture, [
+    deviceSettingsStub,
     controls,
   ]);
   try {
