@@ -40,6 +40,7 @@ import {
   startBindingRefusal,
 } from '../../lib/newChatIntent';
 import type { ApprovalMode } from '../../utils/approvalMode';
+import { subscriptionName } from '../../views/providers/provider-rows';
 import type { AgentFixRoute } from '../AgentReadinessCell';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
@@ -206,6 +207,7 @@ export type ProjectStartDefaults = {
   agent: ReturnType<
     typeof useNewChatSelectionModel
   >['defaultSelection']['agent'];
+  engineLabel?: string;
   modelLabel?: string;
   providerLabel?: string;
   engineConnectionId?: string;
@@ -334,6 +336,7 @@ export function HomeStartComposer({
     setupError,
     refreshSetup,
     agentConnections,
+    modelConnections,
     selectedContextResolved,
   } = selection;
   const baseStart = useStartSelection(selection, context);
@@ -903,15 +906,27 @@ export function HomeStartComposer({
   const defaultConnection = agentConnections.find(
     ({ id }) => id === defaultAgent?.execution?.agentConnectionId,
   );
+  const proxyId = defaultConnection?.config.proxyConnectionId;
+  const providerId =
+    typeof proxyId === 'string' && proxyId
+      ? proxyId
+      : (defaultAgent?.execution?.runtimeOptions?.providerId ??
+        defaultAgent?.execution?.modelConnectionId);
+  const providerLabel = providerId
+    ? modelConnections.find(({ id }) => id === providerId)?.name
+    : defaultConnection
+      ? subscriptionName(defaultConnection.type)
+      : undefined;
   const projectDefaults =
     !loading && renderProjectDefaults
       ? renderProjectDefaults({
           agent: defaultAgent,
+          engineLabel: defaultConnection?.name,
           modelLabel: defaultSelection.effectiveModel.id
             ? defaultSelection.effectiveModel.label
             : undefined,
-          providerLabel: defaultConnection?.name,
-          engineConnectionId: defaultConnection?.id,
+          providerLabel,
+          engineConnectionId: providerId ? undefined : defaultConnection?.id,
           approvals: {
             approvalProjectDefault:
               selection.projectChatDefaults?.approvalMode.resolved,

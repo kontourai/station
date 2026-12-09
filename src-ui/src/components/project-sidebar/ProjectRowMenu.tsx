@@ -45,7 +45,7 @@ export function ProjectRowMenu({
   const { navigate } = useNavigationActions();
   const toast = useToast(true);
   const scope = useHostRequestAuthorityScope();
-  const lifecycle = useProjectLifecycleMutation(project.slug);
+  const lifecycle = useProjectLifecycleMutation(project.slug, scope);
   const update = useUpdateProjectMutation();
   const [editing, setEditing] = useState<'name' | 'icon' | 'delete'>();
   const archived = project.lifecycle?.state === 'archived';

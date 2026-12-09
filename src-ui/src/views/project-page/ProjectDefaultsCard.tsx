@@ -6,10 +6,22 @@ import type { ProjectStartDefaults } from '../../components/home/HomeStartCompos
 import { PageSection } from '../../components/PageSection';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 
-function DefaultAccount({ id, scope }: { id: string; scope: ApiRequestScope }) {
+function DefaultAccount({
+  id,
+  scope,
+  agentProfile,
+}: {
+  id: string;
+  scope: ApiRequestScope;
+  agentProfile?: string | null;
+}) {
   const accounts = useEngineAccountsQuery(id, scope, true);
+  const ref =
+    agentProfile === undefined
+      ? (accounts.data?.activeProfileRef ?? null)
+      : agentProfile;
   const current = !accounts.isError
-    ? accounts.data?.accounts.find((account) => account.ref === null)
+    ? accounts.data?.accounts.find((account) => account.ref === ref)
     : undefined;
   return current?.label ? (
     <>
@@ -39,7 +51,7 @@ export function ProjectDefaultsCard({
       {defaults.agent ? (
         <dl className="page-facts project-overview__facts">
           <dt>Engine</dt>
-          <dd>{defaults.agent.name}</dd>
+          <dd>{defaults.engineLabel ?? defaults.agent.name}</dd>
           {defaults.modelLabel && (
             <>
               <dt>Model</dt>
@@ -53,7 +65,11 @@ export function ProjectDefaultsCard({
             </>
           )}
           {scope && defaults.engineConnectionId && (
-            <DefaultAccount id={defaults.engineConnectionId} scope={scope} />
+            <DefaultAccount
+              id={defaults.engineConnectionId}
+              scope={scope}
+              agentProfile={defaults.agent.execution?.credentialProfileRef}
+            />
           )}
           <dt>Approvals</dt>
           <dd>
