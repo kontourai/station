@@ -2,10 +2,6 @@ import type {
   AuthStatus,
   UserIdentity,
 } from '@kontourai/station-contracts/auth';
-import type {
-  FleetRoutingReceiptPage,
-  FleetServeReceiptPage,
-} from '@kontourai/station-contracts/fleet-routing-receipt';
 import { isTerminalConnectionStatus } from '@kontourai/station-contracts/http';
 import type {
   CliPresenceEvidence,
@@ -34,15 +30,12 @@ import {
   type QueryConfig,
   useApiQuery,
 } from '../query-core';
+import { pollUnlessTerminal } from '../system-request-helpers';
 import { parseServerUpdateState } from '../system-update-status-parser';
 import {
   applyCoreUpdate,
   fetchAuthStatus,
   fetchBranding,
-  fetchFleetRoutingReceiptsForStation,
-  fetchFleetServeReceiptsForStation,
-  fetchMonitoringMetrics,
-  fetchMonitoringStats,
   fetchServerCapabilities,
   renewAuth,
   requestCoreUpdateStatus,
@@ -57,15 +50,25 @@ import {
 } from './systemRuntimeRequests';
 
 export {
-  applyCoreUpdate,
-  fetchAuthStatus,
-  fetchBranding,
   fetchFleetRoutingReceiptsForStation,
   fetchFleetServeReceiptsForStation,
   fetchMonitoringEvents,
   fetchMonitoringEventWindow,
   fetchMonitoringMetrics,
   fetchMonitoringStats,
+} from '../client/monitoring';
+export {
+  resolveFleetReceiptsRefetchInterval,
+  resolveMonitoringStatsRefetchInterval,
+  useFleetRoutingReceiptsQuery,
+  useFleetServeReceiptsQuery,
+  useMonitoringMetricsQuery,
+  useMonitoringStatsQuery,
+} from '../monitoring-queries';
+export {
+  applyCoreUpdate,
+  fetchAuthStatus,
+  fetchBranding,
   fetchServerCapabilities,
   renewAuth,
   requestCoreUpdateStatus,
@@ -710,114 +713,6 @@ export function useApplyEngineObservation(apiBase: string) {
     },
     [queryClient, apiBase],
   );
-}
-
-const MONITORING_STATS_POLL_MS = 5_000;
-
-/**
- * Same terminal/transient vocabulary as `fetchSSE`'s `classifySseFailure`
- * (`client/http.ts`): a credential failure (401/403) cannot clear by polling
- * again, so it stops the poll instead of retrying it forever beside a stream
- * that already stopped (archive#3436). Anything else (network failure, a
- * transient 5xx) keeps the query's cadence rather than going silent. Every
- * REST poll beside a stream shares this one split (archive#3444).
- */
-function pollUnlessTerminal(
-  query: { state: { status: string; error?: unknown } },
-  cadenceMs: number,
-): number | false {
-  return query.state.status === 'error' &&
-    query.state.error instanceof StationHttpError &&
-    isTerminalConnectionStatus(query.state.error.status)
-    ? false
-    : cadenceMs;
-}
-
-export function resolveMonitoringStatsRefetchInterval(query: {
-  state: { status: string; error?: unknown };
-}): number | false {
-  return pollUnlessTerminal(query, MONITORING_STATS_POLL_MS);
-}
-
-export function useMonitoringStatsQuery(
-  config?: QueryConfig<MonitoringStatsData | null>,
-) {
-  return useQuery({
-    queryKey: ['monitoring-stats'],
-    queryFn: ({ signal }) => fetchMonitoringStats(signal),
-    refetchInterval: (query) => resolveMonitoringStatsRefetchInterval(query),
-    // The interval above already re-polls transient failures on its own
-    // cadence; per-attempt retry would pile extra requests on top of that
-    // during exactly the window this fix bounds.
-    retry: false,
-    staleTime: config?.staleTime,
-    gcTime: config?.gcTime,
-    enabled: config?.enabled ?? true,
-  });
-}
-
-export function useMonitoringMetricsQuery(
-  range: 'today' | 'week' | 'month' | 'all',
-  config?: QueryConfig<MonitoringMetric[]>,
-) {
-  return useQuery({
-    queryKey: ['monitoring-metrics', range],
-    queryFn: ({ signal }) => fetchMonitoringMetrics(range, signal),
-    refetchInterval: 30_000,
-    staleTime: config?.staleTime,
-    gcTime: config?.gcTime,
-    enabled: config?.enabled ?? true,
-  });
-}
-
-const FLEET_RECEIPTS_POLL_MS = 30_000;
-
-/**
- * Shared by both fleet receipt queries below. Both fetchers preserve the
- * response status as a `StationHttpError` (`fetchFleetReceipts`,
- * `systemRuntimeRequests.ts`) so a 401/403 can be told apart from any other
- * failure.
- */
-export function resolveFleetReceiptsRefetchInterval(query: {
-  state: { status: string; error?: unknown };
-}): number | false {
-  return pollUnlessTerminal(query, FLEET_RECEIPTS_POLL_MS);
-}
-
-/**
- * #98: the web half of the receipt surface. Same fetcher contract as
- * `station operate`'s pane: a failed read surfaces as an error, never as an
- * empty list.
- */
-export function useFleetRoutingReceiptsQuery(
-  limit?: number,
-  config?: QueryConfig<FleetRoutingReceiptPage>,
-) {
-  return useQuery({
-    queryKey: ['fleet-routing-receipts', limit ?? null],
-    queryFn: ({ signal }) => fetchFleetRoutingReceiptsForStation(limit, signal),
-    refetchInterval: (query) => resolveFleetReceiptsRefetchInterval(query),
-    retry: false,
-    staleTime: config?.staleTime,
-    gcTime: config?.gcTime,
-    enabled: config?.enabled ?? true,
-  });
-}
-
-/** The serving half of the receipt surface; same failure contract. */
-export function useFleetServeReceiptsQuery(
-  limit?: number,
-  config?: QueryConfig<FleetServeReceiptPage>,
-) {
-  return useQuery({
-    queryKey: ['fleet-serve-receipts', limit ?? null],
-    queryFn: ({ signal }) => fetchFleetServeReceiptsForStation(limit, signal),
-    refetchInterval: (query) => resolveFleetReceiptsRefetchInterval(query),
-    retry: false,
-    staleTime: config?.staleTime,
-    gcTime: config?.gcTime,
-    enabled: config?.enabled ?? true,
-  });
 }
 
 export function useBrandingQuery(config?: QueryConfig<BrandingData>) {

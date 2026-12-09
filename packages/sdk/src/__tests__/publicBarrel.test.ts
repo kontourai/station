@@ -104,6 +104,8 @@ const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
     'Published only from the documented learning-review-query subpath; keep scoped owner lifecycle reads and mutations outside the eager root entry.',
   privateInsights:
     'Published only from the documented private-insights-query subpath for the scoped personal Insights surface; keep private query validators and saved-view controls outside the eager root entry.',
+  projectLayoutCatalog:
+    'Project layout catalog exports are checked through workspace.ts, which re-exports workspaceProjects.ts.',
   projectRoomCoordinator:
     'Published through the documented project-room-coordinator subpath. The main entry does not load Room approval and sweep queries.',
   projectRoomAgents:
