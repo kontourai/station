@@ -2813,6 +2813,31 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(createProjectMock).not.toHaveBeenCalled();
   });
 
+  test('reopening a failed clone shows the Station’s plain reason', async () => {
+    const pending = holdClone();
+    const first = render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://git.example.com/acme/notes-api.git');
+    fireEvent.click(createProjectButton());
+    await screen.findByText('from git.example.com/acme/notes-api');
+    const [id, record] = [...repositoryFixture.records][0]!;
+    first.unmount();
+    sessionStorage.clear();
+    repositoryFixture.records.set(id, {
+      ...(record as object),
+      phase: 'failed',
+      error: 'The repository could not be reached.',
+    });
+    pending.resolve(Response.json({ success: false }, { status: 503 }));
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    const recovery = await screen.findByRole('dialog', {
+      name: 'Finish setting up Notes API',
+    });
+    expect(
+      await within(recovery).findByText('The repository could not be reached.'),
+    ).toBeTruthy();
+  });
+
   test('reopening after interruption offers Finish setup and retries the exact clone request', async () => {
     const pending = holdClone();
     const first = render(<NewProjectModal isOpen onClose={onCloseMock} />);

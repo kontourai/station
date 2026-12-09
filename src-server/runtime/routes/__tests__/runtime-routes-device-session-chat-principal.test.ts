@@ -126,6 +126,7 @@ import { OrchestrationService } from '../../../services/orchestration/orchestrat
 import { ProjectManifestStore } from '../../../services/projects/project-manifest-store.js';
 import { createProjectMembershipRuntime } from '../../../services/projects/project-membership-runtime.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
+import { RepositoryAcquisitionService } from '../../../services/projects/repository-acquisition-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { createRuntimeSearch } from '../../../services/search/runtime-search.js';
 import {
@@ -638,6 +639,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     consentChannel.markListening(4322);
     const context = deepStub({
       consentChannel,
+      repositoryAcquisitions: new RepositoryAcquisitionService(
+        roomHomeDir,
+        () => membershipProjects?.listProjects() ?? [],
+      ),
       projectMembership: membership?.service,
       projectSharedTasks: membership?.sharedTasks,
       ...(membershipStorage || orchestrationExtras.knowledge
@@ -1230,11 +1235,15 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         data: { phase: 'failed', attempt: 2 },
       });
 
+      const retryCheckout = join(folder, 'checkout-2');
+      mkdirSync(retryCheckout, { recursive: true });
+      writeFileSync(join(retryCheckout, 'partial'), 'fixture');
       const cancelled = await control('cancel', operator);
       expect(cancelled.status, await cancelled.clone().text()).toBe(200);
       expect(await cancelled.json()).toMatchObject({
         data: { phase: 'cancelled', attempt: 2 },
       });
+      expect(existsSync(retryCheckout)).toBe(false);
     } finally {
       h.membership?.close();
       await h.roomRuntime.close();
