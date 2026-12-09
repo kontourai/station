@@ -1516,6 +1516,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'chatDockAutoHide',
   'diffStyle',
   'diffWrap',
+  'inboxStatus',
   'sidebarSections',
   'shortcutOverrides',
   'skillShortcuts',
