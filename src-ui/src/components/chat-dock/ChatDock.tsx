@@ -104,6 +104,7 @@ import {
 } from '../../contexts/NavigationContext';
 import {
   isTranscriptChatLinkEntry,
+  navigationEntryIndex,
   readerNavigationEntryIndex,
 } from '../../contexts/navigation-store';
 import {
@@ -1308,11 +1309,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       setMobileInboxOpen(true);
       if (!isFullscreenPlacement) applyDockSnap('half');
     } else if (mobileInboxShown) closeMobileInbox();
-    else setMobileInboxOpen(true);
+    else {
+      const entry = window.history.state;
+      if (
+        isTranscriptChatLinkEntry() &&
+        readerNavigationEntryIndex(entry) !== navigationEntryIndex(entry)
+      ) {
+        // Chats takes this fragment entry. Back can reveal the linked reader.
+        setActiveChat(null);
+      }
+      setMobileInboxOpen(true);
+    }
   }, [
     isPaneOpen,
     isFullscreenPlacement,
     applyDockSnap,
+    setActiveChat,
     setMobileInboxOpen,
     cancelReaderOpen,
     mobileInboxShown,

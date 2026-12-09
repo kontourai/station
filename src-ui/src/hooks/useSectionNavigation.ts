@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { withoutDialogStamps } from '../components/dialog-history';
 import { navigationStore } from '../contexts/navigation-store';
 
 interface SectionNavigationOptions {
@@ -174,9 +175,14 @@ export function useSectionNavigation(
           ...(legacyQueryKey ? { [legacyQueryKey]: null } : {}),
         });
       } else {
-        // Other bounded section users retain their pre-existing lightweight
-        // query navigation semantics.
-        window.history.pushState(window.history.state, '', url);
+        // A lightweight section push borrows the index, so it cannot borrow
+        // the stamps that identify an entry with an index of its own.
+        const state = window.history.state;
+        window.history.pushState(
+          state == null ? state : withoutDialogStamps(state),
+          '',
+          url,
+        );
         setActiveSection(section);
         cancelFocusRef.current?.();
         cancelFocusRef.current = focusSection(section, scrollOnNavigate);

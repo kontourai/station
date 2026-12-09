@@ -288,6 +288,16 @@ every other route. These rules make it a region rather than a special case
     uses the linked chat's index to choose the slide direction, so a fragment
     change alone does not leave a slide pending.
 
+    The phone reader's **Back to Chats** control on a linked fragment makes
+    that entry show Chats. Back reopens the linked chat without the fragment.
+    Back again returns to the source chat. Forward onto the dismissal shows
+    Chats and keeps the linked entry available on the next Back.
+
+    A lightweight section push copies the navigation index and the layer
+    marker. It drops the stamps for an indexed reader entry. Closing the
+    reader on that copy assigns a new index so Back can consult a registered
+    navigation guard.
+
     Fragments on ordinary reader entries get the layer stamp alone. The same
     applies when another dialog is stacked over a linked reader. The dialog
     stays open, and the fragment carries no transcript-link flag, so the
@@ -2180,9 +2190,10 @@ Pending opens cannot replace a later selection or New chat draft. Cross-project
 routing occurs only after the reader's focus guard accepts the destination.
 
 The Chats list and reader stay mounted while switching between them, preserving
-list position, the search, and unsent composer text. Collapse and reopen retain
-the selected view. Browser Back returns a phone reader to the Chats list even
-after a direct link or reload; reopening it restores its canonical chat identity.
+list position, the search, and unsent composer text. On a linked fragment,
+**Back to Chats** closes the linked reader and browser Back reopens it.
+Collapse and reopen retain the selected view. Browser Back past the reader's
+own entry returns to Chats, including after a direct link or reload.
 Late send admission does not select a chat the reader has left. A collapsed chat retains its title and actions. Activating
 a chat command in the collapsed header reveals the dock. A new conversation
 URL reveals its reader. A covered reader

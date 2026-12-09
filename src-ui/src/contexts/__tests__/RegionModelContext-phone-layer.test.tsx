@@ -26,6 +26,7 @@ import {
   registerDialogHistory,
 } from '../../components/dialog-history';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
+import { useSectionNavigation } from '../../hooks/useSectionNavigation';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { toRegionArrangementRecord } from '../../regions/region-arrangement-record';
 import { KeyboardShortcutsProvider } from '../KeyboardShortcutsContext';
@@ -34,6 +35,7 @@ import {
   isTranscriptChatLinkEntry,
   navigationEntryIndex,
   navigationStore,
+  readerNavigationEntryIndex,
 } from '../navigation-store';
 import { RegionModelProvider, useRegionModel } from '../RegionModelContext';
 
@@ -940,12 +942,17 @@ function Reader() {
   }, [activeChat, setMobileInboxOpen]);
   useLayoutEffect(() => {
     if (!reading) return;
-    return registerDialogHistory('station-mobile-reader:fixture', (reason) => {
-      if (reason !== 'back') return;
-      setImportedSessionId(null);
-      setMobileInboxOpen(true);
-      setActiveChat(null);
-    });
+    return registerDialogHistory(
+      'station-mobile-reader:fixture',
+      (reason) => {
+        if (reason !== 'back') return;
+        setImportedSessionId(null);
+        setMobileInboxOpen(true);
+        setActiveChat(null);
+      },
+      null,
+      { adoptLiveEntry: true },
+    );
   }, [reading, setActiveChat, setImportedSessionId, setMobileInboxOpen]);
 
   const nextChat =
@@ -989,9 +996,23 @@ function Reader() {
   );
 }
 
+function SectionPush() {
+  const { navigateToSection } = useSectionNavigation(['overview', 'details']);
+  return (
+    <button type="button" onClick={() => navigateToSection('details')}>
+      Details
+    </button>
+  );
+}
+
 describe('fragment navigation in the phone chat reader', () => {
-  async function openReader() {
-    await mount(<Reader />);
+  async function openReader(withSection = false) {
+    await mount(
+      <>
+        <Reader />
+        {withSection && <SectionPush />}
+      </>,
+    );
     act(() => screen.getByRole('button', { name: 'Open Chat A' }).click());
     expect(screen.queryByRole('heading', { name: 'Chat A' })).not.toBeNull();
   }
@@ -1110,6 +1131,68 @@ describe('fragment navigation in the phone chat reader', () => {
       expect(
         screen.queryByRole('heading', { name: fragment ? 'Chat B' : 'Chat A' }),
       ).not.toBeNull();
+    },
+  );
+
+  test.each([false, true])(
+    'Back consults a guard after a section push and reader close (fragment: %s)',
+    async (fragment) => {
+      await openReader(true);
+      await followTranscriptLink();
+      if (fragment) await addFragment();
+      act(() => screen.getByRole('button', { name: 'Details' }).click());
+      const section = window.history.state;
+      expect(readerNavigationEntryIndex(section)).toBe(
+        navigationEntryIndex(section),
+      );
+      act(() => screen.getByRole('button', { name: 'Close reader' }).click());
+      await flushHistoryTraversals();
+      const guard = vi.fn();
+      const unregister = navigationStore.registerNavigationGuard(
+        Symbol(),
+        guard,
+      );
+      try {
+        await back();
+        expect(guard).toHaveBeenCalledOnce();
+      } finally {
+        unregister();
+      }
+    },
+  );
+
+  test.each([true, false])(
+    'Back, Forward, Back after a fragment close returns to the linked chat (entry positions: %s)',
+    async (positions) => {
+      const reporting = positions ? reportHistoryPositions() : undefined;
+      try {
+        await openReader();
+        await followTranscriptLink();
+        const linkedUrl = window.location.href;
+        await addFragment();
+        act(() => screen.getByRole('button', { name: 'Close reader' }).click());
+        await flushHistoryTraversals();
+        const closedUrl = window.location.href;
+
+        await back();
+        expect(window.location.href).toBe(linkedUrl);
+        expect(
+          screen.queryByRole('heading', { name: 'Chat B' }),
+        ).not.toBeNull();
+        act(() => window.history.forward());
+        await flushHistoryTraversals();
+        expect(window.location.href).toBe(closedUrl);
+        expect(
+          screen.queryByRole('button', { name: 'Open Chat A' }),
+        ).not.toBeNull();
+        await back();
+        expect(window.location.href).toBe(linkedUrl);
+        expect(
+          screen.queryByRole('heading', { name: 'Chat B' }),
+        ).not.toBeNull();
+      } finally {
+        reporting?.stop();
+      }
     },
   );
 

@@ -723,8 +723,9 @@ in the dock.
 The shared New chat action remains directly reachable in mobile chrome and
 the desktop Inbox header. The phone Inbox is the dock's initial reader, not
 a modal reached through the title. Its explicit icon returns to the retained
-Inbox without unmounting the conversation. Browser Back also returns a phone
-reader to Inbox, including when a notification or direct link opened the chat.
+Inbox. On a [linked chat's fragment entry](placement.md), the icon closes the
+linked reader and browser Back reopens it. Back past the reader's own entry
+returns to Inbox, including when a notification or direct link opened the chat.
 Child readers and dialogs keep their own Back step above that reader. A send
 finishing in the background updates its conversation without selecting it again.
 Switching conversations and coming back in the same tab keeps the message the

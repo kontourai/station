@@ -1,6 +1,8 @@
 export const DIALOG_HISTORY_KEY = '__stationDialog';
 /** A navigation entry that shares a layer's marker and has its own index. */
 export const DIALOG_INDEXED_KEY = '__stationDialogIndexed';
+export const DIALOG_FRAGMENT_SOURCE_INDEX_KEY =
+  '__stationTranscriptChatFragmentSourceIndex';
 export const MOBILE_READER_HISTORY_PREFIX = 'station-mobile-reader:';
 /**
  * Stamped on the entry a layer is pushed over (#5876): the entry's own state
@@ -27,6 +29,8 @@ const DIALOG_FRAGMENT_KEY = '__stationDialogFragment';
  * reports where entries sit (see `skipClosedEntry`).
  */
 const DIALOG_CLOSED_KEY = '__stationDialogClosed';
+/** The reader closed here. Forward can show this entry without orphaning the reader below. */
+const DIALOG_DISMISSED_READER_KEY = '__stationDialogDismissedReader';
 
 /**
  * A history state without this module's entry stamps. A new route's entry is
@@ -39,9 +43,11 @@ export function withoutDialogStamps(
 ): Record<string, unknown> {
   const {
     [DIALOG_INDEXED_KEY]: _i,
+    [DIALOG_FRAGMENT_SOURCE_INDEX_KEY]: _s,
     [DIALOG_BENEATH_KEY]: _b,
     [DIALOG_FRAGMENT_KEY]: _f,
     [DIALOG_CLOSED_KEY]: _c,
+    [DIALOG_DISMISSED_READER_KEY]: _r,
     ...rest
   } = state;
   return rest;
@@ -210,6 +216,7 @@ function withoutLayerMarker(state: unknown): Record<string, unknown> {
   const {
     [DIALOG_HISTORY_KEY]: _marker,
     [DIALOG_INDEXED_KEY]: _indexed,
+    [DIALOG_DISMISSED_READER_KEY]: _dismissedReader,
     ...kept
   } = plainState(state) ?? {};
   return kept;
@@ -241,11 +248,12 @@ function replaceAdoptedEntry(
  * store assigns the index a `pushState` of its own would have. A linked
  * reader entry already has its own index and keeps it on close.
  */
-function collapseDialogLayer(indexed: boolean) {
+function collapseDialogLayer(id: string, indexed: boolean) {
   // `markerFromState` matched, so the live state is an object carrying this
   // layer's id; that is all it derives, and all this needs.
   const kept = withoutLayerMarker(window.history.state);
   delete kept[DIALOG_BENEATH_KEY];
+  if (indexed) kept[DIALOG_DISMISSED_READER_KEY] = id;
   replaceAdoptedEntry(kept, indexed ? null : adoptCollapsedEntry);
 }
 
@@ -525,11 +533,15 @@ function handlePopState(event: PopStateEvent) {
     : left.length > 0
       ? left.reverse()
       : [top];
+  const dismissedReader = stampOf(
+    window.history.state,
+    DIALOG_DISMISSED_READER_KEY,
+  );
   for (const entry of closing) {
     const index = entries.indexOf(entry);
     if (index < 0) continue;
     entries.splice(index, 1);
-    markOrphaned(entry.id);
+    if (entry.id !== dismissedReader) markOrphaned(entry.id);
     entry.close(event.isTrusted ? 'back' : 'navigation');
   }
 }
@@ -668,7 +680,7 @@ export function registerDialogHistory(
       // second press to close the outer dialog, while a registered guard's
       // restore/replay bounce closes it on the first. Unreachable today — no
       // nested dialog writes the URL.
-      collapseDialogLayer(indexed);
+      collapseDialogLayer(id, indexed);
     });
   };
 }

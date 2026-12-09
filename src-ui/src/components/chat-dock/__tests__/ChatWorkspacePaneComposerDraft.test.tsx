@@ -117,6 +117,7 @@ const {
   autoStarts: [] as (string | undefined)[],
   dockProbe: {
     mobile: false,
+    realMobileHeader: false,
     agentsLoaded: true,
     sessions: [] as Record<string, any>[],
     agents: [{ slug: 'assistant', name: 'Assistant' }],
@@ -161,27 +162,28 @@ vi.mock('../../../hooks/useDockShellChrome', async (importOriginal) => {
     }),
   };
 });
-vi.mock('../ChatDockMobileHeader', () => ({
-  ChatDockMobileHeader: ({
-    activeCount,
-    sessionProjectMismatchLabel,
-    onToggleInbox,
-  }: {
-    activeCount: number;
-    sessionProjectMismatchLabel?: string;
-    onToggleInbox?: () => void;
-  }) => (
-    <>
-      <div data-testid="mobile-dock-work-badge">{activeCount}</div>
-      <div data-testid="mobile-dock-mismatch">
-        {sessionProjectMismatchLabel}
-      </div>
-      <button type="button" onClick={onToggleInbox}>
-        Open task switcher
-      </button>
-    </>
-  ),
-}));
+vi.mock('../ChatDockMobileHeader', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../ChatDockMobileHeader')>();
+  return {
+    ChatDockMobileHeader: (
+      props: Parameters<typeof actual.ChatDockMobileHeader>[0],
+    ) =>
+      dockProbe.realMobileHeader ? (
+        <actual.ChatDockMobileHeader {...props} />
+      ) : (
+        <>
+          <div data-testid="mobile-dock-work-badge">{props.activeCount}</div>
+          <div data-testid="mobile-dock-mismatch">
+            {props.sessionProjectMismatchLabel}
+          </div>
+          <button type="button" onClick={props.onToggleInbox}>
+            Open task switcher
+          </button>
+        </>
+      ),
+  };
+});
 
 // #4266: what the pane hands the "last viewed" recorder on each render. The
 // recorder's own rules are tested with it; this pins the pane's wiring.
@@ -446,6 +448,7 @@ afterEach(async () => {
   sendMessage.mockClear();
   updateChat.mockClear();
   dockProbe.mobile = false;
+  dockProbe.realMobileHeader = false;
   dockProbe.agentsLoaded = true;
   dockProbe.sessions = [];
   dockProbe.agents = [{ slug: 'assistant', name: 'Assistant' }];
@@ -1106,6 +1109,43 @@ test('closing a linked phone reader after a fragment does not replay the opening
     if (animate) Object.defineProperty(Element.prototype, 'animate', animate);
     else Reflect.deleteProperty(Element.prototype, 'animate');
   }
+});
+
+test('Back to Chats on a linked fragment leaves distinct Back steps for both chats', async () => {
+  dockProbe.mobile = true;
+  dockProbe.realMobileHeader = true;
+  openChatA();
+  window.history.replaceState(window.history.state, '', '/');
+  navigationStore.navigate('/', { chat: 'chat-a', dock: 'open' });
+  renderDockedPane();
+  await screen.findByRole('textbox', { name: 'Chat composer' });
+  act(() =>
+    navigationStore.navigate(
+      '/',
+      { surface: 'chat', session: 'imported-thread' },
+      { transcriptChatLink: true },
+    ),
+  );
+  const linkedUrl = window.location.href;
+  act(() => {
+    window.location.hash = 'anything';
+  });
+  await flushHistory();
+  expect(window.location.href).toBe(`${linkedUrl}#anything`);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Chats', exact: true }));
+  await screen.findByRole('region', { name: 'Chats' });
+
+  act(() => window.history.back());
+  await flushHistory();
+  expect(window.location.href).toBe(linkedUrl);
+  expect(screen.queryByRole('region', { name: 'Chats' })).toBeNull();
+  expect(screen.queryByRole('textbox', { name: 'Chat composer' })).toBeNull();
+
+  act(() => window.history.back());
+  await flushHistory();
+  expect(navigationStore.getSnapshot().activeChat).toBe('chat-a');
+  expect(screen.getByRole('textbox', { name: 'Chat composer' })).toBeTruthy();
 });
 
 test.each([true, false])(
