@@ -344,10 +344,15 @@ export class MCPService {
   private async writeMigrationProjection(
     id: string,
     def: ToolDef,
+    expectedReview: string,
   ): Promise<void> {
-    await this.mcpCustody.mutate(id, () =>
-      this.configLoader.saveIntegration(id, def),
-    );
+    await this.mcpCustody.mutate(id, async () => {
+      if (
+        this.executionReview(await this.getIntegration(id)) !== expectedReview
+      )
+        throw new StoredEnvMigrationError();
+      await this.configLoader.saveIntegration(id, def);
+    });
     this.mcpConfigs.delete(id);
   }
 
@@ -359,10 +364,13 @@ export class MCPService {
    */
   async migrateStoredEnv(input: {
     integrationId: string;
+    executionReview: string;
     bindings: Record<string, { bindingId: string; expectedRevision: number }>;
   }): Promise<{ outcome: 'migrated'; migratedEnvNames: string[] }> {
     this.assertMutableIntegration(input.integrationId);
     let current = await this.getIntegration(input.integrationId);
+    if (this.executionReview(current) !== input.executionReview)
+      throw new StoredEnvMigrationError();
     const names = Object.keys(input.bindings).sort();
     if (
       current.kind !== 'mcp' ||
@@ -386,18 +394,23 @@ export class MCPService {
             current.secretEnvRefs?.[name] === input.bindings[name]?.bindingId,
         )
       ) {
-        await this.writeMigrationProjection(input.integrationId, {
-          ...current,
-          storedEnvNames: [
-            ...new Set([...(current.storedEnvNames ?? []), ...names]),
-          ].sort(),
-        });
+        await this.writeMigrationProjection(
+          input.integrationId,
+          {
+            ...current,
+            storedEnvNames: [
+              ...new Set([...(current.storedEnvNames ?? []), ...names]),
+            ].sort(),
+          },
+          input.executionReview,
+        );
         current = await this.getIntegration(input.integrationId);
       } else {
         throw new StoredEnvMigrationError();
       }
     }
 
+    const currentReview = this.executionReview(current);
     const refs = { ...current.secretEnvRefs };
     try {
       for (const envName of names) {
@@ -435,11 +448,34 @@ export class MCPService {
 
       // First durable switch: preserve legacy material while the freshly
       // established child proves the new binding is usable.
-      await this.writeMigrationProjection(input.integrationId, {
+      const reviewedChild: ToolDef = {
         ...current,
+        enabled: false,
+        executionReviewRequired: true,
         secretEnvRefs: refs,
+      };
+      const childReview = this.executionReview(reviewedChild);
+      const recoveryDefinition = (definition: ToolDef) => ({
+        ...definition,
+        env: Object.fromEntries(
+          Object.entries(definition.env ?? {}).filter(
+            ([name]) => !names.includes(name),
+          ),
+        ),
       });
-      const probe = await this.probeIntegration(input.integrationId);
+      const recoveryReview = this.executionReview(
+        recoveryDefinition(reviewedChild),
+      );
+      await this.writeMigrationProjection(
+        input.integrationId,
+        reviewedChild,
+        currentReview,
+      );
+      const probe = await this.probeIntegration(
+        input.integrationId,
+        undefined,
+        childReview,
+      );
       // `probeIntegration` records failures as a ToolDef instead of throwing.
       // Migration cleanup is irreversible, so a returned failed probe is just
       // as terminal here as a thrown connection error.
@@ -448,12 +484,17 @@ export class MCPService {
       // Only a successful fresh child permits deleting legacy credentials.
       const afterProbe = await this.getIntegration(input.integrationId);
       try {
-        await this.writeMigrationProjection(input.integrationId, {
-          ...afterProbe,
-          secretEnvRefs: refs,
-          removeSecretEnvKeys: names,
-        });
-      } catch {
+        await this.writeMigrationProjection(
+          input.integrationId,
+          {
+            ...afterProbe,
+            secretEnvRefs: refs,
+            removeSecretEnvKeys: names,
+          },
+          childReview,
+        );
+      } catch (error) {
+        if (error instanceof StoredEnvMigrationError) throw error;
         // `saveIntegration` publishes the reference projection before it
         // removes legacy credential entries. Re-create the complete original
         // set if any removal fails so a multi-name cleanup is never partially
@@ -468,11 +509,20 @@ export class MCPService {
                 typeof entry[1] === 'string',
             ),
         );
-        await this.writeMigrationProjection(input.integrationId, {
-          ...afterProbe,
-          secretEnvRefs: refs,
-          secretEnv: legacyValues,
-        });
+        const interrupted = await this.getIntegration(input.integrationId);
+        if (
+          this.executionReview(recoveryDefinition(interrupted)) ===
+          recoveryReview
+        )
+          await this.writeMigrationProjection(
+            input.integrationId,
+            {
+              ...afterProbe,
+              secretEnvRefs: refs,
+              secretEnv: legacyValues,
+            },
+            this.executionReview(interrupted),
+          );
         throw new StoredEnvMigrationError();
       }
       return { outcome: 'migrated', migratedEnvNames: names };

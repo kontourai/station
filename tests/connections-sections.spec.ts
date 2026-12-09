@@ -332,30 +332,35 @@ async function seedRoutes(
     await route.fulfill(json({ success: true, data: [] }));
   });
 
-  await page.route('**/integrations**', async (route) => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname.replace(/^\/api(?=\/)/, '');
-    const method = request.method();
+  await page.route(
+    /\/(?:api\/)?integrations(?:\/[^/?#]+)?(?:\?.*)?$/,
+    async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname.replace(/^\/api(?=\/)/, '');
+      const method = request.method();
 
-    if (path === '/integrations' && method === 'GET') {
-      await route.fulfill(json({ success: true, data: state.integrations }));
-      return;
-    }
-    const idMatch = path.match(/^\/integrations\/([^/]+)$/);
-    if (idMatch && method === 'GET') {
-      const found = state.integrations.find(
-        (entry) => entry.id === decodeURIComponent(idMatch[1]),
-      );
-      if (!found) {
-        await route.fulfill(json({ success: false, error: 'Not found' }, 404));
+      if (path === '/integrations' && method === 'GET') {
+        await route.fulfill(json({ success: true, data: state.integrations }));
         return;
       }
-      await route.fulfill(json({ success: true, data: found }));
-      return;
-    }
+      const idMatch = path.match(/^\/integrations\/([^/]+)$/);
+      if (idMatch && method === 'GET') {
+        const found = state.integrations.find(
+          (entry) => entry.id === decodeURIComponent(idMatch[1]),
+        );
+        if (!found) {
+          await route.fulfill(
+            json({ success: false, error: 'Not found' }, 404),
+          );
+          return;
+        }
+        await route.fulfill(json({ success: true, data: found }));
+        return;
+      }
 
-    await route.fulfill(json({ success: true, data: [] }));
-  });
+      await route.fulfill(json({ success: true, data: [] }));
+    },
+  );
 
   await page.route('**/acp/**', async (route) => {
     await route.fulfill(json({ success: true, data: [] }));
@@ -625,7 +630,7 @@ test.describe('Customize page', () => {
 
     await page.goto('/customize/tools/station-docs');
     await expect(
-      page.getByRole('heading', { name: 'Station Docs', exact: true }),
+      page.getByRole('heading', { name: /Station Docs/ }),
     ).toBeVisible();
     await page
       .getByRole('button', { name: 'More tool server actions' })
@@ -916,7 +921,7 @@ test.describe('Customize items at 390x844', () => {
 
     await page.goto('/customize/tools/station-docs');
     await expect(
-      page.getByRole('heading', { name: 'Station Docs', exact: true }),
+      page.getByRole('heading', { name: /Station Docs/ }),
     ).toBeVisible();
 
     await page

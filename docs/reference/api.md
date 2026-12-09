@@ -926,6 +926,12 @@ is sent with the verified project folder; if that Station answers
 `working-directory-not-granted`, the caller gets a fixed message naming a Project
 or the grant.
 
+A stored-environment migration accepts the current `executionReview` with the
+binding selections. Confirm the local launch settings before submitting it.
+Station turns the server off and checks the bound environment before deleting
+the previous credential entries. The server stays off until a separate enable
+action.
+
 ## Flow gate evaluation
 
 `POST /api/projects/:slug/flow/runs/:runId/evaluate` returns Flow's committed
@@ -6425,6 +6431,28 @@ MCP subregistry carry `mcpServer` (auth mode, derived qualification and the
 reasons Add is refused); `mcpSources` lists each subregistry source's freshness,
 last error and refused entries ([design](../design/mcp-subregistry-curation.md)).
 
+### Review and Add a Tool Server
+
+`POST /api/integrations/reviewed` accepts a credential-free transport definition
+and creates the local installation off. A duplicate ID is a conflict. Local
+program choice needs command authority. Literal headers, credential-like
+arguments, and credential-bearing addresses are refused. The response includes
+the local installation identity and an opaque execution receipt.
+
+`POST /api/integrations/:id/environment` accepts `executionReview` and
+`values` for a local server. The values are written to the credential store
+and the response supplies a new receipt. Use the current receipt for
+`POST /api/integrations/:id/reconnect` or an explicit enable request. A receipt
+identifies the exact stored execution settings and installation. Checks may
+start a local program with Station's effective permissions while the server
+stays off. The response describes the probe outcome.
+
+`GET /api/registry/integrations/review?id=…&source=…` returns reviewed launch
+metadata and a revision receipt. `POST /api/registry/integrations/install-reviewed`
+checks `id`, `source` and `revision` against current catalogue metadata and
+publishes the definition off. It uses the provider’s metadata read. Checking,
+turning on and attaching to an Agent are separate actions.
+
 ### List Installed Integrations (Registry)
 
 `GET /api/registry/integrations/installed` is operator-only and returns the
@@ -6540,6 +6568,14 @@ with `code: "unsupported-skill-name"` before SkillService or staged filesystem
 effects. `__proto__` is rejected by the route's directory-name schema with its
 ordinary validation 400 envelope before the custom reserved-name code runs. The
 provider and SkillService retain their independent storage-name guards.
+
+Browse reads `GET /api/registry/skills/:id/content?review=1` with the
+source-qualified ID. This returns the original Markdown and its `digest`.
+Include that value as `reviewedMarkdownDigest` in the install request. The
+staged file must match it, and the exact catalogue and package revision must
+still resolve before publication. Station strips publisher-authored global
+offer and legacy Agent scope from staged packages. A later local edit can
+offer an enabled command to every Agent.
 
 An unsupported-format package raises a typed refusal at the GitHub acquisition
 owner before package bytes are written. Existing SkillService cleanup removes its

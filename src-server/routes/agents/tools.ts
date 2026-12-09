@@ -1357,6 +1357,14 @@ export function createToolRoutes(
       const existing = await mcpService.getIntegration(id);
       delete update.enabled;
       const next = { ...existing, ...update };
+      if (update.transport && update.transport !== existing.transport) {
+        if (update.transport === 'stdio' && !Object.hasOwn(update, 'endpoint'))
+          delete next.endpoint;
+        if (update.transport !== 'stdio') {
+          if (!Object.hasOwn(update, 'command')) delete next.command;
+          if (!Object.hasOwn(update, 'args')) delete next.args;
+        }
+      }
       const launchChanged =
         changesAny(update, existing, [
           'command',
@@ -1365,17 +1373,6 @@ export function createToolRoutes(
           'transport',
           'oauthClient',
         ]) || submitsAnyEntry(update, ENV_FIELDS);
-      if (
-        launchChanged &&
-        toolServerConfigIssue({ ...next, headers: undefined })
-      )
-        return c.json(
-          {
-            success: false,
-            error: 'Enter a valid credential-free tool server configuration.',
-          },
-          400,
-        );
       if (launchChanged) update.enabled = false;
       if (
         changesAny(update, existing, ['command', 'args']) ||
@@ -1387,9 +1384,20 @@ export function createToolRoutes(
         const commandRefused = refuseUngrantedCommandChoice(c);
         if (commandRefused) return commandRefused;
       }
+      if (
+        launchChanged &&
+        toolServerConfigIssue({ ...next, headers: undefined })
+      )
+        return c.json(
+          {
+            success: false,
+            error: 'Enter a valid credential-free tool server configuration.',
+          },
+          400,
+        );
       // GET intentionally redacts env, so an ordinary edit round-trip omits it.
       // Omission and partial submission preserve untouched stored secrets.
-      const merged: ToolDef = { ...existing, ...update, id };
+      const merged: ToolDef = { ...next, ...update, id };
       if (launchChanged) {
         delete merged.probe;
         merged.executionReviewRequired = true;

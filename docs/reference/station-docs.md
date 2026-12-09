@@ -314,6 +314,12 @@ A skill can also declare itself runnable as a slash command, which is how a reus
 
 ## MCP tool servers, integrations, and tools
 
+Open **Customize › Tools** to see the tool servers Station manages. **Add tool
+server** opens a reviewed catalogue or your own configuration. A new server
+starts turned off. Checking a local server runs its program with the access
+Station has on this computer. **Turn on** lets attached agents receive its
+tools. Choose **Add to agent** to attach it with an Ask rule.
+
 Station speaks the Model Context Protocol for tools. An integration is an MCP server that exposes tools; a tool is one callable function from that server.
 
 Customize › Tools groups added and built-in servers. A server’s last check

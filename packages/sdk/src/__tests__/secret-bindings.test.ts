@@ -81,6 +81,7 @@ describe('secret binding client', () => {
       expectedRevision: 5,
     });
     await migrateStoredSecretEnv(API_BASE, 'github', {
+      executionReview: 'e'.repeat(64),
       bindings: { TOKEN: { bindingId: 'binding', expectedRevision: 6 } },
     });
 
@@ -153,6 +154,7 @@ describe('secret binding client', () => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            executionReview: 'e'.repeat(64),
             bindings: { TOKEN: { bindingId: 'binding', expectedRevision: 6 } },
           }),
         },
@@ -222,6 +224,7 @@ describe('secret binding client', () => {
       expectedRevision: 1,
     });
     await migrateStoredSecretEnv(API_BASE, 'github', {
+      executionReview: 'e'.repeat(64),
       bindings: { TOKEN: { bindingId: 'binding', expectedRevision: 2 } },
     });
 
@@ -235,6 +238,7 @@ describe('secret binding client', () => {
       | undefined;
     expect(migrationRequest).toBeDefined();
     expect(JSON.parse(migrationRequest?.body as string)).toEqual({
+      executionReview: 'e'.repeat(64),
       bindings: { TOKEN: { bindingId: 'binding', expectedRevision: 2 } },
     });
   });
