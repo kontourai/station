@@ -17,19 +17,21 @@ export function SkillsPage({
 
   return (
     <CustomizeSectionFrame sectionId="skills">
-      <Tabs
-        id={TABS_ID}
-        aria-label="Skills"
-        activation="automatic"
-        items={[
-          { key: 'skills', label: 'Your skills' },
-          { key: 'browse', label: 'Browse' },
-        ]}
-        activeKey={tab}
-        onSelect={(key) =>
-          navigate('/skills', { tab: key === 'browse' ? key : null })
-        }
-      />
+      <div className="page-frame__body-inset">
+        <Tabs
+          id={TABS_ID}
+          aria-label="Skills"
+          activation="automatic"
+          items={[
+            { key: 'skills', label: 'Your skills' },
+            { key: 'browse', label: 'Browse' },
+          ]}
+          activeKey={tab}
+          onSelect={(key) =>
+            navigate('/skills', { tab: key === 'browse' ? key : null })
+          }
+        />
+      </div>
       <div
         role="tabpanel"
         id={tabPanelElementId(TABS_ID, tab)}

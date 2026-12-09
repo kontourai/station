@@ -345,7 +345,7 @@ test.describe('Command skills', () => {
 
     await expect(
       page
-        .getByRole('complementary', { name: 'About' })
+        .getByRole('region', { name: 'About' })
         .getByText('ticket', { exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -610,9 +610,12 @@ test('on a phone Browse pushes a preview and Your skills pins Edit and Use', asy
   await expect(
     page.getByRole('heading', { name: 'Published instructions' }),
   ).toBeVisible();
+  const browseFooter = page.locator('.detail-header__mobile-footer');
   await expect(
-    page.getByRole('button', { name: 'Add to my skills' }),
+    browseFooter.getByRole('button', { name: 'Add to my skills' }),
   ).toBeVisible();
+  const browseBounds = await browseFooter.boundingBox();
+  expect(browseBounds!.y + browseBounds!.height).toBeGreaterThan(770);
   await page.getByRole('button', { name: /Back to list/ }).click();
   await page.getByRole('tab', { name: 'Your skills', exact: true }).click();
   await page.getByRole('button', { name: 'Review Skill', exact: true }).click();

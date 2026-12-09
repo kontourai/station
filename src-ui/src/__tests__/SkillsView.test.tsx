@@ -372,9 +372,7 @@ describe('SkillsView', () => {
 
     expect(screen.getByRole('region', { name: 'Skill overview' })).toBeTruthy();
     expect(
-      within(screen.getByRole('complementary', { name: 'About' })).getByText(
-        'idea',
-      ),
+      within(screen.getByRole('region', { name: 'About' })).getByText('idea'),
     ).toBeTruthy();
     expect(screen.queryByLabelText('Body')).toBeNull();
     expect(screen.getByRole('button', { name: 'Use' })).toBeTruthy();
@@ -416,9 +414,7 @@ describe('SkillsView', () => {
       };
       render(<SkillsView />);
       expect(
-        within(screen.getByRole('complementary', { name: 'About' })).getByText(
-          'env',
-        ),
+        within(screen.getByRole('region', { name: 'About' })).getByText('env'),
       ).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Use' }));
       expect(
@@ -461,7 +457,7 @@ describe('SkillsView', () => {
     selectionState.selectedId = skill.name;
     stationSkills = [skill.name];
     render(<SkillsView />);
-    const about = within(screen.getByRole('complementary', { name: 'About' }));
+    const about = within(screen.getByRole('region', { name: 'About' }));
     expect(about.getByText('/release-check')).toBeTruthy();
     expect(about.getByText('ticket, target')).toBeTruthy();
     expect(about.getByText('Every agent')).toBeTruthy();

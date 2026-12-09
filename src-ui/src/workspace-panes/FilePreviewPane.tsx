@@ -61,7 +61,6 @@ import {
 import { PaneHeadSlotsContext, usePaneHeadSlots } from './PaneHeadSlots';
 import { useResolvedWorkspacePaneCatalog } from './resolvedWorkspacePaneCatalog';
 import { workspacePaneDirectRoute } from './workspacePaneDirectRoute';
-import '../components/Segmented.css';
 import './FilePreviewPane.css';
 
 const MAX_RENDERED_LINES = 2_000;

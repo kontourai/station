@@ -34,9 +34,11 @@ import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
 import { DetailHeader } from '../components/DetailHeader';
 import { FilterChips } from '../components/FilterChips';
+import { InlineLink } from '../components/InlineLink';
 import { EngineGlyph } from '../components/icons/Glyph';
 import { ImportSkillsModal } from '../components/modals/ImportSkillsModal';
 import { SkillRunModal } from '../components/modals/SkillRunModal';
+import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
 import { CodexPromptImportDialog } from '../components/setup/CodexPromptImportDialog';
@@ -695,7 +697,7 @@ export function SkillsView({
         <ActionOverflowMenu
           label="New skill"
           triggerText="New skill"
-          triggerClassName="skills-new-menu"
+          triggerVariant="primary"
           actions={[
             { key: 'write', label: 'Write one', onSelect: handleAddSkill },
             {
@@ -907,82 +909,71 @@ export function SkillsView({
 
                   {!showEditor && selected && (
                     <section
-                      className="skill-overview"
+                      className="page-columns"
                       aria-label="Skill overview"
                     >
-                      <div className="skill-overview__body">
+                      <div className="page-columns__main">
                         {form.description && (
-                          <p className="skill-overview__description">
-                            {form.description}
-                          </p>
+                          <p className="page__subtitle">{form.description}</p>
                         )}
                         <SkillContentPreview
                           key={selected.name}
                           content={form.body}
                         />
                       </div>
-                      <aside className="skill-about" aria-label="About">
-                        <h3>About</h3>
-                        <dl>
-                          <dt>Command</dt>
-                          <dd>
-                            {commandWord ? <code>/{commandWord}</code> : 'None'}
-                          </dd>
-                          <dt>You’ll provide</dt>
-                          <dd>
-                            {variables.map(({ name }) => name).join(', ') ||
-                              'No inputs'}
-                          </dd>
-                          <dt>Offered to</dt>
-                          <dd>
-                            {form.commandGlobal
-                              ? 'Every agent'
-                              : 'Agents you add it to'}
-                          </dd>
-                          <dt>Used by</dt>
-                          <dd>
-                            {attached.length ? (
-                              <ul>
-                                {attached.map((agent) => (
-                                  <li key={agent.slug}>
-                                    <a
-                                      href={`/agents/${encodeURIComponent(agent.slug)}?tab=skills`}
-                                      onClick={(event) => {
-                                        if (
-                                          !event.ctrlKey &&
-                                          !event.metaKey &&
-                                          !event.shiftKey &&
-                                          !event.altKey
-                                        ) {
-                                          event.preventDefault();
-                                          navigate(
-                                            `/agents/${encodeURIComponent(agent.slug)}`,
-                                            { tab: 'skills' },
-                                          );
-                                        }
-                                      }}
-                                    >
-                                      {agent.name}
-                                    </a>
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : (
-                              'No agents yet'
+                      <aside className="page-columns__aside">
+                        <PageSection title="About" region>
+                          <dl className="page-facts">
+                            <dt>Command</dt>
+                            <dd>
+                              {commandWord ? (
+                                <code>/{commandWord}</code>
+                              ) : (
+                                'None'
+                              )}
+                            </dd>
+                            <dt>You’ll provide</dt>
+                            <dd>
+                              {variables.map(({ name }) => name).join(', ') ||
+                                'No inputs'}
+                            </dd>
+                            <dt>Offered to</dt>
+                            <dd>
+                              {form.commandGlobal
+                                ? 'Every agent'
+                                : 'Agents you add it to'}
+                            </dd>
+                            <dt>Used by</dt>
+                            <dd>
+                              {attached.length ? (
+                                <ul>
+                                  {attached.map((agent) => (
+                                    <li key={agent.slug}>
+                                      <InlineLink
+                                        to={`/agents/${encodeURIComponent(agent.slug)}?tab=skills`}
+                                      >
+                                        {agent.name}
+                                      </InlineLink>
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                'No agents yet'
+                              )}
+                            </dd>
+                            {added && (
+                              <>
+                                <dt>Added</dt>
+                                <dd>{formatDateTime(added)}</dd>
+                              </>
                             )}
-                          </dd>
-                          {added && (
-                            <>
-                              <dt>Added</dt>
-                              <dd>{formatDateTime(added)}</dd>
-                            </>
+                          </dl>
+                          {selected.commandDiagnostic && (
+                            <p role="status" className="editor-error">
+                              {selected.commandDiagnostic}
+                            </p>
                           )}
-                        </dl>
-                        {selected.commandDiagnostic && (
-                          <p role="status" className="editor-error">
-                            {selected.commandDiagnostic}
-                          </p>
-                        )}
+                        </PageSection>
                       </aside>
                     </section>
                   )}

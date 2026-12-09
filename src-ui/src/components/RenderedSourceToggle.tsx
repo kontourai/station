@@ -1,3 +1,5 @@
+import './Segmented.css';
+
 export type RenderedSourceMode = 'rendered' | 'source';
 
 export function RenderedSourceToggle({

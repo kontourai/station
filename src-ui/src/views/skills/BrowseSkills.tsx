@@ -15,6 +15,7 @@ import { SplitPaneLayout } from '../../components/SplitPaneLayout';
 import { StatusChip } from '../../components/StatusChip';
 import { SkeletonBlock } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { SkillContentPreview } from './SkillContentPreview';
 
 function title(item: RegistryItem) {
@@ -23,6 +24,7 @@ function title(item: RegistryItem) {
 
 export function BrowseSkills() {
   const { navigate } = useNavigation();
+  const mobile = useIsMobile();
   const catalogue = useRegistryItemsQuery<RegistryItem>('skills');
   const action = useRegistrySkillActionMutation();
   const [search, setSearch] = useState('');
@@ -74,6 +76,46 @@ export function BrowseSkills() {
     }
   }
 
+  const actions = selected && (
+    <div className="skill-browse__actions">
+      {selected.installed ? (
+        <>
+          <Button
+            variant="primary"
+            onClick={() =>
+              navigate(
+                `/skills/${encodeURIComponent(selected.catalog?.itemId ?? selected.id)}`,
+              )
+            }
+          >
+            Open
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setError(null);
+              setRemoving(selected);
+            }}
+          >
+            Remove
+          </Button>
+        </>
+      ) : (
+        <Button
+          variant="primary"
+          disabled={
+            !preview.data || !!preview.error || !!refusal || action.isPending
+          }
+          onClick={() =>
+            preview.data && void add(selected, preview.data.digest)
+          }
+        >
+          Add to my skills
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <>
       <SplitPaneLayout
@@ -120,6 +162,7 @@ export function BrowseSkills() {
             <DetailHeader
               title={title(selected)}
               subtitle={selected.catalogSourceName}
+              mobileFooter={mobile ? actions : undefined}
             />
             {preview.isPending ? (
               <SkeletonBlock label="Loading preview" />
@@ -135,46 +178,7 @@ export function BrowseSkills() {
             )}
             {!removing && error && <p role="alert">{error}</p>}
             {refusal && !selected.installed && <p role="status">{refusal}</p>}
-            <div className="skill-browse__actions">
-              {selected.installed ? (
-                <>
-                  <Button
-                    variant="primary"
-                    onClick={() =>
-                      navigate(
-                        `/skills/${encodeURIComponent(selected.catalog?.itemId ?? selected.id)}`,
-                      )
-                    }
-                  >
-                    Open
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      setError(null);
-                      setRemoving(selected);
-                    }}
-                  >
-                    Remove
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  variant="primary"
-                  disabled={
-                    !preview.data ||
-                    !!preview.error ||
-                    !!refusal ||
-                    action.isPending
-                  }
-                  onClick={() =>
-                    preview.data && void add(selected, preview.data.digest)
-                  }
-                >
-                  Add to my skills
-                </Button>
-              )}
-            </div>
+            {!mobile && actions}
           </article>
         )}
       </SplitPaneLayout>
