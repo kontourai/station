@@ -103,6 +103,7 @@ describe('public handshake capability flags (station#1095)', () => {
       resolveStationCapabilityFlags({ hosted: false }),
     );
     expect(handshake.capabilities).toEqual({
+      accessRequestMatchNumberV1: true,
       delegationLocalConversationV1: true,
       childWorkSteering: true,
       privateOperationalOutcomes: true,
@@ -179,6 +180,7 @@ describe('public handshake capability flags (station#1095)', () => {
     // affordance no human can reach. Add it here only in the change that
     // ships those surfaces.
     expect(body.capabilities).toEqual({
+      accessRequestMatchNumberV1: true,
       delegationLocalConversationV1: true,
       childWorkSteering: true,
       privateOperationalOutcomes: true,

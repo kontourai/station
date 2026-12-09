@@ -2,6 +2,10 @@
  * @vitest-environment jsdom
  */
 
+import {
+  ConnectionStore,
+  ConnectionsProvider,
+} from '@kontourai/station-connect';
 import type { AttentionProjection } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
@@ -114,6 +118,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
       mutate: action,
     }),
     DevicePairingRequestActionError: class extends Error {},
+    StationStepUpRequiredError: sdk.StationStepUpRequiredError,
     useConfirmDevicePairingRequestMutation: () => ({
       isPending: false,
       error: null,
@@ -177,11 +182,15 @@ import { NotificationsPage } from '../pages/NotificationsPage';
 
 function renderPage() {
   const client = new QueryClient();
-  const view = render(
+  const connections = new ConnectionStore({ storageKey: 'notifications-test' });
+  const page = () => (
     <QueryClientProvider client={client}>
-      <NotificationsPage />
-    </QueryClientProvider>,
+      <ConnectionsProvider store={connections}>
+        <NotificationsPage />
+      </ConnectionsProvider>
+    </QueryClientProvider>
   );
+  const view = render(page());
   return {
     ...view,
     /**
@@ -189,12 +198,7 @@ function renderPage() {
      * refetch a mutation's `invalidateQueries` triggers. A fresh element is
      * required: React bails out of a re-render handed the identical element.
      */
-    refresh: () =>
-      view.rerender(
-        <QueryClientProvider client={client}>
-          <NotificationsPage />
-        </QueryClientProvider>,
-      ),
+    refresh: () => view.rerender(page()),
   };
 }
 
@@ -359,12 +363,21 @@ describe('NotificationsPage', () => {
     fireEvent.click(
       within(attentionSection).getByRole('button', { name: 'Review' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    const review = within(screen.getByRole('dialog', { name: /Test Phone/ }));
+    const number = review.getByRole('textbox', {
+      name: 'Number shown on the device',
+    });
+    expect((number as HTMLInputElement).value).toBe('');
+    fireEvent.click(review.getByRole('button', { name: 'Approve' }));
+    expect(confirmPairing).not.toHaveBeenCalled();
+    expect(review.getByRole('alert').textContent).toBe('Type all six digits.');
+    fireEvent.change(number, { target: { value: '482913' } });
+    fireEvent.click(review.getByRole('button', { name: 'Approve' }));
     expect(confirmPairing).toHaveBeenCalledWith(
-      'pair-req-1',
+      { requestId: 'pair-req-1', scope: undefined, matchNumber: '482913' },
       expect.anything(),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+    fireEvent.click(review.getByRole('button', { name: 'Deny' }));
     expect(denyPairing).toHaveBeenCalledWith('pair-req-1', expect.anything());
     // The mirror notification does not double up in the activity list.
     expect(screen.getByText(/Showing 0 of 0 activity items/)).toBeTruthy();
@@ -400,9 +413,14 @@ describe('NotificationsPage', () => {
     expect(denyPairing).not.toHaveBeenCalled();
     if (!target) throw new Error('Target pairing card missing');
     fireEvent.click(within(target).getByRole('button', { name: 'Review' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    const review = within(screen.getByRole('dialog', { name: /pair-target/ }));
+    fireEvent.change(
+      review.getByRole('textbox', { name: 'Number shown on the device' }),
+      { target: { value: '159284' } },
+    );
+    fireEvent.click(review.getByRole('button', { name: 'Approve' }));
     expect(confirmPairing).toHaveBeenCalledWith(
-      'pair-target',
+      { requestId: 'pair-target', scope: undefined, matchNumber: '159284' },
       expect.anything(),
     );
   });

@@ -5,10 +5,13 @@ import {
   STATION_COMPAT_PROTOCOL_VERSION,
 } from '@kontourai/station-contracts/environment-security';
 
-export function pairingHandshake(supported = true): Response {
+export function pairingHandshake(
+  supported = true,
+  environmentId = '11111111-1111-4111-8111-111111111111',
+): Response {
   return Response.json({
     schemaVersion: PUBLIC_HANDSHAKE_SCHEMA_VERSION,
-    environmentId: '11111111-1111-4111-8111-111111111111',
+    environmentId,
     authentication: {
       scheme: 'bearer',
       protocolVersion: REMOTE_AUTH_PROTOCOL_VERSION,
