@@ -3917,7 +3917,7 @@ function projectOverviewScreens(): Screen[] {
           id: projectId,
           slug: project.slug,
           name: project.name,
-          actions: ['read'],
+          actions: ['view'],
         };
         const addresses: Partial<Record<typeof surface, string>> = {
           'pane-picker': `${path}/files`,
@@ -3989,7 +3989,52 @@ function projectOverviewScreens(): Screen[] {
               ],
               ['**/api/projects/unknown-fixture', missing],
               [`${api}/shared-work`, respond([])],
-              [`${api}/room/channels`, respond([])],
+              [
+                `${api}/channels`,
+                respond(
+                  surface === 'general-channel'
+                    ? [
+                        {
+                          channelId: '378864c0-195c-4ada-85cc-6243318ba592',
+                          name: 'general',
+                          isDefault: true,
+                        },
+                      ]
+                    : [],
+                ),
+              ],
+              [
+                '**/api/read-markers/summary',
+                (route) => {
+                  if (route.request().method() !== 'POST')
+                    return rejectUnexpectedFixtureRequest(route);
+                  const { targets } = route.request().postDataJSON() as {
+                    targets: unknown[];
+                  };
+                  return route.fulfill({
+                    json: {
+                      success: true,
+                      data: {
+                        items: targets.map((target) => ({
+                          target,
+                          latestVersion: 0,
+                          seenVersion: 0,
+                          unread: false,
+                        })),
+                      },
+                    },
+                  });
+                },
+              ],
+              [
+                `**/api/orchestration/pane-host/${project.slug}/catalog`,
+                respond({
+                  support: 'supported',
+                  projectSlug: project.slug,
+                  complete: true,
+                  contributions: [],
+                }),
+              ],
               [
                 `${api}/deletion-preview`,
                 respond({
@@ -4196,6 +4241,7 @@ function projectOverviewScreens(): Screen[] {
               return;
             }
             if (surface === 'legacy-coding') {
+              await expect(page.locator('#chat-workspace-pane')).toBeVisible();
               await expect(page).toHaveURL(
                 /\/chats\?project=billing-platform$/,
               );
@@ -4242,6 +4288,11 @@ function projectOverviewScreens(): Screen[] {
               const notice = page.getByText('Project created', { exact: true });
               if (phone) await expect(notice).toHaveCount(0);
               else await expect(notice).toBeVisible();
+              await expect(
+                page.getByRole('heading', {
+                  name: 'Billing platform is ready',
+                }),
+              ).toBeVisible();
               expect(created).toBe(true);
               return;
             }
@@ -4256,7 +4307,9 @@ function projectOverviewScreens(): Screen[] {
               await expect(tabs.getByRole('tab')).toHaveCount(2);
               if (phone) await openDrawer();
               await expect(
-                page.locator('.sidebar__project-btn').getByText(project.name),
+                page
+                  .locator('.sidebar__project-btn')
+                  .filter({ hasText: project.name }),
               ).toBeVisible();
               await expect(
                 page.getByRole('button', { name: 'Billing platform actions' }),
@@ -4274,12 +4327,12 @@ function projectOverviewScreens(): Screen[] {
               ).toBeVisible();
               if (surface === 'general-channel') {
                 await expect(
-                  page.getByRole('button', { name: '#general', exact: true }),
+                  page.getByRole('button', { name: 'general', exact: true }),
                 ).toBeVisible();
               }
               const label = page
                 .locator('.sidebar__project-name')
-                .getByText(project.name);
+                .filter({ hasText: project.name });
               await expect(label).toBeVisible();
               expect(
                 await label.evaluate((el) => el.scrollWidth),
@@ -4358,11 +4411,12 @@ function projectOverviewScreens(): Screen[] {
                   ).toBeVisible();
                 }
                 if (phone) {
-                  const rect = await confirmation.boundingBox();
-                  expect(rect && rect.y + rect.height).toBeCloseTo(
-                    viewport.height,
-                    0,
-                  );
+                  await expect
+                    .poll(async () => {
+                      const rect = await confirmation.boundingBox();
+                      return rect && rect.y + rect.height;
+                    })
+                    .toBeCloseTo(viewport.height, 0);
                 }
               }
             } else {
