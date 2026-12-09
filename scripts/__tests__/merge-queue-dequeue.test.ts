@@ -345,6 +345,35 @@ const QUEUED_HEAD = 'e'.repeat(40);
 const retryMutation = ({ body }: Call) =>
   body?.query?.includes('enqueuePullRequest');
 
+type RetryFixtureOptions = {
+  head?: string;
+  prState?: string;
+  iosConclusion?: string;
+  otherConclusion?: string;
+  otherStatus?: string;
+  cancelledOffset?: number;
+  commitState?: string;
+  integration?: number;
+  acquisition?: boolean;
+  busy?: boolean;
+  busyAfterReservation?: boolean;
+  ruleError?: boolean;
+  humanActor?: boolean;
+  botEnqueue?: boolean;
+  enqueuerOverride?: string;
+  attempts?: number;
+  enqueueOffset?: number;
+  moveAfterReservation?: boolean;
+  patchError?: boolean;
+  livePr?: Record<string, unknown>;
+  lastRemovalId?: string;
+  event?: Record<string, unknown>;
+  iosRun?: Record<string, unknown>;
+  dequeueRun?: Record<string, unknown>;
+  labels?: string[];
+  competingRemoval?: boolean;
+};
+
 async function retryFixture({
   head = QUEUED_HEAD,
   prState = 'OPEN',
@@ -372,7 +401,7 @@ async function retryFixture({
   dequeueRun = {},
   labels = ['macos-26'],
   competingRemoval = false,
-} = {}) {
+}: RetryFixtureOptions = {}) {
   const addedAt = new Date(Date.now() - 20 * 60_000).toISOString();
   const removedAt = recent();
   const removal = {
