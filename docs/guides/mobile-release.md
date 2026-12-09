@@ -186,7 +186,10 @@ When GitHub drops a candidate because it could not acquire a macOS runner,
 [landing automation](development.md#landing-a-pull-request) can requeue the
 unchanged, human-enqueued PR head up to twice. The new merge group still needs
 a passing `build-ios-verification` check. A build or test failure leaves the
-PR dequeued with its diagnostic report.
+PR dequeued with its diagnostic report. App-armed (`station-autoland`) PRs
+receive no automatic iOS retries. Convert the PR to draft to opt out. If the
+report says another merge-group iOS run was busy, read the report and requeue
+manually when ready.
 
 The macOS job builds an unsigned iOS 26.5 simulator app, installs it on an
 iPhone 17 Pro simulator, and uses native XCUITest against the packaged

@@ -316,6 +316,7 @@ async function run(
       ...process.env,
       PATH: bin ? `${bin}:${process.env.PATH}` : process.env.PATH,
       GITHUB_EVENT_PATH: event,
+      GITHUB_RUN_ID: '601',
       GITHUB_REPOSITORY: 'owner/repo',
       GITHUB_API_URL: api.url,
       GITHUB_GRAPHQL_URL: `${api.url}/graphql`,
@@ -349,12 +350,28 @@ async function retryFixture({
   prState = 'OPEN',
   iosConclusion = 'cancelled',
   otherConclusion = 'success',
+  otherStatus = 'completed',
+  cancelledOffset = -1000,
+  commitState = 'success',
+  integration = 15368,
   acquisition = true,
   busy = false,
+  busyAfterReservation = false,
   ruleError = false,
-  humanProof = true,
+  humanActor = true,
+  botEnqueue = false,
+  enqueuerOverride,
   attempts = 0,
+  enqueueOffset = 2000,
   moveAfterReservation = false,
+  patchError = false,
+  livePr = {},
+  lastRemovalId = 'RFMQE_current',
+  event = {},
+  iosRun = {},
+  dequeueRun = {},
+  labels = ['macos-26'],
+  competingRemoval = false,
 } = {}) {
   const addedAt = new Date(Date.now() - 20 * 60_000).toISOString();
   const removedAt = recent();
@@ -379,7 +396,7 @@ async function retryFixture({
     id: index + 1,
     node_id: `comment_${index + 1}`,
     user: { login: AUTHOR },
-    body: `<!-- station-merge-queue-dequeue failure:old-${index} -->\n<!-- station-ios-requeue ${QUEUED_HEAD} RFMQE_previous_${index} ${addedAt} -->`,
+    body: `<!-- station-merge-queue-dequeue failure:old-${index} -->\n<!-- station-ios-requeue ${QUEUED_HEAD} RFMQE_previous_${index} ${new Date(Date.parse(addedAt) + enqueueOffset).toISOString()} -->`,
   }));
   const responder = (call: Call) => {
     const { method, body } = call;
@@ -398,12 +415,11 @@ async function retryFixture({
           },
         },
       };
-    if (path === '/graphql' && body?.query?.includes('mergeQueue { entries')) {
+    if (path === '/graphql' && body?.query?.includes('headRefOid')) {
       return {
         body: {
           data: {
             repository: {
-              mergeQueue: { entries: { totalCount: 0 } },
               pullRequest: {
                 id: 'PR_fixture',
                 state: prState,
@@ -428,18 +444,27 @@ async function retryFixture({
                       : []),
                     {
                       __typename: 'AddedToMergeQueueEvent',
+                      id: 'human_queue_entry',
                       createdAt: addedAt,
-                      actor: attempts
-                        ? { __typename: 'Bot', login: 'station-automation' }
-                        : { __typename: 'User', login: 'maintainer' },
-                      enqueuer: { login: attempts ? AUTHOR : 'maintainer' },
+                      actor:
+                        attempts || botEnqueue
+                          ? { __typename: 'Bot', login: 'station-automation' }
+                          : humanActor
+                            ? { __typename: 'User', login: 'maintainer' }
+                            : null,
+                      enqueuer: {
+                        login:
+                          enqueuerOverride ??
+                          (attempts || botEnqueue ? AUTHOR : 'maintainer'),
+                      },
                     },
                     {
                       __typename: 'RemovedFromMergeQueueEvent',
-                      id: removal.id,
+                      id: lastRemovalId,
                     },
                   ],
                 },
+                ...livePr,
               },
             },
           },
@@ -473,31 +498,27 @@ async function retryFixture({
           repository: { full_name: repository },
           head_repository: { full_name: repository },
           run_attempt: 1,
+          ...iosRun,
         },
       };
-    if (path === '/actions/workflows/landing-automation.yml/runs')
+    if (path === '/actions/runs/601')
       return {
         body: {
-          total_count: 1,
-          workflow_runs: [
-            {
-              display_title: `Enqueued PR 7 at ${humanProof ? QUEUED_HEAD : OTHER_GROUP_SHA}`,
-              head_sha: humanProof ? QUEUED_HEAD : OTHER_GROUP_SHA,
-              path: '.github/workflows/landing-automation.yml',
-              event: 'pull_request_target',
-              status: 'completed',
-              conclusion: 'success',
-              created_at: addedAt,
-              actor: { type: 'User', login: 'maintainer' },
-              repository: { full_name: repository },
-              head_repository: { full_name: repository },
-              run_attempt: 1,
-            },
-          ],
+          id: 601,
+          head_sha: QUEUED_HEAD,
+          path: '.github/workflows/landing-automation.yml',
+          event: 'pull_request_target',
+          created_at: new Date(Date.parse(removedAt) + 4000).toISOString(),
+          actor: { type: 'Bot', login: 'github-merge-queue[bot]' },
+          repository: { full_name: repository },
+          head_repository: { full_name: repository },
+          ...dequeueRun,
         },
       };
     if (path === '/actions/workflows/build-ios.yml/runs') {
-      const active = busy && url.searchParams.get('status') === 'in_progress';
+      const active =
+        (busy || (busyAfterReservation && comments.length > attempts)) &&
+        url.searchParams.get('status') === 'in_progress';
       return {
         body: {
           total_count: active ? 1 : 0,
@@ -513,8 +534,14 @@ async function retryFixture({
             {
               id: 11,
               name: 'Merge-queue regression',
-              status: 'completed',
-              conclusion: otherConclusion,
+              status: otherStatus,
+              conclusion: otherStatus === 'completed' ? otherConclusion : null,
+              completed_at:
+                otherStatus === 'completed'
+                  ? new Date(
+                      Date.parse(removedAt) + cancelledOffset,
+                    ).toISOString()
+                  : null,
               head_sha: GROUP_SHA,
               app,
             },
@@ -530,7 +557,7 @@ async function retryFixture({
           run_id: 501,
           run_attempt: 1,
           head_sha: GROUP_SHA,
-          labels: ['macos-26'],
+          labels,
           runner_id: 0,
           runner_name: '',
           steps: [],
@@ -562,7 +589,7 @@ async function retryFixture({
                     { context: 'build-ios-verification' },
                     {
                       context: 'Merge-queue regression',
-                      integration_id: 15368,
+                      integration_id: integration,
                     },
                     { context: 'Source verification policy' },
                   ],
@@ -576,7 +603,7 @@ async function retryFixture({
           sha: GROUP_SHA,
           total_count: 1,
           statuses: [
-            { context: 'Source verification policy', state: 'success' },
+            { context: 'Source verification policy', state: commitState },
           ],
         },
       };
@@ -593,6 +620,7 @@ async function retryFixture({
       return { body: comment };
     }
     if (path.startsWith('/issues/comments/') && method === 'PATCH') {
+      if (patchError) return { status: 503, body: {} };
       const comment = comments.find(
         ({ id }) => path === `/issues/comments/${id}`,
       );
@@ -601,7 +629,17 @@ async function retryFixture({
       return { body: comment };
     }
   };
-  const api = await fakeGitHub({ removals: [removal], respond: responder });
+  const removals = competingRemoval
+    ? [
+        {
+          ...removal,
+          id: 'RFMQE_competing',
+          createdAt: new Date(Date.parse(removedAt) - 1000).toISOString(),
+        },
+        removal,
+      ]
+    : [removal];
+  const api = await fakeGitHub({ removals, respond: responder });
   const payload = {
     number: 7,
     reason: removal.reason,
@@ -612,6 +650,7 @@ async function retryFixture({
       base: { ref: 'main' },
       head: { sha: QUEUED_HEAD, repo: { full_name: repository } },
     },
+    ...event,
   };
   return { ...api, payload, comments };
 }
@@ -652,44 +691,265 @@ it.each([0, 1])(
 );
 
 it.each([
-  { name: 'a real iOS failure', iosConclusion: 'failure' },
-  { name: 'a concurrent required failure', otherConclusion: 'failure' },
-  { name: 'an unfinished required check', otherConclusion: 'cancelled' },
-  { name: 'a generic cancellation', acquisition: false },
-  { name: 'a moved head', head: OTHER_GROUP_SHA },
-  { name: 'a closed PR', prState: 'CLOSED' },
-  { name: 'a mismatched human enqueue receipt', humanProof: false },
   {
-    name: 'the attempt limit',
-    attempts: 2,
-    notice: 'limit reached for this head',
+    name: 'a real iOS failure',
+    iosConclusion: 'failure',
+    reason: 'starvation-unproven',
   },
   {
-    name: 'another iOS run in progress',
-    busy: true,
-    notice: 'Automatic requeue skipped',
+    name: 'a concurrent required failure',
+    otherConclusion: 'failure',
+    reason: 'other-check-failed',
   },
-  { name: 'an evidence API error', ruleError: true },
+  {
+    name: 'a required check cancelled before removal',
+    otherConclusion: 'cancelled',
+    reason: 'required-check-cancelled-early',
+  },
+  {
+    name: 'a generic cancellation',
+    acquisition: false,
+    reason: 'starvation-unproven',
+  },
+  { name: 'a moved head', head: OTHER_GROUP_SHA, reason: 'head-moved' },
+  { name: 'a closed PR', prState: 'CLOSED', reason: 'pr-closed' },
+  { name: 'a draft conversion', livePr: { isDraft: true }, reason: 'pr-draft' },
+  {
+    name: 'a human re-enqueue',
+    livePr: { mergeQueueEntry: { id: 'human-entry' } },
+    reason: 'already-queued',
+  },
+  {
+    name: 'a human arming auto-merge',
+    livePr: { autoMergeRequest: { enabledAt: '2026-12-07T22:15:00Z' } },
+    reason: 'already-armed',
+  },
+  {
+    name: 'a later queue event',
+    lastRemovalId: 'RFMQE_other',
+    reason: 'timeline-advanced',
+  },
+  {
+    name: 'a different webhook sender',
+    event: { sender: { login: 'owner', type: 'User' } },
+    reason: 'event-sender',
+  },
+  {
+    name: 'a manually initiated removal',
+    event: { reason: 'manual' },
+    reason: 'removal-reason',
+  },
+  {
+    name: 'a webhook for another PR',
+    event: { number: 8 },
+    reason: 'event-pr-number',
+  },
+  {
+    name: 'a webhook for another repo',
+    event: { repository: { full_name: 'owner/other' } },
+    reason: 'event-repository',
+  },
+  {
+    name: 'a missing human actor',
+    humanActor: false,
+    reason: 'no-human-intent',
+  },
+  {
+    name: 'a human actor with a conflicting app enqueuer',
+    enqueuerOverride: AUTHOR,
+    reason: 'no-human-intent',
+  },
+  {
+    name: 'an app-armed enqueue without an attempt marker',
+    botEnqueue: true,
+    reason: 'no-human-intent',
+  },
+  {
+    name: 'an App enqueue outside the timestamp window',
+    attempts: 1,
+    enqueueOffset: 31_000,
+    reason: 'no-human-intent',
+  },
+  {
+    name: 'a dequeue receipt for a different head',
+    dequeueRun: { head_sha: OTHER_GROUP_SHA },
+    reason: 'dequeue-run-mismatch',
+  },
+  {
+    name: 'a dequeue receipt from a different workflow',
+    dequeueRun: { path: '.github/workflows/ci.yml' },
+    reason: 'dequeue-run-mismatch',
+  },
+  {
+    name: 'a dequeue receipt outside the dispatch window',
+    dequeueRun: { created_at: '2020-01-01T00:00:00Z' },
+    reason: 'dequeue-run-mismatch',
+  },
+  {
+    name: 'two removals close to the dequeue receipt',
+    competingRemoval: true,
+    reason: 'dequeue-run-mismatch',
+  },
+  { name: 'the attempt limit', attempts: 2, reason: 'attempt-limit' },
+  { name: 'another iOS run in progress', busy: true, reason: 'ios-busy' },
+  {
+    name: 'an evidence API error',
+    ruleError: true,
+    reason: 'evidence-api-error',
+  },
+  { name: 'a Linux job', labels: ['ubuntu-22.04'], reason: 'runner-label' },
+  {
+    name: 'another iOS workflow run ID',
+    iosRun: { id: 777 },
+    reason: 'ios-workflow-mismatch',
+  },
+  {
+    name: 'a different workflow file',
+    iosRun: { path: '.github/workflows/ci.yml' },
+    reason: 'ios-workflow-mismatch',
+  },
+  {
+    name: 'a non-queue workflow event',
+    iosRun: { event: 'pull_request_target' },
+    reason: 'ios-workflow-mismatch',
+  },
+  {
+    name: 'an iOS run for another candidate',
+    iosRun: { head_sha: OTHER_GROUP_SHA },
+    reason: 'ios-workflow-mismatch',
+  },
+  {
+    name: 'an iOS run in another repo',
+    iosRun: { repository: { full_name: 'owner/other' } },
+    reason: 'ios-workflow-mismatch',
+  },
+  {
+    name: 'an iOS run from a different head repo',
+    iosRun: { head_repository: { full_name: 'owner/fork' } },
+    reason: 'ios-workflow-mismatch',
+  },
+  {
+    name: 'an iOS run on a different queue ref',
+    iosRun: { head_branch: `gh-readonly-queue/main/pr-8-${'a'.repeat(40)}` },
+    reason: 'ios-workflow-mismatch',
+  },
+  {
+    name: 'an unfinished iOS run',
+    iosRun: { status: 'in_progress' },
+    reason: 'ios-workflow-mismatch',
+  },
+  {
+    name: 'a successful iOS run',
+    iosRun: { conclusion: 'success' },
+    reason: 'ios-workflow-mismatch',
+  },
+  {
+    name: 'a superseded iOS job attempt',
+    iosRun: { run_attempt: 2 },
+    reason: 'ios-workflow-mismatch',
+  },
+  {
+    name: 'an iOS run from before the enqueue',
+    iosRun: { created_at: '2020-01-01T00:00:00Z' },
+    reason: 'ios-workflow-mismatch',
+  },
+  {
+    name: 'a required check integration mismatch',
+    integration: 7,
+    reason: 'required-check-origin',
+  },
+  {
+    name: 'a failed commit status',
+    commitState: 'failure',
+    reason: 'other-check-failed',
+  },
 ])(
   'reports $name without reserving or requeuing',
-  async ({ notice, ...options }) => {
+  async ({ reason, ...options }) => {
     const api = await retryFixture(options);
     try {
-      await run(api, {
+      const { stdout } = await run(api, {
         cwd: makeTempDir('station-ios-requeue-'),
         payload: api.payload,
       });
       expect(api.calls.filter(retryMutation)).toHaveLength(0);
       expect(writes(api.calls).map(({ method }) => method)).toEqual(['POST']);
+      expect(stdout).toContain(`requeue declined: ${reason}`);
       const report = api.comments.at(-1)?.body;
       expect(report).toContain('Removed from the merge queue');
+      expect(report).toContain(`Automatic iOS retry skipped (${reason})`);
       expect(report).not.toContain('station-ios-requeue');
-      if (notice) expect(report).toContain(notice);
     } finally {
       await api.close();
     }
   },
 );
+
+it.each([
+  { name: 'a running required check', otherStatus: 'in_progress' },
+  {
+    name: 'a required check cancelled at removal',
+    otherConclusion: 'cancelled',
+    cancelledOffset: 0,
+  },
+  {
+    name: 'a required check cancelled after removal',
+    otherConclusion: 'cancelled',
+    cancelledOffset: 1000,
+  },
+  { name: 'a pending commit status', commitState: 'pending' },
+  { name: 'an uppercase webhook reason', event: { reason: 'FAILED_CHECKS' } },
+])('requeues with $name', async (options) => {
+  const api = await retryFixture(options);
+  try {
+    await run(api, {
+      cwd: makeTempDir('station-ios-requeue-'),
+      payload: api.payload,
+    });
+    expect(api.calls.filter(retryMutation)).toHaveLength(1);
+    expect(api.comments.at(-1)?.body).toContain('Automatically re-queued');
+  } finally {
+    await api.close();
+  }
+});
+
+it('records a busy decline when another iOS run starts after the reservation', async () => {
+  const api = await retryFixture({ busyAfterReservation: true });
+  try {
+    const { stdout } = await run(api, {
+      cwd: makeTempDir('station-ios-requeue-'),
+      payload: api.payload,
+    });
+    expect(api.calls.filter(retryMutation)).toHaveLength(0);
+    expect(writes(api.calls).map(({ method }) => method)).toEqual([
+      'POST',
+      'PATCH',
+    ]);
+    expect(stdout).toContain('requeue declined: ios-busy');
+    expect(api.comments.at(-1)?.body).toContain(
+      'Automatic iOS retry skipped (ios-busy)',
+    );
+  } finally {
+    await api.close();
+  }
+});
+
+it('logs a failed report update after GitHub confirms an enqueue', async () => {
+  const api = await retryFixture({ patchError: true });
+  try {
+    const { stderr } = await run(api, {
+      cwd: makeTempDir('station-ios-requeue-'),
+      payload: api.payload,
+    });
+    expect(api.calls.filter(retryMutation)).toHaveLength(1);
+    expect(stderr).toContain(
+      'requeue report update failed: comment 1, enqueue confirmed',
+    );
+    expect(api.comments.at(-1)?.body).toContain('attempt 1 of 2 reserved');
+  } finally {
+    await api.close();
+  }
+});
 
 it.each([
   {
@@ -763,7 +1023,9 @@ it('does not enqueue a head that changes after the attempt was reserved', async 
       'POST',
       'PATCH',
     ]);
-    expect(api.comments.at(-1)?.body).toContain('could not be confirmed');
+    expect(api.comments.at(-1)?.body).toContain(
+      'Automatic iOS retry skipped (head-moved)',
+    );
     expect(api.comments.at(-1)?.body).not.toContain('Automatically re-queued');
   } finally {
     await api.close();
@@ -912,7 +1174,7 @@ describe.runIf(process.platform !== 'win32')(
       }
     });
 
-    it('routes dequeue and human enqueue events without arming the PR', () => {
+    it('routes dequeue events without arming the PR', () => {
       const workflow = load(
         readFileSync(
           resolve(
@@ -922,27 +1184,16 @@ describe.runIf(process.platform !== 'win32')(
           'utf8',
         ),
       ) as { jobs: Record<string, { if: string }> };
-      const sameRepo = (action: string, label?: string, sender = 'User') => ({
+      const sameRepo = (action: string, label?: string) => ({
         event_name: 'pull_request_target',
         repository: 'owner/repo',
         event: {
           action,
-          sender: { type: sender },
           ...(label ? { label: { name: label } } : {}),
           pull_request: { head: { repo: { full_name: 'owner/repo' } } },
         },
       });
       expect(evaluate(workflow.jobs.arm.if, sameRepo('dequeued'))).toBe(false);
-      expect(evaluate(workflow.jobs.arm.if, sameRepo('enqueued'))).toBe(false);
-      expect(
-        evaluate(workflow.jobs['record-enqueue'].if, sameRepo('enqueued')),
-      ).toBe(true);
-      expect(
-        evaluate(
-          workflow.jobs['record-enqueue'].if,
-          sameRepo('enqueued', undefined, 'Bot'),
-        ),
-      ).toBe(false);
       expect(evaluate(workflow.jobs.arm.if, sameRepo('reopened'))).toBe(true);
       expect(
         evaluate(workflow.jobs.arm.if, sameRepo('labeled', 'station-autoland')),

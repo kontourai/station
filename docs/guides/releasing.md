@@ -530,11 +530,13 @@ redacted Vitest JSON report from a failing `fast-checks` shard.
 
 On a confirmed iOS runner-acquisition failure, the same job can enqueue the
 human-enqueued head again through the existing Station Automation GitHub App.
-A credential-free workflow run records the head from the human enqueue event.
-The dequeue job matches that evidence, the exact failed candidate, and its
-required verdicts. It reserves each of the two attempts in the app's report
-before calling GitHub. A busy queue, missing evidence, or the attempt limit
-leaves the PR with its report for manual handling.
+It uses the enqueue actor in the GitHub timeline and matches the dequeue
+workflow run to the recorded removal and PR head. It reserves each of the
+two attempts in the app's report before calling GitHub. An app-origin enqueue
+can continue only when the app's report links it to the preceding automatic
+iOS retry. App-armed (`station-autoland`) PRs receive no automatic iOS retries.
+A busy merge-group iOS run skips this retry for good. The report gives the
+reason, so read it before requeuing manually. Convert the PR to draft to opt out.
 
 A conflict removal runs `git merge-tree` against current main without checking out
 the candidate: real conflicts are listed for the owner. A PR that merges cleanly

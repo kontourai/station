@@ -3370,7 +3370,7 @@ function primaryCiRouterFindings(file, document) {
 // (the dequeue job fetches the candidate head as Git objects for merge-tree).
 // Any topology/authority change requires review and a new policy digest.
 const LANDING_POLICY_SHA256 =
-  '740a963a8da1090764aefac82e6e747f0b6f21c6c6ac327833fbb22fa77cb068';
+  '88ba26d14115720f6aba0ca75c57f053591f68e69084971659d89e28a34e80ad';
 function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
   if (file === '.github/workflows/pr-ci-supersession.yml') {
     const digest = createHash('sha256')

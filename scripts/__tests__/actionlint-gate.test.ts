@@ -5797,11 +5797,11 @@ describe('landing policy revision and credential binding', () => {
     expect(persistentRunnerPolicyFindings([fixture()])).toEqual([]);
   });
 
-  test('rejects write permissions on the human enqueue receipt job', () => {
+  test('rejects granting the dequeue workflow write access to commit statuses', () => {
     const entry = fixture();
-    entry.document.jobs['record-enqueue'].permissions = {
-      'pull-requests': 'write',
-    };
+    const permissions = entry.document.jobs.dequeue.permissions;
+    if (!permissions) throw new Error('Expected dequeue job permissions');
+    permissions.statuses = 'write';
     expect(persistentRunnerPolicyFindings([entry])).toContainEqual({
       file: entry.file,
       jobId: 'arm',

@@ -1,10 +1,9 @@
 name: "Repo: Landing automation"
-run-name: ${{ github.event_name == 'pull_request_target' && github.event.action == 'enqueued' && format('Enqueued PR {0} at {1}', github.event.pull_request.number, github.event.pull_request.head.sha) || github.workflow }}
 
 on:
   pull_request_target:
     branches: [main]
-    types: [labeled, ready_for_review, reopened, enqueued, dequeued]
+    types: [labeled, ready_for_review, reopened, dequeued]
   workflow_run:
     workflows: ["PR: CI"]
     types: [completed]
@@ -32,7 +31,6 @@ jobs:
     if: >-
       ${{ (github.event_name == 'pull_request_target' &&
            github.event.pull_request.head.repo.full_name == github.repository &&
-           github.event.action != 'enqueued' &&
            github.event.action != 'dequeued' &&
            (github.event.action != 'labeled' || github.event.label.name == 'station-autoland')) ||
           (github.event_name == 'workflow_run' &&
@@ -61,15 +59,6 @@ jobs:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           ACTIONS_TOKEN: ${{ github.token }}
         run: node scripts/landing-automation.mjs
-
-  # A successful run records the PR head carried by the human enqueue event.
-  record-enqueue:
-    if: ${{ github.event_name == 'pull_request_target' && github.event.action == 'enqueued' && github.event.sender.type == 'User' && github.event.pull_request.head.repo.full_name == github.repository }}
-    runs-on: ubuntu-22.04
-    timeout-minutes: 2
-    permissions: {}
-    steps:
-      - run: 'true'
 
   # Trusted base policy. This job fetches Git objects for conflict diagnosis.
   dequeue:
