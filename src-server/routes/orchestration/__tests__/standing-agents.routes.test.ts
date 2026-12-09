@@ -310,7 +310,7 @@ test('keeps other agents editable while a home chat starts', async () => {
     const edit = await Promise.race([
       f.request('PATCH', `/${second.id}`, { name: 'Updated agent' }),
       new Promise<undefined>((resolve) => {
-        const timer = setTimeout(resolve, 1000);
+        const timer = setTimeout(() => resolve(undefined), 1000);
         timer.unref();
       }),
     ]);
