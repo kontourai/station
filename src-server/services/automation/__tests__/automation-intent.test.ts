@@ -52,7 +52,7 @@ test('the policy fingerprint changes with the rule mode', () => {
 // #4511: only authority-bearing fields take part.
 const LIVE = { ...QUALIFICATION_RULE, mode: 'live' as const };
 
-test('stored intents accept the new provenance fields and legacy fields, and refuse unknown fields', () => {
+test('stored intents accept valid or absent provenance and refuse malformed or unknown fields', () => {
   const receivedAt = Date.parse('2026-10-06T08:00:00.000Z');
   const observation = normalizeGitHubWorkflowRun(
     workflowRun({ updatedAt: '2026-10-06T07:59:59Z' }),
@@ -95,6 +95,14 @@ test('stored intents accept the new provenance fields and legacy fields, and ref
       encode({ ...current, 'run.title': 'unexpected' }),
     ),
   ).toThrow('Invalid retained Automation fields');
+  for (const fields of [
+    { ...current, 'run.cross_repository': 'TRUE' },
+    { ...current, 'run.head_repository_id': '01' },
+    { ...current, 'run.head_repository_id': '9007199254740992' },
+  ])
+    expect(() => decodeAutomationActionIntent(encode(fields))).toThrow(
+      'Invalid retained Automation provenance',
+    );
 });
 
 test('cosmetic and scheduling edits keep the policy fingerprint (#4511)', () => {

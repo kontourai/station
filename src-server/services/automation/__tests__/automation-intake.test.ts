@@ -100,7 +100,9 @@ describe('automationMatcherMatches', () => {
     expect(matchesRepository('KONTOURAI/STATION')).toBe(true);
     expect(matchesRepository('other/station')).toBe(false);
     expect(matchesRepository('kontourai/stat')).toBe(false);
-    expect(matchesRepository('Kontourai/station')).toBe(false);
+    expect(
+      matchesRepository(`${String.fromCodePoint(0x212a)}ontourai/station`),
+    ).toBe(false);
   });
 
   test('the episode key is JSON over the rule id and key fields', () => {

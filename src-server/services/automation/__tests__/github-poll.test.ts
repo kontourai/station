@@ -425,6 +425,66 @@ describe('GitHubPollAutomationPoller', () => {
     expect(intent?.event.fields['run.head_branch']).toBeUndefined();
   });
 
+  test('fork failures open separate episodes when the branch key is missing, and fork recovery closes none', async () => {
+    const rule: AutomationRule = {
+      ...QUALIFICATION_RULE,
+      match: {
+        ...QUALIFICATION_RULE.match,
+        where: { 'run.conclusion': 'failure' },
+      },
+      episode: {
+        keyFields: ['run.head_branch'],
+        maxAttempts: 1,
+        closeOn: {
+          type: 'github.workflow_run.completed',
+          where: { 'run.conclusion': 'success' },
+        },
+      },
+    };
+    writeConfiguration(home, configuration([rule]));
+    const main = workflowRun({ id: 1001, updatedAt: iso(T0 - 3000) });
+    const fork = (id: number, updatedAt: number, conclusion?: string) =>
+      workflowRun({
+        id,
+        event: 'pull_request',
+        headRepository: 'contributor/station',
+        updatedAt: iso(updatedAt),
+        conclusion,
+      });
+    const firstFork = fork(1002, T0 - 2000);
+    const secondFork = fork(1003, T0 - 1000);
+    const fetcher = vi.fn(async () => listing([secondFork, firstFork, main]));
+    const subject = poller(fetcher);
+    expect(await subject.poll({ now: T0, signal })).toEqual([
+      expect.objectContaining({ matched: 3 }),
+    ]);
+    expect(ledger.listActionIntents()).toHaveLength(3);
+    const states = () =>
+      Object.fromEntries(
+        ledger.listEpisodes().map(({ episodeId, state }) => [episodeId, state]),
+      );
+    expect(states()).toEqual({ 1001: 'open', 1002: 'open', 1003: 'open' });
+
+    fetcher.mockImplementation(async () =>
+      listing([fork(1004, T0, 'success')]),
+    );
+    expect(await subject.poll({ now: T0 + INTERVAL, signal })).toEqual([
+      expect.objectContaining({ outcome: 'ok', seen: 1, noMatch: 1 }),
+    ]);
+    expect(states()).toEqual({ 1001: 'open', 1002: 'open', 1003: 'open' });
+
+    const recovery = workflowRun({
+      id: 1005,
+      conclusion: 'success',
+      updatedAt: iso(T0 + INTERVAL),
+    });
+    fetcher.mockImplementation(async () => listing([recovery]));
+    expect(await subject.poll({ now: T0 + 2 * INTERVAL, signal })).toEqual([
+      expect.objectContaining({ outcome: 'ok', seen: 1, noMatch: 1 }),
+    ]);
+    expect(states()).toEqual({ 1001: 'closed', 1002: 'open', 1003: 'open' });
+  });
+
   test('GitHub repository letter case agrees at intake, rule matching and intent admission', async () => {
     const rule: AutomationRule = {
       ...QUALIFICATION_RULE,

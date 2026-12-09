@@ -1157,7 +1157,15 @@ run ID and attempt across restarts. Retention for accepted deliveries is
 seven days, which exceeds the 72-hour freshness window.
 
 Telltale keeps GitHub's spelling of the base `repository`. Source checks and
-rule conditions on that field ignore ASCII letter case. Telltale adds
+rule conditions on that field ignore ASCII letter case. A source configured
+as `Owner/Repo` now admits runs for `owner/repo`. Earlier versions refused
+those runs as `wrong_repository`. A matching live rule can now start a Task
+when its action preview and grants allow it. Configure isolated repairs with
+GitHub's exact spelling in the source, profiles and Project origin.
+Execution requires the profile to match the source and the Project origin
+exactly. Publication also checks the exact spelling returned by GitHub.
+
+Telltale adds
 `run.head_repository_id` as a decimal string when GitHub supplies a valid ID.
 `run.cross_repository` is the string `"false"` only when the head and base
 repository IDs and names establish that they are the same repository. Fork
@@ -1291,6 +1299,12 @@ episode.
 - The episode key is `ruleId` plus the `keyFields` values
   (`repo|workflow.path|main`). The episode id is the first failing
   `run.id`, the same as CI's issue marker.
+- When a rule keys an episode on `run.head_branch` and still matches a fork
+  run, the branch value is absent. Intake opens a separate episode for
+  that run attempt. Each matching fork run can start its own action within
+  the rule's rate limit. The rule's `closeOn` matcher cannot close these
+  fallback episodes because it needs the episode key. A fork run named
+  `main` also cannot close the real `main` episode.
 - While an episode is open, further red runs are recorded (counted and
   shown) but start nothing.
 - One active Task per episode:

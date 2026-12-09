@@ -517,6 +517,19 @@ export function decodeAutomationActionIntent(
     if (!allowed.has(key) || !text(field, 2048))
       throw new Error('Invalid retained Automation fields');
     else fields[key] = field;
+  const headRepositoryId = fields['run.head_repository_id'];
+  const numericHeadRepositoryId = Number(headRepositoryId);
+  const crossRepository = fields['run.cross_repository'];
+  if (
+    (headRepositoryId !== undefined &&
+      (!Number.isSafeInteger(numericHeadRepositoryId) ||
+        numericHeadRepositoryId < 1 ||
+        String(numericHeadRepositoryId) !== headRepositoryId)) ||
+    (crossRepository !== undefined &&
+      crossRepository !== 'true' &&
+      crossRepository !== 'false')
+  )
+    throw new Error('Invalid retained Automation provenance');
   for (const key of [
     'repository',
     'workflow.path',

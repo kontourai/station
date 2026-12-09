@@ -49,9 +49,10 @@ shared by pre-install CI intake and the trusted Station publisher. Its `.d.mts`
 entry supplies types without duplicating the implementation. See
 [isolated repairs](../guides/agent-efficiency.md#run-an-isolated-github-repair).
 
-`AUTOMATION_EVENT_FIELDS` includes `run.head_repository_id` (a decimal string
-when a valid ID is available) and `run.cross_repository` (the string `"true"`
-or `"false"`) for completed GitHub workflow runs. Old stored intents can omit
+`AUTOMATION_EVENT_FIELDS` includes `run.head_repository_id` (a canonical
+decimal string for a positive safe integer when available) and
+`run.cross_repository` (the string `"true"` or `"false"`) for completed
+GitHub workflow runs. Old stored intents can omit
 both fields. New observations carry `run.head_branch` only when the head and
 base repository identities agree. Matchers ignore ASCII case for the base
 `repository` field and compare every other field exactly. A source's
