@@ -20,6 +20,11 @@
   font: inherit;
 }
 
+.editor-icon-row > .control--input {
+  flex: 1;
+  min-width: 0;
+}
+
 .agent-page__summary {
   display: block;
   white-space: nowrap;

@@ -162,7 +162,7 @@
   font-size: var(--st-heading);
 }
 
-.editor-icon-row > input {
+.editor-icon-row .editor-input {
   flex: 1;
 }
 
