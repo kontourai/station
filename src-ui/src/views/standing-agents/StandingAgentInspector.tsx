@@ -1,7 +1,7 @@
-import type { SchedulerManualRunReceipt } from '@kontourai/station-contracts/scheduler';
 import type {
   StandingAgentInventory,
   StandingAgentRecord,
+  StandingAgentRoutineRun,
 } from '@kontourai/station-contracts/standing-agents';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { Field } from '@kontourai/ui/react';
@@ -244,10 +244,10 @@ function StandingAgentRoutines({
   const [cron, setCron] = useState('');
   const [prompt, setPrompt] = useState('');
   const [feedback, setFeedback] =
-    useState<SchedulerManualRunReceipt['outcome']>();
+    useState<StandingAgentRoutineRun['outcome']>();
   const available = agent.home.started && agent.host.kind === 'local';
   const query = useStandingAgentRoutines(scope, agent.id, available);
-  const mutation = useStandingAgentMutation<SchedulerManualRunReceipt | null>(
+  const mutation = useStandingAgentMutation<StandingAgentRoutineRun | null>(
     scope,
   );
   const path = `/${agent.id}/routines`;

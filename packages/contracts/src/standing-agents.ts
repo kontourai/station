@@ -1,3 +1,5 @@
+import type { SchedulerManualRunReceipt } from './scheduler.js';
+
 export const STANDING_AGENT_PREVIEW = 'standing-agents';
 
 export const STANDING_AGENT_STARTERS = {
@@ -23,6 +25,11 @@ export type StandingAgentHost =
   | { kind: 'local' }
   | { kind: 'peer'; stationId: string };
 export type StandingAgentChannelRef = { kind: string; id: string };
+export type StandingAgentRoutineRun = Pick<
+  SchedulerManualRunReceipt,
+  'outcome' | 'runId'
+>;
+
 export type StandingAgentMemoryNote = { id: string; text: string };
 
 export type StandingAgentRoutineLink = {

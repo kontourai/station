@@ -123,7 +123,10 @@ export function createStandingAgentRoutes(deps: {
         if (error instanceof FeaturePreviewDisabledError)
           return c.json(error.refusal, 404);
         if (error instanceof StandingAgentError)
-          return c.json({ success: false, error: error.message }, error.status);
+          return c.json(
+            { success: false, error: error.publicMessage },
+            error.status,
+          );
         if (!(error instanceof GrantsStoreUnavailableError))
           deps.logger.warn('Standing Agent request failed', {
             errorClass: error instanceof Error ? error.name : 'Unknown',

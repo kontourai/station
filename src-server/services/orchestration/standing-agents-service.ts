@@ -28,9 +28,9 @@ type State = Record<string, StoredAgent>;
 export class StandingAgentError extends Error {
   constructor(
     readonly status: 400 | 403 | 404 | 409 | 503,
-    message: string,
+    readonly publicMessage: string,
   ) {
-    super(message);
+    super(publicMessage);
   }
 }
 
@@ -302,7 +302,7 @@ export class StandingAgentsService {
       await scheduler.previewSchedule(input.cron, 1, 'UTC');
     } catch (error) {
       if (error instanceof SchedulerScheduleInvalidError)
-        throw new StandingAgentError(400, error.message);
+        throw new StandingAgentError(400, 'Enter a valid UTC cron schedule.');
       throw error;
     }
     const agent = this.localHome(person, id);
@@ -333,7 +333,10 @@ export class StandingAgentsService {
       (job) => job.name === name && this.matching(job, agent, person.userId),
     );
     if (!job) throw new StandingAgentError(404, 'Routine not found.');
-    if (action === 'run') return scheduler.runJob(name, job);
+    if (action === 'run') {
+      const { outcome, runId } = await scheduler.runJob(name, job);
+      return { outcome, runId };
+    }
     if (action === 'enable') await scheduler.enableJob(name, job);
     if (action === 'disable') await scheduler.disableJob(name, job);
     if (action === 'delete') await scheduler.removeJob(name, job);
