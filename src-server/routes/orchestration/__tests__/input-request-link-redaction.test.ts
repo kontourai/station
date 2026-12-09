@@ -90,7 +90,7 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-async function fixture() {
+async function fixture(controlMode?: 'read-only-attached') {
   const runtime = await peerChatRuntime();
   const { app, security } = runtime;
   const reader = runtime.pair(pairingScopePresetString('read-only'));
@@ -129,6 +129,7 @@ async function fixture() {
     threadId,
     provider: opened.provider,
     status: 'ready',
+    ...(controlMode ? { controlMode } : {}),
     createdAt: when,
     updatedAt: when,
   });
@@ -193,7 +194,28 @@ async function fixture() {
     store.appendEvent(event);
     eventBus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, { event });
   };
-  return { ...runtime, reader, owner, peer, answer, sendLive };
+  const respond = (credential: string) =>
+    runtime.call(`${root}/commands`, credential, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'respondToRequest',
+        threadId,
+        requestId: opened.requestId,
+        expectedRequestEventId: opened.eventId,
+        decision: 'accept',
+      }),
+    });
+  return {
+    ...runtime,
+    reader,
+    owner,
+    peer,
+    answer,
+    respond,
+    sendLive,
+    service,
+  };
 }
 
 async function body(response: Response) {
@@ -277,22 +299,10 @@ test('a URL-mode input request cannot be fetched as a spilled content body', asy
 
 test('the answerer can acknowledge the exact URL request through the command route', async () => {
   const f = await fixture();
-  const answer = (credential: string) =>
-    f.call(`${root}/commands`, credential, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        type: 'respondToRequest',
-        threadId,
-        requestId: opened.requestId,
-        expectedRequestEventId: opened.eventId,
-        decision: 'accept',
-      }),
-    });
-  const denied = await answer(f.reader.credential);
+  const denied = await f.respond(f.reader.credential);
   expect(denied.status).toBe(403);
   expect(f.answer).not.toHaveBeenCalled();
-  const response = await answer(f.owner.credential);
+  const response = await f.respond(f.owner.credential);
   await body(response);
   expect(f.answer).toHaveBeenCalledOnce();
   expect(f.answer.mock.calls[0]?.slice(0, 3)).toEqual([
@@ -300,6 +310,32 @@ test('the answerer can acknowledge the exact URL request through the command rou
     opened.requestId,
     'accept',
   ]);
+});
+
+test('the transcript withholds links when Session command authority refuses', async () => {
+  const f = await fixture();
+  // Personal sharing grants reads and commands together. Supply a separate
+  // command refusal to exercise how the HTTP projection handles that verdict.
+  const path = `${session}/event-window`;
+  const before = await body(await f.call(path, f.owner.credential));
+  expect(before).toContain(signInUrl);
+  vi.spyOn(f.service, 'canUserMutateSession').mockReturnValue(false);
+  expectRedacted(await body(await f.call(path, f.owner.credential)));
+});
+
+test('an operate-scoped owner can read an attached Session without its links', async () => {
+  const f = await fixture('read-only-attached');
+  const history = await body(
+    await f.call(`${session}/event-window`, f.owner.credential),
+  );
+  expectRedacted(history);
+  const response = await f.respond(f.owner.credential);
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({
+    success: false,
+    error: 'Attached sessions are read-only.',
+  });
+  expect(f.answer).not.toHaveBeenCalled();
 });
 
 test('SSE replay sends historical links only to the answerer', async () => {

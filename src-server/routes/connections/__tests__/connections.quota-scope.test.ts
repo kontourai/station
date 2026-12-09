@@ -123,7 +123,14 @@ async function fixture() {
         isRuntimeRequestPrincipalCurrent(request, security),
     }),
   );
-  return { ...runtime, manager, reader, accountDevice, readQuotaSnapshot };
+  return {
+    ...runtime,
+    manager,
+    reader,
+    accountDevice,
+    readQuotaSnapshot,
+    service,
+  };
 }
 
 test('read-only scope receives a refusal before the quota adapter is called', async () => {
@@ -138,6 +145,19 @@ test('read-only scope receives a refusal before the quota adapter is called', as
     reads: 0,
     body: { error: { code: 'insufficient_scope' } },
   });
+});
+
+test('the quota handler rechecks authority before calling the adapter', async () => {
+  const { service, readQuotaSnapshot } = await fixture();
+  const routes = createConnectionRoutes(service, {
+    requestCurrent: () => false,
+  });
+  const response = await routes.request('/codex/quota');
+  expect(response.status).toBe(403);
+  expect(await response.json()).toEqual({
+    error: { code: 'insufficient_scope' },
+  });
+  expect(readQuotaSnapshot).not.toHaveBeenCalled();
 });
 
 test('a current access manager receives the quota snapshot', async () => {
