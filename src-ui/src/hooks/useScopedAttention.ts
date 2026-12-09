@@ -1,5 +1,6 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
-import { useAttentionQuery, useQueryClient } from '@kontourai/station-sdk';
+import { useAttentionQuery } from '@kontourai/station-sdk';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import type { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 
