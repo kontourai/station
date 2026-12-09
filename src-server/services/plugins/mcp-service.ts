@@ -12,6 +12,7 @@ import type { CredentialOwner } from '@kontourai/station-contracts/secret-bindin
 import type {
   IntegrationEngineCoverage,
   IntegrationTrustReviewDecision,
+  ToolAccountStatus,
   ToolDef,
   ToolMetadata,
   ToolServerEventCatalog,
@@ -113,19 +114,6 @@ export interface ToolServerAccountActor {
   principalId: string;
   owner?: 'self' | 'instance';
   projectSlug?: string;
-}
-
-export interface ToolServerAccountStatus {
-  ownership: 'instance' | 'principal';
-  /** Whose credential a turn by this caller would use now; never a value. */
-  connectedAs: 'you-in-project' | 'you' | 'shared' | null;
-  personal?: { connected: boolean };
-  project?: { slug: string; connected: boolean };
-  shared: { usable: boolean; connected: boolean };
-  /** Whether a person-owned integration has a recorded tool catalog yet. */
-  catalogAvailable?: boolean;
-  /** The caller's scope choice at their last completed sign-in. */
-  rememberedScopes?: string[];
 }
 
 class ConnectedAccountActorRequiredError extends StationOwnedToolServerError {
@@ -1022,21 +1010,19 @@ export class MCPService {
   }
 
   /**
-   * #3279: the caller's own account state for one integration: owner and
-   * availability only, never a credential value, and never another person's
-   * state (the actor is the request's own principal).
+   * Status and renewal metadata for the account selected for this caller.
    */
   async getAccountStatus(
     id: string,
     actor: ToolServerAccountActor | undefined,
-  ): Promise<ToolServerAccountStatus> {
+  ): Promise<ToolAccountStatus> {
     const def = await this.getIntegration(id);
     const resourceIdentity = toolServerOAuthResourceIdentity(def);
-    const connected = async (owner: CredentialOwner) =>
+    const facts = (owner: CredentialOwner) =>
       resourceIdentity
-        ? Boolean(await this.createOAuthProvider(def, owner).tokens())
-        : false;
-    const shared = await connected(INSTANCE_CREDENTIAL_OWNER);
+        ? this.createOAuthProvider(def, owner).accountRenewalFacts()
+        : undefined;
+    const shared = await facts(INSTANCE_CREDENTIAL_OWNER);
     // The choice remembered for the account this caller would sign in as.
     const remembered = async (owner: CredentialOwner) => {
       const scopes = resourceIdentity
@@ -1048,20 +1034,22 @@ export class MCPService {
       return {
         ownership: 'instance',
         connectedAs: shared ? 'shared' : null,
-        shared: { usable: true, connected: shared },
+        shared: { usable: true, connected: Boolean(shared) },
+        ...shared,
         ...(await remembered(INSTANCE_CREDENTIAL_OWNER)),
       };
     if (!actor) throw new ConnectedAccountActorRequiredError();
     const fallback = def.credentialOwnership.allowInstanceFallback === true;
-    const personal = await connected(
-      principalCredentialOwner(actor.principalId),
-    );
+    const personal = await facts(principalCredentialOwner(actor.principalId));
+    const projectAccount = actor.projectSlug
+      ? await facts(
+          principalCredentialOwner(actor.principalId, actor.projectSlug),
+        )
+      : undefined;
     const project = actor.projectSlug
       ? {
           slug: actor.projectSlug,
-          connected: await connected(
-            principalCredentialOwner(actor.principalId, actor.projectSlug),
-          ),
+          connected: Boolean(projectAccount),
         }
       : undefined;
     return {
@@ -1073,9 +1061,10 @@ export class MCPService {
           : fallback && shared
             ? 'shared'
             : null,
-      personal: { connected: personal },
+      ...(projectAccount ?? personal ?? (fallback ? shared : undefined)),
+      personal: { connected: Boolean(personal) },
       ...(project ? { project } : {}),
-      shared: { usable: fallback, connected: shared },
+      shared: { usable: fallback, connected: Boolean(shared) },
       catalogAvailable: resourceIdentity
         ? principalToolCatalogExists(
             this.configLoader.getProjectHomeDir(),
@@ -1097,7 +1086,7 @@ export class MCPService {
   async disconnectAccount(
     id: string,
     actor: ToolServerAccountActor | undefined,
-  ): Promise<ToolServerAccountStatus> {
+  ): Promise<ToolAccountStatus> {
     this.assertMutableIntegration(id);
     const def = await this.getIntegration(id);
     if (!def.credentialOwnership)

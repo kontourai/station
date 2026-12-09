@@ -566,6 +566,9 @@ export interface ToolAccountStatus {
   project?: { slug: string; connected: boolean };
   shared: { usable: boolean; connected: boolean };
   catalogAvailable?: boolean;
+  /** Renewal facts for the account named by connectedAs. Older hosts omit them. */
+  hasRefreshToken?: boolean;
+  accessTokenExpiresAt?: number;
   /**
    * The scopes this caller chose at their last completed sign-in for the
    * account they would sign in as (empty: the server's own). Absent when

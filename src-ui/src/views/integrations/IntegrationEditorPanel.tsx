@@ -286,6 +286,10 @@ export function IntegrationEditorPanel({
             ])}
             integrationId={editForm.id}
             requireSave={secretBindingRequireSave}
+            renewalFailed={
+              editForm.probe?.authorization?.state ===
+              'token-expired-refresh-failed'
+            }
             defaultScopes={editForm.oauthClient?.scopes}
           />
         )}

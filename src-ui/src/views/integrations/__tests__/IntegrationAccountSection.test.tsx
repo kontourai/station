@@ -51,7 +51,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(savedRemote = false) {
+function mount(savedRemote = false, renewalFailed = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -87,12 +87,48 @@ function mount(savedRemote = false) {
         <IntegrationAccountSection
           integrationId="reports"
           projectSlug="research"
+          renewalFailed={renewalFailed}
         />
       )}
     </QueryClientProvider>
   );
   return { ...render(element()), element, client };
 }
+
+test.each([
+  [
+    { connectedAs: 'shared', hasRefreshToken: true },
+    'Signed in. Station can renew this sign-in when it connects.',
+  ],
+  [
+    {
+      connectedAs: 'shared',
+      hasRefreshToken: false,
+      accessTokenExpiresAt: 1800000000000,
+    },
+    /Signed in until .+\. Sign in again after that\./,
+  ],
+  [{ connectedAs: null }, "The sign-in ended and couldn't be renewed."],
+])(
+  'shows what is known about renewal for the selected account (%j)',
+  async (facts, copy) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          success: true,
+          data: {
+            ownership: 'instance',
+            shared: { usable: true, connected: Boolean(facts.connectedAs) },
+            ...facts,
+          },
+        }),
+      ),
+    );
+    mount(false, !facts.connectedAs);
+    expect(await screen.findByText(copy)).toBeTruthy();
+  },
+);
 
 test('connects and disconnects the selected account, clears callback data and reflects server state', async () => {
   let connected = false;
