@@ -697,7 +697,7 @@ for (const [width, viewport] of [
         );
       };
 
-      test('names the opening conversation and covers the previous one', async ({
+      test('shows the opening status and covers the previous conversation', async ({
         page,
       }, testInfo) => {
         const hold = await holdLookup(page);
@@ -706,9 +706,7 @@ for (const [width, viewport] of [
           await openFromNotifications(page, 'Finished: Release notes');
           await hold.reached;
           await expect(openingStatus(page)).toBeVisible();
-          await expect(headerTitle(page, phone)).toHaveText(
-            'Opening conversation',
-          );
+          await expect(headerTitle(page, phone)).toHaveText('Chat');
           await expect(
             page.getByRole('log', { name: 'Conversation transcript' }),
           ).toHaveCount(0);
@@ -787,7 +785,7 @@ for (const [width, viewport] of [
           ).toBeVisible();
           await page
             .getByRole('button', {
-              name: new RegExp(`^${IMPORTED_TITLE},.*third-party session`),
+              name: new RegExp(`^${IMPORTED_TITLE} .*third-party session`),
             })
             .click();
           const continueAction = page.getByRole('button', {
