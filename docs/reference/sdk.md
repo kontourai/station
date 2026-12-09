@@ -6846,7 +6846,7 @@ acceptUncommittedLoss})` removes the folder and the branch; only a signed-in
 person may, a retry reuses its `requestKey`, and a host with submodule data
 refuses with `worktree-has-submodules`. Any Session of the chat names
 the worktree. Pass the captured `requestScope` in the request options. See
-[Worktree output settlement](api.md#worktree-output-settlement) and the
+[Session worktree settlement](api.md#session-worktree-settlement) and the
 [client](../../packages/sdk/src/client/worktree-settlement.ts).
 
 ## Pull request agent feedback

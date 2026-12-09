@@ -230,13 +230,7 @@ export function folderLeftDetail(path: string): string {
   return `Part of this worktree is still at ${path}, and Git no longer lists it as this chat's worktree. If you have not put that folder to another use, delete it, then discard again.`;
 }
 
-/**
- * Why `git worktree remove` did not remove a worktree. `locked` and
- * `refused` are Git declining before it deleted anything (a worktree locked
- * in Git; any other refusal). `incomplete` is Git stopping partway: it
- * could not delete a file or folder, part of the folder may be gone, and Git
- * no longer lists the worktree.
- */
+/** Git refused before removing anything, could not finish, or was interrupted. */
 export type WorktreeRemovalFailure =
   | 'locked'
   | 'refused'

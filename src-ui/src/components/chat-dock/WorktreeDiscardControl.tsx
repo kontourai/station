@@ -39,11 +39,7 @@ function discardLosses(
     };
   if (inspection.state === 'unreadable')
     return { lines: [inspection.detail], blocked: true };
-  if (inspection.containsSubmodules)
-    return {
-      lines: inspection.blockedDetail ? [inspection.blockedDetail] : [],
-      blocked: true,
-    };
+  if (inspection.containsSubmodules) return { lines: [], blocked: true };
   if (inspection.turnRunning)
     return {
       lines: ['A turn is running here. Wait for it to finish.'],
@@ -116,6 +112,10 @@ export function WorktreeDiscardControl({
   const losses = discardLosses(read, missingHead);
   const missing =
     read?.state === 'missing' && (read.folderMissing || missingHead);
+  const submoduleDetail =
+    read?.state === 'present' || read?.state === 'missing'
+      ? read.blockedDetail
+      : undefined;
   const close = () => {
     setDeciding(false);
     forget();
@@ -135,9 +135,10 @@ export function WorktreeDiscardControl({
         variant="danger"
         title="Discard this chat’s worktree?"
         message={
-          missing
+          submoduleDetail ??
+          (missing
             ? 'Discarding can remove commits that exist only on this branch. The chat cannot continue afterwards.'
-            : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.'
+            : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.')
         }
         details={
           inspection.isPending ? (
@@ -148,11 +149,13 @@ export function WorktreeDiscardControl({
             </p>
           ) : (
             <>
-              <ul className="worktree-discard__losses">
-                {losses.lines.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
+              {losses.lines.length > 0 ? (
+                <ul className="worktree-discard__losses">
+                  {losses.lines.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              ) : null}
               {read?.state === 'left-behind' ? (
                 <p className="worktree-discard__left-behind">
                   <bdi dir="ltr">{path}</bdi>
@@ -162,7 +165,7 @@ export function WorktreeDiscardControl({
           )
         }
         confirmLabel={
-          present?.uncommittedChanges
+          present?.uncommittedChanges && !losses.blocked
             ? 'Discard worktree and changes'
             : 'Discard worktree'
         }
