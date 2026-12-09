@@ -844,8 +844,14 @@ const UNTRUSTED_ACTION_CACHE_POLICY = Object.freeze({
       ? []
       : [SETUP_NODE_AUTO_CACHE_MESSAGE]),
   ],
-  'kontourai/station/.github/actions/setup-verified-pnpm': (step) =>
-    isPinnedVerifiedPnpmSetup(step) ? [] : [UNREVIEWED_CACHE_ACTION_MESSAGE],
+  'kontourai/station/.github/actions/setup-verified-pnpm': (
+    step,
+    file,
+    jobId,
+  ) =>
+    isPinnedVerifiedPnpmSetup(step, file, jobId)
+      ? []
+      : [UNREVIEWED_CACHE_ACTION_MESSAGE],
   'pnpm/setup': (step) =>
     String(step?.uses).toLowerCase() !== PNPM_SETUP_ACTION.toLowerCase()
       ? [UNREVIEWED_CACHE_ACTION_MESSAGE]
@@ -1975,7 +1981,7 @@ function hasExactSourceCheckout(job, repository, ref) {
 }
 
 function isExactIosReuseJob(file, jobId, job) {
-  const [checkout, proof] = job?.steps ?? [];
+  const [checkout, setupNode, proof] = job?.steps ?? [];
   return (
     file === IOS_BUILD_WORKFLOW &&
     jobId === 'ios-reuse' &&
@@ -2000,7 +2006,7 @@ function isExactIosReuseJob(file, jobId, job) {
     hasExactKeys(job.outputs, ['decision', 'evidence']) &&
     job.outputs.decision === `\${{ steps.proof.outputs.decision }}` &&
     job.outputs.evidence === `\${{ steps.proof.outputs.evidence }}` &&
-    job.steps.length === 2 &&
+    job.steps.length === 3 &&
     hasExactSourceCheckout(
       job,
       `\${{ github.repository }}`,
@@ -2013,6 +2019,14 @@ function isExactIosReuseJob(file, jobId, job) {
       'persist-credentials',
       'fetch-depth',
     ]) &&
+    hasExactKeys(setupNode, ['uses', 'with']) &&
+    setupNode.uses === SETUP_NODE_ACTION &&
+    hasExactKeys(setupNode.with, [
+      'node-version-file',
+      'package-manager-cache',
+    ]) &&
+    setupNode.with['node-version-file'] === '.nvmrc' &&
+    setupNode.with['package-manager-cache'] === false &&
     hasExactKeys(proof, ['id', 'name', 'env', 'run']) &&
     proof.id === 'proof' &&
     proof.run ===
@@ -2278,19 +2292,21 @@ function securityAnalysisTopologyFindings(file, jobs) {
 // This bootstrap installs only the package manager pinned by package.json.
 // Keep install explicitly disabled: the action otherwise installs candidate dependencies
 // before the reviewed lifecycle entrypoint gets to apply its policy.
-function isPinnedVerifiedPnpmSetup(step) {
+function isPinnedVerifiedPnpmSetup(step, file, jobId) {
   return (
     step?.uses === VERIFIED_PNPM_SETUP_ACTION &&
     step?.name === 'Setup pinned pnpm' &&
     (Object.keys(step).sort().join(',') === 'name,uses' ||
       (Object.keys(step).sort().join(',') === 'if,name,uses' &&
         (step.if === PNPM_SETUP_NATIVE_GUARD ||
-          step.if === "runner.os == 'macOS'")))
+          (file === IOS_BUILD_WORKFLOW &&
+            jobId === 'build-ios-verification' &&
+            step.if === "runner.os == 'macOS'"))))
   );
 }
 
-function isPinnedPnpmSetup(step) {
-  if (isPinnedVerifiedPnpmSetup(step)) return true;
+function isPinnedPnpmSetup(step, file, jobId) {
+  if (isPinnedVerifiedPnpmSetup(step, file, jobId)) return true;
   return (
     step?.uses === PNPM_SETUP_ACTION &&
     step?.name === 'Setup pinned pnpm' &&
@@ -2412,7 +2428,7 @@ function unapprovedActionFindings(file, jobId, job, allowedPrefixes) {
     .filter(
       (step) =>
         typeof step?.uses === 'string' &&
-        !isPinnedPnpmSetup(step) &&
+        !isPinnedPnpmSetup(step, file, jobId) &&
         !isReviewedCacheRestore(file, jobId, step) &&
         !isReviewedActionlintArtifactDownload(file, jobId, step) &&
         !allowedPrefixes.some((prefix) => step.uses.startsWith(prefix)),
@@ -3631,7 +3647,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
         });
       if (
         typeof step?.uses === 'string' &&
-        !isPinnedPnpmSetup(step) &&
+        !isPinnedPnpmSetup(step, file, jobId) &&
         ![
           'actions/checkout@',
           'actions/setup-node@',
@@ -3809,7 +3825,7 @@ function untrustedStepCacheMessages(file, jobId, step) {
   const policy = Object.hasOwn(UNTRUSTED_ACTION_CACHE_POLICY, action)
     ? UNTRUSTED_ACTION_CACHE_POLICY[action]
     : undefined;
-  return policy ? policy(step) : [UNREVIEWED_CACHE_ACTION_MESSAGE];
+  return policy ? policy(step, file, jobId) : [UNREVIEWED_CACHE_ACTION_MESSAGE];
 }
 
 function localReusableWorkflowFile(uses) {

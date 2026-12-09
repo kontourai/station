@@ -18,6 +18,7 @@ const CLASSIFIER = 'scripts/classify-ci-change.mjs';
 const JOB = 'build-ios-verification';
 const BUILD_RUNNER = 'macos-26';
 const SMOKE_STEP = 'Prove the packaged WKWebView leaves startup';
+const MAX_RUN_AGE_MS = 72 * 60 * 60 * 1_000;
 const PAGE_SIZE = 100;
 const QUEUE_QUERY = `query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
@@ -128,10 +129,12 @@ function checkedListing(payload, key) {
 }
 
 function isTrustedRun(run, { pr, sha, parent }, candidate, env) {
+  const age = Date.now() - Date.parse(run?.created_at);
   if (
     run?.path !== WORKFLOW ||
     run.repository?.full_name !== env.GITHUB_REPOSITORY ||
     run.status !== 'completed' ||
+    !(age >= 0 && age <= MAX_RUN_AGE_MS) ||
     !Number.isSafeInteger(run.id) ||
     run.id <= 0 ||
     !Number.isSafeInteger(run.run_attempt) ||
@@ -142,7 +145,8 @@ function isTrustedRun(run, { pr, sha, parent }, candidate, env) {
     const association = run.pull_requests?.[0];
     return (
       run.head_sha === pr.headRefOid &&
-      run.head_repository?.full_name === pr.headRepository.nameWithOwner &&
+      pr.headRepository.nameWithOwner === env.GITHUB_REPOSITORY &&
+      run.head_repository?.full_name === env.GITHUB_REPOSITORY &&
       run.pull_requests?.length === 1 &&
       association?.number === pr.number &&
       association.head?.sha === pr.headRefOid &&
@@ -154,7 +158,6 @@ function isTrustedRun(run, { pr, sha, parent }, candidate, env) {
     ![sha, candidate].includes(run.head_sha)
   )
     return false;
-  if (run.event === 'push') return run.head_branch === 'main';
   const queueRef = QUEUE_REF.exec(`refs/heads/${run.head_branch}`);
   return (
     run.event === 'merge_group' &&
@@ -164,7 +167,7 @@ function isTrustedRun(run, { pr, sha, parent }, candidate, env) {
   );
 }
 
-async function verifiedBuild({ runs, jobs, member, candidate, env }) {
+async function* verifiedBuilds({ runs, jobs, member, candidate, env }) {
   const sources = [...new Set([member.pr.headRefOid, member.sha, candidate])];
   const listings = await Promise.all(sources.map(runs));
   const candidates = listings
@@ -197,14 +200,13 @@ async function verifiedBuild({ runs, jobs, member, candidate, env }) {
         (run.event === 'pull_request_target' || source[2] === run.head_sha),
       'successful iOS job has no verifiable checkout receipt',
     );
-    return {
+    yield {
       runId: run.id,
       sha: source[1],
       workflowSha: source[2],
       event: run.event,
     };
   }
-  throw new Error(`no successful iOS build for PR #${member.pr.number}`);
 }
 
 async function decide(env, cwd) {
@@ -272,6 +274,10 @@ async function decide(env, cwd) {
     ensureCommit,
     env,
   });
+  requireProof(
+    members[0].pr.headRepository.nameWithOwner === env.GITHUB_REPOSITORY,
+    'fork pull requests require a fresh build',
+  );
   const runsBySha = new Map();
   const jobsByAttempt = new Map();
   const listing = async (path, key) =>
@@ -300,34 +306,40 @@ async function decide(env, cwd) {
     return jobsByAttempt.get(key);
   };
 
-  const builds = [];
+  let reason = 'no successful iOS build for a queue member';
   for (const member of members) {
-    const build = await verifiedBuild({ runs, jobs, member, candidate, env });
-    ensureCommit(build.sha);
-    ensureCommit(build.workflowSha);
-    if (build.event === 'pull_request_target')
-      git('merge-base', '--is-ancestor', build.workflowSha, main);
-    requireProof(
-      objectAt(build.workflowSha, WORKFLOW) === workflow,
-      'the verified workflow differs from the candidate',
-    );
-    requireProof(
-      objectAt(build.sha, WORKFLOW) === workflow,
-      'the built tree contains a different workflow',
-    );
-    const diff = classifyIosBuildGitRange({
-      before: build.sha,
-      after: candidate,
-      mode: 'direct',
-      cwd,
-    });
-    requireProof(
-      diff.classification === 'classified' && !diff.relevant,
-      'the verified tree is not equivalent for iOS',
-    );
-    builds.push({ ...build, pr: member.pr.number });
+    for await (const build of verifiedBuilds({
+      runs,
+      jobs,
+      member,
+      candidate,
+      env,
+    })) {
+      ensureCommit(build.sha);
+      ensureCommit(build.workflowSha);
+      if (build.event === 'pull_request_target')
+        git('merge-base', '--is-ancestor', build.workflowSha, main);
+      if (
+        objectAt(build.workflowSha, WORKFLOW) !== workflow ||
+        objectAt(build.sha, WORKFLOW) !== workflow
+      ) {
+        reason = 'the verified workflow differs from the candidate';
+        continue;
+      }
+      const diff = classifyIosBuildGitRange({
+        before: build.sha,
+        after: candidate,
+        cwd,
+      });
+      requireProof(
+        diff.classification === 'classified',
+        'iOS build inputs could not be compared',
+      );
+      if (!diff.relevant) return { candidate, build, pr: member.pr.number };
+      reason = 'the verified tree is not equivalent for iOS';
+    }
   }
-  return { candidate, builds };
+  throw new Error(reason);
 }
 
 async function runStep(env = process.env, cwd = process.cwd()) {
@@ -342,29 +354,16 @@ async function runStep(env = process.env, cwd = process.cwd()) {
     appendFileSync(env.GITHUB_OUTPUT, 'decision=build\n');
     return;
   }
+  const { candidate, build, pr } = proof;
+  const runUrl = `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${build.runId}`;
   const lines = [
     '### Reused iOS simulator build verification',
     '',
-    `Candidate: \x60${proof.candidate}\x60.`,
+    `Candidate: \x60${candidate}\x60.`,
     '',
     'The checked-out trees have identical classified iOS build inputs and workflow configuration.',
     '',
-    ...proof.builds.map(
-      ({ pr, runId, sha }) =>
-        '- PR #' +
-        pr +
-        ' used [run ' +
-        runId +
-        '](' +
-        env.GITHUB_SERVER_URL +
-        '/' +
-        env.GITHUB_REPOSITORY +
-        '/actions/runs/' +
-        runId +
-        '), verified tree \x60' +
-        sha +
-        '\x60.',
-    ),
+    `- PR #${pr} used [run ${build.runId}](${runUrl}), verified tree \x60${build.sha}\x60.`,
     '',
   ];
   appendFileSync(

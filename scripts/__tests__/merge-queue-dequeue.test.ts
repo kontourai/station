@@ -39,9 +39,21 @@ async function fakeGitHub(state: {
   comments?: Comment[];
   /** Failing checks with long annotations, to exceed the body limit. */
   noisyChecks?: number;
-  runnerCancellation?: { allocated: boolean };
+  runnerCancellation?: {
+    allocated: boolean;
+    acquisitionAnnotation: boolean;
+    earlierCancellations?: number;
+  };
 }) {
   const calls: Call[] = [];
+  const cancelledCheck = (id: number, name: string) => ({
+    id,
+    name,
+    conclusion: 'cancelled',
+    app: { slug: 'github-actions' },
+    html_url: `https://github.com/owner/repo/actions/runs/501/job/${id}`,
+    details_url: `https://github.com/owner/repo/actions/runs/501/job/${id}`,
+  });
   const server = createServer(async (req, res) => {
     let bytes = '';
     for await (const chunk of req) bytes += chunk;
@@ -112,37 +124,38 @@ async function fakeGitHub(state: {
     )
       return send({
         check_runs: [
-          {
-            id: 13,
-            name: 'build-ios-verification',
-            conclusion: 'cancelled',
-            app: { slug: 'github-actions' },
-            html_url: 'https://github.com/owner/repo/actions/runs/501/job/13',
-            details_url:
-              'https://github.com/owner/repo/actions/runs/501/job/13',
-          },
+          ...Array.from(
+            { length: state.runnerCancellation.earlierCancellations ?? 0 },
+            (_, index) => cancelledCheck(20 + index, `Waiting job ${index}`),
+          ),
+          cancelledCheck(13, 'build-ios-verification'),
         ],
       });
-    if (path === '/actions/jobs/13' && state.runnerCancellation) {
-      const { allocated } = state.runnerCancellation;
+    const job = /^\/actions\/jobs\/(\d+)$/.exec(path);
+    if (job && state.runnerCancellation) {
+      const id = Number(job[1]);
+      const allocated = id === 13 && state.runnerCancellation.allocated;
       return send({
-        id: 13,
+        id,
         run_id: 501,
         head_sha: GROUP_SHA,
-        name: 'build-ios-verification',
+        name: id === 13 ? 'build-ios-verification' : `Waiting job ${id - 20}`,
         conclusion: 'cancelled',
         runner_id: allocated ? 123 : 0,
         runner_name: allocated ? 'hosted runner' : '',
         steps: allocated ? [{ name: 'Set up job', conclusion: 'success' }] : [],
       });
     }
-    if (path.startsWith('/check-runs/13/annotations'))
+    if (/^\/check-runs\/(13|[23]\d)\/annotations/.test(path))
       return send([
         {
           annotation_level: 'failure',
           path: '.github',
           message:
-            'The job was not acquired by Runner of type hosted even after multiple attempts',
+            path.startsWith('/check-runs/13/') &&
+            state.runnerCancellation?.acquisitionAnnotation
+              ? 'The job was not acquired by Runner of type hosted even after multiple attempts'
+              : 'The run was canceled by @github-actions[bot].',
         },
       ]);
     if (path.startsWith(`/commits/${GROUP_SHA}/check-runs`))
@@ -299,27 +312,59 @@ function fakeGh(root: string) {
 
 const recent = () => new Date(Date.now() - 60_000).toISOString();
 
-it.each([false, true])(
-  'reports runner acquisition when a cancelled job had no runner (allocated: %s)',
-  async (allocated) => {
+it.each([
+  {
+    allocated: false,
+    acquisitionAnnotation: true,
+    earlierCancellations: 0,
+    reported: true,
+  },
+  {
+    allocated: true,
+    acquisitionAnnotation: true,
+    earlierCancellations: 0,
+    reported: false,
+  },
+  {
+    allocated: false,
+    acquisitionAnnotation: false,
+    earlierCancellations: 0,
+    reported: false,
+  },
+  {
+    allocated: false,
+    acquisitionAnnotation: true,
+    earlierCancellations: 11,
+    reported: true,
+  },
+])(
+  'reports runner acquisition only with matching job metadata and an annotation ($allocated, $acquisitionAnnotation, $earlierCancellations earlier cancellations)',
+  async ({ reported, ...runnerCancellation }) => {
     const cwd = makeTempDir('station-dequeue-runner-');
     const api = await fakeGitHub({
       removals: [{ createdAt: recent(), reason: 'failed_checks' }],
-      runnerCancellation: { allocated },
+      runnerCancellation,
     });
     try {
       await run(api, { cwd });
       const report = writes(api.calls)[0]?.body?.body;
       expect(report).toBeDefined();
-      if (allocated) {
+      if (!reported) {
         expect(report).toContain('No completed failing check run was recorded');
         expect(report).not.toContain('build-ios-verification');
+        expect(report).not.toContain(
+          'Requeue the pull request to retry verification',
+        );
       } else {
         expect(report).toContain('build-ios-verification');
         expect(report).toContain(
           'cancelled this job before it acquired a runner',
         );
         expect(report).toContain('The job was not acquired by Runner');
+        expect(report).toContain(
+          'Requeue the pull request to retry verification',
+        );
+        expect(report).not.toContain('Waiting job');
       }
     } finally {
       await api.close();

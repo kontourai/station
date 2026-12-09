@@ -172,15 +172,18 @@ read only at run time are not derived. A `main` push builds when its range
 has a post-merge change and no native input. When native inputs change, the
 queue requires either a fresh `macos-26` build or a verified run with
 equivalent build inputs. The rules for [reusing a verified build](development.md#landing-a-pull-request)
-cover the workflow, toolchain, and both native and bundled UI paths. Post-merge builds coalesce to one running and one
+require one recent macOS proof that matches the whole candidate, including
+changes from earlier queue entries. Fork-headed candidates build fresh.
+Post-merge builds coalesce to one running and one
 pending, and a red one opens a `main-health.yml` tracker. A commit pushed to
 `main` without the merge queue is the gap: if it has a native input, no
 build covers it until someone dispatches the workflow on `main`.
 Test-only `__tests__/`, `*.test.*` and `*.spec.*` TypeScript files under
 `src-ui/` and `src-shared/`, and a package's top-level `src/__tests__/`,
-never count: the app's builds never compile them. Unrelated candidates, drafts and the automation
-release PR receive a successful skipped job without consuming macOS capacity;
-the merge group verifies a relevant candidate. The cancellation group
+never count: the app's builds never compile them. On PR events, unrelated
+changes, drafts and the automation release PR receive a skipped job without
+consuming macOS capacity. The merge group verifies a relevant candidate.
+The cancellation group
 supersedes stale runs for the same candidate.
 The macOS job builds an unsigned iOS 26.5 simulator app, installs it on an
 iPhone 17 Pro simulator, and uses native XCUITest against the packaged

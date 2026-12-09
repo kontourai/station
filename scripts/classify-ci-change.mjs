@@ -514,17 +514,25 @@ export function classifyIosPostMergeGitRange(options) {
   return classifyScopedGitRange(classifyIosPostMergeChangedPaths, options);
 }
 
-/** Reuse must preserve both the native and post-merge iOS build inputs. */
+function isIosBuildInput(path) {
+  if (isIosBroadInput(path) || isDependencyInput(path)) return true;
+  // Only known non-inputs can differ between a built tree and a candidate.
+  return !(
+    path.startsWith('docs/') ||
+    path.endsWith('.md') ||
+    path.startsWith('.changeset/') ||
+    path.startsWith('.github/workflows/') ||
+    path.startsWith('scripts/__tests__/') ||
+    path.startsWith('tests/') ||
+    isIosTestOnlyPath(path)
+  );
+}
+
+/** Only the reuse decision treats unclassified paths as build inputs. */
 export function classifyIosBuildGitRange(options) {
   return classifyScopedGitRange(
     (paths) => ({
-      relevant: paths.some(
-        (path) =>
-          isIosBroadInput(path) ||
-          isDependencyInput(path) ||
-          path === '.gitattributes' ||
-          path === 'tsconfig.json',
-      ),
+      relevant: paths.some(isIosBuildInput),
       classification: 'classified',
       changedFiles: paths.length,
     }),

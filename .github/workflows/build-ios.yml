@@ -9,9 +9,9 @@ name: "PR: iOS build"
 #
 # Station is public, so standard GitHub-hosted runners are free, but the org
 # shares 5 concurrent macOS jobs and this one is the long pole of every merge
-# group. Every PR emits the stable build-ios-verification check so the
-# repository ruleset can require it; a job skipped by its `if` reports
-# `skipped`, which the ruleset accepts, and the merge group still decides.
+# group that needs a fresh build. Every PR emits the stable
+# build-ios-verification check. A relevant merge group can report equivalent
+# macOS evidence on Ubuntu under that same check name.
 #
 # Before landing (pull_request_target, merge_group) the classifier builds
 # only for NATIVE inputs: src-desktop, the iOS project and configs, Rust and
@@ -60,7 +60,7 @@ name: "PR: iOS build"
 # Draft pull requests, and the same-repository release PR the automation app
 # regenerates on every main push, do not build on PR events (see the build
 # job's `if`). Marking a draft ready for review (`ready_for_review`) builds
-# it; both still build in the merge queue.
+# it when relevant. The merge queue requires a fresh build or verified reuse.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -166,6 +166,8 @@ jobs:
           ref: refs/heads/main
           persist-credentials: false
           fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version-file: .nvmrc, package-manager-cache: false }
       - id: proof
         name: Compare the candidate with verified iOS build inputs
         env:

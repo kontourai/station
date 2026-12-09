@@ -4769,6 +4769,55 @@ describe('pull-request and merge-queue workflows restore shared caches only', ()
     ).toEqual([]);
   });
 
+  test.each([
+    'write permission',
+    'candidate checkout',
+    'changed proof command',
+  ])(
+    'refuses iOS reuse with %s and rejects the dynamic build runner',
+    (change) => {
+      const document = doc(IOS);
+      const job = document.jobs['ios-reuse'];
+      switch (change) {
+        case 'write permission':
+          job.permissions = {
+            actions: 'read',
+            contents: 'write',
+            'pull-requests': 'read',
+          };
+          break;
+        case 'candidate checkout': {
+          const checkout = job.steps[0].with;
+          if (!checkout || typeof checkout !== 'object')
+            throw new Error('Expected checkout inputs.');
+          job.steps[0].with = { ...checkout, ref: `\${{ github.sha }}` };
+          break;
+        }
+        case 'changed proof command': {
+          const proof = job.steps.find((step) => step.id === 'proof');
+          if (!proof) throw new Error('Expected the iOS reuse proof step.');
+          proof.run = 'echo decision=reuse >> "$GITHUB_OUTPUT"';
+          break;
+        }
+      }
+      const findings = persistentRunnerPolicyFindings([
+        { file: IOS, document },
+      ]);
+      expect(findings).toContainEqual({
+        file: IOS,
+        jobId: 'ios-reuse',
+        message:
+          'iOS build reuse must run only trusted main policy with read-only GitHub access on a merge group',
+      });
+      expect(findings).toContainEqual({
+        file: IOS,
+        jobId: IOS_JOB,
+        message:
+          'runner routing is unresolved; classify it as a hosted image or an explicit self-hosted/group target',
+      });
+    },
+  );
+
   test.each(['fast-checks-plan', 'fast-checks-shard', 'fast-checks-statics'])(
     'refuses changed Chromium cache authority in %s',
     (jobId) => {
@@ -5006,13 +5055,41 @@ describe('untrusted-workflow cache policy follows callees and allowlists actions
     on: unknown,
     step: Step,
     file = 'synthetic.yml',
+    jobId = 'build',
   ) => ({
     file: `.github/workflows/${file}`,
     document: {
       on,
-      jobs: { build: { 'runs-on': 'ubuntu-22.04', steps: [step] } },
+      jobs: { [jobId]: { 'runs-on': 'ubuntu-22.04', steps: [step] } },
     } as Doc,
   });
+
+  test.each([
+    ['synthetic.yml', 'build-ios-verification'],
+    ['build-ios.yml', 'another-job'],
+  ])(
+    'rejects the macOS-only verified pnpm bootstrap in %s job %s',
+    (file, jobId) => {
+      const step = {
+        name: 'Setup pinned pnpm',
+        uses: VERIFIED_PNPM_SETUP_ACTION,
+      };
+      expect(
+        cacheFindings([oneStepWorkflow('merge_group', step, file, jobId)]),
+      ).toEqual([]);
+      const workflow = oneStepWorkflow(
+        'merge_group',
+        { ...step, if: "runner.os == 'macOS'" },
+        file,
+        jobId,
+      );
+      expect(cacheFindings([workflow])).toContainEqual({
+        file: workflow.file,
+        jobId,
+        message: UNREVIEWED,
+      });
+    },
+  );
 
   test('the real workflows produce no cache findings (false-positive control)', () => {
     const workflows = real();

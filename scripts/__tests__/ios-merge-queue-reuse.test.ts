@@ -63,12 +63,19 @@ function createFixture() {
     'src-desktop/Cargo.lock': 'before\n',
     'src-ui/src/App.tsx': 'before\n',
   });
-  const main = commit(olderWorkflow, 'main', { [workflow]: xcode });
+  const previousMain = commit(olderWorkflow, 'updated workflow', {
+    [workflow]: xcode,
+  });
+  const main = commit(previousMain, 'main', { '.nvmrc': '24.23.0\n' });
   const head = commit(main, 'PR head', { 'src-desktop/src/lib.rs': 'after\n' });
   const candidate = (label: string, changes: Changes) =>
     commit(main, label, { 'src-desktop/src/lib.rs': 'after\n', ...changes });
   const queueHead = candidate('squashed PR', {
     'docs/example.md': 'different commit and tree\n',
+    'CHANGELOG.md': 'unrelated markdown\n',
+    '.changeset/example.md': 'release note\n',
+    '.github/workflows/unrelated.yml': 'unrelated workflow\n',
+    'tests/e2e/fixture.txt': 'unrelated test fixture\n',
   });
   const changed = {
     native: candidate('native difference', {
@@ -88,6 +95,24 @@ function createFixture() {
     classifier: candidate('classifier difference', {
       [classifier]: 'return false\n',
     }),
+    'config/dependency-lifecycle-allowlist.json': candidate(
+      'lifecycle policy difference',
+      {
+        'config/dependency-lifecycle-allowlist.json': '{}\n',
+      },
+    ),
+    '.gitattributes': candidate('Git attributes difference', {
+      '.gitattributes': '* text=auto\n',
+    }),
+    'tsconfig.json': candidate('TypeScript configuration difference', {
+      'tsconfig.json': '{}\n',
+    }),
+    'tests/ios-runtime-smoke/fixture.txt': candidate(
+      'smoke fixture difference',
+      {
+        'tests/ios-runtime-smoke/fixture.txt': 'new fixture\n',
+      },
+    ),
     fabricated: candidate('fabricated receipt', {
       'docs/fake-build-receipt.json': '{"conclusion":"success"}',
     }),
@@ -98,6 +123,27 @@ function createFixture() {
   const multi = commit(prefix, 'combined candidate', {
     'src-desktop/src/lib.rs': 'after\n',
   });
+  const iosPrefix = commit(main, 'queue prefix with an iOS input', {
+    'src-ui/src/App.tsx': 'earlier PR changes the bundle\n',
+  });
+  const multiWithIosPrefix = commit(
+    iosPrefix,
+    'combined candidate with two changes',
+    {
+      'src-desktop/src/lib.rs': 'after\n',
+    },
+  );
+  const earlierHead = commit(previousMain, 'earlier PR based on old main', {
+    'src-desktop/src/lib.rs': 'after\n',
+  });
+  const earlierQueued = candidate('earlier PR queued on new main', {});
+  const revertNode = { '.nvmrc': '24\n' };
+  const revertHead = commit(main, 'anchor PR reverts Node version', revertNode);
+  const revertQueued = commit(
+    earlierQueued,
+    'candidate reverts Node version',
+    revertNode,
+  );
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd, windowsHide: true });
   const input = `${commits.join('') + commits.map((_, index) => `get-mark :${index + 1}\n`).join('')}done\n`;
   const shas = execFileSync('git', ['fast-import', '--quiet'], {
@@ -122,6 +168,14 @@ function createFixture() {
       entry(8, sha(head), sha(prefix), sha(multi)),
       entry(7, sha(prefix), sha(main), sha(prefix)),
     ],
+    membersWithIosPrefix: [
+      entry(8, sha(head), sha(iosPrefix), sha(multiWithIosPrefix)),
+      entry(7, sha(iosPrefix), sha(main), sha(iosPrefix)),
+    ],
+    membersMatchingEarlierHead: [
+      entry(8, sha(revertHead), sha(earlierQueued), sha(revertQueued)),
+      entry(7, sha(earlierHead), sha(main), sha(earlierQueued)),
+    ],
   };
 }
 
@@ -136,6 +190,7 @@ function priorRun({ number, headRefOid }: Entry['pullRequest'], id = 300) {
     repository: { full_name: repository },
     head_repository: { full_name: repository },
     status: 'completed',
+    created_at: new Date().toISOString(),
     conclusion: 'success',
     pull_requests: [
       { number, head: { sha: headRefOid }, base: { ref: 'main' } },
@@ -293,21 +348,27 @@ describe('merge-queue iOS build reuse', () => {
     expect(result.summary).toContain(fixture.queueHead);
   });
 
-  it.each(['native', 'bundle', 'node', 'pnpm', 'cargo', 'classifier'] as const)(
-    'builds when the checked-out tree differs in %s inputs',
-    async (kind) => {
-      const result = await decide(
-        fixture,
-        [member(fixture.changed[kind])],
-        [priorRun(member().pullRequest)],
-      );
-      expect(result.decision).toBe('decision=build');
-      expect(result.stdout).toContain(
-        'verified tree is not equivalent for iOS',
-      );
-      expect(result.summary).toBe('');
-    },
-  );
+  it.each([
+    'native',
+    'bundle',
+    'node',
+    'pnpm',
+    'cargo',
+    'classifier',
+    'config/dependency-lifecycle-allowlist.json',
+    '.gitattributes',
+    'tsconfig.json',
+    'tests/ios-runtime-smoke/fixture.txt',
+  ])('builds when the checked-out tree differs in %s inputs', async (kind) => {
+    const result = await decide(
+      fixture,
+      [member(fixture.changed[kind])],
+      [priorRun(member().pullRequest)],
+    );
+    expect(result.decision).toBe('decision=build');
+    expect(result.stdout).toContain('verified tree is not equivalent for iOS');
+    expect(result.summary).toBe('');
+  });
 
   it('builds when the candidate changes the workflow and Xcode selection', async () => {
     const result = await decide(
@@ -385,12 +446,85 @@ describe('merge-queue iOS build reuse', () => {
     );
   });
 
-  it('builds when an earlier PR in the candidate ancestry has no qualifying run', async () => {
+  it.each([
+    'fork head repository',
+    'wrong PR association',
+    'push on main',
+    'merge group on another ref',
+    'older than 72 hours',
+  ])('does not query jobs for a run with %s', async (kind) => {
+    const anchor = member();
+    const run = priorRun(anchor.pullRequest);
+    switch (kind) {
+      case 'fork head repository':
+        run.head_repository.full_name = 'fork/repo';
+        break;
+      case 'wrong PR association':
+        run.pull_requests[0].number += 1;
+        break;
+      case 'push on main':
+        run.event = 'push';
+        run.head_branch = 'main';
+        run.head_sha = anchor.headCommit.oid;
+        break;
+      case 'merge group on another ref':
+        run.event = 'merge_group';
+        run.head_branch = `gh-readonly-queue/main/pr-8-${anchor.baseCommit.oid}`;
+        run.head_sha = anchor.headCommit.oid;
+        break;
+      case 'older than 72 hours':
+        run.created_at = new Date(
+          Date.now() - 73 * 60 * 60 * 1_000,
+        ).toISOString();
+        break;
+    }
+    const result = await decide(fixture, [anchor], [run]);
+    expect(result.decision).toBe('decision=build');
+    expect(result.stdout).toContain('no successful iOS build');
+    expect(result.calls).not.toContain(
+      `/repos/${repository}/actions/runs/300/attempts/2/jobs`,
+    );
+  });
+
+  it('builds fresh for a fork even when a physical candidate build exists', async () => {
+    const anchor = member();
+    anchor.pullRequest.headRepository.nameWithOwner = 'fork/repo';
+    const run = {
+      ...priorRun(anchor.pullRequest),
+      event: 'merge_group',
+      head_branch: `gh-readonly-queue/main/pr-7-${anchor.baseCommit.oid}`,
+      head_sha: anchor.headCommit.oid,
+      pull_requests: [],
+    };
+    const result = await decide(fixture, [anchor], [run]);
+    expect(result.decision).toBe('decision=build');
+    expect(result.stdout).toContain('fork pull requests require a fresh build');
+  });
+
+  it('reuses the anchor build when the earlier PR only changes docs and has no macOS proof', async () => {
     const result = await decide(fixture, fixture.members, [
       priorRun(fixture.members[0].pullRequest),
     ]);
+    expect(result.decision).toBe('decision=reuse');
+    expect(result.summary).toContain('PR #8 used [run 300]');
+  });
+
+  it('builds when the earlier queue member changes iOS inputs absent from the anchor build', async () => {
+    const members = fixture.membersWithIosPrefix;
+    const result = await decide(fixture, members, [
+      priorRun(members[0].pullRequest),
+    ]);
     expect(result.decision).toBe('decision=build');
-    expect(result.stdout).toContain('no successful iOS build for PR #7');
+    expect(result.stdout).toContain('verified tree is not equivalent for iOS');
+  });
+
+  it('reuses an earlier member build if its tree matches the candidate and the anchor has no proof', async () => {
+    const members = fixture.membersMatchingEarlierHead;
+    const result = await decide(fixture, members, [
+      priorRun(members[1].pullRequest),
+    ]);
+    expect(result.decision).toBe('decision=reuse');
+    expect(result.summary).toContain('PR #7 used [run 300]');
   });
 
   it('reuses an exact candidate that previously completed a physical merge-group build', async () => {
@@ -404,7 +538,6 @@ describe('merge-queue iOS build reuse', () => {
     };
     const result = await decide(fixture, fixture.members, [run]);
     expect(result.decision).toBe('decision=reuse');
-    expect(result.summary).toContain('PR #7');
-    expect(result.summary).toContain('PR #8');
+    expect(result.summary).toContain('PR #8 used [run 300]');
   });
 });

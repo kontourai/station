@@ -356,31 +356,42 @@ function conflictingFiles(cwd, headSha) {
   return { mainSha, files };
 }
 
-async function runnerAcquisitionCancellation(check, groupSha, actions) {
+async function runnerAcquisitionAnnotations(check, groupSha, actions) {
   if (check.conclusion !== 'cancelled' || check.app?.slug !== 'github-actions')
-    return false;
+    return;
   const jobLink = /\/actions\/runs\/([0-9]+)\/job\/([0-9]+)$/.exec(
     check.details_url ?? '',
   );
-  if (!jobLink || Number(jobLink[2]) !== check.id) return false;
+  if (!jobLink || Number(jobLink[2]) !== check.id) return;
   try {
     const job = await github(`actions/jobs/${check.id}`, actions);
-    return (
-      job.id === check.id &&
-      job.run_id === Number(jobLink[1]) &&
-      job.head_sha === groupSha &&
-      job.name === check.name &&
-      job.conclusion === 'cancelled' &&
-      job.runner_id === 0 &&
-      job.runner_name === '' &&
-      Array.isArray(job.steps) &&
-      job.steps.length === 0
+    if (
+      !(
+        job.id === check.id &&
+        job.run_id === Number(jobLink[1]) &&
+        job.head_sha === groupSha &&
+        job.name === check.name &&
+        job.conclusion === 'cancelled' &&
+        job.runner_id === 0 &&
+        job.runner_name === '' &&
+        Array.isArray(job.steps) &&
+        job.steps.length === 0
+      )
+    )
+      return;
+    const annotations = usefulAnnotations(
+      await listGithub(`check-runs/${check.id}/annotations`, null, actions),
     );
+    if (
+      annotations.some(({ message }) =>
+        /not acquired by Runner of type hosted\b/.test(message),
+      )
+    )
+      return annotations;
   } catch (error) {
     console.warn(
       `Unable to inspect cancelled Actions job ${check.id}: ${error.message}`,
     );
-    return false;
   }
 }
 
@@ -397,26 +408,23 @@ async function failureChecks(groupSha, env) {
   const artifactsByRun = new Map();
   const failures = failingCheckRuns(checkRuns);
   const cancellations = await Promise.all(
-    checkRuns
-      .filter((check) => check.conclusion === 'cancelled')
-      .slice(0, LIMITS.checks)
-      .map(async (check) => ({
-        ...check,
-        runnerAcquisitionCancelled: await runnerAcquisitionCancellation(
-          check,
-          groupSha,
-          actions,
-        ),
-      })),
+    checkRuns.map(async (check) => {
+      const annotations = await runnerAcquisitionAnnotations(
+        check,
+        groupSha,
+        actions,
+      );
+      if (annotations)
+        return { ...check, annotations, runnerAcquisitionCancelled: true };
+    }),
   );
-  const reportable = [
-    ...cancellations.filter((check) => check.runnerAcquisitionCancelled),
-    ...failures,
-  ];
+  const reportable = [...cancellations.filter(Boolean), ...failures];
   for (const check of reportable.slice(0, LIMITS.checks)) {
-    const annotations = usefulAnnotations(
-      await github(`check-runs/${check.id}/annotations?per_page=50`, actions),
-    );
+    const annotations =
+      check.annotations ??
+      usefulAnnotations(
+        await github(`check-runs/${check.id}/annotations?per_page=50`, actions),
+      );
     const runId = /\/actions\/runs\/([0-9]+)\//.exec(
       check.details_url ?? '',
     )?.[1];

@@ -934,10 +934,7 @@ describe('iOS builds native inputs before landing and the rest of the UI after',
   // the imports of every non-test src-ui source, following workspace
   // packages (all of their non-test sources) and relative paths that leave
   // src-ui, transitively.
-  // This filesystem walk has taken over 10 minutes on a busy Windows host.
-  test('every root the UI bundle can import builds after landing at least', {
-    timeout: 900_000,
-  }, () => {
+  test('every root the UI bundle can import builds after landing at least', () => {
     const { files, packageDirs, unresolved, aliasTargets } =
       uiBundleImportClosure();
     // The aliases come from evaluating vite.config.ts; prove they were read.
