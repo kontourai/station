@@ -3,7 +3,6 @@ import { useConversationStartTarget } from '../../hooks/useConversationStartTarg
 import './TaskChatStart.css';
 import type { ProjectRunLocations } from '@kontourai/station-contracts/project';
 import type { InstalledSkillExperienceV1 } from '@kontourai/station-contracts/skill-experience';
-import { resolveWorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import {
   type DelegatedTaskHandle,
   useSkillExperienceInventoryQuery,
@@ -883,13 +882,15 @@ export function NewChatModal({
       ? 'Cannot use these permissions'
       : undefined;
 
+  const stationIdForEnvironment = (environmentId: string | undefined) =>
+    effectiveExecutionStationId(
+      environmentId,
+      selectedProject?.defaultEnvironment,
+    );
   const worktreeBaseNoteForEnvironment = (environmentId: string | undefined) =>
     worktreeBaseNoteForStation(
       selectionModel.projectChatDefaults,
-      effectiveExecutionStationId(
-        environmentId,
-        selectedProject?.defaultEnvironment,
-      ),
+      stationIdForEnvironment(environmentId),
     );
 
   const handleSelect = (
@@ -1699,20 +1700,15 @@ export function NewChatModal({
           onApprovalPick: setApprovalPick,
         };
   const draftChoice = draftAgent && start.modelChoiceFor(draftAgent);
+  const worktreeBase = selectionModel.projectChatDefaults?.worktreeBase;
   const severalModelsOffered = Boolean(
     onSelectSeveral &&
       draftAgent &&
       agentChip.status === 'ready' &&
       selectedProject &&
-      selectionModel.selectedProjectConfig &&
-      resolveWorkspaceIsolationMode(
-        selectionModel.selectedProjectConfig.defaultWorkspaceIsolation,
-        config?.defaultWorkspaceIsolation,
-      ) === 'worktree' &&
-      effectiveExecutionStationId(
-        draftChoice?.environmentId,
-        selectedProject.defaultEnvironment,
-      ) === 'current' &&
+      worktreeBase !== undefined &&
+      worktreeBase !== 'no-commits' &&
+      stationIdForEnvironment(startEnvironmentId) === 'current' &&
       !startFiles.length &&
       !sanitizeChatInput(prompt).trimStart().startsWith('/') &&
       !experience &&
@@ -2507,7 +2503,7 @@ export function NewChatModal({
             }}
             voice={startVoice}
             note={
-              addedModelBlocked ? (
+              worktreeBaseNote ? undefined : addedModelBlocked ? (
                 'Remove models that cannot use these permissions.'
               ) : startSeveral && !prompt.trim() ? (
                 'Write a message to start these chats.'

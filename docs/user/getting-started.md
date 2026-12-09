@@ -625,7 +625,9 @@ show what **Start** will use:
 
 With [**Start on several models**](settings.md#feature-previews) enabled, open
 **Agent & model** in the chat dock and choose **Add model** next to **Model**.
-In a worktree Project, you can pick up to four models for the same request.
+In a worktree Project on this Station, you can pick up to four models for
+the same request. If the current branch has no commit, make a first commit
+to use **Add model**.
 Station starts them in order. Each accepted chat must confirm its own
 worktree before Station starts another. Each chat bills separately. If you
 pick permissions, Add model only offers engines that can use them. Reloading

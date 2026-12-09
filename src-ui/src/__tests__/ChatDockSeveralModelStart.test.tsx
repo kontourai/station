@@ -6,6 +6,7 @@ import {
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
 import { FOREGROUND_MESSAGE_INDETERMINATE_CODE } from '@kontourai/station-contracts/orchestration';
+import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import type { ForegroundMessageInput } from '@kontourai/station-sdk/client';
 import type { fetchEngineAccounts } from '@kontourai/station-sdk/engine-accounts';
 import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
@@ -58,6 +59,7 @@ const fixture = vi.hoisted(() => ({
   authorityCurrent: true,
   preferencesLoading: false,
   preferencesScopeStale: false,
+  worktreeBase: 'commit' as ProjectChatDefaultsView['worktreeBase'],
   project: {
     slug: 'sample',
     name: 'Sample',
@@ -173,7 +175,18 @@ vi.mock('../contexts/ProjectsContext', () => ({
     data: slug ? fixture.project : undefined,
     isSuccess: true,
   }),
-  useScopedProjectChatDefaultsQuery: () => ({ data: null, isPending: false }),
+  useScopedProjectChatDefaultsQuery: (slug: string) => ({
+    data: slug
+      ? ({
+          version: 'station.project-chat-defaults/v1',
+          projectSlug: slug,
+          worktreeBase: fixture.worktreeBase,
+          model: { selection: 'fixed', lastUsed: [] },
+          approvalMode: { selection: 'fixed', resolved: { source: 'none' } },
+        } satisfies ProjectChatDefaultsView)
+      : undefined,
+    isPending: false,
+  }),
   useScopedProjectRunLocationsQuery: () => ({ data: {} }),
   useProject: () => ({ project: fixture.project, isLoading: false }),
 }));
@@ -327,6 +340,7 @@ beforeEach(() => {
   fixture.authorityCurrent = true;
   fixture.preferencesLoading = false;
   fixture.preferencesScopeStale = false;
+  fixture.worktreeBase = 'commit';
   fixture.scope.isCurrent = () => fixture.authorityCurrent;
   fixture.project.defaultWorkspaceIsolation = 'worktree';
   window.localStorage.clear();
@@ -945,8 +959,10 @@ test.each([
   'files attached',
   'slash command',
 ] as const)('does not offer add model with %s', async (condition) => {
-  if (condition === 'shared project')
+  if (condition === 'shared project') {
     fixture.project.defaultWorkspaceIsolation = 'shared';
+    fixture.worktreeBase = undefined;
+  }
   await openDraft({
     context: condition === 'no project' ? GLOBAL_CONTEXT : 'sample',
     initialFiles:
@@ -963,6 +979,42 @@ test.each([
     );
   }
   expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
+});
+
+test.each([
+  ['no-commits', 'worktree', false],
+  [undefined, 'worktree', false],
+  ['unchecked', 'shared', true],
+] as const)(
+  'uses Station’s worktree base %s with Project metadata %s for Add model',
+  async (worktreeBase, projectIsolation, offered) => {
+    fixture.worktreeBase = worktreeBase;
+    fixture.project.defaultWorkspaceIsolation = projectIsolation;
+    await openDraft();
+    expect(Boolean(screen.queryByRole('button', { name: 'Add model' }))).toBe(
+      offered,
+    );
+  },
+);
+
+test('keeps a several-model draft unsent when its branch has no commit at Start', async () => {
+  const refresh = await selectSeveral();
+  expect(screen.getByRole('button', { name: 'Start 2 chats' })).toBeTruthy();
+  fixture.worktreeBase = 'no-commits';
+  refresh();
+
+  const reason = await screen.findByText(/Make a first commit/);
+  const start = screen.getByRole<HTMLButtonElement>('button', {
+    name: /^Start/,
+  });
+  expect(start.disabled).toBe(true);
+  expect(start.getAttribute('aria-describedby')).toBe(reason.id);
+  const composer = screen.getByRole('form', { name: 'Start work' });
+  await act(async () => fireEvent.submit(composer));
+
+  expect(starts).toHaveLength(0);
+  expect(Object.keys(activeChatsStore.getSnapshot())).toHaveLength(0);
+  expect(within(composer).getByDisplayValue(message)).toBeTruthy();
 });
 
 test('disables added engines that cannot honour the chosen permissions', async () => {
