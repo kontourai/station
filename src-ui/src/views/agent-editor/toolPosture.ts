@@ -2,10 +2,14 @@ import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enric
 import type { ApprovalMode } from '@kontourai/station-contracts/provider';
 import {
   mcpToolApprovalKey,
-  normalizeToolName,
+  mcpToolApprovalPrefixes,
   resolveAuthoredToolApproval,
 } from '@kontourai/station-shared/mcp-tool-selection';
 import type { AgentFormData } from './types';
+
+function sourceWildcards(serverId: string): string[] {
+  return mcpToolApprovalPrefixes(serverId).map((prefix) => `${prefix}*`);
+}
 
 export function toolPosture(
   agent: Pick<EnrichedAgentProjection, 'engineId' | 'toolsConfig'> & {
@@ -16,9 +20,8 @@ export function toolPosture(
 ): 'ask' | 'always' | 'engine' {
   if (agent.engineId !== 'station' && agent.engineId !== 'claude')
     return 'engine';
-  const wildcard = `${serverId}_*`;
   const approval = resolveAuthoredToolApproval(
-    [wildcard, normalizeToolName(wildcard)],
+    sourceWildcards(serverId),
     agent.toolsConfig?.autoApprove,
     agent.toolsConfig?.askBeforeUse,
     mcpToolApprovalKey(serverId),
@@ -38,12 +41,9 @@ export function setToolPosture(
   instanceId?: string,
 ): AgentFormData {
   const key = mcpToolApprovalKey(serverId);
-  const legacy = `${serverId}_*`;
+  const wildcards = sourceWildcards(serverId);
   const otherRules = (rules: readonly string[] = []) =>
-    rules.filter(
-      (rule) =>
-        rule !== key && rule !== legacy && rule !== normalizeToolName(legacy),
-    );
+    rules.filter((rule) => !wildcards.includes(rule));
   const consent = { ...form.toolSourceConsent };
   if (posture === 'always' && instanceId) consent[serverId] = instanceId;
   else delete consent[serverId];

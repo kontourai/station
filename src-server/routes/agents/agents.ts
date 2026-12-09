@@ -451,7 +451,8 @@ export function createAgentRoutes(
         nextExecution?.agentConnectionId !==
           previous.execution?.agentConnectionId);
     const supplied =
-      updates.tools ?? (revalidate ? previous?.tools : undefined);
+      updates.tools ??
+      (revalidate ? (previous?.tools ?? { mcpServers: [] }) : undefined);
     if (!supplied || typeof supplied !== 'object' || Array.isArray(supplied))
       return undefined;
     const { mcpServerInstances: _untrusted, ...tools } = supplied as AgentTools;
@@ -493,7 +494,12 @@ export function createAgentRoutes(
 
   function toolReviewError(c: Context, error: ToolLibraryRefusal) {
     return c.json(
-      { success: false, persisted: false, error: errorMessage(error) },
+      {
+        success: false,
+        persisted: false,
+        code: 'AGENT_TOOL_SETTINGS_REFUSED',
+        error: errorMessage(error),
+      },
       error.code === 'forbidden' ? 403 : 409,
     );
   }

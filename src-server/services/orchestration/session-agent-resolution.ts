@@ -39,6 +39,7 @@ import {
   ENGINE_CAPABILITY_MATRICES,
   sessionDeliveryChannels,
 } from '@kontourai/station-contracts/engine-capability-matrix';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type {
   CapabilityDeliveryCapability,
   CapabilityUndelivered,
@@ -554,7 +555,7 @@ export function createSessionAgentResolver(
           input.provider !== 'station-agent'
         )
           throw new ToolApprovalDeliveryError(
-            'This engine cannot enforce the Agent’s Ask me tool rules.',
+            `${engineDisplayLabel(input.provider) ?? 'Engine'} can't ask before running this agent's tools.`,
           );
         if (
           input.provider === 'station-agent' &&
@@ -612,7 +613,7 @@ export function createSessionAgentResolver(
         !['station-agent', 'claude'].includes(input.provider)
       ) {
         throw new ToolApprovalDeliveryError(
-          'This engine cannot enforce the Agent’s Ask me tool rules.',
+          `${engineDisplayLabel(input.provider) ?? 'Engine'} can't ask before running this agent's tools.`,
         );
       }
 

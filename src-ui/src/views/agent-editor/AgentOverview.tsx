@@ -1,3 +1,4 @@
+import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import type { ProjectMetadata } from '@kontourai/station-contracts/project';
 import { agentAvailableInProject } from '@kontourai/station-contracts/project-reference-integrity';
 import {
@@ -45,7 +46,13 @@ export function audienceWords(audience: AgentData['audience']) {
   }
 }
 
-export function AgentProjectAvailability({ agent }: { agent: AgentData }) {
+export function AgentProjectAvailability({
+  agent,
+  bare,
+}: {
+  agent: AgentData;
+  bare?: boolean;
+}) {
   const projects = useScopedProjectsQuery();
   if (projects.isPending)
     return <SkeletonList count={2} label="Loading projects" />;
@@ -59,39 +66,37 @@ export function AgentProjectAvailability({ agent }: { agent: AgentData }) {
       <Empty variant="compact" label="Projects will appear here when added" />
     );
 
-  return (
-    <PageGroupList>
-      {visible.map((project) => {
-        const available = agentAvailableInProject(
-          project.slug,
-          project.agents,
-          agent,
-        );
-        return (
-          <PageRow
-            key={project.id}
-            label={project.name}
-            description={
-              available
-                ? agent.project === project.slug
-                  ? 'Available in its own project'
-                  : project.agents === undefined
-                    ? 'Available · all global agents'
-                    : 'Available · selected in project settings'
-                : 'Unavailable in this project'
-            }
-            control={
-              <InlineLink
-                to={`/projects/${encodeURIComponent(project.slug)}/edit#agents`}
-              >
-                Project settings
-              </InlineLink>
-            }
-          />
-        );
-      })}
-    </PageGroupList>
-  );
+  const rows = visible.map((project) => {
+    const available = agentAvailableInProject(
+      project.slug,
+      project.agents,
+      agent,
+    );
+    return (
+      <PageRow
+        key={project.id}
+        label={project.name}
+        description={
+          available
+            ? agent.project === project.slug
+              ? 'Available in its own project'
+              : project.agents === undefined
+                ? 'Available · all global agents'
+                : 'Available · selected in project settings'
+            : 'Unavailable in this project'
+        }
+        control={
+          <InlineLink
+            className="agent-page__tool-action"
+            to={`/projects/${encodeURIComponent(project.slug)}/edit#agents`}
+          >
+            Project settings
+          </InlineLink>
+        }
+      />
+    );
+  });
+  return bare ? rows : <PageGroupList>{rows}</PageGroupList>;
 }
 
 function AgentAutomations({ slug }: { slug: string }) {
@@ -170,15 +175,18 @@ export function AgentOverview({
     accounts.data?.activeProfileRef ??
     null;
   const active = accounts.data?.accounts.find((item) => item.ref === ref);
+  const weeklyUsageEnabled =
+    subscription &&
+    !!scope &&
+    !!active &&
+    (engine?.type === 'claude' || engine?.type === 'codex');
   const usage = useEngineAccountUsageQuery(
     engine?.id ?? '',
     ref,
     scope as NonNullable<typeof scope>,
-    !!scope &&
-      !!active &&
-      (engine?.type === 'claude' || engine?.type === 'codex'),
+    weeklyUsageEnabled,
   );
-  const usageData = usage.data;
+  const usageData = weeklyUsageEnabled ? usage.data : undefined;
   const allowance = accountAllowance(
     usageData?.status === 'ok'
       ? {
@@ -196,11 +204,9 @@ export function AgentOverview({
     {
       execution: {
         ...agent.execution,
-        agentConnectionId:
-          engine?.id ??
-          (form.execution.agentConnectionId
-            ? agent.execution?.agentConnectionId
-            : undefined),
+        agentConnectionId: form.execution.agentConnectionId
+          ? engineConnectionId(form.execution.agentConnectionId)
+          : undefined,
         modelConnectionId: form.execution.modelConnectionId || undefined,
         modelId: form.modelId || undefined,
         credentialProfileRef: form.execution.credentialProfileRef,
@@ -213,6 +219,7 @@ export function AgentOverview({
         form.execution.agentConnectionId === agent.execution?.agentConnectionId
           ? agent.engineId
           : undefined,
+      model: agent.model,
       modelOptions: agent.modelOptions,
     },
     engines,
@@ -282,7 +289,6 @@ export function AgentOverview({
             {parts.map(({ tab, label, body, detail }) => (
               <PageRow
                 key={tab}
-                className="agent-overview__part"
                 title={label}
                 description={
                   <>
@@ -306,7 +312,7 @@ export function AgentOverview({
         </PageSection>
         <PageSection title="Where it's used">
           <PageSectionGroup title="Available in">
-            <AgentProjectAvailability agent={agent} />
+            <AgentProjectAvailability agent={agent} bare />
           </PageSectionGroup>
           <PageSectionGroup title="Automations that name this agent">
             <AgentAutomations slug={agent.slug} />
@@ -319,6 +325,7 @@ export function AgentOverview({
       <aside className="page-columns__aside">
         <PageSection
           title="Runs on"
+          bodyClassName="content-stack"
           actions={
             <InlineLink
               className="agent-overview__action"
@@ -346,7 +353,7 @@ export function AgentOverview({
           {allowanceLabel && allowance && (
             <div className="content-stack">
               <AllowanceMeter left={allowance.left} label={allowanceLabel} />
-              <p>{allowanceLabel}</p>
+              <p className="editor-hint">{allowanceLabel}</p>
             </div>
           )}
         </PageSection>

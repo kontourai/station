@@ -11,6 +11,7 @@ import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
 import {
   type AgentFixRoute,
   AgentReadinessCell,
+  agentFixLabel,
 } from '../../components/AgentReadinessCell';
 import {
   AUTHORED_BAND_LABEL,
@@ -230,7 +231,8 @@ export function AgentsListPage({
                   }
                   controls={
                     status?.tone === 'caution' &&
-                    onFix && (
+                    onFix &&
+                    agentFixLabel(agent) && (
                       <AgentReadinessCell
                         part="action"
                         agent={agent}

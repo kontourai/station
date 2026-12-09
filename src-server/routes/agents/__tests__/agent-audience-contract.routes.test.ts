@@ -9,19 +9,25 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import { AGENT_AUDIENCE_VERSION } from '@kontourai/station-contracts/agent';
+import { PAIRING_SCOPE_ORCHESTRATION_OPERATE } from '@kontourai/station-contracts/environment-security';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { createStagedPreToolPolicyEvaluator } from '../../../runtime/agents/pre-tool-policy.js';
+import { runtimeToolLibraryDependencies } from '../../../runtime/routes/tool-library-runtime.js';
 import { isAutoApprovedExternalTool } from '../../../runtime/tools/tool-approval.js';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { effectiveAgentAudience } from '../../../services/agents/agent-audience.js';
 import { AgentService } from '../../../services/agents/agent-service.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { createSessionAgentResolver } from '../../../services/orchestration/session-agent-resolution.js';
 import {
   reviewAgentToolSources,
   ToolLibraryRefusal,
+  ToolLibraryService,
 } from '../../../services/plugins/tool-library-service.js';
+import { projectMcpServers } from '../../../services/projects/project-tools.js';
 import { createAgentRoutes } from '../agents.js';
 
 const makeTempDir = trackTempDirs();
@@ -31,6 +37,7 @@ function fixture(
     id: string,
     candidate: Pick<AgentSpec, 'execution' | 'project'>,
   ) => Promise<string>,
+  inherited?: string[],
 ) {
   const home = makeTempDir('station-agent-audience-');
   // An Agent may only be owned by a Project that exists (`owningProjectExists`).
@@ -49,6 +56,62 @@ function fixture(
     { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
   );
   const app = new Hono();
+  const project = {
+    id: 'project-fixture',
+    slug: 'clients',
+    name: 'Clients',
+    toolDefaults: { mcpServers: inherited ?? [] },
+  };
+  const runtime = inherited
+    ? runtimeToolLibraryDependencies(
+        {
+          configLoader,
+          projectService: {
+            listProjects: () => [project],
+            getProject: () => project,
+          },
+          environmentSecurityService: {
+            authorizeCredential: () => true,
+            resolveGrantedScope: () => PAIRING_SCOPE_ORCHESTRATION_OPERATE,
+            verifyOperatorCredential: () => true,
+          },
+          knowledgeStoreProvider: { listRoots: async () => [] },
+          connectionService: {
+            listRuntimeConnections: async () => [
+              {
+                id: 'codex',
+                name: 'Codex',
+                type: 'codex',
+                config: { engineId: 'codex' },
+              },
+            ],
+          },
+        } as never,
+        () =>
+          ({
+            current: async () => ({
+              principal: {
+                id: LOCAL_OPERATOR_PRINCIPAL_ID,
+                display: 'Fixture operator',
+              },
+            }),
+            operator: async () => undefined,
+          }) as never,
+      )
+    : undefined;
+  if (runtime) {
+    app.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind: 'credential',
+        credential: 'fixture',
+        authority: 'device-credential',
+        deviceKind: 'device',
+        source: 'bearer',
+        locality: 'home-possession',
+      });
+      await next();
+    });
+  }
   app.route(
     '/api/agents',
     createAgentRoutes(
@@ -61,16 +124,20 @@ function fixture(
       undefined,
       undefined,
       undefined,
-      reviewSource
-        ? (_c, previous, candidate, intent, revalidate) =>
-            reviewAgentToolSources(
-              previous?.tools,
-              candidate.tools,
-              intent,
-              (id) => reviewSource(id, candidate),
-              { revalidate },
-            )
-        : undefined,
+      runtime?.reviewAgentTools ??
+        (reviewSource
+          ? (_c, previous, candidate, intent, revalidate) =>
+              reviewAgentToolSources(
+                previous?.tools,
+                candidate.tools,
+                intent,
+                async (id) => ({
+                  instance: await reviewSource(id, candidate),
+                  name: 'Reports',
+                }),
+                { revalidate },
+              )
+          : undefined),
     ),
   );
   const create = async (body: Record<string, unknown>) => {
@@ -87,7 +154,7 @@ function fixture(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     });
-  return { home, configLoader, create, update };
+  return { home, configLoader, create, update, project };
 }
 
 describe('Agent audience at the server boundary (#3276 R1)', () => {
@@ -443,7 +510,7 @@ test('only a consent naming the current source instance grants the foreground wi
   ).rejects.toThrow('The tool server changed.');
   await expect(
     openFixtureApprovalPolicy(configLoader, slug, instance, 'codex'),
-  ).rejects.toThrow('cannot enforce');
+  ).rejects.toThrow("Codex can't ask before running this agent's tools.");
 });
 
 test('a saved member Agent copy reaches foreground approval without its source grants', async () => {
@@ -574,43 +641,57 @@ test('engine and Project changes review unchanged tool settings before persisten
   });
 });
 
-test('a legacy unbound source-wide grant is inactive until explicitly reviewed', async () => {
-  const instance = '7933b9c9-5c4f-4b17-8721-1b02262075b7';
-  const { home, configLoader, update } = fixture(async () => instance);
-  const slug = 'legacy-reports';
-  const tools = { mcpServers: ['reports'], autoApprove: ['reports_*'] };
-  const path = join(home, 'agents', slug);
-  mkdirSync(path, { recursive: true });
-  writeFileSync(
-    join(path, 'agent.json'),
-    JSON.stringify({ name: 'Legacy reports', prompt: 'Help.', tools }),
-  );
-  const legacy = await openFixtureApprovalPolicy(configLoader, slug, instance);
-  expect(legacy.offered).toEqual(['reports']);
-  await expect(legacy.evaluate('mcp__reports__future')).resolves.toMatchObject({
-    behavior: 'ask',
-    required: true,
-  });
-  const saved = await update(slug, {
-    tools,
-    editorSave: {
-      sourceReview: { reports: instance },
-      sourceConsent: { reports: instance },
-    },
-  });
-  expect(saved.status).toBe(200);
-  const reviewed = await openFixtureApprovalPolicy(
-    configLoader,
-    slug,
-    instance,
-  );
-  await expect(
-    reviewed.evaluate('mcp__reports__future'),
-  ).resolves.toMatchObject({ behavior: 'allow' });
-  await expect(
-    openFixtureApprovalPolicy(configLoader, slug, 'replacement'),
-  ).rejects.toThrow('The tool server changed.');
-});
+test.each([
+  'reports_*',
+  'mcp/reports/*',
+  'mcp__reports__*',
+  'mcp__reports__fut*',
+])(
+  'legacy source wildcard %s needs current consent to allow an external tool',
+  async (wildcard) => {
+    const instance = '7933b9c9-5c4f-4b17-8721-1b02262075b7';
+    const { home, configLoader, update } = fixture(async () => instance);
+    const slug = 'legacy-reports';
+    const tools = { mcpServers: ['reports'], autoApprove: [wildcard] };
+    const path = join(home, 'agents', slug);
+    mkdirSync(path, { recursive: true });
+    writeFileSync(
+      join(path, 'agent.json'),
+      JSON.stringify({ name: 'Legacy reports', prompt: 'Help.', tools }),
+    );
+    const legacy = await openFixtureApprovalPolicy(
+      configLoader,
+      slug,
+      instance,
+    );
+    expect(legacy.offered).toEqual(['reports']);
+    await expect(
+      legacy.evaluate('mcp__reports__future'),
+    ).resolves.toMatchObject({
+      behavior: 'ask',
+      required: true,
+    });
+    const saved = await update(slug, {
+      tools,
+      editorSave: {
+        sourceReview: { reports: instance },
+        sourceConsent: { reports: instance },
+      },
+    });
+    expect(saved.status).toBe(200);
+    const reviewed = await openFixtureApprovalPolicy(
+      configLoader,
+      slug,
+      instance,
+    );
+    await expect(
+      reviewed.evaluate('mcp__reports__future'),
+    ).resolves.toMatchObject({ behavior: 'allow' });
+    await expect(
+      openFixtureApprovalPolicy(configLoader, slug, 'replacement'),
+    ).rejects.toThrow('The tool server changed.');
+  },
+);
 
 test('a compatible engine-only save preserves legacy tools with implicit connection defaults', async () => {
   const { home, configLoader, update } = fixture(async () => 'unused-instance');
@@ -627,4 +708,109 @@ test('a compatible engine-only save preserves legacy tools with implicit connect
   });
   expect(response.status).toBe(200);
   expect((await configLoader.loadAgent(slug)).tools).toEqual(tools);
+});
+
+test('a wildcard spanning external server names remains inactive for an unreviewed source', async () => {
+  const { home, configLoader } = fixture();
+  const slug = 'legacy-server-glob';
+  const path = join(home, 'agents', slug);
+  mkdirSync(path, { recursive: true });
+  writeFileSync(
+    join(path, 'agent.json'),
+    JSON.stringify({
+      name: 'Legacy server glob',
+      prompt: 'Help.',
+      tools: { mcpServers: ['reports'], autoApprove: ['mcp__rep*__fut*'] },
+    }),
+  );
+  const policy = await openFixtureApprovalPolicy(
+    configLoader,
+    slug,
+    'unreviewed',
+  );
+  await expect(policy.evaluate('mcp__reports__future')).resolves.toMatchObject({
+    behavior: 'ask',
+    required: true,
+  });
+});
+
+test('an engine-only Save names the engine and the tool approval choice in its refusal', async () => {
+  const { home, configLoader, update } = fixture(undefined, []);
+  const slug = 'asking-agent';
+  const directory = join(home, 'agents', slug);
+  const tools = { mcpServers: ['reports'], askBeforeUse: ['mcp/reports/*'] };
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(
+    join(directory, 'agent.json'),
+    JSON.stringify({ name: 'Asking agent', prompt: 'Help.', tools }),
+  );
+
+  const result = await update(slug, {
+    execution: { agentConnectionId: 'codex' },
+  });
+  expect(result.status).toBe(409);
+  expect(await result.json()).toMatchObject({
+    persisted: false,
+    error:
+      "Codex can't ask before running a tool. Change the tool servers set to Ask me first, or keep the current engine.",
+  });
+  const saved = await configLoader.loadAgent(slug);
+  expect(saved.execution?.agentConnectionId).toBeUndefined();
+  expect(saved.tools).toEqual(tools);
+});
+
+test('ownership Save checks denied inherited tools even when the Agent has no tools field', async () => {
+  const { home, configLoader, create, update, project } = fixture(undefined, [
+    'reports',
+  ]);
+  const policy = new ToolLibraryService(home);
+  const authorize = async () => {};
+  await policy.setPolicy(
+    project.id,
+    { mode: 'selected', sources: [] },
+    1,
+    authorize,
+  );
+  expect((await create({ slug: 'moving-agent' })).status).toBe(201);
+  expect((await configLoader.loadAgent('moving-agent')).tools).toBeUndefined();
+  const rejected = await update('moving-agent', { project: project.slug });
+  expect(rejected.status).toBe(403);
+  expect(await rejected.json()).toMatchObject({
+    persisted: false,
+    error: expect.stringMatching(/does not allow reports/),
+  });
+  expect(
+    (await configLoader.loadAgent('moving-agent')).project,
+  ).toBeUndefined();
+
+  await policy.setPolicy(
+    project.id,
+    { mode: 'selected', sources: ['reports'] },
+    2,
+    authorize,
+  );
+  const accepted = await update('moving-agent', { project: project.slug });
+  expect(accepted.status, await accepted.clone().text()).toBe(200);
+  const saved = await configLoader.loadAgent('moving-agent');
+  expect(saved.project).toBe(project.slug);
+  expect(saved.tools).toBeUndefined();
+  const resolve = createSessionAgentResolver({
+    loadAgentSpec: async () => saved,
+    resolveProjectToolServers: async () => projectMcpServers(project, false),
+    validateProjectTools: async (slug, spec) =>
+      policy.assertAgent(slug, spec, project.id),
+    resolveToolServer: async (id) => ({
+      id,
+      kind: 'mcp',
+      transport: 'streamable-http',
+      endpoint: 'http://fixture.test/mcp',
+    }),
+    resolveSkillDir: async () => null,
+  });
+  const launch = await resolve({
+    provider: 'claude',
+    threadId: 'fixture',
+    metadata: { agentSlug: 'moving-agent', projectSlug: project.slug },
+  });
+  expect(launch.agent?.toolServers?.map(({ id }) => id)).toEqual(['reports']);
 });

@@ -1,5 +1,4 @@
 import type { DeploymentAuthenticationConfiguration } from '@kontourai/station-contracts/deployment-authentication';
-import { isProjectKnowledgeRoot } from '@kontourai/station-contracts/knowledge-store';
 import { sessionLifecycleOutcome } from '@kontourai/station-contracts/session-lifecycle';
 import { analyticsHomeExportActivation } from '../../analytics/analytics-activation.js';
 import { ReviewedTariffConfigurationService } from '../../analytics/reviewed-tariff-config.js';
@@ -77,7 +76,7 @@ import { ProjectManifestStore } from '../../services/projects/project-manifest-s
 import { createProjectMembershipRuntime } from '../../services/projects/project-membership-runtime.js';
 import { createProjectNativeToolLoader } from '../../services/projects/project-native-tools.js';
 import { hasProjectS3Sources } from '../../services/projects/project-s3-sources.js';
-import { projectMcpServers } from '../../services/projects/project-tools.js';
+import { resolveProjectMcpServers } from '../../services/projects/project-tools.js';
 import { NativeRelayEnrollmentJournal } from '../../services/relay/native-relay-enrollment-journal.js';
 import { ConnectionSigningKeyStore } from '../../services/ssh/connection-signing-key-store.js';
 import {
@@ -4942,14 +4941,10 @@ export class StationRuntime {
             const slug = input.metadata?.projectSlug;
             if (typeof slug !== 'string' || !slug) return [];
             const project = this.projectService.getProject(slug);
-            const roots = await this.knowledgeStoreProvider.listRoots();
-            return projectMcpServers(
+            return resolveProjectMcpServers(
               project,
-              roots.some((root) => isProjectKnowledgeRoot(root, project.id)) ||
-                hasProjectS3Sources(
-                  this.configLoader.getProjectHomeDir(),
-                  project.id,
-                ),
+              this.knowledgeStoreProvider,
+              this.configLoader.getProjectHomeDir(),
             );
           },
           skillService: this.skillService,

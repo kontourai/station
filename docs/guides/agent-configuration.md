@@ -49,8 +49,9 @@ approval rules.
 Station Control is provided to Station Assistant and explicitly designated
 coordinator sessions through their authorized delivery paths. Ordinary Agents
 and Project tool defaults cannot attach it. If changing the engine or owning
-Project makes a saved tool setting unavailable, Save explains what must be
-reviewed before applying the change. For Board authoring, use an authorized chat and review the
+Project makes a tool setting unavailable, Save explains what must be reviewed
+before applying the change. The check includes the destination Project's
+inherited tools. For Board authoring, use an authorized chat and review the
 private proposal before applying it in the Board. See
 [Personal Boards](../user/personal-boards.md).
 
@@ -199,8 +200,10 @@ banner says. To keep such changes, duplicate the Agent as your own. See
 The picker writes approval keys as `mcp/<server>/<action>`, with
 `mcp/<server>/*` for future-tool Ask defaults. Legacy names remain readable;
 legacy flattened Always grants cannot override these source Ask defaults.
-Server and action components are percent-encoded; literal `*` becomes `%2A`
-except the terminal source wildcard. These approval keys are separate from `available` selections.
+Without a current source review, a legacy wildcard grant asks again. This
+includes the external engine spelling `mcp__<server>__*`. Server and action
+components are percent-encoded. A literal `*` becomes `%2A` except in the
+terminal source wildcard. These keys are separate from `available` selections.
 
 `tools.aliases` is retired. Older files still load because the loader removes
 that key before validation, and the next save omits it. It did not rename tools

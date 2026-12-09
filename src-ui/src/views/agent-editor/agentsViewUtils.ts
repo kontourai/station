@@ -12,6 +12,7 @@ import {
 import { classifyManagedModelBinding } from '@kontourai/station-contracts/managed-model-binding';
 import { isApprovalMode } from '@kontourai/station-contracts/provider';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import { mcpToolApprovalKey } from '@kontourai/station-shared/mcp-tool-selection';
 import type { Tool } from '../../types';
 import { userFacingErrorMessage } from '../../utils/errorText';
@@ -24,6 +25,7 @@ type AgentLike = {
   name?: string;
   description?: string;
   prompt?: string;
+  engineId?: string;
   model?:
     | string
     | {
@@ -123,6 +125,20 @@ export function createEmptyAgentForm(
   };
 }
 
+function authoredModelForForm(agent: AgentLike): string {
+  const execution = agent.execution;
+  if (typeof execution?.modelId === 'string') return execution.modelId;
+  if (
+    execution?.agentConnectionId &&
+    execution.agentConnectionId !== 'station' &&
+    agent.engineId !== 'station'
+  )
+    return '';
+  return typeof agent.model === 'string'
+    ? agent.model
+    : (agent.model?.modelId ?? '');
+}
+
 /**
  * archive#3662: an absent `agentConnectionId` is carried into
  * the form AS ABSENT (`''`), which is how the form spells "runs on Station's
@@ -139,12 +155,7 @@ export function formFromAgent(agent: AgentLike): AgentFormData {
     name: agent.name || '',
     description: agent.description || '',
     prompt: agent.prompt || '',
-    modelId:
-      typeof agent.execution?.modelId === 'string'
-        ? agent.execution.modelId
-        : typeof agent.model === 'string'
-          ? agent.model
-          : agent.model?.modelId || '',
+    modelId: authoredModelForForm(agent),
     region: agent.region || '',
     guardrails:
       typeof agent.guardrails === 'object' && agent.guardrails
@@ -201,12 +212,7 @@ export function cloneableAgentFields(agent: AgentLike): Partial<AgentFormData> {
     name: agent.name || '',
     description: agent.description || '',
     prompt: agent.prompt || '',
-    modelId:
-      typeof agent.execution?.modelId === 'string'
-        ? agent.execution.modelId
-        : typeof agent.model === 'string'
-          ? agent.model
-          : agent.model?.modelId || '',
+    modelId: authoredModelForForm(agent),
     region: agent.region || '',
     guardrails:
       typeof agent.guardrails === 'object' && agent.guardrails
@@ -406,6 +412,12 @@ export function agentSaveErrorMessage(error: unknown): string {
   ) {
     return STATION_ENGINE_SETTING_SAVE_MESSAGE;
   }
+  if (
+    error instanceof StationHttpError &&
+    error.persisted === false &&
+    error.code === 'AGENT_TOOL_SETTINGS_REFUSED'
+  )
+    return error.message;
   return error instanceof Error
     ? userFacingErrorMessage(error)
     : 'Could not save this Agent.';

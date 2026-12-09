@@ -10,7 +10,8 @@ import type {
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import {
   mcpToolApprovalKey,
-  normalizeToolName,
+  mcpToolApprovalPrefixes,
+  mcpWildcardMayMatchSource,
   resolveAuthoredToolApproval,
 } from '@kontourai/station-shared/mcp-tool-selection';
 import { z } from 'zod/v3';
@@ -84,26 +85,7 @@ export function assertToolSourceAvailable(
 }
 
 function ruleForSource(rule: string, id: string): boolean {
-  const prefix = `${id}_`;
-  return (
-    rule.startsWith(mcpToolApprovalKey(id, '')) ||
-    rule.startsWith(prefix) ||
-    rule.startsWith(normalizeToolName(prefix))
-  );
-}
-
-function wildcardForSource(rule: string, id: string): boolean {
-  if (!rule.includes('*')) return false;
-  const legacy = `${id}_*`;
-  return (
-    ruleForSource(rule, id) ||
-    resolveAuthoredToolApproval(
-      [legacy, normalizeToolName(legacy)],
-      [rule],
-      [],
-      mcpToolApprovalKey(id),
-    ) === 'always'
-  );
+  return mcpToolApprovalPrefixes(id).some((prefix) => rule.startsWith(prefix));
 }
 
 export function guardUnreviewedToolGrants(
@@ -116,11 +98,13 @@ export function guardUnreviewedToolGrants(
   const foreground = tools.autoApprove ?? [];
   const unattended = tools.unattendedAutoApprove ?? [];
   const guarded = unreviewed.filter((id) =>
-    [...foreground, ...unattended].some((rule) => wildcardForSource(rule, id)),
+    [...foreground, ...unattended].some((rule) =>
+      mcpWildcardMayMatchSource(rule, id),
+    ),
   );
   if (!guarded.length) return tools;
   const outside = (rule: string) =>
-    !guarded.some((id) => wildcardForSource(rule, id));
+    !guarded.some((id) => mcpWildcardMayMatchSource(rule, id));
   return {
     ...tools,
     autoApprove: tools.autoApprove?.filter(outside),
@@ -158,7 +142,7 @@ export async function reviewAgentToolSources(
   previous: AgentTools | undefined,
   draft: AgentTools,
   intent: AgentToolSourceIntent | undefined,
-  reviewSource: (id: string) => Promise<string>,
+  reviewSource: (id: string) => Promise<{ instance: string; name: string }>,
   options: {
     revalidate?: boolean;
     requireConsent?: boolean;
@@ -186,25 +170,35 @@ export async function reviewAgentToolSources(
     }
     const bound = previous?.mcpServerInstances?.[id];
     const key = mcpToolApprovalKey(id);
-    const legacy = `${id}_*`;
+    const sourceIdentities = mcpToolApprovalPrefixes(id)
+      .filter((prefix) => !prefix.startsWith('mcp/'))
+      .map((prefix) => `${prefix}*`);
     const sourceApproval = (config: AgentTools | undefined) =>
       resolveAuthoredToolApproval(
-        [legacy, normalizeToolName(legacy)],
+        sourceIdentities,
         config?.autoApprove,
         config?.askBeforeUse,
         key,
       );
     const scopedWildcards = (config: AgentTools | undefined) =>
-      (config?.autoApprove ?? []).filter((rule) => wildcardForSource(rule, id));
+      (config?.autoApprove ?? []).filter((rule) =>
+        mcpWildcardMayMatchSource(rule, id),
+      );
     const incoming = scopedWildcards(next);
     const previousWildcards = scopedWildcards(previous);
     const addsWildcard = incoming.some(
       (rule) => !previousWildcards.includes(rule),
     );
     const always = sourceApproval(next) === 'always' || incoming.length > 0;
+    const hasUnattendedWildcard = (config: AgentTools | undefined) =>
+      config?.unattendedAutoApprove?.some((rule) =>
+        mcpWildcardMayMatchSource(rule, id),
+      ) ?? false;
+    const unboundUnattended = !bound && hasUnattendedWildcard(next);
     const fresh =
       !previous?.mcpServers?.includes(id) || !!intent?.sourceReview?.[id];
-    const granting = always && (!bound || addsWildcard || fresh);
+    const granting =
+      (always && (!bound || addsWildcard || fresh)) || unboundUnattended;
     const explicitGrant = granting && !!intent?.sourceConsent?.[id];
     if (!fresh && !granting && !options.revalidate) {
       if (bound) instances.set(id, bound);
@@ -214,11 +208,12 @@ export async function reviewAgentToolSources(
       granting &&
       !fresh &&
       !explicitGrant &&
-      previousWildcards.length > 0 &&
+      (previousWildcards.length > 0 ||
+        (unboundUnattended && hasUnattendedWildcard(previous))) &&
       !addsWildcard;
     if (legacyUnreviewed && !options.revalidate && !options.requireConsent)
       continue;
-    const instance = await reviewSource(id);
+    const { instance, name } = await reviewSource(id);
     if (bound && bound !== instance && !intent?.sourceReview?.[id])
       throw new ToolLibraryRefusal(
         'conflict',
@@ -237,23 +232,29 @@ export async function reviewAgentToolSources(
     )
       throw new ToolLibraryRefusal(
         'conflict',
-        'Confirm access for this tool server instance.',
+        `Confirm Run without asking for ${name} again.`,
       );
     if (legacyUnreviewed) {
       if (options.requireConsent)
         throw new ToolLibraryRefusal(
           'conflict',
-          'Confirm access for this tool server instance.',
+          `Confirm Run without asking for ${name} again.`,
         );
       continue;
     }
     instances.set(id, instance);
-    if (!fresh) continue;
+    if (!fresh) {
+      if (unboundUnattended)
+        next.unattendedAutoApprove = next.unattendedAutoApprove?.filter(
+          (rule) => !mcpWildcardMayMatchSource(rule, id),
+        );
+      continue;
+    }
     const outside = (rule: string) =>
-      !ruleForSource(rule, id) && !wildcardForSource(rule, id);
+      !ruleForSource(rule, id) && !mcpWildcardMayMatchSource(rule, id);
     next.autoApprove = [
       ...(next.autoApprove ?? []).filter(outside),
-      ...(explicitGrant
+      ...(explicitGrant && always
         ? sourceApproval(next) === 'always'
           ? [key]
           : incoming.filter((rule) => ruleForSource(rule, id))
@@ -263,7 +264,9 @@ export async function reviewAgentToolSources(
       ...(next.askBeforeUse ?? []).filter(
         (rule) => outside(rule) || !rule.includes('*'),
       ),
-      ...(explicitGrant || options.defaultAsk === false ? [] : [key]),
+      ...((explicitGrant && always) || options.defaultAsk === false
+        ? []
+        : [key]),
     ];
     next.unattendedAutoApprove = next.unattendedAutoApprove?.filter(outside);
   }

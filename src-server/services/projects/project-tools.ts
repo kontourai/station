@@ -1,8 +1,13 @@
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
+import {
+  isProjectKnowledgeRoot,
+  type KnowledgeStoreProvider,
+} from '@kontourai/station-contracts/knowledge-store';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
+import { hasProjectS3Sources } from './project-s3-sources.js';
 
 export function projectMcpServers(
-  project: ProjectConfig,
+  project: Pick<ProjectConfig, 'toolDefaults'>,
   hasKnowledgeStore: boolean,
 ): string[] {
   return [
@@ -18,6 +23,19 @@ export function projectMcpServers(
         : []),
     ]),
   ];
+}
+
+export async function resolveProjectMcpServers(
+  project: ProjectConfig,
+  knowledge: Pick<KnowledgeStoreProvider, 'listRoots'>,
+  home: string,
+): Promise<string[]> {
+  const roots = await knowledge.listRoots();
+  return projectMcpServers(
+    project,
+    roots.some((root) => isProjectKnowledgeRoot(root, project.id)) ||
+      hasProjectS3Sources(home, project.id),
+  );
 }
 
 /** Project defaults add delivery; the Agent's selected tools and approval policy stay authoritative. */

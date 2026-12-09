@@ -1,3 +1,4 @@
+import { Input } from '@kontourai/ui/react';
 import { AgentIcon } from '../../components/icons/AgentIcon';
 import type { AgentEditorFormProps } from './types';
 import { slugify } from './utils';
@@ -20,12 +21,7 @@ export function AgentEditorIdentityFields({
           <label className="editor-label" htmlFor="ae-slug">
             Agent ID
           </label>
-          <input
-            id="ae-slug"
-            className="editor-input"
-            value={form.slug}
-            readOnly
-          />
+          <Input id="ae-slug" value={form.slug} readOnly />
         </div>
       ) : (
         <div className="editor-field">
@@ -60,10 +56,9 @@ export function AgentEditorIdentityFields({
             <label className="editor-label" htmlFor="ae-slug">
               Agent ID
             </label>
-            <input
+            <Input
               id="ae-slug"
               type="text"
-              className="editor-input"
               name="slug"
               value={form.slug}
               onChange={(event) =>
@@ -94,10 +89,9 @@ export function AgentEditorIdentityFields({
             size="large"
             className="editor-icon-preview"
           />
-          <input
+          <Input
             id="ae-icon"
             type="text"
-            className="editor-input"
             name="icon"
             value={form.icon}
             onChange={(event) =>
@@ -113,10 +107,9 @@ export function AgentEditorIdentityFields({
         <label className="editor-label" htmlFor="ae-description">
           Description
         </label>
-        <input
+        <Input
           id="ae-description"
           type="text"
-          className="editor-input"
           name="description"
           value={form.description}
           onChange={(event) =>

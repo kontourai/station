@@ -68,31 +68,31 @@ export function AgentEditorSkillsTab({
                     ? undefined
                     : `${runs} ${runs === 1 ? 'run' : 'runs'} · all agents`
                 }
-                control={
-                  editable && (
-                    <Button
-                      variant="ghost"
-                      aria-label={`Remove ${name}`}
-                      onClick={() =>
-                        setForm((current) => ({
-                          ...current,
-                          skills: current.skills.filter(
-                            (entry) => entry !== name,
-                          ),
-                        }))
-                      }
-                    >
-                      Remove
-                    </Button>
-                  )
-                }
-              />
+              >
+                {editable && (
+                  <button
+                    type="button"
+                    className="inline-link agent-page__tool-action"
+                    aria-label={`Remove ${name}`}
+                    onClick={() =>
+                      setForm((current) => ({
+                        ...current,
+                        skills: current.skills.filter(
+                          (entry) => entry !== name,
+                        ),
+                      }))
+                    }
+                  >
+                    Remove
+                  </button>
+                )}
+              </PageRow>
             );
           })}
         </PageGroupList>
       )}
       {global.length > 0 && (
-        <p>
+        <p className="editor-hint">
           Every agent also gets{' '}
           {global.map((name, index) => (
             <span key={name}>
@@ -105,9 +105,11 @@ export function AgentEditorSkillsTab({
           .
         </p>
       )}
-      <InlineLink to="/customize/skills">
-        Write new skills in Customize › Skills
-      </InlineLink>
+      <p className="editor-hint">
+        <InlineLink to="/customize/skills">
+          Write new skills in Customize › Skills
+        </InlineLink>
+      </p>
     </div>
   );
 }

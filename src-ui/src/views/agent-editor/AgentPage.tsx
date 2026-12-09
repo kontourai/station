@@ -52,6 +52,7 @@ export function AgentPage({
   locked,
   dirty,
   outcome,
+  saveRefusal,
   sectionAction,
   save,
   onChat,
@@ -66,6 +67,7 @@ export function AgentPage({
   locked: boolean;
   dirty: boolean;
   outcome?: ReactNode;
+  saveRefusal?: string;
   sectionAction?: (tab: AgentPageTab) => ReactNode;
   save?: ReactNode;
   onChat?: () => void;
@@ -237,6 +239,11 @@ export function AgentPage({
           {outcome}
           {save}
         </PageFrameActions>
+      )}
+      {saveRefusal && (
+        <p className="editor-error" role="alert">
+          {saveRefusal}
+        </p>
       )}
       {phoneIndex ? (
         <PageGroupList>

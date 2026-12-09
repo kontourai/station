@@ -21,6 +21,7 @@ import { formFromAgent } from '../views/agent-editor/agentsViewUtils';
 
 const screens = vi.hoisted(() => ({
   engine: 'claude',
+  proxy: undefined as string | undefined,
   projects: [
     { id: 'all', slug: 'all', name: 'Unrestricted' },
     { id: 'none', slug: 'none', name: 'Restricted', agents: [] },
@@ -50,12 +51,24 @@ vi.mock('@kontourai/station-sdk', () => ({
         id: 'fixture-engine',
         name: screens.engine === 'claude' ? 'Claude Code' : screens.engine,
         type: screens.engine,
-        config: { engineId: screens.engine },
+        config: { engineId: screens.engine, proxyConnectionId: screens.proxy },
       },
     ],
   }),
   useIntegrationsQuery: () => ({ data: [] }),
-  useModelConnectionsQuery: () => ({ data: [] }),
+  useModelConnectionsQuery: () => ({
+    data: [
+      {
+        id: 'proxy',
+        name: 'Fixture proxy',
+        kind: 'model',
+        type: 'openai-compat',
+        config: {},
+        enabled: true,
+        capabilities: ['llm'],
+      },
+    ],
+  }),
 }));
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: () => ({
@@ -111,6 +124,7 @@ function mount(agent = writer) {
 }
 beforeEach(() => {
   screens.engine = 'claude';
+  screens.proxy = undefined;
   screens.useUsage
     .mockReset()
     .mockImplementation((_engine, _ref, _scope, enabled) =>
@@ -248,4 +262,33 @@ test('an explicitly bound Station engine uses Station default instructions when 
   expect(
     screen.getByText("None yet. Uses Station's default instructions."),
   ).toBeTruthy();
+});
+
+test('a proxy route cannot use a cached subscription allowance', () => {
+  screens.proxy = 'proxy';
+  screens.useUsage.mockReturnValue({
+    data: {
+      status: 'ok',
+      windows: [{ id: 'seven-day', label: '7-day limit', usedPercent: 31 }],
+    },
+  });
+  mount();
+  expect(screen.getByText('Fixture proxy', { exact: true })).toBeTruthy();
+  expect(screens.useUsage.mock.lastCall?.[3]).toBe(false);
+  expect(screen.queryByText(/left this week/)).toBeNull();
+});
+
+test('Runs on hides an ignored legacy external model in the Overview draft', () => {
+  mount({
+    ...writer,
+    model: 'Inactive legacy model',
+    execution: {
+      ...writer.execution,
+      modelId: undefined,
+    },
+  });
+  expect(
+    screen.getAllByText('Claude Code', { exact: true }).length,
+  ).toBeGreaterThan(0);
+  expect(screen.queryAllByText(/Inactive legacy model/)).toHaveLength(0);
 });

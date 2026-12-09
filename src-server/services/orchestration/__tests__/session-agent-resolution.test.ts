@@ -67,7 +67,7 @@ describe('createSessionAgentResolver', () => {
         resolveSkillDir: async () => null,
       });
       await expect(resolver(baseInput({ provider }))).rejects.toThrow(
-        'cannot enforce',
+        "can't ask before running this agent's tools.",
       );
     },
   );

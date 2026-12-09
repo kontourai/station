@@ -30,7 +30,7 @@ export function AgentEditorPromptTab({
   firstTurnDelivery?: boolean;
 }) {
   return (
-    <div className="agent-editor__section">
+    <div className="content-stack">
       {finding && (
         <div className="agent-editor__capability-banner" role="status">
           {finding.message}.{' '}

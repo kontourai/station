@@ -4,6 +4,9 @@ import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
+const engineChangeRefusal =
+  "Codex can't ask before running a tool. Change the tool servers set to Ask me first, or keep the current engine.";
+
 const fixture = `
   import { createRoot } from 'react-dom/client';
   import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -49,6 +52,9 @@ const fixture = `
     id: 'claude', name: 'Claude Code', type: 'claude', kind: 'agent', enabled: true, status: 'ready',
     capabilities: ['agent-runtime'], config: { engineId: 'claude' },
   };
+  const codex = {
+    ...engine, id: 'codex', name: 'Codex', type: 'codex', config: { engineId: 'codex' },
+  };
   const model = {
     id: 'example-model', name: 'Example provider', type: 'openai-compat',
     kind: 'model', enabled: true, status: 'ready', capabilities: ['llm'], config: {},
@@ -90,7 +96,12 @@ const fixture = `
     ...reviewer, slug: 'blocked-reviewer', name: 'Offline reviewer', available: false,
     unavailableReason: 'The engine connection is unavailable.',
   };
-  const agents = [reviewer, station, member, broken, ...signInAgents];
+  const repairable = {
+    ...broken, slug: 'needs-setup', name: 'Review assistant',
+    unavailableReason: 'Set up the engine connection before starting a chat.',
+    unavailableFix: { kind: 'connection-broken' },
+  };
+  const agents = [reviewer, station, member, broken, repairable, ...signInAgents];
   const agentsForFixture = () => window.showEmptyAgents ? [station] : agents;
   const calendar = {
     ...reports, id: 'calendar', name: 'Calendar', displayName: 'Calendar',
@@ -100,11 +111,21 @@ const fixture = `
   window.fetch = async (input, options) => {
     const raw = typeof input === 'string' || input instanceof URL ? input : input.url;
     const path = new URL(String(raw), apiBase).pathname.replace(/^\\/api(?=\\/)/, '');
-    if (options?.method && options.method !== 'GET') throw new Error('Fixture accepts reads only.');
+    if (path === '/agents/reviewer' && options?.method === 'PUT') {
+      const patch = JSON.parse(options.body);
+      if (patch.execution?.agentConnectionId !== codex.id)
+        throw new Error('Expected the fixture engine change.');
+      return Response.json(
+        { success: false, persisted: false, code: 'AGENT_TOOL_SETTINGS_REFUSED',
+          error: ${JSON.stringify(engineChangeRefusal)} },
+        { status: 409 },
+      );
+    }
+    if (options?.method && options.method !== 'GET') throw new Error('Unexpected fixture write.');
     const reply = (data) => Response.json({ success: true, data });
     if (path === '/agents') return reply(agentsForFixture());
     if (path.startsWith('/agents/')) return reply(agents.find((agent) => '/agents/' + agent.slug === path) ?? null);
-    if (path === '/connections/agents') return reply([engine]);
+    if (path === '/connections/agents') return reply([engine, codex]);
     if (path === '/connections/models') return reply([model]);
     if (path === '/system/skills' || path === '/skills') return reply([skill, {
       id: 'summary', name: 'summary', origin: 'package', installed: true,
@@ -234,11 +255,18 @@ test.each([1440, 390])(
             'agents-sign-in-many',
           ],
           ['Offline reviewer', "Can't start", 'agents-cannot-start'],
+          ['Review assistant', "Can't start", 'agents-cannot-start-fix'],
         ] as const) {
           const row = page.locator('.page-row').filter({
             has: page.getByRole('link', { name: agent, exact: true }),
           });
           await row.getByText(status, { exact: true }).waitFor();
+          if (agent === 'Offline reviewer') {
+            expect(await row.getByRole('button').count()).toBe(0);
+            expect(await row.locator('.page-row__chevron').count()).toBe(1);
+          }
+          if (agent === 'Review assistant')
+            await row.getByRole('button', { name: /^Set up/ }).waitFor();
           await row.scrollIntoViewIfNeeded();
           await capture(shot);
         }
@@ -298,6 +326,12 @@ test.each([1440, 390])(
           .getByRole('heading', { name: 'Built into Station' })
           .waitFor();
         await page.getByText('Ready-made', { exact: true }).waitFor();
+        expect(
+          await page.getByText('Provided by Station', { exact: true }).count(),
+        ).toBe(3);
+        expect(
+          await page.getByText('station-knowledge', { exact: true }).count(),
+        ).toBe(0);
         await capture('agent-station-assistant');
         if (!mobile) {
           const actions = page.getByRole('button', {
@@ -340,7 +374,62 @@ test.each([1440, 390])(
           } else {
             await page.getByText(label, { exact: true }).first().waitFor();
           }
+          if (section === 'instructions') {
+            const field = page.getByRole('textbox', {
+              name: 'Instructions',
+              exact: true,
+            });
+            const measure = page.locator('.page-measure');
+            const [inputBox, measureBox] = await Promise.all([
+              field.boundingBox(),
+              measure.boundingBox(),
+            ]);
+            expect(inputBox?.x).toBe(measureBox?.x);
+          }
+          if (section === 'runs-on' || section === 'advanced') {
+            expect(
+              await page.locator('.page-measure').evaluate((measure) => {
+                const focused = document.activeElement;
+                return (
+                  focused instanceof HTMLElement &&
+                  focused.tabIndex === -1 &&
+                  measure.contains(focused) &&
+                  getComputedStyle(focused).outlineStyle === 'auto'
+                );
+              }),
+            ).toBe(false);
+          }
+          if (section === 'advanced') {
+            for (const field of ['Agent ID', 'Icon', 'Description']) {
+              const input = page.getByRole('textbox', {
+                name: field,
+                exact: true,
+              });
+              expect(
+                (await input.boundingBox())?.height,
+              ).toBeGreaterThanOrEqual(44);
+            }
+          }
           await capture(`agent-${section}`);
+
+          if (section === 'runs-on') {
+            const engine = page.getByRole('combobox', {
+              name: 'Engine',
+              exact: true,
+            });
+            await engine.selectOption('codex');
+            await page
+              .getByRole('button', { name: 'Save', exact: true })
+              .click();
+            await page.getByText('Not saved', { exact: true }).waitFor();
+            await page
+              .getByText(engineChangeRefusal, { exact: true })
+              .waitFor();
+            await capture('agent-engine-change-refusal');
+            await page
+              .getByRole('button', { name: 'Discard', exact: true })
+              .click();
+          }
 
           if (section === 'tools') {
             const server = page.getByText('Reports', { exact: true });
@@ -399,7 +488,20 @@ test.each([1440, 390])(
         }
         await open('/agents/new');
         const dialog = page.getByRole('dialog', { name: 'New agent' });
-        await dialog.getByLabel('Name', { exact: true }).waitFor();
+        const name = dialog.getByRole('textbox', { name: 'Name', exact: true });
+        await name.waitFor();
+        expect((await name.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+        const copy = dialog.getByRole('button', { name: 'Copy an agent' });
+        expect(
+          await copy.evaluate((button) => {
+            const text = document.createRange();
+            text.selectNodeContents(button);
+            return (
+              button.getBoundingClientRect().width -
+              text.getBoundingClientRect().width
+            );
+          }),
+        ).toBeGreaterThanOrEqual(20);
         await capture('new-agent');
         await dialog.getByRole('button', { name: 'Create' }).click();
         await dialog
@@ -413,8 +515,12 @@ test.each([1440, 390])(
           .getByText("Use the engine's account", { exact: true })
           .waitFor({ state: 'attached' });
         await capture('new-agent-change');
-        await dialog.getByRole('button', { name: 'Copy an agent' }).click();
-        await dialog.getByRole('combobox', { name: 'Agent to copy' }).waitFor();
+        await copy.click();
+        const copySelect = dialog.getByRole('combobox', {
+          name: 'Agent to copy',
+        });
+        await copySelect.waitFor();
+        await copySelect.scrollIntoViewIfNeeded();
         await capture('new-agent-copy');
 
         if (mobile) {

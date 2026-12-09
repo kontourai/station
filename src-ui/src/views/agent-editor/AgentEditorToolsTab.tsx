@@ -4,7 +4,8 @@ import { useIntegrationsQuery } from '@kontourai/station-sdk';
 import { useToolLibrary } from '@kontourai/station-sdk/tool-library';
 import {
   mcpToolApprovalKey,
-  normalizeToolName,
+  mcpToolApprovalPrefixes,
+  mcpWildcardMayMatchSource,
   selectedMcpTools,
 } from '@kontourai/station-shared/mcp-tool-selection';
 import { Select } from '@kontourai/ui/react';
@@ -37,6 +38,12 @@ import {
   selectIntegrationTools,
 } from './utils';
 import '../../components/Segmented.css';
+
+const STATION_TOOL_ROWS = [
+  ['station-control', 'Station Control'],
+  ['station-knowledge', 'Knowledge'],
+  ['station-docs', 'Docs'],
+] as const;
 
 type Props = Pick<AgentEditorFormProps, 'form' | 'setForm' | 'locked'> & {
   finding?: AgentEngineValidationFinding;
@@ -127,11 +134,10 @@ function ToolsTab({
         'all',
         catalogs,
       );
-      const prefix = `${source.id}_`;
+      const prefixes = mcpToolApprovalPrefixes(source.id);
       const outside = (rule: string) =>
-        !rule.startsWith(mcpToolApprovalKey(source.id, '')) &&
-        !rule.startsWith(prefix) &&
-        !rule.startsWith(normalizeToolName(prefix));
+        !prefixes.some((prefix) => rule.startsWith(prefix)) &&
+        !mcpWildcardMayMatchSource(rule, source.id);
       return setToolPosture(
         {
           ...selected,
@@ -165,7 +171,10 @@ function ToolsTab({
     (form.tools.mcpMode === undefined &&
       (engineId === 'codex' || form.toolsOriginal?.mcpServers === undefined));
   const authoredIds = form.tools.mcpServers.filter(
-    (id) => id !== 'station-control',
+    (id) =>
+      id !== 'station-control' &&
+      (form.slug !== 'station' ||
+        !STATION_TOOL_ROWS.some(([builtin]) => builtin === id)),
   );
   const withPosture = {
     engineId,
@@ -175,18 +184,16 @@ function ToolsTab({
 
   const postureFor = (id: string) => {
     const posture = toolPosture(withPosture, id, stationDefault);
-    if (posture !== 'always') return posture;
     if (
+      posture === 'engine' ||
       form.toolSourceConsent?.[id] ||
       form.toolsOriginal?.mcpServerInstances?.[id]
     )
       return posture;
-    const legacy = `${id}_*`;
-    const wildcard = form.tools.autoApprove.some((rule) =>
-      [mcpToolApprovalKey(id), legacy, normalizeToolName(legacy), '*'].includes(
-        rule,
-      ),
-    );
+    const wildcard = [
+      ...form.tools.autoApprove,
+      ...form.tools.unattendedAutoApprove,
+    ].some((rule) => mcpWildcardMayMatchSource(rule, id));
     return wildcard ? 'ask' : posture;
   };
 
@@ -376,30 +383,22 @@ function ToolsTab({
       </PageGroupList>
       {form.slug === 'station' && (
         <PageSection title="Built into Station">
-          <PageGroupList>
-            {(
-              [
-                ['station-control', 'Station Control'],
-                ['station-knowledge', 'Knowledge'],
-                ['station-docs', 'Docs'],
-              ] as const
-            ).map(([id, name]) => {
-              const integration = integrationFor(id);
-              const status = integration && toolServerStatus(integration);
-              return (
-                <PageRow
-                  key={id}
-                  title={name}
-                  description="Provided by Station"
-                  status={
-                    status && (
-                      <StatusChip tone={status.tone}>{status.label}</StatusChip>
-                    )
-                  }
-                />
-              );
-            })}
-          </PageGroupList>
+          {STATION_TOOL_ROWS.map(([id, name]) => {
+            const integration = integrationFor(id);
+            const status = integration && toolServerStatus(integration);
+            return (
+              <PageRow
+                key={id}
+                title={name}
+                description="Provided by Station"
+                status={
+                  status && (
+                    <StatusChip tone={status.tone}>{status.label}</StatusChip>
+                  )
+                }
+              />
+            );
+          })}
         </PageSection>
       )}
       <p className="editor-hint">

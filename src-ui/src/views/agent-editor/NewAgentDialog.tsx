@@ -1,4 +1,4 @@
-import { Select } from '@kontourai/ui/react';
+import { Input, Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
@@ -96,16 +96,13 @@ export function NewAgentDialog({
           <label className="editor-label" htmlFor={nameId}>
             Name
           </label>
-          <input
+          <Input
             id={nameId}
             name="name"
-            className={
-              nameError ? 'editor-input agent-create__invalid' : 'editor-input'
-            }
             value={form.name}
             required
             maxLength={100}
-            aria-invalid={!!nameError}
+            invalid={!!nameError}
             aria-describedby={nameError ? `${nameId}-error` : undefined}
             onChange={(event) => {
               const name = event.currentTarget.value;

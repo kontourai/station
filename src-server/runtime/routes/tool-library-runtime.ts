@@ -3,6 +3,7 @@ import { hostname } from 'node:os';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { OwnAccessView } from '@kontourai/station-contracts/tool-library';
 import { mcpToolDisabled } from '@kontourai/station-shared/mcp-tool-selection';
 import type { Context } from 'hono';
@@ -28,6 +29,7 @@ import {
   ToolLibraryService,
 } from '../../services/plugins/tool-library-service.js';
 import type { ProjectMembershipAuthority } from '../../services/projects/project-membership-service.js';
+import { resolveProjectMcpServers } from '../../services/projects/project-tools.js';
 import type { ConfigureRuntimeRoutesContext } from './runtime-routes.js';
 
 export function runtimeToolLibraryDependencies(
@@ -139,12 +141,12 @@ export function runtimeToolLibraryDependencies(
       context.configLoader.getProjectHomeDir(),
       context.mcpService,
     );
-  async function reviewSource(
+  async function reviewToolSource(
     id: string,
     connectionId: string | undefined,
     project?: { id: string; slug: string },
     needsAsk = true,
-  ): Promise<string> {
+  ): Promise<{ instance: string; name: string }> {
     const home = context.configLoader.getProjectHomeDir();
     const observed = readIntegrationInstanceId(home, id);
     const source = (await sources()).find(
@@ -163,6 +165,7 @@ export function runtimeToolLibraryDependencies(
         : undefined;
     const matrix = resolveEngineCapabilityMatrix(connectionId, engine);
     const engineId = matrix.engineId;
+    const engineName = engine?.name ?? engineDisplayLabel(engineId) ?? 'Engine';
     if (
       (connectionId && connectionId !== 'station' && !engine) ||
       matrix.toolServers.state === 'unsupported' ||
@@ -182,8 +185,8 @@ export function runtimeToolLibraryDependencies(
       throw new ToolLibraryRefusal(
         'conflict',
         needsAsk
-          ? 'This engine cannot deliver this tool server with Ask me first.'
-          : 'This engine cannot deliver this tool server.',
+          ? `${engineName} can't run this tool server with Ask me first.`
+          : `${engineName} can't run this tool server.`,
       );
     const instance =
       observed ?? (await context.configLoader.integrationInstanceId(id));
@@ -196,7 +199,7 @@ export function runtimeToolLibraryDependencies(
         'conflict',
         'The tool server or owning project changed. Open the agent again.',
       );
-    return instance;
+    return { instance, name: source.name };
   }
 
   const dependencies: ToolLibraryRouteDeps = {
@@ -423,7 +426,7 @@ export function runtimeToolLibraryDependencies(
             spec.tools,
             draft,
             (id) =>
-              reviewSource(
+              reviewToolSource(
                 id,
                 connectionId,
                 project,
@@ -477,7 +480,9 @@ export function runtimeToolLibraryDependencies(
   };
   return {
     ...dependencies,
-    reviewSource,
+    async reviewSource(...args: Parameters<typeof reviewToolSource>) {
+      return (await reviewToolSource(...args)).instance;
+    },
     async reviewAgentTools(
       c: Context,
       previous: AgentSpec | undefined,
@@ -487,12 +492,39 @@ export function runtimeToolLibraryDependencies(
       intent?: AgentToolSourceIntent,
       revalidate?: boolean,
     ) {
+      let effectiveServers = candidate.tools.mcpServers;
+      if (revalidate && candidate.project) {
+        const access = await actor(c, candidate.project);
+        if (!access.canManageAgents || !access.project)
+          throw new ToolLibraryRefusal(
+            'forbidden',
+            'Agent edit access is required.',
+          );
+        const project = context.projectService.getProject(access.project.slug);
+        const inherited = await resolveProjectMcpServers(
+          project,
+          context.knowledgeStoreProvider,
+          context.configLoader.getProjectHomeDir(),
+        );
+        if (
+          project.id !== access.project.id ||
+          context.projectService.getProject(project.slug).id !== project.id
+        )
+          throw new ToolLibraryRefusal(
+            'forbidden',
+            'The owning project changed. Open the agent again.',
+          );
+        effectiveServers = [
+          ...new Set([...candidate.tools.mcpServers, ...inherited]),
+        ].filter((id) => id !== 'station-control');
+        service.assertSources(project.id, effectiveServers);
+      }
       const trusted = guardUnreviewedToolGrants(
         {
           ...candidate.tools,
           mcpServerInstances: previous?.tools?.mcpServerInstances,
         },
-        candidate.tools.mcpServers,
+        effectiveServers,
       );
       const needsAsk =
         !!trusted.askBeforeUse?.length ||
@@ -512,11 +544,14 @@ export function runtimeToolLibraryDependencies(
         const kind =
           selected &&
           resolveEngineCapabilityMatrix(selected.id, selected).engineId;
-        if (kind !== 'station' && kind !== 'claude')
+        if (kind !== 'station' && kind !== 'claude') {
+          const name =
+            selected?.name ?? engineDisplayLabel(connectionId) ?? 'Engine';
           throw new ToolLibraryRefusal(
             'conflict',
-            'This engine cannot enforce Ask me rules. Remove or review those settings before changing engines.',
+            `${name} can't ask before running a tool. Change the tool servers set to Ask me first, or keep the current engine.`,
           );
+        }
       }
       return reviewAgentToolSources(
         previous?.tools,
@@ -529,7 +564,7 @@ export function runtimeToolLibraryDependencies(
               'forbidden',
               'Agent edit access is required.',
             );
-          const instance = await reviewSource(
+          const source = await reviewToolSource(
             id,
             connectionId,
             access.project,
@@ -545,7 +580,7 @@ export function runtimeToolLibraryDependencies(
               'forbidden',
               'Agent edit access changed.',
             );
-          return instance;
+          return source;
         },
         { revalidate },
       );

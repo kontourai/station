@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 
-import { agentId } from '@kontourai/station-contracts/agent-identity';
+import {
+  agentId,
+  engineConnectionId,
+} from '@kontourai/station-contracts/agent-identity';
 import {
   cleanup,
   fireEvent,
@@ -26,7 +29,21 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: () => state.query,
-  useEngineConnectionsQuery: () => ({}),
+  useEngineConnectionsQuery: () => ({
+    data: [
+      {
+        id: 'fixture-claude',
+        name: 'Fixture Claude',
+        kind: 'agent',
+        type: 'claude',
+        status: 'ready',
+        enabled: true,
+        config: { engineId: 'claude' },
+        capabilities: ['agent-runtime'],
+        prerequisites: [],
+      },
+    ],
+  }),
   useModelConnectionsQuery: () => ({
     data: [
       {
@@ -154,4 +171,22 @@ test('a failed first read offers retry and waits for an answer before showing th
   expect(screen.queryByText('No agents of your own yet')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(state.query.refetch).toHaveBeenCalledOnce();
+});
+
+test('Runs on shows the external engine without an ignored legacy model', () => {
+  renderList([
+    {
+      ...writer,
+      engineId: 'claude',
+      model: 'Inactive legacy model',
+      execution: { agentConnectionId: engineConnectionId('fixture-claude') },
+    },
+  ]);
+  const row = screen
+    .getByRole('link', { name: 'Writer' })
+    .closest('.page-row') as HTMLElement;
+  expect(
+    within(row).getByText(/Fixture Claude · Claude subscription/),
+  ).toBeTruthy();
+  expect(within(row).queryByText(/Inactive legacy model/)).toBeNull();
 });

@@ -34,7 +34,8 @@ export function agentRunsOn(
   const connection = engines.find((item) => item.id === connectionId);
   const engineId = connection
     ? (connectionEngineId(connection) ?? agent.engineId ?? connection.type)
-    : (agent.engineId ?? (connectionId ? undefined : 'station'));
+    : (agent.engineId ??
+      (!connectionId || connectionId === 'station' ? 'station' : undefined));
   const engine =
     connection?.name ??
     agent.engineDisplayName ??
@@ -82,7 +83,7 @@ export function agentRunsOn(
           )
         : undefined
       : engineId && modelSelection.state !== 'unsupported'
-        ? agent.execution?.modelId || agent.model || undefined
+        ? agent.execution?.modelId?.trim() || undefined
         : undefined;
   const model =
     agent.modelOptions?.find((item) => item.id === modelId)?.name ??

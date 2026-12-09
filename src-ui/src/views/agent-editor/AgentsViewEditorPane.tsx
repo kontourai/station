@@ -376,6 +376,9 @@ export function AgentsViewEditorPane({
                 outcome={
                   <WriteOutcome state={saveState} onCheck={onCheckSave} />
                 }
+                saveRefusal={
+                  saveState.kind === 'refused' ? saveState.said : undefined
+                }
                 sectionAction={(active) =>
                   locked ? undefined : active === 'skills' ? (
                     <Button onClick={() => setAddModalType('skills')}>

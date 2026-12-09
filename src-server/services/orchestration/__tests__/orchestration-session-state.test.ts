@@ -158,7 +158,7 @@ test.each([
         ? 'permissions could not be verified'
         : failure === 'missing definition'
           ? 'could not be resolved'
-          : 'cannot enforce',
+          : "can't ask before running this agent's tools.",
   );
   expect(startSession).not.toHaveBeenCalled();
 });
