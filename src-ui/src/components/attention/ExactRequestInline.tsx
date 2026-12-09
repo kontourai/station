@@ -194,6 +194,7 @@ function ExactRequestDecisionRow({
     <div className="exact-request__actions">
       {open}
       {approvalDecisions({
+        onceLabel: 'Approve once',
         canAllow: result?.state !== 'open' || !result.approvalOnceUnavailable,
       })
         .reverse()
@@ -209,7 +210,7 @@ function ExactRequestDecisionRow({
               disabled={!decision.canDecide}
               onClick={() => decision.decide(kind)}
             >
-              {kind === 'accept' ? 'Approve once' : choice.label}
+              {choice.label}
             </Button>
           );
         })}

@@ -1262,8 +1262,14 @@ describe('approval inbox notifications', () => {
   }
 
   test.each([
-    ['station-agent', {}, ['accept', 'decline']],
     [
+      'station-agent tool',
+      'station-agent',
+      { toolName: 'Bash' },
+      ['accept', 'decline'],
+    ],
+    [
+      'Codex MCP form',
       'codex',
       {
         requestedSchema: {
@@ -1273,10 +1279,26 @@ describe('approval inbox notifications', () => {
       },
       ['decline'],
     ],
-    ['claude', {}, ['accept', 'acceptForSession', 'decline']],
+    [
+      'Codex URL-mode MCP request',
+      'codex',
+      {
+        serverName: 'fixture',
+        mode: 'url',
+        url: 'https://fixture.example/continue',
+        elicitationId: 'fixture-elicitation',
+      },
+      ['decline'],
+    ],
+    [
+      'Claude tool',
+      'claude',
+      { toolName: 'Bash' },
+      ['accept', 'acceptForSession', 'decline'],
+    ],
   ] as const)(
     'keeps only current choices on a restored %s approval notification',
-    async (engine, payload, decisions) => {
+    async (_name, engine, payload, decisions) => {
       const request = {
         method: 'request.opened',
         eventId: 'original-approval-event',
@@ -1286,7 +1308,7 @@ describe('approval inbox notifications', () => {
         provider: engine,
         title: 'Review request',
         createdAt: new Date().toISOString(),
-        payload: { toolName: 'Bash', ...payload },
+        payload,
       } as const;
       const requestKey = 'orchestration:restored-session:pending-approval';
       const previous = await notificationService.schedule('approval-inbox', {

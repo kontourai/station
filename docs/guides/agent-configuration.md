@@ -518,8 +518,9 @@ approval mode and expires when the mode changes or the session ends.
 OpenCode, Copilot and the Station engine offer **Allow once** where they can
 approve the current call. This includes OpenCode over ACP. Older ACP edit
 requests without an engine marker also offer one-call approval at most. When
-a Codex MCP request needs additional data, the approval offers **Deny**. The
-terminal also offers **Cancel**.
+a Codex MCP request asks for additional data or asks you to open a URL, the
+approval offers **Deny**. The terminal also offers **Cancel**. Restored
+approvals offer the same choices.
 
 Full access means no prompts: the untrusted-content ask is not raised at full
 access on Claude Code, Codex, OpenCode or a Station-governed ACP session; a

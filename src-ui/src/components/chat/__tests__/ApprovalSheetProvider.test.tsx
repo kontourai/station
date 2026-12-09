@@ -780,7 +780,7 @@ interface ApprovalMatrixCase {
   kind: string;
   once: boolean;
   session: boolean;
-  payload: Record<string, unknown> & { toolName: string };
+  payload: Record<string, unknown> & { toolName?: string };
 }
 
 const command = { toolName: 'Bash', toolInput: { command: 'echo fixture' } };
@@ -866,6 +866,18 @@ requestCases.push(
         properties: { reason: { type: 'string' } },
         required: ['reason'],
       },
+    },
+  },
+  {
+    provider: 'codex',
+    kind: 'restored URL-mode MCP request',
+    once: false,
+    session: false,
+    payload: {
+      serverName: 'fixture',
+      mode: 'url',
+      url: 'https://fixture.example/continue',
+      elicitationId: 'fixture-elicitation',
     },
   },
   {
@@ -979,6 +991,15 @@ test.each(
           event.threadId,
           event.requestId,
           toolApprovalChoiceLimits(payload, provider),
+        );
+        const decisions = [
+          ...(once ? ['accept'] : []),
+          ...(session ? ['acceptForSession'] : []),
+          'decline',
+          'cancel',
+        ];
+        expect(hint).toBe(
+          `station approvals respond matrix-thread matrix-request <${decisions.join('|')}>`,
         );
         offered = (hint.match(/<([^>]+)>$/)?.[1] ?? '').split('|');
         break;

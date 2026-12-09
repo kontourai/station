@@ -944,13 +944,17 @@ export function toolApprovalPolicy(
       ? variant
       : provider;
   const declared = engineApprovalDecisions(engine);
-  const dataRequired =
+  // Older URL elicitations carry mode and URL fields without a form schema.
+  const requiresMcpInput =
     engine === 'codex' &&
     payload &&
-    Object.hasOwn(payload, 'requestedSchema') &&
-    !isEmptyMcpElicitationSchema(payload.requestedSchema);
+    (payload.mode === 'url' ||
+      (Object.hasOwn(payload, 'requestedSchema') &&
+        !isEmptyMcpElicitationSchema(payload.requestedSchema)));
   const once =
-    declared.once && payload?.approvalOnceUnavailable !== true && !dataRequired;
+    declared.once &&
+    payload?.approvalOnceUnavailable !== true &&
+    !requiresMcpInput;
   // Older ACP edit requests lack an engine marker. Their edit shape can
   // represent OpenCode's governed edit path, so only offer a one-call grant.
   const unclassifiedAcpEdit =

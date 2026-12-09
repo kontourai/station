@@ -369,6 +369,7 @@ export function RequestInspectionDialog({
             ) : (
               <ResponsiveSurfaceActions className="request-inspection-actions">
                 {approvalDecisions({
+                  onceLabel: 'Approve once',
                   canAllow:
                     result?.state !== 'open' || !result.approvalOnceUnavailable,
                 })
@@ -383,7 +384,7 @@ export function RequestInspectionDialog({
                         disabled={response.isPending || response.isError}
                         onClick={() => decide(kind)}
                       >
-                        {kind === 'accept' ? 'Approve once' : choice.label}
+                        {choice.label}
                       </Button>
                     );
                   })}

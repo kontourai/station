@@ -18,7 +18,7 @@ import type { ToolApprovalChoiceLimits } from '@kontourai/station-shared/tool-re
  *   station delegate events <task-id> [--after=<cursor>] [--on=<environment>] [--json]
  *   station delegate --session=<conversation-id> <message> [--on=<environment>] [--model=<id>] [--json]
  *   station delegate continue <legacy-id> <message> [--on=<environment>] [--model=<id>] [--json] (deprecated alias)
- *   station delegate respond <task-id> <request-id> <accept|acceptForSession|decline|cancel> [--on=<environment>] [--json]
+ *   station delegate respond <task-id> <request-id> <decision> [--on=<environment>] [--json]
  *   station delegate interrupt <task-id> [--on=<environment>] [--json]
  *   station delegate wait <task-id> [--on=<environment>] [--timeout=<seconds>]
  *     [--interval=<seconds>] [--json]
@@ -129,18 +129,16 @@ import {
   type OnRequestMode,
   resolveOnRequestMode,
 } from './model-options.js';
+import { terminalApprovalDecisions } from './operate/keys.js';
 import {
   approvalDecisionPlaceholder,
   buildApprovalsRespondCommand,
   shellQuote,
 } from './session-client.js';
 
-const VALID_DECISIONS: ApprovalDecision[] = [
-  'accept',
-  'acceptForSession',
-  'decline',
-  'cancel',
-];
+const VALID_DECISIONS = terminalApprovalDecisions().map(
+  ({ decision }) => decision,
+);
 
 /**
  * station#979 review r1 LOW fix: mirrors `session-client.ts`'s

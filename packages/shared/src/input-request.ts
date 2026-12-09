@@ -1048,6 +1048,7 @@ type ApprovalChoice =
   | { decision: 'cancel' };
 
 export interface ApprovalDecisionRequest {
+  onceLabel?: string;
   sessionGrantLabel?: string;
   serverGrantLabel?: string;
   ruleGrantLabel?: string;
@@ -1059,6 +1060,7 @@ export interface ApprovalDecisionRequest {
 
 /** Decisions the given approval can offer, after the request and caller's capabilities are resolved. */
 export function approvalDecisions({
+  onceLabel = 'Allow once',
   sessionGrantLabel,
   serverGrantLabel,
   ruleGrantLabel,
@@ -1071,7 +1073,7 @@ export function approvalDecisions({
   if (canAllow) {
     choices.push({
       id: 'allow-once',
-      label: 'Allow once',
+      label: onceLabel,
       effect: 'allow',
       scope: 'once',
       decision: 'accept',

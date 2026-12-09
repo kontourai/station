@@ -462,8 +462,8 @@ approval supports that scope. Individual approval choices include:
   Bash commands for this session", "Allow all WebFetch calls for this
   session"). Only this case mints a Station tool grant.
 - Copilot, OpenCode and the Station engine offer one-call approval. A
-  data-required Codex MCP request offers Deny, with Cancel also available
-  in the terminal. A restored notification drops choices the current
+  Codex MCP request that requires data or uses URL mode offers Deny, with
+  Cancel also available in the terminal. A restored notification drops choices the current
   request policy no longer offers.
 - A plain Claude Bash call whose suggestions carry one or two command-prefix
   allow rules (`npm ls *`, or `npm ls:*`) also offers the narrower choice

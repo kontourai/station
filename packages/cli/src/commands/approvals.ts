@@ -47,18 +47,16 @@ import {
   printJsonMode,
   requirePositional,
 } from './core-api.js';
+import { terminalApprovalDecisions } from './operate/keys.js';
 import {
   consumeSseFrames,
   resolveApprovalsAgentProvider,
   sessionProviderMatches,
 } from './session-client.js';
 
-const VALID_DECISIONS: ApprovalDecision[] = [
-  'accept',
-  'acceptForSession',
-  'decline',
-  'cancel',
-];
+const VALID_DECISIONS = terminalApprovalDecisions().map(
+  ({ decision }) => decision,
+);
 
 interface PendingApproval {
   threadId: string;

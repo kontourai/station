@@ -1022,6 +1022,7 @@ function PeerRequestDecisionActions({
     <>
       <div className="notice-actions">
         {approvalDecisions({
+          onceLabel: 'Allow',
           canAllow: !reference.approvalOnceUnavailable,
         }).map((choice) => {
           const decision = choice.decision;
@@ -1040,7 +1041,7 @@ function PeerRequestDecisionActions({
               }
               onClick={() => mutation.mutate(decision)}
             >
-              {decision === 'accept' ? 'Allow' : choice.label}
+              {choice.label}
             </NoticeAction>
           );
         })}
