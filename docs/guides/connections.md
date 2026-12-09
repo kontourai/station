@@ -2993,10 +2993,10 @@ The Customize, Guidance and Tool-server URLs have a single canonical route per c
 | Engines, including custom local commands | `/customize/engines` | `/connections/engines`, `/connections/acp`, `/connections/agent-apps`, `/connections/agents` |
 | Knowledge | `/customize/knowledge` | `/connections/knowledge`, `/developer/storage` |
 | Computers (not a Customize item) | `/connections/computers` | `/connections/environments` |
-| Skills | `/guidance?tab=skills` | `/skills`, and the retired `/playbooks`, `/prompts`, `/manage/prompts` |
-| Tool servers | `/customize/tools` | `/connections/tools`, `/integrations`, `/tools`, `/manage/integrations` |
+| Skills | `/skills` and `/skills?tab=browse` | `/guidance`, `/commands`, `/playbooks`, `/prompts`, `/manage/prompts`, `/registry/skills` |
+| Tool servers | `/customize/tools` and `/customize/tools/new?from=list` | `/connections/tools`, `/integrations`, `/tools`, `/manage/integrations`, `/registry/integrations` |
 | Apps | `/apps/discover`, `/apps/library` | `/registry`, `/registry/plugins` and any other `/registry/<segment>…` that is not a catalogue page (Discover), `/plugins`, `/manage/plugins` (Library), each in one step |
-| Catalogue pages | `/registry/:tab` for `skills`\|`integrations`\|`layouts`\|`kits`: Browse skills (from Skills), Browse tool servers (from Tools), Browse layouts (from a project's Add layout), Browse kits (no entry) | `/registry/agents` (Agents) |
+| Catalogue pages | `/registry/layouts` and `/registry/kits` | `/registry/agents` (Agents) |
 
 The connection section registry and `getPathForView` emit canonical routes.
 Navigation ingestion also normalizes the listed aliases, including old deep

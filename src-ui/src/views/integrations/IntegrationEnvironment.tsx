@@ -71,7 +71,7 @@ export function IntegrationEnvironment({
             value={value}
             placeholder={
               editForm.secretEnvKeys?.includes(key)
-                ? 'Set — enter to replace'
+                ? 'Enter a new value to replace'
                 : 'Secret value'
             }
             aria-label={`${key || 'New variable'} secret value`}

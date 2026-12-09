@@ -120,9 +120,8 @@ export function IntegrationsView({
   return (
     <div className="tool-server-list content-stack">
       <div className="content-stack">
-        <div
+        <section
           className="tool-server-flow"
-          role="group"
           aria-label="How tool servers reach chats"
         >
           <Tag>Tool server</Tag>
@@ -130,7 +129,7 @@ export function IntegrationsView({
           <Tag>Agents you give it to</Tag>
           <span aria-hidden="true">→</span>
           <Tag>Their chats</Tag>
-        </div>
+        </section>
         <p className="tool-server-muted">
           Add a tool server once. Agents you give it to can use it in new chats.
         </p>
@@ -145,7 +144,7 @@ export function IntegrationsView({
       />
       {list.error && (
         <ErrorState
-          title="Could not load tool servers"
+          title="Couldn’t reach your tool servers"
           action={<Button onClick={() => void list.refetch()}>Retry</Button>}
         />
       )}
@@ -413,7 +412,7 @@ function ToolServerEditor({
   if (!form) {
     return detail.error ? (
       <ErrorState
-        title="Could not load the tool server"
+        title="Tool server unavailable"
         action={<Button onClick={() => void detail.refetch()}>Retry</Button>}
       />
     ) : (

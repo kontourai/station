@@ -257,7 +257,7 @@ export function DiscoverView() {
                   <button
                     type="button"
                     className="discover__link"
-                    onClick={() => navigate('/guidance?tab=skills')}
+                    onClick={() => navigate('/skills')}
                   >
                     Skills
                   </button>

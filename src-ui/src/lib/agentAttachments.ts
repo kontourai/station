@@ -39,3 +39,10 @@ export function toolServerUsers(
   }
   return users;
 }
+
+export function skillUsers(
+  skill: string,
+  agents: readonly Pick<EnrichedAgentProjection, 'name' | 'skills' | 'slug'>[],
+) {
+  return agents.filter((agent) => agent.skills?.includes(skill));
+}

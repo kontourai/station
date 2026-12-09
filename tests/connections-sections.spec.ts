@@ -109,7 +109,7 @@ const SECTIONS: ReadonlyArray<{
   },
   {
     path: '/customize/tools',
-    title: 'Tools',
+    title: 'Tool servers',
     addLabel: 'Add tool server',
     addPath: '/customize/tools/new',
   },
@@ -334,7 +334,7 @@ async function seedRoutes(
 
   await page.route('**/integrations**', async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const path = new URL(request.url()).pathname.replace(/^\/api(?=\/)/, '');
     const method = request.method();
 
     if (path === '/integrations' && method === 'GET') {
@@ -456,7 +456,7 @@ test.describe('Customize page', () => {
       ['/connections/providers', '/customize/providers', 'Providers'],
       ['/connections/engines', '/customize/engines', 'Engines'],
       ['/connections/acp', '/customize/engines', 'Engines'],
-      ['/connections/tools', '/customize/tools', 'Tools'],
+      ['/connections/tools', '/customize/tools', 'Tool servers'],
       ['/connections/knowledge', '/customize/knowledge', 'Knowledge'],
     ] as const) {
       await page.goto(legacy);
@@ -598,7 +598,7 @@ test.describe('Customize page', () => {
     );
   });
 
-  test('a built-in tool server shows a Built in tag with no Delete; a user tool server keeps Delete', async ({
+  test('a built-in tool server has Turn off and an added tool server has Remove', async ({
     page,
   }) => {
     const builtin: Integration = {
@@ -608,6 +608,7 @@ test.describe('Customize page', () => {
       displayName: 'Station Docs',
       description: 'Built-in Station documentation search.',
       enabled: true,
+      transport: 'stdio',
     };
     const userServer: Integration = {
       id: 'browser-tools',
@@ -622,26 +623,23 @@ test.describe('Customize page', () => {
     };
     await seedRoutes(page, { integrations: [builtin, userServer] });
 
-    await page.goto('/customize/tools');
-
-    await page.getByRole('button', { name: /Station Docs/ }).click();
-    await expect(page).toHaveURL(/\/customize\/tools\/station-docs$/);
-    const detailPanel = page.locator('.integration-editor-panel');
+    await page.goto('/customize/tools/station-docs');
     await expect(
-      detailPanel.getByText('Built in', { exact: true }),
+      page.getByRole('heading', { name: 'Station Docs', exact: true }),
     ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'More tool server actions' })
+      .click();
     await expect(
-      detailPanel.getByRole('button', { name: 'Delete', exact: true }),
-    ).toHaveCount(0);
-
-    await page.getByRole('button', { name: /Browser Tools/ }).click();
-    await expect(page).toHaveURL(/\/customize\/tools\/browser-tools$/);
-    await expect(
-      detailPanel.getByText('Built in', { exact: true }),
-    ).toHaveCount(0);
-    await expect(
-      detailPanel.getByRole('button', { name: 'Delete', exact: true }),
+      page.getByRole('menuitem', { name: 'Turn off' }),
     ).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Remove' })).toHaveCount(0);
+
+    await page.goto('/customize/tools/browser-tools');
+    await page
+      .getByRole('button', { name: 'More tool server actions' })
+      .click();
+    await expect(page.getByRole('menuitem', { name: 'Remove' })).toBeVisible();
   });
 });
 
@@ -903,7 +901,9 @@ test.describe('Customize items at 390x844', () => {
     expect(noHorizontalScroll).toBe(true);
   });
 
-  test('a built-in tool server hides Delete at 390 too', async ({ page }) => {
+  test('a built-in tool server keeps Remove out of the menu at 390 too', async ({
+    page,
+  }) => {
     const builtin: Integration = {
       id: 'station-docs',
       kind: 'mcp',
@@ -914,16 +914,18 @@ test.describe('Customize items at 390x844', () => {
     };
     await seedRoutes(page, { integrations: [builtin] });
 
-    await page.goto('/customize/tools');
-    await page.getByRole('button', { name: /Station Docs/ }).click();
-
-    const detailPanel = page.locator('.integration-editor-panel');
+    await page.goto('/customize/tools/station-docs');
     await expect(
-      detailPanel.getByText('Built in', { exact: true }),
+      page.getByRole('heading', { name: 'Station Docs', exact: true }),
     ).toBeVisible();
+
+    await page
+      .getByRole('button', { name: 'More tool server actions' })
+      .click();
     await expect(
-      detailPanel.getByRole('button', { name: 'Delete', exact: true }),
-    ).toHaveCount(0);
+      page.getByRole('menuitem', { name: 'Turn off' }),
+    ).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Remove' })).toHaveCount(0);
   });
 
   test('the Engines rows render at 390 with no horizontal document scroll', async ({

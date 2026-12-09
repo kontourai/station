@@ -10,6 +10,7 @@ import { WriteOutcome } from '../../components/WriteOutcome';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 
 type Action = 'check' | 'enable' | 'disable';
+type ActionRequest = { action: Action; executionReview?: string };
 
 const PENDING: Record<Action, string> = {
   check: 'Checking…',
@@ -27,35 +28,38 @@ export function useToolServerActions(
   const check = useReconnectIntegrationMutation();
   const enabled = useSetIntegrationEnabledMutation();
   const [action, setAction] = useState<Action>('check');
-  const [confirm, setConfirm] = useState<Action>();
-  const write = useConfirmedWrite<Action, IntegrationLifecycleResult>({
-    write: async (next) =>
+  const [confirm, setConfirm] = useState<ActionRequest>();
+  const write = useConfirmedWrite<ActionRequest, IntegrationLifecycleResult>({
+    write: async ({ action: next, executionReview }) =>
       next === 'check'
         ? check.mutateAsync(
-            server.executionReview
-              ? { id: server.id, executionReview: server.executionReview }
-              : server.id,
+            executionReview ? { id: server.id, executionReview } : server.id,
           )
-        : enabled.mutateAsync({ id: server.id, enabled: next === 'enable' }),
+        : enabled.mutateAsync({
+            id: server.id,
+            enabled: next === 'enable',
+            executionReview: next === 'enable' ? executionReview : undefined,
+          }),
     onSaved: (result) => {
       if (result) onResult(result);
     },
   });
 
-  function run(next: Action) {
-    setAction(next);
+  function run(next: ActionRequest) {
+    setAction(next.action);
     void write.run(next);
   }
 
   function request(next: Action) {
+    const request = { action: next, executionReview: server.executionReview };
     if (
       next !== 'disable' &&
       (server.transport === 'stdio' || !!server.command) &&
       !server.builtin
     ) {
-      setConfirm(next);
+      setConfirm(request);
     } else {
-      run(next);
+      run(request);
     }
   }
 
@@ -80,10 +84,12 @@ export function useToolServerActions(
       <ConfirmModal
         isOpen
         title={
-          confirm === 'check' ? 'Run a check?' : 'Turn on this tool server?'
+          confirm.action === 'check'
+            ? 'Run a check?'
+            : 'Turn on this tool server?'
         }
         message={LOCAL_TOOL_SERVER_NOTICE}
-        confirmLabel={confirm === 'check' ? 'Run a check' : 'Turn on'}
+        confirmLabel={confirm.action === 'check' ? 'Run a check' : 'Turn on'}
         variant="warning"
         onCancel={() => setConfirm(undefined)}
         onConfirm={() => {

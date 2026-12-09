@@ -543,7 +543,7 @@ release delivery.
 | Execution episode | **Session** |
 | The navigable record of what one chat drew on and produced (inputs, execution, sources, outputs, kept results), whole or scoped to one answer | **Chat inventory**, part of **Basis**. An answer's **Basis** chip opens it scoped to that answer; the dock's More menu opens the whole chat. Never "Session inventory" in Station's UI. The developer contract keeps the name: `@kontourai/station-contracts/session-inventory`, the SDK's `useSessionInventoryQuery`, and the portable MCP App's server identity (its visible text says Chat inventory) |
 | One agent working through a request from start to stop | **Agent run** (the Settings card is **Agent runs**) |
-| An authored instruction a user or agent can reuse (some are runnable as `/command`) | **Skill** — the page is **Skills** (`/guidance`, with a Commands tab) |
+| An authored instruction a user or agent can reuse (some are runnable as `/command`) | **Skill** — the page is **Skills** (`/skills`, with a Has a command filter) |
 | The live transcript's map of user turns, and stepping between them | **Conversation turns** (the desktop gutter's name; contributors call it the turn rail); **Previous turn** / **Next turn** on desktop, or **Browse turns** in the chat More menu on desktop and phones. History replay's separate view is **History** |
 | An automation's state | **Active**, **Paused** or **Running**, as a word beside the row, never a clickable "on"/"off"; **Done** for a one-time automation that has had its run, and **Missed** for one whose time came while Station was off and was recorded missed (more than 6 hours late) instead of run; neither runs again. Station turning one off after repeated runs that didn't work (failed, or ended unknown) is **Paused** with the flag **Paused itself after N runs that didn't work**, and its own page opens with the notice **Paused itself after N runs in a row that didn't work** and the reason they shared; such runs that have not paused it are the flag **Last N runs didn't work**. Not "failed" for that count: it includes runs whose outcome is unknown |
 | `missing_prerequisites` | name what's missing (e.g. "AWS credentials required") |
@@ -585,13 +585,11 @@ and [reset command](reference/cli.md#home-reset) for the separate outcomes.
   first-release design; the `noun-consistency-gate` enforces it), **Engine** in
   Engines, **Model** for the option selected within a provider. Station/external and model/agent
   distinctions remain execution properties.
-- **Guidance → Skills (#2144):** the page a reader reaches at `/guidance` is
-  labelled **Skills** — in Customize, in the command palette, and
-  as its own `h1`. The rename is user-facing only: the `/guidance` route, the
-  `guidance` navigation view, the `guidance` destination id and the tab memory
-  key are unchanged, `/skills` still redirects to `/guidance?tab=skills`, and
-  "guidance" survives as a palette keyword so the retired word still finds the
-  surface. Commands remains a tab on that page, not a separate label.
+- **Skills:** `/skills` opens the same page from Customize and the command
+  palette. The **Your skills** tab includes **Has a command**. The **Browse**
+  tab shows published skills from the sources used in Apps › Discover.
+  Older Guidance, Prompts, Playbooks and Commands addresses redirect to
+  Skills.
 - **Data model:** `ConnectionKind` is `'model' | 'agent'`; Agent execution uses
   `agentConnectionId`; execution mode is `'external' | 'station'`; and adapter
   capability derives from `engineId` plus the engine capability matrix. Agent

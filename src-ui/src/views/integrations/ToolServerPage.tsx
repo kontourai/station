@@ -322,7 +322,7 @@ export function ToolServerPage({
                   }
                 />
               ) : (
-                <p>No tools were found.</p>
+                <p>This server returned an empty tool list.</p>
               )}
             </PageSection>
           )}

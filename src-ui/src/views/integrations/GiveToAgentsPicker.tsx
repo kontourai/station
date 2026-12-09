@@ -137,7 +137,9 @@ function Picker({ source, onClose }: Parameters<typeof GiveToAgentsPicker>[0]) {
             Agents ask before using this server in ordinary chats. Existing
             Autopilot consent can still apply during an Autopilot run.
           </p>
-          {candidates.length === 0 && <p>No agents to add.</p>}
+          {candidates.length === 0 && (
+            <p>Create an agent in Customize to give it this server.</p>
+          )}
           {candidates.map((agent) => {
             const writable = agent.project
               ? access.data?.projects.some(

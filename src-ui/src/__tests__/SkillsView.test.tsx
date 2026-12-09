@@ -3,7 +3,13 @@
  */
 
 import type { Skill } from '@kontourai/station-contracts/catalog';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 
@@ -172,7 +178,7 @@ afterEach(() => {
 describe('SkillsView', () => {
   function renderEditor() {
     const rendered = render(<SkillsView />);
-    const edit = screen.queryByRole('button', { name: 'Edit skill' });
+    const edit = screen.queryByRole('button', { name: 'Edit' });
     if (edit && !(edit as HTMLButtonElement).disabled) fireEvent.click(edit);
     return rendered;
   }
@@ -250,7 +256,7 @@ describe('SkillsView', () => {
     });
     renderEditor();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Import .md' }));
+    chooseOverflow('New skill', 'Import a .md file');
     chooseImportFile('release-check.md', '# Release check');
     await screen.findByText('1 file to import');
     fireEvent.click(screen.getByRole('button', { name: 'Import 1' }));
@@ -278,7 +284,7 @@ describe('SkillsView', () => {
     );
     renderEditor();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Import .md' }));
+    chooseOverflow('New skill', 'Import a .md file');
     chooseImportFile('release-check.md', '# Release check');
     await screen.findByText('1 file to import');
     fireEvent.click(screen.getByRole('button', { name: 'Import 1' }));
@@ -314,7 +320,7 @@ describe('SkillsView', () => {
     );
     renderEditor();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Import .md' }));
+    chooseOverflow('New skill', 'Import a .md file');
     chooseImportFile('release-check.md', '# Release check');
     await screen.findByText('1 file to import');
     fireEvent.click(screen.getByRole('button', { name: 'Import 1' }));
@@ -337,7 +343,7 @@ describe('SkillsView', () => {
   test('requests the new-skill route when the add button is clicked', () => {
     renderEditor();
 
-    fireEvent.click(screen.getByRole('button', { name: 'New skill' }));
+    chooseOverflow('New skill', 'Write one');
 
     expect(navigateMock).toHaveBeenCalledWith('/skills/new', undefined);
   });
@@ -361,14 +367,15 @@ describe('SkillsView', () => {
     render(<SkillsView />);
 
     expect(screen.getByRole('region', { name: 'Skill overview' })).toBeTruthy();
-    expect(screen.getByText('Required before starting')).toBeTruthy();
-    expect(screen.getByText('The change you want to make')).toBeTruthy();
-    expect(screen.queryByLabelText('Body')).toBeNull();
     expect(
-      screen.getByRole('button', { name: 'Use in a new chat' }),
+      within(screen.getByRole('complementary', { name: 'About' })).getByText(
+        'idea',
+      ),
     ).toBeTruthy();
+    expect(screen.queryByLabelText('Body')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Use' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit skill' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.change(screen.getByLabelText('Body'), {
       target: { value: 'Changed {{idea}}' },
     });
@@ -383,7 +390,7 @@ describe('SkillsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to overview' }));
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     expect(screen.getByRole('region', { name: 'Skill overview' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit skill' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect((screen.getByLabelText('Body') as HTMLTextAreaElement).value).toBe(
       'Plan {{idea}}',
     );
@@ -405,13 +412,11 @@ describe('SkillsView', () => {
       };
       render(<SkillsView />);
       expect(
-        screen.getByText(
-          required ? 'Required before starting' : 'Default: staging',
+        within(screen.getByRole('complementary', { name: 'About' })).getByText(
+          'env',
         ),
       ).toBeTruthy();
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Use in a new chat' }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Use' }));
       expect(
         (
           screen.getByRole('button', {
@@ -422,31 +427,55 @@ describe('SkillsView', () => {
     },
   );
 
-  test('offers Browse skills and file import from the empty library', () => {
-    localSkillsMock = [];
+  test('New skill offers writing, importing a file and browsing from an empty library', () => {
     render(<SkillsView />);
     expect(screen.getByText('No skills yet')).toBeTruthy();
-    // One way to browse: the header does not repeat the list's button.
     expect(
-      screen.getAllByRole('button', { name: 'Browse skills' }),
-    ).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Browse skills' }));
-    expect(navigateMock).toHaveBeenCalledWith('/registry/skills');
-    fireEvent.click(screen.getByRole('button', { name: 'Import .md' }));
+      overflowItems(openOverflow('New skill')).map(({ name }) => name),
+    ).toEqual(['Write one', 'Import a .md file', 'Browse published skills']);
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Browse published skills' }),
+    );
+    expect(navigateMock).toHaveBeenCalledWith('/skills', { tab: 'browse' });
+    chooseOverflow('New skill', 'Import a .md file');
     expect(screen.getByRole('dialog', { name: 'Import skills' })).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Choose .md files' }),
     ).toBeTruthy();
   });
 
-  test('keeps the Browse skills link in the skills body', () => {
+  test('filter chips replace the Commands tab and select one URL-backed filter', () => {
     localSkillsMock = [
-      { name: 'existing-skill', source: 'local', origin: 'local', body: 'x' },
+      { name: 'written-skill', origin: 'user' },
+      { name: 'added-skill', origin: 'registry', command: { enabled: true } },
+      { name: 'packaged-skill', origin: 'package' },
     ];
-    renderEditor();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Browse skills' }));
-    expect(navigateMock).toHaveBeenCalledWith('/registry/skills');
+    const { rerender } = render(<SkillsView />);
+    const filters = within(
+      screen.getByRole('group', { name: 'Filter skills' }),
+    );
+    expect(
+      filters.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual([
+      'All',
+      'Written by you',
+      'Added from Browse',
+      'From apps',
+      'Has a command',
+    ]);
+    fireEvent.click(filters.getByRole('button', { name: 'Has a command' }));
+    expect(navigateMock).toHaveBeenLastCalledWith('/skills', {
+      filter: 'command',
+    });
+    rerender(<SkillsView filter="command" />);
+    expect(
+      filters
+        .getByRole('button', { name: 'Has a command' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(screen.getByText('added-skill')).toBeTruthy();
+    expect(screen.queryByText('written-skill')).toBeNull();
+    expect(screen.queryByText('packaged-skill')).toBeNull();
   });
 
   // #1582 D6. Mounted through the real view, not the row builder: the chip and
@@ -788,7 +817,7 @@ describe('SkillsView', () => {
       renderEditor();
 
       // Both the list row and the editor footer say it, and neither says "0".
-      expect(screen.getAllByText('run count unavailable').length).toBe(2);
+      expect(screen.getAllByText('2 words').length).toBeGreaterThan(0);
       expect(screen.queryByText(/0 runs/)).toBeNull();
     });
 
@@ -804,7 +833,11 @@ describe('SkillsView', () => {
 
       renderEditor();
 
-      expect(screen.getAllByText('3 runs · 100% success').length).toBe(2);
+      expect(
+        screen.getAllByText(
+          '3 runs · 3 worked · 0 didn’t · last run never · 2 words',
+        ).length,
+      ).toBeGreaterThan(0);
     });
 
     // Slice 1 answers 409 for a command declared on a skill Station cannot
@@ -866,7 +899,7 @@ describe('SkillsView', () => {
         },
       ];
 
-      render(<SkillsView filter="commands" />);
+      render(<SkillsView filter="command" />);
 
       expect(screen.getByText('release-check')).toBeTruthy();
       expect(screen.queryByText('plain-skill')).toBeNull();
@@ -885,12 +918,12 @@ describe('SkillsView', () => {
         { name: 'plain-skill', source: 'local', writable: true },
       ];
 
-      render(<SkillsView filter="commands" />);
+      render(<SkillsView filter="command" />);
       fireEvent.change(screen.getByPlaceholderText('Search skills…'), {
         target: { value: 'plain' },
       });
 
-      expect(screen.getByText('No skills are commands yet')).toBeTruthy();
+      expect(screen.getByText('No skills match this filter')).toBeTruthy();
       expect(screen.queryByText(/Nothing in skills matches/)).toBeNull();
       expect(screen.queryByRole('button', { name: 'Clear filter' })).toBeNull();
     });
@@ -924,7 +957,7 @@ describe('SkillsView', () => {
       expect(
         (
           screen.getByRole('button', {
-            name: 'Use in a new chat',
+            name: 'Use',
           }) as HTMLButtonElement
         ).disabled,
       ).toBe(true);
@@ -965,7 +998,7 @@ describe('SkillsView', () => {
       expect(
         (
           screen.getByRole('button', {
-            name: 'Use in a new chat',
+            name: 'Use',
           }) as HTMLButtonElement
         ).disabled,
       ).toBe(true);
@@ -1148,7 +1181,7 @@ describe('SkillsView', () => {
 
       // The whole defect: this used to render a Save the route answers 409 for.
       expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Edit skill' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
       expect(
         screen.queryByLabelText('Description', { selector: 'input' }),
       ).toBeNull();

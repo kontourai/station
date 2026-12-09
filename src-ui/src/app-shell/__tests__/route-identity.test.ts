@@ -84,7 +84,7 @@ const REPLAYS: Array<[string, NavigationView, NavigationView]> = [
   [
     'a different Guidance tab',
     { type: 'guidance', tab: 'skills' },
-    { type: 'guidance', tab: 'commands' },
+    { type: 'guidance', tab: 'browse' },
   ],
   [
     'a different Registry tab',
@@ -127,7 +127,7 @@ const DOES_NOT_REPLAY: Array<[string, NavigationView, NavigationView]> = [
   [
     'the same Guidance tab reached via an alias redirect',
     { type: 'guidance', tab: 'skills' },
-    { type: 'guidance', tab: 'skills', redirectFromAlias: true },
+    { type: 'guidance', tab: 'skills', filter: 'command' },
   ],
 ];
 

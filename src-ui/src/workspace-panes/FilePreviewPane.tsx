@@ -33,6 +33,7 @@ import { IconButton } from '../components/IconButton';
 import { ImageInspector } from '../components/ImageInspector';
 import { CheckGlyph, CopyGlyph } from '../components/icons/Glyph';
 import { LazyBoundary } from '../components/LazyBoundary';
+import { RenderedSourceToggle } from '../components/RenderedSourceToggle';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { ToolControls } from '../components/ToolControls';
 import { useNavigation } from '../contexts/NavigationContext';
@@ -781,28 +782,17 @@ function MarkdownPreviewToolbar({
 }) {
   return (
     <div className="workspace-file-preview__toolbar">
-      <fieldset className="segmented workspace-file-preview__segmented">
-        <legend className="workspace-file-preview__visually-hidden">
-          Markdown preview mode
-        </legend>
-        <button
-          type="button"
-          className="segmented__option"
-          aria-pressed={mode === 'rendered'}
-          disabled={forcedSource}
-          onClick={() => updateMode('rendered')}
-        >
-          Rendered
-        </button>
-        <button
-          type="button"
-          className="segmented__option"
-          aria-pressed={mode === 'source'}
-          onClick={() => updateMode('source')}
-        >
-          Source
-        </button>
-      </fieldset>
+      <RenderedSourceToggle
+        className="workspace-file-preview__segmented"
+        mode={mode}
+        onChange={updateMode}
+        forcedSource={forcedSource}
+        labels={{
+          group: 'Markdown preview mode',
+          rendered: 'Rendered',
+          source: 'Source',
+        }}
+      />
       <PreviewRangeStatus
         previewRange={preview.lineRange}
         requestedRange={state.lineRange}

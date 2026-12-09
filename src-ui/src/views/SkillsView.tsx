@@ -21,13 +21,23 @@ import {
 } from '@kontourai/station-sdk';
 import { useSetupImportSourcesQuery } from '@kontourai/station-sdk/setup-imports-query';
 import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { ActionOverflowMenu } from '../components/ActionOverflowMenu';
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
 import { DetailHeader } from '../components/DetailHeader';
+import { FilterChips } from '../components/FilterChips';
 import { EngineGlyph } from '../components/icons/Glyph';
 import { ImportSkillsModal } from '../components/modals/ImportSkillsModal';
 import { SkillRunModal } from '../components/modals/SkillRunModal';
+import { PageFrameActions } from '../components/page-frame';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
 import { CodexPromptImportDialog } from '../components/setup/CodexPromptImportDialog';
 import { ErrorState, SkeletonBlock } from '../components/state';
@@ -41,23 +51,29 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { useToast } from '../contexts/ToastContext';
 import { useLaunchChat } from '../hooks/useActiveChatSessions';
 import { useCloseShortcut } from '../hooks/useCloseShortcut';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { useUrlSelection } from '../hooks/useUrlSelection';
+import { skillUsers } from '../lib/agentAttachments';
 import { stationViewReadQueryOptions } from '../lib/queryDefaults';
+import type { SkillFilter } from '../types';
 import { userFacingErrorMessage } from '../utils/errorText';
+import { formatDateTime } from '../utils/relativeTime';
 import { describeStationFailure } from '../utils/stationFailure';
 import { SkillCommandSection } from './skills/SkillCommandSection';
+import { SkillContentPreview } from './skills/SkillContentPreview';
 import {
   buildSkillFilename,
   buildSkillListItems,
   buildSkillPayload,
   EMPTY_SKILL_FORM,
   filterSkills,
-  formatSkillStatsSummary,
+  formatSkillDetailStats,
   formCommandWord,
   formVariables,
   SKILLS_SUBTITLE,
   type SkillForm,
+  skillAddedAt,
   skillDetailToForm,
   skillSourceLabel,
 } from './skills/skill-view-utils';
@@ -139,13 +155,22 @@ function skillMutationRefusal(error: unknown): SkillWriteRefusal | undefined {
   };
 }
 
+const FILTERS: readonly { value: SkillFilter | 'all'; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'written', label: 'Written by you' },
+  { value: 'added', label: 'Added from Browse' },
+  { value: 'apps', label: 'From apps' },
+  { value: 'command', label: 'Has a command' },
+];
+
 export function SkillsView({
   basePath = '/skills',
   filter,
+  browse,
 }: {
   basePath?: string;
-  /** `commands` narrows the list to command-enabled skills. */
-  filter?: 'commands';
+  filter?: SkillFilter;
+  browse?: ReactNode;
 }) {
   const { selectedId: rawSelectedId } = useUrlSelection(basePath);
   const selectedId = rawSelectedId === 'new' ? null : rawSelectedId;
@@ -193,20 +218,12 @@ export function SkillsView({
     (id: string) =>
       navigate(
         `${basePath}/${encodeURIComponent(id)}`,
-        basePath === '/guidance'
-          ? { tab: 'skills', filter: filter ?? null }
-          : undefined,
+        filter ? { filter } : undefined,
       ),
     [basePath, filter, navigate],
   );
   const deselect = useCallback(
-    () =>
-      navigate(
-        basePath,
-        basePath === '/guidance'
-          ? { tab: 'skills', filter: filter ?? null }
-          : undefined,
-      ),
+    () => navigate(basePath, filter ? { filter } : undefined),
     [basePath, filter, navigate],
   );
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -270,7 +287,7 @@ export function SkillsView({
   const skills = localSkills;
 
   const filtered = useMemo(
-    () => filterSkills(skills, search, filter === 'commands'),
+    () => filterSkills(skills, search, filter),
     [skills, search, filter],
   );
 
@@ -295,13 +312,9 @@ export function SkillsView({
   // nothing" the moment a stale query also happens to be typed. Search
   // alone emptying a populated tab still routes to FilteredEmpty.
   const tabFiltered = useMemo(
-    () => filterSkills(skills, '', filter === 'commands'),
+    () => filterSkills(skills, '', filter),
     [skills, filter],
   );
-  // No skill at all (not merely none on the Commands tab): the list's empty
-  // state carries the two ways to add one, so the header link is dropped.
-  const librarySettledEmpty = !isLoading && !skillsError && skills.length === 0;
-
   const selected = skills.find((skill) => skill.name === selectedId);
   const selectedSkillName =
     !isCreating && selected?.installed ? selected.name : undefined;
@@ -333,7 +346,7 @@ export function SkillsView({
   const newSkillForm: SkillForm = useMemo(
     () => ({
       ...EMPTY_SKILL_FORM,
-      commandEnabled: filter === 'commands',
+      commandEnabled: filter === 'command',
     }),
     [filter],
   );
@@ -413,9 +426,7 @@ export function SkillsView({
       deselect();
       return;
     }
-    // Escape is a dismissal: return to `/` and whatever occupies `main`, not
-    // to Home by name (#1523).
-    navigate('/');
+    navigate('/customize');
   });
 
   useEffect(() => {
@@ -631,253 +642,247 @@ export function SkillsView({
     ? skillSourceLabel(selected.origin)
     : 'Source unrecorded';
   const writeRefusal = mutationRefusal ?? selected?.writeRefusal;
-  const statsSummary = selected ? formatSkillStatsSummary(selected) : null;
+  const statsSummary =
+    selected && selectedSkillDetail
+      ? formatSkillDetailStats(selected, selectedSkillDetail.body ?? '')
+      : undefined;
+  const mobile = useIsMobile();
   const showEditor = isCreating || isEditing;
   const variables = formVariables(form);
   const commandWord = selected ? resolveSkillCommandName(selected) : null;
   const savePending =
     createLocalMutation.isPending || updateLocalMutation.isPending;
 
+  function toggleEditing() {
+    if (!isEditing) {
+      setIsEditing(true);
+      return;
+    }
+    guard(() => {
+      if (selectedSkillDetail) setForm(skillDetailToForm(selectedSkillDetail));
+      setDirty(false);
+      setIsEditing(false);
+    });
+  }
+
+  const edit =
+    !isCreating && selected && editableLocal ? (
+      <Button
+        size="sm"
+        disabled={detailBusy || savePending}
+        onClick={toggleEditing}
+      >
+        {isEditing ? 'Back to overview' : 'Edit'}
+      </Button>
+    ) : null;
+  const use =
+    selected && !showEditor ? (
+      <Button
+        size="sm"
+        variant="primary"
+        onClick={() => setShowRunModal(true)}
+        disabled={detailBusy || !form.body.trim()}
+      >
+        Use
+      </Button>
+    ) : null;
+  const attached = selected ? skillUsers(selected.name, agents) : [];
+  const added = skillAddedAt(selected, selectedSkillDetail?.installedAt);
+
   return (
     <div className="pane-host skills-view">
-      <SplitPaneLayout
-        label="skills"
-        title="Your skills"
-        subtitle={SKILLS_SUBTITLE}
-        items={items}
-        loading={isLoading}
-        error={skillsError}
-        onRetry={() => void refetchSkills()}
-        listErrorTitle="Couldn't load skills"
-        selectedId={splitPaneSelectedId}
-        onSelect={handleSelectSkill}
-        onDeselect={handleDeselectSkill}
-        onSearch={setSearch}
-        searchValue={search}
-        searchInputRef={searchInputRef}
-        listFilteredEmptyNoun="skills"
-        collectionEmpty={tabFiltered.length === 0}
-        searchPlaceholder="Search skills…"
-        onAdd={handleAddSkill}
-        addLabel="New skill"
-        listEmptyTitle={
-          filter === 'commands' ? 'No skills are commands yet' : 'No skills yet'
-        }
-        listEmptyDescription={
-          filter === 'commands'
-            ? 'Open a skill and turn on "Runnable as a slash command" to give it a /command.'
-            : 'Reusable instructions an agent can follow.'
-        }
-        headerActions={
-          librarySettledEmpty ? undefined : (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => navigate('/registry/skills')}
-            >
-              Browse skills
-            </Button>
-          )
-        }
-        emptyIcon={<EngineGlyph />}
-        emptyTitle="Select a skill to see what it does"
-        emptyDescription="Choose a skill to see what it does and use it in a new chat."
-        listIntro={
-          <>
-            {/* List chrome sits above the rows, not in a footer: a footer over
-                a scrolling list shares its place with the rows a scroll
-                reaches. */}
-            <div className="skill-library__list-actions">
-              {librarySettledEmpty ? (
-                <button
-                  type="button"
-                  className="split-pane__add-btn"
-                  onClick={() => navigate('/registry/skills')}
-                >
-                  Browse skills
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="split-pane__add-btn split-pane__add-btn--secondary"
-                  aria-pressed={filter === 'commands'}
-                  onClick={() =>
-                    navigate(basePath, {
-                      tab: 'skills',
-                      filter: filter === 'commands' ? null : 'commands',
-                    })
-                  }
-                >
-                  Commands only
-                </button>
-              )}
-              <button
-                type="button"
-                className="split-pane__add-btn split-pane__add-btn--secondary"
-                onClick={() => {
-                  setImportResults(null);
-                  setShowImportModal(true);
-                }}
-                disabled={importSkillsMutation.isPending}
-              >
-                {importSkillsMutation.isPending ? 'Importing…' : 'Import .md'}
-              </button>
+      <PageFrameActions>
+        <ActionOverflowMenu
+          label="New skill"
+          triggerText="New skill"
+          actions={[
+            { key: 'write', label: 'Write one', onSelect: handleAddSkill },
+            {
+              key: 'file',
+              label: 'Import a .md file',
+              disabled: importSkillsMutation.isPending,
+              onSelect: () => {
+                setImportResults(null);
+                setShowImportModal(true);
+              },
+            },
+            ...(codexPromptsAvailable
+              ? [
+                  {
+                    key: 'codex',
+                    label: 'Import from Codex…',
+                    onSelect: () => setShowCodexImport(true),
+                  },
+                ]
+              : []),
+            {
+              key: 'browse',
+              label: 'Browse published skills',
+              onSelect: () => navigate('/skills', { tab: 'browse' }),
+            },
+          ]}
+        />
+      </PageFrameActions>
+      {browse ?? (
+        <SplitPaneLayout
+          label="skills"
+          title="Your skills"
+          subtitle={SKILLS_SUBTITLE}
+          items={items}
+          loading={isLoading}
+          error={skillsError}
+          onRetry={() => void refetchSkills()}
+          listErrorTitle="Couldn't load skills"
+          selectedId={splitPaneSelectedId}
+          onSelect={handleSelectSkill}
+          onDeselect={handleDeselectSkill}
+          onSearch={setSearch}
+          searchValue={search}
+          searchInputRef={searchInputRef}
+          listFilteredEmptyNoun="skills"
+          collectionEmpty={tabFiltered.length === 0}
+          searchPlaceholder="Search skills…"
+          listEmptyTitle={
+            filter ? 'No skills match this filter' : 'No skills yet'
+          }
+          listEmptyDescription={
+            filter ? undefined : 'Reusable instructions an agent can follow.'
+          }
+          emptyIcon={<EngineGlyph />}
+          emptyTitle="Select a skill"
+          listIntro={
+            <div className="skill-library__filters">
+              <FilterChips
+                label="Filter skills"
+                options={FILTERS}
+                value={filter ?? 'all'}
+                onSelect={(choice) =>
+                  navigate(basePath, {
+                    filter: choice === 'all' ? null : choice,
+                  })
+                }
+              />
             </div>
-            {/* Its own row: the list's action row carries at most two
-                labelled actions. The Skills page's New skill menu (first-run-08
-                change 4) is where this entry moves when the page gains it. */}
-            {codexPromptsAvailable && (
-              <div className="skill-library__codex-import-row">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setShowCodexImport(true)}
-                >
-                  Import from Codex…
-                </Button>
-              </div>
-            )}
-          </>
-        }
-      >
-        {(editableLocal || selected) && (
-          <div className="skill-detail">
-            <DetailHeader
-              title={
-                isCreating
-                  ? 'New skill'
-                  : form.name || selected?.name || 'Edit skill'
-              }
-              badge={
-                dirty
-                  ? { label: 'unsaved', variant: 'warning' as const }
-                  : undefined
-              }
-            >
-              <ActionRow
-                overflowLabel="More skill actions"
-                secondary={
-                  !isCreating && selected && editableLocal ? (
-                    <Button
-                      size="sm"
-                      disabled={detailBusy || savePending}
-                      onClick={() => {
-                        if (!isEditing) {
-                          setIsEditing(true);
-                          return;
-                        }
-                        guard(() => {
-                          if (selectedSkillDetail) {
-                            setForm(skillDetailToForm(selectedSkillDetail));
-                          }
-                          setDirty(false);
-                          setIsEditing(false);
-                        });
-                      }}
-                    >
-                      {isEditing ? 'Back to overview' : 'Edit skill'}
-                    </Button>
-                  ) : null
+          }
+        >
+          {(editableLocal || selected) && (
+            <div className="skill-detail">
+              <DetailHeader
+                title={
+                  isCreating
+                    ? 'New skill'
+                    : form.name || selected?.name || 'Edit skill'
                 }
-                primary={
-                  showEditor && editableLocal ? (
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      onClick={handleSaveLocalSkill}
-                      disabled={savePending || detailBusy}
-                      pending={savePending}
-                      pendingLabel="Saving…"
-                    >
-                      {isCreating ? 'Create' : 'Save'}
-                    </Button>
-                  ) : selected ? (
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      onClick={() => setShowRunModal(true)}
-                      disabled={detailBusy || !form.body.trim()}
-                    >
-                      Use in a new chat
-                    </Button>
-                  ) : null
+                subtitle={statsSummary}
+                mobileFooter={
+                  mobile && !showEditor ? (
+                    <>
+                      {edit}
+                      {use}
+                    </>
+                  ) : undefined
                 }
-                overflow={
-                  !isCreating && selected
-                    ? [
-                        ...(isEditing
-                          ? [
-                              {
-                                key: 'try',
-                                label: 'Try draft in a new chat',
-                                disabled: detailBusy || !form.body.trim(),
-                                onSelect: () => setShowRunModal(true),
-                              },
-                            ]
-                          : []),
-                        ...(editableLocal
-                          ? [
-                              {
-                                key: 'duplicate',
-                                label: 'Duplicate',
-                                disabled: savePending || detailBusy,
-                                onSelect: () => void handleDuplicate(),
-                              },
-                            ]
-                          : []),
-                        {
-                          key: 'export',
-                          label: 'Export .md',
-                          disabled: detailBusy || !form.body.trim(),
-                          onSelect: handleExport,
-                        },
-                        {
-                          key: 'remove',
-                          label: 'Remove',
-                          tone: 'danger' as const,
-                          disabled: detailBusy,
-                          onSelect: () => handleRemoveSkill(selected.name),
-                        },
-                      ]
-                    : []
+                badge={
+                  dirty
+                    ? { label: 'unsaved', variant: 'warning' as const }
+                    : undefined
                 }
-              />
-            </DetailHeader>
+              >
+                <ActionRow
+                  overflowLabel="More skill actions"
+                  secondary={mobile && !showEditor ? null : edit}
+                  primary={
+                    showEditor && editableLocal ? (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={handleSaveLocalSkill}
+                        disabled={savePending || detailBusy}
+                        pending={savePending}
+                        pendingLabel="Saving…"
+                      >
+                        {isCreating ? 'Create' : 'Save'}
+                      </Button>
+                    ) : mobile ? null : (
+                      use
+                    )
+                  }
+                  overflow={
+                    !isCreating && selected
+                      ? [
+                          ...(isEditing
+                            ? [
+                                {
+                                  key: 'try',
+                                  label: 'Try draft in a new chat',
+                                  disabled: detailBusy || !form.body.trim(),
+                                  onSelect: () => setShowRunModal(true),
+                                },
+                              ]
+                            : []),
+                          ...(editableLocal
+                            ? [
+                                {
+                                  key: 'duplicate',
+                                  label: 'Duplicate',
+                                  disabled: savePending || detailBusy,
+                                  onSelect: () => void handleDuplicate(),
+                                },
+                              ]
+                            : []),
+                          {
+                            key: 'export',
+                            label: 'Export .md',
+                            disabled: detailBusy || !form.body.trim(),
+                            onSelect: handleExport,
+                          },
+                          {
+                            key: 'remove',
+                            label: 'Remove',
+                            tone: 'danger' as const,
+                            disabled: detailBusy,
+                            onSelect: () => handleRemoveSkill(selected.name),
+                          },
+                        ]
+                      : []
+                  }
+                />
+              </DetailHeader>
 
-            {detailFailed ? (
-              <ErrorState
-                title="Couldn't load skill"
-                description={describeStationFailure(detailError).body}
-                action={
-                  <Button size="sm" onClick={() => void refetchSkillDetail()}>
-                    Retry
-                  </Button>
-                }
-              />
-            ) : detailLoading ? (
-              <SkeletonBlock label="Loading skill" />
-            ) : (
-              <>
-                {!isCreating && selected && (
-                  <div className="agent-editor__section">
-                    <div className="skill-detail__meta">
-                      <span>{sourceLabel}</span>
-                    </div>
-                    {/* WHAT is wrong comes from the server verbatim; WHAT TO
+              {detailFailed ? (
+                <ErrorState
+                  title="Couldn't load skill"
+                  description={describeStationFailure(detailError).body}
+                  action={
+                    <Button size="sm" onClick={() => void refetchSkillDetail()}>
+                      Retry
+                    </Button>
+                  }
+                />
+              ) : detailLoading ? (
+                <SkeletonBlock label="Loading skill" />
+              ) : (
+                <>
+                  {!isCreating && selected && (
+                    <div className="agent-editor__section">
+                      <div className="skill-detail__meta">
+                        <span>{sourceLabel}</span>
+                      </div>
+                      {/* WHAT is wrong comes from the server verbatim; WHAT TO
                         DO is chosen by the reason code, because the remedies
                         genuinely differ — a plugin-served prompt has no registry
                         entry to install, and telling its reader to install it is
                         advice that cannot be followed. The fallback covers a
                         server that stated no decision: Save is still withheld,
                         and saying so without a reason beats inventing one. */}
-                    {(!editableLocal || mutationRefusal) && (
-                      <>
-                        <p className="skill-detail__source-note">
-                          {writeRefusal
-                            ? `${mutationRefusal ? '' : 'Read-only. '}${skillWriteRefusalNote(writeRefusal)}`
-                            : 'This skill is read-only here. Browse skills to find more; create a new workspace skill to author one.'}
-                        </p>
-                        {/* The path is AUTHOR-CONTROLLED — a plugin names its
+                      {(!editableLocal || mutationRefusal) && (
+                        <>
+                          <p className="skill-detail__source-note">
+                            {writeRefusal
+                              ? `${mutationRefusal ? '' : 'Read-only. '}${skillWriteRefusalNote(writeRefusal)}`
+                              : 'This skill is read-only here. Browse skills to find more; create a new workspace skill to author one.'}
+                          </p>
+                          {/* The path is AUTHOR-CONTROLLED — a plugin names its
                             own directories and the last segment is usually the
                             skill's name — so it gets its own element, labelled
                             as a path and set in a monospace face. Spliced into
@@ -886,199 +891,224 @@ export function SkillsView({
                             read as a session-expiry notice pointing the reader
                             at another domain (#1655 review low). React escapes
                             markup; framing was the whole attack. */}
-                        {writeRefusal?.packageDirectory && (
-                          <p className="skill-detail__source-path">
-                            <span className="skill-detail__source-path-label">
-                              Package directory
-                            </span>
-                            <code>{writeRefusal.packageDirectory}</code>
+                          {writeRefusal?.packageDirectory && (
+                            <p className="skill-detail__source-path">
+                              <span className="skill-detail__source-path-label">
+                                Package directory
+                              </span>
+                              <code>{writeRefusal.packageDirectory}</code>
+                            </p>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  {!showEditor && selected && (
+                    <section
+                      className="skill-overview"
+                      aria-label="Skill overview"
+                    >
+                      <div className="skill-overview__body">
+                        {form.description && (
+                          <p className="skill-overview__description">
+                            {form.description}
                           </p>
                         )}
-                      </>
-                    )}
-                  </div>
-                )}
-
-                {!showEditor && selected && (
-                  <section
-                    className="skill-overview"
-                    aria-label="Skill overview"
-                  >
-                    <p className="skill-overview__description">
-                      {form.description ||
-                        'This skill has no description. Review its instructions before using it.'}
-                    </p>
-                    <div className="skill-overview__section">
-                      <h3>What you’ll provide</h3>
-                      {variables.length > 0 ? (
-                        <dl className="skill-overview__inputs">
-                          {variables.map((variable) => (
-                            <div key={variable.name}>
-                              <dt>{variable.name}</dt>
-                              <dd>
-                                {variable.description && (
-                                  <span>{variable.description}</span>
-                                )}
-                                <span>
-                                  {variable.default?.trim()
-                                    ? `Default: ${variable.default}`
-                                    : 'Required before starting'}
-                                </span>
-                              </dd>
-                            </div>
-                          ))}
+                        <SkillContentPreview
+                          key={selected.name}
+                          content={form.body}
+                        />
+                      </div>
+                      <aside className="skill-about" aria-label="About">
+                        <h3>About</h3>
+                        <dl>
+                          <dt>Command</dt>
+                          <dd>
+                            {commandWord ? <code>/{commandWord}</code> : 'None'}
+                          </dd>
+                          <dt>You’ll provide</dt>
+                          <dd>
+                            {variables.map(({ name }) => name).join(', ') ||
+                              'No inputs'}
+                          </dd>
+                          <dt>Offered to</dt>
+                          <dd>
+                            {form.commandGlobal
+                              ? 'Every agent'
+                              : 'Agents you add it to'}
+                          </dd>
+                          <dt>Used by</dt>
+                          <dd>
+                            {attached.length ? (
+                              <ul>
+                                {attached.map((agent) => (
+                                  <li key={agent.slug}>
+                                    <a
+                                      href={`/agents/${encodeURIComponent(agent.slug)}?tab=skills`}
+                                      onClick={(event) => {
+                                        if (
+                                          !event.ctrlKey &&
+                                          !event.metaKey &&
+                                          !event.shiftKey &&
+                                          !event.altKey
+                                        ) {
+                                          event.preventDefault();
+                                          navigate(
+                                            `/agents/${encodeURIComponent(agent.slug)}`,
+                                            { tab: 'skills' },
+                                          );
+                                        }
+                                      }}
+                                    >
+                                      {agent.name}
+                                    </a>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              'No agents yet'
+                            )}
+                          </dd>
+                          {added && (
+                            <>
+                              <dt>Added</dt>
+                              <dd>{formatDateTime(added)}</dd>
+                            </>
+                          )}
                         </dl>
-                      ) : (
-                        <p>
-                          No template inputs. You can add context in the
-                          conversation.
-                        </p>
-                      )}
-                    </div>
-                    <div className="skill-overview__section">
-                      <h3>How you’ll use it</h3>
-                      <p>
-                        Review the inputs and choose an agent. Station sends the
-                        instructions as the first message in a new chat. The
-                        agent’s tools and permissions still apply.
-                      </p>
-                      {commandWord && (
-                        <p>
-                          Also declared as <code>/{commandWord}</code>. Its
-                          availability in chat depends on the selected agent.
-                        </p>
-                      )}
-                    </div>
-                    {selected.commandDiagnostic && (
-                      <p role="status" className="editor-error">
-                        {selected.commandDiagnostic}
-                      </p>
-                    )}
-                    <details className="skill-overview__instructions">
-                      <summary>View instructions</summary>
-                      <pre>{form.body}</pre>
-                    </details>
-                  </section>
-                )}
+                        {selected.commandDiagnostic && (
+                          <p role="status" className="editor-error">
+                            {selected.commandDiagnostic}
+                          </p>
+                        )}
+                      </aside>
+                    </section>
+                  )}
 
-                {showEditor && (
-                  <fieldset
-                    className="skill-editor__fields"
-                    disabled={savePending}
-                  >
-                    <div className="agent-editor__section">
-                      <div className="editor-field">
-                        <label className="editor-label" htmlFor="skill-name">
-                          Name
-                        </label>
-                        <input
-                          id="skill-name"
-                          className="editor-input"
-                          value={form.name}
-                          disabled={!isCreating}
-                          onChange={(e) => updateForm({ name: e.target.value })}
-                        />
-                      </div>
-                      <div className="editor-field">
-                        <label
-                          className="editor-label"
-                          htmlFor="skill-description"
-                        >
-                          Description
-                        </label>
-                        <input
-                          id="skill-description"
-                          className="editor-input"
-                          value={form.description}
-                          disabled={!editableLocal}
-                          onChange={(e) =>
-                            updateForm({ description: e.target.value })
-                          }
-                        />
-                      </div>
-                      <div className="editor-field">
-                        <label className="editor-label" htmlFor="skill-body">
-                          Body
-                        </label>
-                        <textarea
-                          id="skill-body"
-                          className="editor-textarea editor-textarea--tall editor-textarea--mono"
-                          value={form.body}
-                          disabled={!editableLocal}
-                          onChange={(e) => updateForm({ body: e.target.value })}
-                        />
-                      </div>
-                    </div>
-
-                    <SkillCommandSection
-                      form={form}
-                      editable={!!editableLocal}
-                      commandDiagnostic={selected?.commandDiagnostic}
-                      onChange={updateForm}
-                    />
-
-                    <div className="agent-editor__section">
-                      <details className="editor__expandable">
-                        <summary className="editor__expandable-header">
-                          <span className="editor__section-title">
-                            Metadata
-                          </span>
-                        </summary>
-                        <div className="editor__expandable-content">
-                          <div className="editor-field">
-                            <label
-                              className="editor-label"
-                              htmlFor="skill-category"
-                            >
-                              Category
-                            </label>
-                            <input
-                              id="skill-category"
-                              className="editor-input"
-                              value={form.category}
-                              disabled={!editableLocal}
-                              onChange={(e) =>
-                                updateForm({ category: e.target.value })
-                              }
-                            />
-                          </div>
-                          <div className="editor-field">
-                            <label
-                              className="editor-label"
-                              htmlFor="skill-tags"
-                            >
-                              Tags
-                            </label>
-                            <input
-                              id="skill-tags"
-                              className="editor-input"
-                              value={form.tags}
-                              disabled={!editableLocal}
-                              onChange={(e) =>
-                                updateForm({ tags: e.target.value })
-                              }
-                            />
-                          </div>
+                  {showEditor && (
+                    <fieldset
+                      className="skill-editor__fields"
+                      disabled={savePending}
+                    >
+                      <div className="agent-editor__section">
+                        <div className="editor-field">
+                          <label className="editor-label" htmlFor="skill-name">
+                            Name
+                          </label>
+                          <input
+                            id="skill-name"
+                            className="editor-input"
+                            value={form.name}
+                            disabled={!isCreating}
+                            onChange={(e) =>
+                              updateForm({ name: e.target.value })
+                            }
+                          />
                         </div>
-                      </details>
-                    </div>
-                  </fieldset>
-                )}
+                        <div className="editor-field">
+                          <label
+                            className="editor-label"
+                            htmlFor="skill-description"
+                          >
+                            Description
+                          </label>
+                          <input
+                            id="skill-description"
+                            className="editor-input"
+                            value={form.description}
+                            disabled={!editableLocal}
+                            onChange={(e) =>
+                              updateForm({ description: e.target.value })
+                            }
+                          />
+                        </div>
+                        <div className="editor-field">
+                          <label className="editor-label" htmlFor="skill-body">
+                            Body
+                          </label>
+                          <textarea
+                            id="skill-body"
+                            className="editor-textarea editor-textarea--tall editor-textarea--mono"
+                            value={form.body}
+                            disabled={!editableLocal}
+                            onChange={(e) =>
+                              updateForm({ body: e.target.value })
+                            }
+                          />
+                        </div>
+                      </div>
 
-                {!isCreating && selected && (
-                  <div className="editor__footer">
-                    <div className="skill-detail__stats">
-                      {/* Never "0 runs" for a store that could not be read — see
-                      `formatSkillStatsSummary`. */}
-                      <span>{statsSummary ?? 'No runs recorded'}</span>
+                      <SkillCommandSection
+                        form={form}
+                        editable={!!editableLocal}
+                        commandDiagnostic={selected?.commandDiagnostic}
+                        onChange={updateForm}
+                      />
+
+                      <div className="agent-editor__section">
+                        <details className="editor__expandable">
+                          <summary className="editor__expandable-header">
+                            <span className="editor__section-title">
+                              Metadata
+                            </span>
+                          </summary>
+                          <div className="editor__expandable-content">
+                            <div className="editor-field">
+                              <label
+                                className="editor-label"
+                                htmlFor="skill-category"
+                              >
+                                Category
+                              </label>
+                              <input
+                                id="skill-category"
+                                className="editor-input"
+                                value={form.category}
+                                disabled={!editableLocal}
+                                onChange={(e) =>
+                                  updateForm({ category: e.target.value })
+                                }
+                              />
+                            </div>
+                            <div className="editor-field">
+                              <label
+                                className="editor-label"
+                                htmlFor="skill-tags"
+                              >
+                                Tags
+                              </label>
+                              <input
+                                id="skill-tags"
+                                className="editor-input"
+                                value={form.tags}
+                                disabled={!editableLocal}
+                                onChange={(e) =>
+                                  updateForm({ tags: e.target.value })
+                                }
+                              />
+                            </div>
+                          </div>
+                        </details>
+                      </div>
+                    </fieldset>
+                  )}
+
+                  {!isCreating && selected && (
+                    <div className="editor__footer">
+                      <div className="skill-detail__stats">
+                        {/* Never "0 runs" for a store that could not be read — see
+                      `formatSkillDetailStats`. */}
+                        <span>{statsSummary}</span>
+                      </div>
                     </div>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        )}
-      </SplitPaneLayout>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </SplitPaneLayout>
+      )}
       <SkillRunModal
         isOpen={showRunModal}
         skill={{ name: form.name, body: form.body }}

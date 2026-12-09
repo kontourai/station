@@ -82,7 +82,7 @@ function mount(servers = fixture, onEnable?: () => Promise<void>) {
 
 test('shows a tool server reaching the agents you give it to and their new chats', async () => {
   mount();
-  const flow = screen.getByRole('group', {
+  const flow = screen.getByRole('region', {
     name: 'How tool servers reach chats',
   });
   expect(flow.textContent).toMatch(

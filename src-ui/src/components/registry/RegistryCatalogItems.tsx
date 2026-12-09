@@ -1,9 +1,6 @@
 import type { RegistryCatalogTab } from '@kontourai/station-sdk';
-import { useRegistrySkillContentQuery } from '@kontourai/station-sdk';
-import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { IntegrationGlyph } from '../icons/IntegrationGlyph';
-import { SkeletonBlock } from '../state';
 import {
   type RegistryLayoutAction,
   RegistryLayoutActions,
@@ -31,7 +28,6 @@ interface ItemActions {
     action: RegistryLayoutAction,
   ) => void;
   onUseLayout: (id: string) => void;
-  openSkill?: (name: string) => void;
 }
 
 export function RegistryCatalogDetail({
@@ -55,14 +51,6 @@ export function RegistryCatalogDetail({
     ? null
     : getRegistrySkillInstallRefusal(tab, item);
   const mcpServer = tab === 'integrations' ? item.mcpServer : undefined;
-  const skillHint =
-    // The MCP facts already list every refusal reason.
-    (mcpServer ? null : installRefusal) ??
-    (tab === 'skills'
-      ? installed
-        ? 'Removing it means agents can no longer use this skill.'
-        : 'Adds this skill to your workspace so agents can use it.'
-      : null);
   const source = getRegistrySourceLabel(item);
   return (
     <section
@@ -104,10 +92,9 @@ export function RegistryCatalogDetail({
           Catalog revision: <code>{item.catalog.revision.slice(0, 12)}</code>
         </div>
       )}
-      {tab === 'skills' && item.catalog && (
-        <RegistrySkillInstructions id={id} />
+      {!mcpServer && installRefusal && (
+        <div className="page__subtitle">{installRefusal}</div>
       )}
-      {skillHint && <div className="page__subtitle">{skillHint}</div>}
       <div className="page__card-footer">
         {tab === 'layouts' ? (
           <RegistryLayoutActions
@@ -117,22 +104,6 @@ export function RegistryCatalogDetail({
             onAction={(action) => actions.runLayoutAction(item, id, action)}
             onUse={() => actions.onUseLayout(id)}
           />
-        ) : tab === 'skills' && installed ? (
-          <>
-            <Button
-              variant="primary"
-              onClick={() => actions.openSkill?.(item.catalog?.itemId ?? id)}
-            >
-              Open skill
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={pending || checkingInstalled}
-              onClick={() => actions.runAction(item, id, true)}
-            >
-              Remove from workspace
-            </Button>
-          </>
         ) : (
           <Button
             // A refused item has no primary action; a muted control reads
@@ -254,21 +225,5 @@ function RegistryItemHeading({
               : 'Available'}
       </span>
     </div>
-  );
-}
-
-function RegistrySkillInstructions({ id }: { id: string }) {
-  const content = useRegistrySkillContentQuery(id);
-  return (
-    <details>
-      <summary>Read skill instructions</summary>
-      {content.isLoading ? (
-        <SkeletonBlock count={3} label="Loading instructions" />
-      ) : content.error ? (
-        <p role="alert">{describeStationFailure(content.error).body}</p>
-      ) : (
-        <pre className="marketplaces__instructions">{content.data}</pre>
-      )}
-    </details>
   );
 }

@@ -730,7 +730,9 @@ test('adding a reviewed package cannot offer its command to unrelated agents aft
       `/skills/${encodeURIComponent(id)}/content?review=1`,
     );
     expect(response.status, await response.clone().text()).toBe(200);
-    return (await response.json()).data as { markdown: string; digest: string };
+    return (
+      (await response.json()) as { data: { markdown: string; digest: string } }
+    ).data;
   }
   function add(id: string, reviewedMarkdownDigest: string) {
     return app.request('/skills/install', {

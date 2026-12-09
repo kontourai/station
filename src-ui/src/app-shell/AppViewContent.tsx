@@ -99,9 +99,9 @@ const NotificationsPage = lazy(() =>
     default: module.NotificationsPage,
   })),
 );
-const GuidanceView = lazy(() =>
-  import('../views/GuidanceView').then((module) => ({
-    default: module.GuidanceView,
+const SkillsPage = lazy(() =>
+  import('../views/SkillsPage').then((module) => ({
+    default: module.SkillsPage,
   })),
 );
 const AppsView = lazy(() =>
@@ -339,7 +339,7 @@ function AppViewContentBody({
   }
 
   if (currentView.type === 'guidance') {
-    return <GuidanceView route={currentView} />;
+    return <SkillsPage route={currentView} />;
   }
   if (currentView.type === 'registry') {
     // Only a catalogue page renders a catalogue; any other registry view

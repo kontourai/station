@@ -27,7 +27,7 @@ export function AgentEditorCommandsTab({
           <button
             type="button"
             className="editor-enrich-btn"
-            onClick={() => onNavigate({ type: 'guidance', tab: 'commands' })}
+            onClick={() => onNavigate({ type: 'guidance', filter: 'command' })}
           >
             Browse command catalog
           </button>

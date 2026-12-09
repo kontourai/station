@@ -228,6 +228,18 @@ describe('proof:repo-guardrails fails closed on a missing source', () => {
 
   test.each([
     [
+      'IntegrationsView',
+      'src-ui/src/views/IntegrationsView.tsx',
+      'onClick={() => void list.refetch()}',
+      "onClick={() => void fetch('/api/integrations')}",
+    ],
+    [
+      'KnowledgeConnectionView',
+      'src-ui/src/views/KnowledgeConnectionView.tsx',
+      'void connectionsQuery.refetch();',
+      "void fetch('/api/connections');",
+    ],
+    [
       'AgentConnectionView',
       'src-ui/src/views/AgentConnectionView.tsx',
       'void refetchRuntime();',

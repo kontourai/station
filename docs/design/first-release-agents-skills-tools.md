@@ -91,9 +91,9 @@ On a phone: A "‹ Customize" back link and the list only. A tap pushes the skil
 
 1. **Filter chips replace the Skills and Commands tabs and the "Commands only" button.** Today the same list exists twice. _(layout; slice 5.5)_
 2. **The "New skill ▾" menu: Write one, Import a .md file, Import from Codex…, Browse published skills.** It is the single entry point, replacing New skill, Import .md and Browse Registry Skills. Import from Codex opens the first-run dialog. _(layout; slice 5.5)_
-3. **A stats line shows runs, worked or did not, last run and size.** The data exists. Size is the length of the skill text. _(copy; slice 5.5)_
+3. **A stats line shows runs, worked or did not, last run and size.** The data exists. Size is the word count of the skill text. _(copy; slice 5.5)_
 4. **"Readable / Source" switch.** _(layout; slice 5.5)_
-5. **An About column: Command, You'll provide, Offered to, Used by, Created.** "Used by" is new and derived from agents' skills. _(new screen state; slice 5.5)_
+5. **An About column with Command, You’ll provide, Offered to, Used by and Added.** "Used by" comes from agents’ attachments. Station shows Added only when it recorded an install date. _(new screen state; slice 5.5)_
 
 ### `agents-skills-tools-06` Skill detail (phone)
 
@@ -103,12 +103,12 @@ On a phone: This screen is phone only.
 
 ### `agents-skills-tools-07` Browse skills
 
-On a phone: Your skills and Browse are a segmented control under the title. A tap pushes the preview.
+On a phone: Your skills and Browse are tabs under the title. A tap pushes the preview.
 
 1. **A Browse tab inside Skills: the shared catalogue filtered to skills, shown in place.** It is the only way to browse skills. _(layout; slice 5.5)_
 2. **A list beside a preview, with "Added" marks.** _(layout; slice 5.5)_
 3. **"Add to my skills" sits on the preview, after you have read it.** Today Install acts instantly. Remove now asks first. _(layout; slice 5.5)_
-4. **"Adding it doesn't give it to any agent yet."** Installing a skill does not attach it to an agent, and the screen says so. A line notes it is the same catalogue as Apps › Discover. _(copy; slice 5.5)_
+4. **"Adding it doesn't give it to any agent yet."** Installing a skill does not attach it to an agent, and the screen says so. A line notes that both places use the same sources. _(copy; slice 5.5)_
 
 ### `agents-skills-tools-08` Tool servers
 
@@ -134,9 +134,9 @@ On a phone: "Used by" moves above "Tools it provides". Actions go full width.
 
 On a phone: The chosen entry is pushed as a full-screen step list.
 
-1. **The catalogue, filtered to tool servers, shows honest qualification labels.** The labels are "Checked by Station" (qualified), "Needs your own sign-in app" (setup required) and "Not checked by Station" (unqualified). _(copy; slice 5.8)_
+1. **The catalogue, filtered to tool servers, shows honest qualification labels.** The labels are "Checked by Station" (qualified), "Needs your own sign-in app" (setup required), "Not checked by Station" (unqualified) and "Not available yet" (blocked). _(copy; slice 5.8)_
 2. **GitHub's real constraint in plain words: no dynamic registration, and a token cannot be stored for a remote server yet.** _(copy; slice 5.8)_
-3. **Secure fields with a Keychain note.** The OAuth client section exists today. _(layout; slice 5.8)_
+3. **Secure fields name their storage.** Local environment values go to Station’s secret store. An OAuth client secret uses a configured secret binding. _(layout; slice 5.8)_
 4. **"Give it to agents" step.** _(new screen state; slice 5.8)_
 
 ### `agents-skills-tools-11` Add tool server: your own
@@ -144,7 +144,7 @@ On a phone: The chosen entry is pushed as a full-screen step list.
 On a phone: The same pieces stacked, with "Add and check" pinned.
 
 1. **"Paste a config / Fill in a form".** _(layout; slice 5.8)_
-2. **A pasted secret is pulled out of the text and moved to a secure field.** Secrets never land in config text. UI only parsing. _(new screen state; slice 5.8)_
+2. **A pasted secret is pulled out of the text and moved to a secure field.** The draft shows a name placeholder. The server separately validates launch configuration and accepts environment values through an authorized secret write. _(new screen state; slice 5.8)_
 3. **A trust notice for programs that run locally.** A local tool server is a program that runs on your computer with your access. _(copy; slice 5.8)_
 4. **"Starts turned off. Station checks it, then you choose agents."** Today's "Disabled until you explicitly enable it" gains feedback. _(copy; slice 5.8)_
 
@@ -209,7 +209,7 @@ On a phone: The same, with the waiting line wrapping.
 | "Used by" for tools and skills | new screen state | Derived from existing data. |
 | Agent "X needs sign-in" | new screen state | Derived from existing data. |
 | "Give it to agents" step | new screen state |  |
-| Secret extraction on paste | new screen state | UI-only parsing. |
+| Secret extraction on paste | new screen state | The client extracts values, and the server validates the credential-free launch settings before saving. |
 | Prefilled "Edit first" | new screen state | Also needs the navigate action to carry a prefill. |
 | Empty instructions on create | backend check first | Confirm creating an agent accepts them. |
 | Automations that reference an agent | backend check first | Needs a lookup from automation to agent. |

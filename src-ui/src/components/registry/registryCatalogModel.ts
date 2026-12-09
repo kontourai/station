@@ -102,7 +102,7 @@ export function getRegistryTabCopy(tab: RegistryCatalogTab): {
         noun: 'skills',
         description: 'Find skills to install. Edit installed skills in Skills.',
         empty: 'No skills in your sources yet.',
-        owner: { label: 'Skills', path: '/guidance?tab=skills' },
+        owner: { label: 'Skills', path: '/skills' },
       };
     case 'integrations':
       return {

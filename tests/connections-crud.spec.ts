@@ -216,6 +216,15 @@ async function seedConnectionsRoutes(page: Page) {
     const url = new URL(route.request().url());
     const path = url.pathname;
     const method = route.request().method();
+    const auxiliaryToolsRead =
+      method === 'GET' &&
+      (path === '/api/outside-agent/clients' ||
+        path === '/api/registry/integrations' ||
+        path === '/api/registry/sources');
+    if (auxiliaryToolsRead) {
+      await route.fulfill(json({ success: true, data: [] }));
+      return;
+    }
 
     if (path === '/api/system/identity') {
       await route.fulfill(
@@ -397,7 +406,10 @@ async function seedConnectionsRoutes(page: Page) {
       /^\/api\/secret-bindings\/integrations\/([^/]+)$/.exec(path);
     if (bindingConsumer && method === 'GET') {
       const integrationId = decodeURIComponent(bindingConsumer[1]);
-      if (state.integrations.some((entry) => entry.id === integrationId)) {
+      if (
+        integrationId === 'fixture-reports' ||
+        state.integrations.some((entry) => entry.id === integrationId)
+      ) {
         return route.fulfill(
           json({
             success: true,
@@ -752,21 +764,6 @@ async function seedConnectionsRoutes(page: Page) {
       return rejectUnexpectedFixtureRequest(route);
     },
   );
-}
-
-async function fillStable(page: Page, selector: string, value: string) {
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    const locator = page.locator(selector).first();
-    try {
-      await locator.fill(value, { timeout: 1000 });
-      if ((await locator.inputValue().catch(() => '')) === value) {
-        return;
-      }
-    } catch {}
-    await locator.waitFor({ state: 'visible', timeout: 1000 }).catch(() => {});
-  }
-
-  throw new Error(`Failed to fill stable input: ${selector}`);
 }
 
 test.describe('Connections CRUD', () => {
@@ -1552,151 +1549,162 @@ test.describe('Connections CRUD', () => {
     );
   });
 
-  test('tool server create and delete flows settle', async ({ page }) => {
-    await page.goto('/customize/tools');
-
-    // The section H1 is "Tools"; the view's own `+ Add Tool Server` was
-    // deliberately deleted so the frame owns the section's single add action
-    // (`views/IntegrationsView.tsx:246-251`).
-    await expect(
-      page.getByRole('heading', { name: 'Tools', level: 1, exact: true }),
-    ).toBeVisible();
-    await page
-      .locator('.page__actions')
-      .getByRole('button', { name: 'Add tool server', exact: true })
-      .click();
-    await expect(page).toHaveURL(/\/customize\/tools\/new$/);
-    await page.waitForSelector('#int-id', { timeout: 15_000 });
-    await fillStable(page, '#int-id', 'browser-tools');
-    await fillStable(page, '#int-name', 'Browser Tools');
-    await fillStable(page, '#int-cmd', 'npx');
-    await fillStable(page, '#int-args', '-y @example/browser-tools');
-    await page.locator('.editor-btn--primary').click();
-
-    await expect(page.getByText('Saved')).toBeVisible();
-    await expect(page.locator('#int-name')).toHaveValue('Browser Tools');
-
-    await page.getByRole('button', { name: 'Delete' }).click();
-    await page.getByRole('button', { name: 'Delete' }).last().click();
-
-    await expect(page.locator('#int-name')).not.toBeVisible();
-  });
-
-  // The Secret bindings section sits after the split pane in the same column.
-  // Opening it used to shrink the pane to zero height and paint the form over
-  // the editor, so a click on its buttons landed on the section instead.
-  test('the tool server editor stays usable with Secret bindings open', async ({
+  test('reviewed local Add starts off and Remove asks first', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/connections/tools');
-    await page.getByRole('button', { name: /Filesystem Tools/ }).click();
-    await page.waitForSelector('#int-name', { timeout: 15_000 });
-
-    const stack = page.locator('.integration-editor-stack');
-    await expect(stack).toHaveCount(1);
-    const pane = page.locator('.integration-editor-stack > .split-pane');
-    const section = page.locator('.editor__expandable');
-    const summary = section.locator('summary');
-    await expect(section).toBeVisible();
-    // Closed: the column adds no scrollbar of its own.
-    expect(
-      await stack.evaluate((el) => el.scrollHeight - el.clientHeight),
-    ).toBeLessThanOrEqual(1);
-
-    // Tall window: both fit, so opening the section must not scroll the
-    // editor out of view.
-    await summary.click();
-    await expect(section).toHaveJSProperty('open', true);
-    const tallColumn = (await stack.boundingBox())!;
-    const tallPane = (await pane.boundingBox())!;
-    expect(tallPane.y).toBeGreaterThanOrEqual(tallColumn.y - 1);
-    expect(tallPane.height).toBeGreaterThan(200);
-    await summary.click();
-    await expect(section).toHaveJSProperty('open', false);
-
-    // Short window: the opened summary is brought into the column's view.
-    await page.setViewportSize({ width: 1440, height: 600 });
-    await summary.click();
-    await expect(section).toHaveJSProperty('open', true);
-    await expect
-      .poll(
-        async () => {
-          const box = (await summary.boundingBox())!;
-          const column = (await stack.boundingBox())!;
-          return box.y < column.y + column.height;
-        },
-        {
-          message:
-            'the Secret bindings summary should be scrolled into the column view',
-        },
-      )
-      .toBe(true);
-    const paneBox = (await pane.boundingBox())!;
-    expect(paneBox.height).toBeGreaterThan(200);
-    const sectionBox = (await section.boundingBox())!;
-    expect(sectionBox.y).toBeGreaterThanOrEqual(paneBox.y + paneBox.height - 1);
-
-    const reconnect = page.waitForRequest(
-      (request) =>
+    let saved = false;
+    const requests: string[] = [];
+    const fixture = {
+      id: 'fixture-reports',
+      kind: 'mcp',
+      displayName: 'Fixture Reports',
+      transport: 'stdio',
+      command: 'fixture-reports',
+      enabled: false,
+      executionReview: 'e'.repeat(64),
+    };
+    await page.route('**/integrations**', async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname.replace(/^\/api(?=\/)/, '');
+      if (request.method() === 'POST' && path === '/integrations/reviewed') {
+        requests.push('saved');
+        saved = true;
+        await route.fulfill({
+          status: 201,
+          json: { success: true, data: fixture },
+        });
+      } else if (
         request.method() === 'POST' &&
-        /\/integrations\/filesystem-tools\/reconnect$/.test(request.url()),
-    );
-    await page.getByRole('button', { name: 'Reconnect' }).click();
-    await reconnect;
-  });
-
-  // #1180: `connections-tools` is one of the routes where `SplitPaneLayout`'s
-  // mobile detail sheet marks `PageFrame`'s route frame `inert`
-  // (PageFrame.tsx:155) while it is open. `DeleteIntegrationModal` opens from
-  // "Delete" INSIDE `IntegrationEditorPanel` — the exact detail content
-  // `SplitPaneLayout` portals into `PageFrame`'s mobile-detail slot once an
-  // integration is selected on a phone — so it used to render as a plain
-  // sibling of `SplitPaneLayout`, inside the `inert` its own trigger was
-  // exempt from: visible, but `.focus()` a no-op and both buttons
-  // unclickable. A visibility assertion cannot tell the two states apart —
-  // this proves focus and a real click instead (#1131's coverage shape).
-  test('the delete confirm stays reachable inside a phone mobile detail sheet', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await installVisualViewportFixture(page);
+        path === '/integrations/fixture-reports/reconnect'
+      ) {
+        requests.push('checked');
+        await route.fulfill({
+          json: {
+            success: true,
+            data: { ...fixture, probe: { ok: true, toolCount: 0, tools: [] } },
+          },
+        });
+      } else if (
+        request.method() === 'DELETE' &&
+        path === '/integrations/fixture-reports'
+      ) {
+        requests.push('removed');
+        saved = false;
+        await route.fulfill({ json: { success: true } });
+      } else if (request.method() === 'GET' && path === '/integrations') {
+        await route.fulfill({
+          json: { success: true, data: saved ? [fixture] : [] },
+        });
+      } else if (
+        request.method() === 'GET' &&
+        path === '/integrations/fixture-reports'
+      ) {
+        await route.fulfill({ json: { success: true, data: fixture } });
+      } else {
+        await route.fallback();
+      }
+    });
     await page.goto('/customize/tools');
-
-    await page.getByRole('button', { name: /Filesystem Tools/ }).click();
-    await page.waitForSelector('#int-name', { timeout: 15_000 });
-    await page.getByRole('button', { name: 'Delete' }).click();
-
-    const confirm = page.getByRole('alertdialog', {
-      name: 'Delete tool server',
-    });
-    await expect(confirm).toBeVisible();
-    const cancel = confirm.getByRole('button', { name: 'Cancel', exact: true });
-    await expect(cancel).toBeFocused();
-    const deleteAction = confirm.getByRole('button', {
-      name: 'Delete',
-      exact: true,
-    });
-    const bounds = await deleteAction.boundingBox();
-    expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(
-      page.viewportSize()!.height,
-    );
-    expect(
-      await deleteAction.evaluate((button) => {
-        const box = button.getBoundingClientRect();
-        return button.contains(
-          document.elementFromPoint(
-            box.x + box.width / 2,
-            box.y + box.height / 2,
-          ),
-        );
+    await expect(
+      page.getByRole('heading', { name: 'Tool servers', level: 1 }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Add tool server' }).click();
+    await page.getByRole('tab', { name: 'Your own' }).click();
+    const config = page.getByRole('textbox', { name: 'MCP configuration' });
+    await expect(config).toHaveValue('');
+    await config.fill(
+      JSON.stringify({
+        mcpServers: { 'fixture-reports': { command: 'fixture-reports' } },
       }),
-    ).toBe(true);
-    await cancel.click();
-    await expect(confirm).toBeHidden();
-    await expect(page.locator('#int-name')).toBeVisible();
+    );
+    await page.getByRole('button', { name: 'Review config' }).click();
+    await expect(
+      page.getByText(/This program runs on this computer/),
+    ).toBeVisible();
+    expect(requests).toEqual([]);
+    await page.getByRole('button', { name: 'Add and run a check' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add tool server' });
+    await expect(
+      dialog.getByRole('button', { name: 'Turn on', exact: true }),
+    ).toBeVisible();
+    expect(requests).toEqual(['saved', 'checked']);
+    await page.getByRole('button', { name: 'Close add tool server' }).click();
+    await page.goto('/customize/tools/fixture-reports');
+    await page
+      .getByRole('button', { name: 'More tool server actions' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Remove' }).click();
+    const confirmation = page.getByRole('alertdialog', {
+      name: 'Remove tool server',
+    });
+    expect(requests).toEqual(['saved', 'checked']);
+    await confirmation
+      .getByRole('button', { name: 'Remove', exact: true })
+      .click();
+    await expect.poll(() => requests).toEqual(['saved', 'checked', 'removed']);
   });
+
+  for (const viewport of [
+    { width: 1440, height: 600 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`Sign-in and secrets and Remove stay in reach at ${viewport.width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      if (viewport.width === 390) await installVisualViewportFixture(page);
+      await page.goto('/customize/tools');
+      await page.getByRole('button', { name: /Filesystem Tools/ }).click();
+      const secrets = page.getByRole('region', { name: 'Sign-in and secrets' });
+      await expect(secrets).toBeVisible();
+      expect(
+        await secrets.evaluate((el) => getComputedStyle(el).position),
+      ).not.toBe('absolute');
+      if (viewport.width === 390) {
+        const users = await page
+          .getByRole('region', { name: 'Used by' })
+          .boundingBox();
+        const tools = await page
+          .getByRole('region', { name: 'Tools it provides' })
+          .boundingBox();
+        expect(users!.y).toBeLessThan(tools!.y);
+      }
+      await page
+        .getByRole('button', { name: 'More tool server actions' })
+        .click();
+      await page.getByRole('menuitem', { name: 'Remove' }).click();
+      const confirmation = page.getByRole('alertdialog', {
+        name: 'Remove tool server',
+      });
+      await expect(confirmation).toBeVisible();
+      const cancel = confirmation.getByRole('button', {
+        name: 'Cancel',
+        exact: true,
+      });
+      await expect(cancel).toBeFocused();
+      const remove = confirmation.getByRole('button', {
+        name: 'Remove',
+        exact: true,
+      });
+      const bounds = await remove.boundingBox();
+      if (viewport.width === 390)
+        expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(viewport.height);
+      expect(
+        await remove.evaluate((button) => {
+          const box = button.getBoundingClientRect();
+          return button.contains(
+            document.elementFromPoint(
+              box.x + box.width / 2,
+              box.y + box.height / 2,
+            ),
+          );
+        }),
+      ).toBe(true);
+      await cancel.click();
+      await expect(confirmation).toBeHidden();
+    });
+  }
 
   test('knowledge view guards a dirty data-directory edit before navigating away', async ({
     page,

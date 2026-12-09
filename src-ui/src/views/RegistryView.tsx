@@ -5,12 +5,10 @@ import {
   useRegistryIntegrationActionMutation,
   useRegistryItemsQuery,
   useRegistryLayoutActionMutation,
-  useRegistrySkillActionMutation,
 } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../components/Button';
 import { KitCatalog } from '../components/registry/KitCatalog';
-import { MarketplaceSources } from '../components/registry/MarketplaceSources';
 import {
   getRegistryItemId,
   RegistryCatalog,
@@ -27,16 +25,6 @@ import { usePluginCatalogInstall } from './plugin-management/usePluginCatalogIns
 import './PluginManagementView.css';
 import './RegistryView.css';
 import './page-layout.css';
-
-/**
- * The source kind each catalogue page lists sources of. Of the pages that
- * remain only skills come from sources; tool servers, layouts and kits do
- * not, so those pages have no source picker. Every source, of any kind, is
- * managed from Apps › Discover.
- */
-const PAGE_SOURCE_KINDS: Partial<
-  Record<RegistryCatalogTab, readonly ['skills']>
-> = { skills: ['skills'] };
 
 function registryInstallationKey(tab: RegistryCatalogTab, itemId: string) {
   return `${tab}:${itemId}`;
@@ -56,13 +44,13 @@ export function RegistryView({
   const { navigate } = useNavigation();
   const invalidateQuery = useInvalidateQuery();
   const [activeTab, setActiveTab] = useState<RegistryCatalogTab>(
-    initialTab ?? 'skills',
+    initialTab ?? 'layouts',
   );
   // The URL is authoritative: Back/Forward (or any in-app navigation that
   // changes /registry/:tab while this view stays mounted) must re-sync the
   // rendered tab — initializer-only state desyncs on popstate (archive#2678).
   useEffect(() => {
-    setActiveTab(initialTab ?? 'skills');
+    setActiveTab(initialTab ?? 'layouts');
   }, [initialTab]);
   // The agent editor's tool picker switches its own tabs in place.
   const selectTab = (tab: RegistryCatalogTab) => setActiveTab(tab);
@@ -84,7 +72,7 @@ export function RegistryView({
     dataUpdatedAt: availableUpdatedAt,
     refetch: refetchAvailable,
   } = useRegistryItemsQuery<RegistryItem>(
-    activeTab === 'kits' ? 'skills' : activeTab,
+    activeTab === 'kits' ? 'layouts' : activeTab,
     { enabled: activeTab !== 'kits' },
   );
   const {
@@ -93,7 +81,7 @@ export function RegistryView({
     isLoading: loadingInstalled,
     refetch: refetchInstalled,
   } = useInstalledRegistryItemsQuery<RegistryItem>(
-    activeTab === 'kits' ? 'skills' : activeTab,
+    activeTab === 'kits' ? 'layouts' : activeTab,
     { enabled: activeTab !== 'kits' },
   );
   useEffect(() => {
@@ -103,7 +91,6 @@ export function RegistryView({
   const available = availableData ?? [];
   const installed = installedData ?? [];
   const integrationMutation = useRegistryIntegrationActionMutation();
-  const skillMutation = useRegistrySkillActionMutation();
   const layoutMutation = useRegistryLayoutActionMutation();
   const {
     startInstall,
@@ -166,21 +153,17 @@ export function RegistryView({
     ? isInstalled(selectedItem, selectedItemId ?? '')
     : false;
   const pendingId =
-    activeTab === 'skills'
-      ? skillMutation.variables?.id
-      : activeTab === 'integrations'
-        ? integrationMutation.variables?.id
-        : activeTab === 'layouts'
-          ? layoutMutation.variables?.id
-          : pluginMutation.variables?.id;
+    activeTab === 'integrations'
+      ? integrationMutation.variables?.id
+      : activeTab === 'layouts'
+        ? layoutMutation.variables?.id
+        : pluginMutation.variables?.id;
   const mutationPending =
-    activeTab === 'skills'
-      ? skillMutation.isPending
-      : activeTab === 'integrations'
-        ? integrationMutation.isPending
-        : activeTab === 'layouts'
-          ? layoutMutation.isPending
-          : pluginMutation.isPending;
+    activeTab === 'integrations'
+      ? integrationMutation.isPending
+      : activeTab === 'layouts'
+        ? layoutMutation.isPending
+        : pluginMutation.isPending;
 
   const runLayoutAction = (
     item: RegistryItem,
@@ -261,9 +244,7 @@ export function RegistryView({
       return;
     }
     const callbacks = actionCallbacks(activeTab, item, itemId, isInstalled);
-    if (activeTab === 'skills') {
-      skillMutation.mutate({ id: itemId, action }, callbacks);
-    } else if (activeTab === 'integrations') {
+    if (activeTab === 'integrations') {
       integrationMutation.mutate({ id: itemId, action }, callbacks);
     } else {
       pluginMutation.mutate(
@@ -281,16 +262,6 @@ export function RegistryView({
   // Library) and Discover, where extension code is added and runs.
   return (
     <div className="registry-view">
-      {/* A source narrows this page's own list; choosing one never opens
-          another page. */}
-      {!toolPicker && PAGE_SOURCE_KINDS[activeTab] && (
-        <MarketplaceSources
-          selected={selectedSource}
-          onSelect={(id) => setSelectedSource(id)}
-          kinds={PAGE_SOURCE_KINDS[activeTab]}
-          manage="dialog"
-        />
-      )}
       {installTarget ? (
         <div>
           <Button
@@ -374,11 +345,6 @@ export function RegistryView({
                 'Choose a project, then select Add layout to apply this ready layout.',
               );
             },
-            openSkill: (name) =>
-              navigate(`/guidance/${encodeURIComponent(name)}`, {
-                tab: 'skills',
-              }),
-            manageSkills: () => navigate('/guidance?tab=skills'),
             retryInstalled: () => {
               void refetchInstalled();
             },

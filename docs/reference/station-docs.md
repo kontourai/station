@@ -305,7 +305,10 @@ When an engine has no channel for an authored skill, Station records that as und
 Explicit conversation engine overrides refuse undeliverable required skills
 rather than starting without them. Saved Agent defaults remain unchanged.
 
-Skills are installed and browsed from the registry, like agents and tool servers.
+Open **Customize › Skills** to write, import, browse or use a skill. **Browse**
+shows published skills from the same sources as **Apps › Discover**.
+Adding a published skill keeps it in Your skills. You can attach it to an agent
+or, for a command you own, edit it to offer it to every agent.
 
 A skill can also declare itself runnable as a slash command, which is how a reusable instruction sequence is invoked directly in a chat or assigned to a task. There is one authored concept here, not two.
 

@@ -10,6 +10,7 @@ import {
   useSaveToolServerEnvironmentMutation,
   useSetIntegrationEnabledMutation,
 } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import { useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
@@ -54,6 +55,8 @@ export function AddToolServerDialog({
 }) {
   const [tab, setTab] = useState(initialTab);
   const tabId = useId();
+  const serverChoiceId = useId();
+  const transportId = useId();
   const [mode, setMode] = useState<'paste' | 'form'>('paste');
   const [search, setSearch] = useState('');
   const [source, setSource] = useState('');
@@ -369,9 +372,10 @@ export function AddToolServerDialog({
                       </Button>
                     )}
                     {candidates.length > 1 && (
-                      <label className="editor-field">
+                      <label className="editor-field" htmlFor={serverChoiceId}>
                         Which one?
-                        <select
+                        <Select
+                          id={serverChoiceId}
                           value={chosen}
                           onChange={(event) => {
                             const candidate = candidates.find(
@@ -384,7 +388,7 @@ export function AddToolServerDialog({
                           {candidates.map(({ draft }) => (
                             <option key={draft.id}>{draft.id}</option>
                           ))}
-                        </select>
+                        </Select>
                       </label>
                     )}
                     {movedNames.length > 0 && (
@@ -415,9 +419,10 @@ export function AddToolServerDialog({
                         }}
                       />
                     </label>
-                    <label className="editor-field">
+                    <label className="editor-field" htmlFor={transportId}>
                       Where it runs
-                      <select
+                      <Select
+                        id={transportId}
                         value={manual.transport}
                         onChange={(event) => {
                           const transport =
@@ -434,7 +439,7 @@ export function AddToolServerDialog({
                       >
                         <option value="stdio">Runs on this computer</option>
                         <option value="streamable-http">On the web</option>
-                      </select>
+                      </Select>
                     </label>
                     {local ? (
                       <>
@@ -605,7 +610,7 @@ export function AddToolServerDialog({
                   />
                 ) : registry.error ? (
                   <ErrorState
-                    title="Could not load the tool server list"
+                    title="Tool server list unavailable"
                     action={
                       <Button onClick={() => void registry.refetch()}>
                         Retry
@@ -659,7 +664,7 @@ export function AddToolServerDialog({
                         );
                       })}
                     {registry.data?.length === 0 && (
-                      <Empty label="No tool servers available" />
+                      <Empty label="Try a different source" />
                     )}
                   </div>
                 )}

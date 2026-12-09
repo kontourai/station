@@ -27,12 +27,15 @@ import { OutsideClientsSection } from './connections-hub/OutsideClientsSection';
  * Each item's header and add action. An item with nothing to add (Knowledge is
  * a status page) has no `addLabel`, and the frame draws no add button for it.
  */
+type CustomizeSectionId = ConnectionSectionId | 'skills';
+
 const SECTION_COPY: Readonly<
   Record<
-    ConnectionSectionId,
+    CustomizeSectionId,
     { title: string; subtitle: string; addLabel?: string }
   >
 > = {
+  skills: { title: 'Skills', subtitle: '' },
   engines: {
     title: 'Engines',
     subtitle: 'The apps that run your agents, and what each one runs through.',
@@ -91,7 +94,7 @@ export function CustomizeSectionFrame({
   detail = false,
   phoneAdd = 'floating',
 }: {
-  sectionId: ConnectionSectionId;
+  sectionId: CustomizeSectionId;
   children: ReactNode;
   creating?: boolean;
   /** One item's page under the list, which names the list in the eyebrow. */
@@ -120,14 +123,17 @@ function CustomizeSectionFrameInner({
   detail = false,
   phoneAdd,
 }: {
-  sectionId: ConnectionSectionId;
+  sectionId: CustomizeSectionId;
   children: ReactNode;
   creating?: boolean;
   detail?: boolean;
   phoneAdd: 'floating' | 'inline';
 }) {
   const section = {
-    ...CONNECTION_SECTIONS.find((entry) => entry.id === sectionId)!,
+    path:
+      sectionId === 'skills'
+        ? '/skills'
+        : CONNECTION_SECTIONS.find((entry) => entry.id === sectionId)!.path,
     ...SECTION_COPY[sectionId],
   };
   const { navigate } = useNavigation();

@@ -142,7 +142,7 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--k-space-3);
-  background: var(--bg-primary);
+  background: var(--k-bg);
   border-block-start: 1px solid var(--border-primary);
   padding-block: var(--k-space-3);
 }
