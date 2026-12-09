@@ -39,10 +39,10 @@ async function popoverFixture(
     `
     import React, {useEffect, useRef, useState} from 'react';
     import {createRoot} from 'react-dom/client';
-    import {ConnectionsProvider} from '@kontourai/station-connect';
     import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
     import {SessionContextSheet} from './src-ui/src/components/chat-dock/SessionContextSheet';
     import {useSessionWorktreeFacts} from './src-ui/src/components/chat-dock/useSessionWorktree';
+    import {ApiBaseProvider} from './src-ui/src/contexts/ApiBaseContext';
     import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
     const client = new QueryClient({defaultOptions: {queries: {retry: false, enabled: false}}});
     function App() {
@@ -73,11 +73,11 @@ async function popoverFixture(
     }
     document.documentElement.dataset.theme = 'dark';
     createRoot(document.getElementById('root')).render(
-      <ConnectionsProvider defaultUrl={location.origin}>
+      <ApiBaseProvider>
         <QueryClientProvider client={client}>
           <NavigationProvider><App/></NavigationProvider>
         </QueryClientProvider>
-      </ConnectionsProvider>
+      </ApiBaseProvider>
     );
   `,
     [],
