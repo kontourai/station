@@ -6978,7 +6978,7 @@ supersedes the configured total request deadline for this call, while retaining
 the five-minute cap. Both timeout paths preserve cancellation from a `Request`
 input and an explicit `init.signal`. This per-read bound does not
 enable a global browser deadline for uploads or installs. See the
-[fetcher](../../packages/sdk/src/query-domains/chatRuntimeOrchestration.ts) and
+[fetcher](../../packages/sdk/src/query-domains/orchestrationSessionInventory.ts) and
 [deadline transport](../../packages/sdk/src/client/http.ts).
 
 ## Unknown owned-work cleanup
