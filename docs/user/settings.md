@@ -666,9 +666,17 @@ action shown in Station details.
 
 ## Updates and changelogs
 
-Open **Updates** in the sidebar to review an app or server update. **What’s
-new** shows release notes for the installed server and any offered update. **Previous versions and
-changelogs** lets you browse published releases without starting an update.
+Open **Updates** in the sidebar to review an app or server update. On the
+desktop, the app is one row with its version, when it was last checked, a
+status and one button that follows the update: **Check now**, **Download**,
+then **Restart to update**. **Download updates** (Automatically, After 24
+hours, Never) sits under it. A built-in server shows one line, **Built-in
+server updates with the app**; a Station that updates separately keeps its own
+card. **Release notes** is the one place for changelogs: it opens the offered
+and installed versions and earlier releases, with **App** and **Server** tabs
+when both update separately. **Copy diagnostics** copies the exact versions,
+server address and install facts for a support request, and **Update
+settings** opens Settings → System.
 The circle around the sidebar update icon fills as a download progresses.
 The source update check belongs to the selected Station. When you switch
 Stations or reconnect with different credentials, the earlier check cannot
@@ -676,13 +684,14 @@ supply the new connection's result.
 
 Enable **Station updates preview** under **Settings → Advanced → Developer
 tools** to see the selected Station and other saved Stations together in
-**Updates**. The list can show a version reported by a reachable Station.
-Choose **Switch to check** to select a Station and check its update options.
+**Updates** under **Other Stations**. Each row shows a version reported by a
+reachable Station. Choose **Switch** to select a Station and check its update options.
 On a desktop, **Runs on this computer** identifies a local Station service
 with its own update. A built-in server updates with the desktop app.
 **Manage Stations** opens the same saved connections used by the Station
-switcher. Native apps show **App releases** and **Server releases**. A shared
-Stable release can appear in both histories.
+switcher. A shared Stable release can appear under both **App** and **Server**
+in **Release notes**. **Source installation details** appears only with
+Developer tools on.
 
 After an app or connected-server upgrade, its changelog opens once on this device.
 A browser served by the updated server shows one popup for that upgrade.

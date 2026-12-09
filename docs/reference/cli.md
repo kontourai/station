@@ -2978,7 +2978,7 @@ unfinished until the service has been started to finish it, or one that needs
 an operator until the restore has succeeded.
 
 A device connected to such a server can start the same update: open the
-sidebar's **Updates** panel → **Connected server** → **Check for server
+sidebar's **Updates** panel → the server's card → **Check for server
 updates**, or the same control in Settings → System → Connected Station
 server. This fetches the signed
 public manifest the install records (`manifestUrl` in
