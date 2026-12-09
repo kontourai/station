@@ -301,4 +301,23 @@ export async function storeConversation(
         replyText: () => ANSWER,
       }),
   });
+  if (newerChat) {
+    await mockRuntimeConversation(page, {
+      id: newerChat.id,
+      agentSlug: 'station',
+      title: newerChat.title,
+      provider: 'bedrock',
+      model: 'model-selected',
+      projectSlug: 'default',
+      canContinue: true,
+      turns: () =>
+        buildLongSessionTurns({
+          threadId: newerChat.id,
+          turnCount: 1,
+          baseTimestamp: newerUpdatedAt,
+          promptText: () => 'Summarize the latest pricing notes.',
+          replyText: () => 'The updated pricing notes are ready to review.',
+        }),
+    });
+  }
 }
