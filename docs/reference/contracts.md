@@ -1120,6 +1120,11 @@ third-party plugins can predate these additive fields; missing means unknown.
 requires a mapped code. Their inherited getters compute eligibility from the
 same constants; subclasses cannot omit the required constructor input.
 
+`@kontourai/station-contracts/model-provider-ambiguous` owns the
+`model_provider_ambiguous` diagnosis and the local relay's closed pre-effect
+allowlist. The diagnosis maps to non-retryable `model_unavailable`. A
+diagnosis without an acknowledged refusal does not settle turn delivery.
+
 `failurePhase: refused` promises no provider-visible effect. `failed` means
 work may already have run and spent resources. `indeterminate` means invocation
 may have happened and its outcome is unknown. A new send blocked by custody of a

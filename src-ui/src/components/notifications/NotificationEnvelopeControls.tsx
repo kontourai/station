@@ -36,7 +36,7 @@ export function NotificationEnvelopeControls({
   actionsClassName,
   actionClassName,
 }: {
-  notification: Pick<Notification, 'id' | 'metadata'>;
+  notification: Pick<Notification, 'id' | 'metadata' | 'body'>;
   showAttribution?: boolean;
   detailClassName: string;
   actionsClassName: string;
@@ -44,6 +44,13 @@ export function NotificationEnvelopeControls({
 }) {
   const envelope = readNotificationEnvelope(notification);
   if (!envelope) return null;
+  if (
+    notification.body &&
+    envelope.audience.kind === 'session-readers' &&
+    notification.metadata?.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
+  ) {
+    return <ProviderAmbiguityRecovery className={actionClassName} />;
+  }
   if (envelope.source.kind !== 'agent') return null;
   return (
     <div data-testid="notification-envelope-controls">
@@ -117,11 +124,6 @@ function MuteActions({
           {mute.data === 'muted' ? 'Muted' : 'Could not mute'}
         </span>
       )}
-      {notification.body &&
-        notification.metadata?.failureCode ===
-          MODEL_PROVIDER_AMBIGUOUS_CODE && (
-          <ProviderAmbiguityRecovery className={actionClassName} />
-        )}
     </>
   );
 }

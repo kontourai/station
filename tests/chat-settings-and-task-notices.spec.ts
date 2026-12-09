@@ -10,6 +10,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 import { build } from 'esbuild';
+import { foregroundProviderAmbiguityRefusal } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   DEFAULT_CONVERSATION_LOOKUPS,
@@ -928,3 +929,103 @@ test('replay working chat selection focuses its transcript', async ({
     page.getByRole('log', { name: 'Conversation transcript' }),
   ).toBeFocused();
 });
+
+for (const viewport of [PHONE, DESKTOP]) {
+  test(`a proven provider refusal fits the message bubble at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await seedChat(page);
+    await page.route(
+      `**/api/conversations/${CONVERSATION_ID}/open`,
+      (request) =>
+        request.request().method() !== 'GET'
+          ? rejectUnexpectedFixtureRequest(request)
+          : request.fulfill({
+              json: {
+                success: true,
+                data: {
+                  status: 'resolved',
+                  currentSessionId: SESSION_ID,
+                  conversation: {
+                    id: CONVERSATION_ID,
+                    source: 'runtime',
+                    title: 'Working chat 1',
+                    agentSlug: agentId('dev-agent'),
+                    projectSlug: 'dev',
+                    mutable: false,
+                    answerability: { answerable: true },
+                    createdAt: '2026-10-14T08:00:00.000Z',
+                    updatedAt: '2026-10-14T08:00:01.000Z',
+                    messageCount: 2,
+                  },
+                  execution: {
+                    sessionId: SESSION_ID,
+                    agentId: agentId('dev-agent'),
+                    provider: 'codex',
+                  },
+                  transcript: {
+                    available: true,
+                    owner: 'runtime',
+                    messageCount: 2,
+                  },
+                  canContinue: true,
+                  callerAccess: {
+                    continue: true,
+                    startChat: true,
+                  },
+                  answerability: { answerable: true },
+                  recoveryActions: [],
+                } satisfies ConversationOpenResolution,
+              },
+            }),
+    );
+    const route = '**/api/orchestration/chat/**/continue';
+    const requests: string[] = [];
+    const mockRefusal = (request: import('@playwright/test').Route) => {
+      requests.push(new URL(request.request().url()).pathname);
+      return request.fulfill(
+        foregroundProviderAmbiguityRefusal(
+          'Recorded internal diagnostic for this fixture',
+        ),
+      );
+    };
+    await page.route('**/api/orchestration/chat', mockRefusal);
+    await page.route(route, mockRefusal);
+    await openChat(page, viewport);
+    const transcript = page.getByRole('log', {
+      name: 'Conversation transcript',
+    });
+    await page
+      .locator('.chat-input textarea')
+      .fill('Send the prepared summary');
+    await page.getByRole('button', { name: /^Send(?: to .+)?$/ }).click();
+    const note = transcript.locator('[data-delivery-state="not-sent"]');
+    const reason = transcript.locator('.message-delivery-notice');
+    await expect(note.getByRole('status').first()).toHaveText('Not sent');
+    await expect(reason).toContainText(
+      'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+    );
+    await expect(
+      reason.getByRole('link', { name: 'Open providers' }),
+    ).toHaveAttribute('href', '/customize/providers');
+    await expect(
+      transcript.getByRole('button', { name: 'Retry', exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      transcript.getByText('May have reached the agent'),
+    ).toHaveCount(0);
+    expect(requests).toEqual(['/api/orchestration/chat']);
+    await expect(
+      transcript.getByText('Send the prepared summary'),
+    ).toBeVisible();
+    const bounds = await reason.boundingBox();
+    expect(bounds).not.toBeNull();
+    if (!bounds) throw new Error('The refusal was not laid out');
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
+    expect(
+      await reason.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    ).toBe(true);
+  });
+}

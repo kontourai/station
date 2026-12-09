@@ -399,6 +399,8 @@ export interface SchedulerJob {
     failures: number;
     at: string;
     reason?: string;
+    /** A diagnosis recorded by every failed run in the pause. */
+    reasonCode?: SchedulerLogEntry['failureCode'];
     reasonsDiffered?: boolean;
   }>;
   enabled: boolean;
@@ -436,6 +438,7 @@ export interface SchedulerLogEntry {
   manual?: boolean;
   output?: string;
   error?: string;
+  failureCode?: typeof import('./model-provider-ambiguous.js').MODEL_PROVIDER_AMBIGUOUS_CODE;
   attempt?: number;
   maxAttempts?: number;
   /** A claimed receipt is visible to RunService before its terminal entry. */

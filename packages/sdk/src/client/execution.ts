@@ -247,7 +247,8 @@ function chatRefusal(
         [401, 403].includes(response.status))
     : isStationAnswer(response, body) &&
       (failure.code !== MODEL_PROVIDER_AMBIGUOUS_CODE ||
-        (hasStationEnvelopeMarker(response) &&
+        (!response.redirected &&
+          hasStationEnvelopeMarker(response) &&
           typeof body === 'object' &&
           body !== null &&
           'success' in body &&

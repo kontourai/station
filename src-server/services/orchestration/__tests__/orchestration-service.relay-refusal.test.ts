@@ -65,6 +65,8 @@ async function relay(
     injected?: boolean;
     appDefault?: string;
     catalogRefusal?: boolean;
+    changeConfigurationAtAdmission?: boolean;
+    legacyRetirement?: 'applied' | 'unavailable';
     script?: () => Response;
   } = {},
 ) {
@@ -75,7 +77,9 @@ async function relay(
     defaultModel: '',
     invokeModel: '',
     structureModel: '',
-    defaultLLMProvider: input.appDefault,
+    defaultLLMProvider: input.changeConfigurationAtAdmission
+      ? 'first'
+      : input.appDefault,
   };
   const connections: ProviderConnectionConfig[] = ['first', 'second'].map(
     (id) => ({
@@ -98,6 +102,7 @@ async function relay(
   const spec: AgentSpec = { name: agentId, prompt: '', model };
   const streamText = vi.fn();
   const createModel = vi.fn();
+  const agent = { getMemory: () => null, streamText };
   const responses: unknown[] = [];
   const app = new Hono();
   let outer = new Hono();
@@ -115,17 +120,25 @@ async function relay(
       getProjectHomeDir: () => root,
       getLaunchabilityRevision: () => 0,
     },
-    framework: { createModel },
+    framework: {
+      createModel,
+      createTempAgent: async () => agent,
+    },
     storageAdapter: storage,
     agentSpecs: new Map([[agentId, spec]]),
-    activeAgents: input.active
-      ? new Map([[agentId, { streamText }]])
-      : new Map(),
+    agentStatus: new Map(),
+    agentStats: new Map(),
+    agentHooksMap: new Map(),
+    agentTools: new Map(),
+    activeAgents: input.active ? new Map([[agentId, agent]]) : new Map(),
     knowledgeService: {
       getInjectContext: async () => null,
       getRAGContextDetailed: async () => null,
     },
-    feedbackService: { getBehaviorGuidelinesDetailed: () => null },
+    feedbackService: {
+      getBehaviorGuidelinesDetailed: () => null,
+      getRatings: () => [],
+    },
     memoryAdapters: new Map(),
   };
   let relayCalls = 0;
@@ -148,6 +161,36 @@ async function relay(
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('No relay port');
   const claim = vi.spyOn(store, 'claimChatTurn');
+  let useLegacyBoundary = Boolean(input.legacyRetirement);
+  if (input.legacyRetirement) {
+    const authority = store.sessionTurnBoundaryAuthority();
+    vi.spyOn(store, 'sessionTurnBoundaryAuthority').mockReturnValue({
+      ...authority,
+      get reserve() {
+        return useLegacyBoundary ? undefined : authority.reserve;
+      },
+      claim: (id, at) => {
+        const owned = authority.claim(id, at);
+        if (!useLegacyBoundary) return owned;
+        if (owned.kind !== 'owner') return owned;
+        const {
+          recordDefinitiveRefusal: _durableSettlement,
+          terminalObserved,
+          ...claim
+        } = owned.claim;
+        return {
+          kind: 'owner',
+          claim: {
+            ...claim,
+            terminalObserved: (turnId) =>
+              input.legacyRetirement === 'unavailable'
+                ? { kind: 'unavailable' }
+                : terminalObserved(turnId),
+          },
+        };
+      },
+    });
+  }
   const makeService = () => {
     const eventBus = new EventBus();
     const options = {
@@ -178,19 +221,23 @@ async function relay(
         environmentId,
         environmentName: 'Local Station',
       }),
-      getAgent: async () => ({
-        slug: agentId,
-        available: !input.catalogRefusal,
-        ...(input.catalogRefusal
-          ? {
-              unavailableReason: 'Recorded catalog diagnosis',
-              unavailableFix: {
-                kind: 'model-connection',
-                code: 'model_provider_ambiguous',
-              },
-            }
-          : {}),
-      }),
+      getAgent: async () => {
+        if (input.changeConfigurationAtAdmission)
+          appConfig.defaultLLMProvider = undefined;
+        return {
+          slug: agentId,
+          available: !input.catalogRefusal,
+          ...(input.catalogRefusal
+            ? {
+                unavailableReason: 'Recorded catalog diagnosis',
+                unavailableFix: {
+                  kind: 'model-connection',
+                  code: 'model_provider_ambiguous',
+                },
+              }
+            : {}),
+        };
+      },
       getConnection: async () => {
         throw new Error('No engine connection requested');
       },
@@ -299,6 +346,9 @@ async function relay(
     store,
     database,
     relayCalls: () => relayCalls,
+    useCurrentBoundary: () => {
+      useLegacyBoundary = false;
+    },
     beforeRelay: (callback: () => void) => {
       beforeRelay = callback;
     },
@@ -336,7 +386,12 @@ async function relay(
 }
 
 test.each([
-  { active: true, modelOverride: true, producer: 'configuration selection' },
+  {
+    active: true,
+    modelOverride: true,
+    changeConfigurationAtAdmission: true,
+    producer: 'configuration changed after catalog admission',
+  },
   {
     active: false,
     modelOverride: false,
@@ -440,6 +495,27 @@ test.each([
     false,
   ],
   ['success without an event stream', () => Response.json(marked), false],
+  [
+    'an interrupted body containing a valid prefix',
+    () => {
+      const text = new TextEncoder().encode(JSON.stringify(marked));
+      let reading = false;
+      return new Response(
+        new ReadableStream({
+          pull(controller) {
+            if (reading)
+              controller.error(new Error('Scripted relay disconnected'));
+            else {
+              reading = true;
+              controller.enqueue(text);
+            }
+          },
+        }),
+        { status: 409, headers: { 'content-type': 'application/json' } },
+      );
+    },
+    false,
+  ],
   [
     'a redirect',
     () =>
@@ -558,4 +634,120 @@ test('a diagnostic observed early cannot retire the linked invoking boundary', a
   } finally {
     sqlite.close();
   }
+});
+
+test('an error after HTTP 2xx SSE preserves acceptance and never becomes a pre-effect refusal', async () => {
+  const f = await relay({
+    script: () =>
+      new Response(
+        'data: ' +
+          JSON.stringify({
+            type: 'error',
+            errorText: marked.error,
+            code: marked.code,
+            failurePhase: marked.failurePhase,
+          }) +
+          '\n\ndata: [DONE]\n\n',
+        { headers: { 'content-type': 'text/event-stream' } },
+      ),
+  });
+  const accepted = await f.send();
+  expect(accepted).toMatchObject({ receipt: { status: 'accepted' } });
+  await vi.waitFor(() => {
+    const errors = f.store.listEventPayloads(threadId, ['runtime.error']);
+    expect(errors).not.toHaveLength(0);
+    for (const error of errors) {
+      expect(error).not.toMatchObject({ code: 'model_provider_ambiguous' });
+      expect(error).not.toHaveProperty('failurePhase', 'refused');
+    }
+  });
+  if (!accepted.result || !('turnId' in accepted.result))
+    throw new Error('Expected the accepted turn identity');
+  expect(await f.send()).toMatchObject({
+    result: { threadId, turnId: accepted.result.turnId },
+  });
+  expect(f.relayCalls()).toBe(1);
+});
+
+test.each(['applied', 'unavailable'] as const)(
+  'legacy retirement %s releases the key only after acknowledgment',
+  async (legacyRetirement) => {
+    let admittedCalls = 0;
+    let serveRefusal = true;
+    let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const f = await relay({
+      legacyRetirement,
+      script: () => {
+        if (serveRefusal) return Response.json(marked, { status: 409 });
+        admittedCalls++;
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start: (controller) => {
+              stream = controller;
+              controller.enqueue(new TextEncoder().encode(': attached\n\n'));
+            },
+          }),
+          { headers: { 'content-type': 'text/event-stream' } },
+        );
+      },
+    });
+    if (legacyRetirement === 'applied') {
+      await expect(f.send()).rejects.toMatchObject({
+        code: 'model_provider_ambiguous',
+        failurePhase: 'refused',
+      });
+      expect(
+        f.store
+          .createTurnDeduplicator()
+          .inspect({ threadId, clientTurnId: 'relay-key' }),
+      ).toMatchObject({ state: 'absent' });
+      // Exercise the released key through the current acceptance boundary.
+      f.useCurrentBoundary();
+      serveRefusal = false;
+      try {
+        await expect(f.send()).resolves.toMatchObject({
+          receipt: { status: 'accepted' },
+        });
+      } finally {
+        stream?.close();
+      }
+      expect(admittedCalls).toBe(1);
+      expect(f.relayCalls()).toBe(2);
+    } else {
+      await expect(f.send()).rejects.toMatchObject({
+        code: 'foreground_message_indeterminate',
+        outcome: 'indeterminate',
+      });
+      await expect(f.send()).rejects.toMatchObject({
+        code: 'foreground_message_indeterminate',
+        outcome: 'indeterminate',
+      });
+      expect(admittedCalls).toBe(0);
+      expect(f.relayCalls()).toBe(1);
+    }
+  },
+);
+
+test('fixing saved provider configuration admits a new key without replaying the settled key', async () => {
+  const f = await relay({ active: true, modelOverride: true });
+  await expect(f.sdk.continue('relay-key')).rejects.toMatchObject({
+    code: 'model_provider_ambiguous',
+  });
+  f.appConfig.defaultLLMProvider = 'first';
+  f.streamText.mockRejectedValueOnce(new Error('Synthetic downstream failure'));
+  await expect(f.sdk.continue('relay-key')).rejects.toMatchObject({
+    code: 'client_turn_settled',
+  });
+  expect(f.relayCalls()).toBe(1);
+  await expect(f.sdk.continue('new-key')).resolves.toMatchObject({
+    conversationId,
+  });
+  await vi.waitFor(() => expect(f.streamText).toHaveBeenCalledOnce());
+  expect(f.createModel).toHaveBeenCalledWith(
+    expect.objectContaining({
+      execution: expect.objectContaining({ modelConnectionId: 'first' }),
+    }),
+    expect.anything(),
+  );
+  expect(f.relayCalls()).toBe(2);
 });

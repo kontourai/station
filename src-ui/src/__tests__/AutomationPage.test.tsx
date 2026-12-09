@@ -79,6 +79,7 @@ vi.mock('../contexts/ProjectsContext', () => ({
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate, updateParams: vi.fn() }),
+  useNavigationOptional: () => ({ navigate }),
 }));
 vi.mock('../contexts/ToastContext', () => ({ useToast: () => toast }));
 vi.mock('../contexts/open-chats-store', () => ({
@@ -1223,6 +1224,24 @@ describe('when Station paused the automation itself', () => {
         /^All 5 ended the same way: Couldn’t start: more than one provider is turned on/,
       ),
     ).toBeTruthy();
+  });
+
+  test('a coded automation pause translates without recorded diagnostic prose', () => {
+    pausedItself({
+      pausedItself: {
+        failures: 5,
+        at: '2026-11-20T02:00:00.000Z',
+        reasonCode: 'model_provider_ambiguous',
+        reason: 'Private diagnostic not matching the history sentence',
+      },
+    });
+    render(<AutomationPage name="digest" />);
+    expect(
+      screen.getByText(
+        /^All 5 ended the same way: Couldn’t start: more than one provider is turned on/,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Private diagnostic not matching/)).toBeNull();
   });
 
   test('offers the agent’s own repair as the one step, and flags the engine', () => {

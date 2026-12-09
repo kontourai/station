@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import {
   AUTOMATION_RUN_POLICY,
   type SchedulerEvent,
+  type SchedulerLogEntry,
 } from '@kontourai/station-contracts/scheduler';
 import {
   schedulerJobDuration,
@@ -90,7 +91,9 @@ export interface SchedulerExecutionResult {
   /** Same capability + immutable transition intent retained after storage ambiguity. */
   pendingNotInvoked?: Readonly<{
     receipt: SchedulerDispatchReceipt;
-    input: Readonly<{ completedAt: string; error: string }>;
+    input: Readonly<
+      Parameters<SchedulerDispatchReceipt['recordNotInvoked']>[0]
+    >;
   }>;
 }
 
@@ -249,9 +252,12 @@ export async function executeSchedulerJobAttempt({
       // failed without the engine ever being asked, which is a different fact
       // from an engine that ran and errored.
       const notInvokedError = `Engine never invoked: ${turn.error}`;
-      const notInvoked = {
+      const notInvoked: Parameters<
+        SchedulerDispatchReceipt['recordNotInvoked']
+      >[0] = {
         completedAt: new Date().toISOString(),
         error: notInvokedError,
+        failureCode: turn.failureCode,
       };
       let recorded = receipt.recordNotInvoked(notInvoked);
       if (recorded.kind === 'unavailable') {
@@ -312,7 +318,7 @@ export async function executeSchedulerJobAttempt({
       throw new SchedulerIndeterminateInvocationError(turn.error);
     }
     if (turn.kind === 'failed') {
-      throw new SchedulerTurnFailedError(turn.error);
+      throw new SchedulerTurnFailedError(turn.error, turn.failureCode);
     }
     const output = turn.output;
 
@@ -387,6 +393,10 @@ export async function executeSchedulerJobAttempt({
       durationSecs,
       output: outFile,
       error: errorMessage,
+      failureCode:
+        error instanceof SchedulerTurnFailedError
+          ? error.failureCode
+          : undefined,
       terminal: true,
     });
     if (settlement.kind !== 'applied') {
@@ -665,7 +675,10 @@ async function invokeConversationTarget(input: {
 
 /** A targeted run's turn ran and ended in failure. */
 class SchedulerTurnFailedError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly failureCode?: SchedulerLogEntry['failureCode'],
+  ) {
     super(message);
     this.name = 'SchedulerTurnFailedError';
   }

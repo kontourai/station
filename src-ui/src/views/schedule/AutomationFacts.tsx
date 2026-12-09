@@ -1,8 +1,10 @@
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { Button } from '../../components/Button';
 import { WarningGlyph } from '../../components/icons/Glyph';
 import { PageCallout } from '../../components/PageCallout';
 import { PageSection } from '../../components/PageSection';
+import { ProviderAmbiguityRecovery } from '../../components/ProviderAmbiguityRecovery';
 import { scheduleForJob } from '../../components/scheduler/scheduleValue';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -46,7 +48,9 @@ export function PausedNotice({
       ariaLabel="Why it paused"
       title={`Paused itself after ${paused.failures} runs in a row that didn't work`}
       action={
-        step ? (
+        paused.reasonCode === MODEL_PROVIDER_AMBIGUOUS_CODE ? (
+          <ProviderAmbiguityRecovery />
+        ) : step ? (
           <Button variant="primary" onClick={() => navigate(step.path)}>
             {step.label}
           </Button>

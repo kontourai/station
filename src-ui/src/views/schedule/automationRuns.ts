@@ -190,12 +190,14 @@ export function findRunTarget(
 export function pausedReasonLine(
   paused: NonNullable<SchedulerJob['pausedItself']>,
 ): string {
-  if (paused.reason) {
-    const known = describeProviderDefaultFailure(paused.reason);
-    return `All ${paused.failures} ended the same way: ${
-      known ? known.summary : `“${paused.reason}”`
-    }`;
-  }
+  const known = describeProviderDefaultFailure(
+    paused.reason ?? '',
+    paused.reasonCode,
+  );
+  if (known)
+    return `All ${paused.failures} ended the same way: ${known.summary}`;
+  if (paused.reason)
+    return `All ${paused.failures} ended the same way: “${paused.reason}”`;
   return paused.reasonsDiffered === true
     ? 'They ended in different ways. Each run below says why.'
     : 'Each run below says what Station recorded.';

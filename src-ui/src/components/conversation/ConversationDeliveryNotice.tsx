@@ -10,10 +10,17 @@ export function ConversationDeliveryNotice({
   notice: Notice;
   environmentId?: string;
 }) {
+  const providerRefusal = notice.code === MODEL_PROVIDER_AMBIGUOUS_CODE;
   return (
-    <div className="message-delivery-notice">
+    <div
+      className={
+        providerRefusal
+          ? 'message-delivery-notice message-delivery-notice--provider-refusal'
+          : 'message-delivery-notice'
+      }
+    >
       <p>{notice.description}</p>
-      {notice.code === MODEL_PROVIDER_AMBIGUOUS_CODE && (
+      {providerRefusal && (
         <ProviderAmbiguityRecovery environmentId={environmentId} />
       )}
       {notice.diagnostic && (
