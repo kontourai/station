@@ -1,0 +1,9 @@
+{
+  "revision": "398ba697e6d56a9540b439facb093724899930df",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"#6085 adds one Git-process classification entry for a new route test; the testing guide and scripts AGENTS.md describe the classification rule, which this entry follows, and no listed claim changes.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"#6085 adds one Git-process classification entry for a new route test; the testing guide and scripts AGENTS.md describe the classification rule, which this entry follows, and no listed claim changes.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}
