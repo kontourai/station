@@ -1,6 +1,6 @@
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { ConversationDeliveryNotice as Notice } from '../../utils/messageDeliveryState';
-import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
+import { LazyProviderAmbiguityRecovery } from '../LazyProviderAmbiguityRecovery';
 import './ConversationDeliveryNotice.css';
 
 export function ConversationDeliveryNotice({
@@ -12,17 +12,16 @@ export function ConversationDeliveryNotice({
 }) {
   const providerRefusal = notice.code === MODEL_PROVIDER_AMBIGUOUS_CODE;
   return (
-    <div
-      className={
-        providerRefusal
-          ? 'message-delivery-notice message-delivery-notice--provider-refusal'
-          : 'message-delivery-notice'
-      }
-    >
-      <p>{notice.description}</p>
-      {providerRefusal && (
-        <ProviderAmbiguityRecovery environmentId={environmentId} />
-      )}
+    <div className="message-delivery-notice">
+      <p>
+        {notice.description}
+        {providerRefusal && (
+          <>
+            {' '}
+            <LazyProviderAmbiguityRecovery target={{ environmentId }} />
+          </>
+        )}
+      </p>
       {notice.diagnostic && (
         <details>
           <summary>Details</summary>

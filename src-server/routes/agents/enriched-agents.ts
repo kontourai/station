@@ -14,6 +14,10 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
+import {
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+  MODEL_PROVIDER_AMBIGUOUS_SENTENCE,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
 import { agentOwnershipFinding } from '@kontourai/station-contracts/project-reference-integrity';
 import type {
   ConnectionCheckEvidence,
@@ -783,7 +787,11 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
       ...payload,
       available: false,
       unavailableReason:
-        diagnosis?.reason ?? 'Agent is not currently launchable.',
+        diagnosis &&
+        'code' in diagnosis &&
+        diagnosis.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+          ? MODEL_PROVIDER_AMBIGUOUS_SENTENCE
+          : (diagnosis?.reason ?? 'Agent is not currently launchable.'),
       unavailableFix: externalConnectionUnavailable?.fix ?? {
         kind: spec.execution?.agentConnectionId
           ? 'agent-configuration'

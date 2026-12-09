@@ -1176,10 +1176,12 @@ describe.each(AMBIGUITY_CASES)(
       expect(outside.textContent).not.toContain(message);
     });
 
-    test('offers "Open providers", which opens that list and acknowledges the row', () => {
+    test('offers "Open providers", which opens that list and acknowledges the row', async () => {
       renderCard(baseFailure({ body: RAW }), true);
 
-      fireEvent.click(screen.getByRole('link', { name: 'Open providers' }));
+      fireEvent.click(
+        await screen.findByRole('link', { name: 'Open providers' }),
+      );
 
       expect(navigate).toHaveBeenCalledWith('/customize/providers');
       expect(acknowledgeAsync).toHaveBeenCalledWith(

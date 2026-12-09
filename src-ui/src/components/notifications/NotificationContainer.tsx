@@ -30,7 +30,7 @@ import { relativeTime } from '../../utils/relativeTime';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { WarningGlyph } from '../icons/Glyph';
-import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
+import { LazyProviderAmbiguityRecovery } from '../LazyProviderAmbiguityRecovery';
 import {
   focusRenderedApprovalCard,
   getApprovalClaims,
@@ -312,12 +312,13 @@ function ToastCard({
           )}
           {notification.metadata?.failureCode ===
             MODEL_PROVIDER_AMBIGUOUS_CODE && (
-            <ProviderAmbiguityRecovery
-              environmentId={
-                typeof notification.metadata.environmentId === 'string'
-                  ? notification.metadata.environmentId
-                  : null
-              }
+            <LazyProviderAmbiguityRecovery
+              target={{
+                environmentId:
+                  typeof notification.metadata.environmentId === 'string'
+                    ? notification.metadata.environmentId
+                    : null,
+              }}
             />
           )}
           {details ? (

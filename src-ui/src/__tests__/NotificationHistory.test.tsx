@@ -1464,7 +1464,7 @@ describe('a failed-session row leads with its next step', () => {
     expect(openRowAction('Mark done').getAttribute('role')).toBe('menuitem');
   });
 
-  test('a failure with its own recovery offers that recovery instead of Open session', () => {
+  test('a failure with its own recovery offers that recovery instead of Open session', async () => {
     attention = {
       pendingCount: 1,
       items: [failed({ body: AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE })],
@@ -1485,7 +1485,9 @@ describe('a failed-session row leads with its next step', () => {
         <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />
       </AuthorityPersistenceContext.Provider>,
     );
-    const recovery = screen.getByRole('link', { name: 'Open providers' });
+    const recovery = await screen.findByRole('link', {
+      name: 'Open providers',
+    });
     expect(recovery.getAttribute('href')).toBe('/customize/providers');
     expect(
       screen.getAllByRole('link', { name: 'Open providers' }),

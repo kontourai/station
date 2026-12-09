@@ -554,6 +554,8 @@ test.each(['chat', 'continue'] as const)(
       status: 400,
       stationEnvelope: true,
       kind: 'model_unavailable',
+      message:
+        'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
       code: 'model_provider_ambiguous',
       failurePhase: 'refused',
       retryable: false,
@@ -735,10 +737,10 @@ test('an open but silent relay stream never acknowledges model invocation', asyn
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const timers = vi.spyOn(globalThis, 'setTimeout');
   try {
-    const failure = expect(f.send()).rejects.toMatchObject({
-      code: 'foreground_message_indeterminate',
-      outcome: 'indeterminate',
-    });
+    const request = f.send().then(
+      (receipt) => ({ receipt }),
+      (error: unknown) => ({ error }),
+    );
     await vi.waitFor(() =>
       expect(
         timers.mock.calls.some(
@@ -750,7 +752,12 @@ test('an open but silent relay stream never acknowledges model invocation', asyn
       ).toBe(true),
     );
     await vi.advanceTimersByTimeAsync(STATION_AGENT_STREAM_STALL_TIMEOUT_MS);
-    await failure;
+    expect(await request).toMatchObject({
+      error: {
+        code: 'foreground_message_indeterminate',
+        outcome: 'indeterminate',
+      },
+    });
     expect(f.store.listEventPayloads(threadId, ['turn.started'])).toEqual([]);
   } finally {
     timers.mockRestore();
@@ -819,7 +826,10 @@ test('fixing saved provider configuration admits a new key without replaying the
   expect(f.relayCalls()).toBe(1);
   f.streamText.mockResolvedValueOnce({
     fullStream: (async function* () {
-      throw new Error('Synthetic downstream failure after invocation');
+      yield {
+        type: 'text-delta',
+        textDelta: 'The fixture provider was selected.',
+      };
     })(),
   });
   await expect(f.sdk.continue('new-key')).resolves.toMatchObject({

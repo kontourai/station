@@ -281,7 +281,7 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
     sessionId: terminal.threadId,
     message:
       terminal.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
-        ? `Your agent couldn’t start — ${MODEL_PROVIDER_AMBIGUOUS_CLAUSE[0]!.toUpperCase() + MODEL_PROVIDER_AMBIGUOUS_CLAUSE.slice(1)}`
+        ? `${who} couldn’t start: ${MODEL_PROVIDER_AMBIGUOUS_CLAUSE}`
         : describeTurnOutcome(who, outcome, terminal.reason),
     ...(terminal.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
       ? {

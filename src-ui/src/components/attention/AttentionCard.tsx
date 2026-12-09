@@ -73,6 +73,7 @@ import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { Dialog } from '../Dialog';
 import { FlowGateDiagnostics } from '../flow/FlowGateDiagnostics';
 import { LazyBoundary } from '../LazyBoundary';
+import { LazyProviderAmbiguityRecovery } from '../LazyProviderAmbiguityRecovery';
 import { DecisionError } from '../notifications/DecisionError';
 import {
   InboxContextLine,
@@ -84,7 +85,6 @@ import {
 } from '../notifications/inboxPresentation';
 import { NoticeAction } from '../notifications/NoticeAction';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
-import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { SkeletonList } from '../state';
 import { ExactRequestInline } from './ExactRequestInline';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
@@ -1180,7 +1180,7 @@ function OpenSessionAction({ item }: { item: ReviewPendingAttentionItem }) {
 function SessionFailedAction({ item }: { item: SessionFailedAttentionItem }) {
   const { apiBase } = useApiBase();
   const mutation = useAcknowledgeAttentionItemMutation(apiBase);
-  const { action } = explainSessionFailure(item);
+  const { recovery } = explainSessionFailure(item);
   return (
     <>
       {/*
@@ -1196,8 +1196,9 @@ function SessionFailedAction({ item }: { item: SessionFailedAttentionItem }) {
         href={item.openHref}
         onOpen={() => mutation.mutateAsync(item.id)}
       />
-      {action && (
-        <ProviderAmbiguityRecovery
+      {recovery === 'providers' && (
+        <LazyProviderAmbiguityRecovery
+          target="active-station"
           className="attention-open-link"
           onOpen={(href) =>
             void openThenAcknowledge({

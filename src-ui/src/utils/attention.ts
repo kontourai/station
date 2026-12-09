@@ -229,7 +229,7 @@ export interface SessionFailureExplanation {
   cause: string;
   /** The recorded text, only when `cause` is a translation of it. */
   details?: string;
-  action?: { label: string; href: string };
+  recovery?: 'providers';
 }
 
 export function explainSessionFailure(
@@ -251,9 +251,9 @@ export function explainSessionFailure(
     return { cause: sessionFailureCause(item) };
   }
   return {
-    cause: provider.summary,
+    cause: provider.body,
     details: item.body,
-    action: { label: provider.actionLabel, href: provider.actionHref },
+    recovery: provider.recovery,
   };
 }
 

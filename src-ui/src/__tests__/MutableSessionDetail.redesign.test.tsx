@@ -424,7 +424,7 @@ describe('needs you: one failure card', () => {
         blockedReason: 'The model provider returned an error (HTTP 500).',
       }),
     );
-    expect(screen.getAllByTestId('session-failure')).toHaveLength(1);
+    expect(await screen.findAllByTestId('session-failure')).toHaveLength(1);
     expect(screen.getByTestId('session-failure').textContent).toContain(
       'The model provider returned an error (HTTP 500).',
     );

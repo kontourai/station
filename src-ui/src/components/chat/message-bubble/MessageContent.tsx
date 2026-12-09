@@ -4,8 +4,11 @@ import type { ChatMessage } from '../../../types';
 import {
   projectedRuntimeErrorRaw,
   translateChatError,
-  translateProjectedRuntimeError,
 } from '../../../utils/chatErrorTranslation';
+import {
+  currentChatError,
+  translateProjectedRuntimeError,
+} from '../../../utils/historyChatError';
 import { ApprovalsHeldContext } from '../approvalsHeld';
 import { useBrowserActivityScope } from '../BrowserActivityContext';
 import {
@@ -318,18 +321,20 @@ function MessageContentComponent({
             // instead of the raw text (e.g. a bare
             // "No conversation found with session ID: <uuid>"); an uncoded
             // or unmapped failure keeps its verbatim prose.
-            if (part.runtimeError && part.runtimeErrorCode) {
+            if (part.runtimeError) {
+              const raw = projectedRuntimeErrorRaw(part.content);
               const translated = translateProjectedRuntimeError(
                 part.content,
                 part.runtimeErrorCode,
                 callerAccess,
               );
               if (translated) {
-                const raw = projectedRuntimeErrorRaw(part.content);
-                const wantsDetails = translateChatError({
-                  message: raw,
-                  code: part.runtimeErrorCode,
-                }).disclosureRaw;
+                const wantsDetails = translateChatError(
+                  currentChatError({
+                    message: raw,
+                    code: part.runtimeErrorCode,
+                  }),
+                ).disclosureRaw;
                 return (
                   <div key={index}>
                     <LazyMarkdown>{translated}</LazyMarkdown>

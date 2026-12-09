@@ -4,7 +4,7 @@ import { StatusBadge } from '@kontourai/ui/react';
 import type { AgentData } from '../contexts/AgentsContext';
 import { agentRunnability } from './agent-runnability';
 import { hostActionCopy } from './host-action/host-action-copy';
-import { ProviderAmbiguityRecovery } from './ProviderAmbiguityRecovery';
+import { LazyProviderAmbiguityRecovery } from './LazyProviderAmbiguityRecovery';
 import './AgentReadinessCell.css';
 
 /**
@@ -215,7 +215,11 @@ export function AgentReadinessCell({
     .filter(Boolean)
     .join(' ');
   const action = ambiguous ? (
-    <ProviderAmbiguityRecovery environmentId={environmentId} />
+    <LazyProviderAmbiguityRecovery
+      target={
+        environmentId === undefined ? 'active-station' : { environmentId }
+      }
+    />
   ) : fixLabel ? (
     <button
       type="button"

@@ -81,7 +81,6 @@ import {
 } from '../../utils/approvalMode';
 import { ambientContextForSend } from '../../utils/chatAmbientContext';
 import {
-  currentChatError,
   formatChatErrorDisplay,
   MEMORY_EXHAUSTION_CONTINUE_TEXT,
   MEMORY_EXHAUSTION_CONTINUING_DISPLAY,
@@ -103,6 +102,7 @@ import {
   sessionAdapterSupportsSteering,
   sessionSteeringPlacement,
 } from '../../utils/execution';
+import { currentChatError } from '../../utils/historyChatError';
 import type {
   ModelProviderOption,
   SelectableModel,
@@ -165,10 +165,10 @@ import {
 import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
+import { LazyProviderAmbiguityRecovery } from '../LazyProviderAmbiguityRecovery';
 import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
-import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { StatusChip } from '../StatusChip';
-import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
+import { LazySessionFailureAlert } from '../session-failure/LazySessionFailureAlert';
 import { ErrorState, SkeletonList } from '../state';
 import { ConversationComposer } from './ConversationComposer';
 import { useConversationConnection } from './ConversationConnectionContext';
@@ -2848,14 +2848,14 @@ function LiveConversationBody({
         unproven the banner does not render at all, so it cannot contradict
         the recovery notice's "Sending is paused".
       */}
-      <SessionFailureAlert
+      <LazySessionFailureAlert
         failureText={recoveryOpen || resolvingOpen ? null : bannerFailureText}
         failureCode={
           recoveryOpen || resolvingOpen
             ? undefined
             : activeOrchestrationSession?.terminalAttribution?.code
         }
-        environmentId={station?.environmentId}
+        target={{ environmentId: station?.environmentId }}
         className="chat-dock__session-failure"
         testId="chat-dock-session-failure"
         note={
@@ -2932,9 +2932,8 @@ function LiveConversationBody({
               <>
                 <strong>This agent can’t start:</strong>{' '}
                 {MODEL_PROVIDER_AMBIGUOUS_CLAUSE}{' '}
-                <ProviderAmbiguityRecovery
-                  environmentId={station?.environmentId}
-                  style={BANNER_LINK_BUTTON_STYLE}
+                <LazyProviderAmbiguityRecovery
+                  target={{ environmentId: station?.environmentId }}
                 />
               </>
             ) : resolveNewChatAgentEnable(agent) ? (

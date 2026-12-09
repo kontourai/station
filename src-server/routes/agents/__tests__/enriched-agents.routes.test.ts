@@ -749,6 +749,8 @@ describe('registry-backed enriched Agent routes', () => {
     const expected = {
       slug: 'station',
       available: false,
+      unavailableReason:
+        'More than one provider is turned on and Station can’t tell which one to use.',
       unavailableFix: {
         kind: 'model-connection',
         code: 'model_provider_ambiguous',

@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { describeInternalStreamFailure } from '../../utils/chatErrorTranslation';
 import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
-import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
+import { LazyProviderAmbiguityRecovery } from '../LazyProviderAmbiguityRecovery';
+import type { ProviderRecoveryTarget } from '../ProviderAmbiguityRecovery';
 import './SessionFailureAlert.css';
 
 /**
@@ -21,7 +22,7 @@ import './SessionFailureAlert.css';
 export function SessionFailureAlert({
   failureText,
   failureCode,
-  environmentId,
+  target,
   note,
   className,
   testId = 'session-failure',
@@ -29,7 +30,7 @@ export function SessionFailureAlert({
   /** `sessionFailureText(session, events)` — `null` when nothing failed. */
   failureText: string | null;
   failureCode?: string;
-  environmentId?: string;
+  target?: ProviderRecoveryTarget;
   /**
    * One surface-specific sentence under the cause, for a surface that can say
    * something true about what happens NEXT. The dock says the session can be
@@ -81,8 +82,10 @@ export function SessionFailureAlert({
     >
       {providerDefault ? (
         <>
-          <p className="session-failure__cause">{providerDefault.summary}</p>
-          <ProviderAmbiguityRecovery environmentId={environmentId} />
+          <p className="session-failure__cause">
+            {providerDefault.body}{' '}
+            <LazyProviderAmbiguityRecovery target={target ?? {}} />
+          </p>
           {failureText && (
             <details className="session-failure__raw">
               <summary>Details</summary>

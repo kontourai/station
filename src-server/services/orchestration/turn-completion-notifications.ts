@@ -1,6 +1,6 @@
 import {
-  MODEL_PROVIDER_AMBIGUOUS_CLAUSE,
   MODEL_PROVIDER_AMBIGUOUS_CODE,
+  MODEL_PROVIDER_AMBIGUOUS_SENTENCE,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
 /**
  * wireTurnCompletionNotifications — archive#1225 (offline):
@@ -393,8 +393,7 @@ async function deliverTurnCompletionPush(input: {
                   ? 'Your agent replied'
                   : 'Your agent finished',
       body: ambiguous
-        ? MODEL_PROVIDER_AMBIGUOUS_CLAUSE[0]!.toUpperCase() +
-          MODEL_PROVIDER_AMBIGUOUS_CLAUSE.slice(1)
+        ? MODEL_PROVIDER_AMBIGUOUS_SENTENCE
         : `Open ${chat} to ${cutOff ? 'see where the reply stopped' : next}.`,
       priority:
         outcome === 'failed' || outcome === 'reply-failed' ? 'high' : 'normal',

@@ -753,7 +753,11 @@ HTTP 400 and `code: 'model_provider_ambiguous'`, `kind: 'model_unavailable'`,
 `retryable: false`, and `failurePhase: 'refused'`. The per-agent
 `/api/agents/:slug/chat` may answer HTTP 409 with the same diagnostic code.
 Its pre-effect marker is reserved for Station’s own authenticated local relay.
-A response that cannot establish custody keeps the caller’s key unresolved.
+The catalog and foreground refusal use fixed provider wording. The new
+foreground response omits the internal diagnostic. A response that cannot
+establish custody keeps the caller’s key unresolved. A Station-marked HTTP 409
+`client_turn_in_flight` reports existing custody. Inspect delivery for that key.
+`client_turn_input_conflict` instead reports a different input for the same key.
 
 ### Submit steer, follow-up or display input
 

@@ -132,6 +132,7 @@ import {
   NO_PROJECT_LABEL,
   newChatProjectModelNote,
   resolveNewChatAgentEnable,
+  resolveNewChatAgentUnavailability,
   resolveNewChatInitialContext,
   resolveNewChatWorkspaceHint,
   scheduleSelectedAgentVisibility,
@@ -885,7 +886,8 @@ export function NewChatModal({
         return;
       }
       setSelectFeedback(
-        agent.unavailableReason ?? NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK,
+        resolveNewChatAgentUnavailability(agent)?.description ??
+          NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK,
       );
       return;
     }

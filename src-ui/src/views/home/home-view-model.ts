@@ -5,7 +5,6 @@ import {
 import { clientOriginSender } from '@kontourai/station-contracts/client-origin';
 import { isLowContentPrompt } from '@kontourai/station-contracts/conversation-title';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import { unanswerableRequestNotice } from '@kontourai/station-contracts/orchestration';
 import {
   isFirstSendFailure,
@@ -28,7 +27,6 @@ import {
 } from '../../contexts/active-chats-state';
 import type { AgentSummary } from '../../types';
 import { incomingSenderChipLabel } from '../../utils/agent-sender-labels';
-import { translateChatError } from '../../utils/chatErrorTranslation';
 import { serverWorkLive } from '../../utils/conversation-activity';
 import type { HomeLifecycleLabel } from '../../utils/lifecycle-priority';
 import {
@@ -36,6 +34,7 @@ import {
   moreImportantLifecycle,
 } from '../../utils/lifecycle-priority';
 import { modelIdentityLabel } from '../../utils/modelCapabilities';
+import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 import {
   activeTurnProgress,
   orchestrationLifecycleLabel,
@@ -443,17 +442,13 @@ function buildSessionWorkItem(
   // `terminalAttribution.detail` is already a bounded first-line projection
   // from the server. Home does not read `blockedReason` or infer a cause from
   // lifecycle/transport state, because either can be raw or misleading.
+  const attribution = session.terminalAttribution;
   const failureNotice =
-    lifecycleLabel === 'Failed' || lifecycleLabel === 'Stopped'
-      ? session.terminalAttribution?.code === MODEL_PROVIDER_AMBIGUOUS_CODE
-        ? {
-            body: translateChatError({
-              code: session.terminalAttribution.code,
-              message: session.terminalAttribution.detail ?? '',
-            }).body,
-            recovery: 'providers' as const,
-          }
-        : session.terminalAttribution?.detail
+    (lifecycleLabel === 'Failed' || lifecycleLabel === 'Stopped') && attribution
+      ? (describeProviderDefaultFailure(
+          attribution.detail ?? '',
+          attribution.code,
+        ) ?? attribution.detail)
       : undefined;
   const item: HomeWorkItem = {
     id,

@@ -1862,37 +1862,59 @@ describe('Failed rows carry their reason (station#3688)', () => {
     expect(item.failureNotice).toBe('The provider rejected this request.');
   });
 
-  test('a failed Home and dock row reads a coded attribution in plain words', () => {
-    const base: OrchestrationSessionSummary = {
-      threadId: 'thread-failed',
-      provider: 'claude',
-      status: 'error',
-      controlMode: 'station-owned',
-      lifecycleState: 'failed',
-      createdAt: '2026-01-01',
-      updatedAt: '2026-01-02',
-      isLoaded: true,
-      isPersisted: true,
-      answerability: { answerable: true },
-      eventCount: 1,
-      blockedReason: 'Engine exited before the turn completed.',
-      terminalAttribution: {
-        kind: 'runtime_error',
-        detail: 'Recorded diagnostic',
-        code: 'model_provider_ambiguous',
-      },
-    };
-    const [item] = buildHomeWorkItems({
-      chats: {},
-      agents: [],
-      sessions: [base],
-    });
-    expect(item.lifecycleLabel).toBe('Failed');
-    expect(item.failureNotice).toEqual({
-      body: 'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
-      recovery: 'providers',
-    });
-  });
+  test.each(['model_provider_ambiguous', undefined] as const)(
+    'a failed Home and dock row carries the persisted provider cause through a local merge (%s)',
+    (code) => {
+      const base: OrchestrationSessionSummary = {
+        threadId: 'thread-failed',
+        provider: 'claude',
+        status: 'error',
+        controlMode: 'station-owned',
+        lifecycleState: 'failed',
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-02',
+        isLoaded: true,
+        isPersisted: true,
+        answerability: { answerable: true },
+        eventCount: 1,
+        blockedReason: 'Engine exited before the turn completed.',
+        terminalAttribution: {
+          kind: 'runtime_error',
+          detail: code
+            ? 'Private recorded diagnostic'
+            : 'Station agent did not accept the task turn: Multiple enabled LLM provider connections require an explicit default.',
+          code,
+        },
+      };
+      const [item] = buildHomeWorkItems({
+        chats: {
+          'thread-failed': {
+            ...createDefaultChatState(
+              {
+                agentSlug: 'claude',
+                agentName: 'Review Helper',
+                title: 'Fixture chat',
+              },
+              1,
+            ),
+            status: 'error',
+            currentSessionId: 'thread-failed',
+            queuedMessageFailure: {
+              message: 'A stale device-side error',
+              at: 1,
+            },
+          },
+        },
+        agents: [],
+        sessions: [base],
+      });
+      expect(item.lifecycleLabel).toBe('Failed');
+      expect(item.failureNotice).toEqual({
+        body: 'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+        recovery: 'providers',
+      });
+    },
+  );
 
   test('a requested-stop session remains distinct from completed and carries its compact attribution', () => {
     const [item] = buildHomeWorkItems({

@@ -19,14 +19,3 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-
-.message-delivery-notice--provider-refusal {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--k-space-2);
-}
-
-.message-delivery-notice--provider-refusal details {
-  flex-basis: 100%;
-}

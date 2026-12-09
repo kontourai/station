@@ -195,7 +195,7 @@ describe('NotificationContainer', () => {
     }
   });
 
-  test('the coded refusal toast keeps its chat action and gates provider recovery across Station switches', () => {
+  test('the coded refusal toast keeps its chat action and gates provider recovery across Station switches', async () => {
     const onNavigate = vi.fn();
     notifications = [
       {
@@ -243,7 +243,9 @@ describe('NotificationContainer', () => {
     const view = render(tree(observation('first-station', true)));
     expect(screen.getAllByText(/Your agent couldn’t start/)).toHaveLength(1);
     expect(
-      screen.getByRole('link', { name: 'Open providers' }).getAttribute('href'),
+      (
+        await screen.findByRole('link', { name: 'Open providers' })
+      ).getAttribute('href'),
     ).toBe('/customize/providers');
     for (const current of [
       observation('first-station', false),

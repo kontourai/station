@@ -1,16 +1,20 @@
-import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import {
+  MODEL_PROVIDER_AMBIGUOUS_ACTION,
+  MODEL_PROVIDER_AMBIGUOUS_OWNER_GUIDANCE,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { Button } from '../../components/Button';
 import { WarningGlyph } from '../../components/icons/Glyph';
 import { PageCallout } from '../../components/PageCallout';
 import { PageSection } from '../../components/PageSection';
-import { ProviderAmbiguityRecovery } from '../../components/ProviderAmbiguityRecovery';
+import { useCanManageProviders } from '../../components/ProviderAmbiguityRecovery';
 import { scheduleForJob } from '../../components/scheduler/scheduleValue';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { usePreviewSchedule } from '../../hooks/useScheduler';
+import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 import type { EngineCondition } from './automationEngine';
 import { automationAgentSlug, scheduleSentence } from './automationRow';
 import {
@@ -39,7 +43,19 @@ export function PausedNotice({
   condition: EngineCondition;
 }) {
   const { navigate } = useNavigation();
-  const step = condition.step;
+  const canManageProviders = useCanManageProviders('active-station');
+  const providerRefusal = describeProviderDefaultFailure(
+    paused.reason ?? '',
+    paused.reasonCode,
+  );
+  const step = providerRefusal
+    ? canManageProviders
+      ? {
+          label: MODEL_PROVIDER_AMBIGUOUS_ACTION.label,
+          path: MODEL_PROVIDER_AMBIGUOUS_ACTION.href,
+        }
+      : undefined
+    : condition.step;
   return (
     <PageCallout
       calloutId="automation-paused-itself"
@@ -48,12 +64,14 @@ export function PausedNotice({
       ariaLabel="Why it paused"
       title={`Paused itself after ${paused.failures} runs in a row that didn't work`}
       action={
-        paused.reasonCode === MODEL_PROVIDER_AMBIGUOUS_CODE ? (
-          <ProviderAmbiguityRecovery />
-        ) : step ? (
+        step ? (
           <Button variant="primary" onClick={() => navigate(step.path)}>
             {step.label}
           </Button>
+        ) : providerRefusal ? (
+          <span className="automation-page__muted">
+            {MODEL_PROVIDER_AMBIGUOUS_OWNER_GUIDANCE}
+          </span>
         ) : undefined
       }
     >

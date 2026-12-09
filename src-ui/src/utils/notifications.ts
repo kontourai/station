@@ -1,6 +1,6 @@
 import {
-  MODEL_PROVIDER_AMBIGUOUS_CLAUSE,
   MODEL_PROVIDER_AMBIGUOUS_CODE,
+  MODEL_PROVIDER_AMBIGUOUS_SENTENCE,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   type Notification,
@@ -51,10 +51,7 @@ export function notificationBody(
     source === TURN_COMPLETION_NOTIFICATION_SOURCE &&
     metadata?.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
   ) {
-    return (
-      MODEL_PROVIDER_AMBIGUOUS_CLAUSE[0]!.toUpperCase() +
-      MODEL_PROVIDER_AMBIGUOUS_CLAUSE.slice(1)
-    );
+    return MODEL_PROVIDER_AMBIGUOUS_SENTENCE;
   }
   const threadId = metadata?.threadId;
   if (

@@ -532,7 +532,7 @@ describe.each(AMBIGUITY_CASES)(
   (_source, message) => {
     const RAW = `Station agent did not accept the task turn: ${message}`;
 
-    test('the bell row says it in plain words, raw text only under Details, with one fixing step', () => {
+    test('the bell row says it in plain words, raw text only under Details, with one fixing step', async () => {
       renderRow(baseFailure({ body: RAW }), {}, true);
 
       expect(screen.getByTestId('attention-cause').textContent).toBe(
@@ -548,7 +548,9 @@ describe.each(AMBIGUITY_CASES)(
 
       // The recovery is the row's one next step, in place of Open session.
       expect(screen.queryByRole('link', { name: 'Open session' })).toBeNull();
-      fireEvent.click(screen.getByRole('link', { name: 'Open providers' }));
+      fireEvent.click(
+        await screen.findByRole('link', { name: 'Open providers' }),
+      );
       expect(navigate).toHaveBeenCalledWith('/customize/providers');
       expect(acknowledgeAsync).not.toHaveBeenCalled();
     });

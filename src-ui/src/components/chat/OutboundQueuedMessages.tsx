@@ -13,7 +13,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { useDockDeliveryPort } from '../chat-dock/useDockDeliveryPort';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { EditGlyph } from '../icons/Glyph';
-import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
+import { LazyProviderAmbiguityRecovery } from '../LazyProviderAmbiguityRecovery';
 import { MessageDeliveryNote } from './message-bubble/MessageDeliveryNote';
 import './QueuedMessages.css';
 
@@ -530,10 +530,10 @@ function OutboundDeliveryNote({
         }}
       />
       {ambiguous && (
-        <p>
+        <p className="queued-message__delivery-note">
           {MODEL_PROVIDER_AMBIGUOUS_SUMMARY}{' '}
-          <ProviderAmbiguityRecovery
-            environmentId={target?.station?.environmentId}
+          <LazyProviderAmbiguityRecovery
+            target={{ environmentId: target?.station?.environmentId }}
           />
         </p>
       )}

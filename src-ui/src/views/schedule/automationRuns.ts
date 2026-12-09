@@ -194,8 +194,7 @@ export function pausedReasonLine(
     paused.reason ?? '',
     paused.reasonCode,
   );
-  if (known)
-    return `All ${paused.failures} ended the same way: ${known.summary}`;
+  if (known) return `All ${paused.failures} ended the same way. ${known.body}`;
   if (paused.reason)
     return `All ${paused.failures} ended the same way: “${paused.reason}”`;
   return paused.reasonsDiffered === true

@@ -1,7 +1,7 @@
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ACKNOWLEDGE_ATTENTION_ACTION } from '../attention/notificationRowActions';
 import { Button } from '../Button';
-import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
+import { LazySessionFailureAlert } from '../session-failure/LazySessionFailureAlert';
 
 /** Recorded failure and its attention acknowledgement; mutation feedback is shared. */
 export function SessionDetailErrors({
@@ -24,7 +24,8 @@ export function SessionDetailErrors({
     <div className="sessions-detail__errors">
       {failureText || failureCode ? (
         <div className="sessions-detail__failure-card">
-          <SessionFailureAlert
+          <LazySessionFailureAlert
+            target="active-station"
             failureText={failureText}
             failureCode={failureCode}
             note={failureNote ?? undefined}

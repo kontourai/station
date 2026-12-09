@@ -18,7 +18,7 @@ import {
 } from '../../lib/notification-preferences-client';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { notificationSessionTitle } from '../../utils/notifications';
-import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
+import { LazyProviderAmbiguityRecovery } from '../LazyProviderAmbiguityRecovery';
 import { NoticeAction } from './NoticeAction';
 
 /**
@@ -49,7 +49,12 @@ export function NotificationEnvelopeControls({
     envelope.audience.kind === 'session-readers' &&
     notification.metadata?.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
   ) {
-    return <ProviderAmbiguityRecovery className={actionClassName} />;
+    return (
+      <LazyProviderAmbiguityRecovery
+        target="active-station"
+        className={actionClassName}
+      />
+    );
   }
   if (envelope.source.kind !== 'agent') return null;
   return (
