@@ -2055,7 +2055,7 @@ Nothing was sent at another approval mode.`);
       pendingRequest: {
         requestId: 'req-canonical',
         respondCommand:
-          'station approvals respond conversation:ordinary:child req-canonical <accept|acceptForSession|decline|cancel>',
+          'station approvals respond conversation:ordinary:child req-canonical <accept|decline|cancel>',
       },
     });
     expect(result.data).not.toHaveProperty('taskId');
