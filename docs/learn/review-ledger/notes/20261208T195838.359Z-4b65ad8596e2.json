@@ -1,0 +1,47 @@
+{
+  "revision": "1f17519005e36877b3aeda372f2e89e3e896fe15",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Worktree output settlement: the read now returns {settlement, worktree} and inspection with ?inspect=1; any Session of the conversation names the worktree; expectedHead refuses a moved branch. Checked against the route, the service and the real-repository test.","inputs":["docs/reference/api.md","src-server/routes/orchestration/worktree-output-settlement.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"New Worktree settlement section for @kontourai/station-sdk/worktree-settlement, checked against the client source and the package exports.","inputs":["docs/reference/sdk.md","packages/sdk/package.json","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/reference/session-api.md","note":"The settlement sentence now says any Session of the conversation names the worktree and that a chat's Details calls the route; the old 'no composer control calls it yet' was no longer true.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"The workspace-isolation row names SessionWorktreeFacts and WorktreeDiscardInspection, checked against the module.","inputs":["docs/reference/contracts.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"The paragraph on a conversation's own worktree now describes the Worktree row in Details, what the dialog states, the head sent back, ownership by the first Session, and that nothing lists a Project's kept worktrees yet. Checked against the route, the service, the exit finalization and SessionContextCard.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/routes/orchestration/worktree-output-settlement.ts","src-server/services/projects/worktree-output-settlement-service.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Added how a person discards a chat's kept worktree from its details and what Station states first. Checked against the Worktree row and its dialog copy.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added the client subpath ./worktree-settlement (read a chat's worktree and discard it). It is a client entry like the pull-request ones; the ADR on separate plugin and agent SDK surfaces, the architecture overview, the plugin and agent guides and the SDK instructions and readme describe the kinds of entries and do not list this one. The SDK reference gained its own section in this change.","inputs":["packages/sdk/package.json"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Added SessionWorktreeFacts, WorktreeDiscardInspection and an optional expectedHead on a discarded settlement request. The contracts reference row and the isolated-runs design note name them in this change; nothing else they say about worktree metadata or settlement changed.","inputs":["packages/contracts/src/workspace-isolation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Added SessionWorktreeFacts, WorktreeDiscardInspection and an optional expectedHead on a discarded settlement request. The contracts reference row and the isolated-runs design note name them in this change; nothing else they say about worktree metadata or settlement changed.","inputs":["packages/contracts/src/workspace-isolation.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"sessionExitWorktreeMetadata now returns nothing for a worktree named for another Session (a later Session of a conversation) where it threw; cleanup and discard still assert the binding themselves. The design note says a later Session's exit leaves the worktree alone; the contracts reference is unaffected.","inputs":["src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"sessionExitWorktreeMetadata now returns nothing for a worktree named for another Session (a later Session of a conversation) where it threw; cleanup and discard still assert the binding themselves. The design note says a later Session's exit leaves the worktree alone; the contracts reference is unaffected.","inputs":["src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Added inspectForDiscard (the same reads a discard is judged on, recording nothing) and the branch-moved refusal for an expectedHead that is not the branch head. Described in the design note and the API reference in this change.","inputs":["src-server/services/projects/worktree-output-settlement-service.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"The route resolves a later Session's id to the conversation's first Session, checks authority over both, and the read returns the conversation's worktree and, when asked, the inspection. The API reference and the design note describe this in this change.","inputs":["src-server/routes/orchestration/worktree-output-settlement.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The route resolves a later Session's id to the conversation's first Session, checks authority over both, and the read returns the conversation's worktree and, when asked, the inspection. The API reference and the design note describe this in this change.","inputs":["src-server/routes/orchestration/worktree-output-settlement.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the Worktree output settlement section changed (the read's worktree and inspection, owner resolution, expectedHead). The terminal design note and the integration guide cite other sections, which are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the Worktree output settlement section changed (the read's worktree and inspection, owner resolution, expectedHead). The terminal design note and the integration guide cite other sections, which are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Added the Worktree settlement section. The integration guide and the SDK instructions point at the reference as a whole; nothing they say changed.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Added the Worktree settlement section. The integration guide and the SDK instructions point at the reference as a whole; nothing they say changed.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/glossary.md","note":"Only the workspace-isolation row changed (two new type names). The contracts package instructions point at the reference as a whole; nothing they say changed.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the workspace-isolation row changed (two new type names). The contracts package instructions point at the reference as a whole; nothing they say changed.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Only the workspace-isolation row changed (two new type names). The contracts package instructions point at the reference as a whole; nothing they say changed.","inputs":["docs/reference/contracts.md"]}
+  ]
+}
