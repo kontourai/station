@@ -56,7 +56,6 @@ function terminalFromEvent(
   // Settlement owns this refusal. The diagnostic cannot retire an invocation.
   if (
     event.method === 'runtime.error' &&
-    event.provider === 'station-agent' &&
     event.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
     event.failurePhase === 'refused'
   )
