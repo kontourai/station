@@ -14,17 +14,17 @@ export function useAttentionInbox(
 ) {
   const authority = useHostRequestAuthorityScope();
   const { attention, query: attentionQuery } = useScopedAttention(authority);
-  const current = !!authority?.isCurrent();
+  const currentAuthority = authority?.isCurrent() ? authority : undefined;
   const notificationsQuery = useNotificationsQuery(
     { ...options, inbox: true },
-    { enabled: current },
+    { enabled: !!currentAuthority },
     authority,
   );
   const queryClient = useQueryClient();
   const items = attention?.items ?? [];
-  const stored = current ? notificationsQuery.data : undefined;
-  const scope = current
-    ? JSON.stringify([authority.apiBase, authority.authorityKey])
+  const stored = currentAuthority ? notificationsQuery.data : undefined;
+  const scope = currentAuthority
+    ? JSON.stringify([currentAuthority.apiBase, currentAuthority.authorityKey])
     : undefined;
   const represented = useRef<{ scope: string; ids: ReadonlySet<string> }>(
     undefined,
