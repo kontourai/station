@@ -752,6 +752,11 @@ export const AUTOMATION_REFUSAL_REASONS = [
   'project_unavailable',
   /** A consumer's admission (inbox placement, repair setup) refused the action. */
   'admission_refused',
+  /**
+   * A new GitHub item was dated further after this Station's clock than the
+   * tolerated skew, so the clock is probably behind. The item was passed.
+   */
+  'clock_behind',
 ] as const;
 
 export type AutomationRefusalReason =
@@ -868,28 +873,33 @@ export type AutomationPollOutcome =
   | 'unauthorized'
   | 'unavailable';
 
-/** What a `github-poll` source looks at: workflow runs, new issues, new pull requests. */
-export const AUTOMATION_POLL_STREAMS = [
-  'workflow_run',
-  'issue',
-  'pull_request',
-] as const;
+export type AutomationPollStream = 'workflow_run' | GitHubNewItemResource;
 
-export type AutomationPollStream = (typeof AUTOMATION_POLL_STREAMS)[number];
+/**
+ * What a `github-poll` source looks at: workflow runs, then the stream of
+ * each new item event, in {@link GITHUB_NEW_ITEM_EVENTS} order.
+ */
+export const AUTOMATION_POLL_STREAMS: readonly AutomationPollStream[] = [
+  'workflow_run',
+  ...Object.values(GITHUB_NEW_ITEM_EVENTS).map(({ resource }) => resource),
+];
 
 /**
  * Why a stream's last look was not `ok`: `unauthorized` and `unavailable`,
  * a request failed; `incomplete`, the look ended before the newest (more
  * runs than one page, or the request allowance ran out); `not_yet`, an item
- * is dated after Station's clock and waits for it; `invalid_cursor` and
- * `repository_changed`, the stream has stopped until a person turns its
- * rules off and on again.
+ * is dated after Station's clock and waits for it; `clock_behind`, an item
+ * was dated so far after Station's clock that it was refused and passed,
+ * so this Station's clock is probably behind;
+ * `invalid_cursor` and `repository_changed`, the stream has stopped until a
+ * person turns its rules off and on again.
  */
 export const AUTOMATION_POLL_STREAM_REASONS = [
   'unauthorized',
   'unavailable',
   'incomplete',
   'not_yet',
+  'clock_behind',
   'invalid_cursor',
   'repository_changed',
 ] as const;
@@ -904,6 +914,20 @@ export interface AutomationPollStreamRecord {
   lastOutcome: AutomationPollOutcome;
   /** Present exactly when `lastOutcome` is not `ok`. */
   reason?: AutomationPollStreamReason;
+  /**
+   * The earliest time Station looks again: the first scheduler tick at or
+   * after it does. It includes the 15-minute spacing of a stream without a
+   * credential, and a changed interval applies from the look after next.
+   * Absent when the stream has stopped (`invalid_cursor`,
+   * `repository_changed`) or an older Station made the last look.
+   */
+  nextDueAt?: string;
+  /**
+   * With `reason: 'incomplete'` on a new item stream: how many numbers, up
+   * to the newest found, were still to be classified when the look ended.
+   * Absent when unknown.
+   */
+  behind?: number;
 }
 
 export interface AutomationPollRecord {

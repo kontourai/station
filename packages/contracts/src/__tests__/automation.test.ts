@@ -36,6 +36,24 @@ describe('@kontourai/station-contracts/automation', () => {
     >();
   });
 
+  it('derives the poll streams from the new item table, after workflow runs', () => {
+    const resources = Object.values(subpath.GITHUB_NEW_ITEM_EVENTS).map(
+      ({ resource }) => resource,
+    );
+    expect(subpath.AUTOMATION_POLL_STREAMS).toEqual([
+      'workflow_run',
+      ...resources,
+    ]);
+    // Every new item type has its stream, and no stream is listed twice.
+    expect(new Set(subpath.AUTOMATION_POLL_STREAMS).size).toBe(
+      subpath.AUTOMATION_POLL_STREAMS.length,
+    );
+    expect(resources).toEqual(['issue', 'pull_request']);
+    expectTypeOf<
+      (typeof subpath.AUTOMATION_POLL_STREAMS)[number]
+    >().toEqualTypeOf<'workflow_run' | 'issue' | 'pull_request'>();
+  });
+
   it('keeps the delivery outcome union closed', () => {
     // #4513: no `received` — nothing ever wrote it.
     expect(subpath.AUTOMATION_DELIVERY_OUTCOMES).toEqual([

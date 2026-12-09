@@ -566,6 +566,7 @@ describe('GitHubPollAutomationPoller', () => {
             lastPolledAt: new Date(T0).toISOString(),
             lastOutcome: 'partial',
             reason: 'incomplete',
+            nextDueAt: new Date(T0 + INTERVAL).toISOString(),
           },
         ],
       },
@@ -747,6 +748,8 @@ describe('GitHubPollAutomationPoller', () => {
       sourceId: 'source-1',
       lastPolledAt: T0,
       lastOutcome: 'unauthorized',
+      // A failed look waits a full interval too.
+      nextDueAt: T0 + INTERVAL,
     });
   });
 
@@ -1138,6 +1141,81 @@ describe('new GitHub items through the poller and ledger', () => {
     });
   });
 
+  test('a pull request from a deleted fork matches without a head repository, and one whose base branch is filtered matches only a rule that does not name it', async () => {
+    const anyBase: AutomationRule = {
+      ...pullRule,
+      id: 'pull-any-base',
+      match: {
+        type: 'github.pull_request.opened',
+        where: { 'pull_request.author_association': 'COLLABORATOR' },
+      },
+    };
+    writeConfiguration(home, configuration([pullRule, anyBase]));
+    await tick(T0);
+    const numbered = (number: number) => {
+      const pull = githubPullRequest(iso(T0 + 1_000));
+      const htmlUrl = `https://github.com/kontourai/station/pull/${number}`;
+      return {
+        listed: {
+          ...pull.listed,
+          id: 910_000 + number,
+          number,
+          html_url: htmlUrl,
+          pull_request: {
+            url: `https://api.github.com/repos/kontourai/station/pulls/${number}`,
+            html_url: htmlUrl,
+          },
+        } as typeof pull.listed,
+        full: { ...pull.full, id: 720_000 + number, number, html_url: htmlUrl },
+      };
+    };
+    const deletedFork = numbered(10);
+    const filteredBase = numbered(11);
+    items = [filteredBase.listed, deletedFork.listed];
+    pullRequests = [
+      {
+        ...filteredBase.full,
+        base: { ...filteredBase.full.base, ref: 'main..release' },
+      },
+      {
+        ...deletedFork.full,
+        // GitHub answers null for the head repository of a deleted fork.
+        head: { ...deletedFork.full.head, repo: null },
+      } as unknown as (typeof pullRequests)[number],
+    ];
+    expect(await tick(T0 + INTERVAL)).toEqual([
+      expect.objectContaining({ outcome: 'ok', seen: 2, matched: 2 }),
+    ]);
+    const intents = shared
+      .get()
+      .listActionIntents()
+      .map(({ ruleId, event }) => ({
+        ruleId,
+        number: event.fields['pull_request.number'],
+        event,
+      }))
+      .sort((a, b) =>
+        `${a.number}:${a.ruleId}`.localeCompare(`${b.number}:${b.ruleId}`),
+      );
+    expect(intents.map(({ ruleId, number }) => [number, ruleId])).toEqual([
+      ['10', 'pull-any-base'],
+      ['10', 'pull-rule'],
+      ['11', 'pull-any-base'],
+    ]);
+    const fork = intents[0]!.event.fields;
+    expect(fork).toMatchObject({
+      'pull_request.cross_repository': 'true',
+      'pull_request.base_ref': 'main',
+    });
+    expect(fork).not.toHaveProperty('pull_request.head_repository_id');
+    const filtered = intents[2]!.event.fields;
+    expect(filtered).not.toHaveProperty('pull_request.base_ref');
+    expect(filtered).toMatchObject({
+      'pull_request.head_repository_id': '9876',
+      'pull_request.cross_repository': 'true',
+    });
+  });
+
   test('credential-free streams retry no sooner than 15 minutes independently of workflow settings', async () => {
     const config = configuration([ISSUE_RULE, pullRule]);
     writeConfiguration(home, {
@@ -1233,7 +1311,7 @@ describe('new GitHub items through the poller and ledger', () => {
     expect(shared.get().createdPollState(issueKey)?.cursor?.watermark).toBe(11);
   });
 
-  test('an issue dated beyond the tolerated skew is refused and the stream moves past it', async () => {
+  test('an issue dated beyond the tolerated skew is refused as clock_behind, the stream moves past it, and its record says the clock is behind', async () => {
     await tick(T0);
     const now = T0 + INTERVAL;
     items = [
@@ -1243,20 +1321,85 @@ describe('new GitHub items through the poller and ledger', () => {
     ];
     expect(await tick(now)).toEqual([
       expect.objectContaining({
-        outcome: 'ok',
+        outcome: 'partial',
         refused: 1,
         matched: 1,
         seen: 2,
       }),
     ]);
-    expect(shared.get().createdPollState(issueKey)?.cursor?.watermark).toBe(11);
+    expect(shared.get().createdPollState(issueKey)).toMatchObject({
+      lastOutcome: 'clock_behind',
+      cursor: { watermark: 11 },
+    });
+    const deliveries = shared.get().listDeliveries();
+    expect(
+      deliveries.map(({ outcome, reason }) => [outcome, reason ?? null]).sort(),
+    ).toEqual([
+      ['matched', null],
+      ['refused', 'clock_behind'],
+    ]);
+    const [poll] = shared.get().listPolls();
+    expect(poll?.lastOutcome).toBe('partial');
+    expect(poll?.streams).toEqual([
+      {
+        stream: 'issue',
+        lastPolledAt: new Date(now).toISOString(),
+        lastOutcome: 'partial',
+        reason: 'clock_behind',
+        nextDueAt: new Date(now + INTERVAL).toISOString(),
+      },
+    ]);
+    // The next look over nothing new is complete again.
+    expect(await tick(now + INTERVAL)).toEqual([
+      expect.objectContaining({ outcome: 'ok', seen: 0 }),
+    ]);
+    expect(shared.get().listPolls()[0]?.streams?.[0]).not.toHaveProperty(
+      'reason',
+    );
+  });
+
+  test('a look that runs out of requests records how far behind the stream is, and the next look goes on', async () => {
+    await tick(T0);
+    const now = T0 + INTERVAL;
+    // Only #9 and #60 are on the newest page: every number between is read on
+    // its own, more than one look's allowance.
+    items = [
+      githubIssue(60, iso(now - 1_000)),
+      githubIssue(9, iso(T0 - 1_000)),
+    ];
+    expect(await tick(now)).toEqual([
+      expect.objectContaining({ outcome: 'partial', seen: 0 }),
+    ]);
+    const state = shared.get().createdPollState(issueKey);
+    expect(state?.lastOutcome).toBe('partial');
+    const watermark = state?.cursor?.watermark ?? 0;
+    expect(watermark).toBeGreaterThan(9);
+    expect(watermark).toBeLessThan(60);
+    const [stream] = shared.get().listPolls()[0]?.streams ?? [];
+    expect(stream).toEqual({
+      stream: 'issue',
+      lastPolledAt: new Date(now).toISOString(),
+      lastOutcome: 'partial',
+      reason: 'incomplete',
+      nextDueAt: new Date(now + INTERVAL).toISOString(),
+      behind: 60 - watermark,
+    });
+    let at = now;
+    for (let look = 0; look < 5; look += 1) {
+      at += INTERVAL;
+      const [summary] = await tick(at);
+      if (summary?.outcome === 'ok') break;
+    }
+    expect(shared.get().createdPollState(issueKey)?.cursor?.watermark).toBe(60);
+    expect(shared.get().listPolls()[0]?.streams?.[0]).not.toHaveProperty(
+      'behind',
+    );
     expect(
       shared
         .get()
-        .listDeliveries()
-        .map(({ outcome }) => outcome)
-        .sort(),
-    ).toEqual(['matched', 'refused']);
+        .listActionIntents()
+        .map(({ episodeId }) => episodeId),
+    ).toEqual(['issue:910060:opened']);
   });
 
   test('one listing reads the configuration a bounded number of times however many requests it makes', async () => {
@@ -1328,14 +1471,33 @@ describe('new GitHub items through the poller and ledger', () => {
         stream: 'workflow_run',
         lastPolledAt: new Date(T0 + INTERVAL).toISOString(),
         lastOutcome: 'ok',
+        nextDueAt: new Date(T0 + 2 * INTERVAL).toISOString(),
       },
       {
         stream: 'issue',
         lastPolledAt: new Date(T0).toISOString(),
         lastOutcome: 'unavailable',
         reason: 'unavailable',
+        // A stream without a credential is spaced 15 minutes apart.
+        nextDueAt: new Date(T0 + 15 * 60_000).toISOString(),
       },
     ]);
+    // The record is the schedule: not before it, and at it.
+    fetcher.mockClear();
+    await tick(T0 + 15 * 60_000 - 1);
+    expect(
+      fetcher.mock.calls.filter(([url]) => url.includes('/issues')),
+    ).toEqual([]);
+    await tick(T0 + 15 * 60_000);
+    expect(
+      fetcher.mock.calls.filter(([url]) => url.includes('/issues')).length,
+    ).toBeGreaterThan(0);
+    expect(shared.get().listPolls()[0]?.streams?.[1]).toEqual({
+      stream: 'issue',
+      lastPolledAt: new Date(T0 + 15 * 60_000).toISOString(),
+      lastOutcome: 'ok',
+      nextDueAt: new Date(T0 + 30 * 60_000).toISOString(),
+    });
   });
 
   test('a cursor that is not this stream’s stalls it once and later ticks make no request', async () => {
@@ -1366,6 +1528,10 @@ describe('new GitHub items through the poller and ledger', () => {
         reason: 'invalid_cursor',
       }),
     ]);
+    // A stopped stream has no next look until a person resets it.
+    expect(shared.get().listPolls()[0]?.streams?.[0]).not.toHaveProperty(
+      'nextDueAt',
+    );
     fetcher.mockClear();
     expect(await tick(T0 + INTERVAL)).toEqual([
       expect.objectContaining({ outcome: 'unavailable' }),

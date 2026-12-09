@@ -58,10 +58,16 @@ base repository identities agree. Matchers of every event type ignore ASCII
 case for the base `repository` field and compare every other field exactly. A
 source's `AutomationDeliveryPage` poll record can carry a newer cursor after
 `partial` coverage. Its optional `streams` list gives each stream's last look
-(`AUTOMATION_POLL_STREAMS`: `workflow_run`, `issue`, `pull_request`) with its
-outcome and, when that is not `ok`, a typed reason from
-`AUTOMATION_POLL_STREAM_REASONS`. The record's own `lastOutcome` is the most
-severe of its streams' outcomes.
+(`AUTOMATION_POLL_STREAMS`: `workflow_run`, then the stream of each entry of
+`GITHUB_NEW_ITEM_EVENTS`) with its outcome and, when that is not `ok`, a typed
+reason from `AUTOMATION_POLL_STREAM_REASONS`. A stream also carries
+`nextDueAt`, the earliest time Station looks at it again (including the
+15-minute spacing of a stream without a credential; absent once the stream has
+stopped), and, on an incomplete new item stream, `behind`, how many numbers
+were still to be classified. The reason `clock_behind` means an item was dated
+more than 10 minutes after Station's clock and was refused with the refusal
+reason `clock_behind`. The record's own `lastOutcome` is the most severe of its
+streams' outcomes.
 
 `AUTOMATION_EVENT_TYPES` includes the poll-only `github.issue.opened` and
 `github.pull_request.opened` types. The GitHub webhook allow-list still covers
@@ -77,10 +83,14 @@ Both new events carry `repository` and the resource-prefixed fields `id`,
 `number`, `html_url`, `author_association` and `created_at`. Pull requests
 also carry `draft`, `head_sha` and `cross_repository`, plus `base_ref` and
 `head_repository_id` when available. IDs and numbers are canonical decimal
-strings. Raw titles, bodies, labels and author logins are excluded. A start
-that could not mark its conversation as untrusted, for a rule that admits
-outside authors, fails its delivery with the `AutomationStartFailure`
-`untrusted-marks-unavailable` as the delivery's `reason`.
+strings. Raw titles, bodies, labels and author logins are excluded.
+
+A `failed` delivery's `reason` may now be an `AutomationStartFailure`, for
+any event type; before, a failed delivery had no reason. In this version only
+`untrusted-marks-unavailable` reaches one: a start that could not mark its
+conversation as untrusted, for a new item rule that admits outside authors. A
+workflow-run delivery's failed start still has no reason. A surface should
+still read any `AutomationStartFailure` there.
 
 `@kontourai/station-contracts/product-telemetry` owns the pure
 `isTelemetryPublisherId` validator used by config, CLI and receiver boundaries.

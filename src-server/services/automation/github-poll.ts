@@ -477,8 +477,10 @@ export class GitHubPollAutomationPoller {
     const interval =
       source.pollIntervalMs ??
       AUTOMATION_EXECUTION_LIMITS.defaultPollIntervalMs;
-    if (state && input.now < state.lastPolledAt + interval)
+    // The recorded time is the one the source's poll record shows.
+    if (state && input.now < (state.nextDueAt ?? state.lastPolledAt + interval))
       return 'skipped-not-due';
+    const nextDueAt = input.now + interval;
 
     const files = pinnedWorkflowFiles(rules);
     const listings: GitHubWorkflowRunListing[] = [];
@@ -523,6 +525,7 @@ export class GitHubPollAutomationPoller {
         sourceId: source.id,
         polledAt: input.now,
         outcome,
+        nextDueAt,
       });
       this.options.logger?.warn('Automation GitHub poll unavailable', {
         sourceId: source.id,
@@ -565,6 +568,7 @@ export class GitHubPollAutomationPoller {
       polledAt: input.now,
       outcome,
       cursorMs: step.cursor.cursorMs,
+      nextDueAt,
     });
     return outcome;
   }
@@ -592,8 +596,9 @@ export class GitHubPollAutomationPoller {
       state?.lastOutcome === 'repository_changed'
     )
       return 'unavailable';
-    if (state && input.now < state.lastPolledAt + dueAfter)
+    if (state && input.now < (state.nextDueAt ?? state.lastPolledAt + dueAfter))
       return 'skipped-not-due';
+    const nextDueAt = input.now + dueAfter;
 
     const listing = await this.listCreated(
       source,
@@ -618,6 +623,7 @@ export class GitHubPollAutomationPoller {
       .filter((rule) => rule.match.type === type);
     let committed: GitHubCreatedPollCursor | undefined = state?.cursor;
     let notYet = false;
+    let clockBehind = false;
     if (step.cursor) {
       const finalCursor = step.cursor;
       for (const observation of step.observations) {
@@ -633,9 +639,17 @@ export class GitHubPollAutomationPoller {
           break;
         }
         const after = githubCreatedCursorAfter(finalCursor, observation);
+        const beyondSkew =
+          observation.kind === 'event' && observation.createdAtMs > observedAt;
+        if (beyondSkew) clockBehind = true;
         ledger.commitCreatedPoll(
           key,
-          { lastPolledAt: input.now, lastOutcome: step.outcome, cursor: after },
+          {
+            lastPolledAt: input.now,
+            lastOutcome: step.outcome,
+            cursor: after,
+            nextDueAt,
+          },
           () =>
             recordObservation(
               ledger,
@@ -644,12 +658,12 @@ export class GitHubPollAutomationPoller {
               type,
               observation.kind === 'refused'
                 ? observation
-                : observation.createdAtMs > observedAt
+                : beyondSkew
                   ? // Beyond the tolerated skew: refused, and passed.
                     {
                       kind: 'refused',
                       semanticKey: observation.semanticKey,
-                      reason: 'malformed_request',
+                      reason: 'clock_behind',
                     }
                   : {
                       kind: 'event',
@@ -666,10 +680,17 @@ export class GitHubPollAutomationPoller {
         committed = after;
       }
     }
+    // A request failure is the stream's state; otherwise a refused item says
+    // the clock is behind before a held one says it is waiting.
+    const completed = step.outcome === 'ok' || step.outcome === 'partial';
     const outcome: CreatedPollOutcome =
-      notYet && (step.outcome === 'ok' || step.outcome === 'partial')
-        ? 'not_yet'
-        : step.outcome;
+      completed && clockBehind
+        ? 'clock_behind'
+        : completed && notYet
+          ? 'not_yet'
+          : step.outcome;
+    const stopped =
+      outcome === 'invalid_cursor' || outcome === 'repository_changed';
     // The stream row is also its poll record. Trailing non-items are covered
     // only once every observation has committed.
     ledger.commitCreatedPoll(
@@ -678,13 +699,15 @@ export class GitHubPollAutomationPoller {
         lastPolledAt: input.now,
         lastOutcome: outcome,
         cursor: notYet ? committed : step.cursor,
+        ...(stopped ? {} : { nextDueAt }),
+        ...(outcome === 'partial' && step.behind !== undefined
+          ? { behind: step.behind }
+          : {}),
       },
       () => undefined,
     );
-    if (outcome === 'not_yet') return 'partial';
-    return outcome === 'invalid_cursor' || outcome === 'repository_changed'
-      ? 'unavailable'
-      : outcome;
+    if (outcome === 'not_yet' || outcome === 'clock_behind') return 'partial';
+    return stopped ? 'unavailable' : outcome;
   }
 
   private async listCreated(

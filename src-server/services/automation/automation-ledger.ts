@@ -291,6 +291,8 @@ export type AutomationPollState = Readonly<{
   /** Absent until a complete or partial look. */
   cursorMs?: number;
   lastOutcome: AutomationPollOutcome;
+  /** When the stream is next due; absent from a look by an older Station. */
+  nextDueAt?: number;
 }>;
 
 export type RecordDeliveryInput = Readonly<{
@@ -488,15 +490,23 @@ type TaskObservation = {
 };
 
 /**
- * A new-item stream's last look: Telltale's step outcome, or `not_yet` when
- * Station stopped before an item dated after its own clock.
+ * A new-item stream's last look: Telltale's step outcome; `not_yet` when
+ * Station stopped before an item dated after its own clock; `clock_behind`
+ * when it refused one dated beyond the tolerated skew.
  */
-export type CreatedPollOutcome = GitHubCreatedPollStep['outcome'] | 'not_yet';
+export type CreatedPollOutcome =
+  | GitHubCreatedPollStep['outcome']
+  | 'not_yet'
+  | 'clock_behind';
 
 type CreatedPollState = Readonly<{
   cursor: GitHubCreatedPollCursor | undefined;
   lastPolledAt: number;
   lastOutcome: CreatedPollOutcome;
+  /** When the stream is next due; absent once it has stopped. */
+  nextDueAt?: number;
+  /** Telltale's count of numbers still to classify, on a `partial` look. */
+  behind?: number;
 }>;
 
 const POLL_SEVERITY: Readonly<Record<AutomationPollOutcome, number>> = {
@@ -517,7 +527,8 @@ function createdPollRecord(outcome: string): {
     case 'partial':
       return { lastOutcome: 'partial', reason: 'incomplete' };
     case 'not_yet':
-      return { lastOutcome: 'partial', reason: 'not_yet' };
+    case 'clock_behind':
+      return { lastOutcome: 'partial', reason: outcome };
     case 'unauthorized':
       return { lastOutcome: 'unauthorized', reason: 'unauthorized' };
     case 'invalid_cursor':
@@ -772,6 +783,8 @@ export interface AutomationLedger {
     polledAt: number;
     outcome: AutomationPollOutcome;
     cursorMs?: number;
+    /** When the source's workflow-run stream is next due. */
+    nextDueAt?: number;
   }): void;
   close(): void;
 }
@@ -830,6 +843,36 @@ CREATE UNIQUE INDEX IF NOT EXISTS automation_action_intents_episode_retry
   ON automation_action_intents(rule_id, episode_id, retry);
 CREATE INDEX IF NOT EXISTS automation_action_intents_task
   ON automation_action_intents(task_id) WHERE task_id IS NOT NULL;`);
+}
+
+/**
+ * #5869 additive migration, idempotent: when each poll stream is next due,
+ * and how far behind an incomplete new item stream is. An older Station
+ * reads the poll rows by name and writes them with its own column list, so
+ * it ignores both columns.
+ */
+function migratePollColumns(db: {
+  exec(sql: string): void;
+  prepare(sql: string): { all: (...args: unknown[]) => unknown[] };
+}): void {
+  const columns = (table: string) =>
+    new Set(
+      (
+        db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]
+      ).map((column) => column.name),
+    );
+  const workflow = columns('automation_poll_state');
+  if (!workflow.has('next_due_ms'))
+    db.exec('ALTER TABLE automation_poll_state ADD COLUMN next_due_ms INTEGER');
+  const created = columns('automation_created_poll_cursors');
+  if (!created.has('next_due_ms'))
+    db.exec(
+      'ALTER TABLE automation_created_poll_cursors ADD COLUMN next_due_ms INTEGER',
+    );
+  if (!created.has('behind'))
+    db.exec(
+      'ALTER TABLE automation_created_poll_cursors ADD COLUMN behind INTEGER',
+    );
 }
 
 /**
@@ -952,6 +995,7 @@ interface PollStateRow {
   last_polled_ms: number;
   cursor_ms: number | null;
   last_outcome: AutomationPollOutcome;
+  next_due_ms: number | null;
 }
 
 interface DeliveryRow {
@@ -1177,6 +1221,7 @@ class SqliteAutomationLedger implements AutomationLedger {
       });
       db.exec(SCHEMA);
       migrateIntentColumns(db);
+      migratePollColumns(db);
       // SQLite creates -wal/-shm with the database's mode; tighten anyway in
       // case they predate it.
       tightenIfPresent(`${databasePath}-wal`);
@@ -2834,25 +2879,38 @@ class SqliteAutomationLedger implements AutomationLedger {
             lastPolledAt: iso(row.last_polled_ms),
             polledMs: row.last_polled_ms,
             ...workflowPollRecord(row.last_outcome),
+            ...(row.next_due_ms === null
+              ? {}
+              : { nextDueAt: iso(row.next_due_ms) }),
           },
           row.cursor_ms,
         );
       for (const row of this.db
         .prepare(
-          'SELECT source_id, resource, last_polled_ms, last_outcome FROM automation_created_poll_cursors ORDER BY resource',
+          'SELECT source_id, resource, last_polled_ms, last_outcome, next_due_ms, behind FROM automation_created_poll_cursors ORDER BY resource',
         )
         .all() as {
         source_id: string;
         resource: GitHubCreatedResource;
         last_polled_ms: number;
         last_outcome: string;
-      }[])
+        next_due_ms: number | null;
+        behind: number | null;
+      }[]) {
+        const published = createdPollRecord(row.last_outcome);
         add(row.source_id, {
           stream: row.resource,
           lastPolledAt: iso(row.last_polled_ms),
           polledMs: row.last_polled_ms,
-          ...createdPollRecord(row.last_outcome),
+          ...published,
+          ...(row.next_due_ms === null
+            ? {}
+            : { nextDueAt: iso(row.next_due_ms) }),
+          ...(row.behind !== null && published.reason === 'incomplete'
+            ? { behind: row.behind }
+            : {}),
         });
+      }
       return [...sources]
         .map(([sourceId, { cursorMs, streams }]) => {
           const newest = Math.max(...streams.map(({ polledMs }) => polledMs));
@@ -2889,6 +2947,7 @@ class SqliteAutomationLedger implements AutomationLedger {
             lastPolledAt: row.last_polled_ms,
             ...(row.cursor_ms === null ? {} : { cursorMs: row.cursor_ms }),
             lastOutcome: row.last_outcome,
+            ...(row.next_due_ms === null ? {} : { nextDueAt: row.next_due_ms }),
           }
         : undefined;
     });
@@ -2899,6 +2958,7 @@ class SqliteAutomationLedger implements AutomationLedger {
     polledAt: number;
     outcome: AutomationPollOutcome;
     cursorMs?: number;
+    nextDueAt?: number;
   }): void {
     const cursor =
       input.outcome === 'ok' || input.outcome === 'partial'
@@ -2908,18 +2968,25 @@ class SqliteAutomationLedger implements AutomationLedger {
       this.db
         .prepare(
           `INSERT INTO automation_poll_state
-             (source_id, last_polled_ms, cursor_ms, last_outcome)
-           VALUES (?, ?, ?, ?)
+             (source_id, last_polled_ms, cursor_ms, last_outcome, next_due_ms)
+           VALUES (?, ?, ?, ?, ?)
            ON CONFLICT(source_id) DO UPDATE SET
              last_polled_ms = excluded.last_polled_ms,
              last_outcome = excluded.last_outcome,
+             next_due_ms = excluded.next_due_ms,
              cursor_ms = CASE
                WHEN excluded.cursor_ms IS NULL THEN cursor_ms
                WHEN cursor_ms IS NULL THEN excluded.cursor_ms
                ELSE MAX(cursor_ms, excluded.cursor_ms)
              END`,
         )
-        .run(input.sourceId, input.polledAt, cursor, input.outcome);
+        .run(
+          input.sourceId,
+          input.polledAt,
+          cursor,
+          input.outcome,
+          input.nextDueAt ?? null,
+        );
     });
   }
 
@@ -2927,13 +2994,15 @@ class SqliteAutomationLedger implements AutomationLedger {
     return this.read(() => {
       const row = this.db
         .prepare(
-          'SELECT cursor, last_polled_ms, last_outcome FROM automation_created_poll_cursors WHERE source_id = ? AND resource = ?',
+          'SELECT cursor, last_polled_ms, last_outcome, next_due_ms, behind FROM automation_created_poll_cursors WHERE source_id = ? AND resource = ?',
         )
         .get(stream.sourceId, stream.resource) as
         | {
             cursor: string;
             last_polled_ms: number;
             last_outcome: CreatedPollState['lastOutcome'];
+            next_due_ms: number | null;
+            behind: number | null;
           }
         | undefined;
       if (!row) return undefined;
@@ -2943,6 +3012,8 @@ class SqliteAutomationLedger implements AutomationLedger {
           | undefined,
         lastPolledAt: row.last_polled_ms,
         lastOutcome: row.last_outcome,
+        ...(row.next_due_ms === null ? {} : { nextDueAt: row.next_due_ms }),
+        ...(row.behind === null ? {} : { behind: row.behind }),
       };
     });
   }
@@ -2985,12 +3056,15 @@ class SqliteAutomationLedger implements AutomationLedger {
       this.db
         .prepare(`
         INSERT INTO automation_created_poll_cursors
-          (source_id, resource, cursor, last_polled_ms, last_outcome)
-        VALUES (?, ?, ?, ?, ?)
+          (source_id, resource, cursor, last_polled_ms, last_outcome,
+           next_due_ms, behind)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(source_id, resource) DO UPDATE SET
           cursor = excluded.cursor,
           last_polled_ms = excluded.last_polled_ms,
-          last_outcome = excluded.last_outcome
+          last_outcome = excluded.last_outcome,
+          next_due_ms = excluded.next_due_ms,
+          behind = excluded.behind
       `)
         .run(
           stream.sourceId,
@@ -2998,6 +3072,8 @@ class SqliteAutomationLedger implements AutomationLedger {
           JSON.stringify(state.cursor ?? null),
           state.lastPolledAt,
           state.lastOutcome,
+          state.nextDueAt ?? null,
+          state.behind ?? null,
         );
       return result;
     });
