@@ -1,4 +1,5 @@
 import { AUTOMATION_EVENT_FIELDS } from '@kontourai/station-contracts/automation';
+import { GITHUB_WORKFLOW_RUN_FIELDS } from '@kontourai/telltale';
 import { describe, expect, test } from 'vitest';
 import {
   normalizeGitHubWorkflowRun,
@@ -32,6 +33,12 @@ function refusal(run: unknown, receivedAt = NOW) {
 }
 
 describe('normalizeGitHubWorkflowRun', () => {
+  test('Station accepts exactly the workflow-run fields Telltale exports', () => {
+    expect(AUTOMATION_EVENT_FIELDS['github.workflow_run.completed']).toEqual(
+      GITHUB_WORKFLOW_RUN_FIELDS,
+    );
+  });
+
   test('maps the real REST shape to exactly the allow-listed fields', () => {
     const result = normalize(realWorkflowRun());
     if (result.kind !== 'event') throw new Error(result.reason);
@@ -54,15 +61,12 @@ describe('normalizeGitHubWorkflowRun', () => {
       'run.conclusion': 'failure',
       'run.head_branch': 'main',
       'run.head_repository': 'kontourai/station',
+      'run.head_repository_id': '1349007611',
+      'run.cross_repository': 'false',
       'run.head_sha': '47091150f4ff954df76b00ecd402f0901fba920e',
       'run.html_url':
         'https://github.com/kontourai/station/actions/runs/37423043587',
     });
-    const allowed: readonly string[] =
-      AUTOMATION_EVENT_FIELDS['github.workflow_run.completed'];
-    for (const field of Object.keys(result.event.fields)) {
-      expect(allowed).toContain(field);
-    }
   });
 
   test('never carries actor-supplied text', () => {

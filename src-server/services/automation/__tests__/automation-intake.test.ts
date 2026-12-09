@@ -73,7 +73,7 @@ describe('automationMatcherMatches', () => {
     ).toBe(false);
   });
 
-  test('is exact: no prefix, case folding or empty where', () => {
+  test('a branch condition requires exact case and a complete value', () => {
     const base = red();
     const where = (value: string) => ({
       type: 'github.workflow_run.completed' as const,
@@ -87,6 +87,21 @@ describe('automationMatcherMatches', () => {
         { type: 'github.workflow_run.completed', where: {} },
         base,
       ),
+    ).toBe(false);
+  });
+
+  test('a repository condition folds only ASCII case and requires the whole repository name', () => {
+    const base = red();
+    const matchesRepository = (repository: string) =>
+      automationMatcherMatches(
+        { type: base.type, where: { repository } },
+        base,
+      );
+    expect(matchesRepository('KONTOURAI/STATION')).toBe(true);
+    expect(matchesRepository('other/station')).toBe(false);
+    expect(matchesRepository('kontourai/stat')).toBe(false);
+    expect(
+      matchesRepository(`${String.fromCodePoint(0x212a)}ontourai/station`),
     ).toBe(false);
   });
 

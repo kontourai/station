@@ -46,6 +46,17 @@ the restrictive page document and page-only proxy bootstrap used by the
 [HTML reply sandbox](../decisions/html-replies.md). It also validates bounded page references for event-window projection. It
 carries no MCP tool or session bridge and does not publish or store pages.
 
+## Sample workspace
+
+`@kontourai/station-shared/sample-workspace` exports
+[`createSampleWorkspaceSeed(now?)`](../../packages/shared/src/sample-workspace/index.ts).
+Pass a fixed date for repeatable captures or omit it to use the viewer’s clock.
+The seed joins fictional Projects, Tasks and Sessions by ID and includes
+transcripts, gate and review receipts, pending approvals, plan progress and
+activity. Keep `isSample` and `sampleLabel` when adapting records for display.
+The unpaired tour and the Gallery’s sample automation use the seed’s `firstRun`
+selection. Learn atlas and static demo adapters can import the same subpath.
+
 ## Recorded MCP app results
 
 `@kontourai/station-shared/mcp-app-result` exports

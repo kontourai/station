@@ -1306,6 +1306,11 @@ export interface StationCapabilityFlags {
    * for new chats (`AppConfig.newChatDefault`).
    */
   newChatDefault?: boolean;
+  /**
+   * #6000: `POST /api/me/layouts/from-plugin-pane` adds an installed
+   * plugin's pane that needs no project as the caller's own app.
+   */
+  pluginPaneApps?: boolean;
   peerChatTunnelV1?: boolean;
   delegationLocalConversationV1?: boolean;
   /**
