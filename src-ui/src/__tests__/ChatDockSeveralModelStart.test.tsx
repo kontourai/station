@@ -725,7 +725,7 @@ test('starts the same model twice with distinct thinking effort', async () => {
   await act(async () => answer(1, 'worktree'));
   expect(
     await screen.findByText('Model A · High', {
-      selector: '.inbox-row__agent',
+      selector: '.inbox-row__comparison-model',
     }),
   ).toBeTruthy();
 });

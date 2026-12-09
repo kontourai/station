@@ -31,6 +31,7 @@ import type { AgentData } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
+import { useOptionalShortcutRegistry } from '../../contexts/KeyboardShortcutsContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import {
   resolveStartContextFromProjectSlug,
@@ -44,10 +45,7 @@ import {
   useExecutionStations,
 } from '../../hooks/useExecutionStationCatalog';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import {
-  useKeyboardShortcut,
-  useShortcutDisplay,
-} from '../../hooks/useKeyboardShortcut';
+import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
 import {
@@ -196,6 +194,18 @@ const StartPickerMenus = React.lazy(() =>
 export { ContextPickerOptions };
 
 const NO_PROJECT_ACCENTS: ReadonlyMap<string, string> = new Map();
+const START_ANOTHER_SHORTCUT = 'chat.startAnother';
+
+function StartAnotherShortcut({ onSend }: { onSend: () => boolean }) {
+  useKeyboardShortcut(
+    START_ANOTHER_SHORTCUT,
+    'Enter',
+    ['cmd', 'shift'],
+    'Send and start another',
+    onSend,
+  );
+  return null;
+}
 
 function startModelKey(
   model: Pick<SelectableModel, 'id' | 'providerId' | 'executionAgentId'>,
@@ -1921,22 +1931,10 @@ export function NewChatModal({
     if (startAnotherOffered && canStartAnother && draftAgent)
       handleSelect(draftAgent, { composer: true, another: true });
   };
-  useKeyboardShortcut(
-    'chat.startAnother',
-    'Enter',
-    ['cmd', 'shift'],
-    'Send and start another',
-    () => {
-      if (
-        !canStartAnother ||
-        promptRef.current?.ownerDocument.activeElement !== promptRef.current
-      )
-        return false;
-      sendAndStartAnother();
-    },
-    startAnotherOffered && historyActive,
+  const shortcutRegistry = useOptionalShortcutRegistry();
+  const startAnotherShortcut = shortcutRegistry?.getDisplay(
+    START_ANOTHER_SHORTCUT,
   );
-  const startAnotherShortcut = useShortcutDisplay('chat.startAnother');
   const chooseContext = (value: string) => {
     contextSelectionTouchedRef.current = true;
     setContextChosen(true);
@@ -2218,6 +2216,20 @@ export function NewChatModal({
       }
       onClose={closeChatRequest}
     >
+      {startAnotherOffered && historyActive && shortcutRegistry && (
+        <StartAnotherShortcut
+          onSend={() => {
+            if (
+              !canStartAnother ||
+              promptRef.current?.ownerDocument.activeElement !==
+                promptRef.current
+            )
+              return false;
+            sendAndStartAnother();
+            return true;
+          }}
+        />
+      )}
       <div className="new-chat-modal__header">
         {visualSkillsEnabled &&
           !showStart &&
