@@ -476,7 +476,7 @@ test.describe('Schedule Page', () => {
     await expect(page.getByRole('tab')).toHaveCount(0);
   });
 
-  test('an empty agent catalog leads from scheduled jobs to the model-connection agent choice', async ({
+  test('an empty agent catalog leads from scheduled jobs to the provider field without losing the draft', async ({
     page,
   }) => {
     await seedScheduleCrudApi(page);
@@ -508,8 +508,10 @@ test.describe('Schedule Page', () => {
       .getByRole('button', { name: 'Set up a scheduled-job agent' })
       .click();
     await expect(page).toHaveURL(/\/agents\/new$/);
+    const agent = page.getByRole('dialog', { name: 'New agent' });
+    await agent.getByRole('button', { name: 'Change', exact: true }).click();
     await expect(
-      page.getByRole('button', { name: /Use a provider/ }),
+      agent.getByRole('combobox', { name: 'Provider' }),
     ).toBeVisible();
     await page.goBack();
     await expect(dialog).toBeVisible();
@@ -899,6 +901,18 @@ for (const viewport of [
         orchestrationSessionStarted: true,
       },
     ]);
+    await page.route(
+      `**/api/orchestration/sessions/${THREAD_ID}/worktree-settlement`,
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({
+              json: {
+                success: true,
+                data: { settlement: null, worktree: null },
+              },
+            })
+          : rejectUnexpectedFixtureRequest(route),
+    );
     await page.route(
       `**/api/orchestration/agent-schedule/${THREAD_ID}`,
       (route) =>

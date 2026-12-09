@@ -28,7 +28,6 @@ const LEGACY_PATH_CASES = [
   ['/developer/storage', '/customize/knowledge'],
   ['/developer/mcp', '/customize/tools'],
   ['/developer/mcp/example', '/customize/tools/example'],
-  ['/agents/planner/tools', '/agents/planner'],
   ['/agents/planner/workflows', '/agents/planner'],
   // Playbooks are Skills: the retired paths land on the surface that absorbed
   // them, not on a tab that no longer exists.
@@ -297,10 +296,6 @@ describe('app-shell routing', () => {
       '/developer/config?view=caller-choice&foo=bar&view=duplicate',
       '/settings?foo=bar',
     ],
-    [
-      '/agents/planner/tools?source=notification',
-      '/agents/planner?source=notification',
-    ],
     ['/agents/planner/workflows?tab=history', '/agents/planner?tab=history'],
     [
       '/prompts/release-review?source=notification',
@@ -317,18 +312,21 @@ describe('app-shell routing', () => {
     },
   );
 
-  test('redirects retired agent subviews before resolving the editor route', () => {
-    for (const legacy of [
-      '/agents/planner/tools',
-      '/agents/planner/workflows',
-    ]) {
-      const redirect = getLegacyPathRedirect(legacy);
-      expect(redirect).toBe('/agents/planner');
-      expect(resolveViewFromPath(redirect!)).toEqual({
-        type: 'agent-edit',
-        slug: 'planner',
-      });
-    }
+  test('resolves Tools at its Agent deep link and redirects the retired Workflows page', () => {
+    const tools = '/agents/planner/tools?source=notification';
+    expect(getLegacyPathRedirect(tools)).toBeNull();
+    expect(resolveViewFromPath(tools)).toEqual({
+      type: 'agent-edit',
+      slug: 'planner',
+      tab: 'tools',
+    });
+
+    const workflows = getLegacyPathRedirect('/agents/planner/workflows');
+    expect(workflows).toBe('/agents/planner');
+    expect(resolveViewFromPath(workflows!)).toEqual({
+      type: 'agent-edit',
+      slug: 'planner',
+    });
   });
   test('getParentView returns semantic Station parents instead of browser history', () => {
     expect(getParentView({ type: 'home' })).toBeNull();

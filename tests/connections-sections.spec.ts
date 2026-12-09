@@ -92,6 +92,7 @@ interface Integration {
 const SECTIONS: ReadonlyArray<{
   path: string;
   title: string;
+  navigationLabel?: string;
   /** Left out for a page with nothing to add: Knowledge is a status page. */
   addLabel?: string;
   addPath?: string;
@@ -111,6 +112,7 @@ const SECTIONS: ReadonlyArray<{
   {
     path: '/customize/tools',
     title: 'Tool servers',
+    navigationLabel: 'Tools',
     addLabel: 'Add tool server',
     addPath: '/customize/tools/new',
   },
@@ -129,15 +131,13 @@ const SECTIONS: ReadonlyArray<{
 
 const CUSTOMIZE_ITEMS = [
   ['Agents', '/agents'],
-  // Straight to its tab, so opening Skills is one history entry.
-  ['Skills', '/guidance?tab=skills'],
+  ['Skills', '/skills'],
   ['Engines', '/customize/engines'],
   ['Providers', '/customize/providers'],
   ['Tools', '/customize/tools'],
   ['Knowledge', '/customize/knowledge'],
 ] as const;
 
-/** Where the page is, including the query that tells Skills its tab. */
 function address(url: URL) {
   return `${url.pathname}${url.search}`;
 }
@@ -504,7 +504,11 @@ test.describe('Customize page', () => {
         await expect(
           page
             .getByRole('navigation', { name: 'Customize' })
-            .getByRole('link', { name: new RegExp(`^${section.title}\\b`) }),
+            .getByRole('link', {
+              name: new RegExp(
+                `^${section.navigationLabel ?? section.title}\\b`,
+              ),
+            }),
         ).toHaveAttribute('aria-current', 'page');
       }
 
