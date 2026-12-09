@@ -282,7 +282,7 @@ export function SessionContextRows({
 }) {
   const changed = gitStatus?.isRepo ? gitStatus.changes.length : 0;
   const startedAt = details?.startedAt;
-  const facts = useSessionWorktreeFacts(conversationId).data;
+  const facts = useSessionWorktreeFacts(conversationId ?? undefined).data;
   const settlement = facts?.settlement;
   const discarded =
     settlement?.state === 'settled' && settlement.outcome === 'discarded';

@@ -228,7 +228,9 @@ function settlementRoute(
     inspect: async (): Promise<WorktreeDiscardInspection> => {
       const response = await app.request(`${path}?inspect=1`);
       expect(response.status).toBe(200);
-      const body = await response.json();
+      const body = (await response.json()) as {
+        data: { inspection: WorktreeDiscardInspection };
+      };
       return body.data.inspection;
     },
     discard: (
@@ -384,37 +386,6 @@ describe('discard through the Session route (#6049)', () => {
     });
     expect(git(sub, 'rev-parse', 'refs/remotes/origin/keepme')).toBe(head);
     expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(a.head);
-  });
-
-  test('refuses an unfinished discard when its missing folder was restored and its branch advanced', async () => {
-    const { parent, repo, store, service } = fixture();
-    const a = await sessionWorktree(repo, 'session-a');
-    intentBy(store, a, thisProcess('a-process-long-gone'));
-    const moved = join(parent, 'moved-worktree');
-    renameSync(a.metadata.path, moved);
-    const route = settlementRoute(service, a.metadata);
-    expect(await route.inspect()).toMatchObject({
-      state: 'missing',
-      folderMissing: true,
-      head: a.head,
-    });
-    renameSync(moved, a.metadata.path);
-    git(
-      a.metadata.path,
-      'commit',
-      '--allow-empty',
-      '-m',
-      'after the inspection',
-    );
-    const head = git(a.metadata.path, 'rev-parse', 'HEAD');
-    expect(head).not.toBe(a.head);
-
-    const response = await route.discard('confirmed', a.head);
-    expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ code: 'branch-moved' });
-    expect(git(a.metadata.path, 'rev-parse', 'HEAD')).toBe(head);
-    expect(branchExists(repo, a.metadata.branch)).toBe(true);
-    expect(service.read('session-a')).toBeUndefined();
   });
 
   test.each([true, false])(
@@ -1193,6 +1164,37 @@ describe('a crash between the Git effect and the record converges (#4771)', () =
   // every file in it (one open in another program, a folder it may not
   // write). What is left is a folder Git no longer lists. Station deletes no
   // folder Git will not vouch for: it refuses, and a person deletes it.
+  test('refuses an unfinished discard when its missing folder was restored and its branch advanced', async () => {
+    const { parent, repo, store, service } = fixture();
+    const a = await sessionWorktree(repo, 'session-a');
+    intentBy(store, a, thisProcess('a-process-long-gone'));
+    const moved = join(parent, 'moved-worktree');
+    renameSync(a.metadata.path, moved);
+    const route = settlementRoute(service, a.metadata);
+    expect(await route.inspect()).toMatchObject({
+      state: 'missing',
+      folderMissing: true,
+      head: a.head,
+    });
+    renameSync(moved, a.metadata.path);
+    git(
+      a.metadata.path,
+      'commit',
+      '--allow-empty',
+      '-m',
+      'after the inspection',
+    );
+    const head = git(a.metadata.path, 'rev-parse', 'HEAD');
+    expect(head).not.toBe(a.head);
+
+    const response = await route.discard('confirmed', a.head);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: 'branch-moved' });
+    expect(git(a.metadata.path, 'rev-parse', 'HEAD')).toBe(head);
+    expect(branchExists(repo, a.metadata.branch)).toBe(true);
+    expect(service.read('session-a')).toBeUndefined();
+  });
+
   describe('a removal Git could not finish', () => {
     /**
      * Makes `folder` one Git cannot delete, the way a person's machine
