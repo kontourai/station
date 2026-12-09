@@ -58,7 +58,12 @@ export function MonitoringActiveFilters({
               'color-mix(in srgb, var(--event-agent-start) 15%, var(--bg-tertiary))',
           }}
         >
-          conversation:{selectedConversation.split(':').pop()?.substring(0, 8)}
+          conversation:
+          {selectedConversation
+            .replace(/(:\d{13}):\d+$/, '$1')
+            .split(':')
+            .pop()
+            ?.substring(0, 8)}
           <button
             type="button"
             onClick={onClearConversation}

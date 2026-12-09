@@ -216,6 +216,10 @@
   border-radius: var(--k-radius-md);
   font-size: var(--k-text-sm);
 }
+.start-composer__chip--extra-model .start-composer__chip-text {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
 .start-composer__chips[data-several-models] .start-composer__chip-remove {
   flex: none;
 }

@@ -624,11 +624,17 @@ export function useChatInput({
         onAdmission?: (
           status: 'accepted' | 'not-invoked' | 'indeterminate',
         ) => void;
+        onAccepted?: NonNullable<
+          Parameters<typeof sendMessageAction>[7]
+        >['onAccepted'];
+        onPrepared?: (message: string, connection?: StationConnection) => void;
+        startSignal?: AbortSignal;
       },
     ) => {
       if (!sessionId || !agentSlug) return;
       const submittedExperienceDraft = activeChatState?.skillExperienceDraft;
       const prepared = await prepareOutgoingText(overrideText);
+      if (options?.startSignal?.aborted) return;
       if (!prepared) return;
       if ('refused' in prepared) {
         showToast(prepared.refused, 'error');
@@ -724,6 +730,7 @@ export function useChatInput({
         draftTimerRef.current = null;
         clearDraft(sessionId);
       };
+      options?.onPrepared?.(text.trim(), connection);
       const sent = await sendMessageAction(
         sessionId,
         agentSlug,
@@ -747,6 +754,7 @@ export function useChatInput({
           connection,
           onDurable: handOffDraft,
           ...(options?.onAdmission ? { onAdmission: options.onAdmission } : {}),
+          ...(options?.onAccepted ? { onAccepted: options.onAccepted } : {}),
         },
       );
       // Refused after the handoff: the composer has the text back, so its

@@ -78,6 +78,7 @@ import {
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
 } from '../../utils/modelCapabilities';
+import { sanitizeChatInput } from '../../utils/sanitizeChatInput';
 import {
   type AgentFixRoute,
   AgentReadinessCell,
@@ -95,7 +96,10 @@ import {
   CwdBreadcrumb,
   contextGlyph,
 } from '../chat-start/ContextPickerOptions';
-import { SeveralModelApprovalSummary } from '../chat-start/StartApprovalSummary';
+import {
+  SeveralModelApprovalSummary,
+  startApprovalControl,
+} from '../chat-start/StartApprovalSummary';
 import {
   type StartAgentChip,
   StartComposer,
@@ -182,11 +186,66 @@ function startModelKey(
   return JSON.stringify([model.executionAgentId, model.providerId, model.id]);
 }
 
-function startModelLabel(model: SelectableModel): string {
-  const label = modelOptionLabel(model);
+function startModelLabel(
+  model: Pick<SelectableModel, 'executionAgentId' | 'engineName'> &
+    ({ label: string } | Pick<SelectableModel, 'name' | 'catalogRoute'>),
+): string {
+  const label = 'label' in model ? model.label : modelOptionLabel(model);
   return model.executionAgentId && model.engineName
     ? `${label} · ${model.engineName}`
     : label;
+}
+
+function startTailFor(
+  choice: NewChatModelChoice | undefined,
+  {
+    experience,
+    send,
+    files,
+    ambientContext,
+    approval,
+  }: {
+    experience?: SkillExperienceDraft;
+    send: boolean;
+    files?: File[];
+    ambientContext?: string;
+    approval?: ApprovalMode;
+  },
+) {
+  const tail: [
+    experience?: SkillExperienceDraft,
+    send?: boolean,
+    executionAgentId?: string,
+    fingerprint?: string,
+    executionOnCurrentStation?: boolean,
+    files?: File[],
+    ambientContext?: string,
+    approval?: ApprovalMode,
+  ] =
+    choice?.environmentId === 'current'
+      ? [
+          experience,
+          send,
+          choice.executionAgentId,
+          choice.expectedDefinitionFingerprint,
+          true,
+        ]
+      : choice?.executionAgentId
+        ? [
+            experience,
+            send,
+            choice.executionAgentId,
+            choice.expectedDefinitionFingerprint,
+          ]
+        : send
+          ? [experience, true]
+          : experience
+            ? [experience]
+            : [];
+  if (files?.length) tail[5] = files;
+  if (ambientContext) tail[6] = ambientContext;
+  if (approval) tail[7] = approval;
+  return tail;
 }
 
 export type SeveralModelStart = {
@@ -867,6 +926,7 @@ export function NewChatModal({
     // the new chat's composer to review, as an Agent-row start always did.
     const sendInitialMessage =
       composer && Boolean(prompt.trim()) && !experience;
+    if (composer && addedModels.length && !sendInitialMessage) return;
     if (
       !requestActive.current ||
       (initialAuthority.current && !initialAuthority.current.isCurrent())
@@ -1001,9 +1061,28 @@ export function NewChatModal({
     // engine that is merely not ready is reported by its own setup repair.
     const startModels = selectionModel.executionModelsForAgent(agent);
     const isChosen = (model: (typeof startModels)[number]) =>
-      model.id === choice?.modelId &&
-      (!choice?.providerId || model.providerId === choice.providerId) &&
-      model.executionAgentId === choice?.executionAgentId;
+      startModelKey(model) ===
+      startModelKey({
+        id: choice?.modelId ?? '',
+        providerId: choice?.providerId || model.providerId,
+        executionAgentId: choice?.executionAgentId,
+      });
+    const requested = composer && sendInitialMessage ? addedModels : [];
+    const selected: SelectableModel[] = [];
+    for (const model of requested) {
+      const current = startModels.find(
+        (candidate) =>
+          startModelKey(candidate) === startModelKey(model) &&
+          candidate.available !== false,
+      );
+      if (!current) {
+        setSelectFeedback(
+          `${startModelLabel(model)} is unavailable. Remove it to start.`,
+        );
+        return;
+      }
+      selected.push(current);
+    }
     if (
       choice?.modelId &&
       (returnedFromSetup || options.choice !== undefined
@@ -1075,48 +1154,16 @@ export function NewChatModal({
               },
             }
           : undefined;
-      const startOptions: [
-        SkillExperienceDraft?,
-        boolean?,
-        string?,
-        string?,
-        boolean?,
-      ] =
-        choice?.environmentId === 'current'
-          ? [
-              experienceDraft,
-              sendInitialMessage,
-              choice.executionAgentId,
-              choice.expectedDefinitionFingerprint,
-              true,
-            ]
-          : choice?.executionAgentId
-            ? [
-                experienceDraft,
-                sendInitialMessage,
-                choice.executionAgentId,
-                choice.expectedDefinitionFingerprint,
-              ]
-            : sendInitialMessage
-              ? [experienceDraft, true]
-              : experienceDraft
-                ? [experienceDraft]
-                : [];
-      // Files ride after every positional option, so those are padded only
-      // when there are files to place (callers compare exact arguments).
-      const selectTail: [
-        SkillExperienceDraft?,
-        boolean?,
-        string?,
-        string?,
-        boolean?,
-        File[]?,
-        string?,
-        ApprovalMode?,
-      ] = [...startOptions];
-      if (startFiles.length) selectTail[5] = startFiles;
-      if (shaping) selectTail[6] = TASK_SHAPING_INSTRUCTION;
-      if (approvalPick) selectTail[7] = approvalPick;
+      const approvalFor = (executionAgentId?: string) =>
+        !selected.length ||
+        startApprovalControl(
+          executionAgentId
+            ? agents.find(({ slug }) => slug === executionAgentId)
+            : agent,
+          acpConnections,
+        ).supported
+          ? approvalPick
+          : undefined;
       try {
         if (composer && submitInFlight.current) return;
         if (composer) {
@@ -1128,48 +1175,70 @@ export function NewChatModal({
           model: string | undefined,
           source: EffectiveModelSource,
           modelChoice: NewChatModelChoice | undefined,
-          tail: typeof selectTail,
-        ): SeveralModelStart['args'] => [
-          agent,
-          projectSlug,
-          projectName,
-          initialMessage ||
-            (experience ? `Start ${experience.definition.title}.` : undefined),
-          model,
-          source,
-          defaultEffectiveModel.id || undefined,
-          defaultEffectiveModel.source,
-          modelChoice?.providerOptions,
-          modelChoice?.providerId,
-          modelChoice?.providerType,
-          ...tail,
-        ];
-        const args = argsFor(sessionModel, modelSource, choice, selectTail);
-        const selected = composer && sendInitialMessage ? addedModels : [];
+          tail: ReturnType<typeof startTailFor>,
+        ): SeveralModelStart['args'] => {
+          const engine = selected.length
+            ? agents.find(({ slug }) => slug === modelChoice?.executionAgentId)
+            : undefined;
+          const engineDefault = engine
+            ? defaultEffectiveModelForAgent(engine)
+            : defaultEffectiveModel;
+          return [
+            agent,
+            projectSlug,
+            projectName,
+            initialMessage ||
+              (experience
+                ? `Start ${experience.definition.title}.`
+                : undefined),
+            model,
+            source,
+            engineDefault.id || undefined,
+            engineDefault.source,
+            modelChoice?.providerOptions,
+            modelChoice?.providerId,
+            modelChoice?.providerType,
+            ...tail,
+          ];
+        };
+        const ambientContext = shaping ? TASK_SHAPING_INSTRUCTION : undefined;
+        const args = argsFor(
+          sessionModel,
+          modelSource,
+          choice,
+          startTailFor(choice, {
+            experience: experienceDraft,
+            send: sendInitialMessage,
+            files: startFiles,
+            ambientContext,
+            approval: approvalFor(choice?.executionAgentId),
+          }),
+        );
         void Promise.resolve(
           onSelectSeveral && selected.length
             ? onSelectSeveral([
                 { args, label: draftModelLabel ?? defaultEffectiveModel.label },
                 ...selected.map((model) => {
                   const modelChoice = {
+                    modelId: model.id,
                     providerId: model.providerId,
                     providerType: model.providerType,
                     providerOptions: sanitizeRuntimeOptionsForModel(model, {}),
+                    executionAgentId: model.executionAgentId,
+                    expectedDefinitionFingerprint:
+                      model.expectedDefinitionFingerprint,
+                    environmentId: 'current',
                   };
-                  const tail: typeof selectTail = [
-                    undefined,
-                    true,
-                    model.executionAgentId,
-                    model.expectedDefinitionFingerprint,
-                    true,
-                  ];
-                  if (approvalPick) tail[7] = approvalPick;
                   return {
                     args: argsFor(
                       model.id,
                       'session override',
                       modelChoice,
-                      tail,
+                      startTailFor(modelChoice, {
+                        send: true,
+                        ambientContext,
+                        approval: approvalFor(model.executionAgentId),
+                      }),
                     ),
                     label: startModelLabel(model),
                   };
@@ -1582,10 +1651,13 @@ export function NewChatModal({
   // what it will use, never a guess.
   const accents = projectAccentBySlug;
   const draftModel = draftAgent ? start.modelFor(draftAgent) : undefined;
-  const draftModelLabel =
-    draftModel?.engineName && draftModel.executionAgentId
-      ? `${draftModel.label} · ${draftModel.engineName}`
-      : draftModel?.label;
+  const draftModelLabel = draftModel && startModelLabel(draftModel);
+  const approvalSources = {
+    acpConnections,
+    projectDefault: selectionModel.projectChatDefaults?.approvalMode.resolved,
+    projectDefaultUnavailable: selectionModel.projectChatDefaultsUnavailable,
+    pick: approvalPick,
+  };
   const agentChip: StartAgentChip =
     runtimeLoading ||
     modelsLoading ||
@@ -1643,6 +1715,7 @@ export function NewChatModal({
         selectedProject.defaultEnvironment,
       ) === 'current' &&
       !startFiles.length &&
+      !sanitizeChatInput(prompt).trimStart().startsWith('/') &&
       !experience &&
       !startBinding &&
       !startBindingInvalid &&
@@ -1662,7 +1735,7 @@ export function NewChatModal({
       ? extraModels.filter((model) => startModelKey(model) !== mainModelKey)
       : [];
   const modelCount = 1 + addedModels.length;
-  const startSeveral = modelCount > 1 && Boolean(prompt.trim());
+  const startSeveral = modelCount > 1;
   const addModelMenuAvailable =
     severalModelsOffered && chipMenu?.agentSlug === draftAgent?.slug;
   useEffect(() => {
@@ -1717,6 +1790,7 @@ export function NewChatModal({
   );
   const canStart =
     (Boolean(prompt.trim()) || Boolean(experience) || contextSelected) &&
+    (!startSeveral || Boolean(prompt.trim())) &&
     Boolean(
       draftAgent &&
         (agentRunnability(draftAgent).runnable ||
@@ -2311,7 +2385,7 @@ export function NewChatModal({
             severalModels={
               severalModelsOffered
                 ? {
-                    canAdd: modelCount < MAX_START_MODELS,
+                    maxModels: MAX_START_MODELS,
                     onAdd: (trigger) =>
                       setChipMenu({
                         kind: 'add-model',
@@ -2423,33 +2497,26 @@ export function NewChatModal({
             }}
             voice={startVoice}
             note={
-              startSeveral && draftAgent ? (
+              startSeveral && !prompt.trim() ? (
+                'Write a message to start these chats.'
+              ) : startSeveral && draftAgent ? (
                 <>
-                  Starts {modelCount} chats in separate worktrees and branches.
-                  Each engine bills separately.
-                  {!approvalPick && (
-                    <SeveralModelApprovalSummary
-                      models={[
-                        {
-                          label: draftModelLabel ?? mainModel.id,
-                          agentSlug:
-                            mainModel.executionAgentId ?? draftAgent.slug,
-                        },
-                        ...addedModels.map((model) => ({
-                          label: startModelLabel(model),
-                          agentSlug: model.executionAgentId ?? draftAgent.slug,
-                        })),
-                      ]}
-                      acpConnections={acpConnections}
-                      projectDefault={
-                        selectionModel.projectChatDefaults?.approvalMode
-                          .resolved
-                      }
-                      projectDefaultUnavailable={
-                        selectionModel.projectChatDefaultsUnavailable
-                      }
-                    />
-                  )}
+                  Station checks each worktree before the next start. Each chat
+                  bills separately.
+                  <SeveralModelApprovalSummary
+                    models={[
+                      {
+                        label: draftModelLabel ?? mainModel.id,
+                        agentSlug:
+                          mainModel.executionAgentId ?? draftAgent.slug,
+                      },
+                      ...addedModels.map((model) => ({
+                        label: startModelLabel(model),
+                        agentSlug: model.executionAgentId ?? draftAgent.slug,
+                      })),
+                    ]}
+                    {...approvalSources}
+                  />
                 </>
               ) : !prompt.trim() && contextSelected && !experience ? (
                 'With no message, Start puts this context in the new chat’s composer for you to send.'
@@ -2654,13 +2721,20 @@ export function NewChatModal({
                             startModelKey(entry) === startModelKey(model),
                         ),
                       onChoose: (model) => {
-                        if (modelCount === MAX_START_MODELS) return;
-                        setExtraModels((models) => [
-                          ...models.filter(
+                        setExtraModels((models) => {
+                          const current = models.filter(
                             (entry) => startModelKey(entry) !== mainModelKey,
-                          ),
-                          model,
-                        ]);
+                          );
+                          if (
+                            current.length + 1 >= MAX_START_MODELS ||
+                            current.some(
+                              (entry) =>
+                                startModelKey(entry) === startModelKey(model),
+                            )
+                          )
+                            return models;
+                          return [...current, model];
+                        });
                       },
                     }
                   : undefined

@@ -2336,8 +2336,15 @@ export function useSendMessage(
             reason: translated.title,
           } satisfies OutboundDispatchTransportResult;
         }
+        const refusedByStation =
+          stationAnswered(err) &&
+          err.status !== undefined &&
+          err.status >= 400 &&
+          err.status < 500;
         options?.onAdmission?.(
-          isProvablyNotSent(err) ? 'not-invoked' : 'indeterminate',
+          refusedByStation || isProvablyNotSent(err)
+            ? 'not-invoked'
+            : 'indeterminate',
         );
         return false;
       }

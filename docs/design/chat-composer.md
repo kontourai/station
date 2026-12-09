@@ -198,7 +198,13 @@ source and workspace controls, with specialist management still in Settings.
 Home and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
 control beside Start inside the message box, and a Station/location line below
-it. The **Start on several models** preview adds **Add model** in worktree Projects so one request can start up to four chats. First-run Home uses **Start your first conversation**. Station's one-sentence
+it. The **Start on several models** preview adds **Add model** in worktree
+Projects so one request can start up to four chats in order. Each accepted
+start must return a worktree receipt before Station sends the next. An
+unanswered start pauses the sequence after the interactive request's
+30-second budget. A definite refusal after the first worktree can leave
+its draft open while the sequence continues. First-run Home uses
+**Start your first conversation**. Station's one-sentence
 note on what it found on this computer sits under that heading, and the Project
 picker is in the message box's own bar, beside the Agent & model control and
 Start (stacked, each 44 px high, at phone width). The location line is left out

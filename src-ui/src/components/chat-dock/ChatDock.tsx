@@ -734,6 +734,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     filesPhase?: 'staging' | 'staged';
     /** #4406: a re-sent message's own attachments, sent with its prompt. */
     attachments?: FileAttachment[];
+    several?: {
+      run: (send: ReturnType<typeof useChatInput>['handleSend']) => void;
+      abandon: () => void;
+      isCurrent: () => boolean;
+    };
     /**
      * A start held for a sign-in: told whether its first send was admitted
      * (`verified`) or refused, left unanswered or never made (`refused`).
@@ -2010,6 +2015,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     importedSessionId,
     onScreen: isPaneOpen && (!isFullscreenPlacement || fullscreenOnScreen),
   };
+  const stampStartedChat = (sessionId: string) => {
+    setActiveChat(
+      activeChatDurableId(sessionId, activeChatsStore.getSnapshot()[sessionId]),
+    );
+  };
   const chatInput = useChatInput({
     apiBase: conversationConnection?.targetApiBase ?? apiBase,
     connection: conversationConnection,
@@ -2057,12 +2067,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       // promotion has not happened. This used to write `conversationId ?? null`
       // and so ERASED `?chat=` for exactly the chat the user is sending in,
       // leaving a reload with nothing to reopen (#3765).
-      setActiveChat(
-        activeChatDurableId(
-          newSessionId,
-          activeChatsStore.getSnapshot()[newSessionId],
-        ),
-      );
+      stampStartedChat(newSessionId);
     },
     onAuthError: () => requestAuth?.(),
     onOpenNewChat: () => requestNewChat(),
@@ -2081,12 +2086,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   );
   useEffect(() => {
     if (!pendingGoalSend) return;
-    if (pendingGoalSend.authority && !pendingGoalSend.authority.isCurrent()) {
+    const several = pendingGoalSend.several;
+    if (
+      several?.isCurrent() === false ||
+      (pendingGoalSend.authority && !pendingGoalSend.authority.isCurrent())
+    ) {
       setPendingGoalSend(null);
+      several?.abandon();
       return;
     }
     if (activeSessionId !== pendingGoalSend.sessionId) {
       setPendingGoalSend(null);
+      several?.abandon();
       return;
     }
     if (activeSessionForHook?.id !== pendingGoalSend.sessionId) return;
@@ -2145,6 +2156,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (chatInput.input !== pendingGoalSend.prompt) {
       // The composer no longer holds the held message: nothing is sent.
       bound?.('refused');
+      several?.abandon();
+      return;
+    }
+    if (several) {
+      several.run(chatInput.handleSend);
       return;
     }
     const send = (onAdmission: (status: FirstSendAdmission) => void) =>
@@ -3189,13 +3205,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       providerOptions,
       providerId,
       providerType,
-      ,
-      ,
+      experienceDraft,
+      sendInitialMessage,
       executionAgentId,
       expectedDefinitionFingerprint,
       executionOnCurrentStation,
-      ,
-      ,
+      initialFiles,
+      ambientContext,
       approvalMode,
     ] = args;
     const executionAgent = executionAgentId
@@ -3229,22 +3245,31 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (sessionId && approvalMode) {
       updateChat(sessionId, { queuedApprovalMode: approvalMode });
     }
-    return sessionId;
+    return {
+      sessionId,
+      agentSlug: agent.slug,
+      initialMessage,
+      experienceDraft,
+      sendInitialMessage,
+      initialFiles,
+      ambientContext,
+    };
   };
 
-  const sendSeveralModelMessage = useSendMessage(apiBase, (sessionId) => {
-    if (
-      requestAuthority?.isCurrent() &&
-      navigationStore.getSnapshot().activeChat === sessionId
-    ) {
-      setActiveChat(
-        activeChatDurableId(
-          sessionId,
-          activeChatsStore.getSnapshot()[sessionId],
-        ),
-      );
-    }
-  });
+  const sendSeveralModelMessage = useSendMessage(
+    apiBase,
+    (sessionId) => {
+      if (
+        requestAuthority?.isCurrent() &&
+        navigationStore.getSnapshot().activeChat === sessionId
+      ) {
+        stampStartedChat(sessionId);
+      }
+    },
+    (error) => {
+      if (error.message.includes('401')) requestAuth?.();
+    },
+  );
   const handleStartNewChatWithMessage = useCallback(
     async (
       initialMessage?: string,
@@ -5103,21 +5128,81 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setNewChatProjectOverride(null);
     setHandoffSource(null);
   };
-  const startSeveralModels = (starts: SeveralModelStart[]) =>
-    runSeveralModelStart(starts, {
-      canStart: () =>
-        Boolean(
-          requestAuthority?.isCurrent() && severalModelsEnabledRef.current,
-        ),
+  const startSeveralModels = (starts: SeveralModelStart[]) => {
+    let prepared:
+      | {
+          message: string;
+          connection?: NonNullable<
+            Parameters<typeof sendSeveralModelMessage>[7]
+          >['connection'];
+        }
+      | undefined;
+    const canStart = () =>
+      Boolean(
+        requestAuthority?.isCurrent() &&
+          severalModelsEnabledRef.current &&
+          prepared?.connection?.isCurrent() !== false,
+      );
+    return runSeveralModelStart(starts, {
+      canStart,
       open: (args, first) => {
-        const sessionId = openSelectedChat(
+        const chat = openSelectedChat(
           args,
           first ? undefined : { activate: false },
         );
-        if (sessionId && first) finishStartedDraft(sessionId);
-        return sessionId;
+        if (chat.sessionId && first) finishStartedDraft(chat.sessionId);
+        return chat.sessionId
+          ? { ...chat, sessionId: chat.sessionId }
+          : undefined;
       },
-      send: sendSeveralModelMessage,
+      send: async (chat, first, observers, signal) => {
+        if (!first) {
+          if (!prepared) throw new Error('The start message was not prepared.');
+          const admitted = await sendSeveralModelMessage(
+            chat.sessionId,
+            chat.agentSlug,
+            undefined,
+            prepared.message,
+            undefined,
+            chat.ambientContext,
+            undefined,
+            { ...observers, connection: prepared.connection },
+          );
+          return admitted === true;
+        }
+        return new Promise<boolean>((resolve, reject) => {
+          setPendingGoalSend({
+            sessionId: chat.sessionId,
+            authority: requestAuthority,
+            prompt: chat.initialMessage,
+            ambientContext: chat.ambientContext,
+            several: {
+              isCurrent: () => !signal.aborted && canStart(),
+              abandon: () => {
+                observers.onAdmission?.('not-invoked');
+                resolve(false);
+              },
+              run: (send) => {
+                let admitted = false;
+                void send(chat.initialMessage, undefined, {
+                  ambientContext: chat.ambientContext,
+                  startSignal: signal,
+                  onPrepared: (message, connection) => {
+                    prepared = { message, connection };
+                  },
+                  onSent: (result) => {
+                    admitted = result;
+                  },
+                  ...observers,
+                }).then(() => {
+                  if (!prepared) observers.onAdmission?.('not-invoked');
+                  resolve(admitted);
+                }, reject);
+              },
+            },
+          });
+        });
+      },
       onStopped: (sessionId, message) => {
         if (requestAuthority?.isCurrent()) {
           addEphemeralMessage(sessionId, {
@@ -5127,10 +5212,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           });
         }
       },
-      onPartial: (message) => {
+      onSummary: (message) => {
         if (requestAuthority?.isCurrent()) showToast(message);
       },
     });
+  };
 
   // Use the project shown by this dock, including explicit No project.
   // A fork keeps its own source project.
@@ -5939,12 +6025,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   projectAccentBySlug,
                                   projectIconBySlug,
                                   onSelect: (...args) => {
-                                    const initialMessage = args[3];
-                                    const experienceDraft = args[11];
-                                    const sendInitialMessage = args[12];
-                                    const initialFiles = args[16];
-                                    const ambientContext = args[17];
-                                    const sessionId = openSelectedChat(args);
+                                    const {
+                                      sessionId,
+                                      initialMessage,
+                                      experienceDraft,
+                                      sendInitialMessage,
+                                      initialFiles,
+                                      ambientContext,
+                                    } = openSelectedChat(args);
                                     // A start held for a sign-in: the first send carries the
                                     // account (and namespace) that was signed in to, and the
                                     // runtime refuses it if its own selection differs.

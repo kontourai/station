@@ -21,7 +21,7 @@ const fixture = (withExtraModels = false) => `
           ? `
         startLabel="Start 4 chats"
         severalModels={{
-          canAdd: false,
+          maxModels: 4,
           onAdd: noop,
           models: ['Model B with a long name', 'Model C with a long name', 'Model D with a long name']
             .map((label) => ({ key: label, label, onRemove: noop })),
@@ -58,7 +58,7 @@ test('Start stays at the trailing edge when the shared toolbar wraps', async () 
       expect(buttonBox.x + buttonBox.width).toBeCloseTo(
         toolbarBox.x + toolbarBox.width,
       );
-      if (width < 1440) expect(buttonBox.height).toBeGreaterThanOrEqual(44);
+      expect(buttonBox.height).toBeGreaterThanOrEqual(44);
     }
     expect(errors).toEqual([]);
   } finally {
@@ -80,7 +80,7 @@ test('added model chips wrap and keep their controls reachable on a phone', asyn
       content: resolveCssImports(resolve('src-ui/src/index.css')),
     });
     const chips = page.getByRole('group', { name: 'Chat setup' });
-    const remove = chips.getByRole('button', { name: /^Remove Model/ });
+    const remove = chips.getByRole('button', { name: /^Remove model Model/ });
     expect(await remove.count()).toBe(3);
     const field = (await chips.boundingBox())!;
     const targets = await Promise.all(

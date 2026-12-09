@@ -37,6 +37,22 @@ type ApprovalSources = {
   pick?: ApprovalMode;
 };
 
+export function startApprovalControl(
+  agent: AgentData | undefined,
+  acpConnections: ApprovalSources['acpConnections'],
+) {
+  const connectionId = agent?.execution?.agentConnectionId;
+  const acp = acpApprovalFor(
+    acpConnections?.find((connection) => connection.id === connectionId),
+  );
+  const engine = acp ? acp.engineId : nonAcpApprovalEngine(connectionId);
+  return {
+    engine,
+    acpControl: acp?.control,
+    supported: approvalModeKnobSupported(engine, acp?.control),
+  };
+}
+
 function useStartApproval({
   acpConnections,
   projectDefault,
@@ -49,14 +65,13 @@ function useStartApproval({
   const agents = useAgents();
   return (agentSlug: string) => {
     const actual = agents.find((entry) => entry.slug === agentSlug);
-    const connectionId = actual?.execution?.agentConnectionId;
-    const acp = acpApprovalFor(
-      acpConnections?.find((connection) => connection.id === connectionId),
+    const { engine, acpControl, supported } = startApprovalControl(
+      actual,
+      acpConnections,
     );
-    const engine = acp ? acp.engineId : nonAcpApprovalEngine(connectionId);
     const resolved = resolveEffectiveApprovalMode({
       engineConnectionId: engine ?? undefined,
-      acpControl: acp?.control,
+      acpControl,
       sessionOverride: pick,
       agentDefault: actual?.execution?.approvalMode,
       projectDefault,
@@ -79,7 +94,7 @@ function useStartApproval({
       startMode,
       label,
       managed,
-      supported: approvalModeKnobSupported(engine, acp?.control),
+      supported,
     };
   };
 }
@@ -98,7 +113,11 @@ export function SeveralModelApprovalSummary({
       mode: approval.supported ? approval.label : 'Engine default',
     };
   });
-  if (new Set(permissions.map(({ mode }) => mode)).size < 2) return null;
+  if (
+    new Set(permissions.map(({ mode }) => mode)).size < 2 &&
+    !(sources.pick && permissions.some(({ mode }) => mode === 'Engine default'))
+  )
+    return null;
   return (
     <>
       {' '}

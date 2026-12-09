@@ -1,6 +1,50 @@
 import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
+import { DEFAULT_CLIENT_REQUEST_TIMEOUT_MS } from '@kontourai/station-sdk/client';
+import { activeChatsStore } from '../../contexts/active-chats-store';
 import type { useSendMessage } from '../../hooks/useActiveChatSessionMessaging';
 import type { SeveralModelStart } from '../modals/NewChatModal';
+
+type AdmissionObservers = Pick<
+  NonNullable<Parameters<ReturnType<typeof useSendMessage>>[7]>,
+  'onAdmission' | 'onAccepted'
+>;
+
+type OpenedStart = {
+  sessionId: string;
+  agentSlug: string;
+  initialMessage?: string;
+  ambientContext?: string;
+};
+
+function waitForStart(
+  send: Promise<boolean>,
+  signal: AbortSignal,
+): Promise<'accepted' | 'settled' | 'stopped' | 'timed-out'> {
+  return new Promise((resolve, reject) => {
+    const finish = (
+      outcome: 'accepted' | 'settled' | 'stopped' | 'timed-out',
+    ) => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', stop);
+      resolve(outcome);
+    };
+    const stop = () => finish('stopped');
+    const timer = setTimeout(
+      () => finish('timed-out'),
+      DEFAULT_CLIENT_REQUEST_TIMEOUT_MS,
+    );
+    signal.addEventListener('abort', stop, { once: true });
+    send.then(
+      (admitted) => finish(admitted ? 'accepted' : 'settled'),
+      (error) => {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', stop);
+        reject(error);
+      },
+    );
+    if (signal.aborted) stop();
+  });
+}
 
 export async function runSeveralModelStart(
   starts: SeveralModelStart[],
@@ -9,101 +53,159 @@ export async function runSeveralModelStart(
     open,
     send,
     onStopped,
-    onPartial,
+    onSummary,
   }: {
     canStart: () => boolean;
     open: (
       args: SeveralModelStart['args'],
       first: boolean,
-    ) => string | undefined;
-    send: ReturnType<typeof useSendMessage>;
+    ) => OpenedStart | undefined;
+    send: (
+      chat: OpenedStart,
+      first: boolean,
+      options: AdmissionObservers,
+      signal: AbortSignal,
+    ) => Promise<boolean>;
     onStopped: (firstChat: string, message: string) => void;
-    onPartial: (message: string) => void;
+    onSummary: (message: string) => void;
   },
 ) {
-  let firstChat: string | undefined;
+  const pending = new AbortController();
+  const opened: string[] = [];
+  const unsubscribe = activeChatsStore.subscribe(() => {
+    if (opened.some((id) => activeChatsStore.getSnapshot()[id]?.stopPending))
+      pending.abort();
+  });
   let started = 0;
   const refused: string[] = [];
-  const unconfirmed: string[] = [];
-  const stop = (remaining: SeveralModelStart[], reason: string) => {
-    if (!firstChat) return;
-    onStopped(
-      firstChat,
-      `${remaining.map(({ label }) => label).join(', ')} did not start. ${reason}`,
-    );
+  let checking: string | undefined;
+  let skipped = '';
+  const stop = (from: number, reason: string) => {
+    const remaining = starts.slice(from);
+    skipped = remaining.length
+      ? `${remaining.map(({ label }) => label).join(', ')} did not start. ${reason}`
+      : reason;
+    if (opened[0] && remaining.length) onStopped(opened[0], skipped);
   };
 
-  for (const [index, { args, label }] of starts.entries()) {
-    if (!canStart()) {
-      if (!firstChat) throw new Error('The chat could not be opened.');
-      stop(starts.slice(index), 'The preview or Station connection changed.');
-      break;
-    }
-    const first = index === 0;
-    const sessionId = open(args, first);
-    if (!sessionId) {
-      if (first) throw new Error('The chat could not be opened.');
-      stop(starts.slice(index), 'Station could not open the next chat.');
-      break;
-    }
-    firstChat ??= sessionId;
-    const [agent, , , message, , , , , , , , , , , , , , ambientContext] = args;
-    const admission: {
-      status?: 'accepted' | 'not-invoked' | 'indeterminate';
-      workspaceMode?: WorkspaceIsolationMode;
-    } = {};
-    await send(
-      sessionId,
-      agent.slug,
-      undefined,
-      message ?? '',
-      undefined,
-      ambientContext,
-      undefined,
-      {
-        onAdmission: (status) => {
-          admission.status = status;
-        },
-        onAccepted: (receipt) => {
-          const workspace = receipt.resolution?.workspace;
-          if (workspace?.kind === 'project') {
-            admission.workspaceMode = workspace.workspaceIsolation?.mode;
-          }
-        },
-      },
-    ).catch(async (error) => {
-      const { readForeground } = await import('../../lib/outboundQueue');
-      if (!readForeground(error)) throw error;
-      admission.status = 'indeterminate';
-    });
-    if (
-      first &&
-      (admission.status !== 'accepted' ||
-        admission.workspaceMode !== 'worktree')
-    ) {
+  try {
+    for (const [index, start] of starts.entries()) {
+      if (!canStart()) {
+        if (!opened.length) throw new Error('The Station connection changed.');
+        stop(index, 'The preview or Station connection changed.');
+        break;
+      }
+      const first = index === 0;
+      let chat: OpenedStart | undefined;
+      try {
+        chat = open(start.args, first);
+      } catch (error) {
+        if (first) throw error;
+        stop(index, 'Station could not open the next chat.');
+        break;
+      }
+      if (!chat) {
+        if (first) throw new Error('Station could not open the chat.');
+        stop(index, 'Station could not open the next chat.');
+        break;
+      }
+      opened.push(chat.sessionId);
+      const admission: {
+        status?: 'accepted' | 'not-invoked' | 'indeterminate';
+        receipt?: boolean;
+        workspaceMode?: WorkspaceIsolationMode;
+      } = {};
+      let outcome: Awaited<ReturnType<typeof waitForStart>>;
+      try {
+        outcome = await waitForStart(
+          send(
+            chat,
+            first,
+            {
+              onAdmission: (status) => {
+                admission.status = status;
+              },
+              onAccepted: (receipt) => {
+                admission.receipt = true;
+                const workspace = receipt.resolution?.workspace;
+                if (workspace?.kind === 'project')
+                  admission.workspaceMode = workspace.workspaceIsolation?.mode;
+              },
+            },
+            pending.signal,
+          ),
+          pending.signal,
+        );
+      } catch (error) {
+        const foreground = await import('../../lib/outboundQueue')
+          .then(({ readForeground }) => readForeground(error))
+          .catch(() => undefined);
+        if (!foreground) {
+          if (admission.receipt) started += 1;
+          else if (admission.status === 'not-invoked')
+            refused.push(start.label);
+          else checking = start.label;
+          stop(index + 1, 'Station could not finish the start.');
+          break;
+        }
+        outcome = 'settled';
+        admission.status = 'indeterminate';
+      }
+      // The form's admission callback also reports that the outbox kept a
+      // message. Only a successful send or a receipt proves acceptance.
+      const accepted =
+        admission.status === 'accepted' &&
+        (outcome === 'accepted' || admission.receipt);
+      const status =
+        !accepted && admission.status === 'accepted'
+          ? undefined
+          : admission.status;
+      if (accepted) started += 1;
+      if (outcome === 'stopped' || pending.signal.aborted) {
+        stop(index + 1, 'A chat was stopped.');
+        break;
+      }
+      if (outcome === 'timed-out') pending.abort();
+      if (accepted) {
+        if (admission.workspaceMode === 'worktree' && outcome !== 'timed-out')
+          continue;
+        stop(
+          index + 1,
+          admission.workspaceMode === 'shared'
+            ? 'This Project shares one folder.'
+            : 'Station could not confirm its own folder.',
+        );
+        break;
+      }
+      if (status === 'not-invoked') {
+        if (!first && outcome === 'settled') {
+          refused.push(start.label);
+          continue;
+        }
+        stop(index + 1, 'Station refused the first chat.');
+        break;
+      }
+
+      checking = start.label;
       stop(
-        starts.slice(1),
-        admission.workspaceMode === 'shared'
-          ? 'This Project shares one folder.'
-          : admission.status === 'not-invoked'
-            ? 'Station refused the first chat.'
-            : 'Station could not confirm the first worktree.',
+        index + 1,
+        outcome === 'timed-out'
+          ? 'Station did not answer in time.'
+          : 'Station is still checking this start.',
       );
       break;
     }
-    if (admission.status === 'accepted') started += 1;
-    else if (admission.status === 'indeterminate') unconfirmed.push(label);
-    else refused.push(label);
+  } finally {
+    pending.abort();
+    unsubscribe();
   }
 
-  if (refused.length || unconfirmed.length) {
-    const notices = [`Started ${started} of ${starts.length} chats.`];
-    if (refused.length)
-      notices.push(
-        `${refused.join(', ')} did not start. The drafts keep your message.`,
-      );
-    if (unconfirmed.length)
-      notices.push(`Still checking ${unconfirmed.join(', ')}.`);
-    onPartial(notices.join(' '));
-  }
+  const notices = [`Started ${started} of ${starts.length} chats.`];
+  if (refused.length)
+    notices.push(
+      `${refused.join(', ')} did not start. The drafts keep your message.`,
+    );
+  if (checking) notices.push(`Still checking ${checking}.`);
+  if (skipped) notices.push(skipped);
+  onSummary(notices.join(' '));
 }

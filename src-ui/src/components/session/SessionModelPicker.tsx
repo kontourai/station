@@ -58,13 +58,13 @@ interface SessionModelPickerProps {
   defaultSourceLabel?: string;
   runtimeOptions?: Record<string, unknown>;
   onSelect: (model: SelectableModel) => void;
-  onReset: () => void;
+  onReset?: () => void;
   /**
    * Why the reset is refused right now. Set, the reset button is disabled
    * and states the reason the same way an unavailable model row does.
    */
   resetDisabledReason?: string;
-  onRuntimeOptionChange: (
+  onRuntimeOptionChange?: (
     key: string,
     value: string | number | boolean | null | undefined,
   ) => void;
@@ -127,12 +127,13 @@ export function SessionModelPicker({
     matchingModels.length === 1 ? matchingModels[0] : undefined;
   const capabilities = selectedModel?.capabilities;
   const hasRuntimeOptions = Boolean(
-    (capabilities?.supportsEffort &&
-      capabilities.supportedEffortLevels?.length) ||
-      capabilities?.supportsAdaptiveThinking ||
-      capabilities?.supportsFastMode ||
-      capabilities?.serviceTiers?.length ||
-      capabilities?.supportsAutoMode,
+    onRuntimeOptionChange &&
+      ((capabilities?.supportsEffort &&
+        capabilities.supportedEffortLevels?.length) ||
+        capabilities?.supportsAdaptiveThinking ||
+        capabilities?.supportsFastMode ||
+        capabilities?.serviceTiers?.length ||
+        capabilities?.supportsAutoMode),
   );
   const clearFilters = () => {
     setQuery('');
@@ -626,7 +627,7 @@ export function SessionModelPicker({
                           <strong>{selectedModel.name}</strong>
                         </div>
                       </div>
-                      {hasRuntimeOptions ? (
+                      {hasRuntimeOptions && onRuntimeOptionChange ? (
                         <ModelRuntimeOptionFields
                           idPrefix="session-model-picker"
                           className="session-model-picker__effort"
@@ -649,7 +650,7 @@ export function SessionModelPicker({
           ) : catalogNotice ? null : (
             <ModelCatalogUnavailableState stale={stale} />
           )}
-          {(currentModel || currentExecutionAgentId) && (
+          {onReset && (currentModel || currentExecutionAgentId) && (
             <footer className="session-model-picker__footer">
               <Button
                 variant="secondary"

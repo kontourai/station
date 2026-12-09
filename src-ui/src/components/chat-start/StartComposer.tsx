@@ -45,14 +45,20 @@ function RemovableStartChip({
   label,
   removeLabel,
   onRemove,
+  extraModel,
 }: {
   label: string;
   removeLabel: string;
   onRemove: () => void;
+  extraModel?: boolean;
 }) {
   return (
-    <span className="start-composer__chip start-composer__chip--removable">
-      <span className="start-composer__chip-text">{label}</span>
+    <span
+      className={`start-composer__chip start-composer__chip--removable${extraModel ? ' start-composer__chip--extra-model' : ''}`}
+    >
+      <span className="start-composer__chip-text">
+        {extraModel ? `Also on ${label}` : label}
+      </span>
       <button
         type="button"
         className="start-composer__chip-remove"
@@ -359,7 +365,7 @@ export function StartComposer({
   onOpenAgents: (trigger: HTMLElement) => void;
   onOpenModel?: (trigger: HTMLElement) => void;
   severalModels?: {
-    canAdd: boolean;
+    maxModels: number;
     onAdd: (trigger: HTMLElement) => void;
     models: readonly { key: string; label: string; onRemove: () => void }[];
   };
@@ -474,6 +480,9 @@ export function StartComposer({
   const draft = layout === 'draft';
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
+  const modelLimitId = useId();
+  const canAddModel =
+    severalModels && severalModels.models.length + 1 < severalModels.maxModels;
   const projectControl = (
     <>
       {project.status === 'ready' && (
@@ -769,25 +778,36 @@ export function StartComposer({
                     />
                   )}
                   {severalModels && modelControl ? (
-                    <div className="start-composer__model-row">
-                      {modelControl}
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="start-composer__add-model"
-                        aria-label="Add model"
-                        aria-haspopup="dialog"
-                        disabled={!severalModels.canAdd}
-                        title={
-                          severalModels.canAdd ? 'Add model' : 'Up to 4 models'
-                        }
-                        onClick={(event) =>
-                          severalModels.onAdd(event.currentTarget)
-                        }
-                      >
-                        <PlusGlyph />
-                      </Button>
-                    </div>
+                    <>
+                      <div className="start-composer__model-row">
+                        {modelControl}
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          className="start-composer__add-model"
+                          aria-label="Add model"
+                          aria-haspopup="dialog"
+                          disabled={!canAddModel}
+                          title="Add model"
+                          aria-describedby={
+                            canAddModel ? undefined : modelLimitId
+                          }
+                          onClick={(event) =>
+                            severalModels.onAdd(event.currentTarget)
+                          }
+                        >
+                          <PlusGlyph />
+                        </Button>
+                      </div>
+                      {!canAddModel && (
+                        <span
+                          id={modelLimitId}
+                          className="start-composer__start-reason"
+                        >
+                          Up to {severalModels.maxModels} models.
+                        </span>
+                      )}
+                    </>
                   ) : (
                     modelControl
                   )}
@@ -812,8 +832,9 @@ export function StartComposer({
                   <RemovableStartChip
                     key={model.key}
                     label={model.label}
-                    removeLabel={`Remove ${model.label}`}
+                    removeLabel={`Remove model ${model.label}`}
                     onRemove={model.onRemove}
+                    extraModel
                   />
                 ))}
                 {skill && (

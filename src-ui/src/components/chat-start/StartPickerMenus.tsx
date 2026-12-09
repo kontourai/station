@@ -208,13 +208,20 @@ export function StartPickerMenus({
     (entry) => entry.slug === menu.agentSlug,
   );
   if (!agent) return null;
+  const pickerProps = {
+    anchor: menu.trigger,
+    layer,
+    models: executionModelsForAgent(agent),
+    loading: modelsLoading,
+    modelConnections,
+    onClose: close,
+  };
   if (menu.kind === 'add-model') {
     if (!addModel) return null;
     return (
       <StartModelPicker
-        anchor={menu.trigger}
-        layer={layer}
-        models={executionModelsForAgent(agent).map((model) =>
+        {...pickerProps}
+        models={pickerProps.models.map((model) =>
           addModel.isChosen(model)
             ? {
                 ...model,
@@ -223,12 +230,7 @@ export function StartPickerMenus({
               }
             : model,
         )}
-        loading={modelsLoading}
-        modelConnections={modelConnections}
         onSelect={addModel.onChoose}
-        onReset={() => {}}
-        onRuntimeOptionChange={() => {}}
-        onClose={close}
       />
     );
   }
@@ -259,16 +261,12 @@ export function StartPickerMenus({
     );
   return (
     <StartModelPicker
+      {...pickerProps}
       profile={agent}
       projectSelected={Boolean(viewModel.selectedProject)}
       onEnvironmentChange={(environmentId) =>
         start.setExecutionEnvironment(agent, environmentId)
       }
-      anchor={menu.trigger}
-      layer={layer}
-      models={executionModelsForAgent(agent)}
-      loading={modelsLoading}
-      modelConnections={modelConnections}
       choice={start.modelChoiceFor(agent)}
       defaultModel={defaultEffectiveModelForAgent(agent)}
       onSelect={(model) => start.chooseModel(agent, model)}
@@ -276,7 +274,6 @@ export function StartPickerMenus({
       onRuntimeOptionChange={(key, value) =>
         start.setRuntimeOption(agent, key, value)
       }
-      onClose={close}
     />
   );
 }

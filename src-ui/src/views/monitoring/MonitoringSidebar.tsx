@@ -193,7 +193,12 @@ export function MonitoringSidebar({
                         })}
                       >
                         <span className="conversation-id">
-                          {conversation.id.split(':').pop()?.substring(0, 8)}...
+                          {conversation.id
+                            .replace(/(:\d{13}):\d+$/, '$1')
+                            .split(':')
+                            .pop()
+                            ?.substring(0, 8)}
+                          ...
                         </span>
                       </div>
                     ))}
