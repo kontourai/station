@@ -1,0 +1,231 @@
+{
+  "revision": "5a67165953c0df91a6b4b1383b6b11be4ece9157",
+
+  "notes": [
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Diff adds only the pane-apps Feature Preview bind and two deps (listPluginPanes from the existing layoutCatalog, paneAppsEnabled selector) to the /api/me personal-layout composition. No existing route, auth, scope or composition claim in citing pages changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Diff adds one family-inherited leaf, POST /api/me/layouts/from-plugin-pane, at the same tier as POST /api/me/layouts (writes only the caller's own Board). No other scope rule or tier changes; citing pages' scope claims stay accurate.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Diff adds three exports (useAddPluginPaneAppMutation, usePluginPaneAppsCapability, PluginPaneAppInput type) beside the personal layout hooks; documented in sdk.md. No existing export or behavior changes.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Diff adds three exports (useAddPluginPaneAppMutation, usePluginPaneAppsCapability, PluginPaneAppInput type) beside the personal layout hooks; documented in sdk.md. No existing export or behavior changes.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Diff adds three exports (useAddPluginPaneAppMutation, usePluginPaneAppsCapability, PluginPaneAppInput type) beside the personal layout hooks; documented in sdk.md. No existing export or behavior changes.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Diff adds three exports (useAddPluginPaneAppMutation, usePluginPaneAppsCapability, PluginPaneAppInput type) beside the personal layout hooks; documented in sdk.md. No existing export or behavior changes.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Diff adds three exports (useAddPluginPaneAppMutation, usePluginPaneAppsCapability, PluginPaneAppInput type) beside the personal layout hooks; documented in sdk.md. No existing export or behavior changes.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Diff adds three exports (useAddPluginPaneAppMutation, usePluginPaneAppsCapability, PluginPaneAppInput type) beside the personal layout hooks; documented in sdk.md. No existing export or behavior changes.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Diff adds three exports (useAddPluginPaneAppMutation, usePluginPaneAppsCapability, PluginPaneAppInput type) beside the personal layout hooks; documented in sdk.md. No existing export or behavior changes.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Diff adds three exports (useAddPluginPaneAppMutation, usePluginPaneAppsCapability, PluginPaneAppInput type) beside the personal layout hooks; documented in sdk.md. No existing export or behavior changes.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Diff adds three exports (useAddPluginPaneAppMutation, usePluginPaneAppsCapability, PluginPaneAppInput type) beside the personal layout hooks; documented in sdk.md. No existing export or behavior changes.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Diff adds three exports (useAddPluginPaneAppMutation, usePluginPaneAppsCapability, PluginPaneAppInput type) beside the personal layout hooks; documented in sdk.md. No existing export or behavior changes.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Diff adds one optional StationCapabilityFlags key, pluginPaneApps. Handshake shape and parsing are unchanged; absence still means unsupported.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Diff adds one optional StationCapabilityFlags key, pluginPaneApps. Handshake shape and parsing are unchanged; absence still means unsupported.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Diff adds one optional StationCapabilityFlags key, pluginPaneApps. Handshake shape and parsing are unchanged; absence still means unsupported.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Diff adds one optional StationCapabilityFlags key, pluginPaneApps. Handshake shape and parsing are unchanged; absence still means unsupported.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Diff adds one optional StationCapabilityFlags key, pluginPaneApps. Handshake shape and parsing are unchanged; absence still means unsupported.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Diff adds one optional StationCapabilityFlags key, pluginPaneApps. Handshake shape and parsing are unchanged; absence still means unsupported.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Diff adds one optional StationCapabilityFlags key, pluginPaneApps. Handshake shape and parsing are unchanged; absence still means unsupported.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Diff adds one optional StationCapabilityFlags key, pluginPaneApps. Handshake shape and parsing are unchanged; absence still means unsupported.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Diff adds one optional StationCapabilityFlags key, pluginPaneApps. Handshake shape and parsing are unchanged; absence still means unsupported.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Diff adds POST /layouts/from-plugin-pane and two optional deps; existing /api/me/layouts and /boards routes, owner resolution, eligibility and not-found behavior are unchanged. New route documented in api.md, plugins.md and module-map.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Diff adds POST /layouts/from-plugin-pane and two optional deps; existing /api/me/layouts and /boards routes, owner resolution, eligibility and not-found behavior are unchanged. New route documented in api.md, plugins.md and module-map.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Diff adds POST /layouts/from-plugin-pane and two optional deps; existing /api/me/layouts and /boards routes, owner resolution, eligibility and not-found behavior are unchanged. New route documented in api.md, plugins.md and module-map.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"Diff adds POST /layouts/from-plugin-pane and two optional deps; existing /api/me/layouts and /boards routes, owner resolution, eligibility and not-found behavior are unchanged. New route documented in api.md, plugins.md and module-map.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Diff adds POST /layouts/from-plugin-pane and two optional deps; existing /api/me/layouts and /boards routes, owner resolution, eligibility and not-found behavior are unchanged. New route documented in api.md, plugins.md and module-map.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Diff adds the pure helper isWorkspacePaneAppScreen built on workspacePaneModesSatisfiableBy; no existing shape, parser or helper changes.","inputs":["packages/contracts/src/workspace-pane.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Diff adds the pure helper isWorkspacePaneAppScreen built on workspacePaneModesSatisfiableBy; no existing shape, parser or helper changes.","inputs":["packages/contracts/src/workspace-pane.ts"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"Diff adds the pure helper isWorkspacePaneAppScreen built on workspacePaneModesSatisfiableBy; no existing shape, parser or helper changes.","inputs":["packages/contracts/src/workspace-pane.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Diff adds the pure helper isWorkspacePaneAppScreen built on workspacePaneModesSatisfiableBy; no existing shape, parser or helper changes.","inputs":["packages/contracts/src/workspace-pane.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Diff hides Build dashboard only on a Board whose config.plugin is set (a plugin pane added as an app); other Boards, tabs rendering, errors and authoring are unchanged. Noted in personal-boards.md.","inputs":["src-ui/src/views/PersonalBoardView.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Diff hides Build dashboard only on a Board whose config.plugin is set (a plugin pane added as an app); other Boards, tabs rendering, errors and authoring are unchanged. Noted in personal-boards.md.","inputs":["src-ui/src/views/PersonalBoardView.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Diff hides Build dashboard only on a Board whose config.plugin is set (a plugin pane added as an app); other Boards, tabs rendering, errors and authoring are unchanged. Noted in personal-boards.md.","inputs":["src-ui/src/views/PersonalBoardView.tsx"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"Diff re-exports isWorkspacePaneAppScreen on the Pane subpath; no other change.","inputs":["packages/sdk/src/workspace-pane.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Diff re-exports isWorkspacePaneAppScreen on the Pane subpath; no other change.","inputs":["packages/sdk/src/workspace-pane.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Diff adds the pluginPaneApps flag, served in both modes; no deployment withdrawal or existing flag changes.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Diff adds the capability query and add mutation; existing hooks and cache keys unchanged. Documented in sdk.md.","inputs":["packages/sdk/src/query-domains/personalLayouts.ts"]},
+
+    {"path":"README.md","note":"Only a new pane-app subsection and a paragraph on reaching a pane-only plugin after install were added; install, registry and manifest claims citing pages rely on are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only a new pane-app subsection and a paragraph on reaching a pane-only plugin after install were added; install, registry and manifest claims citing pages rely on are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only a new pane-app subsection and a paragraph on reaching a pane-only plugin after install were added; install, registry and manifest claims citing pages rely on are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Only the pane-apps row was added to the Feature previews table.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Only the pane-apps row was added to the Feature previews table.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the pane app hooks section was added.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Only the pane app hooks section was added.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the 'Add a plugin pane as an app' section was added.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the 'Add a plugin pane as an app' section was added.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Only a paragraph on plugin app Boards was added.","inputs":["docs/user/personal-boards.md"]}
+  ]
+}

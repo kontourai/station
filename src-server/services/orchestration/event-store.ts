@@ -14745,6 +14745,11 @@ export class EventStore {
     );
     this.db.exec('SAVEPOINT upsert_session_history');
     try {
+      // A Session's folder is its workspace binding: the continued-Session
+      // admission check compares it with the folder the conversation started
+      // in. An engine's later report of where its process now runs (Claude's
+      // init after the agent ran `cd`, an adapter's refreshed session) is not
+      // a rebinding, so once a row has a folder an upsert keeps it.
       this.db
         .prepare(
           `INSERT INTO provider_session_state
@@ -14754,7 +14759,7 @@ export class EventStore {
            provider = excluded.provider,
            status = excluded.status,
            model = excluded.model,
-           cwd = excluded.cwd,
+           cwd = COALESCE(provider_session_state.cwd, excluded.cwd),
            resume_cursor = excluded.resume_cursor,
            control_mode = excluded.control_mode,
            attached_source = excluded.attached_source,
