@@ -21,7 +21,7 @@ Agents, Skills and Tools become items in the Customize page. An agent is one obj
 
 - Agents, Skills and Tools are items in the Customize page's grouped left list: Your agents (Agents, Skills) and What they can reach (Tools). Each one can be pinned to the sidebar.
 - Customize › Agents is a list (yours first, then "Ready-made", one per set-up engine), then an agent page. The agent's sections are tabs across the top: Overview, Instructions, Skills, Tools, Runs on, Permissions, Advanced. A "New agent" dialog asks for a name only. Agents has no Browse in v1.
-- "Available in" shows on the agent's Overview and is edited under Permissions. On a phone the tabs become a list of rows that push one page each.
+- "Available in" shows on the agent's Overview and in Permissions, with links to each project's settings. On a phone the tabs become a list of rows that push one page each.
 - Customize › Skills has two tabs. Your skills is a list beside a detail view, with chips All, Written by you, Added from Browse, From apps, Has a command. Browse is the shared catalogue filtered to skills, shown in place. Apps › Discover is the full catalogue.
 - "New skill" offers Write one, Import a .md file, Import from Codex… and Browse published skills. The Commands tab goes away, and the command word is a field on the skill.
 - Customize › Tools shows a list with honest status and "Used by", a server page, and one "Add tool server" dialog with "From the list" (the same catalogue filtered to tool servers) and "Your own".
@@ -50,6 +50,8 @@ On a phone: A "‹ Customize" back link, then list rows with "Runs on" as one tr
 4. **Engines are shown as "Ready-made", with the same honest statuses as Customize › Engines.** Station Assistant reads "Ready" with its real route, which fixes the "Not set up" contradiction. There is no blanket READY. _(copy, layout; slice 5.1)_
 5. **A ready-made agent offers "Copy to customize".** Station's engine agents are editable, so this is a shortcut, not a lock. _(copy; slice 5.1)_
 
+Ready-made starts with Station Assistant, followed by engines already added in Customize. Engines only found on the computer stay in Engines until added.
+
 ### `agents-skills-tools-02` Agent overview
 
 On a phone: The tabs become a list of section rows, each pushing its own page. Duplicate and Chat are pinned at the bottom.
@@ -59,6 +61,10 @@ On a phone: The tabs become a list of section rows, each pushing its own page. D
 3. **A "Runs on" strip shows engine, provider and account, model, and the week's usage.** An agent can pin an account. The meter appears only for Claude and Codex subscriptions. _(layout; slice 5.2)_
 4. **"Where it's used": Available in, Automations, and Who can use it.** The Automations list needs a lookup from automation to agent, which needs a backend check. _(server work, backend check first; slice 5.2)_
 
+The usage meter shows the account’s weekly allowance. Automations lists jobs that explicitly name the agent. Jobs targeting an existing chat use that chat’s agent. Project availability follows each project’s selection, with an owned agent available in its own project.
+
+Instructions, Skills and Tools hold the agent’s authored content. Runs on holds the engine, provider, account and model. Permissions holds approvals and project ownership. Advanced holds identity details and engine-specific controls. Rename from the title.
+
 ### `agents-skills-tools-03` Agent: Tools tab
 
 On a phone: A pushed page with "Add tool server" pinned at the bottom. The "Keep / Use only these" control goes full width.
@@ -67,6 +73,8 @@ On a phone: A pushed page with "Add tool server" pinned at the bottom. The "Keep
 2. **"Claude Code's own tool servers: Keep them / Use only these".** It says honestly that Station cannot see them. _(copy; slice 5.3)_
 3. **The Browser tools switch.** _(layout; slice 5.3)_
 4. **"Add and sign in to servers in Customize › Tools" links to the place that owns the server.** A tool server is added and signed in once, in one place. An agent only chooses whether to use it. _(copy; slice 5.3)_
+
+New chats use saved tool settings. Changes that withdraw tool access can also stop calls in an active session. Station Assistant's built-in tools appear as runtime-provided, with status when available. A project or agent must be permitted to use a server before it can attach it, and Station Control is reserved for explicitly authorized runtime delivery. A source-wide foreground grant covers future tools on the same reviewed server instance. Individual rules and Station's permission checks still apply.
 
 ### `agents-skills-tools-03b` Agent: Skills tab
 
@@ -84,6 +92,8 @@ On a phone: A full-screen step with the primary action pinned at the bottom. Req
 2. **"Runs on: Same as new chats", with a Change button.** This depends on a saved default, which does not exist today. Until then, prefill from the first runnable agent. _(server work, new screen state; slice 5.4)_
 3. **"Start from: Blank / Copy an agent" replaces the three starting cards.** _(layout; slice 5.4)_
 4. **"Runs on › Change" opens the provider and account picker from Customize › Engines, and the model picker, plus "Use the engine's account".** An agent can pin its own account, unlike the engine setting, which changes every chat. _(layout; slice 5.4)_
+
+Name is required. Station-powered agents use the Station default instructions when the new agent has none. Native engines use their own instructions unless the agent supplies them. The dialog uses the saved new-chat default when available.
 
 ### `agents-skills-tools-05` Skills list
 
@@ -178,7 +188,7 @@ On a phone: The same, with the waiting line wrapping.
 | Delegated-child denials (9 built-in) | Hide for the first release | Behind Permissions › Advanced. Expert-only, and the built-ins are not editable. |
 | Workflow files | Hide for the first release | Depends on a feature that is not installable yet. |
 | Per-agent slash commands | Hide for the first release | They duplicate skill command words. |
-| Agent "who can use it" setting | Keep | Read-only on Overview and edited under Available in. |
+| Agent "who can use it" setting | Keep | Read-only in Overview and Permissions. Ownership is also read-only for agents available to project members. |
 | Skills page | Keep | The route is renamed from /guidance to /skills. |
 | Commands tab | Remove | It is the same object as a skill with a command word. A "Has a command" filter replaces it. |
 | "Commands only" filter | Simplify | Becomes a chip. |

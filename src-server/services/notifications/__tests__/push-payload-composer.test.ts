@@ -1,3 +1,4 @@
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import {
   DONE_TTL_MS,
   RUNNING_TTL_MS,
@@ -27,6 +28,23 @@ function notification(
 }
 
 describe('composeWebPushPayload', () => {
+  test.each([true, false])(
+    'Web Push preserves the published approval decision IDs (known: %s)',
+    (known) => {
+      const result = composeWebPushPayload(
+        notification({
+          source: 'approval-inbox',
+          metadata: known
+            ? { allowedDecisions: approvalDecisions({ canAllow: false }) }
+            : {},
+        }),
+      );
+      expect(result?.payload.allowedDecisions).toEqual(
+        known ? ['decline'] : undefined,
+      );
+    },
+  );
+
   test('returns null when nothing in pending classifies to a known outcome', () => {
     expect(
       composeWebPushPayload(notification({ category: 'general' })),

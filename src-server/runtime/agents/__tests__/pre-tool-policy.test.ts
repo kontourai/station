@@ -1,4 +1,5 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { mcpToolApprovalKey } from '@kontourai/station-shared/mcp-tool-selection';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { withMemoryPitfallCheck } from '../../../knowledge-store/memory-pitfall.js';
 import {
@@ -305,6 +306,53 @@ describe('createStagedPreToolPolicyEvaluator', () => {
         hasInteractiveApproval: true,
       }),
     ).resolves.toEqual({ behavior: 'ask', required: true });
+  });
+
+  test('a reviewed wildcard covers a new tool, preserves exact Ask and excludes similar sources', async () => {
+    const toolServers = [
+      {
+        id: 'reports',
+        transport: 'streamable-http' as const,
+        endpoint: 'http://reports.test/mcp',
+      },
+      {
+        id: 'reports-extra',
+        transport: 'streamable-http' as const,
+        endpoint: 'http://other.test/mcp',
+      },
+    ];
+    const autoApprove = [mcpToolApprovalKey('reports')];
+    const askBeforeUse = [mcpToolApprovalKey('reports', 'remove')];
+    const evaluate = createEvaluator({
+      spec: {
+        name: 'Reports',
+        tools: {
+          mcpServers: ['reports', 'reports-extra'],
+          autoApprove,
+          askBeforeUse,
+        },
+      },
+      isGranted: (candidate: typeof tool) =>
+        isAutoApprovedExternalTool(
+          candidate.toolName,
+          autoApprove,
+          toolServers,
+          'authentic',
+        ),
+    });
+    const call = (toolName: string) =>
+      evaluate({ ...tool, toolName }, invocation, { interaction: 'external' });
+    await expect(call('mcp__reports__future')).resolves.toEqual({
+      behavior: 'allow',
+      toolGrant: true,
+    });
+    await expect(call('mcp__reports__remove')).resolves.toEqual({
+      behavior: 'ask',
+      required: true,
+    });
+    await expect(call('mcp__reports-extra__future')).resolves.toEqual({
+      behavior: 'defer',
+    });
   });
 
   test('explicit Ask me still respects an enforce-mode guardian denial', async () => {

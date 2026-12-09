@@ -12,9 +12,11 @@ import { createStagedPreToolPolicyEvaluator } from '../../runtime/agents/pre-too
 import { createElicitationCallback } from '../../runtime/conversation/stream-orchestrator.js';
 import { runtimeToolLibraryDependencies } from '../../runtime/routes/tool-library-runtime.js';
 import { InjectableStream } from '../../runtime/streaming/InjectableStream.js';
+import { isAutoApprovedExternalTool } from '../../runtime/tools/tool-approval.js';
 import { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { createMCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
+import { createSessionAgentResolver } from '../../services/orchestration/session-agent-resolution.js';
 import {
   ToolLibraryRefusal,
   ToolLibraryService,
@@ -470,7 +472,7 @@ describe('Project tool acquisition and authoring', () => {
     for (const slug of ['analyst', 'existing-agent']) {
       expect(() =>
         h.service.assertAgent(slug, spec, 'project-original'),
-      ).toThrow('does not allow');
+      ).toThrow("doesn't allow");
     }
     expect(() =>
       h.service.assertAgent(
@@ -479,9 +481,9 @@ describe('Project tool acquisition and authoring', () => {
         'project-original',
         ['reports'],
       ),
-    ).toThrow('does not allow');
+    ).toThrow("doesn't allow");
     expect(() => h.service.assertAgent('analyst', spec, 'replacement')).toThrow(
-      'incarnation',
+      "This agent's project changed. Open the agent again.",
     );
   });
 });
@@ -499,9 +501,19 @@ test.each([
     h.source.installed = true;
     h.source.enabled = true;
     h.source.personalAccount = true;
+    const configLoader = new ConfigLoader({ projectHomeDir: h.home });
+    const definition = {
+      id: 'reports',
+      kind: 'mcp',
+      transport: 'streamable-http',
+      endpoint: 'https://oauth.example/mcp',
+    } as const;
+    await configLoader.saveIntegration('reports', definition);
+    let current = await configLoader.integrationInstanceId('reports');
     const runtime = runtimeToolLibraryDependencies(
       {
-        configLoader: { getProjectHomeDir: () => h.home },
+        configLoader,
+        projectService: { getProject: () => ({ id: 'project-original' }) },
         mcpService: {
           listIntegrations: async () => [
             {
@@ -551,20 +563,23 @@ test.each([
       saveAgent: runtime.saveAgent,
       changed: async () => {},
     });
-    const response = await app.request('/projects/design/agents', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        expectedActor: 'alice',
-        projectId: 'project-original',
-        draft: {
-          name: 'OAuth reader',
-          prompt: 'Read reports',
-          engineId: engine,
-          tools: { mcpServers: ['reports'] },
-        },
-      }),
-    });
+    const save = (toolIntent = {}) =>
+      app.request('/projects/design/agents', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          expectedActor: 'alice',
+          projectId: 'project-original',
+          draft: {
+            name: 'OAuth reader',
+            prompt: 'Read reports',
+            engineId: engine,
+            tools: { mcpServers: ['reports'] },
+            ...toolIntent,
+          },
+        }),
+      });
+    const response = await save();
     expect(response.status, await response.clone().text()).toBe(
       engine === 'acp' || transport === 'stdio' ? 409 : 200,
     );
@@ -576,6 +591,53 @@ test.each([
         execution: { agentConnectionId: engine },
         tools: { mcpServers: ['reports'] },
       });
+    if (engine !== 'claude' || transport !== 'streamable-http') return;
+    const tools = { mcpServers: ['reports'], autoApprove: ['mcp/reports/*'] };
+    expect((await save({ tools })).status).toBe(409);
+    expect(h.stored.size).toBe(1);
+    const confirmed = await save({
+      tools,
+      sourceConsent: { reports: current },
+    });
+    expect(confirmed.status, await confirmed.clone().text()).toBe(200);
+    const slug = (await data(confirmed)).slug;
+    const spec = h.stored.get(slug)!;
+    expect(spec.tools?.mcpServerInstances).toEqual({ reports: current });
+    const resolve = createSessionAgentResolver({
+      loadAgentSpec: async () => spec,
+      resolveToolServer: async () => definition,
+      resolveSkillDir: async () => null,
+      toolServerInstanceId: () => current,
+    });
+    const input = {
+      provider: 'claude' as const,
+      threadId: slug,
+      metadata: { agentSlug: slug },
+    };
+    const { agent } = await resolve(input);
+    const evaluate = createStagedPreToolPolicyEvaluator({
+      spec,
+      toolNameMapping: new Map(),
+      isGranted: ({ toolName }) =>
+        isAutoApprovedExternalTool(
+          toolName,
+          agent?.autoApprove,
+          agent?.toolServers,
+          'authentic',
+        ),
+      logger: { info: vi.fn(), warn: vi.fn() },
+    });
+    await expect(
+      evaluate(
+        { toolName: 'mcp__reports__future', toolCallId: 'tool', toolArgs: {} },
+        { agentSlug: slug, conversationId: slug },
+        { interaction: 'external' },
+      ),
+    ).resolves.toMatchObject({ behavior: 'allow', toolGrant: true });
+    await configLoader.deleteIntegration('reports');
+    await configLoader.saveIntegration('reports', definition);
+    current = await configLoader.integrationInstanceId('reports');
+    await expect(resolve(input)).rejects.toThrow('The tool server changed.');
   },
 );
 

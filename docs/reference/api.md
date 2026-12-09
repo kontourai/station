@@ -2240,7 +2240,10 @@ POST /agents
 
 The [Agent routes](../../src-server/routes/agents/agents.ts) validate the body,
 persist the definition through AgentService, and queue runtime reconciliation.
-Creation can succeed with a non-blocking availability warning. Raising the
+An Agent can be created with empty instructions. New attachments must be
+permitted for the Agent and able to ask for approval. Station Control is
+reserved for its authorized delivery paths. Creation can succeed with a
+non-blocking availability warning. Raising the
 effective default approval posture to full access requires its separate authority.
 That includes creating an Agent which inherits a Station default of `never`,
 or clearing an Agent override so that it inherits that default. Updating an
@@ -2301,7 +2304,12 @@ processed.
 PUT /agents/:slug
 ```
 
-**Request Body**: Partial agent configuration (same structure as create)
+Send the agent fields being edited. A normal save cannot change the owning
+Project of an Agent with a Project-member audience. The editor submits the
+previous tool settings when it changes tools. If another write changes them
+first, the server refuses the stale update with HTTP `409`. Granting access to
+current and future tools requires confirmation for the reviewed server
+instance.
 
 **Response**:
 ```jsonc
@@ -2703,6 +2711,11 @@ reads this catalog through [useAgentToolsQuery](../../packages/sdk/src/query-dom
 ```http
 POST /agents/:slug/tools
 ```
+
+The attachment is checked against the Agent's engine and owning Project.
+Station Control is reserved and returns 403. Source-wide approval requires
+confirmation of the installed instance through the Agent editor save route.
+Detaching removes the source's saved approval rules and instance binding.
 
 **Request Body**:
 ```json

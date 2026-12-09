@@ -10,6 +10,8 @@ import type {
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import {
+  type AgentToolSourceIntent,
+  assertToolSourceAvailable,
   ToolLibraryRefusal,
   type ToolLibraryService,
 } from '../services/plugins/tool-library-service.js';
@@ -44,7 +46,7 @@ export interface ToolLibraryRouteDeps {
   getAgent(slug: string): Promise<AgentSpec>;
   saveAgent(
     slug: string | undefined,
-    draft: ProjectAgentDraft,
+    draft: ProjectAgentDraft & AgentToolSourceIntent,
     project: { id: string; slug: string },
     authorize: () => Promise<void>,
   ): Promise<string>;
@@ -80,6 +82,8 @@ const draftSchema = z
     prompt: z.string().max(50000),
     engineId: id,
     tools: toolRules,
+    sourceReview: z.record(id, id).optional(),
+    sourceConsent: z.record(id, id).optional(),
   })
   .strict();
 
@@ -683,15 +687,10 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
       const source = sources.find(
         (row) => row.id === sourceId && row.kind === 'integration',
       );
-      if (
-        !source?.installed ||
-        !source.enabled ||
-        !deps.service.allows(actor.project.id, sourceId)
-      )
-        throw new ToolLibraryRefusal(
-          'forbidden',
-          `This Project cannot use ${sourceId}.`,
-        );
+      assertToolSourceAvailable(
+        source,
+        deps.service.allows(actor.project.id, sourceId),
+      );
     }
     const authorize = async () => {
       if (!(await current(c, actor)).canManageAgents)

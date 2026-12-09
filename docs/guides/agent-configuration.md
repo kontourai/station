@@ -17,7 +17,7 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | Field | Description |
 |-------|-------------|
 | `name` | Display name |
-| `prompt` | Agent instructions. Station expands `{{key}}` when it builds the prompt. External engines receive authored text. Delivered as a system prompt where supported, or with the first message on Codex and other first-turn engines (and again with the next message when an ACP engine had to start a new session in place of the conversation; see [the ACP guide](acp.md#creation)) |
+| `prompt` | Optional agent instructions. On its own engine, Station combines the default instructions with the authored instructions. Station expands `{{key}}` when it builds the prompt. External engines receive authored text. Delivered as a system prompt where supported, or with the first message on Codex and other first-turn engines (and again with the next message when an ACP engine had to start a new session in place of the conversation; see [the ACP guide](acp.md#creation)) |
 | `model` | Station-engine model preference; see resolution order below |
 | `execution.agentConnectionId` | Saved engine connection binding; absence selects Station's engine |
 | `execution.modelConnectionId` | Provider selection for Station's engine; separate from the engine binding |
@@ -31,46 +31,34 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 
 ### MCP Tool Configuration
 
-The **Tools** section is shared by creating, copying, and editing an Agent.
-Choose **Add tools**, search the list, then choose **Add**. The list covers MCP
-sources and tool-providing plugins. Engine-native tools use their engine’s
-settings. Each row shows its
-source: Station, a registry, a plugin, or a connection on this Station. Open a
-source for its description and actions. Click an action name for its description;
-approval choices sit beside selected actions. **About this source** holds
-provenance, Station-wide Project sharing and external connection settings. Click a registry name to browse its tools without leaving
-the draft. Catalog browsing retains Project permissions and approval defaults.
-**Origin not recorded** means provenance is missing, invalid, or no longer
-matches the saved connection; it does not describe connection health.
+In **Customize › Agents**, open an Agent and choose **Tools**. Use **Add tool
+server** to attach an installed server the Agent is allowed to use. Add, check
+and sign in to sources in **Customize › Tools**. **Choose tools** selects
+individual actions and their approval rules. Save applies the edits across
+all the Agent's tabs. Discard restores the saved configuration.
 
-When Station Control is available to an Agent, Personal Board authoring uses
-three actions from that source: `list_personal_boards` and `get_personal_board`
-are readers; `propose_personal_board` writes a private proposal. Search
-**Add tools** for `propose_personal_board`, then open the matching source and
-select those actions for an Agent that should build dashboards. Review the proposal action's approval choice beside its
-selection. These tools cannot publish: the person reviews and applies the
-proposal in the Board. **Build with chat** offers context in a new projectless
-chat without sending it; see [Personal Boards](../user/personal-boards.md).
+Station and Claude can ask before using an attached tool. New attachments
+start with **Ask me first**. **Run without asking** asks for confirmation
+before granting foreground access to the server's current and future tools.
+The grant identifies the reviewed server instance. Review access again if the
+server is replaced or if an older configuration has no recorded review.
+Individual tool decisions and Station's permission checks still apply.
+Autopilot can still run a tool without asking. Other engines use their own
+approval rules.
 
-Station Control publishes native MCP titles, behavioral annotations and
-`ai.kontour/tool-group` hints. Each tool's group is stated, not inferred from
-its name; device and browser tools are grouped as Devices and Browser. These catalog hints do not grant access or change
-approval rules. MCP has no standard category field; grouping does not require
-separate servers.
+Station Control is provided to Station Assistant and explicitly designated
+coordinator sessions through their authorized delivery paths. Ordinary Agents
+and Project tool defaults cannot attach it. If changing the engine or owning
+Project makes a tool setting unavailable, Save explains what must be reviewed
+before applying the change. The check includes the destination Project's
+inherited tools. For Board authoring, use an authorized chat and review the
+private proposal before applying it in the Board. See
+[Personal Boards](../user/personal-boards.md).
 
-On Station and Claude, newly added Station-classified reads default to **Always
-allow**. Changes, unknown actions and publisher-classified reads default to
-**Ask me**. Existing choices remain. Other engines show their supported controls;
-explicit Ask rules refuse startup on an engine that cannot deliver them.
-**Check for new tools** in source details fetches the current list without
-changing selections. **Edit connection** opens the server settings. Built-in
-Station sources need neither control. **Include new tools automatically** opts
-into actions added later, with Ask protection on Station and Claude.
-
-Operators can add catalog sources or **Connect your own source** without leaving
-the Agent draft. Sources that need configuration open setup before attachment.
-Tool-providing plugins use the existing package permission review. Catalogs mark
-these with `providesTools: true`; this is a browsing hint, not a permission grant.
+New chats use saved tool settings. Withdrawing a server or approval can also
+affect running chats. Copying an Agent preserves its portable configuration
+and restrictive choices. Set any foreground or unattended grants again on
+the copy.
 
 For a Task, the default-off **Task capabilities** Feature Preview adds
 **Overview → Inspect Project tools**. It searches this same Project catalog
@@ -137,22 +125,23 @@ Station restricts ([`confinedNetwork`](../reference/config.md#optional-fields)):
 the browser runs outside that session's sandbox, so it is not offered there. Codex can use the same browser through
 the default-off **Codex browser and device tools** Feature Preview, which also
 moves a new Codex Session's Station Control onto that bound channel; ACP remains
-unavailable. The editor's engine status may not reflect that preview. **Workflow
-files** holds the workflow editor. Browser access is independent of attaching
-MCP sources. See the [bound-channel decision](../decisions/browser-agent-actions-and-bound-channel.md)
+unavailable. The editor's engine status may not reflect that preview. Browser
+access is independent of attaching MCP sources. See the [bound-channel decision](../decisions/browser-agent-actions-and-bound-channel.md)
 and the [broader capability proposal](../design/agent-interaction-capabilities.md).
 
 On Claude Code, an authentic built-in Station browser request can offer **Allow the Station browser for this session** beside the per-tool choice. It covers later plain calls from that same in-process server while the session record lives. An explicit Ask rule, an escalation, a question or a plan exit still requires its own decision. Station offers and honors this grant only after the engine reports exactly one `station-browser` server with SDK provenance; a matching name alone is insufficient. Stopping or restarting the session drops the grant.
 
-Claude and Codex offer **Keep harness tools**. New Agents add integrations to
-the harness configuration; existing Agents keep their previous behavior until
-you change this switch. Turning it off replaces the configured MCP list; the harness keeps its built-in tools. Claude
-also offers **Harness default**, **On demand**, and **Always available** loading.
-On demand uses Claude's native tool search and requires a compatible model and
-endpoint; it is not a Station search proxy. Only On demand also adds Station's
-line telling Claude to load the Station tools it names with ToolSearch; under
-Harness default, Claude Code decides whether to defer tools. Other engines keep
-their own loading behavior.
+Claude and Codex offer **Keep them** and **Use only these** for the engine's
+own MCP servers. **Keep them** preserves the engine's configured servers under
+its own approval rules. When Claude asks Station to decide, a legacy Station
+wildcard requires consent unless Claude identifies the reviewed tool server
+that Station delivered. Each approval for an unreviewed wildcard covers one
+call. **Use only these** supplies the Agent's MCP list. The engine keeps its
+built-in tools. In **Advanced**, Claude offers **Engine
+default**, **Load up front**, and **Find tools as needed** under **Tool
+discovery**. **Find tools as needed** uses Claude's native tool search and
+requires a compatible model and endpoint. With **Engine default**, Claude
+decides whether to defer tools.
 
 `tools` selects MCP connections and exposed tools. Station applies its runtime
 filter; Claude applies SDK exclusions plus a pre-tool refusal, and Codex receives
@@ -220,8 +209,10 @@ model connection, as before. See [plugin install](../reference/api.md#install-pl
 The picker writes approval keys as `mcp/<server>/<action>`, with
 `mcp/<server>/*` for future-tool Ask defaults. Legacy names remain readable;
 legacy flattened Always grants cannot override these source Ask defaults.
-Server and action components are percent-encoded; literal `*` becomes `%2A`
-except the terminal source wildcard. These approval keys are separate from `available` selections.
+Without a current source review, a legacy wildcard grant asks again. This
+includes the external engine spelling `mcp__<server>__*`. Server and action
+components are percent-encoded. A literal `*` becomes `%2A` except in the
+terminal source wildcard. These keys are separate from `available` selections.
 
 `tools.aliases` is retired. Older files still load because the loader removes
 that key before validation, and the next save omits it. It did not rename tools
@@ -520,19 +511,22 @@ waits on an approval request where it used to run on the guardian's allow.
 
 ### A person's session answer, full access, and authority tools
 
-A person's own **Allow … for this session** is offered on every tool
-approval, including the escalations listed above (owner decision,
-2026-11-16). It covers what it was given on: an answer to a plain call
-covers later plain calls of that tool, and only an answer to an escalation
-also covers the tool's later escalations. A pattern and a guardian allow keep
-the limits above.
+An approval offers **Allow … for this session** when the engine can honour
+the grant for that request. A grant for a plain call covers later plain calls
+of that tool. A grant that covers an escalation can also apply to later
+escalations of that tool. A pattern and a guardian allow keep the limits above.
 
-Claude, Codex, OpenCode, and other ACP engines offer **Allow everything for
-this session** on eligible approvals. Station answers those requests once,
-including later eligible calls, after the Agent's policy. Plan exits,
-questions, and OpenCode configuration edits that need a person still prompt.
-The grant keeps the current confinement and approval mode and expires when the
-mode changes or the session ends.
+Claude, Codex and some ACP engines offer **Allow everything for this session**
+on eligible approvals. Station applies the grant to later eligible calls after
+checking the Agent's policy. The grant keeps the current confinement and
+approval mode and expires when the mode changes or the session ends.
+
+OpenCode, Copilot and the Station engine offer **Allow once** where they can
+approve the current call. This includes OpenCode over ACP. Older ACP edit
+requests without an engine marker also offer one-call approval at most. When
+a Codex MCP request asks for additional data or asks you to open a URL, the
+approval offers **Deny**. The terminal also offers **Cancel**. Restored
+approvals offer the same choices.
 
 Full access means no prompts: the untrusted-content ask is not raised at full
 access on Claude Code, Codex, OpenCode or a Station-governed ACP session; a
@@ -578,7 +572,7 @@ legacy `autoApprove` against the runtime name only, so the usual
 that match the runtime name, including `*`, keep working as before. Effective
 Ask rules still require a person.
 
-The Agent editor's Tools tab shows the configured patterns under **Unattended
+The Agent editor's Permissions tab shows the configured patterns under **Unattended
 approvals**. Removing an integration clears its integration-specific patterns.
 Disabling tools narrows those patterns to the remaining selected tools.
 Agent-wide patterns such as `*` remain in effect. Copies start without

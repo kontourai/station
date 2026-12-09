@@ -46,16 +46,29 @@ export const runsQueries = {
   }),
 };
 
-export function useSchedulerJobs(weekStart?: string, displayZone?: string) {
-  return useApiQuery(
+export function useSchedulerJobs(
+  weekStart?: string,
+  displayZone?: string,
+  scope?: { apiBase: string; requestScope?: ApiRequestScope },
+) {
+  const key =
     weekStart === undefined
       ? ['scheduler', 'jobs']
-      : ['scheduler', 'jobs', weekStart, displayZone ?? 'UTC'],
-    async () => {
-      const apiBase = await _getApiBase();
-      return listJobs(apiBase, undefined, weekStart, displayZone);
+      : ['scheduler', 'jobs', weekStart, displayZone ?? 'UTC'];
+  return useApiQuery(
+    scope
+      ? [...key, scope.apiBase, scope.requestScope?.authorityKey ?? null]
+      : key,
+    async (signal) => {
+      const apiBase = scope?.apiBase ?? (await _getApiBase());
+      return listJobs(
+        apiBase,
+        { requestScope: scope?.requestScope, signal },
+        weekStart,
+        displayZone,
+      );
     },
-    { staleTime: 30_000 },
+    { staleTime: 30_000, enabled: !scope || !!scope.requestScope },
   );
 }
 

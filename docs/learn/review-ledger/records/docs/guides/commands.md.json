@@ -28,8 +28,6 @@
 
     "src-ui/src/utils/skill-commands.ts",
 
-    "src-ui/src/views/agent-editor/AgentEditorCommandsTab.tsx",
-
     "src-ui/src/slashCommands/dispatch.ts",
 
     "src-ui/src/slashCommands/mcpPrompt.ts",
@@ -38,7 +36,9 @@
 
     "src-ui/src/__tests__/useActiveChatSessionMessaging.test.ts",
 
-    "src-ui/src/__tests__/skill-commands.test.ts"
+    "src-ui/src/__tests__/skill-commands.test.ts",
+
+    "src-ui/src/views/AgentEditorForm.tsx"
   ],
 
   "checks": [

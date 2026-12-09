@@ -137,6 +137,10 @@
       "type": ["object", "null"],
       "description": "Tool configuration",
       "properties": {
+        "mcpServerInstances": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
         "mcpServers": {
           "type": "array",
           "description": "MCP server IDs to load from catalog, or inline integration objects",

@@ -44,12 +44,8 @@ import {
   inputRequestUrlFromRequestEvent,
 } from './input-request.js';
 import {
-  toolRequestAllGrantFromPayload,
   toolRequestDisplayName,
   toolRequestFromPayload,
-  toolRequestRuleGrantFromPayload,
-  toolRequestServerGrantFromPayload,
-  toolRequestSessionGrantFromPayload,
 } from './tool-request-preview.js';
 
 import { assembleTurnProvenanceEnvelopes } from './turn-provenance-fold.js';
@@ -533,16 +529,8 @@ function createRuntimeMessageProjection(
     if (typeof toolName === 'string' && toolName.trim())
       target.approvalToolName = toolName;
     else delete target.approvalToolName;
-    target.approvalSessionGrant = toolRequestSessionGrantFromPayload(
-      ev.payload,
-    );
-    target.approvalServerGrant = toolRequestServerGrantFromPayload(ev.payload);
-    const ruleGrant = toolRequestRuleGrantFromPayload(ev.payload);
-    if (ruleGrant) target.approvalRuleGrant = ruleGrant;
-    else delete target.approvalRuleGrant;
-    if (toolRequestAllGrantFromPayload(ev.payload))
-      target.approvalAllGrant = true;
-    else delete target.approvalAllGrant;
+    if (ev.allowedDecisions) target.allowedDecisions = ev.allowedDecisions;
+    else delete target.allowedDecisions;
     // docs/design/event-content-spill.md: what a surface must load whole
     // before it offers Allow.
     if (!standingUnresolved) {

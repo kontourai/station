@@ -287,3 +287,19 @@ export function buildSkillListItems(skills: readonly Skill[]) {
 export function buildSkillFilename(name: string) {
   return `${name.replace(/[^a-zA-Z0-9_-]/g, '-')}.md`;
 }
+
+export function skillOriginTag(skill: Skill): string {
+  switch (skill.origin) {
+    case 'user':
+    case 'project':
+      return 'Written by you';
+    case 'registry':
+      return 'From Browse';
+    case 'plugin':
+      return skill.installedPluginName
+        ? `From ${skill.installedPluginName}`
+        : 'From an app';
+    default:
+      return skillSourceLabel(skill.origin);
+  }
+}

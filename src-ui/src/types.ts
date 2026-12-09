@@ -14,6 +14,7 @@ import type { BoardReference } from '@kontourai/station-contracts/board';
 import type { ChatHostImageMap } from '@kontourai/station-contracts/chat-host-images';
 import type { ClientOriginSender } from '@kontourai/station-contracts/client-origin';
 import type {
+  AllowedApprovalDecision,
   InputRequestForm,
   InputRequestRecord,
   InputRequestUrl,
@@ -34,6 +35,7 @@ import type {
   ToolRequestServerGrant,
   ToolRequestSessionGrant,
 } from '@kontourai/station-shared/tool-request-preview';
+import type { AgentPageTab } from './app-shell/agent-routes';
 import type { ChatStationBindingV1 } from './connections/station-connection';
 import type {
   ChatActivityHint,
@@ -287,6 +289,8 @@ export interface ChatMessage {
     approvalToolName?: string;
     /** #2915: see `MessagePart.approvalSessionGrant`. */
     approvalSessionGrant?: ToolRequestSessionGrant;
+    approvalOnceUnavailable?: true;
+    allowedDecisions?: AllowedApprovalDecision[];
     /** See `MessagePart.approvalServerGrant`. */
     approvalServerGrant?: ToolRequestServerGrant;
     /** See `MessagePart.approvalRuleGrant`. */
@@ -632,7 +636,7 @@ export type NavigationView =
   | {
       type: 'agent-edit';
       slug: string;
-      initialTab?: 'basic' | 'tools' | 'commands' | 'skills' | 'connection';
+      tab?: AgentPageTab;
     }
   | {
       type: 'guidance';

@@ -4,10 +4,10 @@
 > The unchecked phases, old tab layouts, and original absence claims are not a
 > live backlog or the current UI contract. [Agents](../guides/agent-configuration.md),
 > [Connections](../guides/connections.md), and [Skills](../reference/station-docs.md#skills)
-> own current usage. The [agent editor](../../src-ui/src/views/AgentEditorForm.tsx)
-> is now one scrolling form whose sections follow the engine capability matrix,
-> not the fixed managed/connected tab lists below. This record preserves why
-> the hierarchy changed without certifying every original claim as current.
+> own current usage. The [agent page](../../src-ui/src/views/agent-editor/AgentPage.tsx)
+> uses the same tabs for each engine. Controls within those tabs reflect what
+> the engine supports. See the [first-release design](first-release-agents-skills-tools.md)
+> for the current layout and the roles of each tab.
 
 **Status:** Draft (updated) — **direction superseded in part:** the agent-type taxonomy
 this doc is built on (Station/managed vs External/connected as a *type system*) is being

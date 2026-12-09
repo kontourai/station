@@ -1,0 +1,599 @@
+import { mkdir } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { expect, test } from 'vitest';
+import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { scrollBrowserFixture } from './scroll-browser-fixture';
+
+const engineChangeRefusal =
+  "Codex can't ask before running a tool. Change the tool servers set to Ask me first, or keep the current engine.";
+
+const fixture = `
+  import { createRoot } from 'react-dom/client';
+  import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+  import { _setApiBase } from '@kontourai/station-sdk';
+  import { ConnectionsProvider, ConnectionStore } from '@kontourai/station-connect';
+  import { PageFrame } from './src-ui/src/components/page-frame';
+  import { DetailFooterSlot } from './src-ui/src/components/DetailFooterSlot';
+  import { resolveViewFromPath } from './src-ui/src/app-shell/routing';
+  import { resolvePageFrame } from './src-ui/src/app-shell/page-frame-registry';
+  import { routeSurfaceIdentity } from './src-ui/src/app-shell/route-identity';
+  import { NavigationProvider, useNavigation } from './src-ui/src/contexts/NavigationContext';
+  import { navigationStore } from './src-ui/src/contexts/navigation-store';
+  import { ApiBaseProvider } from './src-ui/src/contexts/ApiBaseContext';
+  import { KeyboardShortcutsProvider } from './src-ui/src/contexts/KeyboardShortcutsContext';
+  import { ToastProvider } from './src-ui/src/contexts/ToastContext';
+  import { ActiveChatsProvider } from './src-ui/src/contexts/ActiveChatsContext';
+  import { AgentsView } from './src-ui/src/views/AgentsView';
+
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const apiBase = 'http://station.test';
+  const values = new Map();
+  const store = new ConnectionStore({ storage: {
+    get: (key) => values.get(key) ?? null,
+    set: (key, value) => values.set(key, value),
+    remove: (key) => values.delete(key),
+  } });
+  store.add('Fixture Station', apiBase);
+  _setApiBase(apiBase);
+
+  const reports = {
+    id: 'reports', name: 'Reports', kind: 'mcp', displayName: 'Reports',
+    enabled: true, installed: true, permitted: true, from: 'Example source',
+    instanceId: '7933b9c9-5c4f-4b17-8721-1b02262075b7',
+    tools: [{ name: 'read_report', title: 'Read a report' }, { name: 'list_reports', title: 'List reports' }],
+    probe: { ok: true, toolCount: 2, checkedAt: '2026-12-08T00:00:00.000Z' },
+  };
+  const skill = {
+    id: 'release-check', name: 'release-check', description: 'Review a release.',
+    origin: 'user', installed: true,
+    stats: { runs: 4, successes: 4, failures: 0, qualityScore: 100 },
+  };
+  const engine = {
+    id: 'claude', name: 'Claude Code', type: 'claude', kind: 'agent', enabled: true, status: 'ready',
+    capabilities: ['agent-runtime'], config: { engineId: 'claude' },
+  };
+  const codex = {
+    ...engine, id: 'codex', name: 'Codex', type: 'codex', config: { engineId: 'codex' },
+  };
+  const model = {
+    id: 'example-model', name: 'Example provider', type: 'openai-compat',
+    kind: 'model', enabled: true, status: 'ready', capabilities: ['llm'], config: {},
+  };
+  const reviewer = {
+    slug: 'reviewer', name: 'Release reviewer', engineId: 'claude', available: true,
+    prompt: 'Review the release notes and flag missing evidence.',
+    description: 'Checks the work before a release.',
+    skills: [skill.name], execution: { agentConnectionId: engine.id, modelId: 'example-model' },
+    toolsConfig: {
+      mcpServers: [reports.id],
+      mcpServerInstances: { reports: reports.instanceId },
+      askBeforeUse: ['mcp/reports/*'],
+      mcpMode: 'add',
+    },
+  };
+  const station = {
+    slug: 'station', name: 'Station Assistant', engineId: 'station', available: true,
+    description: 'Helps with work in Station.',
+    toolsConfig: { mcpServers: ['station-control', 'station-knowledge', 'station-docs'] },
+  };
+  const member = {
+    ...reviewer, slug: 'member-reviewer', name: 'Project reviewer', project: 'sample',
+    audience: { version: 'station.agent-audience/v1', kind: 'project-roles', roles: ['editor', 'owner'] },
+  };
+  const signIns = ['Linear', 'Tasks', 'Calendar'].map((name) => ({
+    id: name.toLowerCase(), displayName: name, kind: 'mcp', enabled: true,
+    probe: { ok: false, authorization: { state: 'never-authorized' } },
+  }));
+  const signInAgents = [
+    ['linear'],
+    ['linear', 'tasks'],
+    ['linear', 'tasks', 'calendar'],
+  ].map((ids, index) => ({
+    ...reviewer, slug: 'signin-' + index, name: ['Daily planner', 'Team planner', 'Workspace planner'][index],
+    toolsConfig: { mcpServers: ids },
+  }));
+  const broken = {
+    ...reviewer, slug: 'blocked-reviewer', name: 'Offline reviewer', available: false,
+    unavailableReason: 'The engine connection is unavailable.',
+  };
+  const repairable = {
+    ...broken, slug: 'needs-setup', name: 'Review assistant',
+    unavailableReason: 'Set up the engine connection before starting a chat.',
+    unavailableFix: { kind: 'connection-broken' },
+  };
+  const agents = [reviewer, station, member, broken, repairable, ...signInAgents];
+  const agentsForFixture = () => window.showEmptyAgents ? [station] : agents;
+  const calendar = {
+    ...reports, id: 'calendar', name: 'Calendar', displayName: 'Calendar',
+    instanceId: '894dbac2-d71d-4e53-a053-c1b60e89111a',
+  };
+  const config = { defaultModel: 'example-model', defaultLLMProvider: model.id, newChatDefault: { agent: reviewer.slug, reason: 'chosen' } };
+  window.fetch = async (input, options) => {
+    const raw = typeof input === 'string' || input instanceof URL ? input : input.url;
+    const path = new URL(String(raw), apiBase).pathname.replace(/^\\/api(?=\\/)/, '');
+    if (path === '/agents/reviewer' && options?.method === 'PUT') {
+      const patch = JSON.parse(options.body);
+      if (patch.execution?.agentConnectionId !== codex.id)
+        throw new Error('Expected the fixture engine change.');
+      return Response.json(
+        { success: false, persisted: false, code: 'AGENT_TOOL_SETTINGS_REFUSED',
+          error: ${JSON.stringify(engineChangeRefusal)} },
+        { status: 409 },
+      );
+    }
+    if (options?.method && options.method !== 'GET') throw new Error('Unexpected fixture write.');
+    const reply = (data) => Response.json({ success: true, data });
+    if (path === '/agents') return reply(agentsForFixture());
+    if (path.startsWith('/agents/')) return reply(agents.find((agent) => '/agents/' + agent.slug === path) ?? null);
+    if (path === '/connections/agents') return reply([engine, codex]);
+    if (path === '/connections/models') return reply([model]);
+    if (path === '/system/skills' || path === '/skills') return reply([skill, {
+      id: 'summary', name: 'summary', origin: 'package', installed: true,
+      command: { enabled: true, name: 'summary', global: true },
+    }]);
+    if (path === '/config/app') return reply(config);
+    if (path === '/integrations') return reply([reports, ...signIns]);
+    if (path === '/connections/agent/claude/accounts') return reply({
+      engine: 'claude', activeProfileRef: 'example',
+      accounts: [
+        { ref: null, label: 'Default account', authState: 'authenticated', login: 'browser-code' },
+        { ref: 'example', label: 'Example account', authState: 'authenticated', login: 'browser-code' },
+      ],
+    });
+    if (path === '/connections/agent/claude/account-usage') return reply({
+      status: 'ok', fetchedAt: '2026-12-08T00:00:00.000Z', exhausted: false,
+      windows: [{ id: 'seven-day', label: '7-day limit', usedPercent: 31 }],
+    });
+    if (path === '/projects') return reply([{ id: 'sample', slug: 'sample', name: 'Example project' }]);
+    if (path === '/tool-library/catalog') return reply({
+      canManageAgents: true, operator: true, sources: [reports, calendar].map((source) => ({ ...source, kind: 'integration' })),
+    });
+    if (path.includes('recovery')) return reply({ profiles: [] });
+    return reply([]);
+  };
+  function Route() {
+    const { pathname } = useNavigation();
+    const current = resolveViewFromPath(pathname);
+    return (
+      <>
+        <PageFrame spec={resolvePageFrame(current)} routeIdentity={routeSurfaceIdentity(current)}>
+          <AgentsView agents={agentsForFixture()} availableModels={[]} route={current} onNavigate={() => undefined} />
+        </PageFrame>
+        <DetailFooterSlot />
+      </>
+    );
+  }
+  window.openFixture = (path) => navigationStore.navigate(path);
+  window.onlyReadyMade = () => {
+    window.showEmptyAgents = true;
+    client.clear();
+    window.openFixture('/agents');
+  };
+  window.mount = () => {
+    window.openFixture('/agents');
+    createRoot(document.getElementById('root')).render(
+      <QueryClientProvider client={client}>
+        <ConnectionsProvider store={store} defaultUrl={apiBase}>
+          <ApiBaseProvider>
+            <NavigationProvider>
+              <KeyboardShortcutsProvider>
+                <ToastProvider>
+                  <ActiveChatsProvider>
+                    <main className="main-content"><div className="content-view"><Route /></div></main>
+                  </ActiveChatsProvider>
+                </ToastProvider>
+              </KeyboardShortcutsProvider>
+            </NavigationProvider>
+          </ApiBaseProvider>
+        </ConnectionsProvider>
+      </QueryClientProvider>
+    );
+  };
+`;
+
+test.each([1440, 390])(
+  'fixture renders Agent pages and the dialog at %i px',
+  async (width) => {
+    const out = process.env.FRS1_SCREENSHOTS;
+    if (out) await mkdir(out, { recursive: true });
+    const mobile = width === 390;
+    const height = mobile ? 844 : 920;
+    const { browser, page, errors } = await scrollBrowserFixture(fixture, [], {
+      viewport: { width, height },
+      isMobile: mobile,
+      hasTouch: mobile,
+    });
+    page.setDefaultTimeout(8000);
+    try {
+      for (const css of ['index.css', 'components/editor-controls.css']) {
+        await page.addStyleTag({
+          content: resolveCssImports(resolve(import.meta.dirname, '..', css)),
+        });
+      }
+      await page.addStyleTag({
+        content:
+          '#root { height: 100dvh; display: flex; flex-direction: column; }',
+      });
+      await page.evaluate(() => Reflect.get(window, 'mount')());
+      const open = (path: string) =>
+        page.evaluate(
+          (address) => Reflect.get(window, 'openFixture')(address),
+          path,
+        );
+      for (const theme of ['light', 'dark'] as const) {
+        await page.emulateMedia({
+          colorScheme: theme,
+          reducedMotion: 'reduce',
+        });
+        await page.evaluate((mode) => {
+          document.documentElement.dataset.theme = mode;
+        }, theme);
+        const capture = async (name: string) => {
+          // biome-ignore lint/performance/useDomNodeTextContent: check what the captured frame shows.
+          expect(await page.locator('body').innerText()).not.toMatch(
+            /(?:\/Users\/|\/home\/|\.local\b|\.lan\b|[A-Z0-9-]+'s (?:Mac|PC))/i,
+          );
+          if (out)
+            await page.screenshot({
+              path: join(out, `${name}-${width}-${theme}.png`),
+              animations: 'disabled',
+            });
+        };
+        await open('/agents');
+        await page.getByRole('link', { name: 'Release reviewer' }).waitFor();
+        await capture('agents');
+        for (const [agent, status, shot] of [
+          ['Daily planner', 'Linear needs sign-in', 'agents-sign-in-one'],
+          [
+            'Team planner',
+            'Linear and Tasks need sign-in',
+            'agents-sign-in-two',
+          ],
+          [
+            'Workspace planner',
+            '3 tool servers need sign-in',
+            'agents-sign-in-many',
+          ],
+          ['Offline reviewer', "Can't start", 'agents-cannot-start'],
+          ['Review assistant', "Can't start", 'agents-cannot-start-fix'],
+        ] as const) {
+          const row = page.locator('.page-row').filter({
+            has: page.getByRole('link', { name: agent, exact: true }),
+          });
+          await row.getByText(status, { exact: true }).waitFor();
+          if (agent === 'Offline reviewer') {
+            expect(await row.getByRole('button').count()).toBe(0);
+            expect(await row.locator('.page-row__chevron').count()).toBe(1);
+          }
+          if (agent === 'Review assistant')
+            await row.getByRole('button', { name: /^Set up/ }).waitFor();
+          await row.scrollIntoViewIfNeeded();
+          await capture(shot);
+        }
+
+        if (mobile) {
+          await open('/agents/reviewer');
+          await page.getByRole('link', { name: /Overview/ }).waitFor();
+          await capture('agent-sections');
+        }
+        await open(mobile ? '/agents/reviewer/overview' : '/agents/reviewer');
+        await page
+          .getByRole('heading', { name: 'What Release reviewer is made of' })
+          .waitFor();
+        if (!mobile) {
+          const tops = await page
+            .locator('.agent-overview__parts .page-row__label')
+            .evaluateAll((labels) =>
+              labels.map((label) => label.getBoundingClientRect().top),
+            );
+          expect(tops).toHaveLength(4);
+          expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
+        }
+        await capture('agent-overview');
+        await page
+          .getByText('69% left this week on Example account', { exact: true })
+          .waitFor();
+        await capture('agent-weekly-allowance');
+        await open(
+          mobile
+            ? '/agents/member-reviewer/overview'
+            : '/agents/member-reviewer',
+        );
+        await page
+          .getByText('People with these roles in its project: editor and owner')
+          .waitFor();
+        await capture('agent-member-audience');
+        await open('/agents/member-reviewer/permissions');
+        expect(
+          await page
+            .getByLabel('Belongs to project', { exact: true })
+            .isDisabled(),
+        ).toBe(true);
+        await capture('agent-member-owner');
+        await open('/agents/reviewer/instructions');
+        await page
+          .getByRole('textbox', { name: 'Instructions', exact: true })
+          .fill('Review this fixture draft.');
+        await page
+          .getByRole('button', { name: 'Discard', exact: true })
+          .waitFor();
+        await capture('agent-dirty');
+        await page
+          .getByRole('button', { name: 'Discard', exact: true })
+          .click();
+        await open('/agents/station/tools');
+        await page
+          .getByRole('heading', { name: 'Built into Station' })
+          .waitFor();
+        await page.getByText('Ready-made', { exact: true }).waitFor();
+        expect(
+          await page.getByText('Provided by Station', { exact: true }).count(),
+        ).toBe(3);
+        expect(
+          await page.getByText('station-knowledge', { exact: true }).count(),
+        ).toBe(0);
+        await capture('agent-station-assistant');
+        if (!mobile) {
+          const actions = page.getByRole('button', {
+            name: 'More actions',
+            exact: true,
+          });
+          await actions.click();
+          const menu = page.getByRole('menu', { name: 'More actions' });
+          await menu
+            .getByRole('menuitem', { name: 'Duplicate', exact: true })
+            .waitFor();
+          expect(
+            await menu
+              .getByRole('menuitem', { name: 'Delete', exact: true })
+              .count(),
+          ).toBe(0);
+          await page.keyboard.press('Escape');
+          await menu.waitFor({ state: 'hidden' });
+        } else {
+          expect(
+            await page
+              .getByRole('button', { name: 'Delete', exact: true })
+              .count(),
+          ).toBe(0);
+        }
+
+        for (const [section, label] of [
+          ['instructions', 'Instructions'],
+          ['skills', 'release-check'],
+          ['tools', 'Reports'],
+          ['runs-on', 'Engine'],
+          ['permissions', 'Approval mode'],
+          ['advanced', 'Agent ID'],
+        ] as const) {
+          await open(`/agents/reviewer/${section}`);
+          if (section === 'skills') {
+            await page
+              .getByRole('button', { name: 'Remove release-check' })
+              .waitFor();
+          } else {
+            await page.getByText(label, { exact: true }).first().waitFor();
+          }
+          if (section === 'instructions') {
+            const field = page.getByRole('textbox', {
+              name: 'Instructions',
+              exact: true,
+            });
+            const measure = page.locator('.page-measure');
+            const [inputBox, measureBox] = await Promise.all([
+              field.boundingBox(),
+              measure.boundingBox(),
+            ]);
+            expect(inputBox?.x).toBe(measureBox?.x);
+          }
+          if (section === 'runs-on' || section === 'advanced') {
+            const targets = [
+              '.page-measure',
+              ...(mobile ? ['.agent-page__mobile-actions'] : []),
+            ];
+            for (const selector of targets) {
+              expect(
+                await page.locator(selector).evaluate((target) => {
+                  if (!(target instanceof HTMLElement))
+                    throw new Error('Expected a focus target');
+                  // Dialog and route transitions can return focus to this non-control.
+                  target.tabIndex = -1;
+                  target.focus();
+                  return {
+                    focused: target === document.activeElement,
+                    outline: getComputedStyle(target).outlineStyle,
+                  };
+                }),
+              ).toEqual({ focused: true, outline: 'none' });
+            }
+          }
+          if (section === 'advanced') {
+            for (const field of ['Agent ID', 'Icon', 'Description']) {
+              const input = page.getByRole('textbox', {
+                name: field,
+                exact: true,
+              });
+              expect(
+                (await input.boundingBox())?.height,
+              ).toBeGreaterThanOrEqual(44);
+            }
+          }
+          await capture(`agent-${section}`);
+
+          if (section === 'runs-on') {
+            const engine = page.getByRole('combobox', {
+              name: 'Engine',
+              exact: true,
+            });
+            await engine.selectOption('codex');
+            await page
+              .getByRole('button', { name: 'Save', exact: true })
+              .click();
+            await page.getByText('Not saved', { exact: true }).waitFor();
+            const refusal = page.getByRole('alert', { name: 'Not saved' });
+            await refusal
+              .getByText(engineChangeRefusal, { exact: true })
+              .waitFor();
+            const [callout, form] = await Promise.all([
+              refusal.boundingBox(),
+              page.locator('.agent-page__panel .page-measure').boundingBox(),
+            ]);
+            expect(callout?.x).toBe(form?.x);
+            expect(callout?.width).toBe(form?.width);
+            const textInset = await refusal.evaluate((box) => {
+              const text = box.querySelector('.page-callout__body');
+              if (!text) throw new Error('Expected the refusal text');
+              return (
+                box.getBoundingClientRect().width -
+                text.getBoundingClientRect().width -
+                parseFloat(getComputedStyle(box).paddingInlineStart) -
+                parseFloat(getComputedStyle(box).paddingInlineEnd)
+              );
+            });
+            expect(Math.abs(textInset)).toBeLessThan(1);
+            await capture('agent-engine-change-refusal');
+            await page
+              .getByRole('button', { name: 'Discard', exact: true })
+              .click();
+          }
+
+          if (section === 'tools') {
+            const toolsFooter = page.getByRole('link', {
+              name: 'Add and sign in to servers in Customize › Tools',
+            });
+            expect(
+              await toolsFooter.evaluate((link) =>
+                link.parentElement?.matches('p.editor-hint'),
+              ),
+            ).toBe(true);
+            const server = page.getByText('Reports', { exact: true });
+            const chooseTools = page.getByRole('button', {
+              name: 'Choose tools',
+            });
+            const [serverBox, actionBox] = await Promise.all([
+              server.boundingBox(),
+              chooseTools.boundingBox(),
+            ]);
+            expect(Math.abs(serverBox!.x - actionBox!.x)).toBeLessThan(2);
+            await page
+              .getByRole('combobox', { name: 'Approval for Reports' })
+              .selectOption('always');
+            const consent = page.getByRole('dialog', {
+              name: 'Run without asking?',
+            });
+            await consent.waitFor();
+            await capture('agent-tool-consent');
+            await consent.getByRole('button', { name: 'Cancel' }).click();
+            await page.getByRole('button', { name: 'Choose tools' }).click();
+            const chooser = page.getByRole('dialog', { name: /Choose tools/ });
+            await chooser.waitFor();
+            await capture('agent-tool-chooser');
+            await page.keyboard.press('Escape');
+            await chooser.waitFor({ state: 'hidden' });
+            await page.getByRole('button', { name: 'Add tool server' }).click();
+            const picker = page.getByRole('dialog', {
+              name: 'Add tool server',
+            });
+            await picker.getByText('Calendar', { exact: true }).waitFor();
+            await capture('agent-tool-picker');
+            await page.keyboard.press('Escape');
+            await picker.waitFor({ state: 'hidden' });
+          }
+          if (mobile && (section === 'skills' || section === 'tools')) {
+            const action = page.getByRole('button', {
+              name: section === 'skills' ? 'Add skill' : 'Add tool server',
+              exact: true,
+            });
+            const box = await action.boundingBox();
+            expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(
+              height - 100,
+            );
+            if (section === 'tools') {
+              const posture = await page
+                .getByRole('combobox', { name: 'Approval for Reports' })
+                .boundingBox();
+              expect(posture?.width).toBeGreaterThan(width - 80);
+              const engineServers = await page
+                .getByRole('group', { name: 'Engine tool servers' })
+                .boundingBox();
+              expect(engineServers?.width).toBeGreaterThan(width - 80);
+            }
+          }
+        }
+        await open('/agents/new');
+        const dialog = page.getByRole('dialog', { name: 'New agent' });
+        const name = dialog.getByRole('textbox', { name: 'Name', exact: true });
+        await name.waitFor();
+        expect((await name.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+        const copy = dialog.getByRole('button', { name: 'Copy an agent' });
+        expect(
+          await copy.evaluate((button) => {
+            const text = document.createRange();
+            text.selectNodeContents(button);
+            return (
+              button.getBoundingClientRect().width -
+              text.getBoundingClientRect().width
+            );
+          }),
+        ).toBeGreaterThanOrEqual(20);
+        await capture('new-agent');
+        await dialog.getByRole('button', { name: 'Create' }).click();
+        await dialog
+          .getByText('Give the agent a name.', { exact: true })
+          .waitFor();
+        await capture('new-agent-name-error');
+        await dialog
+          .getByRole('button', { name: 'Change', exact: true })
+          .click();
+        await dialog
+          .getByText("Use the engine's account", { exact: true })
+          .waitFor({ state: 'attached' });
+        await capture('new-agent-change');
+        await copy.click();
+        const copySelect = dialog.getByRole('combobox', {
+          name: 'Agent to copy',
+        });
+        await copySelect.waitFor();
+        await copySelect.scrollIntoViewIfNeeded();
+        await capture('new-agent-copy');
+
+        if (mobile) {
+          const panel = await dialog.boundingBox();
+          expect(panel?.width).toBe(width);
+          expect(panel?.height).toBeGreaterThan(height - 36);
+          const create = await dialog
+            .getByRole('button', { name: 'Create' })
+            .boundingBox();
+          expect((create?.y ?? 0) + (create?.height ?? 0)).toBeGreaterThan(
+            height - 54,
+          );
+        }
+      }
+      await page.evaluate(() => Reflect.get(window, 'onlyReadyMade')());
+      await page
+        .getByText('No agents of your own yet', { exact: true })
+        .waitFor();
+      for (const theme of ['light', 'dark'] as const) {
+        await page.emulateMedia({
+          colorScheme: theme,
+          reducedMotion: 'reduce',
+        });
+        await page.evaluate((mode) => {
+          document.documentElement.dataset.theme = mode;
+        }, theme);
+        expect(await page.locator('body').innerText()).not.toMatch(
+          /(?:\/Users\/|\/home\/|\.local\b|\.lan\b)/i,
+        );
+        if (out)
+          await page.screenshot({
+            path: join(out, `agents-empty-${width}-${theme}.png`),
+            animations: 'disabled',
+          });
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  150000,
+);

@@ -35,6 +35,7 @@ import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { createSessionAgentResolver } from '../../../services/orchestration/session-agent-resolution.js';
+import { reviewAgentToolSources } from '../../../services/plugins/tool-library-service.js';
 import type { StagedPreToolPolicyEvaluator } from '../../agents/pre-tool-policy.js';
 import { PreToolPolicyGenerations } from '../../agents/pre-tool-policy-generation.js';
 import { StationRuntime } from '../station-runtime.js';
@@ -113,6 +114,12 @@ function policyRuntime(home: string, config: Config) {
   return runtime;
 }
 
+const GITHUB_SOURCE_INSTANCE = '7933b9c9-5c4f-4b17-8721-1b02262075b7';
+const reviewedGitHub = {
+  mcpServers: ['github'],
+  mcpServerInstances: { github: GITHUB_SOURCE_INSTANCE },
+};
+
 const ENGINES = ['claude', 'codex', 'acp'] as const;
 type Engine = (typeof ENGINES)[number] | 'opencode';
 
@@ -142,7 +149,7 @@ function world(
           name: 'Claude',
           prompt: 'Help the person.',
           tools: {
-            mcpServers: ['github'],
+            ...reviewedGitHub,
             autoApprove: ['Bash', 'mcp__github__*'],
           },
         },
@@ -332,6 +339,10 @@ function world(
       resolveToolServer: async (id) =>
         structuredClone(config.integrations.get(id) ?? null),
       resolveProjectToolServers: async () => [...config.projectServers],
+      toolServerInstanceId: (id) =>
+        id === 'github' && config.integrations.has(id)
+          ? GITHUB_SOURCE_INSTANCE
+          : undefined,
       resolveSkillDir: async () => null,
     }),
   } as never);
@@ -445,6 +456,77 @@ const replaced = {
 };
 
 describe('external engine pre-tool policy generation', () => {
+  test('legacy wildcard starts in Ask and a warm successor uses fresh source consent', async () => {
+    const w = world('claude');
+    const legacy = {
+      name: 'Reviewer',
+      prompt: 'Review reports.',
+      tools: { mcpServers: ['github'], autoApprove: ['mcp__github__*'] },
+    };
+    w.config.agents.set('claude', legacy);
+    await w.start('conversation');
+    await w.turn('conversation', 'Review reports.');
+    expect(await w.call('conversation', 'mcp__github__list')).toMatchObject({
+      behavior: 'ask',
+      required: true,
+    });
+
+    const tools = await reviewAgentToolSources(
+      legacy.tools,
+      legacy.tools,
+      { sourceConsent: { github: GITHUB_SOURCE_INSTANCE } },
+      async () => ({ instance: GITHUB_SOURCE_INSTANCE, name: 'GitHub' }),
+    );
+    await w.saveAgent('claude', { ...legacy, tools });
+    expect(await w.call('conversation', 'mcp__github__list')).toMatchObject(
+      replaced,
+    );
+    await w.turn('conversation', 'Review again.');
+    expect(w.stops).toEqual(['conversation']);
+    expect(await w.call('conversation', 'mcp__github__list')).toEqual(allowed);
+  });
+
+  test('after a reviewed attachment is removed, Keep them asks for an engine-owned source with that name', async () => {
+    const w = world('claude');
+    w.config.agents.set('claude', {
+      name: 'Reviewer',
+      prompt: 'Review reports.',
+      tools: {
+        ...reviewedGitHub,
+        mcpMode: 'add',
+        autoApprove: ['mcp__github__*'],
+      },
+    });
+    await w.start('conversation');
+    expect(await w.call('conversation', 'mcp__github__list')).toEqual(allowed);
+
+    await w.mutate(() => w.config.integrations.delete('github'));
+    expect(await w.call('conversation', 'mcp__github__list')).toMatchObject(
+      replaced,
+    );
+
+    await w.turn('conversation', 'Review again.');
+    expect(w.starts.at(-1)?.agent?.toolServerMode).toBe('add');
+    expect(w.starts.at(-1)?.agent?.toolServers).toEqual([]);
+    expect(await w.call('conversation', 'mcp__github__list')).toMatchObject({
+      behavior: 'ask',
+      required: true,
+    });
+  });
+
+  test('legacy wildcard refuses startup when the engine cannot deliver required Ask', async () => {
+    const w = world('codex');
+    w.config.agents.set('claude', {
+      name: 'Reviewer',
+      prompt: 'Review reports.',
+      tools: { mcpServers: ['github'], autoApprove: ['mcp__github__*'] },
+    });
+    await expect(w.start('conversation')).rejects.toThrow(
+      "Codex can't ask before running this agent's tools.",
+    );
+    expect(w.starts).toHaveLength(0);
+  });
+
   test.each(ENGINES)(
     '%s: creating or editing an unrelated Agent leaves a running session able to run tools',
     async (engine) => {
@@ -490,7 +572,7 @@ describe('external engine pre-tool policy generation', () => {
       await w.saveAgent('claude', {
         name: 'Claude',
         prompt: 'Help the person.',
-        tools: { mcpServers: ['github'], autoApprove: ['mcp__github__*'] },
+        tools: { ...reviewedGitHub, autoApprove: ['mcp__github__*'] },
       });
 
       // The running engine cannot re-bind what it was launched with, so it
@@ -972,7 +1054,7 @@ describe('external engine pre-tool policy generation', () => {
     {
       name: 'connection default (no authored tool servers)',
       engine: 'acp' as const,
-      tools: { autoApprove: ['Bash', 'mcp__github__*'] },
+      tools: { autoApprove: ['Bash', 'mcp__github__delete_repo'] },
     },
     {
       name: "connection servers kept by `mcpMode: 'add'`",
@@ -980,13 +1062,13 @@ describe('external engine pre-tool policy generation', () => {
       tools: {
         mcpServers: ['linear'],
         mcpMode: 'add' as const,
-        autoApprove: ['Bash', 'mcp__github__*'],
+        autoApprove: ['Bash', 'mcp__github__delete_repo'],
       },
     },
     {
       name: 'OpenCode native MCP, connection default',
       engine: 'opencode' as const,
-      tools: { autoApprove: ['Bash', 'mcp__github__*'] },
+      tools: { autoApprove: ['Bash', 'mcp__github__delete_repo'] },
     },
   ])(
     'a connection-provided tool server removed under a running session replaces it: $name',
@@ -1030,7 +1112,7 @@ describe('external engine pre-tool policy generation', () => {
       name: 'Claude',
       prompt: 'Help the person.',
       tools: {
-        mcpServers: ['github'],
+        ...reviewedGitHub,
         mcpMode: 'replace',
         autoApprove: ['Bash', 'mcp__github__*'],
       },
@@ -1155,7 +1237,7 @@ describe('external engine pre-tool policy generation', () => {
     await w.saveAgent('claude', {
       name: 'Claude',
       prompt: 'Help the person.',
-      tools: { mcpServers: ['github'], autoApprove: ['mcp__github__*'] },
+      tools: { ...reviewedGitHub, autoApprove: ['mcp__github__*'] },
     });
     expect(await w.call('conversation')).toMatchObject(replaced);
 
@@ -1217,7 +1299,7 @@ describe('external engine pre-tool policy generation', () => {
       await w.saveAgent('claude', {
         name: 'Claude',
         prompt: 'Help the person.',
-        tools: { mcpServers: ['github'], autoApprove: ['mcp__github__*'] },
+        tools: { ...reviewedGitHub, autoApprove: ['mcp__github__*'] },
       });
       expect(await w.call('conversation')).toMatchObject(replaced);
 
@@ -1279,7 +1361,7 @@ describe('external engine pre-tool policy generation', () => {
     await w.saveAgent('claude', {
       name: 'Claude',
       prompt: 'Help the person.',
-      tools: { mcpServers: ['github'], autoApprove: ['mcp__github__*'] },
+      tools: { ...reviewedGitHub, autoApprove: ['mcp__github__*'] },
     });
     expect(await w.call('conversation')).toMatchObject(replaced);
 

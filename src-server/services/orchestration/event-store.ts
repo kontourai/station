@@ -285,6 +285,10 @@ import {
   createSqliteAgentScheduleStore,
 } from './agent-schedule.js';
 import {
+  publishApprovalDecisions,
+  restoreApprovalDecisions,
+} from './approval-choices.js';
+import {
   AttachmentBlobStore,
   attachmentBlobRefFor,
   isAttachmentBlobRef,
@@ -5290,7 +5294,12 @@ export class EventStore {
       event.threadId,
       refs.map((ref) => ref.ref),
     );
-    return resolveRuntimeEventContent(event, (ref) => found.get(ref));
+    const resolved = resolveRuntimeEventContent(event, (ref) => found.get(ref));
+    return resolved.method === 'request.opened' &&
+      resolved.allowedDecisions === undefined &&
+      collectRuntimeEventContentRefs(resolved).length === 0
+      ? (publishApprovalDecisions(resolved) as T)
+      : resolved;
   }
 
   /**
@@ -8278,17 +8287,9 @@ export class EventStore {
         ...(methods && includeLatest ? [threadId] : []),
       ),
     ) as Array<{ payload: string }>;
-    return rows.map(({ payload }) => {
-      const event = JSON.parse(payload);
-      if (omitTranscriptBodies && event !== null && typeof event === 'object') {
-        // SQLite returns the raw legacy row when it cannot parse its nesting.
-        delete event.prompt;
-        delete event.attachments;
-        delete event.outputText;
-        delete event.delta;
-      }
-      return event;
-    });
+    return rows.map(({ payload }) =>
+      readCanonicalEventPayload(payload, omitTranscriptBodies),
+    );
   }
 
   /** First-turn instruction facts in engine-context order. */
@@ -13790,17 +13791,7 @@ export class EventStore {
       throw error;
     }
     const hasMore = rows.length > options.limit;
-    const events = rows.slice(0, options.limit).map((row: any) => ({
-      id: row.id,
-      provider: row.provider,
-      threadId: row.thread_id,
-      turnId: row.turn_id ?? undefined,
-      method: row.method,
-      payload: JSON.parse(row.payload),
-      createdAt: row.created_at,
-      sequence: row.sequence,
-      globalSequence: row.global_sequence,
-    }));
+    const events = rows.slice(0, options.limit).map(mapPersistedEventRow);
     return {
       events,
       hasMore,
@@ -14673,7 +14664,7 @@ export class EventStore {
       threadId: row.thread_id,
       turnId: row.turn_id ?? undefined,
       method: row.method,
-      payload: JSON.parse(row.payload),
+      payload: readCanonicalEventPayload(row.payload),
       createdAt: row.created_at,
       sequence: row.sequence,
       globalSequence: row.global_sequence,
@@ -20551,6 +20542,23 @@ function usageTerminalFact(event: PersistedRuntimeEvent): UsageTerminalFact {
   };
 }
 
+function readCanonicalEventPayload(
+  payload: string,
+  omitTranscriptBodies = false,
+): CanonicalRuntimeEvent {
+  const event = JSON.parse(payload);
+  if (omitTranscriptBodies && event !== null && typeof event === 'object') {
+    // SQLite returns the raw legacy row when it cannot parse its nesting.
+    delete event.prompt;
+    delete event.attachments;
+    delete event.outputText;
+    delete event.delta;
+  }
+  return event?.method === 'request.opened'
+    ? restoreApprovalDecisions(event)
+    : event;
+}
+
 function mapPersistedEventRow(row: any): PersistedRuntimeEvent {
   return {
     id: row.id,
@@ -20558,7 +20566,7 @@ function mapPersistedEventRow(row: any): PersistedRuntimeEvent {
     threadId: row.thread_id,
     turnId: row.turn_id ?? undefined,
     method: row.method,
-    payload: JSON.parse(row.payload),
+    payload: readCanonicalEventPayload(row.payload),
     createdAt: row.created_at,
     ...(row.observed_at ? { observedAt: row.observed_at } : {}),
     sequence: row.sequence,

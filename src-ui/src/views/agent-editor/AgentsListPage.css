@@ -1,0 +1,12 @@
+.agents-list__runs-on {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agents-list__problem {
+  display: block;
+  color: var(--st-warning-ink);
+}

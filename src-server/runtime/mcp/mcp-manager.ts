@@ -488,6 +488,7 @@ export async function loadAgentTools(
   provenanceGeneration: MCPToolProvenanceGeneration,
   integrationSecretResolver: IntegrationSecretResolver | undefined,
   custody: MCPLocalConnectionCustody,
+  runtimeOwnedStation = false,
 ): Promise<Tool<any>[]> {
   const tools: Tool<any>[] = [];
 
@@ -497,6 +498,14 @@ export async function loadAgentTools(
 
   // Load each MCP server from catalog
   for (const entry of spec.tools.mcpServers) {
+    if (
+      entry === 'station-control' &&
+      !runtimeOwnedStation &&
+      agentSlug !== 'station'
+    ) {
+      continue;
+    }
+    const reviewed = spec.tools.mcpServerInstances?.[entry];
     let claim: MCPLocalClaim | undefined;
     let retained = false;
     // #1486: everything up to the `createMCPTools` call is Station's own code
@@ -511,11 +520,10 @@ export async function loadAgentTools(
       const toolId = entry;
       claim = custody.acquire(toolId, 'managed');
       const toolDef = await loadListedIntegration(configLoader, entry);
-      const boundInstance = spec.tools.mcpServerInstances?.[entry];
       if (
-        boundInstance &&
+        reviewed &&
         readIntegrationInstanceId(configLoader.getProjectHomeDir(), entry) !==
-          boundInstance
+          reviewed
       )
         continue;
       if (!claim.isCurrent()) throw new MCPLocalCustodyError('stale');

@@ -280,6 +280,8 @@ export interface ProjectMetadata {
   position?: number;
   /** See {@link ProjectConfig.lifecycle}. */
   lifecycle?: ProjectLifecycle;
+  /** Global agents available for selection. Absent allows all, empty allows none. */
+  agents?: AgentId[];
 }
 
 /**

@@ -17,6 +17,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { attentionWord } from '../../views/home/work-status';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import {
   REVEAL_APPROVAL_EVENT,
   type RevealApprovalDetail,
@@ -77,6 +78,7 @@ export function ApprovalSheetProvider({
   onSettledElsewhere?: (request: PendingApprovalRequest) => void;
 }) {
   const mobile = useIsMobile();
+  const target = useOptionalConversationConnection();
   const [open, setOpen] = useState(false);
   // Bumped whenever the module-wide settled set changes, so the filter reruns.
   const [settledVersion, setSettledVersion] = useState(0);
@@ -227,9 +229,25 @@ export function ApprovalSheetProvider({
   const approvals = requests.filter(
     (request) => pendingRequestKind(request) !== 'input',
   );
+  const onceDecision = approvals.every(
+    (request) =>
+      request.allowedDecisions?.some(
+        (choice) => choice.decision === 'accept',
+      ) && !request.approvalContentEvent,
+  );
+  const sessionDecision =
+    (!target?.station ||
+      target.station.capabilities.approvalTrustTool.state === 'allowed') &&
+    approvals.every(
+      (request) =>
+        request.allowedDecisions?.some(
+          (choice) =>
+            choice.decision === 'acceptForSession' && choice.bulkToolGrant,
+        ) && !request.approvalContentEvent,
+    );
   const [bulk, setBulk] = useState<'once' | 'trust' | null>(null);
   const allowAll = async (action: 'once' | 'trust') => {
-    if (bulk) return;
+    if (bulk || !(action === 'trust' ? sessionDecision : onceDecision)) return;
     setBulk(action);
     try {
       // One at a time: each answer is its own authority check, and a refusal
@@ -248,26 +266,30 @@ export function ApprovalSheetProvider({
         className="approval-decision-row"
         overflowLabel="More ways to allow every request"
         primary={
-          <Button
-            variant="primary"
-            disabled={bulk !== null}
-            pending={bulk === 'once'}
-            pendingLabel="Allowing…"
-            onClick={() => void allowAll('once')}
-          >
-            {`Allow all (${approvals.length})`}
-          </Button>
+          onceDecision && (
+            <Button
+              variant="primary"
+              disabled={bulk !== null}
+              pending={bulk === 'once'}
+              pendingLabel="Allowing…"
+              onClick={() => void allowAll('once')}
+            >
+              {`Allow all (${approvals.length})`}
+            </Button>
+          )
         }
-        overflow={[
-          {
-            key: 'allow-all-session',
-            // Each listed request's own tool grant: narrower than "Allow
-            // everything for this session", which a request may also offer.
-            label: 'Allow these tools for this session',
-            disabled: bulk !== null,
-            onSelect: () => void allowAll('trust'),
-          },
-        ]}
+        overflow={
+          sessionDecision
+            ? [
+                {
+                  key: 'bulk-session',
+                  label: 'Allow these tools for this session',
+                  disabled: bulk !== null,
+                  onSelect: () => void allowAll('trust'),
+                },
+              ]
+            : undefined
+        }
       />
     ) : null;
   return (

@@ -153,35 +153,8 @@ or session's approval mode can still refuse them. Preview runs in a disposable
 browser with profile-wide RTC routing restrictions and denied DNS/HTTP egress. These controls
 are separate from the accepted viewer-side WebRTC limitation above.
 
-Other authored Agents, including direct Claude and Codex Agents, need the
-built-in `station-control` MCP server attached. In the Agent's tool settings,
-attach it and select `html_preview` and `html_render`. For Claude and Codex,
-the equivalent configuration is:
-
-```json
-{
-  "tools": {
-    "mcpServers": ["station-control"],
-    "available": ["station-control_html_preview", "station-control_html_render"]
-  }
-}
-```
-
-For an Agent using an **ACP engine**, attach the server without an `available` filter:
-
-```json
-{
-  "tools": {
-    "mcpServers": ["station-control"]
-  }
-}
-```
-
-ACP passthrough exposes the server's full tool catalog. Station refuses
-per-tool `available` filters or disabled-tool selections on this path with
-`engine-unsupported`; do not copy the Claude/Codex filter into an Agent using an ACP engine.
-An ACP engine without MCP passthrough cannot use these tools. Merge server
-entries into existing arrays rather than removing other tool servers. Start a
-new conversation after saving tool settings. Authored Agents may optionally
-configure auto-approval; otherwise approve the calls when the engine asks.
-Codex policy `never`, for example, can refuse either call.
+Use Station Assistant, or a designated coordinator session on an engine that
+supports Station Control. Station provides the server to those sessions
+automatically. Ordinary Agents and Project tool defaults cannot attach it.
+An ACP engine needs MCP passthrough to receive Station Control. Approval still
+depends on the session’s approval mode and Station policy.

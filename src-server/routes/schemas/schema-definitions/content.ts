@@ -265,7 +265,17 @@ export const projectCreateSchema = z
     toolDefaults: z
       .object({
         mcpServers: z
-          .array(z.string().min(1).max(128).refine(isSafeToolServerId))
+          .array(
+            z
+              .string()
+              .min(1)
+              .max(128)
+              .refine(isSafeToolServerId)
+              .refine(
+                (id) => id !== 'station-control',
+                'Station Control is provided by Station.',
+              ),
+          )
           .max(32)
           .optional(),
         knowledge: z.boolean().optional(),

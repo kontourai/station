@@ -20,6 +20,7 @@ import type {
 } from '@kontourai/station-contracts/engine-commands';
 import {
   type ApprovalMode,
+  ENGINE_APPROVAL_DECISIONS,
   ENGINE_SESSION_BINDING_DEAD_CODE,
   FIRST_TURN_INSTRUCTIONS_COMPOSED_METADATA_KEY,
   MUSE_HELD_TURN_UNFINISHED_CODE,
@@ -76,8 +77,8 @@ import {
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
+import type { BuiltinProviderAdapterMetadata } from '../adapter-shape.js';
 import {
-  type ProviderAdapterMetadata,
   type ProviderAdapterModelCatalog,
   type ProviderAdapterShape,
   type ProviderChildSteerResult,
@@ -1085,8 +1086,9 @@ async function terminateMuseProcess(
  */
 export class MuseAdapter implements ProviderAdapterShape {
   readonly provider = 'muse' as const;
-  readonly metadata: ProviderAdapterMetadata;
+  readonly metadata: BuiltinProviderAdapterMetadata;
   private static readonly baseMetadata = {
+    approvalDecisions: ENGINE_APPROVAL_DECISIONS.muse,
     displayName: 'Muse Code',
     durability: EXTERNAL_ENGINE_DURABILITY,
     // `resume` is declared per instance (constructor): only a serve adapter

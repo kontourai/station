@@ -2,6 +2,11 @@
   "policy": "Legacy outline suppressions remain keyboard-visible through the global :focus-visible floor. New suppressions require explicit review and inventory.",
   "exceptions": [
     {
+      "path": "src-ui/src/views/agent-editor/AgentPage.css",
+      "selector": ".agent-page__panel:focus, .agent-page__panel [tabindex=\"-1\"]:focus, .agent-page__mobile-actions:focus, .agent-page__mobile-actions [tabindex=\"-1\"]:focus",
+      "reason": "Agent panels and the phone action bar take programmatic transition focus. Controls retain their focus treatment. first-release-s1.browser.test.tsx checks the focused containers at desktop and phone widths."
+    },
+    {
       "path": "src-ui/src/components/acp-connections/ACPConnections.css",
       "selector": ".engine-setup:focus",
       "reason": "Programmatic section focus is not a visible control; the panel keeps its keyboard ring."

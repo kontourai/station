@@ -513,6 +513,8 @@ release delivery.
 
 ## User-facing labels
 
+- **Ready-made agent** — an agent Station provides: Station Assistant and one per engine you have added. Use **Copy to customize** to make your own.
+
 | Concept | Show to users |
 |---|---|
 | agent run by Station's engine | **"Station" engine chip** + agent name |

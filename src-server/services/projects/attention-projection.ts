@@ -20,6 +20,7 @@ import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
 import {
   type Notification,
   notificationSessionHref,
+  publishedNotificationApprovalDecisions,
 } from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
@@ -1025,6 +1026,12 @@ export class AttentionProjectionService {
             ...(typeof peerRequest.callerCanRespond === 'boolean'
               ? { callerCanRespond: peerRequest.callerCanRespond }
               : {}),
+            ...(peerRequest.allowedDecisions
+              ? { allowedDecisions: peerRequest.allowedDecisions }
+              : {}),
+            ...(peerRequest.approvalOnceUnavailable === true
+              ? { approvalOnceUnavailable: true as const }
+              : {}),
           }
         : undefined;
     const viewerCanRespond =
@@ -1159,6 +1166,7 @@ export class AttentionProjectionService {
         notificationSource: notification.source,
       },
       actions: notification.actions ?? [],
+      allowedDecisions: publishedNotificationApprovalDecisions(notification),
       ...(requestReference ? { requestReference } : {}),
     };
   }
@@ -1705,6 +1713,9 @@ function peerOpenRequestForPresentation(
     requestId: request.id,
     requestType: request.type,
     title: request.title ?? '',
+    ...(request.allowedDecisions
+      ? { allowedDecisions: request.allowedDecisions }
+      : {}),
   };
 }
 

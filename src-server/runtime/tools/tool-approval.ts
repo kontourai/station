@@ -1,7 +1,11 @@
-import type { ResolvedAgentToolServer } from '@kontourai/station-contracts/provider';
+import type {
+  ResolvedAgentDefinition,
+  ResolvedAgentToolServer,
+} from '@kontourai/station-contracts/provider';
 import {
   externalMcpToolApprovalIdentity,
   mcpToolApprovalKey,
+  resolveAuthoredToolApproval,
 } from '@kontourai/station-shared/mcp-tool-selection';
 import {
   classifyStationBrowserTool,
@@ -383,4 +387,47 @@ export function isAutoApprovedExternalTool(
     return deliveredGenuineStationApi(resolvedToolServers, reservedServer);
   }
   return true;
+}
+
+/** A Station wildcard can cover an external MCP call only through reviewed delivery. */
+export function externalMcpWildcardRequiresConsent(
+  toolName: string,
+  agent:
+    | Pick<ResolvedAgentDefinition, 'autoApprove' | 'toolServers'>
+    | undefined,
+  provenance: ExternalToolNameProvenance,
+  unattended: readonly string[] = [],
+): boolean {
+  if (!toolName.startsWith('mcp__') || reservedBuiltinServerForTool(toolName))
+    return false;
+  const key = externalMcpToolApprovalIdentity(toolName).key;
+  const server = key
+    ? agent?.toolServers
+        ?.filter((candidate) =>
+          key.startsWith(mcpToolApprovalKey(candidate.id, '')),
+        )
+        .at(-1)
+    : undefined;
+  if (server?.wildcardReviewed) return false;
+
+  const identities = [toolName, canonicalizeExternalToolName(toolName)];
+  const sourceKey = provenance === 'authentic' ? key : undefined;
+  const foreground = agent?.autoApprove ?? [];
+  if (
+    resolveAuthoredToolApproval(
+      identities,
+      foreground.filter((rule) => !rule.includes('*')),
+      [],
+      sourceKey,
+    ) === 'always'
+  )
+    return false;
+  return (
+    resolveAuthoredToolApproval(
+      identities,
+      [...foreground, ...unattended].filter((rule) => rule.includes('*')),
+      [],
+      sourceKey,
+    ) === 'always'
+  );
 }

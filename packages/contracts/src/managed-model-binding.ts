@@ -146,3 +146,16 @@ export const AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE =
  */
 export const AMBIGUOUS_AGENT_MODEL_CONNECTION_MESSAGE =
   'Multiple enabled LLM provider connections require an explicit default.';
+
+/** The managed engine's model preference once the provider binding is resolved. */
+export function managedModelPreference(
+  explicit: string | null | undefined,
+  legacy: string | null | undefined,
+  providerDefault: unknown,
+  stationDefault: string | null | undefined,
+): string | undefined {
+  for (const value of [explicit, legacy, providerDefault, stationDefault]) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return undefined;
+}

@@ -32,6 +32,9 @@ function loadWorker(
     navigate,
     ...(app ? { postMessage } : {}),
   };
+  const showNotification = vi.fn(
+    async (_title: string, _options: Record<string, unknown>) => undefined,
+  );
   const self = {
     location: { origin: ORIGIN },
     addEventListener: (type: string, handler: (event: unknown) => void) =>
@@ -41,7 +44,7 @@ function loadWorker(
       openWindow,
       claim: async () => undefined,
     },
-    registration: { showNotification: async () => undefined },
+    registration: { showNotification },
     skipWaiting: () => undefined,
   };
   const fetch = vi.fn(async (_url: string, _init?: unknown) => undefined);
@@ -78,7 +81,11 @@ function loadWorker(
     await pending;
     return (existingWindow ? navigate : openWindow).mock.calls.at(-1)?.[0];
   }
-  return { tap, click, navigate, openWindow, postMessage };
+  function push(data: Record<string, unknown>) {
+    handlers.get('push')!({ data: { json: () => data }, waitUntil: vi.fn() });
+    return showNotification.mock.calls.at(-1)?.[1];
+  }
+  return { tap, click, push, navigate, openWindow, postMessage };
 }
 
 describe('service worker notification tap', () => {
@@ -170,6 +177,31 @@ describe('service worker tap hands the link to the open app', () => {
 });
 
 describe('service worker notification actions', () => {
+  test.each([
+    { source: 'legacy', data: { approvalId: 'old-approval' } },
+    { source: 'unknown', data: { category: 'approval-request' } },
+    {
+      source: 'published',
+      data: { category: 'approval-request', allowedDecisions: ['decline'] },
+    },
+  ])(
+    '$source Web Push approval offers Open, and a stale Allow click only opens Station',
+    async ({ data }) => {
+      const { push, click, openWindow } = loadWorker(false);
+      const alert = push({
+        ...data,
+        notificationId: 'n-fixture',
+        actions: [{ id: 'allow', label: 'Allow' }],
+        url: '/?chat=fixture',
+      });
+      expect(alert?.actions).toEqual([{ action: 'open', title: 'Open' }]);
+      expect(
+        await click('allow', alert!.data as Record<string, unknown>),
+      ).toBeUndefined();
+      expect(openWindow).toHaveBeenCalledWith(`${ORIGIN}/?chat=fixture`);
+    },
+  );
+
   test('an action request goes to Station with its path segments encoded', async () => {
     const { click } = loadWorker(false);
     expect(await click('a/../../x', { notificationId: 'n/../1?y' })).toBe(
@@ -184,22 +216,21 @@ describe('service worker notification actions', () => {
     'javascript:alert(1)',
   ])('a payload apiBase off Station (%j) is not used', async (apiBase) => {
     const { click } = loadWorker(false);
-    const sent = await click('allow', {
-      approvalId: 'a-1',
-      agentSlug: 'dev',
+    const sent = await click('details', {
+      notificationId: 'n-1',
       apiBase,
     });
     expect(new URL(sent!).origin).toBe(ORIGIN);
-    expect(sent).toBe(`${ORIGIN}/api/tools/approve`);
+    expect(sent).toBe(`${ORIGIN}/notifications/n-1/action/details`);
   });
 
   test('an apiBase on Station keeps its path', async () => {
     const { click } = loadWorker(false);
     expect(
-      await click('allow', {
-        approvalId: 'a-1',
+      await click('details', {
+        notificationId: 'n-1',
         apiBase: `${ORIGIN}/station/`,
       }),
-    ).toBe(`${ORIGIN}/station/api/tools/approve`);
+    ).toBe(`${ORIGIN}/station/notifications/n-1/action/details`);
   });
 });

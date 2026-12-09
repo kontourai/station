@@ -584,6 +584,9 @@ This source addition requires a published version that exports `/agent`.
 | Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
 
+When `observeDelegatedTask` reports `pendingRequest.singleCallApproval: true`,
+offer approval for the current call only.
+
 These are explicit re-exports of the existing clients, with unchanged arguments,
 return values, and errors. Every operation receives an explicit `apiBase` and
 per-call authority options. The [entry source](../../packages/sdk/src/agent/index.ts)

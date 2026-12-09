@@ -5002,6 +5002,9 @@ export function configureRuntimeRoutes(
   // GET only: the route has one leaf, and `use` would register every method
   // with the route-coverage guard.
   context.app.get('/api/attachments/:ref', bindConversationReadAuthority);
+  const toolLibrary = runtimeToolLibraryDependencies(context, (request) =>
+    projectMembershipAuthority(request),
+  );
   context.app.route(
     '/agents',
     createAgentRoutes(
@@ -5032,6 +5035,7 @@ export function configureRuntimeRoutes(
       // `never` through this Station's default needs the full-access grant.
       async () =>
         (await context.configLoader.loadAppConfig()).defaultApprovalMode,
+      toolLibrary.reviewAgentTools,
     ),
   );
   context.app.route(
@@ -9298,7 +9302,10 @@ export function configureRuntimeRoutes(
       onConnectionReady: adoptRemoteTaskEngine,
     }),
   );
-  context.app.route('/agents', createAgentToolRoutes(runtimeContext));
+  context.app.route(
+    '/agents',
+    createAgentToolRoutes(runtimeContext, toolLibrary.reviewAgentTools),
+  );
   context.app.route(
     '/agents',
     createAgentMcpPromptRoutes({
@@ -9518,12 +9525,7 @@ export function configureRuntimeRoutes(
     );
     await next();
   });
-  context.app.route(
-    '/api/tool-library',
-    createToolLibraryRoutes(
-      runtimeToolLibraryDependencies(context, projectMembershipAuthority),
-    ),
-  );
+  context.app.route('/api/tool-library', createToolLibraryRoutes(toolLibrary));
   context.app.use('/api/projects/:slug/access', async (c, next) => {
     roomRequestPrincipals.set(
       c.req.raw,
@@ -14084,6 +14086,7 @@ export function configureRuntimeRoutes(
       ),
       isCurrentConversationPerson,
       sideChatsPreview,
+      isRequestPrincipalCurrent,
     ),
   );
   // The bytes behind a transcript's attachment chips. Separate from

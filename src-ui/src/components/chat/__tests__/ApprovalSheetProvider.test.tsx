@@ -1,4 +1,12 @@
 // @vitest-environment jsdom
+
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
+import type { Notification } from '@kontourai/station-contracts/notification';
+import { ENGINE_APPROVAL_DECISIONS } from '@kontourai/station-contracts/provider';
+import {
+  approvalDecisions,
+  approvalNotificationActions,
+} from '@kontourai/station-shared/input-request';
 import {
   cleanup,
   fireEvent,
@@ -8,8 +16,21 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { render as renderOperate } from '../../../../../packages/cli/src/commands/operate/render';
+import {
+  initialState,
+  reduce,
+} from '../../../../../packages/cli/src/commands/operate/state';
+import { buildApprovalsRespondCommand } from '../../../../../packages/cli/src/commands/session-client';
+import { restoreApprovalDecisions } from '../../../../../src-server/services/orchestration/approval-choices';
+import { activeChatsStore } from '../../../contexts/active-chats-store';
+import { toastStore } from '../../../contexts/ToastContext';
+import { raiseRequestOpenedToast } from '../../../hooks/orchestration/approvalHandlers';
 import { forgetSettledRequests } from '../../../hooks/orchestration/heldDuringCatchUp';
 import type { PendingApprovalRequest } from '../../../hooks/orchestration/pendingRequestRows';
+import { unansweredApprovalRequests } from '../../../hooks/orchestration/pendingRequestRows';
+import { AttentionCard } from '../../attention/AttentionCard';
+import { NotificationHistoryItem } from '../../notifications/NotificationHistoryItem';
 import { REVEAL_APPROVAL_EVENT } from '../../status/approvalReveal';
 import { ApprovalSheetProvider } from '../ApprovalSheetProvider';
 import { ToolCallDisplay } from '../ToolCallDisplay';
@@ -18,6 +39,15 @@ const transport = vi.hoisted(() => ({ resolve: vi.fn(), inspect: vi.fn() }));
 vi.mock('@kontourai/station-sdk', () => ({
   resolveOrchestrationRequest: transport.resolve,
   inspectAttentionRequest: transport.inspect,
+  useAcknowledgeAttentionItemMutation: () => ({ isPending: false }),
+  useDismissNotificationMutation: () => ({ isPending: false }),
+  useNotificationActionMutation: () => ({ isPending: false }),
+}));
+vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../../contexts/ApiBaseContext')
+  >()),
+  useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));
 vi.mock('../../../hooks/useIsMobile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../hooks/useIsMobile')>()),
@@ -28,6 +58,17 @@ afterEach(() => {
   forgetSettledRequests();
 });
 
+const fixtureChoices = (
+  canAllow = true,
+  sessionGrantLabel?: string,
+): AllowedApprovalDecision[] =>
+  approvalDecisions({ canAllow, sessionGrantLabel, includeCancel: true }).map(
+    (choice) =>
+      choice.decision === 'acceptForSession'
+        ? { ...choice, bulkToolGrant: true }
+        : choice,
+  );
+
 function request(id: string): PendingApprovalRequest {
   return {
     type: 'tool-invocation',
@@ -36,6 +77,7 @@ function request(id: string): PendingApprovalRequest {
     needsApproval: true,
     state: 'awaiting-approval',
     approvalId: id,
+    allowedDecisions: fixtureChoices(),
     approvalThreadId: 'approval-sheet-thread',
     approvalEventId: `event-${id}`,
   };
@@ -327,7 +369,13 @@ describe('the conversation approval sheet', () => {
   });
 
   test('Allow all answers every listed approval once, and per session from its menu', async () => {
-    const requests = [request('bulk-a'), request('bulk-b'), request('bulk-c')];
+    const requests = ['bulk-a', 'bulk-b', 'bulk-c'].map((id) => ({
+      ...request(id),
+      allowedDecisions: fixtureChoices(
+        true,
+        'Allow all Bash commands for this session',
+      ),
+    }));
     const approve = vi.fn(async () => 'answered' as const);
     render(
       <ApprovalSheetProvider requests={requests} onApprove={approve}>
@@ -358,6 +406,93 @@ describe('the conversation approval sheet', () => {
     await waitFor(() => expect(approve).toHaveBeenCalledTimes(3));
     for (const listed of requests)
       expect(approve).toHaveBeenCalledWith(listed, 'trust');
+  });
+
+  test('the phone bulk menu omits session approval if one listed request requires one call', async () => {
+    const requests = [
+      {
+        ...request('mixed-session'),
+        allowedDecisions: fixtureChoices(
+          true,
+          'Allow all Bash commands for this session',
+        ),
+      },
+      { ...request('mixed-single'), approvalSessionGrant: 'none' as const },
+    ];
+    const approve = vi.fn(async () => 'answered' as const);
+    render(
+      <ApprovalSheetProvider requests={requests} onApprove={approve}>
+        <span>Conversation</span>
+      </ApprovalSheetProvider>,
+    );
+    const sheet = within(
+      await screen.findByRole('dialog', { name: 'Needs approval (2)' }),
+    );
+    expect(
+      sheet.queryByRole('button', { name: 'More ways to allow every request' }),
+    ).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Allow all (2)' }));
+    await waitFor(() => expect(approve).toHaveBeenCalledTimes(2));
+    for (const listed of requests)
+      expect(approve).toHaveBeenCalledWith(listed, 'once');
+  });
+
+  test('the phone bulk menu offers only one-time approval for a mixed Kiro and Claude queue', async () => {
+    const requests = unansweredApprovalRequests(
+      [],
+      [
+        {
+          method: 'request.opened',
+          provider: 'acp',
+          requestType: 'approval',
+          threadId: 'mixed-kiro',
+          requestId: 'kiro-explicit',
+          eventId: 'kiro-opened',
+          createdAt: '2026-12-09T00:00:00.000Z',
+          title: 'Kiro wants to write a file',
+          allowedDecisions: fixtureChoices(),
+          payload: {
+            toolName: 'fs_write',
+            toolKind: 'edit',
+            rawInput: { path: 'fixture.txt' },
+            requiresUserInteraction: true,
+            singleCallApproval: true,
+          },
+        },
+        {
+          method: 'request.opened',
+          provider: 'claude',
+          requestType: 'approval',
+          threadId: 'mixed-claude',
+          requestId: 'claude-tool',
+          eventId: 'claude-opened',
+          createdAt: '2026-12-09T00:00:00.000Z',
+          title: 'Claude wants to run Bash',
+          allowedDecisions: fixtureChoices(
+            true,
+            'Allow all Bash commands for this session',
+          ),
+          payload: { toolName: 'Bash', toolInput: { command: 'echo fixture' } },
+        },
+      ],
+    );
+    const approve = vi.fn(async () => 'answered' as const);
+    render(
+      <ApprovalSheetProvider requests={requests} onApprove={approve}>
+        <span>Conversation</span>
+      </ApprovalSheetProvider>,
+    );
+    const sheet = within(
+      await screen.findByRole('dialog', { name: 'Needs approval (2)' }),
+    );
+    expect(
+      sheet.queryByRole('button', { name: 'More ways to allow every request' }),
+    ).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Allow all (2)' }));
+    await waitFor(() => expect(approve).toHaveBeenCalledTimes(2));
+    expect(approve.mock.calls).toEqual(
+      requests.map((request) => [request, 'once']),
+    );
   });
 
   test('one refused answer does not stop Allow all', async () => {
@@ -508,8 +643,10 @@ describe('the conversation approval sheet', () => {
     const bashAsk = (): PendingApprovalRequest => ({
       ...request('sheet-bash'),
       approvalToolName: 'Bash',
-      approvalSessionGrant: 'tool',
-      approvalRuleGrant: { rules: ['echo *'], label: PREFIX },
+      allowedDecisions: approvalDecisions({
+        sessionGrantLabel: WHOLE,
+        ruleGrantLabel: PREFIX,
+      }),
     });
     /** An authentic Station browser call, as projected. */
     const browserCall = (): PendingApprovalRequest => ({
@@ -517,8 +654,10 @@ describe('the conversation approval sheet', () => {
       toolName: 'mcp__station-browser__browser_click',
       args: { ref: 'e1' },
       approvalToolName: 'mcp__station-browser__browser_click',
-      approvalSessionGrant: 'tool',
-      approvalServerGrant: 'server',
+      allowedDecisions: approvalDecisions({
+        sessionGrantLabel: BROWSER_TOOL,
+        serverGrantLabel: BROWSER_SERVER,
+      }),
     });
 
     test.each([
@@ -574,7 +713,9 @@ describe('the conversation approval sheet', () => {
     test('a grant the request did not offer is not in the menu', async () => {
       render(
         <ApprovalSheetProvider
-          requests={[{ ...bashAsk(), approvalRuleGrant: undefined }]}
+          requests={[
+            { ...bashAsk(), allowedDecisions: fixtureChoices(true, WHOLE) },
+          ]}
           onApprove={vi.fn(async () => 'answered' as const)}
         >
           <span>Conversation</span>
@@ -625,3 +766,362 @@ describe('the conversation approval sheet', () => {
     ).toBe(false);
   });
 });
+
+const approvalSurfaces = [
+  'app prompt',
+  'phone bulk menu',
+  'app toast',
+  'terminal prompt',
+  'station operate',
+  'inbox',
+  'bell',
+] as const;
+
+// Expected response behavior, independent of the declaration lookup.
+const engineCases = [
+  ['acp', true, 'tool'],
+  ['kiro', true, 'tool'],
+  ['bedrock', true, false],
+  ['claude', true, 'tool'],
+  ['codex', true, 'tool'],
+  ['copilot-sdk', true, false],
+  ['muse', true, 'tool'],
+  ['ollama', false, false],
+  ['opencode', true, false],
+  ['remote-task', false, false],
+  ['station-agent', true, false],
+] as const;
+
+test('every declared engine has a surface-matrix row', () => {
+  const engines = engineCases.map(([provider]) => provider).sort();
+  expect(Object.keys(ENGINE_APPROVAL_DECISIONS).sort()).toEqual(engines);
+  for (const [provider, once, session] of engineCases)
+    expect(ENGINE_APPROVAL_DECISIONS[provider]).toEqual({
+      once,
+      session,
+      always: false,
+    });
+});
+
+interface ApprovalMatrixCase {
+  provider: string;
+  kind: string;
+  once: boolean;
+  session: boolean;
+  payload: Record<string, unknown> & { toolName?: string };
+  unknown?: true;
+}
+
+const command = { toolName: 'Bash', toolInput: { command: 'echo fixture' } };
+const requestCases: ApprovalMatrixCase[] = engineCases.flatMap(
+  ([provider, once, session]) => [
+    {
+      provider,
+      kind: 'one-call',
+      once,
+      session: false,
+      payload: { ...command, singleCallApproval: true },
+    },
+    {
+      provider,
+      kind: 'session-eligible',
+      once,
+      session: Boolean(session),
+      payload: command,
+    },
+    {
+      provider,
+      kind: 'without-once',
+      once: false,
+      session: false,
+      payload: { ...command, approvalOnceUnavailable: true },
+    },
+  ],
+);
+requestCases.push(
+  {
+    provider: 'acp',
+    kind: 'governed OpenCode edit',
+    once: true,
+    session: false,
+    payload: {
+      approvalDecisionEngine: 'opencode',
+      toolName: 'edit',
+      toolKind: 'edit',
+      rawInput: { filepath: 'notes.md' },
+      sessionGrantAll: true,
+    },
+  },
+  {
+    provider: 'acp',
+    kind: 'older governed OpenCode edit without an engine marker',
+    once: true,
+    session: false,
+    payload: {
+      toolName: 'edit',
+      toolKind: 'edit',
+      rawInput: { filepath: 'notes.md' },
+      sessionGrantAll: true,
+    },
+  },
+  {
+    provider: 'acp',
+    kind: 'OpenCode command identified by the ACP adapter',
+    once: true,
+    session: false,
+    payload: {
+      ...command,
+      approvalDecisionEngine: 'opencode',
+      sessionGrantAll: true,
+    },
+  },
+  {
+    provider: 'copilot-sdk',
+    kind: 'outside-workspace write',
+    once: true,
+    session: false,
+    payload: { toolName: 'write', toolInput: { path: '../notes.md' } },
+  },
+  {
+    provider: 'codex',
+    kind: 'data-required MCP request',
+    once: false,
+    session: false,
+    payload: {
+      toolName: 'request_details',
+      serverName: 'fixture',
+      requestedSchema: {
+        type: 'object',
+        properties: { reason: { type: 'string' } },
+        required: ['reason'],
+      },
+    },
+  },
+  {
+    provider: 'codex',
+    kind: 'restored URL-mode MCP request',
+    once: false,
+    session: false,
+    payload: {
+      serverName: 'fixture',
+      mode: 'url',
+      url: 'https://fixture.example/continue',
+      elicitationId: 'fixture-elicitation',
+    },
+  },
+  {
+    provider: 'codex',
+    kind: 'older paired observation without choices',
+    once: false,
+    session: false,
+    payload: { toolName: 'Bash' },
+    unknown: true,
+  },
+  {
+    provider: 'station-agent',
+    kind: 'durable tool request',
+    once: true,
+    session: false,
+    payload: { toolName: 'fixture_write', toolInput: { file: 'notes.md' } },
+  },
+);
+
+test.each(
+  approvalSurfaces.flatMap((surface) =>
+    requestCases.map((request) => ({ surface, ...request })),
+  ),
+)(
+  '$surface offers the shared choices for a $kind $provider approval',
+  async ({ surface, provider, once, session, kind, payload, unknown }) => {
+    const stored: import('@kontourai/station-contracts/runtime-events').RequestOpenedEvent =
+      {
+        method: 'request.opened',
+        eventId: 'matrix-event',
+        threadId: 'matrix-thread',
+        requestId: 'matrix-request',
+        requestType: 'approval',
+        provider,
+        title: 'Review request',
+        createdAt: '2026-12-09T00:00:00.000Z',
+        payload,
+      } as const;
+    const published = unknown ? stored : restoreApprovalDecisions(stored);
+    if (published.method !== 'request.opened')
+      throw new Error('Expected an opening');
+    // A consumer may receive only the choices; presentation fields can be
+    // compacted independently of the host's approval contract.
+    const event = { ...published, payload: { toolName: 'Bash' } };
+    const terminal =
+      surface === 'terminal prompt' || surface === 'station operate';
+    const bulk = surface === 'phone bulk menu';
+    const expected = [
+      ...(once ? ['accept'] : []),
+      ...(session ? ['acceptForSession'] : []),
+      ...(terminal && !unknown ? ['cancel'] : []),
+      ...(bulk || unknown ? [] : ['decline']),
+    ];
+    const wireDecision = (label: string) => {
+      if (label === 'Deny') return 'decline';
+      if (label === 'Allow once' || label === 'Allow all (2)') return 'accept';
+      if (
+        label === 'Allow these tools for this session' ||
+        event.allowedDecisions?.some(
+          (choice) =>
+            choice.decision === 'acceptForSession' && choice.label === label,
+        )
+      )
+        return 'acceptForSession';
+      return label;
+    };
+
+    let offered: string[];
+    switch (surface) {
+      case 'app prompt':
+      case 'phone bulk menu': {
+        const count = bulk ? 2 : 1;
+        const requests = unansweredApprovalRequests(
+          [],
+          Array.from({ length: count }, (_, index) => ({
+            ...event,
+            requestId: `matrix-${kind}-${index}`,
+            eventId: `matrix-opened-${index}`,
+          })),
+        );
+        render(
+          <ApprovalSheetProvider
+            requests={requests}
+            onApprove={async () => 'answered'}
+          >
+            <span>Conversation</span>
+          </ApprovalSheetProvider>,
+        );
+        const sheet = within(await screen.findByRole('dialog'));
+        if (unknown)
+          expect(sheet.getAllByRole('link', { name: 'Open' })).toHaveLength(
+            count,
+          );
+        const menu = sheet.queryByRole('button', {
+          name: bulk
+            ? 'More ways to allow every request'
+            : 'Allow for this session',
+        });
+        if (menu) fireEvent.click(menu);
+        const choices = sheet.queryAllByRole('button', {
+          name: bulk ? /^Allow all/ : /^(Allow once|Deny)$/,
+        });
+        offered = [...choices, ...screen.queryAllByRole('menuitem')].map(
+          (button) => wireDecision(button.textContent ?? ''),
+        );
+        break;
+      }
+      case 'app toast': {
+        const shown = vi
+          .spyOn(toastStore, 'showToolApproval')
+          .mockReturnValue('matrix-toast');
+        activeChatsStore.initChat(event.threadId);
+        try {
+          raiseRequestOpenedToast('http://station.test', event);
+          expect(shown).toHaveBeenCalledTimes(1);
+          const labels = shown.mock.calls[0][0].actions.map(
+            ({ label }) => label,
+          );
+          if (unknown) expect(labels).toEqual(['Open']);
+          offered = labels
+            .filter((label) => label !== 'Open')
+            .map(wireDecision);
+        } finally {
+          activeChatsStore.removeChat(event.threadId);
+          shown.mockRestore();
+        }
+        break;
+      }
+      case 'terminal prompt': {
+        const hint = buildApprovalsRespondCommand(
+          event.threadId,
+          event.requestId,
+          event,
+        );
+        const decisions = (event.allowedDecisions ?? []).map(
+          ({ decision }) => decision,
+        );
+        expect(hint).toBe(
+          unknown
+            ? 'Open the request in Station.'
+            : `station approvals respond matrix-thread matrix-request <${decisions.join('|')}>`,
+        );
+        offered = unknown
+          ? []
+          : (hint.match(/<([^>]+)>$/)?.[1] ?? '').split('|');
+        break;
+      }
+      case 'station operate': {
+        const state = initialState({ focusedThreadId: event.threadId });
+        const footer =
+          renderOperate(reduce(state, { type: 'event', event })).at(-1) ?? '';
+        if (unknown) expect(footer).toContain('Open the request in Station.');
+        const keys = {
+          a: 'accept',
+          s: 'acceptForSession',
+          d: 'decline',
+          x: 'cancel',
+        };
+        offered = Object.entries(keys).flatMap(([key, decision]) =>
+          footer.includes(`  ${key}:`) ? [decision] : [],
+        );
+        break;
+      }
+      case 'inbox':
+      case 'bell': {
+        const notification: Notification = {
+          id: 'matrix-notification',
+          source: 'approval-inbox',
+          category: 'approval',
+          title: event.title,
+          priority: 'high',
+          status: 'delivered',
+          createdAt: event.createdAt,
+          updatedAt: event.createdAt,
+          actions: approvalNotificationActions(),
+          metadata: {
+            link: '/?chat=matrix-thread',
+            allowedDecisions: event.allowedDecisions,
+          },
+        };
+        render(
+          surface === 'inbox' ? (
+            <AttentionCard
+              item={{
+                id: 'matrix-approval',
+                kind: 'approval',
+                source: {
+                  notificationId: notification.id,
+                  notificationSource: notification.source,
+                },
+                title: notification.title,
+                createdAt: notification.createdAt,
+                updatedAt: notification.updatedAt,
+                actions: notification.actions ?? [],
+                allowedDecisions: event.allowedDecisions,
+                openHref: '/?chat=matrix-thread',
+              }}
+            />
+          ) : (
+            <NotificationHistoryItem
+              notification={notification}
+              isActionPending={false}
+              isDismissPending={false}
+              onAction={vi.fn()}
+              onDismiss={vi.fn()}
+              onOpen={vi.fn()}
+            />
+          ),
+        );
+        offered = screen
+          .queryAllByRole('button', { name: /^(Allow|Deny)/ })
+          .map((button) => wireDecision(button.textContent ?? ''));
+        break;
+      }
+    }
+    expect(offered.sort()).toEqual(expected.sort());
+  },
+);
