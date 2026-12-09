@@ -1,7 +1,6 @@
 import { attentionProjectCounts } from '@kontourai/station-contracts/attention';
 import {
   useAttentionQuery,
-  useOrchestrationSessionsQuery,
   useReorderProjectsMutation,
 } from '@kontourai/station-sdk';
 import { formatArtifactBuildTimestamp } from '@kontourai/station-shared/build-provenance';
@@ -24,7 +23,6 @@ import {
 } from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { buildInfo } from '../../build-info';
-import { useAgents } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import {
@@ -41,11 +39,6 @@ import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../../utils/focusable';
 import { useCustomizePins } from '../../views/customize/useCustomizePins';
-import {
-  projectLiveCount,
-  projectLiveLabel,
-  projectLiveLanesBySlug,
-} from '../../views/project-page/project-live-work-model';
 import { useWaitingOnYouCounts } from '../../views/project-page/waitingOnYouStore';
 import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
@@ -191,8 +184,6 @@ function ProjectSidebarImpl() {
         .filter(Boolean)
         .join(' ')
     : appName;
-  const agents = useAgents();
-  const { data: sessions = [] } = useOrchestrationSessionsQuery();
   // The one project-colour allocation every surface shares.
   const accentBySlug = useProjectAccents();
   const projectSlugs = useMemo(
@@ -239,28 +230,12 @@ function ProjectSidebarImpl() {
           projects.find((project) => project.slug === slug)?.name ?? slug,
       },
     );
-  // archive#3202: the badge's number is now the Sessions list's own live lanes
-  // scoped to one project (`project-live-work-model.ts`) — the same function
-  // the project page's Live work section renders from, so the count and the
-  // list it sends the reader to cannot disagree. The badge previously folded
-  // the conversation inventory here inline; see that module for what changed
-  // and why.
   const hasPins = useCustomizePins().pinned.length > 0;
   // Once a person has had pins the announcer stays, so the words for removing
   // the last one are said. A sidebar that never had pins draws nothing extra.
   const hadPins = useRef(false);
   if (hasPins) hadPins.current = true;
   const waitingOnYouBySlug = useWaitingOnYouCounts();
-  const liveLanesByProject = useMemo(
-    () =>
-      projectLiveLanesBySlug({
-        sessions,
-        agents,
-        projectSlugs,
-        now: Date.now(),
-      }),
-    [sessions, agents, projectSlugs],
-  );
   const {
     effectiveCollapsed: sidebarCollapsed,
     isMobile,
@@ -596,7 +571,6 @@ function ProjectSidebarImpl() {
                 !showArchived
               )
                 return null;
-              const liveLanes = liveLanesByProject.get(project.slug) ?? [];
               return (
                 <ProjectSidebarRow
                   key={`${durableAuthorityNamespace ?? ''}:${isMobile}:${project.slug}`}
@@ -611,8 +585,6 @@ function ProjectSidebarImpl() {
                   collapsed={effectiveCollapsed}
                   onNavigate={isMobile ? () => setMobileOpen(false) : undefined}
                   accent={accentBySlug.get(project.slug)}
-                  liveCount={projectLiveCount(liveLanes)}
-                  liveLabel={projectLiveLabel(liveLanes)}
                   attentionCount={attentionByProject.get(project.slug) ?? 0}
                   waitingOnYou={waitingOnYouBySlug.get(project.slug) ?? 0}
                 />

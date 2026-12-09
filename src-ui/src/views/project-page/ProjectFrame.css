@@ -15,7 +15,7 @@
   display: flex;
   flex: none;
   align-items: center;
-  min-block-size: calc(var(--k-space-6) * 2);
+  min-block-size: 48px;
   border-block-end: 1px solid var(--st-line);
 }
 

@@ -55,8 +55,6 @@ export function ProjectSidebarRow({
   collapsed,
   onNavigate,
   accent,
-  liveCount = 0,
-  liveLabel = '',
   attentionCount = 0,
   waitingOnYou = 0,
   reorder,
@@ -68,22 +66,8 @@ export function ProjectSidebarRow({
   onNavigate?: () => void;
   /** The set-aware color `projectAccents` allocates over the sidebar's projects. */
   accent?: string;
-  /**
-   * Sessions in this project's live lanes — Needs you, Running and Idle, the
-   * Sessions list's own populations scoped to this project (archive#3202).
-   */
-  liveCount?: number;
-  /**
-   * What that number means, in the lanes' own words ("Needs you: 2 · Running:
-   * 1"). Supplied by the same derivation that produced `liveCount`, never
-   * composed here, so the number and its explanation cannot drift.
-   */
-  liveLabel?: string;
   attentionCount?: number;
-  /**
-   * #5064: Tasks in this Project's Overview group "Waiting on you". Drawn as
-   * a dot, with the count in its accessible name.
-   */
+  /** Tasks in the project's Waiting on you group. */
   waitingOnYou?: number;
   /** archive#3315: drag/keyboard reorder wiring from `useProjectListReorder`. */
   reorder?: ProjectRowReorderProps;
@@ -218,9 +202,11 @@ export function ProjectSidebarRow({
     isActive ? ' sidebar__project-btn--active' : ''
   }`;
 
-  const attentionLabel = attentionCount
-    ? `Needs attention: ${attentionCount}`
-    : '';
+  const rowCount =
+    showChips && chips.some(({ key }) => key === 'tasks')
+      ? 0
+      : Math.max(attentionCount, waitingOnYou);
+  const attentionLabel = rowCount ? `Needs attention: ${rowCount}` : '';
   const projectViewsLabel = `${project.name} views`;
   const projectIcon = displayableProjectIcon(
     project.icon ?? (project.iconDisabled ? undefined : project.derivedIcon),
@@ -228,7 +214,6 @@ export function ProjectSidebarRow({
   const railLabel = [
     projectViewsLabel,
     !projectIcon && getInitials(project.name),
-    liveLabel,
     attentionLabel,
   ]
     .filter(Boolean)
@@ -248,36 +233,12 @@ export function ProjectSidebarRow({
       }}
     />
   );
-  const badges = (
+  const badge = rowCount > 0 && (
     <>
-      {liveCount > 0 && (
-        <>
-          {/* The hover label and accessible name describe the same live work. */}
-          <span
-            className="sidebar__project-live-count"
-            aria-hidden="true"
-            title={liveLabel}
-          >
-            {liveCount}
-          </span>
-          <span className="sidebar__project-live-label">{liveLabel}</span>
-        </>
-      )}
-      {attentionCount > 0 &&
-        (!showChips || !chips.some(({ key }) => key === 'tasks')) && (
-          <>
-            <span
-              className="sidebar__project-live-count sidebar__project-attention-count"
-              aria-hidden="true"
-              title={attentionLabel}
-            >
-              <Count quiet value={attentionCount} />
-            </span>
-            <span className="sidebar__project-live-label">
-              {attentionLabel}
-            </span>
-          </>
-        )}
+      <span className="sidebar__project-attention-count" aria-hidden="true">
+        <Count quiet value={rowCount} />
+      </span>
+      <span className="sidebar__project-live-label">{attentionLabel}</span>
     </>
   );
   const showReorderHandle =
@@ -345,35 +306,11 @@ export function ProjectSidebarRow({
             </span>
           )}
           <span className="sidebar__project-name">{project.name}</span>
-          {!collapsed && badges}
-          {/* #5064 (the #2064 D4 seam): Tasks Waiting on you, from the
-              Overview's own rule (`useProjectsWaitingOnYou`). */}
-          {waitingOnYou > 0 && (
-            <span className="sidebar__project-waiting">
-              <span
-                className="sidebar__project-waiting-dot"
-                aria-hidden="true"
-              />
-              <span className="sidebar__project-live-label">
-                {`Waiting on you: ${waitingOnYou}`}
-              </span>
-            </span>
-          )}
-          {/* SEAM — member avatars (#2066, design record D5). The record
-              draws "[J][M]" here, but presence is what it draws: the avatars
-              of members PRESENT. No per-project presence authority exists in
-              the UI today — the live-activity read is a host-wide
-              projection (connected clients, not people, and not per project),
-              and task-room presence is scoped to a task room. The only
-              per-project membership read, `useProjectAccess`, is an
-              ADMINISTRATION view that requires `manage-members` and throws for
-              everyone else — and a membership list is not presence anyway.
-              Rendering stand-in avatars would claim people are here, so this
-              renders nothing at all until #2066 ships the authority. */}
+          {!collapsed && badge}
         </button>
-        {collapsed && (liveCount > 0 || attentionCount > 0) && (
+        {collapsed && rowCount > 0 && (
           <span className="sidebar__rail-project-badges" aria-hidden="true">
-            {badges}
+            {badge}
           </span>
         )}
         {!collapsed && (

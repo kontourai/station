@@ -27,6 +27,7 @@ export function ProjectFolderCard({
   return (
     <PageSection
       title="Folder"
+      region
       actions={
         <Button variant="ghost" onClick={onChange}>
           Change

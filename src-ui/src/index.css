@@ -6138,7 +6138,11 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      identity header below, so the crumb (project / pane) is the only "where
      am I" on the screen. It takes the row's spare width and truncates; the
      wordmark yields to it (the logo stays the home link). */
-  .app-toolbar .app-toolbar__breadcrumb.app-toolbar__breadcrumb--pane {
+  .app-toolbar
+    .app-toolbar__breadcrumb:is(
+      .app-toolbar__breadcrumb--pane,
+      .app-toolbar__breadcrumb--project
+    ) {
     display: flex;
     flex: 1 1 auto;
     gap: var(--k-space-1);
@@ -6147,7 +6151,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     white-space: nowrap;
   }
 
-  .app-toolbar__breadcrumb--pane > * {
+  :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project) > * {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -6167,7 +6171,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     max-width: 60%;
   }
 
-  .app-toolbar:has(.app-toolbar__breadcrumb--pane) .app-toolbar__brand {
+  .app-toolbar:has(
+      :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project)
+    )
+    .app-toolbar__brand {
     display: none;
   }
 

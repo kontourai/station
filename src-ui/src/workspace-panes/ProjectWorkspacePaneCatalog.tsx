@@ -256,11 +256,11 @@ export function ProjectWorkspacePaneModal({
   return (
     <Dialog
       title={title}
+      overlayClassName="project-pane-picker"
       subtitle={subtitle}
       closeLabel="Close"
       size="lg"
       onClose={onClose}
-      footer={<Button onClick={onClose}>Cancel</Button>}
     >
       {notice ? (
         <PageCallout

@@ -3946,8 +3946,9 @@ function projectOverviewScreens(): Screen[] {
                 lifecycleState: string,
               ) => ({
                 threadId,
-                title,
+                displayTitle: title,
                 lifecycleState,
+                hasActiveTurn: lifecycleState === 'running',
                 provider: 'claude',
                 status: 'ready',
                 projectSlug: project.slug,
@@ -4079,13 +4080,11 @@ function projectOverviewScreens(): Screen[] {
                     name: 'Billing platform actions',
                   }),
                 });
-                const projectLink = row
-                  .getByRole('button', { name: /^Billing platform(?:$|,)/ })
-                  .first();
+                const projectLink = row.locator('.sidebar__project-btn');
                 if (phone) {
                   const release = await pressAndHold(page, projectLink);
                   await release();
-                  const archive = page.getByRole('button', {
+                  const archive = page.getByRole('menuitem', {
                     name: 'Archive',
                     exact: true,
                   });

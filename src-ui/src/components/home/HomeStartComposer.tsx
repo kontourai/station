@@ -378,7 +378,11 @@ export function HomeStartComposer({
   const [heldAnnouncement, setHeldAnnouncement] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => {
-    if (projectFocus !== undefined) textareaRef.current?.focus();
+    if (projectFocus === undefined) return;
+    const frame = requestAnimationFrame(() =>
+      textareaRef.current?.focus({ preventScroll: true }),
+    );
+    return () => cancelAnimationFrame(frame);
   }, [projectFocus]);
   /** What happened to a draft sent to the dock, in a sentence. */
   const [notice, setNotice] = useState<{
@@ -929,7 +933,7 @@ export function HomeStartComposer({
         startLabel={onShapeTask ? 'Create task' : 'Start'}
         heading={firstHeading}
         headingLevel={firstSession ? 1 : 2}
-        hideHeading={chooseEngineFirst}
+        hideHeading={chooseEngineFirst || Boolean(projectPrompt)}
         startBlockedReason={
           chooseEngineFirst ? 'Choose an engine above to start' : undefined
         }

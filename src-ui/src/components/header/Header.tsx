@@ -141,7 +141,9 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
           className={
             breadcrumb.paneDescriptorId
               ? 'app-toolbar__breadcrumb app-toolbar__breadcrumb--pane'
-              : 'app-toolbar__breadcrumb'
+              : breadcrumb.projectSlug
+                ? 'app-toolbar__breadcrumb app-toolbar__breadcrumb--project'
+                : 'app-toolbar__breadcrumb'
           }
         >
           {breadcrumb.projectSlug ? (

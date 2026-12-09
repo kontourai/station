@@ -1,5 +1,5 @@
 .project-overview {
-  padding-block: var(--k-space-4);
+  padding: var(--k-space-4);
 }
 
 .project-overview__rows,
@@ -13,6 +13,10 @@
 
 .project-overview__views {
   gap: var(--k-space-2);
+}
+
+.project-overview__views a {
+  color: var(--st-text);
 }
 
 .project-overview__row {

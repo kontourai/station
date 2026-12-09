@@ -190,3 +190,15 @@
     justify-content: center;
   }
 }
+
+.project-pane-picker[data-sheet] {
+  align-items: end;
+  padding: 0;
+}
+
+.project-pane-picker[data-sheet] .station-dialog {
+  inline-size: 100%;
+  max-inline-size: none;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
