@@ -96,7 +96,10 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   completeInboxUpdate: (...args: unknown[]) => complete(...args),
 }));
 
-function approval(id = 'build', exact = true): AttentionItem {
+function approval(
+  id = 'build',
+  exact = true,
+): Extract<AttentionItem, { kind: 'approval' }> {
   return {
     id: `approval:${id}`,
     kind: 'approval',
@@ -294,24 +297,33 @@ test('approves in place through the exact request with visible command and one c
 });
 
 test.each([
-  ['blank', { ...inspected, decisionBody: undefined }],
+  ['blank', { ...inspected, decisionBody: undefined }, undefined],
   [
     'spilled',
     { ...inspected, decisionBody: undefined, body: 'A bounded preview' },
+    'A bounded preview',
   ],
-  ['form', { ...inspected, requiresAnswers: true }],
-  ['stale', { state: 'changed', reference, message: 'This request changed' }],
+  [
+    'form',
+    { ...inspected, requiresAnswers: true },
+    "Answer the agent's questions in the chat.",
+  ],
+  [
+    'stale',
+    { state: 'changed', reference, message: 'This request changed' },
+    'This request changed',
+  ],
 ] as const)(
   'withholds Allow once for a %s request and offers Open chat',
-  async (_status, data) => {
+  async (_status, data, evidence) => {
     attention.items = [approval()];
-    const fetch = vi.fn(async () => Response.json({ success: true, data }));
-    vi.stubGlobal('fetch', fetch);
-    mount();
-    await waitFor(() =>
-      expect(screen.queryByLabelText('Loading request')).toBeNull(),
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ success: true, data })),
     );
-    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    mount();
+    if (evidence) await screen.findByText(evidence);
+    else await screen.findByRole('button', { name: 'Deny' });
     expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Allow for this session' }),
@@ -320,6 +332,50 @@ test.each([
     expect(genericAction).not.toHaveBeenCalled();
   },
 );
+
+test('the bell offers no session grant for an exact approval or a registry tool-name-only approval', async () => {
+  attention.items = [
+    approval(),
+    {
+      ...approval('registry', false),
+      body: 'Read a report',
+      actions: [
+        { id: 'accept', label: 'Allow once' },
+        { id: 'decline', label: 'Deny' },
+      ],
+    },
+  ];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ success: true, data: inspected })),
+  );
+  mount();
+  const exact = within(screen.getAllByTestId('attention-item')[0]);
+  expect(await exact.findByRole('button', { name: 'Allow once' })).toBeTruthy();
+  expect(
+    exact.queryByRole('button', { name: 'Allow for this session' }),
+  ).toBeNull();
+  const registry = within(screen.getAllByTestId('attention-item')[1]);
+  expect(registry.getByRole('link', { name: 'Open chat' })).toBeTruthy();
+  expect(registry.queryByRole('button', { name: /Allow|Deny/ })).toBeNull();
+});
+
+test('a successful envelope without a confirmed receipt cannot claim a decision', async () => {
+  attention.items = [approval()];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url, options) =>
+      Response.json({
+        success: true,
+        data: options?.method === 'POST' ? null : inspected,
+      }),
+    ),
+  );
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Allow once' }));
+  expect(await screen.findByText("Couldn't confirm the decision")).toBeTruthy();
+  expect(screen.queryByText('Allowed once.')).toBeNull();
+});
 
 test('a pending or refused inspection has no decision controls', async () => {
   attention.items = [approval()];

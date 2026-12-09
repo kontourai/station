@@ -55,23 +55,17 @@ cards keep their explicit dismiss. When the phone Inbox is open, it reserves
 space for the displayed notification stack so the scope and search controls
 stay reachable. Taller stacks and the Inbox list scroll independently.
 
-The bell groups **Needs attention** and **Activity** in equal-width tabs.
-Tap a notification to open its destination. A session failure leads with its
-next step: the cause's own recovery when Station knows one, otherwise
-**Open session**. **Mark done**, in the row menu and the swipe actions, clears
-it from Needs attention. On phones, drag the shared handle to resize the
-panel; with the **Swipe actions** preview, swipe a row to reveal the
-available management actions. The row menu offers the same snooze choices and
-dismiss action. Snoozing or dismissing a row leaves the panel open. Activity
-dismissals offer **Undo** before Station saves them.
+The bell shows up to three **Needs you** rows and five **Updates**.
+**Open inbox** opens the full list, where the person can filter by Project or
+search. The bell and the Inbox use the same viewer-scoped count and context
+line. Each row can include the Agent, Project and chat that Station recorded.
+A failed chat offers its known recovery step or **Open chat**. **Mark done**
+and bulk completion are held behind **Undo** and only save eligible
+updates at the displayed revision. The row menu includes the available
+snooze choices. On phones, drag the shared handle to resize the bell sheet.
+The **Swipe actions** preview exposes available management actions by swipe.
 
-The bell and the Notifications page share the same context line. It names
-the agent, Project and chat when Station has them, using the Agent and Project
-icons when available. A title that already names the chat appears once.
-Approvals keep the projected, redacted tool summary beside the request, with
-full request information available through **Details** when Station has it.
-
-Server-backed silent notifications remain in History and do not play a
+Server-backed silent notifications remain in the Inbox and do not play a
 browser sound or show a transient toast. An otherwise audible turn completion
 keeps its category sound. The existing foreground check suppresses the toast
 for the chat the person is reading.

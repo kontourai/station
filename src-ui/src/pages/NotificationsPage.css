@@ -46,7 +46,7 @@
 
 .notifications-page__filter-controls > .select {
   max-width: 45%;
-  min-width: 0;
+  min-width: 8rem;
 }
 
 .notifications-page__search {

@@ -21,7 +21,6 @@ import { useClientBootstrapReadiness } from '../contexts/AuthorityPersistenceCon
 import { navigationStore } from '../contexts/NavigationContext';
 import { toastStore } from '../contexts/ToastContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
-import { playDeliveredNotificationSound } from '../lib/notification-sounds';
 import { GENERAL_EVENTS_RESUMED_EVENT } from './orchestration/resumeCursor';
 import { subscribeSharedOrchestrationStream } from './orchestration/sharedStreamListeners';
 
@@ -77,10 +76,13 @@ export function handleNotificationDeliveredToast(
   if (readNotificationEnvelope({ metadata })?.interrupt === 'silent') return;
   const category = data.category;
   if (typeof category === 'string') {
-    playDeliveredNotificationSound(
-      category,
-      deviceSettingsStore.get('featureSettings').notificationSounds,
-    );
+    const sounds =
+      deviceSettingsStore.get('featureSettings').notificationSounds;
+    void import('../lib/notification-sounds')
+      .then(({ playDeliveredNotificationSound }) => {
+        if (isCurrent()) playDeliveredNotificationSound(category, sounds);
+      })
+      .catch(() => undefined);
   }
   if (
     category === 'approval-request' ||

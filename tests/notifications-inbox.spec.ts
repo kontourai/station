@@ -212,19 +212,19 @@ async function fixture(
         },
       }),
   );
-  await page.route(
-    '**/api/orchestration/chat/report-notes/continue',
-    (route) => {
-      if (route.request().method() !== 'POST') return route.fallback();
-      replies.push(route.request().postDataJSON());
-      return route.fulfill({
-        json: foregroundMessageReceiptEnvelope({
-          conversationId: input.threadId,
-          agent: 'reviewer',
-        }),
-      });
-    },
-  );
+  await page.route('**/api/orchestration/chat', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const body = route.request().postDataJSON();
+    if (body.expectedInputRequest?.requestEventId !== input.requestEventId)
+      return rejectUnexpectedFixtureRequest(route);
+    replies.push(body);
+    return route.fulfill({
+      json: foregroundMessageReceiptEnvelope({
+        conversationId: input.threadId,
+        agent: 'reviewer',
+      }),
+    });
+  });
   return { decisions, replies };
 }
 
@@ -272,7 +272,9 @@ for (const width of [1440, 390]) {
           inbox.getByRole('heading', { name: 'Needs you · 2' }),
         ).toBeVisible();
         await expect(inbox.getByText(command)).toBeVisible();
-        await expect(inbox.getByRole('textbox').first()).toBeEnabled();
+        const replyInput = inbox.getByRole('textbox', { name: 'Message' });
+        await expect(replyInput).toBeEnabled();
+        expect((await replyInput.boundingBox())!.width).toBeGreaterThan(180);
         await expect(
           inbox.getByText('Check the report changes', { exact: true }),
         ).toHaveCount(1);
@@ -316,7 +318,9 @@ for (const width of [1440, 390]) {
           bell.getByRole('heading', { name: 'Needs you · 2' }),
         ).toBeVisible();
         await expect(bell.getByText(command)).toBeVisible();
-        await expect(bell.getByRole('textbox')).toBeEnabled();
+        const bellReply = bell.getByRole('textbox', { name: 'Message' });
+        await expect(bellReply).toBeEnabled();
+        expect((await bellReply.boundingBox())!.width).toBeGreaterThan(180);
         await expect(
           bell.getByRole('link', { name: 'Open inbox' }),
         ).toBeVisible();
@@ -409,6 +413,24 @@ test('phone: a clipped exact command must be expanded before Allow once', async 
   await approval.getByRole('button', { name: 'Allow once' }).click();
   await expect(approval.getByText('Allowed once.')).toBeVisible();
   expect(decisions).toHaveLength(1);
+});
+
+test('the Inbox question row sends one exact answer and stays on the page', async ({
+  page,
+}) => {
+  const { replies } = await fixture(page);
+  await page.goto('/inbox');
+  const reply = page.getByRole('textbox', { name: 'Message' });
+  await reply.fill('Compare the weekly report.');
+  await page.getByRole('button', { name: 'Send answer' }).click();
+  await expect(page.getByText('Answer sent.')).toBeVisible();
+  expect(replies).toEqual([
+    expect.objectContaining({
+      message: 'Compare the weekly report.',
+      expectedInputRequest: input,
+    }),
+  ]);
+  await expect(page).toHaveURL(/\/inbox$/);
 });
 
 test('phone: a long failure title and cause stay inside the Inbox and bell', async ({

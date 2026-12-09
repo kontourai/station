@@ -4,6 +4,7 @@
 }
 
 .input-reply .chat-input {
+  justify-self: stretch;
   max-height: none;
   overflow: visible;
 }
