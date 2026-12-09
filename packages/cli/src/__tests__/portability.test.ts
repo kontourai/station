@@ -10,6 +10,11 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  failFixtureArgumentUrlIteration,
+  fixtureArgumentSecret,
+  legacyArgumentCases,
+} from '../../../contracts/src/__tests__/tool-server-arguments.fixture.js';
 
 vi.mock(
   '@kontourai/station-shared/lifecycle-events',
@@ -840,6 +845,40 @@ ${JSON.stringify(
       ]),
     );
   });
+
+  test.each(legacyArgumentCases)(
+    'default tool-server export withholds arguments for $shape',
+    async ({ args, throws }) => {
+      const id = 'fixture-reports';
+      const folder = join(home, 'integrations', id);
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(
+        join(folder, 'integration.json'),
+        JSON.stringify({
+          id,
+          kind: 'mcp',
+          transport: 'stdio',
+          command: 'fixture-program',
+          args,
+        }),
+      );
+      const { exportConfig } = await import('../commands/export.js');
+      const parser = throws ? failFixtureArgumentUrlIteration() : undefined;
+      try {
+        const output = exportConfig({
+          format: 'claude-desktop',
+          projectHome: home,
+          includeSecrets: false,
+        });
+        const exported = JSON.parse(output).mcpServers[id];
+        expect(exported).toBeDefined();
+        expect(exported).not.toHaveProperty('args');
+        expect(output).not.toContain(fixtureArgumentSecret);
+      } finally {
+        parser?.mockRestore();
+      }
+    },
+  );
 
   test('default tool-server export withholds legacy arguments and preserves secure references', async () => {
     const { ToolServerCredentialStore } = await import(

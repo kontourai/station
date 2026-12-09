@@ -155,17 +155,25 @@ export function listIntegrations(
       // another server's credential namespace during export.
       def.id = entry.name;
       if (!includeSecrets) {
-        const { hiddenIndexes } = hideRefusedArguments(def.args ?? [], [
-          ...toolServerSecureEnvironmentNames(def),
-          ...(def.requiredEnvNames ?? []),
-        ]);
-        if (hiddenIndexes.length > 0) {
+        const { hiddenIndexes, hideCommand, classificationFailed } =
+          hideRefusedArguments(
+            def.args ?? [],
+            [
+              ...toolServerSecureEnvironmentNames(def),
+              ...(def.requiredEnvNames ?? []),
+            ],
+            def.command,
+          );
+        if (hiddenIndexes.length > 0 || classificationFailed) {
           delete def.args;
+          const positions = hiddenIndexes
+            .map((index) => `argument ${index + 1}`)
+            .join(', ');
           console.error(
-            `Withheld tool-server arguments for ${entry.name}: ${hiddenIndexes.map((index) => `argument ${index + 1}`).join(', ')}`,
+            `Withheld tool-server arguments for ${entry.name}${positions ? ': ' + positions : ''}`,
           );
         }
-        if (classifyToolServerLaunch({ command: def.command }).refusal) {
+        if (hideCommand) {
           delete def.command;
           console.error(`Withheld tool-server command for ${entry.name}`);
         }

@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 import type { ToolServerArgumentRule } from '../tool-server-arguments.js';
 
 export const fixtureArgumentSecret = 'fx-0paque-Value-123';
@@ -445,3 +447,36 @@ export const acceptedArguments: {
     secureEnvNames: ['T', 'KEY'],
   },
 ];
+
+export const legacyArgumentCases = [
+  {
+    shape: 'a numeric port beside a split credential header',
+    args: ['--port', 8080, '--header', 'Authorization: Bearer ' + v],
+    hiddenIndexes: [1, 3],
+  },
+  {
+    shape: 'a null entry beside a credential header',
+    args: [null, 'X-API-Key: ' + v],
+    hiddenIndexes: [0, 1],
+  },
+  {
+    shape: 'an unexpected URL iteration error beside a credential header',
+    args: [
+      'before',
+      'https://example.test/?fixture-fault=1',
+      'X-API-Key: ' + v,
+    ],
+    hiddenIndexes: [0, 1, 2],
+    throws: true,
+  },
+];
+
+export function failFixtureArgumentUrlIteration() {
+  const iterate = URLSearchParams.prototype[Symbol.iterator];
+  return vi
+    .spyOn(URLSearchParams.prototype, Symbol.iterator)
+    .mockImplementation(function (this: URLSearchParams) {
+      if (this.has('fixture-fault')) throw new Error(fixtureArgumentSecret);
+      return iterate.call(this);
+    });
+}

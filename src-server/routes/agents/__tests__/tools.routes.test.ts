@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
 import { HIDDEN_ARGUMENT } from '@kontourai/station-contracts/tool-server-arguments';
 import { ToolServerCredentialStore } from '@kontourai/station-shared/tool-server-credential-store';
@@ -9,7 +9,9 @@ import {
   acceptedArguments,
   argumentRefusals,
   argumentRuleRepresentatives,
+  failFixtureArgumentUrlIteration,
   fixtureArgumentSecret,
+  legacyArgumentCases,
   unparsedFixtureUrlArgument,
 } from '../../../../packages/contracts/src/__tests__/tool-server-arguments.fixture.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
@@ -1271,6 +1273,54 @@ describe('Tool Routes', () => {
       hiddenArgumentIndexes: [1],
     });
     expect(JSON.stringify(detailBody)).not.toContain(secret);
+  });
+
+  test.each(legacyArgumentCases)(
+    'stored detail and list withhold arguments for $shape',
+    async ({ args, hiddenIndexes, throws }) => {
+      const { app, definition, file } = argumentRouteFixture();
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(
+        file,
+        JSON.stringify({ ...definition, kind: 'mcp', args, enabled: false }),
+      );
+      const parser = throws ? failFixtureArgumentUrlIteration() : undefined;
+      try {
+        const detail = await app.request('/' + definition.id);
+        expect(detail.status).toBe(200);
+        const body = await json(detail);
+        expect(body.data).toMatchObject({
+          id: definition.id,
+          args: args.map((arg, index) =>
+            hiddenIndexes.includes(index) ? HIDDEN_ARGUMENT : arg,
+          ),
+          hiddenArgumentIndexes: hiddenIndexes,
+        });
+        expect(JSON.stringify(body)).not.toContain(fixtureArgumentSecret);
+        const listed = await app.request('/');
+        expect(listed.status).toBe(200);
+        const list = await json(listed);
+        expect(list.data).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ id: definition.id }),
+          ]),
+        );
+        expect(JSON.stringify(list)).not.toContain(fixtureArgumentSecret);
+      } finally {
+        parser?.mockRestore();
+      }
+    },
+  );
+
+  test('ordinary create refuses a non-string argument before writing the definition', async () => {
+    const { send, definition, file } = argumentRouteFixture();
+    const refused = await send('/', {
+      ...definition,
+      kind: 'mcp',
+      args: [null],
+    });
+    expect(refused.status).toBe(400);
+    await expect(readFile(file)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   test('a concurrent definition write cannot receive the Advanced Save credentials', async () => {

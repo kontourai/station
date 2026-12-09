@@ -1297,12 +1297,9 @@ export function toolServerLaunchReadFields(def: ToolDef) {
     ...toolServerSecureEnvironmentNames(def),
     ...(def.requiredEnvNames ?? []),
   ];
-  const hidden = hideRefusedArguments(def.args ?? [], names);
+  const hidden = hideRefusedArguments(def.args ?? [], names, def.command);
   return {
-    ...(def.command &&
-    !classifyToolServerLaunch({ command: def.command }).refusal
-      ? { command: def.command }
-      : {}),
+    ...(def.command && !hidden.hideCommand ? { command: def.command } : {}),
     ...(def.args ? { args: hidden.args } : {}),
     ...(hidden.hiddenIndexes.length
       ? { hiddenArgumentIndexes: hidden.hiddenIndexes }
@@ -1326,15 +1323,23 @@ function addressContainsTokenMarker(value: string): boolean {
 export function toolServerConfigIssue(input: {
   transport?: ToolDef['transport'];
   command?: string;
-  args?: readonly string[];
+  args?: readonly unknown[];
   endpoint?: string;
   headers?: unknown;
   secureEnvNames?: readonly string[];
 }): ToolServerConfigIssue | undefined {
   if (input.headers !== undefined) return 'headers';
-  if (input.args?.some((arg) => arg.includes(HIDDEN_ARGUMENT)))
+  if (
+    input.args &&
+    (!Array.isArray(input.args) ||
+      input.args.some(
+        (arg) => typeof arg === 'string' && arg.includes(HIDDEN_ARGUMENT),
+      ))
+  )
     return 'definition';
-  if (classifyToolServerLaunch(input).refusal) return 'arguments';
+  const { refusal } = classifyToolServerLaunch(input);
+  if (refusal)
+    return refusal.rule === 'definition' ? 'definition' : 'arguments';
   if (input.transport === 'stdio' || (!input.transport && input.command)) {
     if (
       !input.command?.trim() ||

@@ -1,6 +1,5 @@
 import { toolServerConfigIssue } from '@kontourai/station-contracts/tool';
 import {
-  classifyToolServerLaunch,
   hideRefusedArguments,
   type MoveToolServerArgument,
 } from '@kontourai/station-contracts/tool-server-arguments';
@@ -301,21 +300,29 @@ function ToolServerEditor({
     text: string;
   } | null>(null);
   const saved = detail.data;
-  const legacy =
-    saved?.args && !saved.hiddenArgumentIndexes
-      ? hideRefusedArguments(saved.args, secureFieldNames(saved))
-      : undefined;
-  const savedLaunch = saved && {
-    ...saved,
-    env: undefined,
-    secretEnv: undefined,
-    ...(classifyToolServerLaunch({ command: saved.command }).refusal
-      ? { command: undefined }
-      : {}),
-    ...(legacy?.hiddenIndexes.length
-      ? { args: legacy.args, hiddenArgumentIndexes: legacy.hiddenIndexes }
-      : {}),
-  };
+  const launch =
+    saved &&
+    hideRefusedArguments(
+      saved.args ?? [],
+      secureFieldNames(saved),
+      saved.command,
+    );
+  const savedLaunch = saved &&
+    launch && {
+      ...saved,
+      env: undefined,
+      secretEnv: undefined,
+      ...(launch.hideCommand ? { command: undefined } : {}),
+      ...(saved.args && { args: launch.args }),
+      ...(launch.hiddenIndexes.length > 0 && {
+        hiddenArgumentIndexes: [
+          ...new Set([
+            ...(saved.hiddenArgumentIndexes ?? []),
+            ...launch.hiddenIndexes,
+          ]),
+        ],
+      }),
+    };
   const form = draft ?? savedLaunch;
   const server = {
     ...(form ?? { kind: 'mcp' as const, id }),

@@ -8,7 +8,7 @@ import {
 import { useId, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
-import { argumentRefusalMessage } from './pastedSecrets';
+import { argumentRefusalMessage, CONFIG_MESSAGES } from './pastedSecrets';
 
 const EMPTY_ARGS: readonly string[] = [];
 
@@ -47,7 +47,7 @@ export function HiddenArgumentRows({
         isSafeToolServerCredentialKey(name) && !secureNames.includes(name),
     ) && new Set(moves.map(({ name }) => name)).size === moves.length;
   return (
-    <div className="content-stack">
+    <div className="content-stack content-stack--sections">
       {moves.map(({ index, name }) => (
         <div className="content-stack" key={index}>
           <div>
@@ -127,9 +127,11 @@ export function ArgumentsField({
   const text =
     editing && editing.args === args ? editing.text : args.join('\n');
   const error =
-    refusal && refusal.index >= 0
-      ? argumentRefusalMessage(refusal.index)
-      : undefined;
+    refusal?.rule === 'definition'
+      ? CONFIG_MESSAGES.definition
+      : refusal && refusal.index >= 0
+        ? argumentRefusalMessage(refusal.index)
+        : undefined;
   const suggestions =
     !hidden && !multiline && onMove
       ? toolServerArgumentSuggestions(args, secureNames).filter(
@@ -237,41 +239,45 @@ export function ArgumentsField({
               .join(', ') +
             '.'}
       </div>
-      {suggestions.map(({ index }) => (
-        <div className="content-stack" key={index}>
-          <div>
-            <span className="editor-label">Argument {index + 1}</span>
-            <p className="editor-field-hint">
-              This might be a secret. Move it to a secure field?
-            </p>
-          </div>
-          <ActionRow
-            label={'Argument ' + (index + 1)}
-            overflowLabel="More suggestion actions"
-            primary={
-              <Button
-                disabled={disabled}
-                aria-label={
-                  'Move argument ' + (index + 1) + ' to a secure field'
+      {suggestions.length > 0 && (
+        <div className="content-stack content-stack--sections">
+          {suggestions.map(({ index }) => (
+            <div className="content-stack" key={index}>
+              <div>
+                <span className="editor-label">Argument {index + 1}</span>
+                <p className="editor-field-hint">
+                  This might be a secret. Move it to a secure field?
+                </p>
+              </div>
+              <ActionRow
+                label={'Argument ' + (index + 1)}
+                overflowLabel="More suggestion actions"
+                primary={
+                  <Button
+                    disabled={disabled}
+                    aria-label={
+                      'Move argument ' + (index + 1) + ' to a secure field'
+                    }
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => move(index)}
+                  >
+                    Move
+                  </Button>
                 }
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => move(index)}
-              >
-                Move
-              </Button>
-            }
-            secondary={
-              <Button
-                disabled={disabled}
-                aria-label={'Keep as setting for argument ' + (index + 1)}
-                onClick={() => setKept({ ...kept, [index]: args[index] })}
-              >
-                Keep as setting
-              </Button>
-            }
-          />
+                secondary={
+                  <Button
+                    disabled={disabled}
+                    aria-label={'Keep as setting for argument ' + (index + 1)}
+                    onClick={() => setKept({ ...kept, [index]: args[index] })}
+                  >
+                    Keep as setting
+                  </Button>
+                }
+              />
+            </div>
+          ))}
         </div>
-      ))}
+      )}
     </div>
   );
 }

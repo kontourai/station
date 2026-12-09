@@ -678,7 +678,7 @@ test.each([
       await expect(
         connectMCP(child, { singleStdioProcess: true }),
       ).rejects.toThrow(
-        'Open the tool server and fill in the missing secure field.',
+        'Open the tool server and fill in the missing secure field under Environment.',
       );
       await expect(readFile(marker, 'utf8')).rejects.toMatchObject({
         code: 'ENOENT',

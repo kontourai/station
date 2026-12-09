@@ -23,7 +23,7 @@ const SHELL_WORD = /(?:[^\s"';|&]+|"[^"]*"|'[^']*')+|[;&|]/g;
 
 export const HIDDEN_ARGUMENT = '[Hidden tool-server argument]';
 export const MISSING_TOOL_SERVER_ARGUMENT_VALUE =
-  'A secure field used in the tool server arguments has no value. Open the tool server and fill in the missing secure field.';
+  'A secure field used in the tool server arguments has no value. Open the tool server and fill in the missing secure field under Environment.';
 
 export type ToolServerArgumentRule =
   | 'R1'
@@ -34,7 +34,7 @@ export type ToolServerArgumentRule =
   | 'R6'
   | 'R7';
 export type ToolServerArgumentRefusal = {
-  rule: ToolServerArgumentRule;
+  rule: ToolServerArgumentRule | 'definition';
   /** Zero-based value argument, or -1 for the command. */
   index: number;
 };
@@ -225,18 +225,21 @@ function jsonRule(
 
 type ArgumentValue = { value: string; index: number };
 function flagValue(
-  args: readonly string[],
+  args: readonly unknown[],
   index: number,
   inline?: string,
 ): ArgumentValue | undefined {
   if (inline !== undefined) return { value: inline, index };
   const next = args[index + 1];
-  if (next !== undefined && !next.startsWith('-'))
+  if (typeof next === 'string' && !next.startsWith('-'))
     return { value: next, index: index + 1 };
 }
 
-function headerEntries(args: readonly string[], index: number) {
-  const source = args[index].trim();
+function headerEntries(
+  args: readonly unknown[],
+  index: number,
+  source: string,
+) {
   const flag = HEADER_FLAG.exec(source);
   const input = flag
     ? flagValue(args, index, flag[1] || undefined)
@@ -267,22 +270,29 @@ function headerEntries(args: readonly string[], index: number) {
 }
 
 function classifyArgumentList(
-  args: readonly string[],
+  args: readonly unknown[],
   names: readonly string[],
   command = false,
 ): ToolServerArgumentRefusal[] {
+  if (!Array.isArray(args))
+    throw new TypeError('Tool server arguments must be an array.');
   const results = new Map<number, ToolServerArgumentRefusal>();
-  function refuse(rule: ToolServerArgumentRule, index: number) {
+  function refuse(rule: ToolServerArgumentRefusal['rule'], index: number) {
     if (!results.has(index)) results.set(index, { rule, index });
   }
   for (let index = 0; index < args.length; index++) {
-    const arg = args[index].trim();
+    const raw = args[index];
+    if (typeof raw !== 'string') {
+      refuse('definition', index);
+      continue;
+    }
+    const arg = raw.trim();
     const flag = FLAG.exec(arg);
     const value = flag?.[2] ?? arg;
     const url = urlRule(value, names);
     if (TOKEN_PREFIX.test(withoutSecureReferences(arg, names)) || url === 'R1')
       refuse('R1', index);
-    for (const header of headerEntries(args, index)) {
+    for (const header of headerEntries(args, index, arg)) {
       if (TOKEN_PREFIX.test(withoutSecureReferences(header.value, names)))
         refuse('R1', header.index);
       if (credentialName(header.name) && material(header.value, names))
@@ -321,53 +331,76 @@ function classifyArgumentList(
   return [...results.values()].sort((a, b) => a.index - b.index);
 }
 
-function classifyArguments(
-  args: readonly string[],
-  names: readonly string[],
-  command?: string,
-): ToolServerArgumentRefusal[] {
+function withArgumentSafety<T>(check: () => T): T | undefined {
   try {
-    if (command) {
-      if (TOKEN_PREFIX.test(command)) return [{ rule: 'R1', index: -1 }];
-      const tokens = (command.match(SHELL_WORD) ?? []).map((token) =>
-        token.replace(/(["'])(.*?)\1/g, '$2'),
-      );
-      const first = classifyArgumentList(tokens, [], true)[0];
-      if (first) return [{ rule: first.rule, index: -1 }];
-    }
-    return classifyArgumentList(args, names);
+    return check();
   } catch {
     console.warn('Could not classify tool server arguments.');
-    return [];
+    return undefined;
   }
+}
+
+function classifyCommand(
+  command: string | undefined,
+): ToolServerArgumentRefusal | undefined {
+  if (!command) return;
+  if (TOKEN_PREFIX.test(command)) return { rule: 'R1', index: -1 };
+  const tokens = (command.match(SHELL_WORD) ?? []).map((token) =>
+    token.replace(/(["'])(.*?)\1/g, '$2'),
+  );
+  const first = classifyArgumentList(tokens, [], true)[0];
+  return first && { rule: first.rule, index: -1 };
 }
 
 export function classifyToolServerLaunch(input: {
   command?: string;
-  args?: readonly string[];
+  args?: readonly unknown[];
   secureEnvNames?: readonly string[];
 }): { refusal?: ToolServerArgumentRefusal } {
-  return {
-    refusal: classifyArguments(
-      input.args ?? [],
-      input.secureEnvNames ?? [],
-      input.command,
-    )[0],
-  };
+  return (
+    withArgumentSafety(() => ({
+      refusal:
+        classifyCommand(input.command) ??
+        classifyArgumentList(input.args ?? [], input.secureEnvNames ?? [])[0],
+    })) ?? { refusal: { rule: 'definition', index: -1 } }
+  );
 }
 
 export function hideRefusedArguments(
-  args: readonly string[],
+  args: readonly unknown[],
   secureEnvNames: readonly string[],
-) {
-  const hiddenIndexes = classifyArguments(args, secureEnvNames).map(
-    ({ index }) => index,
-  );
+  command?: string,
+): {
+  args: string[];
+  hiddenIndexes: number[];
+  hideCommand?: boolean;
+  classificationFailed?: boolean;
+} {
+  const commandCheck = withArgumentSafety(() => ({
+    refusal: classifyCommand(command),
+  }));
+  const projection =
+    commandCheck &&
+    withArgumentSafety(() => {
+      const hidden = new Set(
+        classifyArgumentList(args, secureEnvNames).map(({ index }) => index),
+      );
+      return {
+        args: Array.from(args, (arg, index) =>
+          typeof arg === 'string' && !hidden.has(index) ? arg : HIDDEN_ARGUMENT,
+        ),
+        hiddenIndexes: [...hidden],
+      };
+    });
+  const hideCommand = !commandCheck || Boolean(commandCheck.refusal);
+  if (projection) return { ...projection, ...(hideCommand && { hideCommand }) };
+
+  const count = Array.isArray(args) ? args.length : 0;
   return {
-    args: args.map((arg, index) =>
-      hiddenIndexes.includes(index) ? HIDDEN_ARGUMENT : arg,
-    ),
-    hiddenIndexes,
+    args: Array.from({ length: count }, () => HIDDEN_ARGUMENT),
+    hiddenIndexes: Array.from({ length: count }, (_, index) => index),
+    classificationFailed: true,
+    ...(hideCommand && { hideCommand }),
   };
 }
 
@@ -379,14 +412,22 @@ type SuggestionKind =
   | 'unbacked-reference';
 
 export function toolServerArgumentSuggestions(
-  args: readonly string[],
+  args: readonly unknown[],
+  secureEnvNames: readonly string[],
+): { index: number; kind: SuggestionKind }[] {
+  return withArgumentSafety(() => suggestArguments(args, secureEnvNames)) ?? [];
+}
+
+function suggestArguments(
+  args: readonly unknown[],
   secureEnvNames: readonly string[],
 ): { index: number; kind: SuggestionKind }[] {
   const excluded = new Set(
-    hideRefusedArguments(args, secureEnvNames).hiddenIndexes,
+    classifyArgumentList(args, secureEnvNames).map(({ index }) => index),
   );
   const suggestions = new Map<number, SuggestionKind>();
   for (const [index, arg] of args.entries()) {
+    if (typeof arg !== 'string') continue;
     const references = secureReferenceNames([arg]);
     if (
       references.length &&
@@ -399,10 +440,12 @@ export function toolServerArgumentSuggestions(
       if (field && material(field.value, secureEnvNames))
         suggestions.set(field.index, 'flag');
     }
-    for (const header of headerEntries(args, index)) {
+    for (const header of headerEntries(args, index, arg.trim())) {
+      const setting = args[header.index];
       if (
         !credentialName(header.name) &&
-        !URL_AUTHORITY.test(args[header.index]) &&
+        typeof setting === 'string' &&
+        !URL_AUTHORITY.test(setting) &&
         material(header.value, secureEnvNames).length >= 24
       ) {
         suggestions.set(header.index, 'header');

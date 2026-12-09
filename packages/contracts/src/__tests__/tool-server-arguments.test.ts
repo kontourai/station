@@ -65,7 +65,7 @@ test.each([
   },
 );
 
-test('classifies arbitrary strings without throwing in writes, reads or suggestions', () => {
+test('classifies arbitrary strings without throwing or warning in writes, reads or suggestions', () => {
   const samples = [
     '',
     unparsedFixtureUrlArgument,
@@ -105,27 +105,59 @@ test('classifies arbitrary strings without throwing in writes, reads or suggesti
     samples.push(sample % 3 === 0 ? JSON.stringify({ url: value }) : value);
   }
 
-  for (const value of samples) {
-    expect(() => classifyToolServerLaunch({ command: value })).not.toThrow();
-    expect(() => classifyToolServerLaunch({ args: [value] })).not.toThrow();
-    expect(() => hideRefusedArguments([value], [])).not.toThrow();
-    expect(() => toolServerArgumentSuggestions([value], [])).not.toThrow();
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    for (const value of samples) {
+      expect(() => classifyToolServerLaunch({ command: value })).not.toThrow();
+      expect(() => classifyToolServerLaunch({ args: [value] })).not.toThrow();
+      expect(() => hideRefusedArguments([value], [])).not.toThrow();
+      expect(() => toolServerArgumentSuggestions([value], [])).not.toThrow();
+    }
+    expect(warning).not.toHaveBeenCalled();
+  } finally {
+    warning.mockRestore();
   }
 });
 
-test('unexpected classifier failures return no finding and log only a fixed warning', () => {
+test('a non-string argument is refused and suggestions survive beside it', () => {
+  const args = [8080, 'X-API-Key: ' + fixtureArgumentSecret, '--auth=none'];
+  expect(toolServerConfigIssue({ command: 'fixture', args })).toBe(
+    'definition',
+  );
+  expect(hideRefusedArguments(args, [])).toEqual({
+    args: [HIDDEN_ARGUMENT, HIDDEN_ARGUMENT, '--auth=none'],
+    hiddenIndexes: [0, 1],
+  });
+  expect(toolServerArgumentSuggestions(args, [])).toEqual([
+    { index: 2, kind: 'flag' },
+  ]);
+});
+
+test('unexpected classifier failures refuse the launch, hide every argument and log only a fixed warning', () => {
   const parser = vi.spyOn(URLSearchParams.prototype, Symbol.iterator);
   const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
   try {
-    parser.mockImplementationOnce(() => {
+    parser.mockImplementation(() => {
       throw new Error(fixtureArgumentSecret);
     });
-    expect(
-      classifyToolServerLaunch({ args: ['https://example.test?x=1'] }).refusal,
-    ).toBeUndefined();
-    expect(warning.mock.calls).toEqual([
-      ['Could not classify tool server arguments.'],
-    ]);
+    const args = [
+      'https://example.test?x=1',
+      'before',
+      'X-API-Key: ' + fixtureArgumentSecret,
+    ];
+    expect(toolServerConfigIssue({ command: 'fixture', args })).toBe(
+      'definition',
+    );
+    expect(hideRefusedArguments(args, [])).toMatchObject({
+      args: args.map(() => HIDDEN_ARGUMENT),
+      hiddenIndexes: [0, 1, 2],
+    });
+    expect(toolServerArgumentSuggestions(args, [])).toEqual([]);
+    expect(warning.mock.calls).toEqual(
+      Array.from({ length: 3 }, () => [
+        'Could not classify tool server arguments.',
+      ]),
+    );
   } finally {
     parser.mockRestore();
     warning.mockRestore();

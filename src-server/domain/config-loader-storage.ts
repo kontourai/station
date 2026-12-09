@@ -336,9 +336,18 @@ function moveHiddenArguments(
   const secure = toolServerSecureEnvironmentNames(current);
   const names = new Set(secure);
   for (const name of Object.keys(current.env ?? {})) names.add(name);
-  for (const name of secureReferenceNames(current.args ?? [])) names.add(name);
-  const args = [...(current.args ?? [])];
-  const hidden = new Set(hideRefusedArguments(args, secure).hiddenIndexes);
+  const storedArgs = current.args ?? [];
+  const projection = hideRefusedArguments(storedArgs, secure, current.command);
+  if (
+    projection.classificationFailed ||
+    storedArgs.some((arg) => typeof arg !== 'string')
+  )
+    throw new Error(
+      'Replace the tool server arguments before moving them to secure fields.',
+    );
+  for (const name of secureReferenceNames(storedArgs)) names.add(name);
+  const args = [...storedArgs];
+  const hidden = new Set(projection.hiddenIndexes);
   const secrets: Record<string, string> = Object.create(null);
   for (const { index, name } of moves) {
     if (!hidden.delete(index) || names.has(name))
