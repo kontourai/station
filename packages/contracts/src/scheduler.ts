@@ -484,6 +484,8 @@ export interface AddJobOpts {
   target?: SchedulerAutomationTarget;
   /** See {@link SchedulerJob.projectId}. */
   projectId?: string;
+  /** Server-only: create the schedule paused. */
+  enabled?: boolean;
   /** Server-only: the route records the admitted creator. */
   createdBy?: SchedulerAutomationCreator;
   /**

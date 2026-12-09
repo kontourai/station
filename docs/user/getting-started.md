@@ -209,7 +209,14 @@ replies, continue chats, and review work. Start on your computer:
 
 Scanning a pairing code on the phone needs a reachable HTTPS address, such as
 the computer's Tailscale HTTPS address, which Station lists first when it is
-configured. Both devices still need access to that address.
+configured. Both devices still need access to that address. With the
+**Reachable from Connect a device** preview on (**Settings → Advanced →
+Feature previews**), a computer without such an address says why instead of
+asking you to type one. When Tailscale is installed and signed in on the
+computer and the phone, choose **Make reachable on my tailnet**: Station shares
+itself on your tailnet on a free HTTPS port, checks the address, and shows the
+code. **More options → Stop sharing on my tailnet** undoes it. See
+[Connections](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#make-this-station-reachable-from-connect-a-device).
 
 For local network access, enable **Settings → Pairing → Discover this Station
 nearby** on the computer, then choose **Find nearby Stations** on the native phone
@@ -630,6 +637,16 @@ show what **Start** will use:
   Preview is on, and **Copy link to this draft** while
   [**Prompt links**](settings.md#feature-previews) is on; with both off there
   is no **⋯**.
+
+With [**Start on several models**](settings.md#feature-previews) enabled, open
+**Agent & model** in the chat dock and choose **Add model** next to **Model**.
+In a worktree Project on this Station, you can pick up to four models for
+the same request. If the current branch has no commit, make a first commit
+to use **Add model**.
+Station starts them in order. Each accepted chat must confirm its own
+worktree before Station starts another. Each chat bills separately. If you
+pick permissions, Add model only offers engines that can use them. Reloading
+the page drops any starts Station has yet to send and shows no notice.
 
 The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;

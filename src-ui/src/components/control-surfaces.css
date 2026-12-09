@@ -2542,6 +2542,16 @@
 }
 
 @container (max-width: 640px) {
+  /* A long model label can reserve a full line before Send is placed. */
+  .chat-input
+    .chat-controls-row:has(> .autopilot-chip):has(
+      > .chat-input__send-group
+        .chat-input__submit-controls:not([data-concealed])
+    )
+    > .composer-choices.chat-input__settings {
+    flex: 1 1 min(50%, 210px);
+  }
+
   :root:has(.windows-caption)
     .app-toolbar
     .app-toolbar__palette-entry:not(.app-toolbar__palette-entry--compact) {

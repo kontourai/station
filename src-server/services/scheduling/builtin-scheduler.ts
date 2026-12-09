@@ -334,6 +334,7 @@ export interface BuiltinSchedulerOptions {
    * fails without invoking anything (hosted, or no inbox).
    */
   conversationRuns?: ScheduledConversationRunner;
+  jobRefusal?(job: StoredSchedulerJob): string | undefined;
   notificationService?: NotificationService | null;
   integrationSecretResolver?: IntegrationSecretResolver;
   onActionableMonitor?: (input: {
@@ -1072,7 +1073,8 @@ export class BuiltinScheduler implements ISchedulerProvider {
     | ((job: StoredSchedulerJob) => boolean)
     | undefined {
     const hold = this.options.projectHold;
-    if (!hold) return undefined;
+    const refused = this.options.jobRefusal;
+    if (!hold) return refused && ((job) => refused(job) !== undefined);
     let ids: ReadonlySet<string>;
     let slugs: ReadonlySet<string>;
     let runsEnabled: boolean;
@@ -1083,10 +1085,12 @@ export class BuiltinScheduler implements ISchedulerProvider {
     } catch {
       // Unknown Project state holds Project work rather than running it.
       return (job) =>
+        refused?.(job) !== undefined ||
         Boolean(job.projectId) ||
         (job.target?.kind === 'dedicated' && Boolean(job.target.workspace));
     }
     return (job) => {
+      if (refused?.(job) !== undefined) return true;
       if (job.projectId)
         return (
           !runsEnabled ||
@@ -1373,7 +1377,10 @@ export class BuiltinScheduler implements ISchedulerProvider {
             id,
           }),
         );
-        const monitorResult = await this.executeExternalMonitor(receipt);
+        const refusal = this.options.jobRefusal?.(job);
+        const monitorResult = refusal
+          ? undefined
+          : await this.executeExternalMonitor(receipt);
         const result =
           monitorResult ??
           (await executeSchedulerJobAttempt({
@@ -1384,6 +1391,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
             maxAttempts,
             startedAt: receipt.startedAt,
             receipt,
+            refusal,
             turnAdapter: job.projectId
               ? this.projectTurnAdapter(job.projectId, job.name)
               : this.options.turnAdapter,
@@ -2084,7 +2092,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
             budget: normalizeMonitorBudget(opts.monitor.budget),
           }
         : undefined,
-      enabled: !initiallyDisabled,
+      enabled: !initiallyDisabled && (opts.enabled ?? true),
       createdAt,
     });
     // An explicit slug is the caller's identity: a taken one is refused. A
@@ -2403,6 +2411,8 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (existing.kind === 'unavailable') return undefined;
     const job = existing.value.find((candidate) => candidate.name === target);
     if (!job || !predicate(job)) return undefined;
+    const refusal = this.options.jobRefusal?.(job);
+    if (refusal) return refusal;
     return job.projectId &&
       this.options.projectHold?.projectRunsEnabled?.() === false
       ? `Job '${target}' is a Project schedule. Enable Project schedules in Settings → Advanced → Feature previews to run it.`
