@@ -64,8 +64,7 @@ export function agentRunsOn(
   const accountRef =
     agent.execution?.credentialProfileRef ?? accounts?.activeProfileRef;
   const account =
-    accounts &&
-    (accounts.accounts.length > 1 || agent.execution?.credentialProfileRef)
+    accounts && accounts.accounts.length > 1
       ? accounts.accounts.find((item) => item.ref === accountRef)?.label
       : undefined;
   const modelSelection = resolveEngineCapabilityMatrix(

@@ -252,6 +252,15 @@ test.each([1440, 390])(
         await page
           .getByRole('heading', { name: 'What Release reviewer is made of' })
           .waitFor();
+        if (!mobile) {
+          const tops = await page
+            .locator('.agent-overview__parts .page-row__label')
+            .evaluateAll((labels) =>
+              labels.map((label) => label.getBoundingClientRect().top),
+            );
+          expect(tops).toHaveLength(4);
+          expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
+        }
         await capture('agent-overview');
         await page
           .getByText('69% left this week on Example account', { exact: true })
@@ -288,12 +297,32 @@ test.each([1440, 390])(
         await page
           .getByRole('heading', { name: 'Built into Station' })
           .waitFor();
-        expect(
-          await page
-            .getByRole('button', { name: 'Delete', exact: true })
-            .count(),
-        ).toBe(0);
+        await page.getByText('Ready-made', { exact: true }).waitFor();
         await capture('agent-station-assistant');
+        if (!mobile) {
+          const actions = page.getByRole('button', {
+            name: 'More actions',
+            exact: true,
+          });
+          await actions.click();
+          const menu = page.getByRole('menu', { name: 'More actions' });
+          await menu
+            .getByRole('menuitem', { name: 'Duplicate', exact: true })
+            .waitFor();
+          expect(
+            await menu
+              .getByRole('menuitem', { name: 'Delete', exact: true })
+              .count(),
+          ).toBe(0);
+          await page.keyboard.press('Escape');
+          await menu.waitFor({ state: 'hidden' });
+        } else {
+          expect(
+            await page
+              .getByRole('button', { name: 'Delete', exact: true })
+              .count(),
+          ).toBe(0);
+        }
 
         for (const [section, label] of [
           ['instructions', 'Instructions'],
@@ -314,6 +343,15 @@ test.each([1440, 390])(
           await capture(`agent-${section}`);
 
           if (section === 'tools') {
+            const server = page.getByText('Reports', { exact: true });
+            const chooseTools = page.getByRole('button', {
+              name: 'Choose tools',
+            });
+            const [serverBox, actionBox] = await Promise.all([
+              server.boundingBox(),
+              chooseTools.boundingBox(),
+            ]);
+            expect(Math.abs(serverBox!.x - actionBox!.x)).toBeLessThan(2);
             await page
               .getByRole('combobox', { name: 'Approval for Reports' })
               .selectOption('always');

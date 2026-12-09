@@ -28,7 +28,8 @@
   gap: var(--k-space-3);
 }
 
-.agent-overview__part {
+.agent-overview__parts > .agent-overview__part.page-row {
+  padding-block: var(--k-space-3);
   border: 1px solid var(--k-border);
   border-radius: var(--k-radius-md);
 }
@@ -76,7 +77,12 @@
 }
 
 .agent-page__tool-action {
-  padding-inline: 0;
+  min-block-size: var(--touch-target-min, 0px);
+}
+
+.agent-page__tool-action:disabled {
+  color: var(--k-text-muted);
+  cursor: default;
 }
 
 .agent-page__tool-action + .agent-page__tool-action {

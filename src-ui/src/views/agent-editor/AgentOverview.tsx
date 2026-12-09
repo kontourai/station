@@ -273,7 +273,10 @@ export function AgentOverview({
   return (
     <div className="agent-overview page-columns">
       <div className="page-columns__main">
-        <PageSection title={`What ${agent.name} is made of`}>
+        <PageSection
+          title={`What ${agent.name} is made of`}
+          bodyClassName="content-stack"
+        >
           <p className="editor-hint">{AGENT_DEFINITION}</p>
           <div className="agent-overview__parts">
             {parts.map(({ tab, label, body, detail }) => (

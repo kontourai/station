@@ -282,17 +282,17 @@ function ToolsTab({
                 )
               }
             >
-              <Button
-                variant="ghost"
-                className="agent-page__tool-action"
+              <button
+                type="button"
+                className="inline-link agent-page__tool-action"
                 disabled={disabled || !source || replaced}
                 onClick={() => setChoosing(id)}
               >
                 Choose tools
-              </Button>
-              <Button
-                variant="ghost"
-                className="agent-page__tool-action"
+              </button>
+              <button
+                type="button"
+                className="inline-link agent-page__tool-action"
                 disabled={disabled}
                 aria-label={`Remove ${name}`}
                 onClick={() =>
@@ -300,7 +300,7 @@ function ToolsTab({
                 }
               >
                 Remove
-              </Button>
+              </button>
             </PageRow>
           );
         })}
