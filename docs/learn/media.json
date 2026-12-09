@@ -4,12 +4,12 @@
     {
       "path": "docs/learn/media/project-with-task.png",
       "kind": "image",
-      "digest": "96ed08bbc062d90bd46cca90dfecb0b61164656cf753781781906fb942004548",
+      "digest": "2656b05c26270500ca9f4ce69e357b3700c11fb4cafec834da6c3a2a9e352769",
       "alt": "A Project Tasks view with one saved Task in Backlog.",
       "caption": "A saved Task in the Project backlog.",
       "scenario": "Create durable work",
-      "evidence": "Actual isolated production server/UI built from clean 5bd968d773dafdec23f9bd7223b1505c11d435c3. Sample Project and Task created through shipped HTTP APIs; browser selected Backlog. Screenshot inspected at 1440px, dark theme; a separate 390px check had no horizontal overflow. No Agent dispatched for this sample. Other sidebar entries are synthetic isolated-home fixtures. This frame proves the pictured saved Task and navigation only; no provider, native, hosted or release qualification.",
-      "capturedRevision": "5bd968d773dafdec23f9bd7223b1505c11d435c3",
+      "evidence": "Isolated built Station server and UI. Created the sample Project and Task through the shipped HTTP APIs, opened Tasks, expanded Backlog and observed the stored Task. Captured at 1440px in dark theme. Used a synthetic Station name and substituted the account display name in the browser status response. This frame records saved work and navigation. Dispatch and external providers were outside the capture.",
+      "capturedRevision": "1ccb28c8e27632b52a3a98fc0be8fd6e06916c93",
       "documents": [
         "docs/guides/starter-work.md",
         "docs/learn/walkthroughs.md",
@@ -49,12 +49,12 @@
     {
       "path": "docs/learn/media/inspect-request.png",
       "kind": "image",
-      "digest": "389dbc299fc8f8e384fc666d4f6c3672e754181f5b0e794840211746d9c28cc7",
+      "digest": "f30a8263d3898f2dfe5bb41129f64f79e16ce1d96ec52373892863e7825d6e79",
       "alt": "A request inspector shows the tool scope and Approve once and Deny controls.",
       "caption": "Inspect a request before answering it.",
       "scenario": "Notifications \u2192 Inspect request",
-      "evidence": "Actual UI, request routes and event store with a controlled provider and sample display name. No decision or external effect in this capture. Historical navigation chrome: captured before the Quiet tree workspace map. This illustrates the stated central feature, not current sidebar/header appearance. Background bulk-dismiss wording predates the current eligible-items labels; this is historical request-inspection illustration, not proof of current bulk-dismiss wording or behavior.",
-      "capturedRevision": "e50107efd7a687b41e383d5503f576bd4651d1e0",
+      "evidence": "Isolated built Station UI with real Hono, OrchestrationService and SQLite behind a controlled fixture. Opened the fixture request through Notifications and checked Deny, Approve once and Close. Used a synthetic Station name and substituted the account display name in the browser status response. The capture stops before any decision.",
+      "capturedRevision": "1ccb28c8e27632b52a3a98fc0be8fd6e06916c93",
       "documents": [
         "docs/guides/starter-work.md",
         "docs/learn/walkthroughs.md",
@@ -64,12 +64,12 @@
     {
       "path": "docs/learn/media/inspect-request.webm",
       "kind": "video",
-      "digest": "68ed6d502d61927620ae4a11318850468067d16adc236e8e7a4e7105c9b97147",
+      "digest": "bdf4dbecd307362832a96034579945b6577cf8bf5140051c5ae45384bf76815b",
       "alt": "Open the request inspector, expand Request identity and close it without deciding.",
       "caption": "Open Inspect request, expand Request identity, then Close. No decision is made.",
       "scenario": "Notifications \u2192 Inspect request",
-      "evidence": "14.20-second silent recording of actual request inspection, identity expansion/collapse and close; isolated Hono/OrchestrationService/SQLite request fixture, sample display name only. No approval/denial or provider effect. Actual Continue Without Setup control used before trim. Temporal trim removes initial loading; raw digest and interval retained. Historical navigation chrome: captured before the Quiet tree workspace map. This illustrates the stated central feature, not current sidebar/header appearance. Background bulk-dismiss wording predates the current eligible-items labels; this is historical request-inspection illustration, not proof of current bulk-dismiss wording or behavior.",
-      "capturedRevision": "f56c28a44bb777b192e033a82c5474ceb54482ad",
+      "evidence": "9.92-second silent Chromium recording from an isolated built Station UI and the exact-request fixture. The clip opens Notifications, inspects the fixture request, expands its identity and closes it. The fixture recorded zero effects. Used a synthetic Station name and substituted the account display name in the browser status response.",
+      "capturedRevision": "1ccb28c8e27632b52a3a98fc0be8fd6e06916c93",
       "documents": [
         "docs/user/getting-started.md",
         "docs/guides/starter-work.md"
