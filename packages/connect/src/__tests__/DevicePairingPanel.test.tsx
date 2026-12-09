@@ -587,6 +587,36 @@ describe('device pairing panels', () => {
     expect(exchangeSignal?.aborted).toBe(true);
   });
 
+  test('names the Station generically while a seeded connection waits for approval', async () => {
+    mockRequesterFetch().mockResolvedValueOnce(
+      response(
+        {
+          environmentId: 'environment-direct',
+          offerId: 'offer-direct',
+          proof: 'proof-direct',
+          requestId: 'request-direct',
+          expiresAt: Date.now() + 60_000,
+        },
+        202,
+      ),
+    );
+    render(
+      <JoinDevicePairingPanel
+        initialMode="direct"
+        directLabel="Default"
+        onApprovalPending={(request) => request}
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+    expect(
+      await screen.findByText('In Notifications on the Station'),
+    ).toBeTruthy();
+    expect(screen.getByText('482 913')).toBeTruthy();
+  });
+
   /**
    * station#1711 — the release blocker. Root cause: the pending exchange was
    * component-local `useState`, discarded on every unmount. Approval is

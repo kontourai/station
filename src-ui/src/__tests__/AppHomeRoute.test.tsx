@@ -975,7 +975,7 @@ describe('App home route resolution', () => {
       hooks.projects = { data: [], isLoading: false, isError: true };
       await act(async () => rerender(<App />));
       expect(
-        screen.getByText('This Station is unavailable right now'),
+        await screen.findByText('This Station is unavailable right now'),
       ).toBeTruthy();
       expect(screen.queryByRole('dialog', { name: 'Route dialog' })).toBeNull();
 

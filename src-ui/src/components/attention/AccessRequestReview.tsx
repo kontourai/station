@@ -24,6 +24,7 @@ import { ConfirmWithPasskey } from '../../views/station/ConfirmWithPasskey';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { PageCallout } from '../PageCallout';
+import './AccessRequestReview.css';
 
 export function AccessRequestReview({
   request,

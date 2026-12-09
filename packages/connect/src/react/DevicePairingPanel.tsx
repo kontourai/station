@@ -574,6 +574,11 @@ export function JoinDevicePairingPanel({
       ? loadPendingExchange(restorableEndpoint, 'direct')
       : null,
   );
+  const requestLabel = directLabel || pending?.targetConnectionLabel;
+  const pendingLabel =
+    requestLabel === 'Default' || requestLabel === pending?.endpoint
+      ? undefined
+      : requestLabel;
   useEffect(() => {
     if (!restorableEndpoint) return;
     let disposed = false;
@@ -811,21 +816,21 @@ export function JoinDevicePairingPanel({
                 completion.reason === 'match_mismatch'
                   ? 'mismatch-access-request'
                   : 'declined-access-request',
-                directLabel,
+                pendingLabel,
               ).message
             : completion.status === 'expired'
               ? pairingStateCopy(
                   pending.requestKind === 'direct'
                     ? 'expired-access-request'
                     : 'expired-pairing-code',
-                  directLabel,
+                  pendingLabel,
                 ).message
               : completion.status === 'unavailable'
                 ? pairingStateCopy(
                     pending.requestKind === 'direct'
                       ? 'unavailable-access-request'
                       : 'unavailable-pairing-code',
-                    directLabel,
+                    pendingLabel,
                   ).message
                 : completion.status === 'identity-changed'
                   ? 'The Station identity changed during pairing.'
@@ -840,7 +845,7 @@ export function JoinDevicePairingPanel({
       disposed = true;
       abort.abort();
     };
-  }, [directLabel, hostOwnsPending, onPaired, pending]);
+  }, [pendingLabel, hostOwnsPending, onPaired, pending]);
 
   const begin = async (offer: ScannedPairingOffer) => {
     if (!httpConsent.allowed) return;
@@ -1148,8 +1153,7 @@ export function JoinDevicePairingPanel({
   };
 
   if (pending?.exchangeAttempt) {
-    const heldLabel =
-      directLabel || pending.targetConnectionLabel || 'The Station';
+    const heldLabel = pendingLabel || 'The Station';
     return (
       <div className="pairing-wait" role="alert">
         <strong>Pairing outcome needs review</strong>
@@ -1206,10 +1210,7 @@ export function JoinDevicePairingPanel({
         <strong role="alert">Number didn’t match</strong>
         <p>
           {ownedMismatch
-            ? pairingStateCopy(
-                'mismatch-access-request',
-                directLabel || pending?.targetConnectionLabel,
-              ).message
+            ? pairingStateCopy('mismatch-access-request', pendingLabel).message
             : error}
         </p>
         <button
@@ -1256,7 +1257,6 @@ export function JoinDevicePairingPanel({
   }
 
   if (pending) {
-    const pendingLabel = directLabel || pending.targetConnectionLabel;
     const target = pendingLabel || 'the Station';
     const matchNumber =
       pending.expiresAt > now && !waitingOnConnection
