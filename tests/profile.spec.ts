@@ -286,10 +286,18 @@ test.describe('Profile retained usage', () => {
     );
     await page.goto('/profile');
     await openDiagnostics(page);
-    await page.getByRole('button', { name: 'Feedback', exact: true }).click();
-    await expect(page.getByText(/^No ratings yet\./)).toBeVisible();
-    await page.getByRole('button', { name: 'Usage', exact: true }).click();
-    await expect(page.getByText('8 (2 err)', { exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: 'Feedback', exact: true }).click();
+    await expect(
+      page
+        .getByRole('tabpanel', { name: 'Feedback' })
+        .getByText(/^No ratings yet\./),
+    ).toBeVisible();
+    await page.getByRole('tab', { name: 'Usage', exact: true }).click();
+    await expect(
+      page
+        .getByRole('tabpanel', { name: 'Usage' })
+        .getByText('8 (2 err)', { exact: true }),
+    ).toBeVisible();
   });
 
   test('an empty retained source shows an honest empty chart and unreported cost', async ({
