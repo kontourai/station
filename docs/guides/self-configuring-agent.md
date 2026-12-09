@@ -1210,8 +1210,8 @@ from the tools offered to that Session. Your explicit instructions take
 precedence over Station's guidance. Engine policy, tool access, and approvals
 still apply.
 
-To turn off the guidance, open the Agent editor's **Tools** tab, open **Tool
-settings**, and switch off **Station instructions**. Station reads this setting
+To turn off the guidance, open the Agent editor's **Tools** tab and switch off
+**Station's instructions**. Station reads this setting
 when it starts an engine, including during recovery. It defaults to on. In
 `agent.json` or a CLI Agent update, set
 `tools.stationInstructions` to `false`. In Station Control, pass
