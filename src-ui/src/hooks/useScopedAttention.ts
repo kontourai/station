@@ -1,11 +1,11 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { useAttentionQuery } from '@kontourai/station-sdk';
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { type QueryClient, QueryClientContext } from '@tanstack/react-query';
+import { useContext, useEffect } from 'react';
 import type { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 
 const knownMirrors = new WeakMap<
-  ReturnType<typeof useQueryClient>,
+  QueryClient,
   { scope: string; ids: Set<string> }
 >();
 
@@ -19,16 +19,17 @@ export function useScopedAttention(
     enabled: !!verified && enabled,
   });
   const attention = verified ? query.data : undefined;
-  const client = useQueryClient();
+  const client = useContext(QueryClientContext);
   const scope = verified
     ? JSON.stringify([verified.apiBase, verified.authorityKey])
     : undefined;
-  const known = knownMirrors.get(client);
+  const known = client && knownMirrors.get(client);
   const mirrors = known?.scope === scope ? known?.ids : undefined;
 
   // The header observes attention before the bell mounts. Keep its request
   // mirrors scoped to the current viewer while the stored read catches up.
   useEffect(() => {
+    if (!client) return;
     if (!scope) {
       knownMirrors.delete(client);
       return;

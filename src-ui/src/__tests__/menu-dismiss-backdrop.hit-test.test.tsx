@@ -184,6 +184,7 @@ vi.mock('../platform/useBundledServerStatus', () => ({
 
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
+  useHostRequestAuthorityScope: () => undefined,
 }));
 
 vi.mock('../views/agent-editor/ToolLibraryContext', () => ({
