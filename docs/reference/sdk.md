@@ -6828,6 +6828,12 @@ own explicit links separately from provider-derived or Task-kept references.
 
 ## Worktree settlement
 
+`@kontourai/station-sdk/project-worktrees` exports
+`getProjectWorktrees(apiBase, slug, options?)`. It reads a Project's kept chat
+worktrees, which ones the caller may discard, the other linked checkouts the
+caller may see, and whether the repository checks were complete.
+See the [client](../../packages/sdk/src/client/project-worktrees.ts).
+
 `@kontourai/station-sdk/worktree-settlement` reads the worktree a chat holds
 and discards it. `getSessionWorktreeSettlement(apiBase, sessionId, options)`
 returns `{settlement, worktree}`; with `inspect: true` it also returns
