@@ -18,6 +18,7 @@ import {
   seedActiveChats,
   seedOrchestrationRoutes,
 } from './helpers/orchestration';
+import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 
 /**
  * #928 coding stack, desktop slice: the Coding layout's centre is a
@@ -1152,9 +1153,60 @@ test.describe('Coding stack — wide (1440px): links, reloads and the Terminal a
     );
   }
 
-  test('a file link in the transcript opens beside Chat with Diff open, with Files open, and with nothing open — never as a history entry', async ({
+  test('a file link in the transcript opens beside Chat with Diff open, with Files open, and with nothing open — never as a history entry with Chat workspace off', async ({
     page,
   }) => {
+    await seedWithTranscriptLink(page);
+    await landOnChat(page);
+    // The transcript renders the path as a file chip: a link named by the
+    // file, titled with the path.
+    const link = centreChat(page).getByRole('link', { name: 'app.ts' });
+    await expect(link).toBeVisible();
+    const length = await historyLength(page);
+
+    // Diff beside Chat.
+    await openCodingView(page, 'Diff');
+    await expect(
+      sidePanel(page).getByRole('heading', { name: 'Diff' }),
+    ).toBeVisible();
+    await link.click();
+    await expect(
+      sidePanel(page).getByRole('heading', { name: 'app.ts' }),
+    ).toBeVisible();
+    await expect(centreChat(page)).toBeVisible();
+    expect(await historyLength(page)).toBe(length);
+    await expect(page).not.toHaveURL(/previewPath=/);
+    await expect(codingViewItem(page, 'app.ts')).toHaveCount(1);
+
+    // Files beside Chat: a link is not the pane's own row; the preview that
+    // is already open is shown, not opened again.
+    await openCodingView(page, 'Files');
+    await expect(sidePanel(page).locator('.file-tree-panel')).toBeVisible();
+    await link.click();
+    await expect(
+      sidePanel(page).getByRole('heading', { name: 'app.ts' }),
+    ).toBeVisible();
+    await expect(codingViewItem(page, 'app.ts')).toHaveCount(1);
+    expect(await historyLength(page)).toBe(length);
+
+    // Nothing beside Chat.
+    await codingViewItem(page, 'app.ts').click();
+    await expect(sidePanel(page)).toBeHidden();
+    await link.click();
+    await expect(sidePanel(page)).toBeVisible();
+    await expect(
+      sidePanel(page).getByRole('heading', { name: 'app.ts' }),
+    ).toBeVisible();
+    expect(await historyLength(page)).toBe(length);
+    await expect(
+      page.getByRole('region', { name: 'File preview', exact: true }),
+    ).toHaveCount(0);
+  });
+
+  test('a file link in the transcript opens beside Chat with Diff open, with Files open, and with nothing open — never as a history entry with Chat workspace on', async ({
+    page,
+  }) => {
+    await enableChatWorkspacePreview(page);
     await seedWithTranscriptLink(page);
     await landOnChat(page);
     // The transcript renders the path as a file chip: a link named by the
@@ -1172,6 +1224,7 @@ test.describe('Coding stack — wide (1440px): links, reloads and the Terminal a
     });
     const expectPreviewBesideChat = async () => {
       await expect(preview).toHaveCount(1);
+      await expect(codingViewItem(page, 'app.ts')).toHaveCount(0);
       await expect(preview.getByText('app.ts', { exact: true })).toBeVisible();
       await expect(source).toContainText('export const app = true;');
       await expect(centreChat(page)).toBeVisible();
