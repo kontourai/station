@@ -35,8 +35,10 @@ vi.mock('../react/QRDisplay', () => ({
 // a device that may ask for access anywhere, as the packaged app can.
 vi.mock('../core/devicePairing', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../core/devicePairing')>()),
-  checkPairingAddress: async () => ({ state: 'unchecked' as const }),
   accessRequestNeedsOwnAddress: () => false,
+}));
+vi.mock('../core/pairingAddressCheck', () => ({
+  checkPairingAddress: async () => ({ state: 'unchecked' as const }),
 }));
 
 beforeEach(() => {

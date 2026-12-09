@@ -1,0 +1,7 @@
+{
+  "revision": "4999fec02977541c21739aa6614044bf6d35610c",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"connect.md edits narrow the address-check fallback and the browser-link endpoint rule; the glossary's Device and Allowed address definitions are unaffected. No prose change.","inputs":["docs/glossary.md","docs/reference/connect.md"]}
+  ]
+}
