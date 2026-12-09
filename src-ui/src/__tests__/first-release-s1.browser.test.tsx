@@ -430,10 +430,27 @@ test.each([1440, 390])(
               .getByRole('button', { name: 'Save', exact: true })
               .click();
             await page.getByText('Not saved', { exact: true }).waitFor();
-            await page
-              .getByRole('alert', { name: 'Not saved' })
+            const refusal = page.getByRole('alert', { name: 'Not saved' });
+            await refusal
               .getByText(engineChangeRefusal, { exact: true })
               .waitFor();
+            const [callout, form] = await Promise.all([
+              refusal.boundingBox(),
+              page.locator('.agent-page__panel .page-measure').boundingBox(),
+            ]);
+            expect(callout?.x).toBe(form?.x);
+            expect(callout?.width).toBe(form?.width);
+            const textInset = await refusal.evaluate((box) => {
+              const text = box.querySelector('.page-callout__body');
+              if (!text) throw new Error('Expected the refusal text');
+              return (
+                box.getBoundingClientRect().width -
+                text.getBoundingClientRect().width -
+                parseFloat(getComputedStyle(box).paddingInlineStart) -
+                parseFloat(getComputedStyle(box).paddingInlineEnd)
+              );
+            });
+            expect(Math.abs(textInset)).toBeLessThan(1);
             await capture('agent-engine-change-refusal');
             await page
               .getByRole('button', { name: 'Discard', exact: true })

@@ -244,6 +244,7 @@ export function AgentPage({
       {saveRefusal && (
         <PageCallout
           calloutId="agent-save-refused"
+          className="agent-page__save-refusal page-measure"
           tone="error"
           role="alert"
           ariaLabel="Not saved"

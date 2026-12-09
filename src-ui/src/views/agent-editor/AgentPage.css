@@ -5,6 +5,14 @@
   outline: none;
 }
 
+.agent-page__save-refusal .page-callout__text {
+  flex: 1;
+}
+
+.agent-page__save-refusal .page-callout__body {
+  max-inline-size: none;
+}
+
 .agent-page__name {
   display: inline-flex;
   align-items: center;
