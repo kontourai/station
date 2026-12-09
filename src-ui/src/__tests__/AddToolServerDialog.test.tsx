@@ -39,6 +39,17 @@ function mount({
   catalogue?: RegistryItem[];
 } = {}) {
   const calls: Array<{ path: string; body: unknown }> = [];
+  let clientSecretLinked = false;
+  const githubServer = {
+    ...server,
+    id: 'github',
+    displayName: 'GitHub',
+    transport: 'streamable-http',
+    oauthClient: {
+      issuer: 'https://accounts.example.test',
+      clientId: 'fixture-client-id',
+    },
+  };
   _setApiBase('http://station.test');
   vi.stubGlobal(
     'fetch',
@@ -58,12 +69,50 @@ function mount({
             success: true,
             data: {
               execution: {
-                transport: 'http',
+                transport: 'streamable-http',
                 endpoint: 'https://tools.example.test/mcp',
               },
               revision: 'fixture-revision',
             },
           });
+        case '/registry/integrations/install-reviewed':
+        case '/integrations/github/reconnect':
+        case '/integrations/github':
+          return Response.json({
+            success: true,
+            data: {
+              ...githubServer,
+              executionReview: clientSecretLinked
+                ? 'f'.repeat(64)
+                : server.executionReview,
+            },
+          });
+        case '/secret-bindings':
+          return Response.json({
+            success: true,
+            data: [
+              {
+                id: 'fixture-binding',
+                name: 'Fixture app credential',
+                revision: 3,
+                availability: { backend: 'local' },
+              },
+            ],
+          });
+        case '/secret-bindings/integrations/github':
+          return Response.json({
+            success: true,
+            data: {
+              integrationId: 'github',
+              secretEnvBindingIds: {},
+              oauthClientSecretBindingId: clientSecretLinked
+                ? 'fixture-binding'
+                : undefined,
+            },
+          });
+        case '/secret-bindings/fixture-binding/bind':
+          clientSecretLinked = true;
+          return Response.json({ success: true, data: { outcome: 'bound' } });
         case '/integrations/reviewed':
         case '/integrations/reports/environment':
         case '/integrations/reports/reconnect':
@@ -251,4 +300,39 @@ test('GitHub explains the sign-in app and remote token limit before Add', async 
     expect(calls.some(({ path }) => path.endsWith('/review'))).toBe(true),
   );
   expect(calls.every(({ body }) => body === undefined)).toBe(true);
+});
+
+test('catalogue Add links the OAuth client secret through the selected store after saving off', async () => {
+  const { calls } = mount({
+    catalogue: [catalogueItem('GitHub', 'setup-required')],
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /GitHub/ }));
+  fireEvent.change(screen.getByLabelText('Client ID'), {
+    target: { value: 'fixture-client-id' },
+  });
+  fireEvent.change(screen.getByLabelText('Authorization server'), {
+    target: { value: 'https://accounts.example.test' },
+  });
+  const add = screen.getByRole<HTMLButtonElement>('button', {
+    name: 'Add and check',
+  });
+  await waitFor(() => expect(add.disabled).toBe(false));
+  fireEvent.click(add);
+
+  fireEvent.change(
+    await screen.findByLabelText('Client secret', { selector: 'select' }),
+    {
+      target: { value: 'fixture-binding' },
+    },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Link', exact: true }));
+  expect(
+    await screen.findByText('Fixture app credential', { selector: 'span' }),
+  ).toBeTruthy();
+  expect(calls.find(({ path }) => path.endsWith('/bind'))?.body).toEqual({
+    kind: 'mcp-integration-oauth-client',
+    integrationId: 'github',
+    expectedRevision: 3,
+  });
+  expect(screen.getByText('Off')).toBeTruthy();
 });

@@ -57,6 +57,22 @@ const fixture = `
     description: 'Turn the change list into release notes.',
     installed: false, catalog: { kind: 'skills', sourceId: 'fixture', itemId: 'release-notes', revision: '1' },
   };
+  const remote = {
+    id: 'reference-library', kind: 'mcp', displayName: 'Reference Library',
+    transport: 'streamable-http', endpoint: 'https://tools.example.test/mcp',
+    enabled: false, executionReview: 'e'.repeat(64),
+    oauthClient: { issuer: 'https://accounts.example.test', clientId: 'fixture-client' },
+  };
+  const catalogueServer = {
+    id: remote.id, displayName: remote.displayName, installed: false,
+    description: 'Read documents in a shared reference library.',
+    toolOrigin: { kind: 'registry', registryId: 'fixture' },
+    mcpServer: {
+      name: 'test.example/reference-library', version: '1.0',
+      authMode: 'pre-registered-required', unavailable: [],
+      qualification: { state: 'setup-required', summary: 'Create a sign-in app to connect your account.' },
+    },
+  };
   const agent = {
     slug: 'reviewer', name: 'Release reviewer', skills: [skill.name],
     toolsConfig: { mcpServers: ['reports'] },
@@ -68,7 +84,20 @@ const fixture = `
     if (path === '/agents') return Response.json({ success: true, data: [agent] });
     if (path === '/integrations') return Response.json({ success: true, data: [builtIn, report] });
     if (path === '/integrations/reports') return Response.json({ success: true, data: report });
-    if (path === '/registry/integrations') return Response.json({ success: true, data: [] });
+    if (path === '/registry/integrations') return Response.json({ success: true, data: [catalogueServer] });
+    if (path === '/registry/integrations/review') return Response.json({ success: true, data: {
+      execution: { transport: remote.transport, endpoint: remote.endpoint },
+      revision: 'fixture-revision',
+    } });
+    if (path === '/registry/integrations/install-reviewed' ||
+        path === '/integrations/reference-library' ||
+        path === '/integrations/reference-library/reconnect')
+      return Response.json({ success: true, data: remote });
+    if (path === '/secret-bindings/integrations/reference-library')
+      return Response.json({ success: true, data: {
+        integrationId: remote.id, secretEnvBindingIds: {},
+      } });
+
     if (path === '/registry/skills') return Response.json({ success: true, data: [published] });
     if (path.endsWith('/content')) return Response.json({ success: true, data: {
       markdown: '## Draft the notes\\n\\nList the changes readers need to know.',
@@ -171,8 +200,25 @@ test.each([1440, 390])(
         await capture('tool-server-detail');
 
         await open('/customize/tools/new?from=list');
-        await page.getByRole('tab', { name: 'From the list' }).waitFor();
+        const listing = page.getByRole('button', { name: 'Reference Library' });
+        await listing.waitFor();
         await capture('add-tool-server-list');
+        await listing.click();
+        await page.getByRole('heading', { name: 'About' }).waitFor();
+        await capture('add-tool-server-review');
+        await page
+          .getByLabel('Authorization server')
+          .fill('https://accounts.example.test');
+        await page.getByLabel('Client ID').fill('fixture-client');
+        await page
+          .getByRole('button', { name: 'Add and check', exact: true })
+          .click();
+        await page.getByLabel('Client secret').waitFor();
+        await capture('add-tool-server-signin');
+        await page
+          .getByRole('button', { name: 'Close add tool server' })
+          .click();
+        await open('/customize/tools/new');
         await page.getByRole('tab', { name: 'Your own' }).click();
         await page
           .getByRole('textbox', { name: 'MCP configuration' })

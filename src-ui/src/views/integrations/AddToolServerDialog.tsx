@@ -4,6 +4,7 @@ import {
   type IntegrationViewModel,
   useAddReviewedRegistryToolServerMutation,
   useAddReviewedToolServerMutation,
+  useIntegrationQuery,
   useReconnectIntegrationMutation,
   useRegistryItemsQuery,
   useReviewedRegistryToolServerQuery,
@@ -25,6 +26,7 @@ import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
 import { GiveToAgentsPicker } from './GiveToAgentsPicker';
 import { IntegrationEnvironment } from './IntegrationEnvironment';
+import { OAuthClientSecretBinding } from './OAuthClientSection';
 import {
   CONFIG_MESSAGES,
   extractPastedSecrets,
@@ -217,6 +219,16 @@ export function AddToolServerDialog({
     }
   }
 
+  const configureClient =
+    entry?.mcpServer &&
+    ['pre-registered-required', 'token'].includes(entry.mcpServer.authMode);
+  const installed = useIntegrationQuery(added?.id, {
+    enabled: Boolean(configureClient) && Boolean(added) && !working,
+  });
+  const currentReview = configureClient
+    ? installed.data?.executionReview
+    : added?.executionReview;
+
   if (giving && added?.instanceId) {
     return (
       <GiveToAgentsPicker
@@ -231,9 +243,6 @@ export function AddToolServerDialog({
   }
   const action = local ? 'Add and run a check' : 'Add and check';
   const lastCheck = added?.probe && toolServerStatus({ probe: added.probe });
-  const configureClient =
-    entry?.mcpServer &&
-    ['pre-registered-required', 'token'].includes(entry.mcpServer.authMode);
 
   return (
     <Dialog
@@ -252,8 +261,10 @@ export function AddToolServerDialog({
               <Button
                 variant="primary"
                 pending={pending}
-                disabled={working || !added.executionReview}
-                onClick={() => void turnOn(added)}
+                disabled={working || installed.isFetching || !currentReview}
+                onClick={() =>
+                  void turnOn({ ...added, executionReview: currentReview })
+                }
               >
                 Turn on
               </Button>
@@ -300,6 +311,17 @@ export function AddToolServerDialog({
           )}
           {local && added.enabled === false && (
             <p>{LOCAL_TOOL_SERVER_NOTICE}</p>
+          )}
+          {configureClient && added.enabled === false && (
+            <section aria-label="Sign-in">
+              <h4>Sign-in</h4>
+              <p>The value stays with the selected secret store.</p>
+              <OAuthClientSecretBinding
+                integrationId={added.id}
+                unavailable={working}
+                issuerDeclared={Boolean(added.oauthClient?.issuer)}
+              />
+            </section>
           )}
           <Button variant="ghost" onClick={onClose}>
             Not now
@@ -579,9 +601,8 @@ export function AddToolServerDialog({
                       />
                     </label>
                     <p>
-                      Link a client secret from Sign-in and secrets after adding
-                      the server. The value stays with the selected secret
-                      store.
+                      You can link a client secret after adding the server. The
+                      value stays with the selected secret store.
                     </p>
                   </>
                 )}
