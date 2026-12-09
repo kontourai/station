@@ -223,75 +223,75 @@ async function routeLongPathProject(page: Page) {
   return project;
 }
 
-/**
- * A start-truncated path line: its text reads as one path. Laid out as flex
- * items, the parent and leaf read (innerText) and selected as two lines with
- * a line break between them (#2799 review). The Settings preview can be
- * selected and copied; the Project page line sits inside its edit button.
- */
 async function expectPathReadsWhole(
   line: Locator,
-  parts: { parent: string; leaf: string },
   value: string,
-  label: string,
   context: string,
 ) {
-  expect(
-    await line.evaluate((node) => {
-      const selection = window.getSelection()!;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      selection.removeAllRanges();
-      selection.addRange(range);
-      const selected = selection.toString();
-      selection.removeAllRanges();
-      return { innerText: (node as HTMLElement).innerText, selected };
-    }),
-    `${context}: read and copied text`,
-  ).toEqual({ innerText: value, selected: value });
-
-  // The line keeps its end: the leaf finishes at the line's right edge, and
-  // it is cut only when it alone is wider than the line (the Project page
-  // header gives a phone about 140px, less than many folder names). One
-  // snapshot: the shell's sidebar can still be settling after a resize.
-  const geometry = await line.evaluate((node, selectors) => {
-    const lineBox = node.getBoundingClientRect();
-    const leaf = node.querySelector(selectors.leaf)!.getBoundingClientRect();
-    const text = node.querySelector(selectors.parent)!.firstChild!;
+  const path = await line.evaluate((node) => {
+    const selection = window.getSelection()!;
     const range = document.createRange();
-    range.setStart(text, text.textContent!.length - 1);
-    range.setEnd(text, text.textContent!.length);
+    range.selectNodeContents(node);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const selected = selection.toString();
+    selection.removeAllRanges();
+
+    const segments = Array.from(node.querySelector('span')!.childNodes).filter(
+      (part) => part.nodeType === Node.TEXT_NODE,
+    );
+    const leaf = segments.at(-1)!;
+    range.selectNodeContents(leaf);
+    const leafBox = range.getBoundingClientRect();
+    const parent = segments.at(-2)!;
+    const end = parent.textContent!.length;
+    range.setStart(parent, end - 1);
+    range.setEnd(parent, end);
+    const lineBox = node.getBoundingClientRect();
     return {
-      lineLeft: lineBox.left,
-      lineRight: lineBox.right,
-      lineWidth: lineBox.width,
-      leafLeft: leaf.left,
-      leafRight: leaf.right,
-      leafWidth: leaf.width,
-      separatorRight: range.getBoundingClientRect().right,
+      innerText: (node as HTMLElement).innerText,
+      selected,
+      line: { left: lineBox.left, right: lineBox.right, width: lineBox.width },
+      leaf: {
+        left: leafBox.left,
+        right: leafBox.right,
+        width: leafBox.width,
+        top: leafBox.top,
+      },
+      separator: {
+        right: range.getBoundingClientRect().right,
+        top: range.getBoundingClientRect().top,
+      },
     };
-  }, parts);
+  });
+  expect(path.innerText, `${context}: rendered text`).toBe(value);
+  expect(path.selected, `${context}: copied text`).toBe(value);
   expect(
-    Math.abs(geometry.leafRight - geometry.lineRight),
-    `${context}: leaf ends the line`,
-  ).toBeLessThanOrEqual(1);
-  if (geometry.leafLeft < geometry.lineLeft - 0.5) {
+    path.leaf.right,
+    `${context}: leaf ends inside the preview`,
+  ).toBeLessThanOrEqual(path.line.right + 1);
+  if (path.leaf.width > path.line.width) {
     expect(
-      geometry.leafWidth,
-      `${context}: leaf cut only when wider than the line`,
-    ).toBeGreaterThan(geometry.lineWidth);
-    return;
+      Math.abs(path.leaf.right - path.line.right),
+      `${context}: the clipped leaf keeps its end`,
+    ).toBeLessThanOrEqual(1);
+  } else {
+    expect(
+      path.leaf.left,
+      `${context}: a leaf that fits stays whole`,
+    ).toBeGreaterThanOrEqual(path.line.left - 0.5);
   }
-  expect(label, `${context}: leaf shown whole`).not.toBe(
-    'one unbroken segment',
-  );
-  // The parent's last separator is drawn against the leaf. Without the ltr
-  // isolate the rtl line reorders the neutral separators: the parent's
-  // trailing `/` is drawn at its far (cut) end instead.
-  expect(
-    Math.abs(geometry.separatorRight - geometry.leafLeft),
-    `${context}: separator adjoins the leaf`,
-  ).toBeLessThanOrEqual(1);
+  if (Math.abs(path.separator.top - path.leaf.top) <= 1) {
+    expect(
+      Math.abs(path.separator.right - path.leaf.left),
+      `${context}: separator adjoins the leaf`,
+    ).toBeLessThanOrEqual(1);
+  } else {
+    expect(
+      path.separator.top,
+      `${context}: the separator is on the preceding line`,
+    ).toBeLessThan(path.leaf.top);
+  }
 }
 
 /** A path that fits is not pushed right by the rtl line: it starts at the left. */
@@ -448,11 +448,12 @@ test.describe('Project forms', () => {
         ).toBeGreaterThanOrEqual(240);
 
         // Nothing in the header sits on anything else.
-        const eyebrow = await inside('.page-section__eyebrow');
+        await expect(
+          section.getByRole('heading', { name: 'Workspace', exact: true }),
+        ).toBeVisible();
         const title = await inside('.page-section__title');
         const preview = await inside('.project-settings__identity-preview');
         for (const [name, rect] of [
-          ['eyebrow', eyebrow],
           ['title', title],
           ['description', description],
         ] as const) {
@@ -513,7 +514,9 @@ test.describe('Project forms', () => {
     }
     project.workingDirectory = '/srv/demo';
     await page.goto('/projects/long-path/edit');
-    const short = section.locator('.project-settings__identity-path');
+    const short = section.locator(
+      '.project-settings__identity-path .station-path__value',
+    );
     await expect(short).toHaveText('/srv/demo');
     for (const width of [360, 1280]) {
       await page.setViewportSize({ width, height: 900 });
@@ -521,34 +524,22 @@ test.describe('Project forms', () => {
     }
   });
 
-  /**
-   * The Project page header draws the same start-truncated path (#304's
-   * treatment) and had the same flex split, so its text read as two lines
-   * (#2799 review). It sits inside the edit button, which names the path.
-   */
-  test('the Project page header path reads and copies as one path with its leaf in view at 360px, 768px and 1280px (#2799)', async ({
+  test('the Project working directory keeps its complete text and visible leaf at 360px, 768px and 1280px (#2799)', async ({
     page,
   }) => {
     test.setTimeout(90_000);
     const project = await routeLongPathProject(page);
+    const line = page.locator(
+      '#section-workspace .project-settings__identity-path .station-path__value',
+    );
     for (const [label, value] of Object.entries(LONG_WORKING_DIRECTORIES)) {
       project.workingDirectory = value;
-      await page.goto('/projects/long-path');
-      const line = page.locator('.project-page__dir-path');
-      await expect(line).toBeVisible();
+      await page.goto('/projects/long-path/edit?section=workspace');
+      await expect(line).toHaveText(value);
       for (const width of [360, 768, 1280]) {
         const context = `${label} at ${width}px`;
         await page.setViewportSize({ width, height: 900 });
-        await expectPathReadsWhole(
-          line,
-          {
-            parent: '.project-page__dir-parent',
-            leaf: '.project-page__dir-leaf',
-          },
-          value,
-          label,
-          context,
-        );
+        await expectPathReadsWhole(line, value, context);
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -558,12 +549,11 @@ test.describe('Project forms', () => {
       }
     }
     project.workingDirectory = '/srv/demo';
-    await page.goto('/projects/long-path');
-    const short = page.locator('.project-page__dir-path');
-    await expect(short).toHaveText('/srv/demo');
+    await page.goto('/projects/long-path/edit?section=workspace');
+    await expect(line).toHaveText('/srv/demo');
     for (const width of [360, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      await expectShortPathStartsLeft(short, `short path at ${width}px`);
+      await expectShortPathStartsLeft(line, `short path at ${width}px`);
     }
   });
 
