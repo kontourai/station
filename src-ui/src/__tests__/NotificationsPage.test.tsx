@@ -760,6 +760,14 @@ test('a pairing approval retires both mounted rows before either read changes', 
   view.refresh();
   expect(page.queryByRole('button', { name: 'Approve' })).toBeNull();
 
+  attention.items = [];
+  notifications = [];
+  view.refresh();
+  attention.items = [pairing];
+  view.refresh();
+  expect(page.queryByRole('button', { name: 'Approve' })).toBeNull();
+  expect(bell.queryByRole('button', { name: 'Approve' })).toBeNull();
+
   attention.items = [{ ...pairing, updatedAt: later }];
   view.refresh();
   expect(page.getByRole('button', { name: 'Approve' })).toBeTruthy();

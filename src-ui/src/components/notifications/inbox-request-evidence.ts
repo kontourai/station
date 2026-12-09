@@ -41,7 +41,6 @@ function createEvidence(
   ];
   let snapshot = empty;
   let projection: AttentionProjection | undefined;
-  let notices: readonly Notification[] | undefined;
   const settled = new Set<string>();
   const links = new Set<string>();
   const decisions = new Map<
@@ -78,19 +77,9 @@ function createEvidence(
       const item = projection?.items.find(
         (candidate) => attentionRequestIdentity(candidate)?.key === key,
       );
-      const matchingNotice = notices?.find(
-        (candidate) =>
-          notificationRequestIdentity(candidate, mirrors)?.key === key,
-      );
-      if (
-        settled.has(key) ||
-        (item && revision && item.updatedAt > revision) ||
-        (projection &&
-          !projection.unavailableSources?.length &&
-          notices &&
-          !item &&
-          !matchingNotice)
-      ) {
+      // An absent row cannot confirm an accepted decision. A provider can
+      // temporarily remove that same request from both reads.
+      if (settled.has(key) || (item && revision && item.updatedAt > revision)) {
         decisions.delete(key);
         continue;
       }
@@ -137,7 +126,6 @@ function createEvidence(
 
   function observeStored(stored: readonly Notification[] | undefined) {
     if (!stored) return;
-    notices = stored;
     for (const notification of stored) {
       const identity = notificationRequestIdentity(
         notification,
