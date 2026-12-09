@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { htmlReplyChoicesSchema } from '../services/html-replies.js';
 import type { StationControlToolRegistry } from './station-control-mcp-server.js';
 import { api, jsonToolResult } from './station-control-shared.js';
 
@@ -15,7 +16,14 @@ export function registerHtmlReplyTools(registry: StationControlToolRegistry) {
   registry.tool(
     'html_render',
     'Publish a self-contained visual reply inline in this conversation. Call html_preview first to inspect it. The page is retained with its publishing session and deleted with that conversation lineage. Returns a small page reference; do not repeat its HTML in prose.',
-    shape,
+    {
+      ...shape,
+      choices: htmlReplyChoicesSchema
+        .optional()
+        .describe(
+          'Visual reply actions preview only. Declare up to eight choices for Station to show below the page. A page can hint at a declared ID with parent.postMessage({type: "html-reply-highlight-choice", choiceId: id}, "*"). Only the viewer can choose and send a reply.',
+        ),
+    },
     async (args) =>
       jsonToolResult(
         await api('/api/html-replies/render', {

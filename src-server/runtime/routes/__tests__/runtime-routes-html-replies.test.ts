@@ -47,7 +47,7 @@ const REMOTE_PHONE = {
 } as never;
 
 const makeTempDir = trackTempDirs();
-test('runtime composition binds page reads to current session authority before reading persisted bytes', async () => {
+test('runtime visual reply actions follow the current preview, Session and Task authority', async () => {
   const home = makeTempDir('html-reply-runtime-auth-');
   const store = new EventStore(join(home, 'events.sqlite'));
   store.upsertSession({
@@ -62,6 +62,7 @@ test('runtime composition binds page reads to current session authority before r
     version: 1,
     html: '<h1>Authorized page</h1>',
     height: 400,
+    choices: [{ id: 'chart', label: 'Chart' }],
   });
   const app = new Hono();
   let allow = true;
@@ -74,11 +75,17 @@ test('runtime composition binds page reads to current session authority before r
   const operator = 'html-reply-test-operator';
   const isOperator = (credential: string) => credential === operator;
   let frameOrigin = 'http://sandbox-one.test';
+  const task = {
+    id: 'review',
+    projectId: 'charts',
+    createdAt: new Date().toISOString(),
+  };
+  const featurePreviews = new FeaturePreviewRegistry(
+    home,
+    createLogger({ name: 'html-replies-test', level: 'error' }),
+  );
   const context = deepStub({
-    featurePreviews: new FeaturePreviewRegistry(
-      home,
-      createLogger({ name: 'html-replies-test', level: 'error' }),
-    ),
+    featurePreviews,
     getMcpUiFrameOrigin: () => frameOrigin,
     projectMembership: undefined,
     projectSharedTasks: undefined,
@@ -115,7 +122,21 @@ test('runtime composition binds page reads to current session authority before r
         throw new Error('No project');
       },
     }),
-    taskGraphService: { listTasks: () => [] },
+    taskGraphService: {
+      listTasks: () => [task],
+      readTask: (id: string) => (id === task.id ? task : null),
+      readSessionRelations: () => ({
+        links: [
+          {
+            sourceType: 'task',
+            sourceId: task.id,
+            relationType: 'spawned_session',
+            targetType: 'session',
+            targetId: 'publisher',
+          },
+        ],
+      }),
+    },
     projectService: { listProjects: () => [] },
     environmentSecurityService: deepStub({
       verifyCredential: isOperator,
@@ -145,7 +166,10 @@ test('runtime composition binds page reads to current session authority before r
       data: z.object({ html: z.string() }),
       frameOrigin: z.string(),
     });
-    const body = responseSchema.parse(await response.json());
+    const rawBody = await response.json();
+    expect(rawBody).not.toHaveProperty('interactive');
+    expect(rawBody).not.toHaveProperty('data.choices');
+    const body = responseSchema.parse(rawBody);
     expect(body.data.html).toBe('<h1>Authorized page</h1>');
     expect(body.frameOrigin).toBe(frameOrigin);
     frameOrigin = 'http://sandbox-two.test';
@@ -203,7 +227,61 @@ test('runtime composition binds page reads to current session authority before r
       'publisher',
       expect.objectContaining({ userId: LOCAL_OPERATOR_PRINCIPAL_ID }),
     );
+    const headers = {
+      Authorization: `Bearer ${operator}`,
+      'Content-Type': 'application/json',
+    };
+    const board = { kind: 'task', id: task.id, projectId: task.projectId };
+    const request = (path: string, body?: Record<string, unknown>) =>
+      app.request(
+        path,
+        {
+          headers,
+          ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
+        },
+        SAME_MACHINE,
+      );
+    const pin = () =>
+      request('/api/board/pin', { reference: board, htmlReply: reference });
+    const keep = () =>
+      request('/api/tasks/review/outputs', { htmlReply: reference });
+    const offPin = await pin();
+    expect(offPin.status).toBe(404);
+    expect(await offPin.json()).toMatchObject({
+      code: 'feature_preview_disabled',
+    });
+    const offKeep = await keep();
+    expect(offKeep.status).toBe(404);
+    expect(await offKeep.json()).toMatchObject({
+      code: 'feature_preview_disabled',
+    });
+    await featurePreviews.setEnabled('html-reply-choices', true);
+    expect(await (await request(path)).json()).toMatchObject({
+      interactive: true,
+      data: { choices: [{ id: 'chart', label: 'Chart' }] },
+      actions: { board, taskId: task.id },
+    });
+    expect(
+      (await request('/api/tasks/other/outputs', { htmlReply: reference }))
+        .status,
+    ).toBe(404);
+    const pinned = await pin();
+    expect(pinned.status).toBe(200);
+    expect(await pinned.json()).toMatchObject({
+      data: { widgets: [{ htmlReply: reference }] },
+    });
+    const kept = await keep();
+    expect(kept.status).toBe(201);
+    const keptBody = z
+      .object({ data: z.object({ id: z.string(), source: z.unknown() }) })
+      .parse(await kept.json());
+    expect(keptBody.data.source).toEqual({ kind: 'html-reply', reference });
+    expect(await (await keep()).json()).toMatchObject({
+      data: { id: keptBody.data.id },
+    });
     allow = false;
+    expect((await pin()).status).toBe(404);
+    expect((await keep()).status).toBe(404);
     expect(
       (
         await app.request(
@@ -213,6 +291,16 @@ test('runtime composition binds page reads to current session authority before r
         )
       ).status,
     ).toBe(404);
+    store.htmlReplyPages().deleteThread('publisher');
+    const snapshot = await request(
+      `/api/tasks/review/outputs/${keptBody.data.id}/content`,
+    );
+    expect(snapshot.status).toBe(200);
+    expect(snapshot.headers.get('content-type')).toBe(
+      'application/octet-stream',
+    );
+    expect(snapshot.headers.get('content-disposition')).toMatch(/^attachment;/);
+    expect(await snapshot.text()).toBe('<h1>Authorized page</h1>');
   } finally {
     store.close();
   }

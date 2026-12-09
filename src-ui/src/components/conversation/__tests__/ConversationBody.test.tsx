@@ -329,6 +329,86 @@ test('the real composer applies a narrowed connection ceiling and retains its dr
   ).toEqual([]);
 });
 
+test('a trusted visual reply choice appends to this conversation’s draft and waits for Send', async () => {
+  const connection = conversationConnection('host');
+  const reference = {
+    version: 1 as const,
+    sessionId: 'tab-host',
+    pageId: '3eb7cd0b-b201-460f-9999-7f6452c78aa9',
+  };
+  setClientCredentialResolver(() => ({
+    origin: connection.requestScope.apiBase,
+    credential: 'fixture-token',
+    requestAuthority: { ...connection.requestScope, isCurrent: () => true },
+  }));
+  const request = vi.fn<typeof fetch>(async (input) => {
+    const path = new URL(String(input)).pathname;
+    if (path === `/api/html-replies/${reference.sessionId}/${reference.pageId}`)
+      return Response.json({
+        success: true,
+        interactive: true,
+        frameOrigin: 'http://sandbox.test',
+        data: {
+          ...reference,
+          reference,
+          conversationId: 'conversation-1',
+          html: '<h1>Layout</h1>',
+          height: 320,
+          choices: [{ id: 'side', label: 'Side panel' }],
+        },
+      });
+    return Response.json({
+      success: true,
+      data: path === '/api/agents' ? [agent] : [],
+    });
+  });
+  vi.stubGlobal('fetch', request);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <PreviewProvider>
+        <Harness
+          route="host"
+          sessionFacts={{
+            conversationId: 'conversation-1',
+            messages: [
+              {
+                id: 'visual',
+                role: 'assistant',
+                content: '',
+                timestamp: 0,
+                contentParts: [
+                  {
+                    type: 'tool-invocation',
+                    state: 'result',
+                    toolCallId: `html-reply:${reference.pageId}`,
+                    toolName: 'station-control/html_render',
+                    htmlReply: reference,
+                  },
+                ],
+              },
+            ],
+          }}
+        />
+      </PreviewProvider>
+    </QueryClientProvider>,
+  );
+  const user = userEvent.setup();
+  const composer = await screen.findByRole<HTMLTextAreaElement>('textbox');
+  await user.type(composer, 'Keep my notes.');
+  await user.click(
+    await screen.findByRole('button', { name: 'Choose Side panel' }),
+  );
+  expect(composer.value).toBe('Keep my notes.\n\nI choose Side panel (side).');
+  expect(document.activeElement).toBe(composer);
+  expect(
+    request.mock.calls.some(([, options]) => options?.method === 'POST'),
+  ).toBe(false);
+});
+
 test.each(['host', 'direct', 'relay'] as const)(
   '%s uses the shared composer, transcript and turn Stop',
   async (route) => {

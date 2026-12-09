@@ -344,7 +344,7 @@ representation for immutable payload comparison, not an identity/signature grant
 
 
 The `@kontourai/station-contracts/html-reply` subpath defines prepared page
-bytes, publication references, byte/height limits and theme variable names for
+bytes, publication references, optional retained choices, byte and height limits, and theme variable names for
 [visual replies](../user/html-replies.md). It grants no publication or
 conversation access. Filesystem preparation stays in the server.
 

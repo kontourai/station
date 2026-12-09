@@ -51,6 +51,33 @@ prefix. The service assumes the workspace's directory ancestry is not being
 concurrently replaced by a hostile same-user filesystem actor. It is not a
 filesystem permission boundary against another process running as that user.
 
+## Amendment: host-mediated choices and artifact actions
+
+The default-off **Visual reply actions** Feature Preview accepts an optional
+`choices` array on `html_render`. Station validates unique IDs, plain-text
+labels and optional summaries before retaining the declaration with the page.
+It allows up to eight choices and 2 KiB of serialized UTF-8, with individual
+limits of 48 bytes for an ID, 120 for a label and 320 for a summary.
+Pages published before this amendment still
+open. While the preview is off, ordinary visual replies work, publication
+with choices receives a typed refusal, and page reads omit the controls and
+choice data.
+
+A script may post a bounded `html-reply-highlight-choice` hint. The proxy
+checks the current opaque frame window and origin. Station checks the window
+and origin it mounted, then matches the ID against the retained declaration.
+A hint changes button styling only. The choice bar lives outside the iframe.
+Clicking a choice fills the bound conversation's draft. The viewer controls
+when to send it through the ordinary composer.
+
+**Open beside** reads the same page in a right-region tab for the current
+Station when that region is available. **Pin to Board** retains the page
+reference in the Session or Task Board. Reading a pin still requires access
+to the page's Session. **Keep in Task** copies the page bytes to the existing
+immutable Task output store and serves them as a download. These writes
+recheck the live preview, Session access and the destination. The iframe
+receives no write credentials or message, tool or artifact mutation API.
+
 ## Limits and residual risks
 
 The contract caps source HTML at 256 KiB, one image at 2 MiB, the expanded page

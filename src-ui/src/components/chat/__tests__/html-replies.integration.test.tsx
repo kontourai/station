@@ -3,14 +3,25 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../../../src-server/__test-utils__/temp-dirs.js';
+import { createBoardRoutes } from '../../../../../src-server/routes/board.js';
 import { createHtmlReplyRoutes } from '../../../../../src-server/routes/orchestration/html-replies.js';
+import { BoardStore } from '../../../../../src-server/services/board/board-store.js';
 import { createHtmlReplyPages } from '../../../../../src-server/services/orchestration/html-reply-pages.js';
 import { conversationPartToContentParts } from '../../../hooks/orchestration/conversationTranscriptParts';
+import { HtmlReplyChoiceDraftContext } from '../HtmlReplyActionsContext';
 import { MessageContent } from '../message-bubble/MessageContent';
+import { PublishedHtmlReply } from '../PublishedHtmlReply';
 import { StreamingMessageView } from '../StreamingMessage';
 
 vi.mock('../../../contexts/ApiBaseContext', () => ({
@@ -29,6 +40,117 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+});
+
+test('a frame can highlight a declared choice while only trusted controls draft a reply or pin the page', async () => {
+  const root = makeTempDir('html-reply-ui-actions-');
+  const db = new DatabaseSync(':memory:');
+  try {
+    const board = { kind: 'session', id: 'publisher' } as const;
+    const pages = createHtmlReplyPages(db, (id) => id === board.id);
+    const choice = { id: 'side', label: 'Side panel' };
+    const reference = pages.publish(board.id, 'conversation', {
+      version: 1,
+      html: '<h1>Layout</h1>',
+      height: 320,
+      choices: [choice, { id: 'stack', label: 'Stack' }],
+    });
+    const boards = new BoardStore(join(root, 'boards'));
+    const server = new Hono()
+      .route(
+        '/api/html-replies',
+        createHtmlReplyRoutes({
+          pages,
+          choicesPreview: { select: (branches) => branches.enabled() },
+          actions: () => ({ board }),
+          frameOrigin: () => 'http://sandbox.test',
+          isInternalRequest: () => false,
+          resolveCaller: () => null,
+          sessionContext: () => undefined,
+          canReadSession: (id) => id === board.id,
+          preview: async () => {
+            throw new Error('Unexpected preview');
+          },
+        }),
+      )
+      .route(
+        '/api/board',
+        createBoardRoutes(boards, {
+          canReadSession: (id) => id === board.id,
+          taskExists: () => false,
+          resolveHtmlReplyPin: (ref) => (pages.contains(ref) ? {} : undefined),
+        }),
+      );
+    vi.stubGlobal(
+      'fetch',
+      (input: string | URL | Request, init?: RequestInit) =>
+        server.request(
+          input instanceof Request ? input : new Request(input, init),
+        ),
+    );
+    const prefill = vi.fn(() => true);
+    const query = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={query}>
+        <HtmlReplyChoiceDraftContext.Provider
+          value={{
+            conversationId: 'conversation',
+            sessionId: board.id,
+            prefill,
+          }}
+        >
+          <PublishedHtmlReply reference={reference} />
+          <iframe title="Unrelated frame" />
+        </HtmlReplyChoiceDraftContext.Provider>
+      </QueryClientProvider>,
+    );
+    const button = await screen.findByRole('button', {
+      name: 'Choose Side panel',
+    });
+    const frame = screen.getByTitle<HTMLIFrameElement>('Visual reply');
+    expect(frame.contains(button)).toBe(false);
+    const send = (
+      data: unknown,
+      origin = 'http://sandbox.test',
+      source = frame.contentWindow,
+    ) =>
+      act(() =>
+        window.dispatchEvent(
+          new MessageEvent('message', { data, source, origin }),
+        ),
+      );
+    const hint = { type: 'html-reply-highlight-choice', choiceId: choice.id };
+    send(hint, 'null');
+    send(
+      hint,
+      'http://sandbox.test',
+      screen.getByTitle<HTMLIFrameElement>('Unrelated frame').contentWindow,
+    );
+    send({ ...hint, choiceId: 'undeclared' });
+    expect(button.hasAttribute('data-highlighted')).toBe(false);
+    send(hint);
+    expect(button.getAttribute('data-highlighted')).toBe('true');
+    send({ ...hint, choiceId: 'undeclared' });
+    send({ type: 'html-reply-choose', choiceId: 'side' });
+    send({ type: 'html-reply-pin', pageId: reference.pageId });
+    expect(button.getAttribute('data-highlighted')).toBe('true');
+    expect(prefill).not.toHaveBeenCalled();
+    expect((await boards.read(board)).widgets).toEqual([]);
+    fireEvent.click(button);
+    expect(prefill).toHaveBeenCalledExactlyOnceWith(
+      choice,
+      expect.objectContaining({ reference }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Pin to Board' }));
+    await screen.findByRole('button', { name: 'Pinned to Board' });
+    expect((await boards.read(board)).widgets).toMatchObject([
+      { htmlReply: reference },
+    ]);
+  } finally {
+    db.close();
+  }
 });
 
 test.each([

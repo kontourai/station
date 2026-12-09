@@ -3,6 +3,7 @@ import type {
   TaskOutputCreateInput,
   TaskOutputRecord,
 } from '@kontourai/station-contracts';
+import type { HtmlReplyReference } from '@kontourai/station-contracts/html-reply';
 import { TASK_DECLARED_OUTPUT_KEEP_V1 } from '@kontourai/station-contracts/task-graph';
 // The sibling, not the `../api-core` barrel that re-exports it: nothing under
 // `client/**` may reach outside `client/`, because that is what lets this
@@ -248,7 +249,7 @@ export async function getTaskOutput(
 export async function createTaskOutputClient(
   apiBase: string,
   taskId: string,
-  input: TaskOutputCreateInput,
+  input: TaskOutputCreateInput | { htmlReply: HtmlReplyReference },
   options?: ClientRequestOptions,
 ): Promise<TaskOutputRecord> {
   return unwrap(
