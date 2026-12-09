@@ -1253,6 +1253,59 @@ describe('the chat’s own worktree', () => {
     ).toBeNull();
   });
 
+  test('collapsing Setup from the device setting keeps a worktree discard open', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.worktree = kept;
+    fixture.worktreeInspection = present;
+    deviceSettingsStore.reset('chatDetailsCollapsed');
+    const { SessionContextRows } = await import(
+      '../components/chat-dock/SessionContextCard'
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <NavigationProvider>
+          <SessionContextRows
+            workspace={null}
+            gitStatus={null}
+            status={null}
+            conversationId="thread-1"
+            pendingMessages={0}
+            backgroundTasksRunning={0}
+            details={{ agentModel: 'Codex' }}
+          />
+        </NavigationProvider>
+      </QueryClientProvider>,
+    );
+
+    const setup = screen.getByRole('button', { name: 'Setup' });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Discard worktree' }),
+    );
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Discard this chat’s worktree?',
+    });
+    await within(dialog).findByText('Changes that are not committed');
+    act(() => deviceSettingsStore.set('chatDetailsCollapsed', { setup: true }));
+    expect(setup.getAttribute('aria-expanded')).toBe('false');
+    expect(
+      screen.getByRole('alertdialog', {
+        name: 'Discard this chat’s worktree?',
+      }),
+    ).toBe(dialog);
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Discard worktree and changes',
+      }),
+    );
+    await waitFor(() => expect(fixture.discards).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    act(() => deviceSettingsStore.reset('chatDetailsCollapsed'));
+    expect(await screen.findByText(/^Discarded/)).toBeTruthy();
+  });
+
   test('a worktree with nothing to lose says so and asks for no acceptance', async () => {
     fixture.authority = AUTHORITY;
     fixture.worktree = kept;

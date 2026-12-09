@@ -480,6 +480,21 @@ export async function seedDailyDriverShell(
           })),
         }),
       );
+    const worktreeSession =
+      /^\/api\/orchestration\/sessions\/([^/]+)\/worktree-settlement$/.exec(
+        path,
+      )?.[1];
+    if (
+      method === 'GET' &&
+      worktreeSession &&
+      (conversations.some(
+        ({ id }) => id === decodeURIComponent(worktreeSession),
+      ) ||
+        executionBySession.has(decodeURIComponent(worktreeSession)))
+    )
+      return route.fulfill(
+        json({ success: true, data: { settlement: null, worktree: null } }),
+      );
     if (path === '/api/orchestration/sessions/read-model')
       return route.fulfill(
         json({

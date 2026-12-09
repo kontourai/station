@@ -2990,14 +2990,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     activeSession.agentConnectionId),
           ),
           onSelect: (agent: AgentData) => {
-            if (stagedAgentChange.enabled) stagedAgentChange.stage(agent);
-            else {
-              chatInput.handleModelClose();
-              openConversationHandoff(
-                chatInput.textareaRef.current,
-                agent.slug,
-              );
-            }
+            chatInput.handleModelClose();
+            openConversationHandoff(chatInput.textareaRef.current, agent.slug);
           },
         }
       : undefined;
@@ -4372,6 +4366,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   };
   const chatActions = buildChatActions({
     workspacePreview: chatWorkspace,
+    projectSlug: activeSession?.projectSlug,
     sideChat:
       chatWorkspace &&
       !showNewChatModal &&
@@ -4423,13 +4418,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               ? openConversationHistory
               : undefined,
           coordinator: coordinatorActions,
-          turnIntoTask:
-            turnIntoTask && (!chatWorkspace || activeSession?.projectSlug)
-              ? {
-                  shaping: Boolean(activeSession?.taskShaping),
-                  onSelect: turnIntoTask,
-                }
-              : undefined,
+          turnIntoTask: turnIntoTask
+            ? {
+                shaping: Boolean(activeSession?.taskShaping),
+                onSelect: turnIntoTask,
+              }
+            : undefined,
           saveToProject,
           inventory: sessionInventoryControls
             ? {
@@ -4590,11 +4584,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   );
   const hideSummary = useDismissSessionSummaryMutation();
   const restoreSummary = useShowSessionSummaryMutation();
-  const canSwitchAgent =
-    workspaceConversation &&
-    !handoffDisabledReason &&
-    !stagedAgentChange.previewChecking &&
-    !stagedAgentChange.pending;
+  const switchAgent = workspaceConversation
+    ? {
+        disabledReason: stagedAgentChange.pending
+          ? 'Check the pending Agent change first.'
+          : stagedAgentChange.previewChecking
+            ? 'Checking Agent change settings…'
+            : handoffDisabledReason,
+        onSelect: () => openConversationHandoff(sessionContextChipRef.current),
+      }
+    : undefined;
   if (workspaceConversation) {
     previewActions.push({
       key: 'summary',
@@ -4619,13 +4618,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         }
       },
     });
-    if (canSwitchAgent)
+    if (switchAgent)
       previewActions.push({
         key: 'switch-agent',
         label: 'Switch agent…',
         haspopup: 'dialog',
-        onSelect: () =>
-          openConversationHandoff(composerAgentTriggerRef.current),
+        ...switchAgent,
+        disabled: Boolean(switchAgent.disabledReason),
       });
     previewActions.push({
       key: 'fresh-context',
@@ -4717,9 +4716,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           goalSessionId: hostConversation
             ? activeSession.currentSessionId
             : undefined,
-          onSwitchAgent: canSwitchAgent
-            ? () => openConversationHandoff(sessionContextChipRef.current)
-            : undefined,
+          switchAgent,
           reasoning: {
             shown: showReasoning,
             onToggle: () => setShowReasoning(!showReasoning),

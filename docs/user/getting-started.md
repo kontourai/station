@@ -838,8 +838,10 @@ for display and device preferences.
 
 To change engines, open the composer's model picker and choose a model under
 **Switches agent**. **Switch agent** shows what carries over and what starts
-fresh. Confirm to continue the same chat on the selected engine. Use **/model**
-to pick a model on the current engine.
+fresh. With **Stage chat Agent changes** enabled,
+confirm the change and send your next message when you are ready. With that
+preview off, confirming starts the switch right away. Use **/model** to pick
+a model on the current engine.
 
 ### Open a side chat
 

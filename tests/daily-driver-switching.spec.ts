@@ -887,6 +887,8 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
   }) => {
     const handoffs: unknown[] = [];
     let settled = false;
+    let conversationResolution = false;
+    let workStateReads = 0;
     const shell = await seedDailyDriverShell(page, {
       agents: SHELL_AGENTS.map((agent) => ({
         ...agent,
@@ -910,7 +912,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
                 {
                   id: 'conversation-resolution',
                   label: 'Open and Settled inbox',
-                  enabled: true,
+                  enabled: conversationResolution,
                 },
               ],
             },
@@ -918,6 +920,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
           return true;
         }
         if (path === '/api/conversations/work-state' && method === 'GET') {
+          workStateReads++;
           await route.fulfill({
             json: {
               success: true,
@@ -1006,6 +1009,16 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await composer.fill('Review the migration plan.');
     await composer.press('Enter');
     await expect.poll(() => shell.executionRequests.length).toBe(1);
+    const header = page.locator('.chat-workspace-header');
+    const more = header.getByRole('button', { name: 'More', exact: true });
+    await more.click();
+    const blockedSwitch = page.getByRole('menuitem', { name: /Switch agent/ });
+    await expect(blockedSwitch).toHaveAttribute('aria-disabled', 'true');
+    await expect(blockedSwitch).toHaveAccessibleDescription(
+      'Wait for the current turn to finish.',
+    );
+    await page.keyboard.press('Escape');
+
     const reply = 'The migration can run in two steps.';
     await completeDispatchedTurn(page, {
       threadId: HANDOFF_CONVERSATION,
@@ -1015,15 +1028,33 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       reply,
     });
     await expectSettled(page);
-    const header = page.locator('.chat-workspace-header');
-    const more = header.getByRole('button', { name: 'More', exact: true });
     await more.click();
+    await expect(page.getByRole('menuitem', { name: 'Details' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Mark done' })).toHaveCount(
+      0,
+    );
+    expect(workStateReads).toBe(0);
+
+    await page.getByRole('menuitem', { name: 'Jump to a turn…' }).click();
+    const turnBrowser = page.getByRole('dialog', { name: 'Browse turns' });
     await expect(
-      page.getByRole('menuitem', { name: 'Jump to a turn…' }),
+      turnBrowser.getByRole('button', { name: /Review the migration plan/ }),
     ).toBeVisible();
-    await expect(
-      page.getByRole('menuitem', { name: 'New chat from here' }),
-    ).toBeVisible();
+    await turnBrowser
+      .getByRole('button', { name: 'Close turn browser' })
+      .click();
+
+    await more.click();
+    await page.getByRole('menuitem', { name: 'New chat from here' }).click();
+    const fork = page.getByRole('dialog', { name: 'Fork from here' });
+    await expect(fork).toBeVisible();
+    await fork.getByRole('button', { name: 'Cancel fork' }).click();
+    await expect(fork).toBeHidden();
+
+    conversationResolution = true;
+    await page.reload();
+    await expect(transcriptLocator(page)).toContainText(reply);
+    await more.click();
     await expect(
       page.getByRole('menuitem', { name: 'Chat settings' }),
     ).toHaveCount(0);
@@ -1039,7 +1070,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expect(setup).toHaveAttribute('aria-expanded', 'false');
     await expect(
       details.getByText('Agent and model', { exact: true }),
-    ).toHaveCount(0);
+    ).toBeHidden();
     await expect(
       details.getByRole('button', { name: 'Usage', exact: true }),
     ).toBeVisible();
@@ -1051,7 +1082,16 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await more.click();
     await page.getByRole('menuitem', { name: 'Details' }).click();
     await expect(setup).toHaveAttribute('aria-expanded', 'false');
-    await details.getByRole('button', { name: 'Close details' }).click();
+    await setup.click();
+    await details.getByRole('button', { name: 'Switch agent…' }).click();
+    const confirm = page.getByRole('dialog', { name: 'Switch agent' });
+    await expect(confirm).toContainText('approvals given in this chat');
+    await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
+
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Switch agent…' }).click();
+    await expect(confirm).toContainText('approvals given in this chat');
+    await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
 
     const modelTrigger = page.getByRole('button', {
       name: /^(Model|Engine & model):.*Claude/,
@@ -1064,10 +1104,19 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     });
     await expect(crossEngineModel).toBeEnabled();
     await crossEngineModel.click();
-    const confirm = page.getByRole('dialog', { name: 'Switch agent' });
     await expect(confirm).toContainText('Recent messages, the workspace');
     await expect(confirm).toContainText('approvals given in this chat');
+    await confirm.getByRole('button', { name: 'Cancel engine change' }).click();
+    await expect(confirm).toBeHidden();
     expect(handoffs).toHaveLength(0);
+    await expect(modelTrigger).toHaveAccessibleName(
+      /Claude Code.*Claude Sonnet 4/,
+    );
+    await modelTrigger.click();
+    await expect(
+      picker.getByRole('button', { name: /Claude Sonnet 4/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await crossEngineModel.click();
     await confirm.getByRole('button', { name: /^Switch to Codex/ }).click();
     await expect.poll(() => handoffs.length).toBe(1);
     expect(handoffs[0]).toMatchObject({

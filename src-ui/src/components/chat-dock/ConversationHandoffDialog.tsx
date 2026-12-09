@@ -284,13 +284,11 @@ export function ConversationHandoffDialog({
   onContinuedOnStation,
   onDispatchStarted,
   onDefiniteFailure,
-  onStage: stageAgent,
+  onStage,
   onClose,
   returnFocusTarget,
 }: ConversationHandoffDialogProps) {
-  const workspaceSwitch =
-    useChatWorkspacePreview().enabled && Boolean(executionPreset);
-  const onStage = workspaceSwitch ? undefined : stageAgent;
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const restoredIntent = useRef(
     readPendingIntent(apiBase, conversationId),
   ).current;
@@ -310,7 +308,7 @@ export function ConversationHandoffDialog({
   const dialogTitle =
     stationOffered && where !== 'current'
       ? 'Continue elsewhere'
-      : executionPreset && !workspaceSwitch
+      : executionPreset && !chatWorkspace
         ? 'Switch engine'
         : 'Switch agent';
   const { selection, chatReady } = useChatReadyAgentChoice({
@@ -365,7 +363,7 @@ export function ConversationHandoffDialog({
   const [modelOptions, setModelOptions] = useState<Record<string, unknown>>(
     restoredIntent?.modelOptions ?? {},
   );
-  const [disclosureOpen, setDisclosureOpen] = useState(workspaceSwitch);
+  const [disclosureOpen, setDisclosureOpen] = useState(chatWorkspace);
   // No field edits this: the composer's draft is the first turn, and an empty draft means the catch-up request.
   // A retained uncertain request is retried exactly as it was sent; a newer
   // draft is not part of it and stays in the composer.
@@ -755,6 +753,9 @@ export function ConversationHandoffDialog({
   const primaryDisabled =
     state === 'pending' || !retryEligible || Boolean(preconditionReason);
 
+  const showConfirmation =
+    where === 'current' &&
+    (targetId || (chatWorkspace && candidates.length > 0));
   return (
     <ResponsiveDialogSurface
       layer="dialog"
@@ -840,9 +841,9 @@ export function ConversationHandoffDialog({
         />
       )}
 
-      {where === 'current' && targetId && (
+      {showConfirmation && (
         <div className="conversation-handoff-dialog__confirmation">
-          {(!onStage || retained) && targetModels.length > 0 && (
+          {targetId && (!onStage || retained) && targetModels.length > 0 && (
             <ModelChoiceField
               models={targetModels}
               loading={selection.modelsLoading}
@@ -929,31 +930,35 @@ export function ConversationHandoffDialog({
           )}
           {/* The shared action row owns phone wrapping, tap targets and the
               safe area; this class keeps only the desktop alignment. */}
-          <ResponsiveSurfaceActions className="conversation-handoff-dialog__actions">
-            {state === 'indeterminate' && handoffReconcile.exhausted && (
-              <Button onClick={() => void observe()}>Check status</Button>
-            )}
-            <Button
-              variant="primary"
-              disabled={primaryDisabled}
-              aria-describedby={preconditionReason ? preconditionId : undefined}
-              onClick={() => void runHandoff()}
-            >
-              {onStage && !retained
-                ? targetId === currentAgentId && !executionPreset
-                  ? 'Keep current Agent'
-                  : `Use ${targetName} on Send`
-                : state === 'pending'
-                  ? executionPreset
-                    ? 'Switching…'
-                    : 'Continuing…'
-                  : state === 'indeterminate'
-                    ? 'Retry safely'
-                    : executionPreset
-                      ? `Switch to ${engineLabel ?? 'default engine'}`
-                      : `Continue with ${targetName}`}
-            </Button>
-          </ResponsiveSurfaceActions>
+          {targetId && (
+            <ResponsiveSurfaceActions className="conversation-handoff-dialog__actions">
+              {state === 'indeterminate' && handoffReconcile.exhausted && (
+                <Button onClick={() => void observe()}>Check status</Button>
+              )}
+              <Button
+                variant="primary"
+                disabled={primaryDisabled}
+                aria-describedby={
+                  preconditionReason ? preconditionId : undefined
+                }
+                onClick={() => void runHandoff()}
+              >
+                {onStage && !retained
+                  ? targetId === currentAgentId && !executionPreset
+                    ? 'Keep current Agent'
+                    : `Use ${chatWorkspace && executionPreset ? (engineLabel ?? 'default engine') : targetName} on Send`
+                  : state === 'pending'
+                    ? executionPreset
+                      ? 'Switching…'
+                      : 'Continuing…'
+                    : state === 'indeterminate'
+                      ? 'Retry safely'
+                      : executionPreset
+                        ? `Switch to ${engineLabel ?? 'default engine'}`
+                        : `Continue with ${targetName}`}
+              </Button>
+            </ResponsiveSurfaceActions>
+          )}
         </div>
       )}
     </ResponsiveDialogSurface>

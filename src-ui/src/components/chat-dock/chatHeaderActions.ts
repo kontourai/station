@@ -20,6 +20,7 @@ export type ChatWorkspaceAction = Omit<DockMoreAction, 'group'> & {
  */
 export interface ChatActionsInput {
   workspacePreview?: boolean;
+  projectSlug?: string;
   /** Changed files and Task context: panel toggles, checked while shown. */
   changedFiles?: { count: number; checked: boolean; onToggle: () => void };
   taskContext?: { checked: boolean; onToggle: () => void };
@@ -180,7 +181,7 @@ export function buildChatActions(
       onSelect: input.history,
     });
   }
-  if (turnIntoTask) {
+  if (turnIntoTask && (!workspacePreview || input.projectSlug)) {
     rows.push({
       key: 'turn-into-task',
       group: 'chat',
@@ -194,7 +195,7 @@ export function buildChatActions(
       onSelect: turnIntoTask.onSelect,
     });
   }
-  if (input.saveToProject) {
+  if (input.saveToProject && (!workspacePreview || !input.projectSlug)) {
     rows.push({
       key: 'continue-in-project',
       group: 'chat',

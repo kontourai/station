@@ -99,7 +99,7 @@ export interface SessionContextCardProps {
     usage?: ReactNode;
     runningWork?: ReactNode;
     goalSessionId?: string;
-    onSwitchAgent?: (trigger: HTMLButtonElement) => void;
+    switchAgent?: { onSelect: () => void; disabledReason?: string };
     reasoning?: { shown: boolean; onToggle: () => void };
     toolDetails?: { shown: boolean; onToggle: () => void };
     onOpenSettings?: () => void;
@@ -462,7 +462,10 @@ function DetailsSection({
   const expanded = !chatDetailsCollapsed[section];
 
   return (
-    <section aria-labelledby={`${id}-toggle`}>
+    <section
+      aria-labelledby={`${id}-toggle`}
+      data-chat-details-section={section}
+    >
       <h3 className="session-context-card__section">
         <DisclosureToggle
           id={`${id}-toggle`}
@@ -480,7 +483,7 @@ function DetailsSection({
         </DisclosureToggle>
       </h3>
       <div id={id} hidden={!expanded}>
-        {expanded && children}
+        {children}
       </div>
     </section>
   );
@@ -511,6 +514,7 @@ export function SessionContextRows({
    */
   inventoryTrigger?: HTMLElement | null;
 }) {
+  const switchReasonId = useId();
   const changed = gitStatus?.isRepo ? gitStatus.changes.length : 0;
   const startedAt = details?.startedAt;
   const now = useCoarseNow(undefined, { enabled: Boolean(startedAt) });
@@ -592,18 +596,24 @@ export function SessionContextRows({
         </Row>
       )}
       {details?.approvals && <Row label="Approvals">{details.approvals}</Row>}
-      {details?.onSwitchAgent && (
+      {details?.switchAgent && (
         <li>
           <Button
             variant="ghost"
             aria-haspopup="dialog"
-            onClick={(event) => {
-              const trigger = event.currentTarget;
-              wrap(() => details.onSwitchAgent?.(trigger));
-            }}
+            disabled={Boolean(details.switchAgent.disabledReason)}
+            aria-describedby={
+              details.switchAgent.disabledReason ? switchReasonId : undefined
+            }
+            onClick={run(details.switchAgent.onSelect)}
           >
             Switch agent…
           </Button>
+          {details.switchAgent.disabledReason && (
+            <p id={switchReasonId} className="session-context-card__secondary">
+              {details.switchAgent.disabledReason}
+            </p>
+          )}
         </li>
       )}
       {details?.goalSessionId && (
@@ -757,26 +767,24 @@ export function SessionContextRows({
 
   return (
     <>
-      {details && (
-        <div className="session-context-card__summary">
-          {status && (
-            <span
-              className="session-context-card__status"
-              data-tone={status.tone}
-            >
-              {status.text}
-            </span>
-          )}
-          {relativeStart && (
-            <>
-              {status && <span aria-hidden="true">·</span>}
-              <time dateTime={startedAt} title={formatDateTime(startedAt)}>
-                {relativeStart}
-              </time>
-            </>
-          )}
-        </div>
-      )}
+      <div className="session-context-card__summary">
+        {status && (
+          <span
+            className="session-context-card__status"
+            data-tone={status.tone}
+          >
+            {status.text}
+          </span>
+        )}
+        {relativeStart && (
+          <>
+            {status && <span aria-hidden="true">·</span>}
+            <time dateTime={startedAt} title={formatDateTime(startedAt)}>
+              {relativeStart}
+            </time>
+          </>
+        )}
+      </div>
       <DetailsSection section="setup">
         <ul className="session-context-card__rows">{setupRows}</ul>
       </DetailsSection>

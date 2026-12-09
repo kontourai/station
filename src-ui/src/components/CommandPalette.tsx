@@ -21,6 +21,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { boardPath } from '../app-shell/board-route';
+import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import { APP_DESTINATION_REGISTRY } from '../app-shell/destination-registry';
 import {
   useApiBase,
@@ -314,6 +315,7 @@ export function CommandPalette() {
 
   const developerFeatures = useDeveloperFeatures();
   const stationRoutesEnabled = useStationRoutesPreview();
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const { developerToolsEnabled } = useDeviceSettings();
   // The operator read, asked only while the palette is open with Developer
   // tools on: it decides whether Device hosts is offered, and no other entry
@@ -334,6 +336,7 @@ export function CommandPalette() {
         developerToolsEnabled,
         experimentalTrustEnabled: developerFeatures.trust,
         experimentalStationRoutesEnabled: stationRoutesEnabled,
+        chatWorkspaceEnabled: chatWorkspace,
       }) ?? [],
     [
       isMobile,
@@ -343,6 +346,7 @@ export function CommandPalette() {
       developerToolsEnabled,
       developerFeatures.trust,
       stationRoutesEnabled,
+      chatWorkspace,
     ],
   );
   const settingsLocaleFormatter: SettingsLocaleFormatter | null =

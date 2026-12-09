@@ -204,8 +204,10 @@ const other = {
 
 function PreviewComposer({
   onModelSelect,
+  switchReason,
 }: {
   onModelSelect: (model: string) => void;
+  switchReason?: string;
 }) {
   const [query, setQuery] = useState<string | null>(null);
   const [selected, setSelected] = useState(current.id);
@@ -222,7 +224,13 @@ function PreviewComposer({
     >
       <ChatInputArea
         {...chatInputAreaProps()}
-        availableModels={[current, alternative, other]}
+        availableModels={[
+          current,
+          alternative,
+          switchReason
+            ? { ...other, available: false, unavailableReason: switchReason }
+            : other,
+        ]}
         currentModel={selected}
         executionEngineLabel="Station"
         modelQuery={query}
@@ -264,6 +272,28 @@ describe('ChatInputArea', () => {
         .getByRole('button', { name: 'Large' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
+  });
+
+  test('the model picker explains why it cannot switch engines during a turn', async () => {
+    const onModelSelect = vi.fn();
+    const reason = 'Wait for the current turn to finish.';
+    render(
+      <PreviewComposer onModelSelect={onModelSelect} switchReason={reason} />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /^(Model|Engine & model):.*Fast/ }),
+    );
+    const switching = within(
+      await screen.findByRole('region', { name: 'Switches agent' }),
+    );
+    expect(switching.getByText(reason)).toBeTruthy();
+    const model = switching.getByRole('button', {
+      name: 'External',
+      description: reason,
+    });
+    expect(model).toHaveProperty('disabled', true);
+    fireEvent.click(model);
+    expect(onModelSelect).not.toHaveBeenCalled();
   });
 
   test('follows the account default until choosing a mode for this Session', async () => {

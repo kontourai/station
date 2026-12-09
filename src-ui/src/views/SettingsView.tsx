@@ -9,6 +9,10 @@ import { useStationRoutesPreview } from '../components/connections/useStationRou
 import { SectionNavigation } from '../components/SectionNavigation';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { useTelemetryStatus } from '../hooks/useTelemetryStatus';
+import {
+  CHAT_RETURN_HINT,
+  CHAT_RETURN_OPTIONS,
+} from '../lib/composerReturnKey';
 import { describeStationFailure } from '../utils/stationFailure';
 import { AccountPreferencesSection } from './settings/AccountPreferencesSection';
 import { DeveloperFeatures } from './settings/DeveloperFeatures';
@@ -418,6 +422,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           developerToolsEnabled,
           experimentalTrustEnabled: developerFeatures.trust,
           experimentalStationRoutesEnabled: stationRoutesEnabled,
+          chatWorkspaceEnabled: chatWorkspace,
         }).map((entry) => entry.section)
       : activeSection === 'overview'
         ? ALL_LEAF_SECTION_IDS.filter(operatorMayView)
@@ -455,7 +460,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     const entry = SETTINGS_CATALOG.find(
       (candidate) => candidate.id === highlight,
     );
-    if (!highlight || !entry) {
+    if (
+      !highlight ||
+      !entry ||
+      (entry.conditional === 'chat-workspace' && !chatWorkspace)
+    ) {
       if (highlight) {
         const url = new URL(window.location.href);
         url.searchParams.delete('highlight');
@@ -615,6 +624,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     developerToolsEnabled,
     developerFeatures.trust,
     stationRoutesEnabled,
+    chatWorkspace,
   ]);
 
   // Reconciling the server snapshot with the form is a question about *time*,
@@ -1678,27 +1688,31 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     />
                     {chatWorkspace && (
                       <PageRow
-                        title="Return in chat"
-                        status={<SettingsScopeBadge scope="device" />}
-                        description="Automatic sends on desktop and adds a line on touch devices."
+                        {...settingsRow('chat-return-behavior')}
+                        description={CHAT_RETURN_HINT}
                         control={
                           <select
                             className="editor-select"
-                            aria-label="Return in chat"
+                            aria-label={
+                              settingsRow('chat-return-behavior').title
+                            }
                             value={chatReturnBehavior}
                             onChange={(event) => {
-                              const value = event.target.value;
-                              if (
-                                value === 'auto' ||
-                                value === 'send' ||
-                                value === 'newline'
-                              )
-                                setDeviceSetting('chatReturnBehavior', value);
+                              const choice = CHAT_RETURN_OPTIONS.find(
+                                ({ value }) => value === event.target.value,
+                              );
+                              if (choice)
+                                setDeviceSetting(
+                                  'chatReturnBehavior',
+                                  choice.value,
+                                );
                             }}
                           >
-                            <option value="auto">Automatic</option>
-                            <option value="send">Send message</option>
-                            <option value="newline">Insert a line</option>
+                            {CHAT_RETURN_OPTIONS.map(({ value, label }) => (
+                              <option key={value} value={value}>
+                                {label}
+                              </option>
+                            ))}
                           </select>
                         }
                       />
