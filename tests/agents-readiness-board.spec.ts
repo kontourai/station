@@ -214,6 +214,9 @@ test.describe('Agents readiness board at 390x844', () => {
   }) => {
     await page.goto('/agents?dock=open');
     await waitForAgentsRail(page);
+    await expect(
+      page.getByRole('dialog', { name: 'Starting Station', exact: true }),
+    ).toBeHidden();
     const dock = page.locator('#chat-dock');
     await expect(dock).toBeVisible();
     const expanded = await dock.boundingBox();

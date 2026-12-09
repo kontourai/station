@@ -126,7 +126,7 @@ test('host and peer dock adopt the same writable conversation controls', async (
   await captureConnectionState(page, testInfo, 'direct-idle');
   const inbox = await ensureConnectionInboxOpen(page);
   await inbox
-    .getByRole('button', { name: /^Check the local project\.,/ })
+    .getByRole('button', { name: /^Check the local project\.(?:\s|$)/ })
     .click();
   await expect(transcript).toContainText('Local approval completed.');
   await expect(transcript).not.toContainText(
