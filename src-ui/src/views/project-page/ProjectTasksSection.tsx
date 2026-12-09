@@ -163,18 +163,28 @@ function externalProviderItems(
     );
 }
 
-function previousTaskWorktreeFailure(error: unknown) {
+function taskWorktreeDispatchFailure(error: unknown) {
   if (
     !(error instanceof StationHttpError) ||
-    (error.code !== 'task-worktree-has-submodules' &&
-      error.code !== 'task-worktree-locked') ||
-    !error.details ||
-    typeof error.details !== 'object' ||
-    !('worktreePath' in error.details) ||
-    typeof error.details.worktreePath !== 'string'
+    !error.code?.startsWith('task-worktree-')
   )
     return undefined;
-  return { path: error.details.worktreePath, message: error.message };
+  const details = error.details;
+  const path =
+    details &&
+    typeof details === 'object' &&
+    'worktreePath' in details &&
+    typeof details.worktreePath === 'string'
+      ? details.worktreePath
+      : undefined;
+  return { path, message: error.message };
+}
+
+function taskDispatchErrorMessage(error: unknown): string {
+  const worktree = taskWorktreeDispatchFailure(error);
+  if (worktree) return worktree.message;
+  const detail = describeReadFailure(error);
+  return detail === READ_FAILURE_FALLBACK ? 'Couldn’t start the Task.' : detail;
 }
 
 export function ProjectTasksSection({
@@ -507,7 +517,7 @@ export function ProjectTasksSection({
     dispatchTaskMutation.variables?.taskId === selectedTask?.id
       ? dispatchTaskMutation.error
       : undefined;
-  const previousWorktree = previousTaskWorktreeFailure(selectedDispatchError);
+  const previousWorktree = taskWorktreeDispatchFailure(selectedDispatchError);
   const visibleTaskDetails = useRef<string | undefined>(undefined);
   visibleTaskDetails.current =
     presentation === 'list' && showRecordDetails && !selectedProviderItem
@@ -579,13 +589,10 @@ export function ProjectTasksSection({
         } catch (error) {
           if (action.kind === 'dispatch') {
             if (visibleTaskDetails.current === taskId) return;
-            const detail = describeReadFailure(error);
             toastStore.show(
-              previousTaskWorktreeFailure(error)
-                ? 'Couldn’t start the Task. Open Details for the previous worktree path.'
-                : detail === READ_FAILURE_FALLBACK
-                  ? `Couldn’t start the Task. ${detail}`
-                  : detail,
+              taskWorktreeDispatchFailure(error)?.path
+                ? 'Couldn’t start the Task. Open Details for the worktree path.'
+                : taskDispatchErrorMessage(error),
             );
           } else {
             toastStore.show(
@@ -1257,13 +1264,13 @@ export function ProjectTasksSection({
               </div>
               {selectedDispatchError && (
                 <div className="project-page__task-dispatch-error" role="alert">
-                  {previousWorktree ? (
+                  {previousWorktree?.path ? (
                     <>
                       <div>{previousWorktree.message}</div>
                       <code dir="ltr">{previousWorktree.path}</code>
                     </>
                   ) : (
-                    describeReadFailure(selectedDispatchError)
+                    taskDispatchErrorMessage(selectedDispatchError)
                   )}
                 </div>
               )}

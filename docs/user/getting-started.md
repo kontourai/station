@@ -1801,6 +1801,14 @@ worktree is locked, reconnect its drive. Otherwise, if you are ready to remove
 its Git record, unlock it with `git worktree unlock` using the shown path.
 Then dispatch the Task again.
 
+If Git did not finish creating the Task's worktree, Station leaves it in place.
+Check the folder for anything you want to keep. When you are ready, remove it
+with Git and dispatch again. Use the worktree path shown in Details.
+
+```bash
+git -C "/path/to/repository" worktree remove --force --force "/path/to/worktree"
+```
+
 You can also open **Project settings → Chat workspace → Kept worktrees** to
 open a chat or discard its worktree. Other linked checkouts leave out Project
 folders and checkouts where chats run directly. For paths with

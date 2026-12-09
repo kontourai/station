@@ -28,6 +28,10 @@ import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { createLogger } from '../../utils/logger.js';
 import { expandTilde } from '../../utils/paths.js';
 import {
+  GROUP_KILL_GRACE_MS,
+  stopProcessTree,
+} from '../../utils/process-group-exec.js';
+import {
   locateGitDirectories,
   readSmallRegularFile,
 } from './git-directory-confinement.js';
@@ -197,6 +201,7 @@ export type SessionWorktreeInspection =
     }
   | {
       kind: 'folder-missing';
+      locked?: true;
       head?: string;
       pathListed: boolean;
       checkedOutElsewhere: boolean;
@@ -328,23 +333,62 @@ const UNCOMMITTED_REFUSAL = {
   reason: 'uncommitted-changes',
 } as const;
 
-export class TaskPreviousWorktreeError extends Error {
-  readonly code: 'task-worktree-has-submodules' | 'task-worktree-locked';
+const TASK_WORKTREE_REFUSALS = {
+  'task-worktree-locked':
+    'Git has the previous Task worktree locked. Reconnect its drive or unlock it with git worktree unlock, then dispatch again.',
+  'task-worktree-create-unfinished':
+    "Git did not finish creating this Task's worktree. Remove it with git worktree remove --force --force, then dispatch again.",
+  'task-worktree-has-submodules':
+    'Git still holds submodule data for the previous Task worktree. Save it, then remove this worktree with Git before retrying.',
+  'task-worktree-project-dirty':
+    'The Project folder has uncommitted changes. Commit or discard them in Git, then dispatch again.',
+  'task-worktree-path-occupied':
+    "Something already occupies the Task's worktree path. Move it or choose another worktree folder, then dispatch again.",
+  'task-worktree-branch-in-use':
+    "Another worktree has the Task's branch checked out. Switch that worktree to another branch, then dispatch again.",
+  'task-worktree-base-unavailable':
+    'Git could not find the worktree base. Choose an existing branch or commit for the base, then dispatch again.',
+  'task-worktree-repository-config':
+    "Station could not use the repository's Git configuration. Review it or choose a shared workspace, then dispatch again.",
+} as const;
 
+export interface TaskWorktreeRefusal {
+  code: keyof typeof TASK_WORKTREE_REFUSALS;
+  worktreePath?: string;
+}
+
+export class WorktreePreparationError extends Error {
+  readonly taskMessage: string;
   constructor(
-    problem: 'submodules' | 'locked',
+    readonly refusal: TaskWorktreeRefusal,
+    detail?: string,
+  ) {
+    super(detail ?? TASK_WORKTREE_REFUSALS[refusal.code]);
+    this.taskMessage = TASK_WORKTREE_REFUSALS[refusal.code];
+  }
+}
+
+export class TaskPreviousWorktreeError extends WorktreePreparationError {
+  constructor(
+    readonly code:
+      | 'task-worktree-locked'
+      | 'task-worktree-create-unfinished'
+      | 'task-worktree-has-submodules',
     readonly worktreePath: string,
   ) {
-    super(
-      problem === 'locked'
-        ? 'Git has the previous Task worktree locked. Reconnect its drive or unlock it with git worktree unlock, then dispatch again.'
-        : 'Git still holds submodule data for the previous Task worktree. Save it, then remove this worktree with Git before retrying.',
-    );
-    this.code =
-      problem === 'locked'
-        ? 'task-worktree-locked'
-        : 'task-worktree-has-submodules';
+    super({ code, worktreePath });
   }
+}
+
+function taskWorktreeLockError(
+  entry: WorktreeListEntry,
+): TaskPreviousWorktreeError {
+  return new TaskPreviousWorktreeError(
+    entry.lockReason?.trim() === 'initializing'
+      ? 'task-worktree-create-unfinished'
+      : 'task-worktree-locked',
+    entry.path,
+  );
 }
 
 function gitRefusedLockedWorktree(stderr: string): boolean {
@@ -842,6 +886,12 @@ export function cleanupPolicyForTerminalState(
   return metadata.cleanupPolicy;
 }
 
+function isWorktreeAdd(args: readonly string[]): boolean {
+  return args.some(
+    (arg, index) => arg === 'worktree' && args[index + 1] === 'add',
+  );
+}
+
 export class SpawnGitCommandRunner implements GitCommandRunner {
   async run(
     args: string[],
@@ -860,12 +910,14 @@ export class SpawnGitCommandRunner implements GitCommandRunner {
         env: { ...options.env, LC_ALL: 'C' },
         stdio: ['ignore', 'pipe', 'pipe'],
       });
-      // A command past its time is stopped, so it does not outlive the
-      // caller that gave up on it.
+      // Git can unlink an initializing worktree on SIGTERM.
       const timer =
         options.timeoutMs === undefined
           ? undefined
-          : setTimeout(() => child.kill('SIGKILL'), options.timeoutMs);
+          : setTimeout(() => {
+              if (isWorktreeAdd(args)) stopProcessTree(child);
+              else child.kill('SIGKILL');
+            }, options.timeoutMs);
       timer?.unref?.();
       child.on('close', () => clearTimeout(timer));
       let stdout = '';
@@ -948,7 +1000,7 @@ export class WorktreeProvisioningService {
       run: (args, runOptions) =>
         withinDeadline(
           git.run(args, { ...runOptions, timeoutMs }),
-          timeoutMs,
+          timeoutMs + (isWorktreeAdd(args) ? GROUP_KILL_GRACE_MS : 0),
           `git ${gitSubcommand(args)}`,
         ),
     };
@@ -1023,6 +1075,10 @@ export class WorktreeProvisioningService {
     );
     if (found.kind === 'registered')
       return { metadata: found.metadata, provenance: 'adopted' };
+    if (found.checkedOutElsewhere)
+      throw new WorktreePreparationError({
+        code: 'task-worktree-branch-in-use',
+      });
     // The Task's own branch outlived its checkout (removed by hand, or the
     // repository moved): forget only this branch's registrations whose
     // folders are gone, then check the branch out again instead of refusing
@@ -1032,16 +1088,18 @@ export class WorktreeProvisioningService {
       ? [...found.staleElsewhere, found.staleOwnRecord]
       : found.staleElsewhere;
     for (const stale of staleRecords) {
-      if (stale.locked)
-        throw new TaskPreviousWorktreeError('locked', stale.path);
+      if (stale.locked) throw taskWorktreeLockError(stale);
       if (lstatOrMissing(stale.path))
         throw new Error('The previous Task worktree is back on disk.');
       if (
         await registeredWorktreeContainsSubmodules(found.commonDir, stale.path)
       )
-        throw new TaskPreviousWorktreeError('submodules', stale.path);
+        throw new TaskPreviousWorktreeError(
+          'task-worktree-has-submodules',
+          stale.path,
+        );
     }
-    for (const stale of found.staleElsewhere)
+    for (const stale of staleRecords)
       await this.forgetMissingRegistration(
         found.repoRoot,
         found.commonDir,
@@ -1055,7 +1113,6 @@ export class WorktreeProvisioningService {
         owner,
         policy,
         reuseOwnBranch: true,
-        reuseOwnMissingPath: found.staleOwnRecord !== undefined,
       });
       worktreeProvisionTotal.add(1, {
         outcome: 'success',
@@ -1129,7 +1186,10 @@ export class WorktreeProvisioningService {
     if (lstatOrMissing(folder))
       throw new Error('The previous Task worktree is back on disk.');
     if (await registeredWorktreeContainsSubmodules(commonDir, folder))
-      throw new TaskPreviousWorktreeError('submodules', folder);
+      throw new TaskPreviousWorktreeError(
+        'task-worktree-has-submodules',
+        folder,
+      );
     const repository = await this.ownRepository(repoRoot, repoRoot, {
       newWorktree: true,
     });
@@ -1149,7 +1209,7 @@ export class WorktreeProvisioningService {
       .finally(() => repository.dispose());
     if (result.code === 0) return;
     if (result.code === 128 && gitRefusedLockedWorktree(result.stderr))
-      throw new TaskPreviousWorktreeError('locked', folder);
+      throw new TaskPreviousWorktreeError('task-worktree-locked', folder);
     throw new Error('Git could not clear the previous Task worktree record.');
   }
 
@@ -1389,6 +1449,7 @@ export class WorktreeProvisioningService {
         if (tip.kind === 'refused') return tip;
         return {
           kind: 'folder-missing',
+          ...(checkouts.atPath?.locked ? { locked: true } : {}),
           pathListed: checkouts.atPath !== undefined,
           ...(tip.kind === 'tip' ? { head: tip.commit } : {}),
           checkedOutElsewhere: checkouts.elsewhere,
@@ -2270,6 +2331,7 @@ export class WorktreeProvisioningService {
         branchExists: boolean;
         /** Git still registers this branch at the derived path, now gone. */
         staleOwnRecord: WorktreeListEntry | undefined;
+        checkedOutElsewhere: boolean;
         /** Gone folders git still registers this branch at, elsewhere. */
         staleElsewhere: WorktreeListEntry[];
       }
@@ -2336,6 +2398,7 @@ export class WorktreeProvisioningService {
         repoRoot,
         commonDir: repository.commonDir,
         branchExists,
+        checkedOutElsewhere,
         // Reused only while no existing checkout elsewhere holds the
         // branch; then git refuses the second checkout, as it should.
         staleOwnRecord:
@@ -2348,11 +2411,12 @@ export class WorktreeProvisioningService {
               (entry) => entry.path !== expectedPath && !existsSync(entry.path),
             ),
       };
-      if (
-        !existsSync(worktreePath) ||
-        !own.some((entry) => entry.path === expectedPath)
-      )
-        return absent;
+      const entry = own.find((entry) => entry.path === expectedPath);
+      if (!existsSync(worktreePath) || !entry) return absent;
+      if (entry.locked) {
+        if (owner) throw taskWorktreeLockError(entry);
+        throw new Error('The reserved Session worktree is locked in Git.');
+      }
       return {
         kind: 'registered',
         ...(owner
@@ -2415,11 +2479,6 @@ export class WorktreeProvisioningService {
      * an existing one is that owner's.
      */
     reuseOwnBranch?: boolean;
-    /**
-     * #4507: git still registers the branch at this (gone) path; `add
-     * --force` reuses that one registration instead of refusing it.
-     */
-    reuseOwnMissingPath?: boolean;
     /** See {@link WorktreeProvisionRequest.excludeUncommittedSource}. */
     excludeUncommittedSource?: true;
     signal?: AbortSignal;
@@ -2465,7 +2524,10 @@ export class WorktreeProvisioningService {
         worktreeConflictPreventedTotal.add(1, {
           detection_source: 'dirty_repo',
         });
-        throw new Error(dirtyRepositoryRefusal(changed));
+        throw new WorktreePreparationError(
+          { code: 'task-worktree-project-dirty' },
+          dirtyRepositoryRefusal(changed),
+        );
       }
 
       const branch = buildWorktreeBranchName({
@@ -2503,7 +2565,10 @@ export class WorktreeProvisioningService {
         worktreeConflictPreventedTotal.add(1, {
           detection_source: 'path_exists',
         });
-        throw new Error(`Worktree path already exists: ${worktreePath}`);
+        throw new WorktreePreparationError(
+          { code: 'task-worktree-path-occupied', worktreePath },
+          `Worktree path already exists: ${worktreePath}`,
+        );
       }
 
       await mkdir(worktreeBaseDir, { recursive: true });
@@ -2517,14 +2582,7 @@ export class WorktreeProvisioningService {
       signal?.throwIfAborted();
       await this.git.run(
         reattach
-          ? [
-              ...repo,
-              'worktree',
-              'add',
-              ...(request.reuseOwnMissingPath ? ['--force'] : []),
-              worktreePath,
-              branch,
-            ]
+          ? [...repo, 'worktree', 'add', worktreePath, branch]
           : [
               ...repo,
               'worktree',
@@ -2569,10 +2627,11 @@ export class WorktreeProvisioningService {
  * program that checking files out would run. The message is written for the
  * person starting the chat: what was refused, why, and what to do.
  */
-export class WorktreeRepositoryConfigError extends Error {
+export class WorktreeRepositoryConfigError extends WorktreePreparationError {
   readonly code = 'repository-config-refused' as const;
   constructor(readonly keys: readonly string[]) {
     super(
+      { code: 'task-worktree-repository-config' },
       keys.length > 0
         ? `Station did not create an isolated worktree: this repository's own .git/config sets ${keys.join(', ')}, which git would run while checking files out. Remove them, or start the chat without worktree isolation.`
         : "Station did not create an isolated worktree: git could not read this repository's configuration.",
@@ -2581,9 +2640,10 @@ export class WorktreeRepositoryConfigError extends Error {
   }
 }
 
-export class WorktreeBaseRefError extends Error {
+export class WorktreeBaseRefError extends WorktreePreparationError {
   constructor(baseRef: string) {
     super(
+      { code: 'task-worktree-base-unavailable' },
       `Station could not resolve worktree base ${baseRef} to a Git commit.`,
     );
     this.name = 'WorktreeBaseRefError';

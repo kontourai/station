@@ -26,6 +26,7 @@ import {
 } from '../../security/coding-authority.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { StartOwnerAttribution } from '../orchestration/session-owner-attribution.js';
+import type { TaskWorktreeRefusal } from './worktree-provisioning-service.js';
 
 /**
  * The sole public intent for the remote task-dispatch vertical. Cancellation
@@ -104,11 +105,6 @@ export type DispatchIntent = TaskDispatchInput & {
     authorize: (sessionIds: string[]) => boolean;
   };
 };
-
-interface TaskWorktreeRefusal {
-  code: 'task-worktree-has-submodules' | 'task-worktree-locked';
-  worktreePath: string;
-}
 
 /** A total outcome; legacy callers map non-dispatched outcomes at their boundary. */
 export type DispatchOutcome =

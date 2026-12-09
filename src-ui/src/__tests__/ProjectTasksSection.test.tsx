@@ -516,7 +516,7 @@ describe('ProjectTasksSection', () => {
       screen.getByRole('button', { name: 'Start Existing task' }),
     );
     await waitFor(() => expect(showToast).toHaveBeenCalledOnce());
-    expect(showToast.mock.calls[0]?.[0]).toMatch(/^Couldn’t start the Task\./);
+    expect(showToast.mock.calls[0]?.[0]).toBe('Couldn’t start the Task.');
     expect(
       within(screen.getByRole('region', { name: /^Idle/ })).getByText(
         'Existing task',
@@ -981,6 +981,10 @@ describe('ProjectTasksSection', () => {
     [
       'task-worktree-has-submodules',
       'Git still holds submodule data for the previous Task worktree. Save it, then remove this worktree with Git before retrying.',
+    ],
+    [
+      'task-worktree-create-unfinished',
+      "Git did not finish creating this Task's worktree. Remove it with git worktree remove --force --force, then dispatch again.",
     ],
   ])(
     'shows the previous worktree path under a refused Task dispatch (%s)',
