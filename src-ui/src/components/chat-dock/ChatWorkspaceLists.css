@@ -70,6 +70,9 @@
   background: transparent;
   color: var(--k-text-muted);
   white-space: nowrap;
+  max-width: 17ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .chat-workspace-scope-actions button[aria-pressed="true"] {

@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useOptionalKeyboardShortcuts } from '../../contexts/KeyboardShortcutsContext';
 import { useAnchoredPopover } from '../../hooks/useAnchoredPopover';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
@@ -46,6 +47,7 @@ export function ChatPalette({
   loadError,
   retry,
   openError,
+  isMobile,
 }: {
   id: string;
   anchor: () => HTMLElement | null;
@@ -65,9 +67,11 @@ export function ChatPalette({
   loadError: boolean;
   retry?: () => void;
   openError?: string;
+  isMobile?: boolean;
 }) {
   const bounds = useAnchoredPopover({ anchor, width: 620, height: 450 });
   const coarsePointer = useCoarsePointer();
+  const isMac = useOptionalKeyboardShortcuts()?.isMac;
   const listId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const [selectedId, setSelectedId] = useState<string>();
@@ -93,14 +97,13 @@ export function ChatPalette({
     })),
     ...actions,
   ];
-  const index = Math.max(
-    0,
-    options.findIndex(({ id }) => id === selectedId),
-  );
+  const selectedIndex = options.findIndex(({ id }) => id === selectedId);
+  const index = selectedIndex < 0 && rows.length > 0 ? 0 : selectedIndex;
   const optionId = (i: number) => `${listId}-${i}`;
-  const activeOptionId = optionId(index);
+  const activeOptionId = index < 0 ? undefined : optionId(index);
 
   useLayoutEffect(() => {
+    if (!activeOptionId) return;
     document
       .getElementById(activeOptionId)
       ?.scrollIntoView?.({ block: 'nearest' });
@@ -132,12 +135,16 @@ export function ChatPalette({
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const next =
-        (index + (event.key === 'ArrowDown' ? 1 : count - 1)) % count;
+        index < 0
+          ? event.key === 'ArrowDown'
+            ? 0
+            : count - 1
+          : (index + (event.key === 'ArrowDown' ? 1 : count - 1)) % count;
       setSelectedId(options[next].id);
     }
     if (event.key === 'Enter') {
       event.preventDefault();
-      options[index].run(event.ctrlKey || event.metaKey);
+      options[index]?.run(event.ctrlKey || event.metaKey);
     }
   };
 
@@ -262,23 +269,25 @@ export function ChatPalette({
             </fieldset>
           </div>
         </div>
-        <ul
-          className="command-palette__legend chat-palette__legend"
-          aria-label="Palette keys"
-        >
-          <li>
-            <kbd>↑</kbd> <kbd>↓</kbd> Move
-          </li>
-          <li>
-            <kbd>Enter</kbd> Open
-          </li>
-          <li>
-            <kbd>Ctrl+Enter</kbd> Open in dock
-          </li>
-          <li>
-            <kbd>Esc</kbd> Close
-          </li>
-        </ul>
+        {!isMobile && !coarsePointer && (
+          <ul
+            className="command-palette__legend chat-palette__legend"
+            aria-label="Palette keys"
+          >
+            <li>
+              <kbd>↑</kbd> <kbd>↓</kbd> Move
+            </li>
+            <li>
+              <kbd>Enter</kbd> Open
+            </li>
+            <li>
+              <kbd>{isMac ? '⌘Enter' : 'Ctrl+Enter'}</kbd> Open in dock
+            </li>
+            <li>
+              <kbd>Esc</kbd> Close
+            </li>
+          </ul>
+        )}
       </CommandPalettePanel>
     </CommandPaletteOverlay>,
     document.body,

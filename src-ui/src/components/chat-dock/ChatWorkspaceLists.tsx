@@ -385,6 +385,7 @@ export function ChatWorkspaceLists({
             loadError,
             retry,
             openError,
+            isMobile,
           }}
         />
       )}

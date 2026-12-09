@@ -64,6 +64,10 @@ afterEach(() => {
 });
 
 type Open = InboxPanelControllerOptions['onOpenConversation'];
+type PaletteActions = Pick<
+  React.ComponentProps<typeof ChatWorkspaceLists>,
+  'onNewChat' | 'onSearchMessages'
+>;
 function Harness({
   layout,
   loadError,
@@ -72,6 +76,7 @@ function Harness({
   acknowledge,
   closeDuringOpen = false,
   bindDuringOpen = false,
+  paletteActions,
 }: {
   layout: 'desktop' | 'mobile' | 'palette';
   loadError: boolean;
@@ -81,6 +86,7 @@ function Harness({
   closeDuringOpen?: boolean;
   /** Opening binds a dock chat to the row, as the dock does (#4814). */
   bindDuringOpen?: boolean;
+  paletteActions?: PaletteActions;
 }) {
   const [rows, setRows] = useState(items);
   const [open, setOpen] = useState(true),
@@ -182,8 +188,8 @@ function Harness({
           onClosePalette={() => setOpen(false)}
           onSelectChat={() => {}}
           onOpenInDock={() => navigationStore.setDockState(true)}
-          onNewChat={() => {}}
-          onSearchMessages={() => {}}
+          onNewChat={paletteActions?.onNewChat ?? (() => {})}
+          onSearchMessages={paletteActions?.onSearchMessages ?? (() => {})}
         />
       ) : layout === 'desktop' ? (
         <ChatDockInboxPanel
@@ -216,6 +222,7 @@ function mount(
   loadError = false,
   closeDuringOpen = false,
   bindDuringOpen = false,
+  paletteActions?: PaletteActions,
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -236,6 +243,7 @@ function mount(
           acknowledge={acknowledge}
           closeDuringOpen={closeDuringOpen}
           bindDuringOpen={bindDuringOpen}
+          paletteActions={paletteActions}
         />
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>,
@@ -278,6 +286,60 @@ test('the palette keeps a stored chat open request alive through Ctrl+Enter', as
   expect(navigationStore.getSnapshot().activeChat).toBe('second');
   expect(navigationStore.getSnapshot().isDockOpen).toBe(true);
   expect(screen.queryByRole('dialog', { name: 'Open chat' })).toBeNull();
+});
+
+test('Escape cancels a chat activation that has not claimed focus', async () => {
+  const user = userEvent.setup();
+  let finishOpen: (() => void) | undefined;
+  mount(
+    'palette',
+    (id, _agent, _project, _name, _model, _updated, _accepted, activation) =>
+      new Promise((resolve) => {
+        finishOpen = () => {
+          if (!activation?.beforeFocus?.()) {
+            resolve('cancelled');
+            return;
+          }
+          navigationStore.setActiveChat(id);
+          resolve(true);
+        };
+      }),
+  );
+  const search = await screen.findByRole('combobox', { name: 'Search chats' });
+  await user.type(search, 'Second');
+  await user.keyboard('{Enter}');
+  expect(finishOpen).toBeDefined();
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog', { name: 'Open chat' })).toBeNull();
+  await act(async () => finishOpen?.());
+  expect(navigationStore.getSnapshot().activeChat).toBeNull();
+});
+
+test('palette arrows wrap to actions and forward the message query', async () => {
+  const user = userEvent.setup();
+  const onNewChat = vi.fn();
+  const onSearchMessages = vi.fn();
+  mount('palette', async () => true, undefined, false, false, false, {
+    onNewChat,
+    onSearchMessages,
+  });
+  const search = await screen.findByRole('combobox', { name: 'Search chats' });
+  await user.type(search, 'No title matches');
+  await user.keyboard('{Enter}');
+  expect(onNewChat).not.toHaveBeenCalled();
+  expect(onSearchMessages).not.toHaveBeenCalled();
+  await user.keyboard('{ArrowUp}');
+  expect(
+    screen.getByRole('option', { name: 'Search messages', selected: true }),
+  ).toBeTruthy();
+  await user.keyboard('{Enter}');
+  expect(onSearchMessages).toHaveBeenCalledWith('No title matches');
+  expect(screen.queryByRole('dialog', { name: 'Open chat' })).toBeNull();
+
+  await user.click(screen.getByRole('button', { name: 'Chats', exact: true }));
+  await screen.findByRole('combobox', { name: 'Search chats' });
+  await user.keyboard('{ArrowUp}{ArrowUp}{Enter}');
+  expect(onNewChat).toHaveBeenCalledWith({ slug: null, name: 'No project' });
 });
 
 test('a resolved side chat follows its parent in the sidebar and palette', async () => {
