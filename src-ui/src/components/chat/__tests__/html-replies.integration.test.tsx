@@ -134,7 +134,7 @@ test('the frame stays loaded through composer changes and only trusted controls 
     });
     expect(button.disabled).toBe(false);
     expect(frame.contains(button)).toBe(false);
-    expect(screen.getByText(choice.summary)).toBeVisible();
+    expect(button.contains(screen.getByText(choice.summary))).toBe(true);
     const hint = { type: 'html-reply-highlight-choice', choiceId: choice.id };
     send(hint, 'null');
     send(
@@ -147,11 +147,14 @@ test('the frame stays loaded through composer changes and only trusted controls 
     send(hint);
     expect(button.getAttribute('aria-current')).toBe('true');
     view.rerender(content(null));
-    expect(button).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'Choose Side panel',
+        description:
+          'Choices are available when the reply composer is ready. Keep the conversation in view.',
+      }),
+    ).toBe(button);
     expect(button.disabled).toBe(true);
-    expect(button).toHaveAccessibleDescription(
-      'Choices are available when the reply composer is ready. Keep the conversation in view.',
-    );
     fireEvent.click(button);
     view.rerender(content(draft));
     expect(button.disabled).toBe(false);
