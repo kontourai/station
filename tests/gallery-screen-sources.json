@@ -10,28 +10,28 @@
   ],
   "screens": {
     "connect-request-waiting-dark-desktop": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-waiting-dark-mobile": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-waiting-light-desktop": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-waiting-light-mobile": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-mismatch-dark-desktop": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-mismatch-dark-mobile": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-mismatch-light-desktop": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-mismatch-light-mobile": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-station-peer-waiting-dark-desktop": [
       "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
@@ -1422,10 +1422,10 @@
       "src-ui/src/views/station/StationDevices.tsx"
     ],
     "connect-request-update-required-dark-desktop": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-station-update-required-dark-desktop": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "share-answer-pairing-dark-desktop": [
       "src-ui/src/components/chat/MessageBubble.tsx",
@@ -1493,10 +1493,10 @@
       "src-ui/src/views/station/StationDevices.tsx"
     ],
     "connect-request-update-required-light-desktop": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-station-update-required-light-desktop": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connections-manager-inline-light-desktop": [
       "src-ui/src/components/OnboardingGate.tsx",
@@ -1540,10 +1540,10 @@
       "src-ui/src/views/station/StationDevices.tsx"
     ],
     "connect-request-update-required-dark-mobile": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-station-update-required-dark-mobile": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connections-manager-inline-dark-mobile": [
       "src-ui/src/components/OnboardingGate.tsx",
@@ -1584,10 +1584,10 @@
       "src-ui/src/views/station/StationDevices.tsx"
     ],
     "connect-request-update-required-light-mobile": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-station-update-required-light-mobile": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connections-manager-inline-light-mobile": [
       "src-ui/src/components/OnboardingGate.tsx",
@@ -1613,28 +1613,28 @@
       "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
     ],
     "connect-request-legacy-pending-dark-desktop": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-chrome-mismatch-dark-desktop": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-legacy-pending-light-desktop": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-chrome-mismatch-light-desktop": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-legacy-pending-dark-mobile": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-chrome-mismatch-dark-mobile": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-legacy-pending-light-mobile": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connect-request-chrome-mismatch-light-mobile": [
-      "packages/connect/src/react/DevicePairingPanel.tsx"
+      "src-ui/src/components/OnboardingGate.tsx"
     ],
     "connections-manager-authentication-required-dark-desktop": [
       "src-ui/src/components/OnboardingGate.tsx",
