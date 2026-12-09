@@ -62,8 +62,8 @@ import {
 } from '@kontourai/station-contracts/execution-confinement';
 import {
   HTML_REPLY_PUBLICATION_ID_PREFIX,
-  type HtmlReplyPage,
   type HtmlReplyReference,
+  type PreparedHtmlReply,
 } from '@kontourai/station-contracts/html-reply';
 import type { SessionGrantScope } from '@kontourai/station-contracts/input-request';
 import {
@@ -1503,6 +1503,8 @@ interface OrchestrationServiceOptions {
   preToolPolicyReplaced?: (threadId: string) => Promise<boolean>;
   /** #3628: the `coordinator-session` preview; absent reads as off. */
   coordinatorEnabled?: () => boolean;
+  /** The `chat-station-tools` preview; absent reads as off. */
+  chatStationToolsEnabled?: () => boolean;
   resolveSessionAgent?: (
     input: ProviderSessionStartInput,
     captured?: { agentId: string; spec: AgentSpec },
@@ -6851,6 +6853,52 @@ export class OrchestrationService {
       ...(tenantExecutionContext ? { tenantExecutionContext } : {}),
     });
     if (!stillDesignated()) return undefined;
+    return resolved.agent?.toolServers?.find(
+      (server) => server.id === 'station-control',
+    );
+  }
+
+  /**
+   * The Station Control server a person's running Session should gain because
+   * its Agent now attaches it (Station tools from chat). The Agent is
+   * re-resolved the way a start resolves it, so the selection, the canonical
+   * server and the Session's own credential scope are the start's. Only a
+   * Session a person owns qualifies: an agent-started Session, a delegated
+   * child or an unowned one never gains tools mid-run. Undefined when the
+   * preview is off, the Agent does not attach Station Control, or anything is
+   * unreadable.
+   */
+  async resolveAgentStationControl(threadId: string) {
+    this.initialize();
+    if (this.options.chatStationToolsEnabled?.() !== true) return undefined;
+    const store = this.options.eventStore;
+    const resolver = this.options.resolveSessionAgent;
+    const session = store?.readSessionByThread(threadId);
+    const principal = this.resolveSessionActingPrincipal(threadId);
+    if (
+      !store ||
+      !resolver ||
+      !session ||
+      !principal ||
+      principal.source !== 'session-owner'
+    )
+      return undefined;
+    const metadata = this.readLatestSessionStartMetadata(threadId);
+    if (!metadata) return undefined;
+    const tenantExecutionContext =
+      this.sessionAuthz.tenantContextFor(threadId) ??
+      session.tenantExecutionContext;
+    const resolved = await resolver({
+      threadId,
+      provider: session.provider,
+      metadata,
+      ...(session.cwd ? { cwd: session.cwd } : {}),
+      ...(tenantExecutionContext ? { tenantExecutionContext } : {}),
+    });
+    if (this.options.chatStationToolsEnabled?.() !== true) return undefined;
+    const current = this.resolveSessionActingPrincipal(threadId);
+    if (current?.source !== 'session-owner' || current.id !== principal.id)
+      return undefined;
     return resolved.agent?.toolServers?.find(
       (server) => server.id === 'station-control',
     );
@@ -17710,7 +17758,7 @@ export class OrchestrationService {
   captureHtmlReplyPublisher(
     sessionId: string,
   ):
-    | ((conversationId: string, page: HtmlReplyPage) => HtmlReplyReference)
+    | ((conversationId: string, page: PreparedHtmlReply) => HtmlReplyReference)
     | null
     | undefined {
     const adapterId =

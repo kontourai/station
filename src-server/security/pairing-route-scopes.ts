@@ -2316,6 +2316,24 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
       origin: 'explicit',
     }),
   ),
+  ...(
+    [
+      ['GET', '/v1/models'],
+      ['HEAD', '/v1/models'],
+      ['POST', '/v1/chat/completions'],
+      ['POST', '/v1/messages'],
+    ] as const
+  ).map(
+    ([method, prefix]): PairingScopeRouteRule => ({
+      id: `${prefix}:${method}:local-inference`,
+      method,
+      prefix,
+      exact: true,
+      scope: PAIRING_SCOPE_INFERENCE_INVOKE,
+      origin: 'explicit',
+      personalTokens: 'refused',
+    }),
+  ),
   // Telemetry producer management mints and revokes ingest credentials.
   // Same ceiling as the other credential managers (`/api/shares`,
   // `/api/secret-bindings`); the handlers additionally refuse every caller

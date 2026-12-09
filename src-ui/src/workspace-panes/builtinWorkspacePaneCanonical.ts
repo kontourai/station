@@ -48,6 +48,12 @@ import {
   WORKSPACE_TERMINAL_PANE_RENDERER_NAME,
 } from '@kontourai/station-contracts/workspace-terminal-pane';
 
+import {
+  isVisualReplyPaneInstance,
+  VISUAL_REPLY_PANE_RENDERER,
+  WORKSPACE_VISUAL_REPLY_PANE_DESCRIPTOR,
+} from './visual-reply-pane';
+
 /**
  * Which built-in renderers this host build admits, and whether a given
  * descriptor is the exact declaration each of them was registered for.
@@ -569,6 +575,12 @@ export function isCanonicalBuiltinWorkspacePaneDescriptor(
     !isCanonicalBuiltinSpatialBoardDescriptor(descriptor)
   )
     return false;
+  if (name === VISUAL_REPLY_PANE_RENDERER)
+    return (
+      JSON.stringify(descriptor) ===
+        JSON.stringify(WORKSPACE_VISUAL_REPLY_PANE_DESCRIPTOR) &&
+      (!instance || isVisualReplyPaneInstance(instance))
+    );
   return isRegisteredBuiltinWorkspacePaneRendererName(name);
 }
 
@@ -591,6 +603,7 @@ export function builtinWorkspacePaneRendererPresence(
  * renderer-name table.
  */
 const BUILTIN_WORKSPACE_PANE_DESCRIPTORS: readonly WorkspacePaneDescriptor[] = [
+  WORKSPACE_VISUAL_REPLY_PANE_DESCRIPTOR,
   WORKSPACE_BASIS_PANE_DESCRIPTOR,
   WORKSPACE_BOARD_PANE_DESCRIPTOR,
   WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR,

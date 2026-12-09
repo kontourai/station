@@ -24,6 +24,7 @@
  *    stale acceptance keyed on an old generation can never be read as
  *    covering the newer bytes.
  */
+import type { HtmlReplyReference } from './html-reply.js';
 import type { UIBlock } from './ui-block.js';
 import type { WorkReference } from './work-reference.js';
 
@@ -68,6 +69,8 @@ export interface BoardWidget {
    * already accepted) — never raw, unaccepted agent input.
    */
   readonly block: UIBlock;
+  /** The retained page behind a visual-reply widget. Reads still need Session access. */
+  readonly htmlReply?: HtmlReplyReference;
   /** Monotonic content revision. */
   readonly revision: number;
   /** Random per put — the materialization identity. */
