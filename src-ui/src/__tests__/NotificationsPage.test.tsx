@@ -1388,7 +1388,7 @@ test('a peer approval with only a request id clears the matching bell row', asyn
     ({ label }) => label === 'peer review with a request id only',
   );
   const item = fixture?.item;
-  if (item?.kind !== 'review_pending' || !item.peerRequestReference)
+  if (item?.kind !== 'review_pending' || !('peerRequestReference' in item))
     throw new Error('Missing peer approval fixture');
   const row = { ...item, snoozedUntil: undefined };
   const other = {
