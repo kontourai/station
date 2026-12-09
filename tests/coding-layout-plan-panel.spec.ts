@@ -1,5 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
-import { codingViewRail, selectCodingPane } from './helpers/coding-stack';
+import {
+  codingViewRail,
+  openCodingView,
+  selectCodingPane,
+} from './helpers/coding-stack';
 import { contrastRatio } from './helpers/color-contrast';
 import { seedDeveloperPreview } from './helpers/developer-previews';
 import {
@@ -305,6 +309,19 @@ test.describe('Coding Layout — mobile single-panel workspace', () => {
     await installVisualViewportFixture(page);
     await seedCommonRoutes(page);
     await seedInspectorConfig(page);
+    await page.route(
+      '**/api/projects/dev/terminal-scripts?bindingKey=project',
+      (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: {
+              packageManager: 'npm',
+              scripts: [{ name: 'test', command: 'vitest run' }],
+            },
+          },
+        }),
+    );
     // The file tree fetches its contents from /api/coding/files; seed a small
     // tree so file rows exist once expanded.
     await page.route('**/api/coding/files**', (route) =>
@@ -389,9 +406,11 @@ test.describe('Coding Layout — mobile single-panel workspace', () => {
     await terminal.getByTitle('New terminal').click();
     const terminalPicker = page.getByRole('dialog', { name: 'New terminal' });
     await expect(terminalPicker).toBeVisible();
-    await expect(
-      terminalPicker.getByPlaceholder('Select terminal type...'),
-    ).not.toBeFocused();
+    const terminalFilter = terminalPicker.getByRole('searchbox', {
+      name: 'Filter terminal types',
+    });
+    await expect(terminalFilter).toBeVisible();
+    await expect(terminalFilter).not.toBeFocused();
     const closeTerminalPicker = terminalPicker.getByRole('button', {
       name: 'Close new terminal',
     });
@@ -419,6 +438,7 @@ test.describe('Coding Layout — mobile single-panel workspace', () => {
       ).__setTestVisualViewport(915, 0),
     );
 
+    await openCodingView(page, 'Chat');
     await expect(dock).toBeVisible();
 
     for (const width of [390, 412, 430]) {
