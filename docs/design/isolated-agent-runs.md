@@ -213,9 +213,12 @@ the branch at the recorded head. Its evidence has `folderAlreadyMissing: true`
 because Station could not observe the folder's last uncommitted state.
 When Git holds submodule repositories under its worktree record, Station
 refuses the discard before writing an intent, including when the worktree
-folder has already been deleted. For a populated submodule outside that
-record, a plain `git worktree remove` can refuse before a forced removal
-would have been attempted.
+folder has already been deleted. The check also applies when an older discard
+is retried. For a populated submodule outside that record, a plain
+`git worktree remove` can refuse before a forced removal would have been
+attempted. If a Task needs a new checkout after its old folder disappears,
+Station refuses to forget the old Git record when it still holds submodule
+repositories.
 
 **Cleanup policy.** Session-exit cleanup records
 `cleaned-up-without-decision` only when it removed the worktree and no
@@ -226,7 +229,8 @@ for a branch checked out elsewhere, and a folder deleted before the Session
 exited is observed absent too. Unlike a discard, it writes no intent first: a
 crash between that removal and its record leaves no record. A cleanup policy
 that would remove the worktree does not run on a path that is a symlink or
-holds another repository; a preserve policy leaves it untouched.
+holds another repository; a preserve policy leaves it untouched. A worktree
+whose Git record holds submodule repositories is also preserved.
 
 **A conversation's own worktree.** A conversation that starts in a Project
 whose mode is worktree is provisioned with the preserve policy. This covers

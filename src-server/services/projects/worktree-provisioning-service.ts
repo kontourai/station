@@ -188,6 +188,7 @@ export type SessionWorktreeInspection =
   | {
       kind: 'folder-missing';
       head?: string;
+      registered: boolean;
       checkedOutElsewhere: boolean;
       containsSubmodules: boolean;
     }
@@ -222,13 +223,8 @@ export type SessionWorktreeDiscard =
         /** On disk, and not listed by Git as this Session's worktree. */
         | 'folder-left'
         | SessionWorktreeShapeRefusal;
-      detail: string;
+      detail?: string;
     };
-
-/** What a person is told when a worktree's folder outlived its removal. */
-export function folderLeftDetail(path: string): string {
-  return `Part of this worktree is still at ${path}, and Git no longer lists it as this chat's worktree. If you have not put that folder to another use, delete it, then discard again.`;
-}
 
 /** Git refused before removing anything, could not finish, or was interrupted. */
 export type WorktreeRemovalFailure =
@@ -303,34 +299,18 @@ function branchKeptReason(
   return checkouts.elsewhere ? 'checked-out-elsewhere' : undefined;
 }
 
-function discardRefusal(
-  kept: 'moved' | 'checked-out-elsewhere',
-  branch: string,
-): Extract<SessionWorktreeDiscard, { kind: 'refused' }> {
-  return kept === 'moved'
-    ? {
-        kind: 'refused',
-        reason: 'branch-moved',
-        detail: `Branch ${branch} moved since its head was recorded.`,
-      }
-    : {
-        kind: 'refused',
-        reason: 'branch-checked-out-elsewhere',
-        detail: `Branch ${branch} is checked out in another checkout; nothing was removed.`,
-      };
-}
-
 const UNCOMMITTED_REFUSAL = {
   kind: 'refused',
   reason: 'uncommitted-changes',
-  detail: 'The worktree has uncommitted or untracked changes.',
 } as const;
 
-export const SUBMODULE_REFUSAL = {
-  kind: 'refused',
-  reason: 'submodules',
-  detail: 'Git holds submodule data for this worktree.',
-} as const;
+const SUBMODULE_REFUSAL = { kind: 'refused', reason: 'submodules' } as const;
+
+function gitRefusedDirtyWorktree(stderr: string): boolean {
+  return /^fatal: '[\s\S]*' contains modified or untracked files, use --force to delete it$/.test(
+    stderr.trimEnd(),
+  );
+}
 
 /** #4507: what finalizing a Task-owned worktree did. */
 export type TaskWorktreeFinalization =
@@ -1085,8 +1065,13 @@ export class WorktreeProvisioningService {
       } catch {
         continue;
       }
-      if (worktreeRecordFolder(join(admin, name), gitdir) !== folder) continue;
-      await rm(join(admin, name), { recursive: true, force: true });
+      const record = join(admin, name);
+      if (worktreeRecordFolder(record, gitdir) !== folder) continue;
+      if (recordContainsSubmodules(record))
+        throw new Error(
+          'Git still holds submodule data for the previous Task worktree. Save that data and remove the worktree with Git before retrying.',
+        );
+      await rm(record, { recursive: true, force: true });
     }
   }
 
@@ -1217,7 +1202,7 @@ export class WorktreeProvisioningService {
         { allowCodes: [0, 128], env },
       );
       if (removed.code !== 0) {
-        if (/modified or untracked files/.test(removed.stderr))
+        if (gitRefusedDirtyWorktree(removed.stderr))
           return {
             outcome: 'kept',
             reason: 'uncommitted',
@@ -1331,6 +1316,7 @@ export class WorktreeProvisioningService {
           };
         return {
           kind: 'folder-missing',
+          registered: checkouts.registered,
           ...(tip.kind === 'tip' ? { head: tip.commit } : {}),
           checkedOutElsewhere: checkouts.elsewhere,
           containsSubmodules:
@@ -1540,7 +1526,11 @@ export class WorktreeProvisioningService {
           : undefined;
       // Nothing removed yet: refuse rather than leave a half discard.
       if (kept && checkouts.registered && shape === 'directory')
-        return discardRefusal(kept, metadata.branch);
+        return {
+          kind: 'refused',
+          reason:
+            kept === 'moved' ? 'branch-moved' : 'branch-checked-out-elsewhere',
+        };
       let removed: {
         hadUncommittedChanges?: boolean;
         ignoredEntries?: number;
@@ -1565,7 +1555,6 @@ export class WorktreeProvisioningService {
         return {
           kind: 'refused',
           reason: 'folder-left',
-          detail: folderLeftDetail(metadata.path),
         };
       }
       const branch =
@@ -1767,12 +1756,13 @@ export class WorktreeProvisioningService {
     // Git checks populated submodules before checking for uncommitted files.
     // Without that check, --force would remove even a manually populated submodule.
     let removed = await remove(false);
-    if (removed.code === 128 && /containing submodules/.test(removed.stderr))
-      return SUBMODULE_REFUSAL;
     if (
       removed.code === 128 &&
-      /modified or untracked files/.test(removed.stderr)
-    ) {
+      removed.stderr.trimEnd() ===
+        'fatal: working trees containing submodules cannot be moved or removed'
+    )
+      return SUBMODULE_REFUSAL;
+    if (removed.code === 128 && gitRefusedDirtyWorktree(removed.stderr)) {
       if (!status || !acceptUncommittedLoss) return UNCOMMITTED_REFUSAL;
       if (await hasSubmoduleStorage()) return SUBMODULE_REFUSAL;
       removed = await remove(true);
@@ -1794,7 +1784,9 @@ export class WorktreeProvisioningService {
         : removed.code !== 128
           ? 'incomplete'
           : // Git's own sentence, not the path, which may hold the word.
-            /cannot remove a locked working tree/.test(removed.stderr)
+            /^fatal: cannot remove a locked working tree(?:,|\r?\n|$)/.test(
+                removed.stderr,
+              )
             ? 'locked'
             : 'refused',
     );
@@ -2022,6 +2014,20 @@ export class WorktreeProvisioningService {
 
     try {
       await this.assertRegisteredCleanupTarget(request.metadata);
+      const commonDir = await this.git.run([
+        '-C',
+        request.metadata.repoPath,
+        'rev-parse',
+        '--path-format=absolute',
+        '--git-common-dir',
+      ]);
+      if (
+        await registeredWorktreeContainsSubmodules(
+          commonDir.stdout.trimEnd(),
+          request.metadata.path,
+        )
+      )
+        return await this.preserve(request);
       await this.git.run([
         '-C',
         request.metadata.repoPath,

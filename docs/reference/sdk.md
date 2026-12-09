@@ -6849,7 +6849,9 @@ inspection's `head` if present and show that its uncommitted state is unknown.
 `discardSessionWorktree(apiBase, sessionId, {requestKey, expectedHead,
 acceptUncommittedLoss})` removes the folder and the branch; only a signed-in
 person may, a retry reuses its `requestKey`, and a host with submodule data
-refuses with `worktree-has-submodules`. Any Session of the chat names
+refuses with `worktree-has-submodules`. Use `discardRefusalMessage(error)`
+to show the sentence only when a verified Station reply marked it for display.
+Any Session of the chat names
 the worktree. Pass the captured `requestScope` in the request options. See
 [Session worktree settlement](api.md#session-worktree-settlement) and the
 [client](../../packages/sdk/src/client/worktree-settlement.ts).

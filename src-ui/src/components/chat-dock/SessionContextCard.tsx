@@ -203,7 +203,6 @@ function PullRequestsRow({
 
 /** What became of a chat's worktree, in the row's own words. */
 const WORKTREE_OUTCOME = {
-  discarded: 'Discarded',
   kept: 'Merged into its base',
   released: 'In a pull request',
   'cleaned-up-without-decision': 'Removed when its Session ended',
@@ -224,8 +223,8 @@ function WorktreeRow({
   now: number;
 }) {
   const { worktree, settlement } = facts;
-  if (!worktree) return null;
   const settled = settlement?.state === 'settled' ? settlement : undefined;
+  if (!worktree || settled?.outcome === 'discarded') return null;
   const unfinished = settlement?.state === 'pending';
   const settledAgo = relativeTimeAgoFromIso(settled?.settledAt, now);
   return (
@@ -291,9 +290,6 @@ export function SessionContextRows({
     enabled: Boolean(startedAt || settlement?.settledAt),
   });
   const discardedAgo = relativeTimeAgoFromIso(discardedAt, now);
-  const availableCopyActions = discarded
-    ? copyActions?.filter((action) => action.key !== 'copy-project-path')
-    : copyActions;
   const relativeStart = relativeTimeAgoFromIso(startedAt, now);
   const run = (action?: () => void) =>
     action ? () => wrap(action) : undefined;
@@ -492,7 +488,7 @@ export function SessionContextRows({
       {conversationId ? (
         <SessionScheduledSection conversationId={conversationId} wrap={wrap} />
       ) : null}
-      {inventory || availableCopyActions?.length ? (
+      {inventory || copyActions?.length ? (
         <div className="session-context-card__footer">
           {inventory ? (
             <button
@@ -508,7 +504,7 @@ export function SessionContextRows({
               Chat inventory
             </button>
           ) : null}
-          {availableCopyActions?.map((action) => (
+          {copyActions?.map((action) => (
             <button
               key={action.key}
               type="button"

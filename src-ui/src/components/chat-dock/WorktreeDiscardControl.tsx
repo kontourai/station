@@ -1,4 +1,5 @@
 import type { WorktreeDiscardInspection } from '@kontourai/station-contracts/workspace-isolation';
+import { discardRefusalMessage } from '@kontourai/station-sdk/worktree-settlement';
 import { useState } from 'react';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { Button } from '../Button';
@@ -6,16 +7,6 @@ import { LoadingDots } from '../LoadingDots';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { useSessionWorktree } from './useSessionWorktree';
 import './WorktreeDiscardControl.css';
-
-function discardFailure(error: unknown): string {
-  const { code, message } = (error ?? {}) as {
-    code?: unknown;
-    message?: unknown;
-  };
-  return typeof code === 'string' && typeof message === 'string' && message
-    ? message
-    : userFacingErrorMessage(error);
-}
 
 /**
  * What a discard loses, and whether it can go ahead.
@@ -39,19 +30,15 @@ function discardLosses(
     };
   if (inspection.state === 'unreadable')
     return { lines: [inspection.detail], blocked: true };
-  if (inspection.containsSubmodules) return { lines: [], blocked: true };
-  if (inspection.turnRunning)
-    return {
-      lines: ['A turn is running here. Wait for it to finish.'],
-      blocked: true,
-    };
-  if (inspection.branchCheckedOutElsewhere)
-    return {
-      lines: [
-        'Its branch is checked out in another folder. Switch that folder to another branch first.',
-      ],
-      blocked: true,
-    };
+  if (
+    inspection.blockedDetail ||
+    inspection.containsSubmodules ||
+    inspection.turnRunning ||
+    inspection.branchCheckedOutElsewhere
+  )
+    return { lines: [], blocked: true };
+  if (inspection.state === 'missing' && inspection.nothingLeftToDiscard)
+    return { lines: [], blocked: true };
   if (inspection.state === 'missing')
     return inspection.folderMissing || missingHead
       ? {
@@ -103,16 +90,11 @@ export function WorktreeDiscardControl({
   );
   const read = inspection.data?.inspection;
   const present = read?.state === 'present' ? read : undefined;
-  const settlement = inspection.data?.settlement;
-  const missingHead =
-    read?.state === 'missing'
-      ? (read.head ??
-        (settlement?.state === 'pending' ? settlement.headCommit : undefined))
-      : undefined;
+  const missingHead = read?.state === 'missing' ? read.head : undefined;
   const losses = discardLosses(read, missingHead);
   const missing =
     read?.state === 'missing' && (read.folderMissing || missingHead);
-  const submoduleDetail =
+  const blockedDetail =
     read?.state === 'present' || read?.state === 'missing'
       ? read.blockedDetail
       : undefined;
@@ -135,10 +117,12 @@ export function WorktreeDiscardControl({
         variant="danger"
         title="Discard this chat’s worktree?"
         message={
-          submoduleDetail ??
-          (missing
-            ? 'Discarding can remove commits that exist only on this branch. The chat cannot continue afterwards.'
-            : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.')
+          blockedDetail ??
+          (read?.state === 'missing' && read.nothingLeftToDiscard
+            ? 'The folder and its branch are already gone. There is nothing left to discard.'
+            : missing
+              ? 'Discarding can remove commits that exist only on this branch. The chat cannot continue afterwards.'
+              : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.')
         }
         details={
           inspection.isPending ? (
@@ -171,7 +155,12 @@ export function WorktreeDiscardControl({
         }
         confirmDisabled={losses.blocked}
         pending={discard.isPending}
-        error={discard.error ? discardFailure(discard.error) : null}
+        error={
+          discard.error
+            ? (discardRefusalMessage(discard.error) ??
+              userFacingErrorMessage(discard.error))
+            : null
+        }
         onCancel={close}
         onConfirm={() =>
           discard.mutate(

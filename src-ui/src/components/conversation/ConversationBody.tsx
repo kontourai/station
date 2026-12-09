@@ -759,9 +759,15 @@ function LiveConversationBody({
   const settled = useSettledConversation(settledConversationId, turnInFlight);
   const worktreeSettlement = useSessionWorktreeFacts(settledConversationId).data
     ?.settlement;
-  const discardedWorktree =
-    worktreeSettlement?.state === 'settled' &&
-    worktreeSettlement.outcome === 'discarded';
+  const unavailableWorktreeNotice =
+    worktreeSettlement?.state === 'settled'
+      ? worktreeSettlement.outcome === 'discarded'
+        ? 'This chat’s worktree was discarded. The chat cannot continue.'
+        : worktreeSettlement.outcome === 'cleaned-up-without-decision' &&
+            worktreeSettlement.evidence.afterCleanup?.worktree === 'absent'
+          ? 'This chat’s worktree is gone. The chat cannot continue.'
+          : undefined
+      : undefined;
   const secondaryActions =
     station && station.routeKind !== 'host' ? undefined : dockSecondaryActions;
   // Read only when it decides something: a turn is running and the draft
@@ -3348,11 +3354,8 @@ function LiveConversationBody({
             sessionId={activeSession.id}
             sendFailureNotice={sendFailureNotice}
             composerNotice={
-              discardedWorktree
-                ? 'This chat’s worktree was discarded. The chat cannot continue.'
-                : settled
-                  ? SETTLED_COMPOSER_NOTICE
-                  : undefined
+              unavailableWorktreeNotice ??
+              (settled ? SETTLED_COMPOSER_NOTICE : undefined)
             }
             stagedAgentNotice={
               stagedAgentChange
@@ -3406,7 +3409,7 @@ function LiveConversationBody({
             onEnabledChange={onComposerEnabledChange}
             disabled={
               !agent ||
-              discardedWorktree ||
+              Boolean(unavailableWorktreeNotice) ||
               recoveryOpen ||
               resolvingOpen ||
               busyWaitBlocksSend ||
@@ -3418,12 +3421,12 @@ function LiveConversationBody({
             // no later send to draft for. Send itself stays disabled.
             allowDraftWhileDisabled={
               (busyWaitBlocksSend || resolvingOpen) &&
-              !discardedWorktree &&
+              !unavailableWorktreeNotice &&
               !!agent &&
               callerMayContinue
             }
             sendRefused={
-              discardedWorktree ||
+              Boolean(unavailableWorktreeNotice) ||
               !callerMayContinue ||
               workspaceRefusedWithoutNewChat
             }

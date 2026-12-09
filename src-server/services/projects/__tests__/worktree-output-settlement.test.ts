@@ -22,9 +22,10 @@ import type {
   PullRequest,
 } from '@kontourai/station-contracts/pull-request-provider';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
-import type {
-  WorktreeDiscardInspection,
-  WorktreeSessionMetadata,
+import {
+  WORKTREE_DISCARD_REFUSAL_DETAIL,
+  type WorktreeDiscardInspection,
+  type WorktreeSessionMetadata,
 } from '@kontourai/station-contracts/workspace-isolation';
 import { exactProcessIdentity } from '@kontourai/station-shared/process-identity';
 import { Hono } from 'hono';
@@ -77,9 +78,9 @@ const OWNER = { kind: 'person', id: 'human:test:owner' } as const;
 const allowed = () => true;
 const OTHER = { kind: 'person', id: 'human:test:other' } as const;
 
-function repository() {
+function repository(name = 'repo') {
   const parent = realpathSync(makeTempDir('worktree-settlement-'));
-  const repo = join(parent, 'repo');
+  const repo = join(parent, name);
   mkdirSync(repo);
   git(repo, 'init', '--quiet', '--initial-branch=main');
   writeFileSync(join(repo, 'README.md'), 'project\n');
@@ -167,9 +168,10 @@ function fixture(
     forge?: () => Partial<PullRequest> | undefined;
     worktrees?: WorktreeProvisioningService;
     isWorkspaceBusy?: (path: string) => boolean;
+    repoName?: string;
   } = {},
 ) {
-  const { parent, repo } = repository();
+  const { parent, repo } = repository(options.repoName);
   const dbPath = join(parent, 'orchestration.sqlite');
   const store = options.store ?? storeAt(dbPath);
   const service = new WorktreeOutputSettlementService({
@@ -273,7 +275,7 @@ exec "$STATION_TEST_REAL_GIT" "$@"
   vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
 }
 
-async function configuredSubmodule(parent: string, repo: string) {
+function addSubmodule(parent: string, repo: string) {
   const source = join(parent, 'sub-source');
   mkdirSync(source);
   git(source, 'init', '--quiet', '--initial-branch=main');
@@ -289,9 +291,11 @@ async function configuredSubmodule(parent: string, repo: string) {
     'sub',
   );
   git(repo, 'commit', '--quiet', '-m', 'add submodule');
-  const a = await sessionWorktree(repo, 'session-a', { commit: false });
+}
+
+function initializeSubmodule(path: string) {
   git(
-    a.metadata.path,
+    path,
     '-c',
     'protocol.file.allow=always',
     'submodule',
@@ -299,13 +303,91 @@ async function configuredSubmodule(parent: string, repo: string) {
     '--init',
     '--quiet',
   );
-  const sub = join(a.metadata.path, 'sub');
+  const sub = join(path, 'sub');
   git(sub, 'switch', '--quiet', '-c', 'keepme');
   git(sub, 'commit', '--quiet', '--allow-empty', '-m', 'local only');
   const head = git(sub, 'rev-parse', 'keepme');
-  git(a.metadata.path, 'submodule', 'update', '--quiet');
-  return { a, sub, head, gitDir: git(sub, 'rev-parse', '--absolute-git-dir') };
+  git(path, 'submodule', 'update', '--quiet');
+  return { sub, head, gitDir: git(sub, 'rev-parse', '--absolute-git-dir') };
 }
+
+async function configuredSubmodule(parent: string, repo: string) {
+  addSubmodule(parent, repo);
+  const a = await sessionWorktree(repo, 'session-a', { commit: false });
+  return { a, ...initializeSubmodule(a.metadata.path) };
+}
+
+describe('automatic worktree operations with local submodule commits', () => {
+  test('Session-exit cleanup preserves a worktree with Git-stored submodule data', async () => {
+    const { parent, repo, service } = fixture();
+    addSubmodule(parent, repo);
+    const a = await sessionWorktree(repo, 'session-a', {
+      cleanup: true,
+      commit: false,
+    });
+    const { sub, gitDir, head } = initializeSubmodule(a.metadata.path);
+    expect(git(sub, 'rev-list', '--branches', '--not', '--remotes')).toBe(head);
+    expect(
+      git(a.metadata.path, 'status', '--porcelain', '--ignore-submodules=all'),
+    ).toBe('');
+
+    const outcome = await service.finalizeSessionExit({
+      sessionId: 'session-a',
+      metadata: a.metadata,
+      terminalState: 'completed',
+    });
+    expect(outcome).toBe('preserved');
+    expect(existsSync(gitDir)).toBe(true);
+    expect(git(sub, 'rev-parse', 'refs/heads/keepme')).toBe(head);
+    expect(service.read('session-a')).toBeUndefined();
+    expect(await settlementRoute(service, a.metadata).inspect()).toMatchObject({
+      state: 'present',
+      containsSubmodules: true,
+    });
+  });
+
+  test('Task reprovisioning preserves Git-stored submodule data at a missing previous path', async () => {
+    const { parent, repo } = fixture();
+    addSubmodule(parent, repo);
+    const worktrees = new WorktreeProvisioningService();
+    const provisionAt = (worktreeBaseDir: string) =>
+      worktrees.provisionForTask({
+        repoPath: repo,
+        taskId: 'task-a',
+        providerKind: 'codex',
+        isolation: { mode: 'worktree', policy: { worktreeBaseDir } },
+      });
+    const { metadata } = await provisionAt(join(parent, 'previous'));
+    const { sub, gitDir, head } = initializeSubmodule(metadata.path);
+    expect(git(sub, 'rev-list', '--branches', '--not', '--remotes')).toBe(head);
+    expect(
+      git(metadata.path, 'status', '--porcelain', '--ignore-submodules=all'),
+    ).toBe('');
+    rmSync(metadata.path, { recursive: true });
+
+    const retry = await provisionAt(join(parent, 'current')).then(
+      (result) => ({ provenance: result.provenance }),
+      (error: unknown) => ({ error }),
+    );
+    expect(retry).toEqual({
+      error: expect.objectContaining({
+        message: expect.stringContaining('Git still holds submodule data'),
+      }),
+    });
+    expect(
+      git(
+        repo,
+        '--git-dir',
+        gitDir,
+        '--work-tree',
+        repo,
+        'rev-parse',
+        'refs/heads/keepme',
+      ),
+    ).toBe(head);
+    expect(branchExists(repo, metadata.branch)).toBe(true);
+  });
+});
 
 describe('discard through the Session route (#6049)', () => {
   test.each([
@@ -344,6 +426,7 @@ describe('discard through the Session route (#6049)', () => {
       expect(refused.status).toBe(409);
       expect(await refused.json()).toMatchObject({
         code: 'worktree-has-submodules',
+        details: { kind: WORKTREE_DISCARD_REFUSAL_DETAIL },
         error:
           'blockedDetail' in inspection ? inspection.blockedDetail : undefined,
       });
@@ -394,6 +477,135 @@ describe('discard through the Session route (#6049)', () => {
     });
     expect(git(sub, 'rev-parse', 'refs/remotes/origin/keepme')).toBe(head);
     expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(a.head);
+  });
+
+  test('reports nothing to discard only after the folder, branch and Git record are gone', async () => {
+    const { repo, service } = fixture();
+    const a = await sessionWorktree(repo, 'session-a');
+    rmSync(a.metadata.path, { recursive: true });
+    const route = settlementRoute(service, a.metadata);
+    expect(await route.inspect()).not.toHaveProperty('nothingLeftToDiscard');
+
+    git(repo, 'worktree', 'remove', a.metadata.path);
+    git(repo, 'update-ref', '-d', `refs/heads/${a.metadata.branch}`, a.head);
+    expect(await route.inspect()).toMatchObject({
+      state: 'missing',
+      folderMissing: true,
+      nothingLeftToDiscard: true,
+    });
+    expect(await route.discard('fully-gone', a.head)).toHaveProperty(
+      'status',
+      409,
+    );
+    expect(service.read('session-a')).toBeUndefined();
+  });
+
+  test('another device gets the completed discard after a different key settled it', async () => {
+    const { repo, service } = fixture();
+    const a = await sessionWorktree(repo, 'session-a');
+    const route = settlementRoute(service, a.metadata);
+    const first = await route.discard('first-device', a.head);
+    expect(first.status).toBe(201);
+    const { data } = await first.json();
+
+    const second = await route.discard('second-device', a.head);
+    expect(second.status).toBe(200);
+    expect(await second.json()).toEqual({
+      success: true,
+      data: { status: 'existing', settlement: data.settlement },
+    });
+    const mismatch = await route.discard('first-device', a.head, true);
+    expect(mismatch.status).toBe(409);
+    expect(await mismatch.json()).toMatchObject({
+      code: 'request-key-mismatch',
+    });
+  });
+
+  test.each(['running turn', 'checked out elsewhere'] as const)(
+    'uses the same authored sentence for inspection and refusal when %s',
+    async (blocker) => {
+      const { parent, repo, service } = fixture({
+        isWorkspaceBusy: () => blocker === 'running turn',
+      });
+      const a = await sessionWorktree(repo, 'session-a');
+      if (blocker === 'checked out elsewhere')
+        git(
+          repo,
+          'worktree',
+          'add',
+          '--force',
+          join(parent, 'elsewhere'),
+          a.metadata.branch,
+        );
+      const route = settlementRoute(service, a.metadata);
+      const inspected = await route.inspect();
+      expect(inspected).toMatchObject({
+        blockedDetail: expect.any(String),
+        ...(blocker === 'running turn'
+          ? { turnRunning: true }
+          : { branchCheckedOutElsewhere: true }),
+      });
+      const result = await route.discard('blocked', a.head);
+      expect(result.status).toBe(409);
+      expect(await result.json()).toMatchObject({
+        code:
+          blocker === 'running turn'
+            ? 'session-running'
+            : 'branch-checked-out-elsewhere',
+        error:
+          'blockedDetail' in inspected ? inspected.blockedDetail : undefined,
+        details: { kind: WORKTREE_DISCARD_REFUSAL_DETAIL },
+      });
+    },
+  );
+
+  test.each([
+    [
+      'working trees containing submodules',
+      'fatal: working trees containing submodules cannot be moved or removed',
+    ],
+    [
+      'contains modified or untracked files, use --force',
+      'contains modified or untracked files, use --force to delete it',
+    ],
+  ])(
+    'a lock remains a lock when its path and reason contain %s',
+    async (phrase, reason) => {
+      const { repo, service } = fixture({ repoName: `repo ${phrase}` });
+      const a = await sessionWorktree(repo, 'session-a');
+      expect(a.metadata.path).toContain(phrase);
+      writeFileSync(join(a.metadata.path, 'uncommitted.txt'), 'keep this\n');
+      git(repo, 'worktree', 'lock', '--reason', reason, a.metadata.path);
+
+      const response = await settlementRoute(service, a.metadata).discard(
+        'locked-with-reason',
+        a.head,
+        true,
+      );
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        code: 'removal-failed',
+        error: expect.stringContaining('This worktree is locked in Git.'),
+      });
+      expect(existsSync(join(a.metadata.path, 'uncommitted.txt'))).toBe(true);
+      expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(a.head);
+    },
+  );
+
+  test('accepted uncommitted changes can be removed from a path containing the submodule diagnostic', async () => {
+    const phrase = 'working trees containing submodules';
+    const { repo, service } = fixture({ repoName: `repo ${phrase}` });
+    const a = await sessionWorktree(repo, 'session-a');
+    expect(a.metadata.path).toContain(phrase);
+    writeFileSync(join(a.metadata.path, 'uncommitted.txt'), 'accepted loss\n');
+
+    const response = await settlementRoute(service, a.metadata).discard(
+      'dirty-path',
+      a.head,
+      true,
+    );
+    expect(response.status).toBe(201);
+    expect(existsSync(a.metadata.path)).toBe(false);
   });
 
   test.each([true, false])(
@@ -1118,6 +1330,7 @@ describe('a crash between the Git effect and the record converges (#4771)', () =
     store: WorktreeOutputSettlementStore,
     a: { metadata: WorktreeSessionMetadata; head: string },
     owner: OwnerIdentity | undefined,
+    acceptedUncommittedLoss = false,
   ) {
     store.insert({
       requestDigest: 'sha256:stale',
@@ -1133,7 +1346,9 @@ describe('a crash between the Git effect and the record converges (#4771)', () =
         branch: a.metadata.branch,
         baseRef: a.metadata.baseRef,
         headCommit: a.head,
-        evidence: {},
+        evidence: acceptedUncommittedLoss
+          ? { acceptedUncommittedLoss: true, hadUncommittedChanges: true }
+          : {},
         requestedAt: '2026-11-11T00:00:00.000Z',
       },
     });
@@ -1149,6 +1364,39 @@ describe('a crash between the Git effect and the record converges (#4771)', () =
       birth: birth ?? exact.start,
     };
   };
+
+  test('retrying an older discard preserves submodule storage after its folder was deleted', async () => {
+    const { parent, repo, store, service } = fixture();
+    const { a, gitDir, head } = await configuredSubmodule(parent, repo);
+    const record = git(a.metadata.path, 'rev-parse', '--absolute-git-dir');
+    intentBy(store, a, thisProcess('a-process-long-gone'), true);
+    rmSync(a.metadata.path, { recursive: true });
+
+    const result = await settlementRoute(service, a.metadata).discard(
+      'retry-after-removal',
+      a.head,
+    );
+    expect(result.status).toBe(409);
+    expect(await result.json()).toMatchObject({
+      code: 'worktree-has-submodules',
+    });
+    expect(existsSync(join(record, 'modules'))).toBe(true);
+    expect(
+      git(
+        repo,
+        '--git-dir',
+        gitDir,
+        '--work-tree',
+        repo,
+        'rev-parse',
+        'refs/heads/keepme',
+      ),
+    ).toBe(head);
+    expect(service.read('session-a')).toMatchObject({
+      state: 'pending',
+      requestKey: 'discard-stale',
+    });
+  });
 
   test('an intent from a process that is gone, whose worktree is intact, had no effect and gives way', async () => {
     const { repo, store, service } = fixture();
@@ -1352,10 +1600,6 @@ describe('a crash between the Git effect and the record converges (#4771)', () =
           kind: 'refused',
           reason: 'folder-left-behind',
         });
-        // It names the folder for the person to delete.
-        expect(refusal.kind === 'refused' && refusal.detail).toContain(
-          a.metadata.path,
-        );
         expect(existsSync(join(a.metadata.path, 'left.txt'))).toBe(true);
         expect(branchExists(repo, a.metadata.branch)).toBe(true);
         expect(store.read('session-a')?.record.state).toBe('pending');

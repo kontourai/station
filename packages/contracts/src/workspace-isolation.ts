@@ -252,6 +252,8 @@ export interface ProjectWorktreesRead {
   unrecordedLimited?: boolean;
 }
 
+export const WORKTREE_DISCARD_REFUSAL_DETAIL = 'worktree-discard-refusal';
+
 /**
  * What discarding a Session's worktree would lose, read now. It records and
  * removes nothing; a discard is judged again when it is asked for.
@@ -261,6 +263,8 @@ export type WorktreeDiscardInspection =
       state: 'missing';
       /** The folder itself is absent, including when Git still lists it. */
       folderMissing?: true;
+      /** The folder, its Git record, and the branch are gone. */
+      nothingLeftToDiscard?: true;
       /** The branch head (or pending discard's recorded head); send as `expectedHead`. */
       head?: string;
       containsSubmodules?: boolean;
@@ -287,7 +291,7 @@ export type WorktreeDiscardInspection =
       ignoredFiles: number;
       /** Git still holds submodule data for this worktree. */
       containsSubmodules?: boolean;
-      /** Host-authored explanation when the worktree contains submodules. */
+      /** Host-authored explanation for a blocked discard. */
       blockedDetail?: string;
       /**
        * `false` when every commit is on the base branch, or the branch has

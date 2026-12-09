@@ -176,9 +176,12 @@ has commits and the base names no branch to compare with), `baseBranch`,
 `turnRunning` and `branchCheckedOutElsewhere`. That read runs Git, one at a
 time for a Session; the plain read does not. When Git holds submodule data for
 the worktree, inspection returns `containsSubmodules: true` and a
-server-authored `blockedDetail`. When the folder itself is gone,
+server-authored `blockedDetail`. A running turn or a branch checked out
+elsewhere also has a `blockedDetail`. When the folder itself is gone,
 `missing` includes `folderMissing: true` and the branch `head` if available.
 Use that head as `expectedHead` when confirming or finishing a discard.
+`nothingLeftToDiscard: true` means the folder, its Git record, and the
+branch are absent and there is no pending discard to finish.
 
 A conversation's worktree belongs to its first Session, whose id is the
 conversation's. Any Session of the conversation names it in the path: a later
@@ -213,8 +216,9 @@ detached checkout, a tag or a commit id is refused. The cleanup record's
 `afterCleanup` reports what was observed gone afterwards, not who removed it.
 
 A new record answers 201 with `data:{status:'recorded', settlement}`; a replay
-of the same request key and request, or a discard that completed an earlier
-half-done one, answers 200 with `status:'existing'`. Session authority is
+of the same request key and request, a discard that completed an earlier
+half-done one, or a discard requested after another person already recorded
+it, answers 200 with `status:'existing'`. Session authority is
 checked again after Station's Git and forge reads, immediately before anything
 is recorded or removed. A refusal answers 409 (404 for a Session without its
 own worktree, or `authority-changed`) with a `code` such as
@@ -226,7 +230,9 @@ own worktree, or `authority-changed`) with a `code` such as
 `repository-missing`, `base-detached`, `base-is-session-branch`,
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or
 `task-owned-worktree`, and the record in the way when there is one. A refusal
-records and removes nothing, with one exception. With `removal-failed`,
+records and removes nothing, with one exception. Discard refusals with
+`details.kind: 'worktree-discard-refusal'` have a host-authored sentence for
+display in the dialog. With `removal-failed`,
 Git refused, could not finish, or was interrupted by a signal. The reply
 describes what happened and the discard stays pending. Git can drop its
 record while files remain, or delete the folder while its record remains.
