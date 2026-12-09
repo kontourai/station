@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -39,6 +40,7 @@ import {
   configureRuntimeHttp,
   LOOPBACK_DEVICE_SESSION_COOKIE,
 } from '../bootstrap/runtime-http.js';
+import { runtimePairingDecisionFor } from '../routes/runtime-attention-route-options.js';
 import {
   configureDevicePairingHostRoutes,
   configureDevicePairingPublicRoutes,
@@ -160,6 +162,8 @@ async function createHarness(
         method: 'DELETE',
         path: `/api/pairing/requests/${encodeURIComponent(id)}`,
       }),
+    pairingDecisionFor: (request, pending) =>
+      runtimePairingDecisionFor(request, pending, security),
     isRequestPrincipalCurrent: (request) =>
       isRuntimeRequestPrincipalCurrent(request, security),
   });
@@ -191,6 +195,8 @@ async function createHarness(
     createAttentionRoutes(attention, {
       // Mirrors `configureRuntimeRoutes` exactly: boundary predicate first,
       // then the scope table's tier for the approval leaves.
+      viewerPairingDecisionFor: (request, pending) =>
+        runtimePairingDecisionFor(request, pending, security),
       viewerMayDecidePairingRequests: (request) => {
         const principal = getRuntimeAuthenticatedRequestPrincipal(request);
         if (!principal) return false;
@@ -438,7 +444,7 @@ describe('pairing approve/deny auth tier over the real boundary (#765 D5)', () =
     // Same tier as a bearer, and the deny twin: same refusal.
     const bearerConfirm = await harness.request(
       `/api/pairing/requests/${pending.requestId}/confirm`,
-      harness.json({}, paired.credential),
+      harness.json({ matchNumber: pending.matchNumber }, paired.credential),
       '203.0.113.22',
     );
     expect(bearerConfirm.status).toBe(403);
@@ -469,6 +475,8 @@ describe('pairing approve/deny auth tier over the real boundary (#765 D5)', () =
       }),
     ]);
 
+    expect(deviceItems[0]).not.toHaveProperty('numberEntry');
+
     // The operator sees the same item as decidable...
     const operatorItems = await attentionPairingItems(
       harness,
@@ -492,6 +500,55 @@ describe('pairing approve/deny auth tier over the real boundary (#765 D5)', () =
       ),
     );
     expect(operatorConfirm.status).toBe(200);
+  });
+
+  test('approval readers never see the number in the list or attention', async () => {
+    const harness = await createHarness();
+    const promoted = await harness.pairDevice('Review tablet');
+    harness.security.devicePairing.setDeviceApprovalAuthority(
+      promoted.device.id,
+      true,
+      { kind: 'presented-credential' },
+    );
+    const pending = await harness.createPendingRequest(
+      'Waiting phone',
+      DEVICE_WITHOUT_HOST_SHELL,
+    );
+    if (pending.status !== 'pending')
+      throw new Error('Expected a waiting pairing receipt');
+    const hash = createHash('sha256').update(pending.matchNumber).digest('hex');
+    for (const init of [
+      cookieInit(promoted.credential, 'GET'),
+      { headers: { Authorization: `Bearer ${promoted.credential}` } },
+      { headers: { Authorization: `Bearer ${harness.operatorCredential}` } },
+    ]) {
+      const list = await harness.request('/api/pairing/requests', init);
+      expect(list.status).toBe(200);
+      const listBody: unknown = await list.json();
+      expect(listBody).toMatchObject({
+        requests: [
+          expect.objectContaining({
+            requestId: pending.requestId,
+            numberEntry: 'here',
+          }),
+        ],
+      });
+      const items = await attentionPairingItems(harness, init, OPERATOR_PEER);
+      expect(items).toEqual([
+        expect.objectContaining({
+          source: expect.objectContaining({ requestId: pending.requestId }),
+          viewerCanDecide: true,
+          numberEntry: 'here',
+        }),
+      ]);
+      for (const read of [listBody, items]) {
+        const wire = JSON.stringify(read);
+        expect(wire).not.toContain(JSON.stringify(pending.matchNumber));
+        expect(wire).not.toContain(hash);
+        expect(wire).not.toContain('"matchNumber"');
+        expect(wire).not.toContain('"matchChoices"');
+      }
+    }
   });
 
   // The real scope editor cannot grant legacy access:manage. Explicit approval
