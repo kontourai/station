@@ -380,6 +380,9 @@
   font-size: var(--k-text-sm);
 }
 
-.session-context-card [data-chat-details-section="work"]:not(:has(li, .session-scheduled, .session-context-card__footer)) {
+.session-context-card
+  [data-chat-details-section="work"]:not(
+    :has(li, .session-scheduled, .session-context-card__footer)
+  ) {
   display: none;
 }
