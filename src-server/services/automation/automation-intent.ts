@@ -20,6 +20,10 @@ import {
   AUTOMATION_EXECUTION_LIMITS,
   AUTOMATION_REVOCATION_CAUSES,
   automationStepQuestionKey,
+  GITHUB_NEW_ITEM_EVENTS,
+  type GitHubNewItemEventType,
+  type GitHubNewItemResource,
+  githubNewItemRequiredFields,
   isAutomationEventType,
   isGitHubNewItemEventType,
 } from '@kontourai/station-contracts/automation';
@@ -496,11 +500,14 @@ function workflowRunIdentity(
     throw new Error('Invalid retained Automation source identity');
 }
 
-function newItemIdentity(
-  resource: 'issue' | 'pull_request',
-  path: 'issues' | 'pull',
-  keyFor: (id: string) => string,
-): RetainedEventIdentity {
+const NEW_ITEM_SEMANTIC_KEYS: Record<
+  GitHubNewItemResource,
+  (id: string) => string
+> = { issue: issueSemanticKey, pull_request: pullRequestSemanticKey };
+
+function newItemIdentity(type: GitHubNewItemEventType): RetainedEventIdentity {
+  const { resource, urlPath: path } = GITHUB_NEW_ITEM_EVENTS[type];
+  const keyFor = NEW_ITEM_SEMANTIC_KEYS[resource];
   return (fields, semanticKey, occurredAt) => {
     const id = fields[`${resource}.id`];
     const number = fields[`${resource}.number`];
@@ -520,13 +527,7 @@ function newItemIdentity(
   };
 }
 
-const issueFields = AUTOMATION_EVENT_FIELDS['github.issue.opened'];
-const pullFields = AUTOMATION_EVENT_FIELDS['github.pull_request.opened'];
-const pullIdentity = newItemIdentity(
-  'pull_request',
-  'pull',
-  pullRequestSemanticKey,
-);
+const pullIdentity = newItemIdentity('github.pull_request.opened');
 
 const RETAINED_EVENT_TYPES: Record<
   AutomationEventType,
@@ -549,15 +550,11 @@ const RETAINED_EVENT_TYPES: Record<
     validate: workflowRunIdentity,
   },
   'github.issue.opened': {
-    required: issueFields,
-    validate: newItemIdentity('issue', 'issues', issueSemanticKey),
+    required: githubNewItemRequiredFields('github.issue.opened'),
+    validate: newItemIdentity('github.issue.opened'),
   },
   'github.pull_request.opened': {
-    required: pullFields.filter(
-      (field) =>
-        field !== 'pull_request.base_ref' &&
-        field !== 'pull_request.head_repository_id',
-    ),
+    required: githubNewItemRequiredFields('github.pull_request.opened'),
     validate(fields, semanticKey, occurredAt) {
       pullIdentity(fields, semanticKey, occurredAt);
       if (

@@ -324,6 +324,37 @@ export async function resolveGitHubCredential(input: {
   };
 }
 
+/**
+ * Resolves a GitHub credential, runs `use` with it and settles the grant
+ * exactly once: a success only when `succeeded` accepts the result, and a
+ * failure for any other result or a throw. A binding that cannot be resolved
+ * answers `unauthorized()` without running `use`.
+ */
+export async function withGitHubCredential<T>(
+  input: Parameters<typeof resolveGitHubCredential>[0],
+  use: (secret: GitHubCredential | undefined) => Promise<T>,
+  outcome: Readonly<{
+    succeeded: (result: T) => boolean;
+    unauthorized: () => T;
+  }>,
+): Promise<T> {
+  const credential = await resolveGitHubCredential(input);
+  if (credential.kind === 'unauthorized') return outcome.unauthorized();
+  const { secret } = credential;
+  let succeeded = false;
+  try {
+    const result = await use(secret);
+    succeeded = outcome.succeeded(result);
+    return result;
+  } finally {
+    secret?.settlement.settle(
+      succeeded
+        ? { outcome: 'success' }
+        : { outcome: 'failure', reason: 'child_establishment_failed' },
+    );
+  }
+}
+
 function githubRequestInit(
   signal: AbortSignal,
   secret: GitHubCredential | undefined,
@@ -712,62 +743,32 @@ export async function listGitHubWorkflowRuns(
   const stop = () => c.abort();
   if (input.signal?.aborted) c.abort();
   input.signal?.addEventListener('abort', stop, { once: true });
-  let secret: GitHubCredential | undefined;
-  let settled = false;
   try {
-    const credential = await resolveGitHubCredential({
-      binding: input.credentialSecretBinding,
-      resolver,
-      integrationId: 'automation:github-poll',
-      signal: c.signal,
-    });
-    if (credential.kind === 'unauthorized')
-      return {
-        kind: 'failed',
-        outcome: 'unauthorized',
-        detail: 'GitHub credential binding is unavailable.',
-      };
-    secret = credential.secret;
-    const base = `${API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/actions`;
-    const path = input.workflowFile
-      ? `${base}/workflows/${encodeURIComponent(input.workflowFile)}/runs`
-      : `${base}/runs`;
-    const response = await json(
-      fetcher,
-      `${path}?status=completed&per_page=${input.perPage}`,
-      githubRequestInit(c.signal, secret),
+    return await withGitHubCredential<GitHubWorkflowRunListing>(
       {
-        maxBytes: GITHUB_WORKFLOW_RUNS_MAX_BYTES,
-        notFoundDetail: 'The repository or workflow is unavailable.',
+        binding: input.credentialSecretBinding,
+        resolver,
+        integrationId: 'automation:github-poll',
+        signal: c.signal,
+      },
+      (secret) =>
+        listWorkflowRunPage(
+          input,
+          owner,
+          repository,
+          fetcher,
+          c.signal,
+          secret,
+        ),
+      {
+        succeeded: (listing) => listing.kind === 'runs',
+        unauthorized: () => ({
+          kind: 'failed',
+          outcome: 'unauthorized',
+          detail: 'GitHub credential binding is unavailable.',
+        }),
       },
     );
-    if ('outcome' in response)
-      return {
-        kind: 'failed',
-        outcome: response.outcome,
-        detail: response.detail,
-      };
-    const runs = rec(response.value)?.workflow_runs;
-    const total = rec(response.value)?.total_count;
-    if (
-      !Array.isArray(runs) ||
-      runs.length > input.perPage ||
-      !Number.isSafeInteger(total) ||
-      Number(total) < runs.length
-    )
-      return {
-        kind: 'failed',
-        outcome: 'unavailable',
-        detail: 'GitHub workflow run response was incomplete.',
-      };
-    secret?.settlement.settle({ outcome: 'success' });
-    settled = true;
-    return {
-      kind: 'runs',
-      runs,
-      partial:
-        Number(total) > runs.length || /rel="next"/.test(response.link ?? ''),
-    };
   } catch (e) {
     return {
       kind: 'failed',
@@ -780,10 +781,53 @@ export async function listGitHubWorkflowRuns(
   } finally {
     clearTimeout(timer);
     input.signal?.removeEventListener('abort', stop);
-    if (secret && !settled)
-      secret.settlement.settle({
-        outcome: 'failure',
-        reason: 'child_establishment_failed',
-      });
   }
+}
+
+async function listWorkflowRunPage(
+  input: Readonly<{ workflowFile?: string; perPage: number }>,
+  owner: string,
+  repository: string,
+  fetcher: MonitorFetch,
+  signal: AbortSignal,
+  secret: GitHubCredential | undefined,
+): Promise<GitHubWorkflowRunListing> {
+  const base = `${API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/actions`;
+  const path = input.workflowFile
+    ? `${base}/workflows/${encodeURIComponent(input.workflowFile)}/runs`
+    : `${base}/runs`;
+  const response = await json(
+    fetcher,
+    `${path}?status=completed&per_page=${input.perPage}`,
+    githubRequestInit(signal, secret),
+    {
+      maxBytes: GITHUB_WORKFLOW_RUNS_MAX_BYTES,
+      notFoundDetail: 'The repository or workflow is unavailable.',
+    },
+  );
+  if ('outcome' in response)
+    return {
+      kind: 'failed',
+      outcome: response.outcome,
+      detail: response.detail,
+    };
+  const runs = rec(response.value)?.workflow_runs;
+  const total = rec(response.value)?.total_count;
+  if (
+    !Array.isArray(runs) ||
+    runs.length > input.perPage ||
+    !Number.isSafeInteger(total) ||
+    Number(total) < runs.length
+  )
+    return {
+      kind: 'failed',
+      outcome: 'unavailable',
+      detail: 'GitHub workflow run response was incomplete.',
+    };
+  return {
+    kind: 'runs',
+    runs,
+    partial:
+      Number(total) > runs.length || /rel="next"/.test(response.link ?? ''),
+  };
 }

@@ -406,7 +406,7 @@ async function operatorSurface(
 }
 
 describe('Automation operator surface (#4513)', () => {
-  test('item rule creation and update require the new items preview', async () => {
+  test('item rule creation, update and enabling require the new items preview', async () => {
     const s = await operatorSurface();
     const { episode: _episode, ...dispatch } = DISPATCH_RULE;
     const item = {
@@ -447,6 +447,26 @@ describe('Automation operator surface (#4513)', () => {
     s.setNewItemsPreview(true);
     expect((await s.send('PUT', `/rules/${data.id}`, edit)).status).toBe(200);
     expect(s.store.read().rules[0].name).toBe(edit.name);
+
+    // Enabling the rule (turning it live) is refused the same way.
+    const before = s.store.read().rules[0].mode;
+    expect(before).not.toBe('live');
+    s.setNewItemsPreview(false);
+    await expectDisabled(
+      await s.send('PUT', `/rules/${data.id}/enable`, {
+        expectedFingerprint: await s.fingerprint(),
+      }),
+    );
+    expect(s.store.read().rules[0].mode).toBe(before);
+    s.setNewItemsPreview(true);
+    expect(
+      (
+        await s.send('PUT', `/rules/${data.id}/enable`, {
+          expectedFingerprint: await s.fingerprint(),
+        })
+      ).status,
+    ).toBe(200);
+    expect(s.store.read().rules[0].mode).toBe('live');
   });
 
   test('creates, edits, enables, disables and deletes a dispatch-task rule end to end', async () => {

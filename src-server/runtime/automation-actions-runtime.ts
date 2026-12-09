@@ -1389,6 +1389,7 @@ class AutomationActionsRuntime implements AutomationActions {
     const ledger = this.options.ledger();
     let invoked = false;
     let heldByNewItemsPreview = false;
+    let marksUnavailable = false;
     try {
       const rule = this.currentRule(intent);
       if (!rule || !this.options.inbox() || !this.newItemStartEnabled(intent)) {
@@ -1634,13 +1635,20 @@ class AutomationActionsRuntime implements AutomationActions {
                 if (
                   admitsOutsideGitHubAuthors(rule.match.type, rule.match.where)
                 ) {
-                  const marks = this.options.untrustedMarks?.();
-                  if (!marks)
-                    throw new Error(
-                      'Untrusted conversation marks are unavailable.',
-                    );
-                  // A newly dispatched Task uses its reserved Session as its conversation root.
-                  marks.mark(sessionId);
+                  // A newly dispatched Task uses its reserved Session as its
+                  // conversation root, the id every engine's untrusted-content
+                  // check looks up. Unmarked, the Agent is not started.
+                  try {
+                    const marks = this.options.untrustedMarks?.();
+                    if (!marks)
+                      throw new Error(
+                        'Untrusted conversation marks are unavailable.',
+                      );
+                    marks.mark(sessionId);
+                  } catch (error) {
+                    marksUnavailable = true;
+                    throw error;
+                  }
                 }
                 ledger.updateIntent(intent.intentId, { sessionId }, Date.now());
                 const retained = ledger.readIntent(intent.intentId);
@@ -1660,8 +1668,11 @@ class AutomationActionsRuntime implements AutomationActions {
           reason: outcome.reason,
         });
         const uncertain = outcome.kind === 'indeterminate';
+        // A conversation that could not be marked is a failed start the
+        // person sees (and may retry), not one held for a later tick.
         const deferred =
           !invoked &&
+          !marksUnavailable &&
           (heldByNewItemsPreview ||
             outcome.kind === 'unavailable' ||
             outcome.kind === 'aborted' ||
@@ -1675,7 +1686,10 @@ class AutomationActionsRuntime implements AutomationActions {
               : deferred
                 ? 'pending'
                 : 'failed',
-            reason: `dispatch_${outcome.kind}`,
+            reason:
+              marksUnavailable && !invoked
+                ? 'untrusted_marks_unavailable'
+                : `dispatch_${outcome.kind}`,
             ...(!invoked && !uncertain
               ? {
                   sessionId: undefined,

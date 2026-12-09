@@ -82,6 +82,8 @@ import {
   type AutomationEpisodeState,
   type AutomationPollOutcome,
   type AutomationPollRecord,
+  type AutomationPollStreamReason,
+  type AutomationPollStreamRecord,
   type AutomationRefusalReason,
   type AutomationRuleDecision,
   type AutomationRuleDecisionOutcome,
@@ -276,6 +278,7 @@ const START_FAILURES: Readonly<Record<string, AutomationStartFailure>> = {
   agent_own_approval_required: 'agent-own-approval-required',
   task_not_canceled: 'task-not-canceled',
   'step-wait-limit': 'step-wait-limit',
+  untrusted_marks_unavailable: 'untrusted-marks-unavailable',
 };
 
 /**
@@ -484,11 +487,59 @@ type TaskObservation = {
   label: string;
 };
 
+/**
+ * A new-item stream's last look: Telltale's step outcome, or `not_yet` when
+ * Station stopped before an item dated after its own clock.
+ */
+export type CreatedPollOutcome = GitHubCreatedPollStep['outcome'] | 'not_yet';
+
 type CreatedPollState = Readonly<{
   cursor: GitHubCreatedPollCursor | undefined;
   lastPolledAt: number;
-  lastOutcome: GitHubCreatedPollStep['outcome'];
+  lastOutcome: CreatedPollOutcome;
 }>;
+
+const POLL_SEVERITY: Readonly<Record<AutomationPollOutcome, number>> = {
+  unavailable: 3,
+  unauthorized: 2,
+  partial: 1,
+  ok: 0,
+};
+
+/** A new-item stream's stored outcome as a published outcome and reason. */
+function createdPollRecord(outcome: string): {
+  lastOutcome: AutomationPollOutcome;
+  reason?: AutomationPollStreamReason;
+} {
+  switch (outcome) {
+    case 'ok':
+      return { lastOutcome: 'ok' };
+    case 'partial':
+      return { lastOutcome: 'partial', reason: 'incomplete' };
+    case 'not_yet':
+      return { lastOutcome: 'partial', reason: 'not_yet' };
+    case 'unauthorized':
+      return { lastOutcome: 'unauthorized', reason: 'unauthorized' };
+    case 'invalid_cursor':
+    case 'repository_changed':
+      return { lastOutcome: 'unavailable', reason: outcome };
+    default:
+      return { lastOutcome: 'unavailable', reason: 'unavailable' };
+  }
+}
+
+/** The workflow-run stream's stored outcome as a published outcome and reason. */
+function workflowPollRecord(outcome: AutomationPollOutcome): {
+  lastOutcome: AutomationPollOutcome;
+  reason?: AutomationPollStreamReason;
+} {
+  return outcome === 'ok'
+    ? { lastOutcome: 'ok' }
+    : {
+        lastOutcome: outcome,
+        reason: outcome === 'partial' ? 'incomplete' : outcome,
+      };
+}
 
 type CreatedPollStream = Readonly<{
   sourceId: string;
@@ -791,8 +842,15 @@ function deliveryEffect(
   reason: string | undefined,
 ): {
   outcome: AutomationDeliveryOutcome;
-  reason: AutomationRefusalReason | AutomationSuppressionReason | null;
+  reason:
+    | AutomationRefusalReason
+    | AutomationSuppressionReason
+    | AutomationStartFailure
+    | null;
 } {
+  // A failed start says why when its reason is one a person can act on.
+  if (state === 'failed')
+    return { outcome: state, reason: START_FAILURES[reason ?? ''] ?? null };
   if (state !== 'refused') return { outcome: state, reason: null };
   if ((AUTOMATION_SUPPRESSION_REASONS as readonly unknown[]).includes(reason))
     return {
@@ -984,9 +1042,7 @@ function deliveryFromRow(row: DeliveryRow): AutomationDeliveryRecord {
     outcome: row.outcome,
     ...(row.reason
       ? {
-          reason: row.reason as
-            | AutomationRefusalReason
-            | AutomationSuppressionReason,
+          reason: row.reason as NonNullable<AutomationDeliveryRecord['reason']>,
         }
       : {}),
     ...(row.rule_id ? { ruleId: row.rule_id } : {}),
@@ -2750,39 +2806,76 @@ class SqliteAutomationLedger implements AutomationLedger {
   }
 
   listPolls(): AutomationPollRecord[] {
-    return this.read(() =>
-      (
-        this.db
-          .prepare(
-            `WITH looks AS (
-              SELECT source_id, last_polled_ms, last_outcome FROM automation_poll_state
-              UNION ALL
-              SELECT source_id, last_polled_ms, last_outcome FROM automation_created_poll_cursors
-            ), ranked AS (
-              SELECT *,
-                MAX(last_outcome IN ('invalid_cursor', 'repository_changed'))
-                  OVER (PARTITION BY source_id) AS stalled,
-                ROW_NUMBER() OVER (PARTITION BY source_id ORDER BY last_polled_ms DESC,
-                  CASE last_outcome
-                    WHEN 'unavailable' THEN 0 WHEN 'unauthorized' THEN 1
-                    WHEN 'partial' THEN 2 ELSE 3
-                  END) AS rank
-              FROM looks
-            )
-            SELECT ranked.source_id, ranked.last_polled_ms,
-                CASE WHEN ranked.stalled THEN 'unavailable' ELSE ranked.last_outcome END AS last_outcome,
-                workflow.cursor_ms
-              FROM ranked LEFT JOIN automation_poll_state AS workflow USING (source_id)
-              WHERE rank = 1 ORDER BY ranked.last_polled_ms DESC LIMIT 200`,
-          )
-          .all() as PollStateRow[]
-      ).map((row) => ({
-        sourceId: row.source_id,
-        lastPolledAt: iso(row.last_polled_ms),
-        ...(row.cursor_ms === null ? {} : { cursorAt: iso(row.cursor_ms) }),
-        lastOutcome: row.last_outcome,
-      })),
-    );
+    return this.read(() => {
+      const sources = new Map<
+        string,
+        {
+          cursorMs: number | null;
+          streams: (AutomationPollStreamRecord & { polledMs: number })[];
+        }
+      >();
+      const add = (
+        sourceId: string,
+        stream: AutomationPollStreamRecord & { polledMs: number },
+        cursorMs: number | null = null,
+      ) => {
+        const entry = sources.get(sourceId) ?? { cursorMs: null, streams: [] };
+        if (cursorMs !== null) entry.cursorMs = cursorMs;
+        entry.streams.push(stream);
+        sources.set(sourceId, entry);
+      };
+      for (const row of this.db
+        .prepare('SELECT * FROM automation_poll_state')
+        .all() as unknown as PollStateRow[])
+        add(
+          row.source_id,
+          {
+            stream: 'workflow_run',
+            lastPolledAt: iso(row.last_polled_ms),
+            polledMs: row.last_polled_ms,
+            ...workflowPollRecord(row.last_outcome),
+          },
+          row.cursor_ms,
+        );
+      for (const row of this.db
+        .prepare(
+          'SELECT source_id, resource, last_polled_ms, last_outcome FROM automation_created_poll_cursors ORDER BY resource',
+        )
+        .all() as {
+        source_id: string;
+        resource: GitHubCreatedResource;
+        last_polled_ms: number;
+        last_outcome: string;
+      }[])
+        add(row.source_id, {
+          stream: row.resource,
+          lastPolledAt: iso(row.last_polled_ms),
+          polledMs: row.last_polled_ms,
+          ...createdPollRecord(row.last_outcome),
+        });
+      return [...sources]
+        .map(([sourceId, { cursorMs, streams }]) => {
+          const newest = Math.max(...streams.map(({ polledMs }) => polledMs));
+          const worst = streams.reduce((a, b) =>
+            POLL_SEVERITY[b.lastOutcome] > POLL_SEVERITY[a.lastOutcome] ? b : a,
+          );
+          return {
+            newest,
+            record: {
+              sourceId,
+              lastPolledAt: iso(newest),
+              ...(cursorMs === null ? {} : { cursorAt: iso(cursorMs) }),
+              lastOutcome: worst.lastOutcome,
+              streams: streams.map(
+                ({ polledMs: _polledMs, ...stream }) => stream,
+              ),
+            },
+          };
+        })
+        .sort((a, b) => b.newest - a.newest)
+        .slice(0, 200)
+        .map(({ record }) => record);
+    });
   }
 
   pollState(sourceId: string): AutomationPollState | undefined {
@@ -2855,17 +2948,30 @@ class SqliteAutomationLedger implements AutomationLedger {
   }
 
   retainCreatedPollStreams(armed: readonly CreatedPollStream[]): void {
-    this.transaction(() => {
-      this.db
-        .prepare(`
-        DELETE FROM automation_created_poll_cursors AS stored
-          WHERE NOT EXISTS (
-            SELECT 1 FROM json_each(?) AS armed
-              WHERE json_extract(armed.value, '$.sourceId') = stored.source_id
-                AND json_extract(armed.value, '$.resource') = stored.resource
+    // Read first: a tick with nothing to drop takes no write lock.
+    const keep = new Set(
+      armed.map(({ sourceId, resource }) =>
+        JSON.stringify([sourceId, resource]),
+      ),
+    );
+    const stale = this.read(
+      () =>
+        this.db
+          .prepare(
+            'SELECT source_id, resource FROM automation_created_poll_cursors',
           )
-      `)
-        .run(JSON.stringify(armed));
+          .all() as { source_id: string; resource: string }[],
+    ).filter(
+      ({ source_id, resource }) =>
+        !keep.has(JSON.stringify([source_id, resource])),
+    );
+    if (stale.length === 0) return;
+    this.transaction(() => {
+      const drop = this.db.prepare(
+        'DELETE FROM automation_created_poll_cursors WHERE source_id = ? AND resource = ?',
+      );
+      for (const { source_id, resource } of stale)
+        drop.run(source_id, resource);
     });
   }
 

@@ -139,6 +139,7 @@ import {
 } from '../../security/station-control-request-authority.js';
 import { proposingTurnId } from '../../services/automation/automation-proposals.js';
 import { AutomationStore } from '../../services/automation/automation-store.js';
+import { bindGitHubNewItemsPreview } from '../../services/automation/github-poll.js';
 import {
   type BrowserProjectAuthorizer,
   createBrowserOperatorAuthorizer,
@@ -1962,14 +1963,10 @@ export function configureRuntimeRoutes(
     description:
       'Group a Project’s Tasks by what they need next, and choose per Project when Station notifies you. Checks each open pull request’s merge queue on GitHub.',
   });
-  const automationNewItemsPreview = isHostedTenantExecutionRequired()
-    ? undefined
-    : context.featurePreviews.bind({
-        id: 'github-automation-new-items',
-        label: 'GitHub new issue and pull request triggers',
-        description:
-          'Watch for new GitHub issues and pull requests using GitHub API requests. With GitHub automation Tasks enabled, rules can let outside contributors start Tasks that require approval.',
-      });
+  const automationNewItemsPreview = bindGitHubNewItemsPreview(
+    context.featurePreviews,
+    isHostedTenantExecutionRequired(),
+  );
   const connectedClientPresence = new ClientConnectionPresence({
     record: (op) => connectedClientPresenceOps.add(1, { op }),
   });

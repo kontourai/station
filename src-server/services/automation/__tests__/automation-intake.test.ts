@@ -741,7 +741,7 @@ describe('recordAutomationEvent per-rule mode (#4509)', () => {
   });
 });
 
-test('an opened issue creates one intent per matching rule across repeated deliveries', () => {
+test('an opened issue creates one intent per matching rule across repeated deliveries; only the repository ignores letter case', () => {
   const ledger = createAutomationLedger({
     directory: makeTempDir('item-intake-'),
   });
@@ -788,6 +788,14 @@ test('an opened issue creates one intent per matching rule across repeated deliv
           where: { ...ISSUE_RULE.match.where, repository: 'KONTOURAI/STATION' },
         },
       },
+      {
+        ...ISSUE_RULE,
+        id: 'association-case',
+        match: {
+          ...ISSUE_RULE.match,
+          where: { 'issue.author_association': 'contributor' },
+        },
+      },
     ];
     const intake = (transportId: string) =>
       recordAutomationEvent({
@@ -800,7 +808,7 @@ test('an opened issue creates one intent per matching rule across repeated deliv
       });
     expect(intake(issue.semanticKey)).toMatchObject({
       outcome: 'matched',
-      matchedRuleIds: [ISSUE_RULE.id, 'second'],
+      matchedRuleIds: [ISSUE_RULE.id, 'second', 'different-case'],
     });
     expect(intake('repeated-item')).toMatchObject({
       outcome: 'duplicate',
@@ -808,10 +816,11 @@ test('an opened issue creates one intent per matching rule across repeated deliv
     });
     const intents = ledger.listActionIntents();
     expect(intents.map(({ ruleId }) => ruleId).sort()).toEqual(
-      [ISSUE_RULE.id, 'second'].sort(),
+      [ISSUE_RULE.id, 'second', 'different-case'].sort(),
     );
-    expect(new Set(intents.map(({ intentId }) => intentId)).size).toBe(2);
+    expect(new Set(intents.map(({ intentId }) => intentId)).size).toBe(3);
     expect(intents.map(({ episodeId }) => episodeId)).toEqual([
+      'issue:910011:opened',
       'issue:910011:opened',
       'issue:910011:opened',
     ]);

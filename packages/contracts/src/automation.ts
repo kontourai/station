@@ -138,16 +138,63 @@ export function isAutomationEventType(
   );
 }
 
-export type GitHubNewItemEventType = Exclude<
-  AutomationEventType,
-  'github.workflow_run.completed'
+/**
+ * The poll-only GitHub item events, one entry per type: the stream that
+ * finds it (`resource`, Telltale's name and the ledger's), the matcher field
+ * every rule of the type must name, the path segment of the item's link, and
+ * the fields a normalized item may leave out. Every other field in
+ * {@link AUTOMATION_EVENT_FIELDS} is required.
+ */
+export const GITHUB_NEW_ITEM_EVENTS = {
+  'github.issue.opened': {
+    resource: 'issue',
+    associationField: 'issue.author_association',
+    urlPath: 'issues',
+    optionalFields: [],
+  },
+  'github.pull_request.opened': {
+    resource: 'pull_request',
+    associationField: 'pull_request.author_association',
+    urlPath: 'pull',
+    optionalFields: [
+      'pull_request.base_ref',
+      'pull_request.head_repository_id',
+    ],
+  },
+} as const satisfies Readonly<
+  Record<
+    Exclude<AutomationEventType, 'github.workflow_run.completed'>,
+    Readonly<{
+      resource: string;
+      associationField: string;
+      urlPath: string;
+      optionalFields: readonly string[];
+    }>
+  >
 >;
+
+export type GitHubNewItemEventType = keyof typeof GITHUB_NEW_ITEM_EVENTS;
+
+/** The stream a new item event is polled from. */
+export type GitHubNewItemResource =
+  (typeof GITHUB_NEW_ITEM_EVENTS)[GitHubNewItemEventType]['resource'];
 
 export function isGitHubNewItemEventType(
   value: unknown,
 ): value is GitHubNewItemEventType {
   return (
-    value === 'github.issue.opened' || value === 'github.pull_request.opened'
+    typeof value === 'string' && Object.hasOwn(GITHUB_NEW_ITEM_EVENTS, value)
+  );
+}
+
+/** The fields an event of this new item type must carry. */
+export function githubNewItemRequiredFields(
+  type: GitHubNewItemEventType,
+): readonly string[] {
+  const optional: readonly string[] =
+    GITHUB_NEW_ITEM_EVENTS[type].optionalFields;
+  return AUTOMATION_EVENT_FIELDS[type].filter(
+    (field) => !optional.includes(field),
   );
 }
 
@@ -218,7 +265,8 @@ export type AutomationEvent = Readonly<{
 
 /**
  * Every `where` entry must hold; an array value matches when the field equals
- * any member. Only `repository` ignores ASCII case. Values are strings because
+ * any member. `repository` ignores ASCII case for every event type, as GitHub
+ * does; every other field compares exactly. Values are strings because
  * event fields are (numbers arrive as canonical decimal strings). There is
  * no regex, glob, negation or expression form. `where` must name at least
  * one field: an empty `where` is refused rather than matching every event
@@ -792,7 +840,14 @@ export type AutomationDeliveryRecord = Readonly<{
   receivedAt: string;
   updatedAt: string;
   outcome: AutomationDeliveryOutcome;
-  reason?: AutomationRefusalReason | AutomationSuppressionReason;
+  /**
+   * Why: a refusal or suppression reason, or for `failed`, the start
+   * failure a person can act on when one is known (#5869).
+   */
+  reason?:
+    | AutomationRefusalReason
+    | AutomationSuppressionReason
+    | AutomationStartFailure;
   ruleId?: string;
   episodeId?: string;
   taskId?: string;
@@ -811,11 +866,58 @@ export type AutomationPollOutcome =
   | 'unauthorized'
   | 'unavailable';
 
+/** What a `github-poll` source looks at: workflow runs, new issues, new pull requests. */
+export const AUTOMATION_POLL_STREAMS = [
+  'workflow_run',
+  'issue',
+  'pull_request',
+] as const;
+
+export type AutomationPollStream = (typeof AUTOMATION_POLL_STREAMS)[number];
+
+/**
+ * Why a stream's last look was not `ok`: `unauthorized` and `unavailable`,
+ * a request failed; `incomplete`, the look ended before the newest (more
+ * runs than one page, or the request allowance ran out); `not_yet`, an item
+ * is dated after Station's clock and waits for it; `invalid_cursor` and
+ * `repository_changed`, the stream has stopped until a person turns its
+ * rules off and on again.
+ */
+export const AUTOMATION_POLL_STREAM_REASONS = [
+  'unauthorized',
+  'unavailable',
+  'incomplete',
+  'not_yet',
+  'invalid_cursor',
+  'repository_changed',
+] as const;
+
+export type AutomationPollStreamReason =
+  (typeof AUTOMATION_POLL_STREAM_REASONS)[number];
+
+/** One stream's last look. Typed values only; a surface writes the words. */
+export interface AutomationPollStreamRecord {
+  stream: AutomationPollStream;
+  lastPolledAt: string;
+  lastOutcome: AutomationPollOutcome;
+  /** Present exactly when `lastOutcome` is not `ok`. */
+  reason?: AutomationPollStreamReason;
+}
+
 export interface AutomationPollRecord {
   sourceId: string;
+  /** The newest look of any stream. */
   lastPolledAt: string;
+  /** The workflow-run stream's coverage cursor. */
   cursorAt?: string;
+  /**
+   * The most severe of the streams' last outcomes (`unavailable`, then
+   * `unauthorized`, then `partial`), so a failing stream is not hidden by
+   * a newer successful look of another.
+   */
   lastOutcome: AutomationPollOutcome;
+  /** Each stream this source has looked at. Absent from an older Station. */
+  streams?: AutomationPollStreamRecord[];
 }
 
 export interface AutomationDeliveryPage {
@@ -864,13 +966,17 @@ export type AutomationEpisodeRecord = Readonly<{
  * mode (so `ask`) and its Agent cannot be told `ask`; `task-not-canceled`,
  * the Task it created could not be canceled and is still there;
  * `step-wait-limit` (#5869), the rule or the Station already had as many
- * stepped runs open as it may, so this one was not started.
+ * stepped runs open as it may, so this one was not started;
+ * `untrusted-marks-unavailable` (#5869), the rule accepts items from outside
+ * contributors and Station could not mark the Task's conversation as having
+ * read untrusted content, so its Agent was not started.
  */
 export type AutomationStartFailure =
   | 'agent-option-unsupported'
   | 'agent-own-approval-required'
   | 'task-not-canceled'
-  | 'step-wait-limit';
+  | 'step-wait-limit'
+  | 'untrusted-marks-unavailable';
 
 /**
  * Why no automation Task can start right now, while that lasts: the

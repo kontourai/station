@@ -28,18 +28,20 @@ import {
   type AutomationRefusalReason,
   type AutomationRule,
   type AutomationSource,
+  GITHUB_NEW_ITEM_EVENTS,
+  type GitHubNewItemEventType,
+  type GitHubNewItemResource,
   type GitHubPollAutomationSource,
   isGitHubNewItemEventType,
 } from '@kontourai/station-contracts/automation';
 import {
+  type GitHubCreatedPollCursor,
   type GitHubItemListing,
   githubCreatedCursorAfter,
   githubCreatedPollStep,
   githubPollStep,
-  ISSUE_OPENED,
   listGitHubIssues,
   listGitHubPullRequests,
-  PULL_REQUEST_OPENED,
 } from '@kontourai/telltale';
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
@@ -50,7 +52,7 @@ import type {
 import {
   type GitHubWorkflowRunListing,
   listGitHubWorkflowRuns,
-  resolveGitHubCredential,
+  withGitHubCredential,
 } from '../scheduling/external-monitor.js';
 import type { IntegrationSecretResolver } from '../secrets/secret-binding-administration.js';
 import { sourceGrantsRuleAction } from './automation-config-validation.js';
@@ -60,6 +62,7 @@ import {
 } from './automation-intake.js';
 import type {
   AutomationLedger,
+  CreatedPollOutcome,
   SharedAutomationLedger,
 } from './automation-ledger.js';
 import type { AutomationStore } from './automation-store.js';
@@ -78,17 +81,32 @@ const GITHUB_POLL_RUNS_PER_PAGE = 20;
 const MAX_POLLED_WORKFLOW_FILES = 4;
 const WORKFLOW_PATH = /^\.github\/workflows\/([A-Za-z0-9_.-]{1,100}\.ya?ml)$/;
 
-const CREATED_STREAMS = [
-  { resource: 'issue', type: `github.${ISSUE_OPENED}`, list: listGitHubIssues },
-  {
-    resource: 'pull_request',
-    type: `github.${PULL_REQUEST_OPENED}`,
-    list: listGitHubPullRequests,
-  },
-] as const;
+const ITEM_LISTERS: Readonly<
+  Record<
+    GitHubNewItemResource,
+    (
+      input: Parameters<typeof listGitHubIssues>[0],
+    ) => Promise<GitHubItemListing>
+  >
+> = { issue: listGitHubIssues, pull_request: listGitHubPullRequests };
+
+/** One stream per new item type, from the contract's table. */
+const CREATED_STREAMS = (
+  Object.keys(GITHUB_NEW_ITEM_EVENTS) as GitHubNewItemEventType[]
+).map((type) => {
+  const { resource } = GITHUB_NEW_ITEM_EVENTS[type];
+  return { type, resource, list: ITEM_LISTERS[resource] };
+});
 type CreatedStream = (typeof CREATED_STREAMS)[number];
 
 const ANONYMOUS_ITEM_POLL_INTERVAL_MS = 15 * 60_000;
+
+/**
+ * How far an item's `created_at` may be ahead of Station's clock and still
+ * wait for it (`not_yet`). Beyond this the item is refused and the stream
+ * moves on, so a wildly wrong date cannot stop the stream.
+ */
+export const FUTURE_ITEM_SKEW_MS = 10 * 60_000;
 
 export function githubNewItemsPreviewEnabled(
   preview: FeaturePreviewSelector | undefined,
@@ -149,6 +167,23 @@ export interface GitHubPollAutomationPollerOptions {
   fetcher?: MonitorFetch;
   integrationSecretResolver?: IntegrationSecretResolver;
   logger?: Logger;
+}
+
+/**
+ * The `github-automation-new-items` preview, bound once at runtime
+ * composition. Hosted Stations never bind it, so it is never offered there.
+ */
+export function bindGitHubNewItemsPreview(
+  featurePreviews: FeaturePreviewRegistry,
+  hosted: boolean,
+): FeaturePreviewSelector | undefined {
+  if (hosted) return undefined;
+  return featurePreviews.bind({
+    id: 'github-automation-new-items',
+    label: 'GitHub new issue and pull request triggers',
+    description:
+      'Watch for new GitHub issues and pull requests using GitHub API requests. With GitHub automation Tasks enabled, rules can let outside contributors start Tasks that require approval.',
+  });
 }
 
 export function composeGitHubAutomationObservation(
@@ -347,11 +382,14 @@ export class GitHubPollAutomationPoller {
     });
   }
 
-  private pollRefusal(
-    source: GitHubPollAutomationSource,
+  /**
+   * The check made before every GitHub request: the scheduler is stopping,
+   * or a preview this look needs was turned off. It reads no configuration.
+   */
+  private requestRefusal(
     signal: AbortSignal,
     type: AutomationEventType,
-  ): GitHubPollSourceSummary['outcome'] | undefined {
+  ): 'skipped-stopping' | 'skipped-disabled' | undefined {
     if (signal.aborted) return 'skipped-stopping';
     if (
       !this.observationsEnabled() ||
@@ -359,6 +397,21 @@ export class GitHubPollAutomationPoller {
         !githubNewItemsPreviewEnabled(this.options.newItemsPreview))
     )
       return 'skipped-disabled';
+    return undefined;
+  }
+
+  /**
+   * The full check, before a listing and again before anything it found is
+   * recorded: the request check, plus the source unchanged and a rule of
+   * this type still acting on it.
+   */
+  private pollRefusal(
+    source: GitHubPollAutomationSource,
+    signal: AbortSignal,
+    type: AutomationEventType,
+  ): GitHubPollSourceSummary['outcome'] | undefined {
+    const refused = this.requestRefusal(signal, type);
+    if (refused) return refused;
     const current = this.options.store
       .read()
       .sources.find((entry) => entry.id === source.id);
@@ -459,7 +512,9 @@ export class GitHubPollAutomationPoller {
       WORKFLOW_RUN_COMPLETED,
     );
     if (refusal) return refusal;
-    const currentRules = this.options.store.actionableRules(source.id);
+    const currentRules = this.options.store
+      .actionableRules(source.id)
+      .filter((rule) => rule.match.type === WORKFLOW_RUN_COMPLETED);
     const observedAt = Date.now();
     if (failed?.kind === 'failed') {
       const outcome =
@@ -523,8 +578,7 @@ export class GitHubPollAutomationPoller {
   ): Promise<PollOutcome> {
     const { type, resource } = stream;
     const key = { sourceId: source.id, resource };
-    const refuse = () => this.pollRefusal(source, input.signal, type);
-    const refusal = refuse();
+    const refusal = this.pollRefusal(source, input.signal, type);
     if (refusal) return refusal;
     const state = ledger.createdPollState(key);
     const interval =
@@ -546,9 +600,9 @@ export class GitHubPollAutomationPoller {
       stream,
       state?.cursor,
       input.signal,
-      refuse,
     );
-    const superseded = refuse();
+    // A source or rule changed during the listing: nothing it found counts.
+    const superseded = this.pollRefusal(source, input.signal, type);
     if (superseded) return superseded;
     const observedAt = Date.now();
     const step = githubCreatedPollStep({
@@ -562,129 +616,132 @@ export class GitHubPollAutomationPoller {
     const rules = this.options.store
       .actionableRules(source.id)
       .filter((rule) => rule.match.type === type);
-    const poll = { lastPolledAt: input.now, lastOutcome: step.outcome };
+    let committed: GitHubCreatedPollCursor | undefined = state?.cursor;
+    let notYet = false;
     if (step.cursor) {
       const finalCursor = step.cursor;
       for (const observation of step.observations) {
+        // An item dated after Station's clock (GitHub's clock can be ahead)
+        // waits for a later poll: the cursor stays before it, so neither it
+        // nor anything numbered after it is skipped.
+        if (
+          observation.kind === 'event' &&
+          observation.createdAtMs > observedAt &&
+          observation.createdAtMs <= observedAt + FUTURE_ITEM_SKEW_MS
+        ) {
+          notYet = true;
+          break;
+        }
+        const after = githubCreatedCursorAfter(finalCursor, observation);
         ledger.commitCreatedPoll(
           key,
-          {
-            ...poll,
-            cursor: githubCreatedCursorAfter(finalCursor, observation),
-          },
-          () => {
-            // Telltale tolerates future timestamps. A Station intent requires
-            // occurrence at or before receipt, so record a bounded refusal.
-            const normalized =
-              observation.kind === 'refused'
-                ? observation
-                : observation.createdAtMs > observedAt
-                  ? {
-                      kind: 'refused' as const,
-                      semanticKey: observation.semanticKey,
-                      reason: 'malformed_request' as const,
-                    }
-                  : {
-                      kind: 'event' as const,
-                      event: githubAutomationEvent(type, observation, {
-                        source,
-                        receivedAt: observedAt,
-                        occurredAt: observation.createdAtMs,
-                      }),
-                    };
+          { lastPolledAt: input.now, lastOutcome: step.outcome, cursor: after },
+          () =>
             recordObservation(
               ledger,
               source,
               rules,
               type,
-              normalized,
+              observation.kind === 'refused'
+                ? observation
+                : observation.createdAtMs > observedAt
+                  ? // Beyond the tolerated skew: refused, and passed.
+                    {
+                      kind: 'refused',
+                      semanticKey: observation.semanticKey,
+                      reason: 'malformed_request',
+                    }
+                  : {
+                      kind: 'event',
+                      event: githubAutomationEvent(type, observation, {
+                        source,
+                        receivedAt: observedAt,
+                        occurredAt: observation.createdAtMs,
+                      }),
+                    },
               observedAt,
               counts,
-            );
-          },
+            ),
         );
+        committed = after;
       }
     }
+    const outcome: CreatedPollOutcome =
+      notYet && (step.outcome === 'ok' || step.outcome === 'partial')
+        ? 'not_yet'
+        : step.outcome;
     // The stream row is also its poll record. Trailing non-items are covered
-    // only once all observations have committed.
+    // only once every observation has committed.
     ledger.commitCreatedPoll(
       key,
-      { ...poll, cursor: step.cursor },
+      {
+        lastPolledAt: input.now,
+        lastOutcome: outcome,
+        cursor: notYet ? committed : step.cursor,
+      },
       () => undefined,
     );
-    return step.outcome === 'invalid_cursor' ||
-      step.outcome === 'repository_changed'
+    if (outcome === 'not_yet') return 'partial';
+    return outcome === 'invalid_cursor' || outcome === 'repository_changed'
       ? 'unavailable'
-      : step.outcome;
+      : outcome;
   }
 
   private async listCreated(
     source: GitHubPollAutomationSource,
     stream: CreatedStream,
-    cursor: Parameters<CreatedStream['list']>[0]['cursor'],
+    cursor: GitHubCreatedPollCursor | undefined,
     signal: AbortSignal,
-    refuse: () => PollOutcome | undefined,
   ): Promise<GitHubItemListing> {
-    let secret: Extract<
-      Awaited<ReturnType<typeof resolveGitHubCredential>>,
-      { kind: 'resolved' }
-    >['secret'];
-    let succeeded = false;
+    const failed = (
+      outcome: 'unauthorized' | 'unavailable',
+      detail: string,
+    ): GitHubItemListing => ({ kind: 'failed', outcome, detail });
     try {
-      const credential = await resolveGitHubCredential({
-        binding: source.credentialSecretBinding,
-        resolver: this.options.integrationSecretResolver,
-        integrationId: 'automation:github-poll',
-        signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
-      });
-      if (credential.kind === 'unauthorized')
-        return {
-          kind: 'failed',
-          outcome: 'unauthorized',
-          detail: 'GitHub credential binding is unavailable.',
-        };
-      secret = credential.secret;
-      const token = secret?.environment.GITHUB_TOKEN;
-      if (source.credentialSecretBinding && !token)
-        return {
-          kind: 'failed',
-          outcome: 'unauthorized',
-          detail: 'GitHub credential binding is unavailable.',
-        };
-      const fetcher = this.options.fetcher ?? globalThis.fetch;
-      const listing = await stream.list({
-        repository: source.repository,
-        cursor,
-        signal,
-        ...(token ? { token } : {}),
-        fetch: async (url, init) => {
-          if (refuse()) throw new Error('GitHub item polling is disarmed');
-          const response = await fetcher(url, init);
-          if (!refuse()) return response;
-          void response.body?.cancel().catch(() => undefined);
-          throw new Error('GitHub item polling is disarmed');
+      return await withGitHubCredential<GitHubItemListing>(
+        {
+          binding: source.credentialSecretBinding,
+          resolver: this.options.integrationSecretResolver,
+          integrationId: 'automation:github-poll',
+          signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
         },
-      });
-      succeeded =
-        listing.kind === 'items' &&
-        listing.stopped !== 'unavailable' &&
-        listing.stopped !== 'unauthorized';
-      return listing;
-    } catch {
-      return {
-        kind: 'failed',
-        outcome: 'unavailable',
-        detail: 'GitHub item poll failed.',
-      };
-    } finally {
-      secret?.settlement.settle(
-        succeeded
-          ? { outcome: 'success' }
-          : {
-              outcome: 'failure',
-              reason: 'child_establishment_failed',
+        async (secret) => {
+          const token = secret?.environment.GITHUB_TOKEN;
+          if (source.credentialSecretBinding && !token)
+            return failed(
+              'unauthorized',
+              'GitHub credential binding is unavailable.',
+            );
+          const fetcher = this.options.fetcher ?? globalThis.fetch;
+          // Before and after each request: the previews and the scheduler
+          // only. The source and its rules are checked around the listing.
+          const disarmed = () => this.requestRefusal(signal, stream.type);
+          return await stream.list({
+            repository: source.repository,
+            cursor,
+            signal,
+            ...(token ? { token } : {}),
+            fetch: async (url, init) => {
+              if (disarmed())
+                throw new Error('GitHub item polling is disarmed');
+              const response = await fetcher(url, init);
+              if (!disarmed()) return response;
+              void response.body?.cancel().catch(() => undefined);
+              throw new Error('GitHub item polling is disarmed');
             },
+          });
+        },
+        {
+          succeeded: (listing) =>
+            listing.kind === 'items' &&
+            listing.stopped !== 'unavailable' &&
+            listing.stopped !== 'unauthorized',
+          unauthorized: () =>
+            failed('unauthorized', 'GitHub credential binding is unavailable.'),
+        },
       );
+    } catch {
+      return failed('unavailable', 'GitHub item poll failed.');
     }
   }
 }

@@ -21,7 +21,7 @@ import {
   type AutomationEventType,
   type AutomationRule,
   type AutomationSource,
-  type GitHubNewItemEventType,
+  GITHUB_NEW_ITEM_EVENTS,
   isAutomationEventType,
   isGitHubNewItemEventType,
 } from '@kontourai/station-contracts/automation';
@@ -121,11 +121,6 @@ function unknownKeys(
   }
 }
 
-const NEW_ITEM_ASSOCIATION_FIELDS = {
-  'github.issue.opened': 'issue.author_association',
-  'github.pull_request.opened': 'pull_request.author_association',
-} as const satisfies Record<GitHubNewItemEventType, string>;
-
 const TRUSTED_GITHUB_ASSOCIATIONS = new Set([
   'OWNER',
   'MEMBER',
@@ -137,7 +132,7 @@ export function admitsOutsideGitHubAuthors(
   where: Readonly<Record<string, unknown>>,
 ): boolean {
   if (!isGitHubNewItemEventType(type)) return false;
-  const associations = where[NEW_ITEM_ASSOCIATION_FIELDS[type]];
+  const associations = where[GITHUB_NEW_ITEM_EVENTS[type].associationField];
   return (Array.isArray(associations) ? associations : [associations]).some(
     (value) =>
       typeof value !== 'string' || !TRUSTED_GITHUB_ASSOCIATIONS.has(value),
@@ -583,10 +578,13 @@ function validateRule(
     if (
       !isRecord(value.match) ||
       !isRecord(value.match.where) ||
-      !Object.hasOwn(value.match.where, NEW_ITEM_ASSOCIATION_FIELDS[type])
+      !Object.hasOwn(
+        value.match.where,
+        GITHUB_NEW_ITEM_EVENTS[type].associationField,
+      )
     )
       problems.push(
-        `${where}.match.where: ${NEW_ITEM_ASSOCIATION_FIELDS[type]} is required`,
+        `${where}.match.where: ${GITHUB_NEW_ITEM_EVENTS[type].associationField} is required`,
       );
     if (
       isRecord(value.match) &&

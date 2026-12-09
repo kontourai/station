@@ -1,13 +1,17 @@
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import {
   AUTOMATION_EVENT_FIELDS,
   type AutomationConfiguration,
   type AutomationRule,
+  GITHUB_NEW_ITEM_EVENTS,
 } from '@kontourai/station-contracts/automation';
 import {
   GITHUB_ISSUE_FIELDS,
   GITHUB_PULL_REQUEST_FIELDS,
+  ISSUE_OPENED,
+  PULL_REQUEST_OPENED,
 } from '@kontourai/telltale';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -22,8 +26,10 @@ import {
 } from '../automation-ledger.js';
 import { AutomationStore } from '../automation-store.js';
 import {
+  bindGitHubNewItemsPreview,
   CURSOR_OVERLAP_MS,
   composeGitHubAutomationObservation,
+  FUTURE_ITEM_SKEW_MS,
   GitHubPollAutomationPoller,
   pinnedWorkflowFiles,
 } from '../github-poll.js';
@@ -554,6 +560,14 @@ describe('GitHubPollAutomationPoller', () => {
         lastPolledAt: new Date(T0).toISOString(),
         lastOutcome: 'partial',
         cursorAt: new Date(latest).toISOString(),
+        streams: [
+          {
+            stream: 'workflow_run',
+            lastPolledAt: new Date(T0).toISOString(),
+            lastOutcome: 'partial',
+            reason: 'incomplete',
+          },
+        ],
       },
     ]);
     const firstDeliveries = ledger.listDeliveries();
@@ -822,8 +836,12 @@ describe('new GitHub items through the poller and ledger', () => {
     pullRequests: () => pullRequests,
     repository: () => ({ ...GITHUB_ITEM_REPOSITORY, id: repositoryId }),
   });
-  const fetcher = vi.fn(async (url: string, _init: RequestInit) =>
-    url === WORKFLOW_RUNS_URL ? listing([]) : fetchItems(url),
+  /** A test's answer for one request; undefined falls through to the fixture. */
+  let respond: ((url: string) => Response | undefined) | undefined;
+  const fetcher = vi.fn(
+    async (url: string, _init: RequestInit) =>
+      respond?.(url) ??
+      (url === WORKFLOW_RUNS_URL ? listing([]) : fetchItems(url)),
   );
 
   beforeEach(() => {
@@ -840,6 +858,7 @@ describe('new GitHub items through the poller and ledger', () => {
     repositoryId = GITHUB_ITEM_REPOSITORY.id;
     items = [githubIssue(9, iso(T0 - 1_000))];
     pullRequests = [];
+    respond = undefined;
     vi.clearAllMocks();
     writeConfiguration(home, configuration([ISSUE_RULE]));
   });
@@ -870,13 +889,45 @@ describe('new GitHub items through the poller and ledger', () => {
     return poller.poll({ now, signal });
   }
 
-  test('Station’s item fields match the published Telltale contract', () => {
+  test('Station’s item fields and types match the published Telltale contract', () => {
     expect(AUTOMATION_EVENT_FIELDS['github.issue.opened']).toEqual(
       GITHUB_ISSUE_FIELDS,
     );
     expect(AUTOMATION_EVENT_FIELDS['github.pull_request.opened']).toEqual(
       GITHUB_PULL_REQUEST_FIELDS,
     );
+    // The Station type is `github.` plus Telltale's type for that resource.
+    expect(
+      Object.entries(GITHUB_NEW_ITEM_EVENTS).map(([type, { resource }]) => [
+        type,
+        resource,
+      ]),
+    ).toEqual([
+      [`github.${ISSUE_OPENED}`, 'issue'],
+      [`github.${PULL_REQUEST_OPENED}`, 'pull_request'],
+    ]);
+  });
+
+  test('the ledger’s stream CHECK names exactly the contract’s resources', () => {
+    shared.get();
+    const db = new DatabaseSync(join(home, 'automation', 'automation.sqlite'), {
+      readOnly: true,
+    });
+    try {
+      const { sql } = db
+        .prepare(
+          "SELECT sql FROM sqlite_master WHERE name = 'automation_created_poll_cursors'",
+        )
+        .get() as { sql: string };
+      const named = /resource IN \(([^)]*)\)/.exec(sql)?.[1];
+      expect(
+        named?.split(',').map((value) => value.trim().slice(1, -1)),
+      ).toEqual(
+        Object.values(GITHUB_NEW_ITEM_EVENTS).map(({ resource }) => resource),
+      );
+    } finally {
+      db.close();
+    }
   });
 
   test('first enable records the four-member cursor and no backlog, then a restart delivers only the next issue', async () => {
@@ -1145,5 +1196,265 @@ describe('new GitHub items through the poller and ledger', () => {
     ]);
     expect(fetcher).toHaveBeenCalledOnce();
     expect(shared.get().createdPollState(issueKey)).toBeUndefined();
+  });
+  test('an issue dated just after Station’s clock waits, holds the issues after it, and is matched once the clock passes it', async () => {
+    await tick(T0);
+    const now = T0 + INTERVAL;
+    items = [
+      githubIssue(11, iso(now - 1_000)),
+      githubIssue(10, iso(now + 2_000)),
+      githubIssue(9, iso(T0 - 1_000)),
+    ];
+    expect(await tick(now)).toEqual([
+      expect.objectContaining({ outcome: 'partial', seen: 0, matched: 0 }),
+    ]);
+    expect(shared.get().listDeliveries()).toEqual([]);
+    expect(shared.get().createdPollState(issueKey)).toMatchObject({
+      lastOutcome: 'not_yet',
+      cursor: { watermark: 9 },
+    });
+    expect(shared.get().listPolls()[0]?.streams).toEqual([
+      expect.objectContaining({
+        stream: 'issue',
+        lastOutcome: 'partial',
+        reason: 'not_yet',
+      }),
+    ]);
+    expect(await tick(now + INTERVAL)).toEqual([
+      expect.objectContaining({ outcome: 'ok', matched: 2, seen: 2 }),
+    ]);
+    expect(
+      shared
+        .get()
+        .listActionIntents()
+        .map(({ episodeId }) => episodeId)
+        .sort(),
+    ).toEqual(['issue:910010:opened', 'issue:910011:opened']);
+    expect(shared.get().createdPollState(issueKey)?.cursor?.watermark).toBe(11);
+  });
+
+  test('an issue dated beyond the tolerated skew is refused and the stream moves past it', async () => {
+    await tick(T0);
+    const now = T0 + INTERVAL;
+    items = [
+      githubIssue(11, iso(now - 1_000)),
+      githubIssue(10, iso(now + FUTURE_ITEM_SKEW_MS + 60_000)),
+      githubIssue(9, iso(T0 - 1_000)),
+    ];
+    expect(await tick(now)).toEqual([
+      expect.objectContaining({
+        outcome: 'ok',
+        refused: 1,
+        matched: 1,
+        seen: 2,
+      }),
+    ]);
+    expect(shared.get().createdPollState(issueKey)?.cursor?.watermark).toBe(11);
+    expect(
+      shared
+        .get()
+        .listDeliveries()
+        .map(({ outcome }) => outcome)
+        .sort(),
+    ).toEqual(['matched', 'refused']);
+  });
+
+  test('one listing reads the configuration a bounded number of times however many requests it makes', async () => {
+    const read = vi.spyOn(AutomationStore.prototype, 'read');
+    await tick(T0);
+    // Two reads per request, as before, would be more than the requests.
+    expect(fetcher.mock.calls.length).toBeGreaterThan(10);
+    expect(read.mock.calls.length).toBeLessThanOrEqual(8);
+    read.mockRestore();
+  });
+
+  test('with observations off, a tick over an existing ledger with no stream rows writes nothing', async () => {
+    writeConfiguration(home, configuration());
+    await tick(T0);
+    const existing = shared.getExisting();
+    if (!existing) throw new Error('Fixture expects an existing ledger');
+    expect(existing.createdPollState(issueKey)).toBeUndefined();
+    const writes = vi.spyOn(
+      existing as unknown as { transaction: (work: () => unknown) => unknown },
+      'transaction',
+    );
+    observationsOn = false;
+    fetcher.mockClear();
+    expect(await tick(T0 + INTERVAL)).toEqual([]);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(writes).not.toHaveBeenCalled();
+    // A stream row to drop is a write, once.
+    observationsOn = true;
+    writeConfiguration(home, configuration([ISSUE_RULE]));
+    await tick(T0 + 2 * INTERVAL);
+    expect(existing.createdPollState(issueKey)).toBeDefined();
+    writes.mockClear();
+    observationsOn = false;
+    await tick(T0 + 3 * INTERVAL);
+    expect(writes).toHaveBeenCalledOnce();
+    expect(existing.createdPollState(issueKey)).toBeUndefined();
+    writes.mockClear();
+    await tick(T0 + 4 * INTERVAL);
+    expect(writes).not.toHaveBeenCalled();
+  });
+
+  test('an issue stream failure stays visible when the workflow stream has looked more recently', async () => {
+    const config = configuration([QUALIFICATION_RULE, ISSUE_RULE]);
+    writeConfiguration(home, {
+      ...config,
+      sources: config.sources.map((source) => {
+        if (source.kind !== 'github-poll')
+          throw new Error('Fixture requires a poll source');
+        const { credentialSecretBinding, ...anonymous } = source;
+        return anonymous;
+      }),
+    });
+    respond = (url) =>
+      url.includes('/issues?')
+        ? new Response('{}', { status: 503 })
+        : undefined;
+    await tick(T0);
+    respond = undefined;
+    // The credential-free issue stream is not due again for 15 minutes.
+    await tick(T0 + INTERVAL);
+    const [poll] = shared.get().listPolls();
+    expect(poll).toMatchObject({
+      sourceId: 'source-1',
+      lastPolledAt: new Date(T0 + INTERVAL).toISOString(),
+      lastOutcome: 'unavailable',
+    });
+    expect(poll?.streams).toEqual([
+      {
+        stream: 'workflow_run',
+        lastPolledAt: new Date(T0 + INTERVAL).toISOString(),
+        lastOutcome: 'ok',
+      },
+      {
+        stream: 'issue',
+        lastPolledAt: new Date(T0).toISOString(),
+        lastOutcome: 'unavailable',
+        reason: 'unavailable',
+      },
+    ]);
+  });
+
+  test('a cursor that is not this stream’s stalls it once and later ticks make no request', async () => {
+    shared.get().commitCreatedPoll(
+      issueKey,
+      {
+        lastPolledAt: T0 - INTERVAL,
+        lastOutcome: 'ok',
+        cursor: {
+          resource: 'pull_request',
+          repository: 'kontourai/station',
+          repositoryId,
+          watermark: 9,
+        },
+      },
+      () => undefined,
+    );
+    expect(await tick(T0)).toEqual([
+      expect.objectContaining({ outcome: 'unavailable' }),
+    ]);
+    expect(shared.get().createdPollState(issueKey)?.lastOutcome).toBe(
+      'invalid_cursor',
+    );
+    expect(shared.get().listPolls()[0]?.streams).toEqual([
+      expect.objectContaining({
+        stream: 'issue',
+        lastOutcome: 'unavailable',
+        reason: 'invalid_cursor',
+      }),
+    ]);
+    fetcher.mockClear();
+    expect(await tick(T0 + INTERVAL)).toEqual([
+      expect.objectContaining({ outcome: 'unavailable' }),
+    ]);
+    expect(await tick(T0 + 2 * INTERVAL)).toEqual([
+      expect.objectContaining({ outcome: 'unavailable' }),
+    ]);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(shared.get().listDeliveries()).toEqual([]);
+  });
+
+  test.each([
+    ['a rate limit (429)', 429, {}, 'unavailable'],
+    [
+      'a rate limit (403)',
+      403,
+      { 'x-ratelimit-remaining': '0' },
+      'unavailable',
+    ],
+    ['a forbidden read (403)', 403, {}, 'unavailable'],
+    ['a refused credential (401)', 401, {}, 'unauthorized'],
+  ] as const)(
+    '%s mid-listing keeps what was classified before it and waits a full interval',
+    async (_name, status, headers, outcome) => {
+      await tick(T0);
+      const now = T0 + INTERVAL;
+      items = [
+        githubIssue(12, iso(now - 1_000)),
+        githubIssue(11, iso(now - 2_000)),
+        githubIssue(10, iso(now - 3_000)),
+        githubIssue(9, iso(T0 - 1_000)),
+      ];
+      // #11 is missing from the newest page, so it is read on its own, after
+      // #10 is classified from the page.
+      respond = (url) =>
+        url.includes('/issues?')
+          ? Response.json(items.filter(({ number }) => number !== 11))
+          : url.endsWith('/issues/11')
+            ? new Response('{}', { status, headers })
+            : undefined;
+      expect(await tick(now)).toEqual([
+        expect.objectContaining({ outcome, matched: 1, seen: 1 }),
+      ]);
+      expect(
+        shared
+          .get()
+          .listActionIntents()
+          .map(({ episodeId }) => episodeId),
+      ).toEqual(['issue:910010:opened']);
+      expect(shared.get().createdPollState(issueKey)).toMatchObject({
+        lastOutcome: outcome,
+        cursor: { watermark: 10 },
+      });
+      expect(shared.get().listPolls()[0]?.streams).toEqual([
+        expect.objectContaining({
+          stream: 'issue',
+          lastOutcome: outcome,
+          reason: outcome,
+        }),
+      ]);
+      respond = undefined;
+      fetcher.mockClear();
+      expect(await tick(now + INTERVAL - 1)).toEqual([
+        expect.objectContaining({ outcome: 'skipped-not-due' }),
+      ]);
+      expect(fetcher).not.toHaveBeenCalled();
+      expect(await tick(now + INTERVAL)).toEqual([
+        expect.objectContaining({ outcome: 'ok', matched: 2 }),
+      ]);
+      expect(shared.get().createdPollState(issueKey)?.cursor?.watermark).toBe(
+        12,
+      );
+    },
+  );
+
+  test('the new items preview is bound once on a personal Station and never offered on a hosted one', () => {
+    const personal = new FeaturePreviewRegistry(home, {
+      info: () => undefined,
+    } as never);
+    expect(bindGitHubNewItemsPreview(personal, false)).toBeDefined();
+    expect(
+      personal.list().some(({ id }) => id === 'github-automation-new-items'),
+    ).toBe(true);
+    const hosted = new FeaturePreviewRegistry(home, {
+      info: () => undefined,
+    } as never);
+    expect(bindGitHubNewItemsPreview(hosted, true)).toBeUndefined();
+    expect(
+      hosted.list().some(({ id }) => id === 'github-automation-new-items'),
+    ).toBe(false);
   });
 });

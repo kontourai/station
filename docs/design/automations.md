@@ -107,13 +107,24 @@ same second retain separate identities. Each committed delivery and its
 episode, intent and decisions share a transaction with the Telltale cursor
 covering the item. The final stream record also covers trailing non-items
 after all deliveries commit. A failed intake resumes from the last committed
-item. Repository replacement or an invalid cursor stalls that stream and
-shows as an unavailable poll. A scheduler tick that sees a source, stream or
-preview disarmed drops the stream's cursor. Re-enabling takes a new baseline.
-Restarting with the stream armed resumes the stored cursor.
+item. An item dated up to 10 minutes after Station's clock is not yet
+classified: the poll stops before it, keeps the cursor at the last committed
+item and records a partial look, and a later poll delivers it and everything
+numbered after it. An item dated further ahead is refused and passed.
+Repository replacement or an invalid cursor stalls that stream until its rules
+are turned off and on again. The source's poll record lists each stream's last
+look (workflow runs, issues, pull requests) with a typed reason when it was not
+complete, and its overall outcome is the most severe of them, so a failing
+stream is not hidden by a newer successful look of another. A scheduler tick
+that sees a source, stream or preview disarmed drops the stream's cursor, and
+writes nothing when there is none to drop. Re-enabling takes a new baseline.
+Restarting with the stream armed resumes the stored cursor. Before each GitHub
+request the poll checks only the previews and the scheduler; the source and
+its rules are checked before the listing and again before anything it found is
+recorded.
 
-Use an exact repository match when needed and always state the accepted author
-associations. Pull request rules can also match draft state, base branch and
+A `repository` condition ignores letter case, as GitHub does; every other
+field compares exactly. Always state the accepted author associations. Pull request rules can also match draft state, base branch and
 fork status. Item identity, URL and creation fields are also available as
 specified in the [contract](../reference/contracts.md).
 GitHub issue templates can attach labels when an outside contributor opens an
@@ -127,8 +138,26 @@ Each matching live rule retains one intent per item using the item's GitHub
 global ID. A rule that admits anyone beyond an owner, member or collaborator
 requires ask approval (the default). Station durably marks its Task's
 conversation as untrusted before the Agent starts, so later tool calls take
-the untrusted-content permission path. Source grants and execution limits still
-apply.
+the untrusted-content permission path. The mark is written under the Task's
+first Session, which is the conversation's id and the thread id each engine's
+check looks up. If the mark cannot be written, the Agent is not started: the
+Task is canceled and its delivery fails with the reason
+`untrusted-marks-unavailable`. Source
+grants and execution limits still apply.
+
+A later Session of the same conversation (a successor started when the first
+cannot take the next turn) has its own thread id, which the untrusted-content
+checks do not map back to the conversation, so the mark does not yet follow
+it. A later step, or a person continuing the conversation, can run in such a
+Session.
+
+Before running an older Station, delete every new issue and pull request rule
+while both GitHub automation Tasks and this preview are still on, and let
+their intents settle: pending ones are refused on the next scheduler tick, and
+running or waiting Tasks finish or can be stopped. An older Station refuses an
+automation configuration that names these types, and its action scan stops at
+any unfinished intent of these types. Turning the preview off first would hold
+pending intents instead of settling them.
 
 ### Bounded Task actions
 
