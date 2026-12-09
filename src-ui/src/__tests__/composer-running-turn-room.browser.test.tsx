@@ -11,6 +11,10 @@ const composerControls = ({
   autopilot = false,
   workspace = autopilot,
   fullToolbar = false,
+}: {
+  autopilot?: boolean;
+  workspace?: boolean;
+  fullToolbar?: boolean;
 } = {}): Plugin => ({
   name: 'composer-controls',
   setup(builder) {
