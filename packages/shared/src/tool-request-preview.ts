@@ -903,22 +903,65 @@ export function toolRequestServerGrant(
     : 'none';
 }
 
+/**
+ * Whether an ACP permission request is an OpenCode file change, or a step
+ * toward one: the `edit` tool kind, or a request whose input names a file
+ * (`edit`, `write` and `apply_patch` metadata, and `external_directory` for
+ * a file outside the project).
+ */
+export function isOpenCodeEditShaped(
+  kind: unknown,
+  rawInput: unknown,
+): boolean {
+  if (kind === 'edit') return true;
+  if (!rawInput || typeof rawInput !== 'object') return false;
+  const input = rawInput as { filepath?: unknown; files?: unknown };
+  return input.filepath !== undefined || input.files !== undefined;
+}
+
+export function isEmptyMcpElicitationSchema(schema: unknown): boolean {
+  if (!isRecord(schema) || schema.type !== 'object') return false;
+  if (!isRecord(schema.properties) || Object.keys(schema.properties).length) {
+    return false;
+  }
+  if (
+    schema.required !== undefined &&
+    (!Array.isArray(schema.required) || schema.required.length)
+  ) {
+    return false;
+  }
+  return schema.minProperties === undefined || schema.minProperties === 0;
+}
+
 /** Resolve what can be offered for this recorded request. */
 export function toolApprovalPolicy(
   payload: Record<string, unknown> | undefined,
   provider: string,
 ) {
+  const variant = payload?.approvalDecisionEngine;
   const engine =
-    provider === 'acp' && payload?.approvalDecisionEngine === 'kiro'
-      ? 'kiro'
+    provider === 'acp' && (variant === 'kiro' || variant === 'opencode')
+      ? variant
       : provider;
   const declared = engineApprovalDecisions(engine);
-  const once = declared.once && payload?.approvalOnceUnavailable !== true;
+  const dataRequired =
+    engine === 'codex' &&
+    payload &&
+    Object.hasOwn(payload, 'requestedSchema') &&
+    !isEmptyMcpElicitationSchema(payload.requestedSchema);
+  const once =
+    declared.once && payload?.approvalOnceUnavailable !== true && !dataRequired;
+  // Older ACP edit requests lack an engine marker. Their edit shape can
+  // represent OpenCode's governed edit path, so only offer a one-call grant.
+  const unclassifiedAcpEdit =
+    engine === 'acp' &&
+    isOpenCodeEditShaped(payload?.toolKind, payload?.rawInput);
   return {
     once,
     session:
       once &&
       payload?.singleCallApproval !== true &&
+      !unclassifiedAcpEdit &&
       !(
         (provider === 'acp' || provider === 'kiro') &&
         payload?.requiresUserInteraction === true

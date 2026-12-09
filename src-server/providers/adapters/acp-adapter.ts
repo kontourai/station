@@ -97,7 +97,10 @@ import type { Prerequisite, ToolDef } from '@kontourai/station-contracts/tool';
 import { TURN_ENGINE_DISPLAY_NAME_METADATA_KEY } from '@kontourai/station-contracts/turn-provenance';
 import { validateInputRequestContent } from '@kontourai/station-shared/input-request';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
-import { toolRequestNeedsPerson } from '@kontourai/station-shared/tool-request-preview';
+import {
+  isOpenCodeEditShaped,
+  toolRequestNeedsPerson,
+} from '@kontourai/station-shared/tool-request-preview';
 import { isDelegatedToolAllowed } from '../../runtime/agents/delegation.js';
 import {
   delegatedApprovalDenial,
@@ -162,7 +165,6 @@ import {
 } from '../../services/acp/opencode-approval-verify.js';
 import {
   findOpenCodeProjectCode,
-  isOpenCodeEditShaped,
   openCodeEditNeedsPerson,
   openCodeProjectCodeRefusal,
 } from '../../services/acp/opencode-project-config.js';
@@ -5240,7 +5242,11 @@ export class AcpAdapter implements ProviderAdapterShape {
         ...(guardianReason ? { guardianReason } : {}),
         payload: {
           toolCallId: params.toolCall?.toolCallId,
-          ...(kas ? { approvalDecisionEngine: 'kiro' } : {}),
+          ...(kas
+            ? { approvalDecisionEngine: 'kiro' }
+            : record.approvalControl === 'station'
+              ? { approvalDecisionEngine: 'opencode' }
+              : {}),
           // The programmatic name, when the engine reports one: it is what
           // `respondToRequest` records a session grant under, so the grant
           // button must be able to name it.

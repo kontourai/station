@@ -758,12 +758,12 @@ export const ENGINE_APPROVAL_DECISIONS = {
   bedrock: { once: true, session: false, always: false },
   claude: { once: true, session: 'tool', always: false },
   codex: { once: true, session: 'tool', always: false },
-  'copilot-sdk': { once: true, session: 'matching', always: false },
+  'copilot-sdk': { once: true, session: false, always: false },
   muse: { once: true, session: 'tool', always: false },
   ollama: { once: false, session: false, always: false },
-  opencode: { once: true, session: 'tool', always: false },
+  opencode: { once: true, session: false, always: false },
   'remote-task': { once: false, session: false, always: false },
-  'station-agent': { once: true, session: 'tool', always: false },
+  'station-agent': { once: true, session: false, always: false },
 } as const satisfies Record<string, EngineApprovalDecisions>;
 
 const APPROVAL_DECISIONS_BY_ENGINE = new Map<string, EngineApprovalDecisions>(

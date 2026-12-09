@@ -505,19 +505,21 @@ waits on an approval request where it used to run on the guardian's allow.
 
 ### A person's session answer, full access, and authority tools
 
-A person's own **Allow … for this session** is offered on every tool
-approval, including the escalations listed above (owner decision,
-2026-11-16). It covers what it was given on: an answer to a plain call
-covers later plain calls of that tool, and only an answer to an escalation
-also covers the tool's later escalations. A pattern and a guardian allow keep
-the limits above.
+An approval offers **Allow … for this session** when the engine can honour
+the grant for that request. A grant for a plain call covers later plain calls
+of that tool. A grant that covers an escalation can also apply to later
+escalations of that tool. A pattern and a guardian allow keep the limits above.
 
-Claude, Codex, OpenCode, and other ACP engines offer **Allow everything for
-this session** on eligible approvals. Station answers those requests once,
-including later eligible calls, after the Agent's policy. Plan exits,
-questions, and OpenCode configuration edits that need a person still prompt.
-The grant keeps the current confinement and approval mode and expires when the
-mode changes or the session ends.
+Claude, Codex and some ACP engines offer **Allow everything for this session**
+on eligible approvals. Station applies the grant to later eligible calls after
+checking the Agent's policy. The grant keeps the current confinement and
+approval mode and expires when the mode changes or the session ends.
+
+OpenCode, Copilot and the Station engine offer **Allow once** where they can
+approve the current call. This includes OpenCode over ACP. Older ACP edit
+requests without an engine marker also offer one-call approval at most. When
+a Codex MCP request needs additional data, the approval offers **Deny**. The
+terminal also offers **Cancel**.
 
 Full access means no prompts: the untrusted-content ask is not raised at full
 access on Claude Code, Codex, OpenCode or a Station-governed ACP session; a

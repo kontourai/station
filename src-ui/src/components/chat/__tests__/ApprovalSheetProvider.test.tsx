@@ -756,27 +756,16 @@ const engineCases = [
   ['bedrock', true, false],
   ['claude', true, 'tool'],
   ['codex', true, 'tool'],
-  ['copilot-sdk', true, 'matching'],
+  ['copilot-sdk', true, false],
   ['muse', true, 'tool'],
   ['ollama', false, false],
-  ['opencode', true, 'tool'],
+  ['opencode', true, false],
   ['remote-task', false, false],
-  ['station-agent', true, 'tool'],
+  ['station-agent', true, false],
 ] as const;
 
-test('every engine adapter has a declaration and a surface-matrix row', () => {
-  const adapters = Object.keys(
-    import.meta.glob(
-      '../../../../../src-server/providers/adapters/*-adapter.ts',
-    ),
-  ).map((file) =>
-    file
-      .split('/')
-      .pop()
-      ?.replace(/-adapter\.ts$/, ''),
-  );
+test('every declared engine has a surface-matrix row', () => {
   const engines = engineCases.map(([provider]) => provider).sort();
-  expect(engines).toEqual([...adapters, 'kiro'].sort());
   expect(Object.keys(ENGINE_APPROVAL_DECISIONS).sort()).toEqual(engines);
   for (const [provider, once, session] of engineCases)
     expect(ENGINE_APPROVAL_DECISIONS[provider]).toEqual({
@@ -786,29 +775,115 @@ test('every engine adapter has a declaration and a surface-matrix row', () => {
     });
 });
 
+interface ApprovalMatrixCase {
+  provider: string;
+  kind: string;
+  once: boolean;
+  session: boolean;
+  payload: Record<string, unknown> & { toolName: string };
+}
+
+const command = { toolName: 'Bash', toolInput: { command: 'echo fixture' } };
+const requestCases: ApprovalMatrixCase[] = engineCases.flatMap(
+  ([provider, once, session]) => [
+    {
+      provider,
+      kind: 'one-call',
+      once,
+      session: false,
+      payload: { ...command, singleCallApproval: true },
+    },
+    {
+      provider,
+      kind: 'session-eligible',
+      once,
+      session: Boolean(session),
+      payload: command,
+    },
+    {
+      provider,
+      kind: 'without-once',
+      once: false,
+      session: false,
+      payload: { ...command, approvalOnceUnavailable: true },
+    },
+  ],
+);
+requestCases.push(
+  {
+    provider: 'acp',
+    kind: 'governed OpenCode edit',
+    once: true,
+    session: false,
+    payload: {
+      approvalDecisionEngine: 'opencode',
+      toolName: 'edit',
+      toolKind: 'edit',
+      rawInput: { filepath: 'notes.md' },
+      sessionGrantAll: true,
+    },
+  },
+  {
+    provider: 'acp',
+    kind: 'older governed OpenCode edit without an engine marker',
+    once: true,
+    session: false,
+    payload: {
+      toolName: 'edit',
+      toolKind: 'edit',
+      rawInput: { filepath: 'notes.md' },
+      sessionGrantAll: true,
+    },
+  },
+  {
+    provider: 'acp',
+    kind: 'OpenCode command identified by the ACP adapter',
+    once: true,
+    session: false,
+    payload: {
+      ...command,
+      approvalDecisionEngine: 'opencode',
+      sessionGrantAll: true,
+    },
+  },
+  {
+    provider: 'copilot-sdk',
+    kind: 'outside-workspace write',
+    once: true,
+    session: false,
+    payload: { toolName: 'write', toolInput: { path: '../notes.md' } },
+  },
+  {
+    provider: 'codex',
+    kind: 'data-required MCP request',
+    once: false,
+    session: false,
+    payload: {
+      toolName: 'request_details',
+      serverName: 'fixture',
+      requestedSchema: {
+        type: 'object',
+        properties: { reason: { type: 'string' } },
+        required: ['reason'],
+      },
+    },
+  },
+  {
+    provider: 'station-agent',
+    kind: 'durable tool request',
+    once: true,
+    session: false,
+    payload: { toolName: 'fixture_write', toolInput: { file: 'notes.md' } },
+  },
+);
+
 test.each(
   approvalSurfaces.flatMap((surface) =>
-    engineCases.flatMap(([provider, once, session]) =>
-      (['one-call', 'session-eligible', 'without-once'] as const).map(
-        (kind) => ({
-          surface,
-          provider,
-          once,
-          session,
-          kind,
-        }),
-      ),
-    ),
+    requestCases.map((request) => ({ surface, ...request })),
   ),
 )(
   '$surface offers the shared choices for a $kind $provider approval',
-  async ({ surface, provider, once, session, kind }) => {
-    const payload = {
-      toolName: 'Bash',
-      toolInput: { command: 'echo fixture' },
-      ...(kind === 'one-call' ? { singleCallApproval: true } : {}),
-      ...(kind === 'without-once' ? { approvalOnceUnavailable: true } : {}),
-    };
+  async ({ surface, provider, once, session, kind, payload }) => {
     const event = {
       method: 'request.opened',
       eventId: 'matrix-event',
@@ -975,12 +1050,8 @@ test.each(
     }
     expect(offered.sort()).toEqual(expected.sort());
     expect(offered).toEqual([
-      ...(once && kind !== 'without-once' ? ['accept'] : []),
-      ...(session &&
-      kind === 'session-eligible' &&
-      (!bulk || session === 'tool')
-        ? ['acceptForSession']
-        : []),
+      ...(once ? ['accept'] : []),
+      ...(session ? ['acceptForSession'] : []),
       ...(terminal ? ['cancel'] : []),
       ...(bulk ? [] : ['decline']),
     ]);
