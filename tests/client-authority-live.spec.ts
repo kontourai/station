@@ -858,10 +858,16 @@ test.describe
       await approver.goto(
         `${alpha.ui}/station/devices?request=${encodeURIComponent(requestId)}`,
       );
-      const review = approver.getByRole('dialog');
-      await review
-        .getByRole('textbox', { name: /Number shown on/ })
-        .fill(matchNumber);
+      const review = approver.getByRole('dialog', {
+        name: /is asking to connect$/,
+      });
+      const entry = review.getByRole('textbox', { name: /Number shown on/ });
+      await expect(entry).toBeVisible();
+      await expect(
+        approver.getByRole('dialog', { name: 'Starting Station' }),
+      ).toBeHidden();
+      await entry.fill(matchNumber);
+      await expect(entry).toHaveValue(matchNumber);
       await review.getByRole('button', { name: 'Approve' }).click();
 
       // The pending-exchange poll completes the pairing, and the device says
