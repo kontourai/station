@@ -8,7 +8,10 @@ import {
   BLOCKING_NOTIFICATION_CATEGORIES,
   type Notification,
 } from '@kontourai/station-contracts/notification';
-import { completeInboxUpdate } from '@kontourai/station-sdk';
+import {
+  completeInboxUpdate,
+  LIVE_NOTIFICATION_STATUSES,
+} from '@kontourai/station-sdk';
 import { toastStore } from '../../contexts/ToastContext';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import {
@@ -29,6 +32,13 @@ const REQUEST_NOTIFICATION_CATEGORIES = new Set([
   'tool-request',
   'needs_input',
 ]);
+
+export function isSettledInboxRequest(notification: Notification): boolean {
+  return (
+    REQUEST_NOTIFICATION_CATEGORIES.has(notification.category) &&
+    !LIVE_NOTIFICATION_STATUSES.includes(notification.status)
+  );
+}
 
 export type InboxUpdate =
   | { kind: 'attention'; id: string; item: AttentionItem }
@@ -51,10 +61,7 @@ export function inboxUpdates(
       .filter(
         (item) =>
           !pairedIds.has(item.id) &&
-          !(
-            item.status === 'actioned' &&
-            REQUEST_NOTIFICATION_CATEGORIES.has(item.category)
-          ) &&
+          !isSettledInboxRequest(item) &&
           (item.status !== 'dismissed' || item.id === focusedNotificationId),
       )
       .map((item) => ({ kind: 'notification' as const, id: item.id, item })),

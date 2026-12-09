@@ -3,7 +3,11 @@ import type {
   AttentionItem,
   AttentionProjection,
 } from '@kontourai/station-contracts/attention';
-import type { Notification } from '@kontourai/station-contracts/notification';
+import {
+  NOTIFICATION_STATUSES,
+  type Notification,
+} from '@kontourai/station-contracts/notification';
+import { LIVE_NOTIFICATION_STATUSES } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -29,6 +33,9 @@ import {
 } from '../lib/notificationStationOpen';
 import { NotificationsPage } from '../pages/NotificationsPage';
 
+const settledStatuses = NOTIFICATION_STATUSES.filter(
+  (status) => !LIVE_NOTIFICATION_STATUSES.includes(status),
+);
 const base = 'https://station.test';
 const time = '2026-12-08T12:00:00Z';
 const later = '2026-12-09T12:00:00Z';
@@ -621,63 +628,109 @@ test('Send again uses the Inbox viewer scope and the paused feedback’s owning 
   expect(alert.classList.contains('attention-error')).toBe(true);
 });
 
-test('Updates omit actioned requests and keep unresolved requests and actioned scheduler links', () => {
-  const categories = [
-    'approval',
-    'approval-request',
-    'device-pairing',
-    'pairing-request',
-    'tool-request',
-    'needs_input',
-  ];
-  notifications = [
-    ...categories.map((category) =>
+test.each(settledStatuses)(
+  'Updates omit %s requests and keep unresolved requests and actioned scheduler links',
+  (status) => {
+    const categories = [
+      'approval',
+      'approval-request',
+      'device-pairing',
+      'pairing-request',
+      'tool-request',
+      'needs_input',
+    ];
+    notifications = [
+      ...categories.map((category) =>
+        stored({
+          id: category,
+          category,
+          title: `Settled ${category}`,
+          status,
+        }),
+      ),
       stored({
-        id: category,
-        category,
-        title: `Settled ${category}`,
-        status: 'actioned',
+        id: 'pending-approval',
+        source: 'approval-inbox',
+        category: 'approval-request',
+        title: 'Review the pending change',
       }),
-    ),
-    stored({
-      id: 'pending-approval',
-      source: 'approval-inbox',
-      category: 'approval-request',
-      title: 'Review the pending change',
-    }),
-    stored({
-      source: 'scheduler',
-      category: 'job-failure',
-      title: 'Nightly checks failed',
-      status: 'actioned',
-      actions: [{ id: 'view-scheduler', label: 'View Automations' }],
-    }),
-  ];
-  mount();
-  const updates = within(screen.getByRole('region', { name: /^Updates/ }));
-  expect(updates.getByText('Review the pending change')).toBeTruthy();
-  expect(updates.getByText('Nightly checks failed')).toBeTruthy();
-  expect(
-    updates
-      .getByRole('link', { name: 'Open Automations' })
-      .getAttribute('href'),
-  ).toBe('/automations');
-  expect(updates.queryAllByText(/^Settled /)).toHaveLength(0);
-});
+      stored({
+        source: 'scheduler',
+        category: 'job-failure',
+        title: 'Nightly checks failed',
+        status: 'actioned',
+        actions: [{ id: 'view-scheduler', label: 'View Automations' }],
+      }),
+    ];
+    mount();
+    const updates = within(screen.getByRole('region', { name: /^Updates/ }));
+    expect(updates.getByText('Review the pending change')).toBeTruthy();
+    expect(updates.getByText('Nightly checks failed')).toBeTruthy();
+    expect(
+      updates
+        .getByRole('link', { name: 'Open Automations' })
+        .getAttribute('href'),
+    ).toBe('/automations');
+    expect(updates.queryAllByText(/^Settled /)).toHaveLength(0);
+  },
+);
 
-test('an explicit link to an actioned approval says the request is no longer available', () => {
+test.each(
+  settledStatuses.flatMap((status) =>
+    ['all', 'needs-you', 'snoozed'].flatMap((tab) =>
+      [false, true].map((partial) => ({ status, tab, partial })),
+    ),
+  ),
+)(
+  'a link to a $status approval reports unavailability on $tab during a partial read ($partial)',
+  ({ status, tab, partial }) => {
+    previews = [{ id: 'attention-snooze', enabled: true }];
+    window.history.replaceState({}, '', `/inbox?approval=settled&tab=${tab}`);
+    notifications = [
+      stored({
+        id: 'settled',
+        source: 'approval-inbox',
+        category: 'approval-request',
+        status,
+        title: 'Review the completed change',
+      }),
+    ];
+    if (partial)
+      attention.unavailableSources = [
+        {
+          source: 'gate-reviews',
+          projectSlug: 'alpha',
+          reason: 'Review sessions unreadable',
+        },
+      ];
+    mount();
+    if (partial)
+      expect(screen.getByRole('alert').textContent).toContain(
+        'alpha (Review sessions unreadable)',
+      );
+    expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
+    expect(screen.queryByText('Review the completed change')).toBeNull();
+    expect(
+      screen.getByText('That approval request is no longer available.'),
+    ).toBeTruthy();
+  },
+);
+
+test('a settled approval link withholds a still-projected matching request', () => {
   window.history.replaceState({}, '', '/inbox?approval=settled');
+  attention.items = [approval('settled')];
   notifications = [
     stored({
       id: 'settled',
       source: 'approval-inbox',
       category: 'approval-request',
-      status: 'actioned',
+      status: 'expired',
       title: 'Review the completed change',
     }),
   ];
   mount();
-  expect(screen.queryByText('Review the completed change')).toBeNull();
+  expect(screen.queryByText('Build approval settled')).toBeNull();
   expect(
     screen.getByText('That approval request is no longer available.'),
   ).toBeTruthy();

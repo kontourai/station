@@ -1,12 +1,15 @@
 import type { SurfaceId } from './presence.js';
 
 export type NotificationPriority = 'low' | 'normal' | 'high' | 'urgent';
-export type NotificationStatus =
-  | 'pending'
-  | 'delivered'
-  | 'dismissed'
-  | 'expired'
-  | 'actioned';
+export const NOTIFICATION_STATUSES = [
+  'pending',
+  'delivered',
+  'dismissed',
+  'expired',
+  'actioned',
+] as const;
+
+export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[number];
 
 export interface NotificationAction {
   id: string;

@@ -3,8 +3,14 @@ import type {
   AttentionItem,
   AttentionProjection,
 } from '@kontourai/station-contracts/attention';
-import type { Notification } from '@kontourai/station-contracts/notification';
-import { setClientCredentialResolver } from '@kontourai/station-sdk';
+import {
+  NOTIFICATION_STATUSES,
+  type Notification,
+} from '@kontourai/station-contracts/notification';
+import {
+  LIVE_NOTIFICATION_STATUSES,
+  setClientCredentialResolver,
+} from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -23,6 +29,9 @@ import { PreviewProvider } from '../contexts/PreviewContext';
 import { toastStore } from '../contexts/ToastContext';
 import type { OutboundDispatchTurn } from '../lib/outboundQueue';
 
+const settledStatuses = NOTIFICATION_STATUSES.filter(
+  (status) => !LIVE_NOTIFICATION_STATUSES.includes(status),
+);
 const base = 'https://station.test';
 const time = '2026-12-08T12:00:00Z';
 const reference = {
@@ -375,6 +384,50 @@ test('a confirmed approval appears once until the bell closes and stays out of U
   expect(screen.queryByText('Allowed once.')).toBeNull();
   expect(screen.queryByText('Review the build', { exact: true })).toBeNull();
 });
+
+test.each(settledStatuses)(
+  'a request that becomes %s stays out of the reopened bell',
+  (status) => {
+    attention = {
+      items: [approval('build', false)],
+      pendingCount: 1,
+      needsYouCount: 1,
+    };
+    const request: Notification = {
+      ...updates()[0],
+      id: 'build',
+      source: 'approval-inbox',
+      category: 'approval-request',
+      title: 'Review the build',
+    };
+    const finished: Notification = { ...updates()[0], status: 'actioned' };
+    const scheduler: Notification = {
+      ...finished,
+      id: 'scheduler',
+      source: 'scheduler',
+      category: 'job-failure',
+      title: 'Nightly checks failed',
+      actions: [{ id: 'view-scheduler', label: 'View Automations' }],
+    };
+    notifications = [request, finished, scheduler];
+
+    const view = mount();
+    expect(screen.getByText('Review the build')).toBeTruthy();
+    view.setOpen(false);
+    attention = { items: [], pendingCount: 0, needsYouCount: 0 };
+    notifications = [{ ...request, status }, finished, scheduler];
+    view.setOpen(true);
+
+    expect(screen.getByText('Report 0 done')).toBeTruthy();
+    expect(screen.getByText('Nightly checks failed')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: 'Open Automations' })
+        .getAttribute('href'),
+    ).toBe('/automations');
+    expect(screen.queryByText('Review the build')).toBeNull();
+  },
+);
 
 test.each([
   ['blank', { ...inspected, decisionBody: undefined }, undefined],

@@ -18,6 +18,7 @@ import { InboxUpdateRows } from '../components/notifications/InboxUpdateRows';
 import {
   INBOX_EMPTY_DESCRIPTION,
   inboxUpdates,
+  isSettledInboxRequest,
   useInboxUpdateCompletion,
 } from '../components/notifications/inbox-updates';
 import {
@@ -67,6 +68,7 @@ export function NotificationsPage() {
   const { projects } = useProjects();
   const mobile = useIsMobile();
   const inbox = useAttentionInbox();
+  const current = inbox.authority?.isCurrent();
   const snooze = useInboxSnooze();
   const completion = useInboxUpdateCompletion(inbox);
   const [params, setParams] = useState(
@@ -95,7 +97,24 @@ export function NotificationsPage() {
   const toolRequest = params.has('station')
     ? undefined
     : (params.get('toolRequest') ?? undefined);
-  const focused = inbox.items.find(
+  const linkedApproval =
+    current && approval
+      ? inbox.notificationsQuery.data?.find(
+          (item) =>
+            item.id === approval &&
+            item.source === 'approval-inbox' &&
+            item.category === 'approval-request',
+        )
+      : undefined;
+  const settledApproval =
+    linkedApproval !== undefined && isSettledInboxRequest(linkedApproval);
+  const items = settledApproval
+    ? inbox.items.filter(
+        (item) =>
+          item.kind !== 'approval' || item.source.notificationId !== approval,
+      )
+    : inbox.items;
+  const focused = items.find(
     (item) =>
       isNeedsYouAttentionItem(item) &&
       ((item.kind === 'approval' && item.source.notificationId === approval) ||
@@ -103,16 +122,7 @@ export function NotificationsPage() {
         (item.kind === 'tool-request' &&
           item.source.requestId === toolRequest)),
   );
-  const storedFocus =
-    approval && !focused
-      ? inbox.notifications.find(
-          (item) =>
-            item.id === approval &&
-            item.source === 'approval-inbox' &&
-            item.category === 'approval-request' &&
-            item.status !== 'actioned',
-        )
-      : undefined;
+  const storedFocus = !focused && !settledApproval ? linkedApproval : undefined;
   const activeTab =
     focused || storedFocus || (filters.tab === 'snoozed' && !snooze.enabled)
       ? 'all'
@@ -124,7 +134,7 @@ export function NotificationsPage() {
       (item === storedFocus || item.status !== 'dismissed') &&
       !paired.has(item.id),
   );
-  const listedItems = inbox.items.filter(
+  const listedItems = items.filter(
     (item) =>
       isPendingAttentionItem(item) || (snooze.enabled && item.snoozedUntil),
   );
@@ -165,10 +175,13 @@ export function NotificationsPage() {
     inbox.attentionQuery.isLoading || inbox.notificationsQuery.isLoading;
   const hasGaps = inbox.unavailableSources.length > 0 || !!error;
   const missingTarget =
-    !hasGaps &&
-    !focused &&
-    !storedFocus &&
-    (approval || pairing || toolRequest);
+    settledApproval ||
+    (!loading &&
+      !hasGaps &&
+      activeTab !== 'snoozed' &&
+      !focused &&
+      !storedFocus &&
+      (approval || pairing || toolRequest));
   const hasSnoozed = snoozedItems.length > 0 || snoozedNotifications.length > 0;
   const empty =
     pending.length === 0 && (activeTab !== 'all' || updates.length === 0);
@@ -282,7 +295,16 @@ export function NotificationsPage() {
         id={tabPanelElementId(INBOX_TABS_ID, activeTab)}
         aria-labelledby={tabElementId(INBOX_TABS_ID, activeTab)}
       >
-        {!inbox.authority?.isCurrent() ? (
+        {current && missingTarget && (
+          <p role="status">
+            {approval
+              ? 'That approval request is no longer available.'
+              : pairing
+                ? 'That pairing request is no longer available.'
+                : 'That tool request is no longer available.'}
+          </p>
+        )}
+        {!current ? (
           <ErrorState
             title="Couldn't load the inbox"
             description="Connect to this Station to see its inbox."
@@ -345,15 +367,6 @@ export function NotificationsPage() {
                         focusedToolRequestId={toolRequest}
                       />
                     )}
-                {missingTarget && (
-                  <p role="status">
-                    {approval
-                      ? 'That approval request is no longer available.'
-                      : pairing
-                        ? 'That pairing request is no longer available.'
-                        : 'That tool request is no longer available.'}
-                  </p>
-                )}
                 {activeTab === 'all' && updates.length > 0 && (
                   <PageSection
                     region

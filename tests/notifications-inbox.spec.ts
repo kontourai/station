@@ -929,6 +929,78 @@ for (const width of [1440, 390]) {
   }
 }
 
+test('phone: an expired approval stays out of Updates and its Snoozed link reports unavailability during a partial read', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const expiredApproval: Notification = {
+    id: 'expired-approval',
+    category: 'approval-request',
+    source: 'approval-inbox',
+    title: 'Review the expired report',
+    status: 'expired',
+    priority: 'high',
+    createdAt: stamp,
+    updatedAt: stamp,
+  };
+  await fixture(page, {
+    empty: true,
+    additionalNotifications: [expiredApproval, doneUpdate],
+  });
+  await page.route('**/api/attention', (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill({
+      json: {
+        success: true,
+        data: {
+          items: [],
+          pendingCount: 0,
+          needsYouCount: 0,
+          unavailableSources: [
+            {
+              source: 'gate-reviews',
+              projectSlug: 'sample',
+              reason: 'Review sessions unreadable',
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  await page.goto('/inbox');
+  const inbox = page.locator('.notifications-page');
+  await expect(inbox.getByText('Report outline')).toBeVisible();
+  await expect(inbox.getByText(expiredApproval.title)).toHaveCount(0);
+
+  const trigger = page.getByRole('button', { name: 'Inbox', exact: true });
+  await trigger.click();
+  const bell = page.locator('.notification-history');
+  await bell.getByRole('button', { name: 'Close inbox' }).click();
+  await expect(bell).toHaveCount(0);
+  await trigger.click();
+  await expect(bell.getByText('Report outline')).toBeVisible();
+  await expect(bell.getByText(expiredApproval.title)).toHaveCount(0);
+
+  await page.goto('/inbox?tab=snoozed&approval=expired-approval');
+  await expect(page.getByRole('tab', { name: 'Snoozed' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(
+    inbox.getByText('That approval request is no longer available.'),
+  ).toBeVisible();
+  await expect(inbox.getByRole('alert')).toContainText(
+    'sample (Review sessions unreadable)',
+  );
+  await expect(inbox.getByText(expiredApproval.title)).toHaveCount(0);
+  await expect(inbox.getByRole('button', { name: 'Allow once' })).toHaveCount(
+    0,
+  );
+  await expect(inbox.getByRole('button', { name: 'Deny' })).toHaveCount(0);
+});
+
 test('phone: a clipped exact command must be expanded before Allow once', async ({
   page,
 }) => {
