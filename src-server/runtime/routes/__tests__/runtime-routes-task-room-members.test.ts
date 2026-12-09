@@ -4,6 +4,7 @@ import {
   humanPrincipal,
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
+import type { ProjectWorktreesRead } from '@kontourai/station-contracts/workspace-isolation';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -431,7 +432,7 @@ test('a Project member sees their own chat worktree and no cleanup suggestions f
     `/api/projects/${f.project.slug}/worktrees`,
   );
   expect(response.status, await response.clone().text()).toBe(200);
-  const { data } = await response.json();
+  const { data } = (await response.json()) as { data: ProjectWorktreesRead };
   expect(data.kept).toEqual([
     expect.objectContaining({
       conversationId: 'member-chat-0',

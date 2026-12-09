@@ -2253,6 +2253,7 @@ describe('Kept worktrees in Chat workspace', () => {
       name: 'Discard worktree',
     });
     await waitFor(() => expect(confirm).toHaveProperty('disabled', false));
+    confirm.focus();
     fireEvent.click(confirm);
 
     expect(await screen.findByText('Discard did not finish')).toBeTruthy();
@@ -2262,6 +2263,9 @@ describe('Kept worktrees in Chat workspace', () => {
     );
     expect(within(dialog).getByText(row.path)).toBeTruthy();
     expect(confirm).toHaveProperty('disabled', true);
+    expect(document.activeElement).toBe(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    );
     fireEvent.click(confirm);
     expect(discards).toHaveLength(1);
 
