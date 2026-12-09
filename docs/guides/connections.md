@@ -2409,15 +2409,17 @@ account**. The [curation design](../design/mcp-subregistry-curation.md) describe
 the original qualification evidence.
 
 For a server that runs on this computer, **Add and run a check** runs the
-program with Station's access. Enter one argument per line and put secrets in
-the secure Environment fields. Reference them as `${NAME}`, either on their
+program with Station's access. Enter one argument per line. Station keeps
+spaces within a line as part of that argument. Put secrets in the secure
+Environment fields. Reference them as `${NAME}`, either on their
 own or inside an argument such as `Authorization: Bearer ${TOKEN}`. Station
 substitutes the stored value just before it starts the program. Saved settings,
 ordinary exports and the launch review show the reference. Other programs on
 this computer can see the filled-in value on the command line while the
 server runs. Prefer supplying the secret through the environment when the
 program supports it. If the referenced secure field has no value, Station stops
-before starting the program.
+before starting the program. Open the tool server and fill in the missing secure
+field under **Environment**.
 
 Station refuses known token prefixes and common credential syntax in headers,
 flags, environment assignments, JSON arguments and URLs. Ordinary flags,
