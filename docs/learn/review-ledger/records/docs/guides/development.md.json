@@ -180,7 +180,13 @@
 
     "packages/cli/src/commands/lifecycle.ts",
 
-    "packages/cli/src/__tests__/supervised-lifecycle.real.test.ts"
+    "packages/cli/src/__tests__/supervised-lifecycle.real.test.ts",
+
+    ".github/workflows/landing-automation.yml",
+
+    "scripts/merge-queue-dequeue.mjs",
+
+    "scripts/__tests__/merge-queue-dequeue.test.ts"
   ],
 
   "checks": [

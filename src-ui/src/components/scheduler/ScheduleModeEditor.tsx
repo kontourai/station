@@ -104,17 +104,6 @@ export function parseFriendlySchedule(cron: string): ParsedSchedule {
   };
 }
 
-export function compileIntervalSchedule(
-  value: number,
-  unit: IntervalUnit,
-): string | null {
-  const maximum = unit === 'minutes' ? 59 : unit === 'hours' ? 23 : 31;
-  if (!Number.isInteger(value) || value < 1 || value > maximum) return null;
-  if (unit === 'minutes') return `*/${value} * * * *`;
-  if (unit === 'hours') return `0 */${value} * * *`;
-  return `0 0 */${value} * *`;
-}
-
 export function compileWeeklySchedule(
   localTime: string,
   localDays: number[],
@@ -130,30 +119,25 @@ export function compileWeeklySchedule(
   return `${localMinute} ${localHour} * * ${dayExpression}`;
 }
 
+/**
+ * The calendar half of the form's single "Repeats" choice: a weekday-and-time
+ * rule, or a raw cron expression. The form owns which one is showing; this
+ * component owns the fields of each.
+ */
 export function ScheduleModeEditor({
   value,
   onChange,
+  mode,
   timezone,
 }: {
   value: string;
   onChange: (cron: string) => void;
+  mode: 'weekly' | 'cron';
   timezone: string;
 }) {
   const [initial] = useState(() => parseFriendlySchedule(value));
-  const [mode, setMode] = useState<ScheduleMode>(initial.mode);
-  const [intervalValue, setIntervalValue] = useState(initial.intervalValue);
-  const [intervalUnit, setIntervalUnit] = useState<IntervalUnit>(
-    initial.intervalUnit,
-  );
   const [weeklyDays, setWeeklyDays] = useState(initial.weeklyDays);
   const [localTime, setLocalTime] = useState(initial.localTime);
-
-  const updateInterval = (nextValue: number, nextUnit: IntervalUnit) => {
-    setIntervalValue(nextValue);
-    setIntervalUnit(nextUnit);
-    const cron = compileIntervalSchedule(nextValue, nextUnit);
-    onChange(cron ?? '');
-  };
 
   const updateWeekly = (nextTime: string, nextDays: number[]) => {
     setLocalTime(nextTime);
@@ -162,142 +146,50 @@ export function ScheduleModeEditor({
     onChange(cron ?? '');
   };
 
-  const selectMode = (nextMode: ScheduleMode) => {
-    setMode(nextMode);
-    if (nextMode === 'interval') {
-      onChange(
-        compileIntervalSchedule(intervalValue, intervalUnit) ?? '0 */1 * * *',
-      );
-    } else if (nextMode === 'weekly') {
-      const nextDays = weeklyDays.length > 0 ? weeklyDays : [1, 2, 3, 4, 5];
-      setWeeklyDays(nextDays);
-      const cron = compileWeeklySchedule(localTime, nextDays);
-      if (cron) onChange(cron);
-    }
-  };
-
-  const intervalMaximum =
-    intervalUnit === 'minutes' ? 59 : intervalUnit === 'hours' ? 23 : 31;
+  if (mode === 'cron') return <CronEditor value={value} onChange={onChange} />;
 
   return (
-    <div className="schedule-mode-editor">
-      <fieldset
-        className="schedule-mode-editor__tabs"
-        aria-label="Schedule type"
-      >
-        {(
-          [
-            ['interval', 'Every'],
-            ['weekly', 'Weekly'],
-            ['cron', 'Cron'],
-          ] as const
-        ).map(([nextMode, label]) => (
-          <button
-            key={nextMode}
-            type="button"
-            className="schedule-mode-editor__tab"
-            aria-pressed={mode === nextMode}
-            onClick={() => selectMode(nextMode)}
-          >
-            {label}
-          </button>
-        ))}
+    <div className="schedule-mode-editor__weekly">
+      <fieldset className="schedule-mode-editor__days" aria-label="Run on days">
+        {DAYS.map((day) => {
+          const selected = weeklyDays.includes(day.value);
+          return (
+            <button
+              key={day.label}
+              type="button"
+              className="schedule-mode-editor__day"
+              aria-label={day.label}
+              aria-pressed={selected}
+              onClick={() =>
+                updateWeekly(
+                  localTime,
+                  selected
+                    ? weeklyDays.filter((value) => value !== day.value)
+                    : [...weeklyDays, day.value],
+                )
+              }
+            >
+              {day.short}
+            </button>
+          );
+        })}
       </fieldset>
-
-      {mode === 'interval' && (
-        <div className="schedule-mode-editor__row">
-          <span className="schedule-mode-editor__sentence">Run every</span>
-          <input
-            className="schedule-mode-editor__number"
-            aria-label="Interval"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={intervalMaximum}
-            value={intervalValue}
-            onChange={(event) =>
-              updateInterval(Number(event.target.value), intervalUnit)
-            }
-          />
-          <select
-            aria-label="Interval unit"
-            value={intervalUnit}
-            onChange={(event) =>
-              updateInterval(
-                Math.min(
-                  intervalValue,
-                  event.target.value === 'minutes'
-                    ? 59
-                    : event.target.value === 'hours'
-                      ? 23
-                      : 31,
-                ),
-                event.target.value as IntervalUnit,
-              )
-            }
-          >
-            <option value="minutes">minutes</option>
-            <option value="hours">hours</option>
-            <option value="days">days</option>
-          </select>
-          {(intervalValue < 1 || intervalValue > intervalMaximum) && (
-            <span className="schedule__field-error" role="alert">
-              Choose 1–{intervalMaximum} {intervalUnit}.
-            </span>
-          )}
-        </div>
+      <label className="schedule-mode-editor__time-row">
+        <span>At</span>
+        {/* The zone is stated once, in the summary under the editor; the
+            field's accessible name still carries it. */}
+        <input
+          aria-label={`Time in ${timezone}`}
+          type="time"
+          value={localTime}
+          onChange={(event) => updateWeekly(event.target.value, weeklyDays)}
+        />
+      </label>
+      {weeklyDays.length === 0 && (
+        <span className="schedule__field-error" role="alert">
+          Choose at least one day.
+        </span>
       )}
-
-      {mode === 'weekly' && (
-        <div className="schedule-mode-editor__weekly">
-          <fieldset
-            className="schedule-mode-editor__days"
-            aria-label="Run on days"
-          >
-            {DAYS.map((day) => {
-              const selected = weeklyDays.includes(day.value);
-              return (
-                <button
-                  key={day.label}
-                  type="button"
-                  className="schedule-mode-editor__day"
-                  aria-label={day.label}
-                  aria-pressed={selected}
-                  onClick={() =>
-                    updateWeekly(
-                      localTime,
-                      selected
-                        ? weeklyDays.filter((value) => value !== day.value)
-                        : [...weeklyDays, day.value],
-                    )
-                  }
-                >
-                  {day.short}
-                </button>
-              );
-            })}
-          </fieldset>
-          <label className="schedule-mode-editor__time-row">
-            <span>At</span>
-            <input
-              aria-label={`Time in ${timezone}`}
-              type="time"
-              value={localTime}
-              onChange={(event) => updateWeekly(event.target.value, weeklyDays)}
-            />
-            <span className="schedule-mode-editor__local-label">
-              {timezone}
-            </span>
-          </label>
-          {weeklyDays.length === 0 && (
-            <span className="schedule__field-error" role="alert">
-              Choose at least one day.
-            </span>
-          )}
-        </div>
-      )}
-
-      {mode === 'cron' && <CronEditor value={value} onChange={onChange} />}
     </div>
   );
 }

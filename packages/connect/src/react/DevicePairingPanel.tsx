@@ -43,7 +43,6 @@ import {
 } from '../core/deviceLabel';
 import {
   accessRequestNeedsOwnAddress,
-  checkPairingAddress,
   clearPendingExchange,
   decodeDevicePairingPayload,
   describeAccessRequestFailure,
@@ -51,7 +50,6 @@ import {
   encodeDevicePairingPayload,
   knownOperatorCli,
   loadPendingExchange,
-  type PairingAddressCheck,
   type PendingPairingExchange,
   requestCurrentStationAccess,
   requestDevicePairing,
@@ -63,10 +61,14 @@ import {
 import { normalizeHostInput } from '../core/hostInput';
 import { MOBILE_APP_DOWNLOADS } from '../core/mobileAppDownloads';
 import {
+  checkPairingAddress,
+  type PairingAddressCheck,
+} from '../core/pairingAddressCheck';
+import {
   encodeBrowserPairingLink,
   encodePairingDeepLink,
   type PairingDeepLinkChannel,
-  parseBrowserPairingLink,
+  readPairingCode,
 } from '../core/pairingDeepLink';
 import {
   rememberPairingEndpoint,
@@ -968,13 +970,20 @@ export function JoinDevicePairingPanel({
     }
   };
 
+  // A scan or a paste: the raw payload, the host's app link or its browser
+  // link. A Station code that cannot be used says why (expired, newer app).
   const reviewPayload = (payload: string) => {
-    const browserLink = parseBrowserPairingLink(payload.trim());
-    const offer = decodeDevicePairingPayload(
-      browserLink?.status === 'ok' ? browserLink.payload : payload.trim(),
-    );
+    const reading = readPairingCode(payload);
+    const offer =
+      reading.status === 'ok'
+        ? decodeDevicePairingPayload(reading.payload)
+        : null;
     if (!offer) {
-      setError('This is not a valid Station pairing code.');
+      setError(
+        reading.status === 'unusable'
+          ? reading.message
+          : 'This is not a valid Station pairing code.',
+      );
       return;
     }
     setError(null);

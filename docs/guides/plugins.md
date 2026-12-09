@@ -418,6 +418,8 @@ Common fields:
 | `workspacePaneHost` | WorkspacePaneHostContributionV1 | no | Inert package-level action and Agent-selection declarations; the server owns admission and authorization |
 | `providers` | array | no | Server-side provider modules to load |
 | `operationalEventSubscriptions` | array | no | Versioned durable event observations handled by `serverModule`; Station derives identity, grants, and delivery ownership |
+| `chatChannels` | array | no | Inert channel adapter declarations. See [operational source declarations](#operational-source-declarations). |
+| `automationTriggers` | array | no | Inert Automation source declarations. See [operational source declarations](#operational-source-declarations). |
 | `integrations.required` | string[] | no | Integration IDs required by the plugin |
 | `tools.required` | string[] | no | MCP tool IDs that must be installed |
 | `dependencies` | array | no | Other plugins this plugin depends on |
@@ -1379,7 +1381,7 @@ Plugins declare permissions in `plugin.json`. The server enforces them at instal
 |------|----------|-------------|
 | `passive` | Auto-granted on install, no prompt | `navigation.dock` |
 | `active` | Requires user consent | `network.fetch`, `agents.invoke`, `tools.invoke`, `ui.confirm`, `layout.primaryChat` |
-| `trusted` | Requires approval on a separate Station host page | `providers.register`, `system.config`, `plugin.server`, `events.subscribe`, `events.read-payload` |
+| `trusted` | Requires approval on a separate Station host page | `providers.register`, `system.config`, `plugin.server`, `events.subscribe`, `events.read-payload`, `chat.channels.register`, `automations.triggers.register` |
 
 ### Declaring Permissions
 
@@ -2041,6 +2043,34 @@ Promise remains a live fence: Station will not invoke it again, replace its
 server module, or report subscription shutdown complete until that Promise
 settles. Retention gaps remain host-visible and are never silently acknowledged
 by plugin code.
+
+### Operational source declarations
+
+An Agent Plugins 1.0 package declares these fields under
+`extensions["io.kontourai.station"]`. A legacy manifest puts them at the root.
+
+```json
+{
+  "chatChannels": [{ "id": "matrix", "version": 1 }],
+  "automationTriggers": [{ "id": "review-requested", "version": 1 }]
+}
+```
+
+Each array accepts up to 16 entries with distinct local ids. Use 1–64
+lowercase ASCII letters, digits, periods, or hyphens, with an alphanumeric
+first and last character and no repeated periods or hyphens. The numeric
+version is `1`. Extra keys, including module paths, URL or credential fields,
+target ids and execution actions, invalidate the declaration. A legacy
+manifest fails validation. For Agent Plugins 1.0, Station disables the invalid
+Station extension and can still load independently valid portable content.
+
+Nonempty lists add the trusted permissions `chat.channels.register` and
+`automations.triggers.register`, respectively, to the install consent review.
+Station binds grants to the reviewed installation. These declarations are
+metadata. They neither load an adapter nor admit events, and a grant alone
+does not configure a delivery binding, Automation rule, or execution target.
+Station owns those decisions and any activation of an installed contribution.
+See the [extensibility audit](../design/extensibility-audit.md#operational-contributions-and-consent).
 
 ## Agent Config (agent.json)
 

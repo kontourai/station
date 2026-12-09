@@ -34,12 +34,14 @@ import {
 } from '../icons/Glyph';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import type { ChatWorkspaceAction } from './chatHeaderActions';
+import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
 import './ChatWorkspaceHeader.css';
 
 interface ChatWorkspaceHeaderProps {
   chrome: DockShellChrome;
   title: string;
   meta?: string;
+  parentChat?: SideChatParentLink;
   isMobile: boolean;
   fullscreen: boolean;
   paletteOpen: boolean;
@@ -50,6 +52,8 @@ interface ChatWorkspaceHeaderProps {
   details?: {
     status: { word: string; text: string; tone: string } | null;
     open: boolean;
+    inline?: boolean;
+    controlsId?: string;
     trigger: RefObject<HTMLButtonElement | null>;
     onOpen: (trigger: HTMLElement) => void;
   };
@@ -60,6 +64,8 @@ interface ChatWorkspaceHeaderProps {
 const glyphs: Record<string, typeof InfoGlyph> = {
   'new-chat': NewChatGlyph,
   'open-chats': InboxGlyph,
+  'open-in-chats': InboxGlyph,
+  'open-in-dock': SidebarGlyph,
   'panel-files': DiffGlyph,
   'browse-turns': TimeGlyph,
   'event-replay': TimeGlyph,
@@ -68,6 +74,7 @@ const glyphs: Record<string, typeof InfoGlyph> = {
   'chat-settings': SettingsGlyph,
   rename: EditGlyph,
   fork: BranchGlyph,
+  'open-side-chat': BranchGlyph,
   'tool-details': CodeGlyph,
   reasoning: BrainGlyph,
   'close-chat': CloseGlyph,
@@ -147,7 +154,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
           key: 'details',
           label: 'Details',
           glyph: <InfoGlyph />,
-          haspopup: 'dialog',
+          haspopup: details.inline ? undefined : 'dialog',
           expanded: details.open,
           shortcut: detailsShortcut || undefined,
           onSelect: details.onOpen,
@@ -279,6 +286,11 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
           {isMobile ? <ArrowLeftGlyph /> : <SidebarGlyph />}
         </button>
       )}
+      {props.parentChat && (
+        <div className="chat-workspace-header__leading">
+          <SideChatBackLink parent={props.parentChat} />
+        </div>
+      )}
       <div
         className="chat-workspace-header__title-zone"
         ref={props.paletteAnchor}
@@ -307,13 +319,14 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
             ref={details.trigger}
             type="button"
             className="chat-workspace-header__status"
-            data-compact={model.compactStatus || undefined}
+            data-compact={isMobile || model.compactStatus || undefined}
             data-tone={details.status?.tone}
             aria-label={
               details.status ? `Details: ${details.status.text}` : 'Details'
             }
             aria-expanded={details.open}
-            aria-haspopup="dialog"
+            aria-controls={details.controlsId}
+            aria-haspopup={details.inline ? undefined : 'dialog'}
             title={
               details.status ? `This chat: ${details.status.text}` : 'This chat'
             }
@@ -323,7 +336,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
               className="chat-workspace-header__status-dot"
               aria-hidden="true"
             />
-            {!model.compactStatus && (
+            {!isMobile && !model.compactStatus && (
               <span>{details.status?.word ?? 'Details'}</span>
             )}
           </button>

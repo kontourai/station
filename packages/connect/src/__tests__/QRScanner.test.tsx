@@ -2,14 +2,13 @@
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-const { decodeDevicePairingPayload, jsQR } = vi.hoisted(() => ({
-  decodeDevicePairingPayload: vi.fn(),
+const { jsQR } = vi.hoisted(() => ({
   jsQR: vi.fn(),
 }));
 
-vi.mock('../core/devicePairing', () => ({ decodeDevicePairingPayload }));
 vi.mock('jsqr', () => ({ default: jsQR }));
 
+import { encodeDevicePairingPayload } from '../core/devicePairing';
 import { QRScanner } from '../react/QRScanner';
 
 describe('QRScanner camera lifecycle', () => {
@@ -19,7 +18,6 @@ describe('QRScanner camera lifecycle', () => {
   beforeEach(() => {
     stopTrack.mockReset();
     getUserMedia.mockReset();
-    decodeDevicePairingPayload.mockReset();
     jsQR.mockReset();
     jsQR.mockReturnValue(null);
     getUserMedia.mockResolvedValue({
@@ -263,15 +261,23 @@ describe('QRScanner camera lifecycle', () => {
     const firstScan = vi.fn();
     const replacementScan = vi.fn();
     const onCancel = vi.fn();
-    jsQR.mockReturnValue({ data: 'station-pairing-payload' });
-    decodeDevicePairingPayload.mockReturnValue({ offerId: 'offer' });
+    const payload = encodeDevicePairingPayload({
+      protocolVersion: 1,
+      environmentId: 'environment-1',
+      offerId: 'offer',
+      challenge: 'challenge',
+      endpoint: 'https://station.example.test',
+      scope: 'orchestration:read orchestration:operate',
+      expiresAt: Date.now() + 60_000,
+    });
+    jsQR.mockReturnValue({ data: payload });
 
     const { getByRole, rerender, unmount } = render(
       <QRScanner onScan={firstScan} onCancel={onCancel} />,
     );
 
     await waitFor(() => expect(firstScan).toHaveBeenCalledTimes(1));
-    expect(firstScan).toHaveBeenCalledWith('station-pairing-payload');
+    expect(firstScan).toHaveBeenCalledWith(payload);
     expect(stopTrack).toHaveBeenCalledTimes(1);
 
     rerender(<QRScanner onScan={replacementScan} onCancel={onCancel} />);

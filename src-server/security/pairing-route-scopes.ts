@@ -5244,7 +5244,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // What a new chat in this Project starts with for the caller: the
     // Project's own new-chat settings, which `GET /:slug` already returns,
     // and the model and approval mode the caller's own last chat here
-    // started with. A read of the caller's own history; mutates nothing.
+    // started with, plus whether the Project has a commit to start from.
     { method: 'GET', path: '/api/projects/:slug/chat-defaults' },
     // #5065: the Project's memory notes, behind the `project-coordination`
     // preview. Project-scoped notes in this Station's own Project data; every

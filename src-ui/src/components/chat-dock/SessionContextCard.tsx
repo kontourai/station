@@ -329,16 +329,24 @@ export function SessionContextRows({
           </Row>
         )}
         {details?.approvals && <Row label="Approvals">{details.approvals}</Row>}
-        {details && <li className="session-context-card__section">Work</li>}
+        {details &&
+          (changed > 0 ||
+            backgroundTasksRunning > 0 ||
+            pendingMessages > 0 ||
+            details.runningWork) && (
+            <li className="session-context-card__section">Work</li>
+          )}
         {details && changed > 0 && (
-          <Row
-            label="Changes"
-            icon={<DiffGlyph className="session-context-card__glyph" />}
-            onSelect={run(onOpenChanges)}
-            actionHint="Open changed files"
-          >
-            {changed} changed {changed === 1 ? 'file' : 'files'}
-          </Row>
+          <li>
+            <button
+              type="button"
+              className="session-context-card__link"
+              onClick={run(onOpenChanges)}
+            >
+              <DiffGlyph className="session-context-card__glyph" /> {changed}{' '}
+              changed {changed === 1 ? 'file' : 'files'}
+            </button>
+          </li>
         )}
         {(
           details
@@ -388,7 +396,7 @@ export function SessionContextRows({
         {details?.usage && (
           <>
             <li className="session-context-card__section">Usage</li>
-            <Row label="Context">{details.usage}</Row>
+            <li className="session-context-card__usage">{details.usage}</li>
           </>
         )}
       </ul>
@@ -402,6 +410,7 @@ export function SessionContextRows({
               type="button"
               className="session-context-card__link"
               aria-haspopup="dialog"
+              data-kind={details ? 'copy' : undefined}
               onClick={(event) => {
                 const trigger = inventoryTrigger ?? event.currentTarget;
                 wrap(() => inventory.onOpen(trigger));

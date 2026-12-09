@@ -47,6 +47,7 @@ export function AgentPicker({
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const filterRef = useRef<HTMLInputElement>(null);
   const selected = agents.find((a) => a.slug === value);
   const selectedRunnability = schedulerAgentRunnability(agents, value, {
     anyEngine,
@@ -165,6 +166,10 @@ export function AgentPicker({
           historyMode="entry"
           anchorRef={triggerRef}
           returnFocusTarget={triggerRef.current}
+          // A desktop list opens ready to type into; a phone sheet does not
+          // raise the keyboard over the list it just opened.
+          initialFocusRef={filterRef}
+          initialFocusPolicy="desktop"
           overlayClassName="composer-popover-overlay"
           panelClassName="composer-popover-panel agent-picker__dropdown"
         >
@@ -176,6 +181,8 @@ export function AgentPicker({
           {eligible.length > 1 && (
             <div className="agent-picker__filter-wrap">
               <input
+                ref={filterRef}
+                aria-label="Filter agents"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder="Filter agents…"
