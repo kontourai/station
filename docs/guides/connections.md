@@ -3155,8 +3155,11 @@ An address typed into **Use another address** (or the address form) is checked
 before it goes into a code. **Create pairing code** first calls
 `POST /api/pairing/endpoint-check` with `{ "endpoint": "<https origin>" }`. The
 host, not the browser, reads `<address>/.well-known/station/v1` (no
-credentials, no redirects, 5 seconds, 64 KiB) and compares the environment id
-with its own. For this node's own MagicDNS name it dials the node's Tailscale
+credentials, no redirects, 5 seconds for the whole read, 64 KiB) and compares
+the environment id with its own. A loopback or unspecified address (127/8,
+`localhost`, `0.0.0.0`, `::`, `::1` or an IPv4-mapped form) is refused before
+any check, by the same rule on both sides. An answer that arrives after the
+address was edited is dropped: nothing is shown and no code is made for it. For this node's own MagicDNS name it dials the node's Tailscale
 address, as publishing does. When a different Station answers, or nothing
 answers from this computer, the panel says so and offers **Create anyway**,
 because a phone can sometimes reach an address its host cannot. An address the

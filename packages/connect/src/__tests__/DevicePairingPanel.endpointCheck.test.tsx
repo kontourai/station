@@ -30,6 +30,8 @@ const TYPED = 'https://station.example.com';
  */
 function station(
   check: 'same-station' | 'different-station' | 'unreachable' | number,
+  /** Holds the check's answer until it resolves, like a slow address. */
+  held?: Promise<void>,
 ) {
   const checked: unknown[] = [];
   const created: string[] = [];
@@ -44,6 +46,7 @@ function station(
       if (url.pathname === '/api/pairing/endpoint-check') {
         const body = JSON.parse(String(init?.body)) as { endpoint: string };
         checked.push(body);
+        await held;
         return typeof check === 'number'
           ? json({ error: 'not_found' }, check)
           : json({ endpoint: body.endpoint, result: check });
@@ -139,6 +142,35 @@ describe('Connect a device: checking a typed address (#6048)', () => {
     expect(screen.queryByTestId('pairing-endpoint-check')).toBeNull();
   });
 
+  test.each(['same-station', 'different-station', 'unreachable'] as const)(
+    'an answer (%s) for an address edited away during the check is dropped',
+    async (answer) => {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const { request, checked, created } = station(answer, held);
+      await typeAndCreate(request);
+      await screen.findByRole('button', { name: 'Checking the address…' });
+      fireEvent.change(screen.getByLabelText('Pairing endpoint'), {
+        target: { value: 'https://other.example.com' },
+      });
+      release();
+      // The check finished: the button is back, with nothing to show for it.
+      await screen.findByRole('button', { name: 'Create pairing code' });
+      expect(checked).toEqual([{ endpoint: TYPED }]);
+      expect(created).toEqual([]);
+      expect(screen.queryByTestId('pairing-endpoint-check')).toBeNull();
+      expect(screen.queryByTestId('pairing-qr')).toBeNull();
+      // The address now in the field is checked on its own.
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Create pairing code' }),
+      );
+      await waitFor(() => expect(checked).toHaveLength(2));
+      expect(checked[1]).toEqual({ endpoint: 'https://other.example.com' });
+    },
+  );
+
   test.each([404, 403, 500])(
     'a host that answers %i has no check to give, and the code is made as before',
     async (status) => {
@@ -150,17 +182,29 @@ describe('Connect a device: checking a typed address (#6048)', () => {
     },
   );
 
-  test('a loopback address is refused before anything is asked', async () => {
-    const { request, checked, created } = station('same-station');
-    await typeAndCreate(request, 'https://127.0.0.1:3481');
-    await waitFor(() =>
-      expect(
-        screen.getByText(
-          'This address only works on this computer. Use an HTTPS address your phone can reach, such as Tailscale HTTPS.',
-        ),
-      ).toBeTruthy(),
-    );
-    expect(checked).toEqual([]);
-    expect(created).toEqual([]);
-  });
+  test.each([
+    'https://127.0.0.1:3481',
+    'https://127.0.0.2',
+    'https://station.localhost',
+    'https://[::1]:8443',
+    'https://0.0.0.0:3481',
+    'https://[::]',
+    'https://[::ffff:7f00:1]',
+    'https://[::ffff:0.0.0.0]',
+  ])(
+    'a loopback or unspecified address (%s) is refused before anything is asked',
+    async (address) => {
+      const { request, checked, created } = station('same-station');
+      await typeAndCreate(request, address);
+      await waitFor(() =>
+        expect(
+          screen.getByText(
+            'This address only works on this computer. Use an HTTPS address your phone can reach, such as Tailscale HTTPS.',
+          ),
+        ).toBeTruthy(),
+      );
+      expect(checked).toEqual([]);
+      expect(created).toEqual([]);
+    },
+  );
 });

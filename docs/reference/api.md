@@ -9117,12 +9117,14 @@ routes below, and opens a pre-approved code on the first one.
 `POST /api/pairing/endpoint-check` with `{ "endpoint": string }` asks whether
 a typed HTTPS address answers as this Station before a code carries it. The
 host reads `<endpoint>/.well-known/station/v1` itself (no credentials, no
-redirects, 5-second bound, 64 KiB cap) and answers
+redirects, a 5-second deadline for the whole read, 64 KiB cap) and answers
 `{ "endpoint": "<origin>", "result": "same-station" | "different-station" |
 "unreachable" }` with `Cache-Control: no-store`. It has the authority of
 `POST /api/pairing/offers` and refuses agents (`403`); an unauthenticated or
-revoked caller is `401`; plain HTTP, loopback, embedded credentials or a
-non-URL is `400`; more than four checks at once is `429`. A host without it
+revoked caller is `401`; plain HTTP, a loopback or unspecified host
+(`localhost`, 127/8, `::1`, `0.0.0.0`, `::` and their IPv4-mapped forms, the
+same `isLoopbackOrUnspecifiedHost` rule the panel applies), embedded
+credentials or a non-URL is `400`; more than four checks at once is `429`. A host without it
 answers `404`, and **Connect a device** then creates the code unchecked
 ([Connections](../guides/connections.md#check-a-typed-address),
 [contract](../../packages/contracts/src/station-routes.ts)). A pairing code carries a secret and the phone's decoder accepts only

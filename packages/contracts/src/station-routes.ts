@@ -393,6 +393,52 @@ export function parseStationTailnetPublication(
 export const STATION_ENDPOINT_CHECK_PATH =
   '/api/pairing/endpoint-check' as const;
 
+/** An IPv4 dotted quad that is loopback (127/8) or unspecified (0.0.0.0). */
+function isSelfIPv4(value: string): boolean {
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(value);
+  if (!match) return false;
+  const octets = match.slice(1).map(Number);
+  if (octets.some((octet) => octet > 255)) return false;
+  return octets[0] === 127 || octets.every((octet) => octet === 0);
+}
+
+/**
+ * Whether a host name points a device back at itself: `localhost` and any
+ * `*.localhost`, loopback (127/8, `::1`), unspecified (`0.0.0.0`, `::`), and
+ * the IPv4-mapped IPv6 forms of those (`::ffff:127.0.0.1`, `::ffff:0.0.0.0`).
+ * A pairing code with such an address would open the phone against itself,
+ * and a host checking it would probe itself, so Connect a device refuses it
+ * and `POST /api/pairing/endpoint-check` answers `400`. Takes a URL
+ * `hostname`, bracketed or not; WHATWG URL parsing has already normalized
+ * forms such as `127.1`, `2130706433` and `[0:0::1]`.
+ */
+export function isLoopbackOrUnspecifiedHost(hostname: string): boolean {
+  let host = hostname.toLowerCase();
+  if (host.endsWith('.')) host = host.slice(0, -1);
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  if (isSelfIPv4(host)) return true;
+  if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1);
+  if (host === '::' || host === '::1') return true;
+  const mapped = /^::ffff:(.+)$/.exec(host)?.[1];
+  if (!mapped) return false;
+  if (isSelfIPv4(mapped)) return true;
+  // The URL parser writes a mapped address as two hex groups.
+  const groups = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(mapped);
+  if (!groups) return false;
+  const high = Number.parseInt(groups[1], 16);
+  const low = Number.parseInt(groups[2], 16);
+  return high >> 8 === 127 || (high === 0 && low === 0);
+}
+
+/** {@link isLoopbackOrUnspecifiedHost} for a whole address; `false` for a non-URL. */
+export function isLoopbackOrUnspecifiedUrl(value: string): boolean {
+  try {
+    return isLoopbackOrUnspecifiedHost(new URL(value).hostname);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * - `same-station`: the address answers with this Station's environment id.
  * - `different-station`: something answers there, but not this Station.
