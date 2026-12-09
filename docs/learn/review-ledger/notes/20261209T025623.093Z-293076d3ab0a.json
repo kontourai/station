@@ -1,0 +1,219 @@
+{
+  "revision": "5e7fc8acc0aba570420538d9ac8359e6528651d0",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked acknowledgement of the exact loopback turn after model invocation, then the separate effect-free refusal and settlement path. A stream error, EOF or deadline before acknowledgement keeps the key unresolved.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the SDK response decoder against real foreground routes and marked and unmarked 409 fixtures. The decoder preserves typed refusal and never turns a retained-key conflict into delivery proof.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/client-execution.test.ts","packages/sdk/src/client/execution.ts","src-server/providers/adapters/station-agent-adapter.ts","src-server/routes/orchestration/orchestration.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked foreground chat and Continue serialization and the authority-scoped delivery inspection. Provider ambiguity has fixed outward copy. The definite and uncertain errors remain distinct from an input conflict.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/orchestration.ts","src-ui/src/components/attention/AttentionCard.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the retryable failure registry and authenticated foreground response. Retained-key conflicts preserve custody and use delivery inspection, while normal provider-session starting behavior keeps its separate contract.","inputs":["docs/reference/contracts.md","src-server/routes/orchestration/orchestration.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/utils/chatErrorTranslation.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the retryable failure registry and authenticated foreground response. Retained-key conflicts preserve custody and use delivery inspection, while normal provider-session starting behavior keeps its separate contract.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the retryable failure registry and authenticated foreground response. Retained-key conflicts preserve custody and use delivery inspection, while normal provider-session starting behavior keeps its separate contract.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the retryable failure registry and authenticated foreground response. Retained-key conflicts preserve custody and use delivery inspection, while normal provider-session starting behavior keeps its separate contract.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the SDK response decoder against real foreground routes and marked and unmarked 409 fixtures. The decoder preserves typed refusal and never turns a retained-key conflict into delivery proof.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK response decoder against real foreground routes and marked and unmarked 409 fixtures. The decoder preserves typed refusal and never turns a retained-key conflict into delivery proof.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked foreground chat and Continue serialization and the authority-scoped delivery inspection. Provider ambiguity has fixed outward copy. The definite and uncertain errors remain distinct from an input conflict.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"The real client calls through the deferred decoder in the fixture. A marked 409 carries Station evidence, while an otherwise identical unmarked response does not.","inputs":["packages/sdk/src/__tests__/client-execution.test.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Checked existing success, queued, indeterminate and refused shapes through the response decoder split. The exact turn ID and input key contract still apply, including the peer and visual-skill callers.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked existing success, queued, indeterminate and refused shapes through the response decoder split. The exact turn ID and input key contract still apply, including the peer and visual-skill callers.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked existing success, queued, indeterminate and refused shapes through the response decoder split. The exact turn ID and input key contract still apply, including the peer and visual-skill callers.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked existing success, queued, indeterminate and refused shapes through the response decoder split. The exact turn ID and input key contract still apply, including the peer and visual-skill callers.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed only the local Station-agent SSE bridge. Its new bounded acknowledgement names the exact turn after invocation and does not change provider selection or authentication. The real loopback tests cover before and after acceptance and the restart fence.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed only the local Station-agent SSE bridge. Its new bounded acknowledgement names the exact turn after invocation and does not change provider selection or authentication. The real loopback tests cover before and after acceptance and the restart fence.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed only the local Station-agent SSE bridge. Its new bounded acknowledgement names the exact turn after invocation and does not change provider selection or authentication. The real loopback tests cover before and after acceptance and the restart fence.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Confirmed list and detail share a fixed outward provider diagnosis. Ordinary prerequisites and scoped Agent availability continue to come from the existing readers.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Confirmed list and detail share a fixed outward provider diagnosis. Ordinary prerequisites and scoped Agent availability continue to come from the existing readers.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Confirmed list and detail share a fixed outward provider diagnosis. Ordinary prerequisites and scoped Agent availability continue to come from the existing readers.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Confirmed list and detail share a fixed outward provider diagnosis. Ordinary prerequisites and scoped Agent availability continue to come from the existing readers.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Confirmed list and detail share a fixed outward provider diagnosis. Ordinary prerequisites and scoped Agent availability continue to come from the existing readers.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the new acknowledgement to the return from the Agent invocation inside the real SSE route. Direct chat, tool and keepalive frames retain their previous shape. The local acknowledgement carries the exact turn without changing claim timing.","inputs":["src-server/routes/chat/chat-primary-stream.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced the new acknowledgement to the return from the Agent invocation inside the real SSE route. Direct chat, tool and keepalive frames retain their previous shape. The local acknowledgement carries the exact turn without changing claim timing.","inputs":["src-server/routes/chat/chat-primary-stream.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the new acknowledgement to the return from the Agent invocation inside the real SSE route. Direct chat, tool and keepalive frames retain their previous shape. The local acknowledgement carries the exact turn without changing claim timing.","inputs":["src-server/routes/chat/chat-primary-stream.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Traced the new acknowledgement to the return from the Agent invocation inside the real SSE route. Direct chat, tool and keepalive frames retain their previous shape. The local acknowledgement carries the exact turn without changing claim timing.","inputs":["src-server/routes/chat/chat-primary-stream.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the existing internal token and local thread checks before this handler passes an exact invocation coordinate. A direct or mismatched request receives no Station-relay acknowledgment.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the existing internal token and local thread checks before this handler passes an exact invocation coordinate. A direct or mismatched request receives no Station-relay acknowledgment.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the existing internal token and local thread checks before this handler passes an exact invocation coordinate. A direct or mismatched request receives no Station-relay acknowledgment.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the existing internal token and local thread checks before this handler passes an exact invocation coordinate. A direct or mismatched request receives no Station-relay acknowledgment.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the chat and Continue refusal projections. Their new wording is confined to provider ambiguity. Session route, delegation and event authorization elsewhere in this owner keep their existing contract.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the title and capitalized fixed sentence through the selected terminal-fact producer. Session audience, visibility and exact session target still follow the existing envelope.","inputs":["src-server/services/orchestration/turn-completion-notifications.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped documentation and inspected the loopback acknowledgement and delivery-inspection wording against the SDK and service owners.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that the cold-arrival test now waits for the deferred shared failure alert and still verifies its original content and placement.","inputs":["src-ui/src/__tests__/ChatDockBody.sessionFailureBanner.test.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked that the failure renders the recognized provider recovery from the local authority-scoped Inbox and preserves the original open and acknowledgement action.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked that the failure renders the recognized provider recovery from the local authority-scoped Inbox and preserves the original open and acknowledgement action.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the shared failed-row cause in the dock card and sheet. Recovery is bound to the local session source or the explicit matching Station.","inputs":["src-ui/src/components/chat-dock/ChatInboxHoverCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the closed diagnosis feeds the existing accessible description and title. The normal ready-Agent chooser and keyboard navigation retain their roles.","inputs":["src-ui/src/components/chat-start/AgentPickerRow.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the refused provider note in the standard full-width delivery slot and the missing Retry affordance, with the shared authority-gated recovery.","inputs":["src-ui/src/components/chat/OutboundQueuedMessages.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the refused provider note in the standard full-width delivery slot and the missing Retry affordance, with the shared authority-gated recovery.","inputs":["src-ui/src/components/chat/OutboundQueuedMessages.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked that two stored provider diagnostics and the historical relay code render plain copy, with original text under Details and no delivery inference.","inputs":["src-ui/src/components/chat/message-bubble/MessageContent.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that two stored provider diagnostics and the historical relay code render plain copy, with original text under Details and no delivery inference.","inputs":["src-ui/src/components/chat/message-bubble/MessageContent.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the deferred shared session failure alert and conversation notice. The exact conversation connection still supplies Station affinity, and stored display normalization cannot establish delivery.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the deferred shared session failure alert and conversation notice. The exact conversation connection still supplies Station affinity, and stored display normalization cannot establish delivery.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the deferred shared session failure alert and conversation notice. The exact conversation connection still supplies Station affinity, and stored display normalization cannot establish delivery.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the deferred shared session failure alert and conversation notice. The exact conversation connection still supplies Station affinity, and stored display normalization cannot establish delivery.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the deferred shared session failure alert and conversation notice. The exact conversation connection still supplies Station affinity, and stored display normalization cannot establish delivery.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that refusing the coded unavailable Agent from the picker uses the same fixed description as the row. The ready-Agent picker flow shown in the existing launch captures still uses the same controls.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that refusing the coded unavailable Agent from the picker uses the same fixed description as the row. The ready-Agent picker flow shown in the existing launch captures still uses the same controls.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked that refusing the coded unavailable Agent from the picker uses the same fixed description as the row. The ready-Agent picker flow shown in the existing launch captures still uses the same controls.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked that refusing the coded unavailable Agent from the picker uses the same fixed description as the row. The ready-Agent picker flow shown in the existing launch captures still uses the same controls.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked that refusing the coded unavailable Agent from the picker uses the same fixed description as the row. The ready-Agent picker flow shown in the existing launch captures still uses the same controls.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked that refusing the coded unavailable Agent from the picker uses the same fixed description as the row. The ready-Agent picker flow shown in the existing launch captures still uses the same controls.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked that the event-driven toast keeps its chat action and grants provider recovery only for the verified matching Station.","inputs":["src-ui/src/components/notifications/NotificationContainer.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked that the local authority-scoped notification only exposes recovery when its exact session-reader envelope allows a visible cause, with the original notification target retained.","inputs":["src-ui/src/components/notifications/NotificationEnvelopeControls.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the live error classification against the exact SDK envelope. A Station-marked 409 for a held key retains the original item as unconfirmed and directs the person to delivery lookup.","inputs":["src-ui/src/lib/outboundQueue.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the live error classification against the exact SDK envelope. A Station-marked 409 for a held key retains the original item as unconfirmed and directs the person to delivery lookup.","inputs":["src-ui/src/lib/outboundQueue.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the live error classification against the exact SDK envelope. A Station-marked 409 for a held key retains the original item as unconfirmed and directs the person to delivery lookup.","inputs":["src-ui/src/lib/outboundQueue.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the live error classification against the exact SDK envelope. A Station-marked 409 for a held key retains the original item as unconfirmed and directs the person to delivery lookup.","inputs":["src-ui/src/lib/outboundQueue.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the shared provider title and explanation, and the split between live failure classification and the lazily loaded stored-error renderer.","inputs":["src-ui/src/utils/chatErrorTranslation.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the historical and coded provider cause from the selected terminal attribution. The shared row preserves it across the local chat merge.","inputs":["src-ui/src/views/home/home-view-model.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the historical and coded provider cause from the selected terminal attribution. The shared row preserves it across the local chat merge.","inputs":["src-ui/src/views/home/home-view-model.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the existing dock settings and background-task scenario is unchanged. Added fixture-only provider bubble, inline touch target, and chunk recovery evidence.","inputs":["tests/chat-settings-and-task-notices.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the browser gallery is registered in the full product bucket. It bundles in memory and writes screenshots only to each Playwright test output path.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the browser gallery is registered in the full product bucket. It bundles in memory and writes screenshots only to each Playwright test output path.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the browser gallery is registered in the full product bucket. It bundles in memory and writes screenshots only to each Playwright test output path.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the actual refusal and delivery lookup paths. The verified refusal stores the dispatch Station with the message and the retained-key conflict keeps custody. Skill-experience selection and ordinary admission remain on the same guarded path.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the actual refusal and delivery lookup paths. The verified refusal stores the dispatch Station with the message and the retained-key conflict keeps custody. Skill-experience selection and ordinary admission remain on the same guarded path.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked the actual refusal and delivery lookup paths. The verified refusal stores the dispatch Station with the message and the retained-key conflict keeps custody. Skill-experience selection and ordinary admission remain on the same guarded path.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the actual refusal and delivery lookup paths. The verified refusal stores the dispatch Station with the message and the retained-key conflict keeps custody. Skill-experience selection and ordinary admission remain on the same guarded path.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the actual refusal and delivery lookup paths. The verified refusal stores the dispatch Station with the message and the retained-key conflict keeps custody. Skill-experience selection and ordinary admission remain on the same guarded path.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the actual refusal and delivery lookup paths. The verified refusal stores the dispatch Station with the message and the retained-key conflict keeps custody. Skill-experience selection and ordinary admission remain on the same guarded path.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked the actual refusal and delivery lookup paths. The verified refusal stores the dispatch Station with the message and the retained-key conflict keeps custody. Skill-experience selection and ordinary admission remain on the same guarded path.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the actual refusal and delivery lookup paths. The verified refusal stores the dispatch Station with the message and the retained-key conflict keeps custody. Skill-experience selection and ordinary admission remain on the same guarded path.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the actual refusal and delivery lookup paths. The verified refusal stores the dispatch Station with the message and the retained-key conflict keeps custody. Skill-experience selection and ordinary admission remain on the same guarded path.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the actual refusal and delivery lookup paths. The verified refusal stores the dispatch Station with the message and the retained-key conflict keeps custody. Skill-experience selection and ordinary admission remain on the same guarded path.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the actual refusal and delivery lookup paths. The verified refusal stores the dispatch Station with the message and the retained-key conflict keeps custody. Skill-experience selection and ordinary admission remain on the same guarded path.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the actual refusal and delivery lookup paths. The verified refusal stores the dispatch Station with the message and the retained-key conflict keeps custody. Skill-experience selection and ordinary admission remain on the same guarded path.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the actual refusal and delivery lookup paths. The verified refusal stores the dispatch Station with the message and the retained-key conflict keeps custody. Skill-experience selection and ordinary admission remain on the same guarded path.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked message delivery context and the original dispatch Station rule. The recorded source takes precedence for provider recovery and a mismatch falls back to owner guidance. The normal transcript, checkpoint, and restore controls stay in the same owners.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked message delivery context and the original dispatch Station rule. The recorded source takes precedence for provider recovery and a mismatch falls back to owner guidance. The normal transcript, checkpoint, and restore controls stay in the same owners.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked message delivery context and the original dispatch Station rule. The recorded source takes precedence for provider recovery and a mismatch falls back to owner guidance. The normal transcript, checkpoint, and restore controls stay in the same owners.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the repository picker’s keyboard Enter path for a provider-coded unavailable Agent. It reads the same safe description as the row, while ready-Agent selection and the remaining project and model controls keep their established behavior.","inputs":["src-ui/src/components/chat-start/StartMenus.tsx"]}
+  ]
+}
