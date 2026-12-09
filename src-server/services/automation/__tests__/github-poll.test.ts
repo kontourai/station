@@ -1111,6 +1111,7 @@ describe('new GitHub items through the poller and ledger', () => {
   });
 
   test('a replaced repository stalls the stream and reports an unavailable source poll until reset', async () => {
+    writeConfiguration(home, configuration([QUALIFICATION_RULE, ISSUE_RULE]));
     await tick(T0);
     repositoryId += 1;
     items = [githubIssue(10, iso(T0 + 1_000))];
@@ -1126,8 +1127,11 @@ describe('new GitHub items through the poller and ledger', () => {
       }),
     ]);
     fetcher.mockClear();
-    await tick(T0 + INTERVAL * 2);
-    expect(fetcher).not.toHaveBeenCalled();
+    expect(await tick(T0 + INTERVAL * 2)).toEqual([
+      expect.objectContaining({ outcome: 'unavailable' }),
+    ]);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([WORKFLOW_RUNS_URL]);
+    expect(shared.get().listPolls()[0]?.lastOutcome).toBe('unavailable');
     expect(shared.get().listDeliveries()).toEqual([]);
   });
 

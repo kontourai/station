@@ -65,10 +65,11 @@ timestamps cannot advance the cursor. Coverage is limited to the pages returned.
 
 `station automation deliveries --limit=50` returns an `AutomationDeliveryPage`:
 `deliveries` contains bounded, payload-free records; `polls` shows each observed
-source's last poll time, last accepted cursor when present, and `ok`, `partial`,
-`unauthorized` or `unavailable`. A failed poll does not erase earlier evidence or
-advance its cursor. Configuration/storage errors remain failures, not empty
-success. This command requires management access; a disabled preview responds
+source's last poll time, workflow coverage cursor when present, and `ok`,
+`partial`, `unauthorized` or `unavailable`. A failed workflow-run poll keeps
+its earlier coverage cursor. A failed item poll can keep the prefix it
+classified. Configuration and storage errors are explicit failures. This
+command requires management access. A disabled preview responds
 with `feature_preview_disabled` and its Settings link.
 
 Delivery deduplication, opening/closing episodes and their delivery references

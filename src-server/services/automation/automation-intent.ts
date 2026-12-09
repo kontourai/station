@@ -23,7 +23,11 @@ import {
   isAutomationEventType,
   isGitHubNewItemEventType,
 } from '@kontourai/station-contracts/automation';
-import { issueSemanticKey, pullRequestSemanticKey } from '@kontourai/telltale';
+import {
+  issueSemanticKey,
+  pullRequestSemanticKey,
+  workflowRunSemanticKey,
+} from '@kontourai/telltale';
 import {
   isAutomationAction,
   sourceGrantsRuleAction,
@@ -481,11 +485,11 @@ function workflowRunIdentity(
   )
     throw new Error('Invalid retained Automation provenance');
   if (
-    !/^[1-9][0-9]{0,15}$/.test(fields['run.id'] ?? '') ||
-    !/^[1-9][0-9]{0,15}$/.test(fields['run.run_attempt'] ?? '') ||
-    !/^[0-9a-f]{40}$/.test(fields['run.head_sha'] ?? '') ||
+    !DECIMAL_ID.test(fields['run.id']) ||
+    !DECIMAL_ID.test(fields['run.run_attempt']) ||
+    !HEAD_SHA.test(fields['run.head_sha']) ||
     semanticKey !==
-      `workflow_run:${fields['run.id']}:${fields['run.run_attempt']}:completed` ||
+      workflowRunSemanticKey(fields['run.id'], fields['run.run_attempt']) ||
     fields['run.html_url'] !==
       `https://github.com/${fields.repository}/actions/runs/${fields['run.id']}`
   )
@@ -999,6 +1003,9 @@ function decodeMandate(
     event.type !== retainedEvent.type ||
     typeof event.semanticKey !== 'string' ||
     !isoText(event.occurredAt) ||
+    (isGitHubNewItemEventType(retainedEvent.type) &&
+      (event.semanticKey !== retainedEvent.semanticKey ||
+        event.occurredAt !== retainedEvent.occurredAt)) ||
     canonical(event.fields) !== canonical(retainedEvent.fields)
   )
     throw new Error('Invalid Automation mandate');

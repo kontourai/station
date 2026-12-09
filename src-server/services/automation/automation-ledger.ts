@@ -2752,20 +2752,23 @@ class SqliteAutomationLedger implements AutomationLedger {
         this.db
           .prepare(
             `WITH looks AS (
-              SELECT source_id, last_polled_ms, last_outcome, 0 AS priority FROM automation_poll_state
+              SELECT source_id, last_polled_ms, last_outcome FROM automation_poll_state
               UNION ALL
-              SELECT source_id, last_polled_ms,
-                CASE WHEN last_outcome IN ('invalid_cursor', 'repository_changed')
-                  THEN 'unavailable' ELSE last_outcome END,
-                CASE WHEN last_outcome IN ('invalid_cursor', 'repository_changed', 'unavailable', 'unauthorized')
-                  THEN 2 ELSE 1 END
-              FROM automation_created_poll_cursors
+              SELECT source_id, last_polled_ms, last_outcome FROM automation_created_poll_cursors
             ), ranked AS (
-              SELECT *, ROW_NUMBER() OVER (
-                PARTITION BY source_id ORDER BY last_polled_ms DESC, priority DESC, last_outcome
-              ) AS rank FROM looks
+              SELECT *,
+                MAX(last_outcome IN ('invalid_cursor', 'repository_changed'))
+                  OVER (PARTITION BY source_id) AS stalled,
+                ROW_NUMBER() OVER (PARTITION BY source_id ORDER BY last_polled_ms DESC,
+                  CASE last_outcome
+                    WHEN 'unavailable' THEN 0 WHEN 'unauthorized' THEN 1
+                    WHEN 'partial' THEN 2 ELSE 3
+                  END) AS rank
+              FROM looks
             )
-            SELECT ranked.source_id, ranked.last_polled_ms, ranked.last_outcome, workflow.cursor_ms
+            SELECT ranked.source_id, ranked.last_polled_ms,
+                CASE WHEN ranked.stalled THEN 'unavailable' ELSE ranked.last_outcome END AS last_outcome,
+                workflow.cursor_ms
               FROM ranked LEFT JOIN automation_poll_state AS workflow USING (source_id)
               WHERE rank = 1 ORDER BY ranked.last_polled_ms DESC LIMIT 200`,
           )

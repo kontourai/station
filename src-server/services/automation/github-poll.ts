@@ -533,13 +533,13 @@ export class GitHubPollAutomationPoller {
     const dueAfter = source.credentialSecretBinding
       ? interval
       : Math.max(interval, ANONYMOUS_ITEM_POLL_INTERVAL_MS);
-    if (state && input.now < state.lastPolledAt + dueAfter)
-      return 'skipped-not-due';
     if (
       state?.lastOutcome === 'invalid_cursor' ||
       state?.lastOutcome === 'repository_changed'
     )
       return 'unavailable';
+    if (state && input.now < state.lastPolledAt + dueAfter)
+      return 'skipped-not-due';
 
     const listing = await this.listCreated(
       source,
