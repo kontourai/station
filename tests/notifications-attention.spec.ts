@@ -418,6 +418,58 @@ for (const viewport of [
   { label: 'desktop', width: 1280, height: 900 },
   { label: 'mobile', width: 390, height: 844 },
 ]) {
+  test(`exact request inspector waits for full bound content on ${viewport.label}`, async ({
+    page,
+  }, testInfo) => {
+    const { exactRequestBackend } = await import(
+      './helpers/exact-request-backend'
+    );
+    const backend = await exactRequestBackend(
+      page,
+      testInfo.outputPath('exact-spilled-request.sqlite'),
+      { spilled: true },
+    );
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/content-binding', async (route) => {
+      await gate;
+      await route.fallback();
+    });
+    try {
+      await page.setViewportSize(viewport);
+      await expect.poll(() => backend.current().state).toBe('found');
+      await page.goto('/notifications');
+      await page
+        .getByRole('button', { name: 'Inspect request', exact: true })
+        .click();
+      const dialog = page.getByRole('dialog', {
+        name: 'Inspect request',
+        exact: true,
+      });
+      const approve = dialog.getByRole('button', {
+        name: 'Approve once',
+        exact: true,
+      });
+      await expect(approve).toBeDisabled();
+      await expect(dialog.getByRole('button', { name: 'Deny' })).toBeEnabled();
+      expect(backend.effects).toEqual([]);
+      release();
+      await expect(
+        dialog.getByText(/Complete fixture tool content/),
+      ).toBeVisible();
+      await expect(approve).toBeEnabled();
+      await approve.click();
+      await expect
+        .poll(() => backend.effects)
+        .toEqual([{ requestId: 'browser-request', decision: 'accept' }]);
+    } finally {
+      release();
+      await backend.close();
+    }
+  });
+
   test(`exact request inspector records one decision on ${viewport.label}`, async ({
     page,
   }, testInfo) => {

@@ -139,7 +139,7 @@ export function AttentionCard({
   const openOnly =
     item.kind === 'approval'
       ? item.source.notificationSource === 'approval-inbox' &&
-        item.allowedDecisions === undefined
+        !item.allowedDecisions?.length
       : (item.kind === 'needs_input' || item.kind === 'review_pending') &&
         item.peerRequestReference?.requestType === 'approval' &&
         item.peerRequestReference.allowedDecisions === undefined;
@@ -318,7 +318,7 @@ function AttentionAction({
     case 'approval':
       if (
         item.source.notificationSource === 'approval-inbox' &&
-        item.allowedDecisions === undefined
+        !item.allowedDecisions?.length
       )
         return item.openHref ? (
           <OpenSessionLink href={item.openHref} label="Open" />

@@ -74,7 +74,7 @@ export function AttentionHistoryItem({
   const openOnly =
     item.kind === 'approval' &&
     item.source.notificationSource === 'approval-inbox' &&
-    item.allowedDecisions === undefined;
+    !item.allowedDecisions?.length;
   const exactRequest =
     item.kind === 'approval' && item.allowedDecisions
       ? item.requestReference

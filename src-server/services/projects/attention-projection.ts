@@ -1715,6 +1715,9 @@ function peerOpenRequestForPresentation(
     requestId: request.id,
     requestType: request.type,
     title: request.title ?? '',
+    ...(request.allowedDecisions
+      ? { allowedDecisions: request.allowedDecisions }
+      : {}),
   };
 }
 

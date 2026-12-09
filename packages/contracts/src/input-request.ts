@@ -213,6 +213,8 @@ export type AllowedApprovalDecision =
       /** The unscoped grant is valid for the phone's bulk tool action. */
       bulkToolGrant?: true;
       requiresApprovalMode?: true;
+      /** Only the Station owner may answer through the live chat request. */
+      requiresOwnerChat?: true;
     })
   | { decision: 'cancel' };
 
@@ -233,6 +235,7 @@ export function readAllowedApprovalDecisions(
       sessionGrantScope,
       bulkToolGrant,
       requiresApprovalMode,
+      requiresOwnerChat,
     } = option;
     if (decision === 'cancel') {
       result.push({ decision });
@@ -265,6 +268,9 @@ export function readAllowedApprovalDecisions(
       effect,
       scope,
       ...(sessionGrantScope ? { sessionGrantScope } : {}),
+      ...(requiresOwnerChat === true
+        ? { requiresOwnerChat: true as const }
+        : {}),
       ...(requiresApprovalMode === true && decision === 'acceptForSession'
         ? { requiresApprovalMode: true as const }
         : {}),
@@ -276,6 +282,14 @@ export function readAllowedApprovalDecisions(
     });
   }
   return result;
+}
+
+export function approvalChoicesOutsideOwnerChat(
+  choices: readonly AllowedApprovalDecision[] | undefined,
+): AllowedApprovalDecision[] | undefined {
+  return choices?.filter(
+    (choice) => choice.decision === 'cancel' || !choice.requiresOwnerChat,
+  );
 }
 
 export interface InputRequestDecisionOption {

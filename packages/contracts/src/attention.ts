@@ -79,6 +79,8 @@ export type AttentionRequestInspection =
       answerability: RequestAnswerability;
       canRespond: boolean;
       requiresAnswers?: boolean;
+      /** Identifies the full request binding required for an allow. */
+      approvalContentDigest?: string;
       approvalOnceUnavailable?: true;
       allowedDecisions?: AllowedApprovalDecision[];
     }

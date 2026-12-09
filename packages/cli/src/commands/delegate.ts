@@ -154,10 +154,15 @@ function buildDelegateRespondCommand(
   taskId: string,
   requestId: string,
   source?: PublishedApprovalChoices,
+  environmentId?: string,
 ): string {
-  const choices = approvalDecisionPlaceholder(source);
+  const choices = approvalDecisionPlaceholder({
+    allowedDecisions: source?.allowedDecisions?.filter(
+      (choice) => choice.decision === 'cancel' || !choice.requiresApprovalMode,
+    ),
+  });
   return choices
-    ? `station delegate respond ${shellQuote(taskId)} ${shellQuote(requestId)} ${choices}`
+    ? `station delegate respond ${shellQuote(taskId)} ${shellQuote(requestId)} ${choices}${environmentId ? ` --on=${shellQuote(environmentId)}` : ''}`
     : 'Open the request in Station.';
 }
 
@@ -1149,7 +1154,12 @@ async function runConversationContinuation(
             requestId: observed.pendingRequest.id,
             requestType: observed.pendingRequest.type ?? 'unknown',
             title: observed.pendingRequest.title ?? '',
-            respondCommand: `${buildDelegateRespondCommand(observed.taskId, observed.pendingRequest.id, observed.pendingRequest)} --on=${shellQuote(input.environment.id)}`,
+            respondCommand: buildDelegateRespondCommand(
+              observed.taskId,
+              observed.pendingRequest.id,
+              observed.pendingRequest,
+              input.environment.id,
+            ),
           };
       } else {
         const observed = (

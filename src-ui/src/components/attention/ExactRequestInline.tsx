@@ -190,6 +190,17 @@ function ExactRequestDecisionRow({
       );
   }
 
+  const approvalContent = decision.contentPreview ? (
+    <pre className="exact-request__body">{decision.contentPreview}</pre>
+  ) : result?.state === 'open' &&
+    result.approvalContentDigest &&
+    !decision.canApprove ? (
+    <p className="exact-request__note" role="status">
+      {decision.contentUnavailable
+        ? 'Open the chat to load the full request.'
+        : 'Loading the full request…'}
+    </p>
+  ) : null;
   const loading = query.isLoading;
   if (result?.state === 'open' && result.allowedDecisions === undefined)
     return openLink;
@@ -208,7 +219,10 @@ function ExactRequestDecisionRow({
               size="sm"
               aria-busy={loading || response.isPending}
               variant={kind === 'accept' ? 'primary' : 'secondary'}
-              disabled={!decision.canDecide}
+              disabled={
+                !decision.canDecide ||
+                (kind === 'accept' && !decision.canApprove)
+              }
               onClick={() => decision.decide(kind)}
             >
               {choice.label}
@@ -231,6 +245,7 @@ function ExactRequestDecisionRow({
     return (
       <div className="exact-request inbox-row__approval">
         <p className="exact-request__body">{result.body}</p>
+        {approvalContent}
         {failure ??
           (note ? (
             <p className="exact-request__note" role="status">
@@ -272,6 +287,7 @@ function ExactRequestDecisionRow({
           )}
         </div>
       )}
+      {approvalContent}
       {failure}
       {note ? (
         <p className="exact-request__note" role="status">

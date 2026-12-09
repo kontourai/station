@@ -63,8 +63,16 @@ export function parseAttentionRequestInspection(
     const allowedDecisions = readAllowedApprovalDecisions(
       data.allowedDecisions,
     );
+    const approvalContentDigest = data.approvalContentDigest;
+    if (
+      approvalContentDigest !== undefined &&
+      (typeof approvalContentDigest !== 'string' ||
+        !/^sha256-[a-f0-9]{64}$/.test(approvalContentDigest))
+    )
+      throw new Error('Request content identity is invalid');
     return {
       state: 'open',
+      ...(approvalContentDigest ? { approvalContentDigest } : {}),
       ...(allowedDecisions ? { allowedDecisions } : {}),
       reference: { ...reference },
       requestType: data.requestType,

@@ -1,5 +1,9 @@
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
-import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
+import {
+  type AllowedApprovalDecision,
+  approvalChoicesOutsideOwnerChat,
+  readAllowedApprovalDecisions,
+} from '@kontourai/station-contracts/input-request';
 import {
   actionsFromApprovalDecisions,
   BLOCKING_NOTIFICATION_CATEGORIES,
@@ -14,7 +18,6 @@ import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import {
   APPROVAL_NOTIFICATION_SCOPE_ACTIONS,
-  approvalDecisions,
   inputRequestFromRequestEvent,
   inputRequestUrlFromRequestEvent,
   isCardAnsweredRequestEvent,
@@ -690,7 +693,9 @@ export function wireApprovalInboxNotifications(
           relayKey &&
           typeof relayThread === 'string' &&
           provider.isListedSession(relayThread);
-        const allowedDecisions = approvalDecisions();
+        const allowedDecisions = readAllowedApprovalDecisions(
+          message.data?.allowedDecisions,
+        );
         const notification = await notificationService.schedule(
           APPROVAL_INBOX_SOURCE,
           {
@@ -702,7 +707,7 @@ export function wireApprovalInboxNotifications(
             dedupeTag:
               relayKey ?? `approval:${message.data?.approvalId ?? 'unknown'}`,
             metadata: {
-              allowedDecisions,
+              ...(allowedDecisions ? { allowedDecisions } : {}),
               agentName: message.data?.agentName,
               agentSlug: message.data?.agentSlug,
               approvalId: message.data?.approvalId,
@@ -1038,7 +1043,7 @@ function orchestrationApprovalChoices(
 ): AllowedApprovalDecision[] | undefined {
   const restored = restoreApprovalDecisions(event);
   if (restored.method !== 'request.opened') return undefined;
-  return restored.allowedDecisions?.filter(
+  return approvalChoicesOutsideOwnerChat(restored.allowedDecisions)?.filter(
     (choice) =>
       choice.decision !== 'cancel' &&
       !choice.requiresApprovalMode &&

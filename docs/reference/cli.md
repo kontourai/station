@@ -2271,7 +2271,10 @@ Keybindings:
 `OPERATE_KEYBINDINGS` — the canonical source; the two must not drift.)
 
 The host supplies the choices for each approval. A pending request from an
-older Station without that list directs you to open it in Station.
+older Station without that list directs you to open it in Station. The
+terminal also directs the owner to chat for server log requests. A delegated
+task offers the decisions its respond command can apply, so an edit-mode
+grant that needs chat approval-mode authority is handled in chat.
 
 For a single-call approval, the footer omits `s` and only `a` can approve the
 call. The `chat` and `delegate` response hints list only the decisions available

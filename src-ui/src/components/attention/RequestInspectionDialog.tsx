@@ -1,5 +1,6 @@
 import type { AttentionRequestReference } from '@kontourai/station-contracts/attention';
 import { useApiQuery, useQueryClient } from '@kontourai/station-sdk';
+import { loadApprovalContent } from '@kontourai/station-sdk/runtime-event-content';
 import { useMutation, useMutationState } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -67,6 +68,51 @@ export function useExactRequestDecision(
   const [inspectionBase, inspectionAuthority] = answer
     .inspectionKey(reference, authority)
     .slice(1, 3);
+  const open = query.data?.state === 'open' ? query.data : undefined;
+  const digest = open?.approvalContentDigest;
+  const content = useApiQuery(
+    [
+      'exact-approval-content',
+      inspectionBase,
+      inspectionAuthority,
+      reference.threadId,
+      reference.requestId,
+      reference.requestEventId,
+      digest ?? null,
+    ],
+    (signal) =>
+      loadApprovalContent(
+        inspectionBase,
+        reference.threadId,
+        reference.requestId,
+        { requestScope: authority, signal },
+      ),
+    { enabled: current && !!digest && open?.canRespond === true, retry: false },
+  );
+  const loadedContent =
+    digest &&
+    content.isSuccess &&
+    !content.isFetching &&
+    content.data.binding.requestEventId === reference.requestEventId &&
+    content.data.viewedContentDigest === digest
+      ? content.data
+      : undefined;
+  const canApprove = digest === undefined || loadedContent !== undefined;
+  const contentPreview =
+    loadedContent && loadedContent.request.method === 'request.opened'
+      ? JSON.stringify(
+          {
+            description: loadedContent.request.description,
+            request: loadedContent.request.payload,
+            toolArguments: loadedContent.bound.flatMap((event) =>
+              event.method === 'tool.started' ? [event.arguments] : [],
+            ),
+          },
+          null,
+          2,
+        )
+      : undefined;
+
   const mutationKey = [
     'attention-request-response',
     inspectionBase,
@@ -152,7 +198,14 @@ export function useExactRequestDecision(
         throw new Error(
           'Station authorization changed. Close and inspect the request again.',
         );
-      return answer.exact(reference, decision, authority);
+      if (decision === 'accept' && !canApprove)
+        throw new Error('Load the full request before allowing it.');
+      return answer.exact(
+        reference,
+        decision,
+        authority,
+        decision === 'accept' ? loadedContent?.viewedContentDigest : undefined,
+      );
     },
     onError: () => {
       for (const mutation of queryClient
@@ -196,6 +249,7 @@ export function useExactRequestDecision(
       query.data?.state !== 'open' ||
       !query.data.canRespond ||
       query.data.requiresAnswers ||
+      (decision === 'accept' && !canApprove) ||
       !query.data.allowedDecisions?.some(
         (choice) => choice.decision === decision,
       )
@@ -253,6 +307,9 @@ export function useExactRequestDecision(
   return {
     attempted,
     canDecide,
+    canApprove,
+    contentPreview,
+    contentUnavailable: !!digest && !canApprove && !content.isFetching,
     capacityReached,
     checking,
     current,
@@ -280,6 +337,9 @@ export function RequestInspectionDialog({
   const answer = useApprovalAnswering(authority.apiBase);
   const {
     attempted,
+    canApprove,
+    contentPreview,
+    contentUnavailable,
     capacityReached,
     checking,
     current,
@@ -340,6 +400,15 @@ export function RequestInspectionDialog({
             {result.body ? (
               <p className="request-inspection-detail">{result.body}</p>
             ) : null}
+            {contentPreview ? (
+              <pre className="request-inspection-detail">{contentPreview}</pre>
+            ) : result.approvalContentDigest && !canApprove ? (
+              <p role="status">
+                {contentUnavailable
+                  ? 'Open the chat to load the full request.'
+                  : 'Loading the full request…'}
+              </p>
+            ) : null}
             <details>
               <summary>Request identity</summary>
               <dl className="request-inspection-identity">
@@ -380,7 +449,11 @@ export function RequestInspectionDialog({
                       <Button
                         key={kind}
                         variant={kind === 'accept' ? 'primary' : 'secondary'}
-                        disabled={response.isPending || response.isError}
+                        disabled={
+                          response.isPending ||
+                          response.isError ||
+                          (kind === 'accept' && !canApprove)
+                        }
                         onClick={() => decide(kind)}
                       >
                         {choice.label}

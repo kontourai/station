@@ -35,6 +35,7 @@ import type {
 import { environmentId } from '@kontourai/station-contracts/execution-target';
 import {
   type AllowedApprovalDecision,
+  approvalChoicesOutsideOwnerChat,
   readAllowedApprovalDecisions,
 } from '@kontourai/station-contracts/input-request';
 import type { StagedConversationHandoff } from '@kontourai/station-contracts/orchestration';
@@ -4189,7 +4190,13 @@ function pendingRequestPresentation(
   const request = presentableOpenRequest(event);
   if (!request) return {};
   const body = presentOpenRequest(request).body;
-  const allowedDecisions = readAllowedApprovalDecisions(event.allowedDecisions);
+  const allowedDecisions = approvalChoicesOutsideOwnerChat(
+    readAllowedApprovalDecisions(event.allowedDecisions),
+  )?.filter(
+    (choice) =>
+      choice.decision === 'cancel' ||
+      (!choice.requiresApprovalMode && !choice.sessionGrantScope),
+  );
   return {
     ...(allowedDecisions ? { allowedDecisions } : {}),
     ...(body ? { body } : {}),
@@ -5643,6 +5650,14 @@ export async function respondToDelegatedTaskRequest(
         event.method === 'request.opened' &&
         event.requestId === input.requestId,
     );
+  const delegatedChoices = readRequest
+    ? pendingRequestPresentation(readRequest).allowedDecisions
+    : undefined;
+  if (
+    delegatedChoices &&
+    !delegatedChoices.some(({ decision }) => decision === input.decision)
+  )
+    throw new Error('Open the request in Station to use its current choices.');
   const readRequestEventId =
     typeof readRequest?.eventId === 'string' ? readRequest.eventId : undefined;
   const contentBinding = binding?.required

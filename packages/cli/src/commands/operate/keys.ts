@@ -11,6 +11,7 @@
  */
 
 import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
+import { approvalChoicesOutsideOwnerChat } from '@kontourai/station-contracts/input-request';
 import {
   APPROVAL_SESSION_GRANTS_MENU_LABEL,
   approvalDecisions,
@@ -43,7 +44,12 @@ export interface PublishedApprovalChoices {
 }
 
 export function terminalApprovalDecisions(source?: PublishedApprovalChoices) {
-  if (source) return source.allowedDecisions ?? [];
+  if (source)
+    return (
+      approvalChoicesOutsideOwnerChat(source.allowedDecisions)?.filter(
+        (choice) => choice.decision === 'cancel' || !choice.sessionGrantScope,
+      ) ?? []
+    );
   return approvalDecisions({
     sessionGrantLabel: APPROVAL_SESSION_GRANTS_MENU_LABEL,
     includeCancel: true,

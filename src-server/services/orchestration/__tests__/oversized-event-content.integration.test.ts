@@ -10,7 +10,9 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { serve } from '@hono/node-server';
 import { engineId } from '@kontourai/station-contracts/agent-identity';
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import { isRuntimeEventContentRef } from '@kontourai/station-contracts/runtime-event-content';
+import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   type CanonicalRuntimeEvent,
   SERVER_EVENTS,
@@ -20,9 +22,11 @@ import {
   computeViewedContentDigest,
   loadApprovalContent,
 } from '@kontourai/station-sdk/runtime-event-content';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { runApprovalsCommand } from '../../../../packages/cli/src/commands/approvals.js';
+import { buildApprovalsRespondCommand } from '../../../../packages/cli/src/commands/session-client.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type {
   ProviderAdapterMetadata,
@@ -37,10 +41,17 @@ import type { IProviderAdapterRegistry } from '../../../providers/provider-inter
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { createOrchestrationRoutes } from '../../../routes/orchestration/orchestration.js';
 import {
+  observeDelegatedTask,
+  respondToDelegatedTaskRequest,
+} from '../../../tools/station-control-delegation.js';
+import {
   ApprovalInboxNotificationProvider,
   wireApprovalInboxNotifications,
 } from '../../approvals/approval-inbox.js';
+import { ApprovalRegistry } from '../../approvals/approval-registry.js';
+import { composeApnsAlertPlaintext } from '../../notifications/delivery/apns-alert-channel.js';
 import { NotificationService } from '../../notifications/notification-service.js';
+import { composeWebPushPayload } from '../../notifications/push-payload-composer.js';
 import { DELTA_SPLIT_MAX_BYTES } from '../delta-splitting.js';
 import { EventBus } from '../event-bus.js';
 import {
@@ -177,6 +188,417 @@ describe('oversized event content through the live adapter loop', () => {
   });
 
   const stored = () => store.listEvents(threadId);
+
+  test.each([
+    {
+      producer: 'live engine event',
+      expected: ['accept', 'acceptForSession', 'decline', 'cancel'],
+    },
+    {
+      producer: 'restored canonical event',
+      expected: ['accept', 'acceptForSession', 'decline', 'cancel'],
+    },
+    {
+      producer: 'conversation-message replay',
+      expected: ['accept', 'acceptForSession', 'decline', 'cancel'],
+    },
+    {
+      producer: 'server log',
+      expected: ['accept', 'acceptForSession', 'decline'],
+    },
+    { producer: 'exact inspector', expected: ['accept', 'decline'] },
+    {
+      producer: 'delegated Claude edit',
+      expected: ['accept', 'decline', 'cancel'],
+    },
+    {
+      producer: 'paired Station observation',
+      expected: ['accept', 'decline', 'cancel'],
+    },
+    { producer: 'registry opening', expected: ['accept', 'decline'] },
+    { producer: 'registry form', expected: [] },
+    {
+      producer: 'relayed approval notification',
+      expected: ['accept', 'acceptForSession', 'decline'],
+    },
+    {
+      producer: 'Web Push',
+      expected: ['accept', 'acceptForSession', 'decline'],
+    },
+    {
+      producer: 'APNs alert',
+      expected: ['accept', 'acceptForSession', 'decline'],
+    },
+  ])(
+    'approval producer $producer publishes only executable choices',
+    async ({ producer, expected }) => {
+      const authority = sessionReadAuthorityFromRequest(
+        'default',
+        undefined,
+        undefined,
+      );
+      const request: RequestOpenedEvent = {
+        eventId: 'producer-opening',
+        threadId,
+        turnId: 'turn-1',
+        provider: 'claude',
+        createdAt: at(),
+        method: 'request.opened',
+        requestId: 'producer-request',
+        requestType: 'approval',
+        title: 'Allow Bash',
+        payload: {
+          toolName: 'Bash',
+          toolCallId: 'producer-call',
+          toolInput: { command: 'ls' },
+        },
+      };
+      const reference = {
+        threadId,
+        requestId: request.requestId,
+        requestEventId: request.eventId,
+      };
+      const openLive = async (opening = request) => {
+        adapter.events.push(opening);
+        await vi.waitFor(() =>
+          expect(
+            frames.some((event) => event.eventId === opening.eventId),
+          ).toBe(true),
+        );
+        const published = frames.find(
+          (event) => event.eventId === opening.eventId,
+        );
+        if (published?.method !== 'request.opened')
+          throw new Error('Missing published request');
+        return published;
+      };
+      const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() };
+      const approvals = new ApprovalRegistry(logger, { eventBus: bus });
+      const notifications = new NotificationService(bus, tmp, 999_999, {
+        acquireMutationLock: async () => async () => {},
+      });
+      const inbox = new ApprovalInboxNotificationProvider({
+        approvalRegistry: approvals,
+        orchestrationService: service,
+      });
+      notifications.addProvider(inbox);
+      const unwire = wireApprovalInboxNotifications(
+        bus,
+        inbox,
+        notifications,
+        logger,
+      );
+      const controller = new AbortController();
+      const observedIds = (choices: AllowedApprovalDecision[] | undefined) =>
+        choices?.map(({ decision }) => decision);
+      await notifications.start();
+      try {
+        let published: unknown;
+        switch (producer) {
+          case 'live engine event':
+            published = observedIds(
+              (
+                await openLive({
+                  ...request,
+                  allowedDecisions: approvalDecisions({ canAllow: false }),
+                })
+              ).allowedDecisions,
+            );
+            break;
+          case 'restored canonical event':
+            store.appendEvent(request);
+            {
+              const restored = stored().find(
+                ({ id }) => id === request.eventId,
+              )?.payload;
+              published = observedIds(
+                restored?.method === 'request.opened'
+                  ? restored.allowedDecisions
+                  : undefined,
+              );
+            }
+            break;
+          case 'conversation-message replay': {
+            store.appendEvent({
+              method: 'tool.started',
+              eventId: 'producer-tool',
+              provider: 'claude',
+              createdAt: at(),
+              threadId,
+              turnId: 'turn-1',
+              itemId: 'producer-call',
+              toolCallId: 'producer-call',
+              toolName: 'Bash',
+              arguments: { command: 'ls' },
+            });
+            store.appendEvent(request);
+            const part = service
+              .readSessionMessages(threadId, authority)
+              .flatMap((message) => message.parts)
+              .find(
+                (item) =>
+                  item.type === 'tool-invocation' &&
+                  item.approvalId === request.requestId,
+              );
+            if (part?.type !== 'tool-invocation')
+              throw new Error('No pending transcript approval');
+            published = observedIds(part.allowedDecisions);
+            break;
+          }
+          case 'server log': {
+            await vi.waitFor(() =>
+              expect(
+                frames.some(({ method }) => method === 'turn.started'),
+              ).toBe(true),
+            );
+            const waiting = service.requestServerLogRead(
+              threadId,
+              'Fixture warnings',
+              controller.signal,
+            );
+            const log = frames.find(
+              (event) =>
+                event.method === 'request.opened' &&
+                event.title === 'Allow this server log query?',
+            );
+            if (log?.method !== 'request.opened')
+              throw new Error('Log approval was not published');
+            published = observedIds(log.allowedDecisions);
+            // Round-ten rows already stored a list that incorrectly included Cancel.
+            store.appendEvent({
+              ...log,
+              eventId: 'legacy-log-open',
+              requestId: 'legacy-log-request',
+              allowedDecisions: approvalDecisions({ includeCancel: true }),
+            });
+            const legacy = store
+              .listEventPayloads(threadId)
+              .find(({ eventId }) => eventId === 'legacy-log-open');
+            if (legacy?.method !== 'request.opened')
+              throw new Error('No restored log approval');
+            expect(observedIds(legacy.allowedDecisions)).toEqual(expected);
+            expect(
+              buildApprovalsRespondCommand(threadId, log.requestId, log),
+            ).toBe('Open the request in Station.');
+            await notifications.drainAsyncDispatch();
+            const [notification] = await notifications.list();
+            expect(notification?.metadata?.allowedDecisions).toEqual([]);
+            expect(await notifications.action(notification!.id, 'accept')).toBe(
+              'not-actionable',
+            );
+            const answer = {
+              type: 'respondToRequest',
+              decision: 'accept',
+              threadId,
+              requestId: log.requestId,
+              expectedRequestEventId: log.eventId,
+            } as const;
+            await service.dispatchWithReceipt(answer, {
+              serverLogReadDecisionAuthorized: () => true,
+            });
+            await expect(waiting).resolves.toBe(true);
+            break;
+          }
+          case 'exact inspector': {
+            await openLive();
+            const result = service.inspectAttentionRequest(
+              reference,
+              authority,
+            );
+            if (result?.state !== 'open')
+              throw new Error('Expected an open inspection');
+            published = observedIds(result.allowedDecisions);
+            break;
+          }
+          case 'delegated Claude edit':
+          case 'paired Station observation': {
+            const delegateEnvironment = 'fixture-delegator';
+            adapter.events.push({
+              ...request,
+              method: 'session.configured',
+              eventId: 'delegate-binding',
+              sessionId: threadId,
+              metadata: {
+                userId: 'default',
+                environmentId: delegateEnvironment,
+                taskId: threadId,
+                targetKind: 'agent',
+                targetId: 'fixture-agent',
+              },
+            });
+            const edit = await openLive({
+              ...request,
+              title: 'Allow Write',
+              payload: {
+                toolName: 'Write',
+                toolInput: { file_path: 'fixture/output', content: 'hello' },
+                suggestions: [
+                  {
+                    type: 'setMode',
+                    mode: 'acceptEdits',
+                    destination: 'session',
+                  },
+                ],
+              },
+            });
+            expect(edit.allowedDecisions).toEqual(
+              expect.arrayContaining([
+                expect.objectContaining({
+                  decision: 'acceptForSession',
+                  requiresApprovalMode: true,
+                }),
+              ]),
+            );
+            const fetch = vi
+              .spyOn(globalThis, 'fetch')
+              .mockImplementation(async (input) => {
+                expect(new URL(String(input)).pathname).toBe(
+                  '/.well-known/station/v1',
+                );
+                return Response.json({ environmentId: delegateEnvironment });
+              });
+            try {
+              const snapshot = await observeDelegatedTask(
+                { taskId: threadId, readAuthority: authority },
+                service,
+              );
+              if (!snapshot.pendingRequest)
+                throw new Error('Expected a delegated request');
+              if (producer === 'delegated Claude edit') {
+                published = observedIds(
+                  snapshot.pendingRequest.allowedDecisions,
+                );
+                await expect(
+                  respondToDelegatedTaskRequest(
+                    {
+                      taskId: threadId,
+                      requestId: request.requestId,
+                      decision: 'acceptForSession',
+                      readAuthority: authority,
+                    },
+                    service,
+                  ),
+                ).rejects.toThrow('Open the request in Station');
+                expect(adapter.respondToRequest).not.toHaveBeenCalled();
+              } else {
+                const environment = {
+                  id: 'fixture-peer',
+                  name: 'Fixture peer',
+                  kind: 'peer',
+                } as const;
+                service.recordPeerDelegationActivityDispatch({
+                  taskId: threadId,
+                  conversationId: threadId,
+                  prompt: 'Review a fixture file',
+                  userId: 'default',
+                  environment,
+                  target: { kind: 'agent', id: 'fixture-agent' },
+                });
+                service.recordPeerDelegationPendingRequest({
+                  taskId: threadId,
+                  environmentId: environment.id,
+                  pendingRequest: snapshot.pendingRequest,
+                });
+                const peer = (
+                  await service.listSessionReadModel(authority, {
+                    purpose: 'session-list',
+                  })
+                ).find(
+                  (session) =>
+                    session.delegation?.environmentId === environment.id,
+                );
+                published = observedIds(
+                  peer?.delegation?.peerPendingRequest?.allowedDecisions,
+                );
+              }
+            } finally {
+              fetch.mockRestore();
+            }
+            break;
+          }
+          case 'registry opening':
+          case 'registry form': {
+            const registryEvent = vi.fn();
+            const unsubscribe = bus.subscribe((message) => {
+              if (message.event === SERVER_EVENTS.APPROVAL_OPENED)
+                registryEvent(message.data);
+            });
+            const waiting = approvals.registerForAnswer(
+              request.requestId,
+              producer === 'registry form' ? { requiresAnswer: true } : {},
+            );
+            try {
+              expect(registryEvent).toHaveBeenCalledOnce();
+              published = observedIds(
+                registryEvent.mock.calls[0][0].allowedDecisions,
+              );
+              await notifications.drainAsyncDispatch();
+              expect(
+                (await notifications.list())[0]?.metadata?.allowedDecisions,
+              ).toEqual(registryEvent.mock.calls[0][0].allowedDecisions);
+            } finally {
+              unsubscribe();
+              approvals.cancel(request.requestId);
+              await waiting;
+            }
+            break;
+          }
+          case 'relayed approval notification':
+          case 'Web Push':
+          case 'APNs alert': {
+            const waiting = approvals.registerForAnswer(request.requestId, {
+              metadata: {
+                agentName: 'Fixture agent',
+                conversationId: threadId,
+                orchestrationThreadId: threadId,
+                source: 'runtime',
+                title: request.title,
+              },
+            });
+            try {
+              await openLive(request);
+              await notifications.drainAsyncDispatch();
+              const [notification] = (await notifications.list()).filter(
+                (row) => row.metadata?.requestKind === 'orchestration',
+              );
+              if (!notification)
+                throw new Error('No relayed approval notification');
+              if (producer === 'relayed approval notification') {
+                published = observedIds(
+                  notification.metadata?.allowedDecisions as
+                    | AllowedApprovalDecision[]
+                    | undefined,
+                );
+              } else if (producer === 'Web Push') {
+                published =
+                  composeWebPushPayload(notification)?.payload.allowedDecisions;
+              } else {
+                const payload = JSON.parse(
+                  composeApnsAlertPlaintext({
+                    stationId: 'fixture',
+                    notification,
+                    urgency: 'attention',
+                    hideContent: true,
+                    now: 1,
+                  }),
+                );
+                published = payload.allowedDecisions?.split(',');
+              }
+            } finally {
+              approvals.cancel(request.requestId);
+              await waiting;
+            }
+            break;
+          }
+        }
+        expect(published).toEqual(expected);
+      } finally {
+        controller.abort();
+        unwire();
+        await notifications.shutdown();
+      }
+    },
+  );
 
   test('a huge single delta is split into plain-string chunks, never spilled', async () => {
     // Mixed scripts and escapes: CJK is 3 bytes per character, a quote or a
@@ -888,6 +1310,34 @@ describe('oversized event content through the live adapter loop', () => {
         unwire();
         await notifications.shutdown();
       }
+    });
+
+    test('exact inspection identifies the full bound tool content required for an allow', async () => {
+      const request = await openFileChange();
+      const authority = sessionReadAuthorityFromRequest(
+        'default',
+        undefined,
+        undefined,
+      );
+      const reference = {
+        threadId,
+        requestId: 'req-fc',
+        requestEventId: request.eventId,
+      };
+      const binding = service.readApprovalContentBinding(
+        threadId,
+        reference.requestId,
+        authority,
+      );
+      expect(binding?.required).toBe(true);
+      const inspection = service.inspectAttentionRequest(reference, authority);
+      expect(inspection).toMatchObject({
+        state: 'open',
+        approvalContentDigest: binding!.viewedContentDigest,
+        allowedDecisions: expect.arrayContaining([
+          expect.objectContaining({ decision: 'accept' }),
+        ]),
+      });
     });
 
     test('the HTTP command route refuses an accept without the digest', async () => {

@@ -86,8 +86,8 @@ export function NotificationHistoryItem({
   const openOnly =
     notification.source === 'approval-inbox' &&
     notification.status === 'delivered' &&
-    readAllowedApprovalDecisions(notification.metadata?.allowedDecisions) ===
-      undefined;
+    !readAllowedApprovalDecisions(notification.metadata?.allowedDecisions)
+      ?.length;
   const rowItems: RowMenuItem[] = openOnly
     ? []
     : [

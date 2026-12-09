@@ -84,7 +84,9 @@ export function approvalDecisionPlaceholder(
 export function buildApprovalsRespondCommand(
   threadId: string,
   requestId: string,
-  source?: PublishedApprovalChoices,
+  source: PublishedApprovalChoices = {
+    allowedDecisions: terminalApprovalDecisions(),
+  },
 ): string {
   const choices = approvalDecisionPlaceholder(source);
   return choices
@@ -112,7 +114,7 @@ function printPendingRequestNotice({
     `Pending ${requestType} request${
       title ? `: ${title}` : ''
     } (id: ${requestId}) on thread ${threadId} — the turn is waiting for a response.\n` +
-      `${limits.allowedDecisions?.length ? 'Respond: ' : ''}${buildApprovalsRespondCommand(threadId, requestId, limits)}\n`,
+      `${approvalDecisionPlaceholder(limits) ? 'Respond: ' : ''}${buildApprovalsRespondCommand(threadId, requestId, limits)}\n`,
   );
 }
 

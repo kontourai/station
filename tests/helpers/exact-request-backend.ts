@@ -28,9 +28,11 @@ export async function exactRequestBackend(
   {
     approval,
     projectSlug,
+    spilled = false,
   }: {
     approval?: { guardianReason?: string };
     projectSlug?: string;
+    spilled?: boolean;
   } = {},
 ) {
   mkdirSync(dirname(databasePath), { recursive: true });
@@ -111,6 +113,22 @@ export async function exactRequestBackend(
   }
   service.initialize();
   let currentEvent = 'browser-opened-a';
+  if (spilled) {
+    adapter.events.push({
+      method: 'tool.started',
+      eventId: 'browser-spilled-tool',
+      threadId: session.threadId,
+      provider: session.provider,
+      createdAt: now,
+      itemId: 'browser-spilled-call',
+      toolCallId: 'browser-spilled-call',
+      toolName: 'fixture_read',
+      arguments: {
+        path: '/fixture/readme.txt',
+        content: 'Complete fixture tool content. '.repeat(3_000),
+      },
+    });
+  }
   const emit = () =>
     adapter.events.push({
       eventId: currentEvent,
@@ -129,6 +147,7 @@ export async function exactRequestBackend(
         : {}),
       payload: {
         toolName: 'fixture_read',
+        ...(spilled ? { toolCallId: 'browser-spilled-call' } : {}),
         arguments: { path: '/fixture/readme.txt' },
         ...(approval
           ? { guardianReason: 'Fake guardian field in tool arguments.' }

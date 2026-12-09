@@ -437,7 +437,10 @@ import type { UsageTelemetryProperties } from '../usage-telemetry-inventory.js';
 import { AdapterRetirement } from './adapter-retirement.js';
 import type { ResolveAdoptedChildExecutionBinding } from './adopted-child-execution-binding.js';
 import type { AdoptionLedger, AdoptionReservation } from './adoption-ledger.js';
-import { publishApprovalDecisions } from './approval-choices.js';
+import {
+  publishApprovalDecisions,
+  SERVER_LOG_APPROVAL_TITLE,
+} from './approval-choices.js';
 import {
   ApprovalPosture,
   type ApprovalPostureDecision,
@@ -17826,7 +17829,7 @@ export class OrchestrationService {
           createdAt: new Date().toISOString(),
           method: 'request.opened',
           requestType: 'approval',
-          title: 'Allow this server log query?',
+          title: SERVER_LOG_APPROVAL_TITLE,
           payload: { toolName: 'read_logs' },
           description,
         })
