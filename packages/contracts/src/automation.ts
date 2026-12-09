@@ -915,11 +915,11 @@ export interface AutomationPollStreamRecord {
   /** Present exactly when `lastOutcome` is not `ok`. */
   reason?: AutomationPollStreamReason;
   /**
-   * The earliest time Station looks again: the first scheduler tick at or
-   * after it does. It includes the 15-minute spacing of a stream without a
-   * credential, and a changed interval applies from the look after next.
-   * Absent when the stream has stopped (`invalid_cursor`,
-   * `repository_changed`) or an older Station made the last look.
+   * The earliest time Station looks again, from the last look and the
+   * source's current interval (at least 15 minutes for a new item stream
+   * without a credential); the first scheduler tick at or after it looks.
+   * A changed interval applies at once. Absent when the stream has stopped
+   * (`invalid_cursor`, `repository_changed`) or the settings are unreadable.
    */
   nextDueAt?: string;
   /**

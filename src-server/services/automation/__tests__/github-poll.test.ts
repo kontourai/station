@@ -32,6 +32,7 @@ import {
   FUTURE_ITEM_SKEW_MS,
   GitHubPollAutomationPoller,
   pinnedWorkflowFiles,
+  withNextPollTimes,
 } from '../github-poll.js';
 import {
   GITHUB_ITEM_REPOSITORY,
@@ -566,7 +567,6 @@ describe('GitHubPollAutomationPoller', () => {
             lastPolledAt: new Date(T0).toISOString(),
             lastOutcome: 'partial',
             reason: 'incomplete',
-            nextDueAt: new Date(T0 + INTERVAL).toISOString(),
           },
         ],
       },
@@ -748,8 +748,6 @@ describe('GitHubPollAutomationPoller', () => {
       sourceId: 'source-1',
       lastPolledAt: T0,
       lastOutcome: 'unauthorized',
-      // A failed look waits a full interval too.
-      nextDueAt: T0 + INTERVAL,
     });
   });
 
@@ -1216,6 +1214,63 @@ describe('new GitHub items through the poller and ledger', () => {
     });
   });
 
+  test('a shortened interval applies at the next tick, and a credential-free item stream still waits 15 minutes', async () => {
+    const withInterval = (pollIntervalMs: number, anonymous: boolean) => {
+      const config = configuration([QUALIFICATION_RULE, ISSUE_RULE]);
+      writeConfiguration(home, {
+        ...config,
+        sources: config.sources.map((source) => {
+          if (source.kind !== 'github-poll')
+            throw new Error('Fixture requires a poll source');
+          const { credentialSecretBinding, ...rest } = source;
+          return anonymous
+            ? { ...rest, pollIntervalMs }
+            : { ...source, pollIntervalMs };
+        }),
+      });
+    };
+    const looked = (path: string) =>
+      fetcher.mock.calls.filter(([url]) => url.includes(path)).length;
+    const hour = 60 * 60_000;
+    withInterval(hour, false);
+    await tick(T0);
+    // Shortened to a minute: the next tick a minute later looks at once.
+    withInterval(60_000, false);
+    fetcher.mockClear();
+    await tick(T0 + 60_000);
+    expect(looked('/actions/')).toBe(1);
+    expect(looked('/issues')).toBeGreaterThan(0);
+    const scheduled = withNextPollTimes(
+      shared.get().listPolls(),
+      new AutomationStore(home).read().sources,
+    );
+    expect(
+      scheduled[0]?.streams?.map(({ stream, nextDueAt }) => [
+        stream,
+        nextDueAt,
+      ]),
+    ).toEqual([
+      ['workflow_run', new Date(T0 + 120_000).toISOString()],
+      ['issue', new Date(T0 + 120_000).toISOString()],
+    ]);
+    // Without a credential, a one-minute interval still spaces item looks
+    // 15 minutes apart; the workflow stream follows the minute.
+    withInterval(60_000, true);
+    fetcher.mockClear();
+    for (let minute = 2; minute < 16; minute += 1)
+      await tick(T0 + minute * 60_000);
+    expect(looked('/actions/')).toBe(14);
+    expect(looked('/issues')).toBe(0);
+    expect(
+      withNextPollTimes(
+        shared.get().listPolls(),
+        new AutomationStore(home).read().sources,
+      )[0]?.streams?.[1]?.nextDueAt,
+    ).toBe(new Date(T0 + 60_000 + 15 * 60_000).toISOString());
+    await tick(T0 + 16 * 60_000);
+    expect(looked('/issues')).toBeGreaterThan(0);
+  });
+
   test('credential-free streams retry no sooner than 15 minutes independently of workflow settings', async () => {
     const config = configuration([ISSUE_RULE, pullRule]);
     writeConfiguration(home, {
@@ -1346,7 +1401,6 @@ describe('new GitHub items through the poller and ledger', () => {
         lastPolledAt: new Date(now).toISOString(),
         lastOutcome: 'partial',
         reason: 'clock_behind',
-        nextDueAt: new Date(now + INTERVAL).toISOString(),
       },
     ]);
     // The next look over nothing new is complete again.
@@ -1381,7 +1435,6 @@ describe('new GitHub items through the poller and ledger', () => {
       lastPolledAt: new Date(now).toISOString(),
       lastOutcome: 'partial',
       reason: 'incomplete',
-      nextDueAt: new Date(now + INTERVAL).toISOString(),
       behind: 60 - watermark,
     });
     let at = now;
@@ -1460,7 +1513,12 @@ describe('new GitHub items through the poller and ledger', () => {
     respond = undefined;
     // The credential-free issue stream is not due again for 15 minutes.
     await tick(T0 + INTERVAL);
-    const [poll] = shared.get().listPolls();
+    const scheduled = () =>
+      withNextPollTimes(
+        shared.get().listPolls(),
+        new AutomationStore(home).read().sources,
+      );
+    const [poll] = scheduled();
     expect(poll).toMatchObject({
       sourceId: 'source-1',
       lastPolledAt: new Date(T0 + INTERVAL).toISOString(),
@@ -1482,7 +1540,7 @@ describe('new GitHub items through the poller and ledger', () => {
         nextDueAt: new Date(T0 + 15 * 60_000).toISOString(),
       },
     ]);
-    // The record is the schedule: not before it, and at it.
+    // The published time is the poller's: not before it, and at it.
     fetcher.mockClear();
     await tick(T0 + 15 * 60_000 - 1);
     expect(
@@ -1492,7 +1550,7 @@ describe('new GitHub items through the poller and ledger', () => {
     expect(
       fetcher.mock.calls.filter(([url]) => url.includes('/issues')).length,
     ).toBeGreaterThan(0);
-    expect(shared.get().listPolls()[0]?.streams?.[1]).toEqual({
+    expect(scheduled()[0]?.streams?.[1]).toEqual({
       stream: 'issue',
       lastPolledAt: new Date(T0 + 15 * 60_000).toISOString(),
       lastOutcome: 'ok',
@@ -1529,9 +1587,12 @@ describe('new GitHub items through the poller and ledger', () => {
       }),
     ]);
     // A stopped stream has no next look until a person resets it.
-    expect(shared.get().listPolls()[0]?.streams?.[0]).not.toHaveProperty(
-      'nextDueAt',
-    );
+    expect(
+      withNextPollTimes(
+        shared.get().listPolls(),
+        new AutomationStore(home).read().sources,
+      )[0]?.streams?.[0],
+    ).not.toHaveProperty('nextDueAt');
     fetcher.mockClear();
     expect(await tick(T0 + INTERVAL)).toEqual([
       expect.objectContaining({ outcome: 'unavailable' }),

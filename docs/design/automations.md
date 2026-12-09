@@ -119,9 +119,9 @@ look (workflow runs, issues, pull requests) with a typed reason when it was not
 complete, when it is next due, and, for an incomplete new item stream, how
 many numbers were still to be classified. Its overall outcome is the most
 severe of them, so a failing stream is not hidden by a newer successful look
-of another. The next due time is stored with each look and is the schedule
-the poll follows, so a changed interval applies from the look after next; a
-stopped stream has none. The overall outcome still counts a stream whose rules
+of another. The next due time is worked out when the record is read, from
+the last look and the source's current interval, exactly as the poll decides
+it, so a changed interval applies at once; a stopped stream has none. The overall outcome still counts a stream whose rules
 were turned off until a tick drops it, and a workflow-run stream's record is
 kept after its rules are off (dropping it would replay up to 72 hours of
 runs). A scheduler tick

@@ -30,6 +30,7 @@ import {
   type AutomationPollRecord,
   type AutomationRule,
   type AutomationRuleList,
+  type AutomationSource,
   type AutomationSourceList,
 } from '@kontourai/station-contracts/automation';
 import {
@@ -56,6 +57,7 @@ import {
   assertGitHubNewItemsPreview,
   GITHUB_NEW_ITEMS_PREVIEW_REFUSAL,
   GitHubNewItemsPreviewDisabled,
+  withNextPollTimes,
 } from '../../services/automation/github-poll.js';
 import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
@@ -547,11 +549,20 @@ export function createAutomationRoutes(
           400,
           `limit must be an integer from 1 to ${AUTOMATION_DELIVERIES_MAX_LIMIT}`,
         );
+      const polls = deps.listPolls();
+      // Each stream's next look comes from the current settings, as the
+      // poller decides it; without them the records say nothing of it.
+      let sources: readonly AutomationSource[] = [];
+      try {
+        sources = deps.store?.read().sources ?? [];
+      } catch {
+        sources = [];
+      }
       return c.json({
         success: true,
         data: {
           deliveries: deps.listDeliveries(limit),
-          polls: deps.listPolls(),
+          polls: withNextPollTimes(polls, sources),
         },
       });
     }),

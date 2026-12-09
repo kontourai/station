@@ -25,6 +25,8 @@ import {
   type AutomationEvent,
   type AutomationEventType,
   type AutomationPollOutcome,
+  type AutomationPollRecord,
+  type AutomationPollStream,
   type AutomationRefusalReason,
   type AutomationRule,
   type AutomationSource,
@@ -100,6 +102,55 @@ const CREATED_STREAMS = (
 type CreatedStream = (typeof CREATED_STREAMS)[number];
 
 const ANONYMOUS_ITEM_POLL_INTERVAL_MS = 15 * 60_000;
+
+/**
+ * How long a stream waits after its last look, from the source's current
+ * settings: its interval, and at least 15 minutes for a new item stream
+ * without a credential. A changed interval applies at once.
+ */
+export function pollStreamSpacingMs(
+  source: GitHubPollAutomationSource,
+  stream: AutomationPollStream,
+): number {
+  const interval =
+    source.pollIntervalMs ?? AUTOMATION_EXECUTION_LIMITS.defaultPollIntervalMs;
+  return stream === 'workflow_run' || source.credentialSecretBinding
+    ? interval
+    : Math.max(interval, ANONYMOUS_ITEM_POLL_INTERVAL_MS);
+}
+
+/**
+ * The poll records with each stream's next look, worked out from the
+ * current configuration as the poller decides it. A stopped stream, or a
+ * source no longer configured, has none.
+ */
+export function withNextPollTimes(
+  polls: readonly AutomationPollRecord[],
+  sources: readonly AutomationSource[],
+): AutomationPollRecord[] {
+  return polls.map((poll) => {
+    const source = sources.find(
+      (entry): entry is GitHubPollAutomationSource =>
+        entry.id === poll.sourceId && entry.kind === 'github-poll',
+    );
+    if (!source || !poll.streams) return poll;
+    return {
+      ...poll,
+      streams: poll.streams.map((stream) =>
+        stream.reason === 'invalid_cursor' ||
+        stream.reason === 'repository_changed'
+          ? stream
+          : {
+              ...stream,
+              nextDueAt: new Date(
+                Date.parse(stream.lastPolledAt) +
+                  pollStreamSpacingMs(source, stream.stream),
+              ).toISOString(),
+            },
+      ),
+    };
+  });
+}
 
 /**
  * How far an item's `created_at` may be ahead of Station's clock and still
@@ -474,13 +525,12 @@ export class GitHubPollAutomationPoller {
     counts: PollCounts,
   ): Promise<PollOutcome> {
     const state = ledger.pollState(source.id);
-    const interval =
-      source.pollIntervalMs ??
-      AUTOMATION_EXECUTION_LIMITS.defaultPollIntervalMs;
-    // The recorded time is the one the source's poll record shows.
-    if (state && input.now < (state.nextDueAt ?? state.lastPolledAt + interval))
+    if (
+      state &&
+      input.now <
+        state.lastPolledAt + pollStreamSpacingMs(source, 'workflow_run')
+    )
       return 'skipped-not-due';
-    const nextDueAt = input.now + interval;
 
     const files = pinnedWorkflowFiles(rules);
     const listings: GitHubWorkflowRunListing[] = [];
@@ -525,7 +575,6 @@ export class GitHubPollAutomationPoller {
         sourceId: source.id,
         polledAt: input.now,
         outcome,
-        nextDueAt,
       });
       this.options.logger?.warn('Automation GitHub poll unavailable', {
         sourceId: source.id,
@@ -568,7 +617,6 @@ export class GitHubPollAutomationPoller {
       polledAt: input.now,
       outcome,
       cursorMs: step.cursor.cursorMs,
-      nextDueAt,
     });
     return outcome;
   }
@@ -585,20 +633,16 @@ export class GitHubPollAutomationPoller {
     const refusal = this.pollRefusal(source, input.signal, type);
     if (refusal) return refusal;
     const state = ledger.createdPollState(key);
-    const interval =
-      source.pollIntervalMs ??
-      AUTOMATION_EXECUTION_LIMITS.defaultPollIntervalMs;
-    const dueAfter = source.credentialSecretBinding
-      ? interval
-      : Math.max(interval, ANONYMOUS_ITEM_POLL_INTERVAL_MS);
     if (
       state?.lastOutcome === 'invalid_cursor' ||
       state?.lastOutcome === 'repository_changed'
     )
       return 'unavailable';
-    if (state && input.now < (state.nextDueAt ?? state.lastPolledAt + dueAfter))
+    if (
+      state &&
+      input.now < state.lastPolledAt + pollStreamSpacingMs(source, resource)
+    )
       return 'skipped-not-due';
-    const nextDueAt = input.now + dueAfter;
 
     const listing = await this.listCreated(
       source,
@@ -648,7 +692,6 @@ export class GitHubPollAutomationPoller {
             lastPolledAt: input.now,
             lastOutcome: step.outcome,
             cursor: after,
-            nextDueAt,
           },
           () =>
             recordObservation(
@@ -699,7 +742,6 @@ export class GitHubPollAutomationPoller {
         lastPolledAt: input.now,
         lastOutcome: outcome,
         cursor: notYet ? committed : step.cursor,
-        ...(stopped ? {} : { nextDueAt }),
         ...(outcome === 'partial' && step.behind !== undefined
           ? { behind: step.behind }
           : {}),

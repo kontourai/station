@@ -220,6 +220,46 @@ describe('GET /automations/deliveries', () => {
     ledger.close();
   });
 
+  test('each stream’s next look comes from the source’s current interval', async () => {
+    const ledger = seededLedger();
+    const polledAt = Date.parse('2026-10-06T08:00:00.000Z');
+    ledger.recordPoll({ sourceId: 'source-1', polledAt, outcome: 'ok' });
+    let pollIntervalMs = 3_600_000;
+    const app = createAutomationRoutes(
+      {
+        listPolls: () => ledger.listPolls(),
+        preview: enabledPreview,
+        listDeliveries: (limit) => ledger.listDeliveries(limit),
+        store: {
+          read: () => ({
+            schemaVersion: 1,
+            sources: [
+              {
+                id: 'source-1',
+                kind: 'github-poll',
+                name: 'station',
+                repository: 'kontourai/station',
+                enabled: true,
+                grants: [],
+                pollIntervalMs,
+              },
+            ],
+            rules: [],
+          }),
+        } as never,
+      },
+      logger,
+    );
+    const nextDue = async () =>
+      (await json(await app.request('/deliveries'))).data.polls[0].streams[0]
+        .nextDueAt;
+    expect(await nextDue()).toBe(new Date(polledAt + 3_600_000).toISOString());
+    // Shortening the interval moves the next look at once.
+    pollIntervalMs = 60_000;
+    expect(await nextDue()).toBe(new Date(polledAt + 60_000).toISOString());
+    ledger.close();
+  });
+
   test.each(['0', '201', 'abc', '1.5', '-1', ''])(
     'refuses limit=%s rather than clamping it',
     async (limit) => {
