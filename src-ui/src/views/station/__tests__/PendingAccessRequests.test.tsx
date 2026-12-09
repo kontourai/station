@@ -127,6 +127,7 @@ describe('a device asking for access, at the top of the page', () => {
       name: 'Number shown on Phone · Safari',
     });
     const approve = within(dialog).getByRole('button', { name: 'Approve' });
+    expect(document.activeElement).toBe(field);
     fireEvent.click(approve);
     fireEvent.change(field, { target: { value: '4829' } });
     fireEvent.click(approve);

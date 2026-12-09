@@ -204,6 +204,7 @@ export function AccessRequestReview({
       dismissible={!busy}
       hideClose={busy}
       initialFocusRef={mode === 'here' ? input : undefined}
+      initialFocusPolicy={mode === 'here' && !viewResult ? 'always' : 'panel'}
       footer={
         viewResult ? (
           <Button onClick={onClose}>Close</Button>
