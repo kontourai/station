@@ -1,0 +1,7 @@
+{
+  "revision": "e0ff70cdccb1e0ca5e823027bc1c01bcb9393ffb",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"connect.md added a sentence about provider remedies (macOS Local Network). Checked glossary.md: its terms do not describe discovery statuses or remedies, so they stand.","inputs":["docs/reference/connect.md"]}
+  ]
+}

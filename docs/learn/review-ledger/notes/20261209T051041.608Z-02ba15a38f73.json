@@ -1,0 +1,27 @@
+{
+  "revision": "bf3b95f2a027f54dcd88bd92deda97a80fd9b2f0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the shell boot boundary against its entry point. The first scoped recovery read keeps the mounted App and draft in place. Required modules and a successful read gate plugin admission, and a boot request still opens the recovery view.","inputs":["docs/architecture/module-map.md","src-ui/src/app-shell/ShellBootBoundary.tsx"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the share entry against the boot composition. The standalone share branch mounts above the operator providers. The deferred registry bootstrap sits in the operator shell under its authority query client.","inputs":["docs/design/answer-share-permalinks.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed shared entry composition around native startup. The renderer mount signal and the native relay entry precede the shell boot boundary. The registry bootstrap waits for plugin admission inside that boundary. This is a source review of the shared renderer.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the first scoped read, Retry and Safe mode entry against the shell and browser fixture. A mounted draft survives while the read or Retry waits, and plugin discovery starts after admission. The browser fixture unloads Home before measuring bundle requests for explicit Safe mode.","inputs":["docs/guides/plugins.md","src-ui/src/app-shell/ShellBootBoundary.tsx","tests/shell-safe-mode.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the document-level visual viewport publisher and the shell entry. The publisher installs at document scope. Late recovery failure uses the existing compact error state alongside the mounted shell.","inputs":["docs/guides/responsive-ui.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked bootstrap ordering. Theme, accent, cached branding and custom appearance are applied before render. The extension registry is mounted later by the shell boot boundary after plugin admission.","inputs":["docs/guides/theming.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the shell recovery caller against the documented authority rules. The React Query read uses scoped authenticated transport. The shell consumes the server boot request and starts discovery after its admission check.","inputs":["docs/patterns/backend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked provider and cache placement. The shell recovery query and lazy registry bootstrap run under the selected Station authority client, where registry results invalidate that Station’s layouts.","inputs":["docs/patterns/frontend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the boot composition against both documented startup inputs. The UI base selects the injected URL, then VITE_API_BASE, then the current origin. Startup Safe mode reaches the shell through the scoped recovery response.","inputs":["docs/reference/env-vars.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the plugin recovery entry and registry bootstrap against the documented package results. Browser disablement is read from installed plugin inventory. Shell boot admission determines when the browser begins discovering those plugins.","inputs":["docs/reference/sdk.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked the shared renderer entry. The native renderer mount signal runs above the shell boundary, and the recovery decision governs when the extension bootstrap mounts. The review covers shared renderer source.","inputs":["docs/user/native-recovery.md","src-ui/src/main.tsx"]}
+  ]
+}

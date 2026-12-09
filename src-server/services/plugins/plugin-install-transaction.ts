@@ -25,7 +25,11 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { isDeepStrictEqual, promisify } from 'node:util';
-import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { AgentExecutionConfig } from '@kontourai/station-contracts/agent';
+import {
+  agentId,
+  type EngineConnectionId,
+} from '@kontourai/station-contracts/agent-identity';
 import type { PluginInstallationRevision } from '@kontourai/station-contracts/plugin';
 import {
   type PermissionTier,
@@ -51,6 +55,11 @@ import {
   restorePluginIntegrations,
   saveIntegrationConfig,
 } from '../../domain/config-loader-storage.js';
+import {
+  engineSelectionOf,
+  hasPluginAgentEngineOverride,
+  writePluginAgentEngineOverride,
+} from '../../domain/plugin-agent-operator-overrides.js';
 import {
   PLUGIN_AGENT_OWNER_FILE,
   pluginAgentInstallationBinding,
@@ -2159,6 +2168,67 @@ function reconcilePluginAgentOwnership(options: {
   writeFileSync(agentManifestPath, JSON.stringify(spec, null, 2), 'utf-8');
 }
 
+/**
+ * #5995: give a contributed Agent that names no engine the one chosen at
+ * install, recorded as the person's engine choice (#5996) so an update keeps
+ * it and the Agents page can change it. Runs under the Agent identity lock,
+ * before the definition is published, so its first activation sees it.
+ */
+function recordPluginAgentInstallEngine(options: {
+  stagedDir: string;
+  projectHomeDir: string;
+  pluginName: string;
+  slug: string;
+  engineFor: (slug: string) => EngineConnectionId | null | undefined;
+}): void {
+  let declared: AgentExecutionConfig | undefined;
+  try {
+    declared = (
+      JSON.parse(
+        readFileSync(join(options.stagedDir, 'agent.json'), 'utf-8'),
+      ) as { execution?: AgentExecutionConfig }
+    ).execution;
+  } catch {
+    return;
+  }
+  if (declared?.agentConnectionId) return;
+  if (
+    hasPluginAgentEngineOverride(
+      options.projectHomeDir,
+      options.slug,
+      options.pluginName,
+    )
+  )
+    return;
+  const chosen = options.engineFor(options.slug);
+  if (chosen === undefined) return;
+  writePluginAgentEngineOverride(
+    options.projectHomeDir,
+    options.slug,
+    options.pluginName,
+    {
+      // A model the author picked for Station's engine means nothing on
+      // another engine, so binding one starts from that engine's defaults.
+      execution: chosen
+        ? { agentConnectionId: chosen }
+        : engineSelectionOf(declared),
+    },
+  );
+}
+
+/** The `execution` block a plugin's own Agent definition declares, if any. */
+export function readPluginAgentDeclaredExecution(
+  pluginDir: string,
+  agent: NonNullable<PluginManifest['agents']>[number],
+): AgentExecutionConfig | undefined {
+  const { manifest } = resolvePluginAgentDefinitionSource(pluginDir, agent);
+  return (
+    JSON.parse(readFileSync(manifest, 'utf-8')) as {
+      execution?: AgentExecutionConfig;
+    }
+  ).execution;
+}
+
 function resolvePluginAgentDefinitionSource(
   pluginDir: string,
   agent: NonNullable<PluginManifest['agents']>[number],
@@ -2210,6 +2280,14 @@ export async function synchronizePluginAgentDefinitions(options: {
   persistedOwnership?: ReadonlyMap<string, string | undefined>;
   installationGeneration?: string;
   cleanupGenerations?: readonly string[];
+  /**
+   * #5995: the engine an Agent that names none gets at install. Consulted
+   * only for an Agent whose definition has no `execution.agentConnectionId`
+   * and that has no engine choice recorded for this plugin. A connection id
+   * binds that engine; `null` records Station's own engine; `undefined`
+   * records nothing, so the Agent stays on Station's engine as before.
+   */
+  engineFor?: (slug: string) => EngineConnectionId | null | undefined;
 }): Promise<void> {
   const persistedOwnership =
     options.persistedOwnership ??
@@ -2291,6 +2369,14 @@ export async function synchronizePluginAgentDefinitions(options: {
             ),
             { encoding: 'utf-8', mode: 0o600 },
           );
+          if (options.engineFor)
+            recordPluginAgentInstallEngine({
+              stagedDir,
+              projectHomeDir: options.projectHomeDir,
+              pluginName: options.pluginName,
+              slug,
+              engineFor: options.engineFor,
+            });
           reconcilePluginAgentOwnership({
             targetDir: stagedDir,
             projectHomeDir: options.projectHomeDir,
@@ -3245,6 +3331,8 @@ async function installPluginFromSourceUnderContext(
      * entry left out, as the preview that produced its approval staged it.
      */
     excludeGitMetadata?: boolean;
+    /** #5995: see `synchronizePluginAgentDefinitions`'s `engineFor`. */
+    agentEngineFor?: (slug: string) => EngineConnectionId | null | undefined;
   },
 ): Promise<InstalledPluginResult> {
   const {
@@ -4265,6 +4353,9 @@ async function installPluginFromSourceUnderContext(
               ]
             : undefined,
           include: (slug) => !skipSet.has(`agent:${slug}`),
+          ...(options?.agentEngineFor
+            ? { engineFor: options.agentEngineFor }
+            : {}),
           logger,
         });
 

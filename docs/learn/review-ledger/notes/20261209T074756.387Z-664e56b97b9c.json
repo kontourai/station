@@ -1,0 +1,13 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/guides/android-build.md","note":"The generator now adds NSBonjourServices (_station._tcp) to the generated stable and nightly macOS Info.plists; ports, channels, LSEnvironment and bundle identifiers are unchanged. Checked citing pages make no claim about the plist key list.","inputs":["scripts/channel-ports.mjs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The generator now adds NSBonjourServices (_station._tcp) to the generated stable and nightly macOS Info.plists; ports, channels, LSEnvironment and bundle identifiers are unchanged. Checked citing pages make no claim about the plist key list.","inputs":["scripts/channel-ports.mjs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The generator now adds NSBonjourServices (_station._tcp) to the generated stable and nightly macOS Info.plists; ports, channels, LSEnvironment and bundle identifiers are unchanged. Checked citing pages make no claim about the plist key list.","inputs":["scripts/channel-ports.mjs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The generator now adds NSBonjourServices (_station._tcp) to the generated stable and nightly macOS Info.plists; ports, channels, LSEnvironment and bundle identifiers are unchanged. Checked citing pages make no claim about the plist key list.","inputs":["scripts/channel-ports.mjs"]}
+  ]
+}

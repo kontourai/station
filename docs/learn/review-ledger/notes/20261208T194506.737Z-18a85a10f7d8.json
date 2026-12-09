@@ -1,0 +1,7 @@
+{
+  "revision": "d9a69cc993931dfdc884b524b060fb79ca94745b",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"API section: contributed Agent without an engine; checked against the sync engineFor option and the preview route.","inputs":["docs/guides/plugins.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/plugins/plugin-install-transaction.ts","src-ui/src/views/plugin-management/InstallPreviewModal.tsx","src-ui/src/views/plugin-management/PluginModalStack.tsx"]}
+  ]
+}

@@ -5,6 +5,7 @@ import {
 } from './helpers/accessibility';
 import { contrastRatio } from './helpers/color-contrast';
 import { firstRunEngines } from './helpers/first-run-engines-fixture';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 const project = {
   id: 'project-a11y',
@@ -101,6 +102,7 @@ async function mockCoreApp(page: Page, firstRun = false) {
     }
     await route.fulfill(json([]));
   });
+  if (!firstRun) await mockShellRecoveryStatus(page);
 }
 
 test.describe('core journey accessibility gate', () => {

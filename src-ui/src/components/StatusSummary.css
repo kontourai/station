@@ -65,3 +65,29 @@
   background: none;
   padding: 0;
 }
+
+/* One status row (Updates): identity and prose facts, then badge and action. */
+.status-summary--compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2) var(--k-space-3);
+}
+.status-summary__identity {
+  display: grid;
+  flex: 1 1 12rem;
+  gap: var(--k-space-1);
+  min-width: 0;
+}
+.status-summary .status-summary__meta {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+.status-summary__meta time {
+  font-variant-numeric: tabular-nums;
+}
+.status-summary__action {
+  flex: 0 0 auto;
+}

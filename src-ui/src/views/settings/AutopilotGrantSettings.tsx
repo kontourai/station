@@ -8,13 +8,19 @@ import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { authenticatedFetch, getJson } from '@kontourai/station-sdk/client';
 import { Empty } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { ArrowDownGlyph } from '../../components/icons/Glyph';
 import { PageSection } from '../../components/PageSection';
+import {
+  ResponsiveDialogHeader,
+  ResponsiveDialogSurface,
+} from '../../components/ResponsiveDialogSurface';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import './AutopilotPostureControl.css';
 
 const PATH = '/config/autopilot-grants';
 type Authority = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
@@ -53,6 +59,29 @@ function formatExpiry(expiresAt: number | null): string {
   return `Ends ${new Date(expiresAt).toLocaleTimeString()}`;
 }
 
+/** The chat-tree durations the composer offers; the default is marked. */
+const CHAT_DURATION_OPTIONS = [
+  { seconds: 3600, label: '1 hour' },
+  { seconds: 14_400, label: '4 hours' },
+  { seconds: 21_600, label: '6 hours' },
+  { seconds: 86_400, label: '24 hours' },
+] as const;
+
+function formatRemaining(expiresAt: number | null, now: number): string {
+  if (expiresAt === null) return 'until restart';
+  const minutes = Math.max(1, Math.ceil((expiresAt - now) / 60_000));
+  if (minutes < 60) return `${minutes}m left`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0 ? `${hours}h left` : `${hours}h ${rest}m left`;
+}
+
+/**
+ * This chat's autopilot, as one compact composer control: a quiet chip that
+ * says whether autopilot is on and for how long, and opens a small menu to
+ * turn it on for a chosen time or stop it. Opening the menu never arms it;
+ * picking a duration under the stated effect does.
+ */
 export function AutopilotPostureControl({
   apiBase,
   sessionId,
@@ -66,7 +95,8 @@ export function AutopilotPostureControl({
   const previewEnabled = useAutopilotPreviewEnabled();
   const authority = host?.apiBase === apiBase ? host : undefined;
   const targetId = sessionId ?? conversationId;
-  const [confirming, setConfirming] = useState(false);
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const client = useQueryClient();
 
   const postureKey = [
@@ -94,7 +124,7 @@ export function AutopilotPostureControl({
   const toggle = useMutation({
     mutationFn: async (
       action:
-        | { kind: 'enable'; rootConversationId: string }
+        | { kind: 'enable'; rootConversationId: string; seconds: number }
         | { kind: 'revoke'; grantId: string },
     ) => {
       if (!authority) return;
@@ -112,10 +142,7 @@ export function AutopilotPostureControl({
                   kind: 'conversation-tree',
                   rootConversationId: action.rootConversationId,
                 },
-                expiry: {
-                  kind: 'duration',
-                  seconds: AUTOPILOT_DEFAULT_DURATION_SECONDS,
-                },
+                expiry: { kind: 'duration', seconds: action.seconds },
               }),
             }
           : {}),
@@ -129,7 +156,7 @@ export function AutopilotPostureControl({
       }
     },
     onSuccess: () => {
-      setConfirming(false);
+      setOpen(false);
       void client.invalidateQueries({ queryKey: postureKey });
       void client.invalidateQueries({ queryKey: ['autopilot-grants'] });
     },
@@ -145,76 +172,140 @@ export function AutopilotPostureControl({
     return null;
 
   const posture = query.data.data;
-
-  if (posture.active) {
-    const scopeLabel =
-      posture.scope.kind === 'user' ? 'All chats' : 'This chat & spawned work';
-    const grantId = posture.grantId;
-    return (
-      <div className="content-stack">
-        <StatusChip tone="caution">
-          {`Autopilot · ${scopeLabel} · ${formatExpiry(posture.expiresAt)}`}
-        </StatusChip>
-        <Button
-          size="sm"
-          disabled={toggle.isPending}
-          onClick={() => toggle.mutate({ kind: 'revoke', grantId })}
-        >
-          Stop autopilot
-        </Button>
-        {toggle.isError && (
-          <StatusChip tone="negative">
-            {userFacingErrorMessage(toggle.error)}
-          </StatusChip>
-        )}
-      </div>
-    );
-  }
-
-  if (query.data.managedBlocked) return null;
-
   const rootId = conversationId ?? sessionId;
-  if (!rootId) return null;
+  if (!posture.active && (query.data.managedBlocked || !rootId)) return null;
+
+  const close = () => {
+    setOpen(false);
+    toggle.reset();
+  };
+  const remaining = posture.active
+    ? formatRemaining(posture.expiresAt, Date.now())
+    : undefined;
+  const scopeLabel = posture.active
+    ? posture.scope.kind === 'user'
+      ? 'All chats'
+      : 'This chat & spawned work'
+    : undefined;
 
   return (
-    <div className="content-stack">
-      {confirming ? (
-        <>
-          <StatusChip tone="caution">
-            Auto-allows routine prompts for 6h; workspace sandbox stays on
-          </StatusChip>
-          <Button
-            size="sm"
-            disabled={toggle.isPending}
-            onClick={() =>
-              toggle.mutate({ kind: 'enable', rootConversationId: rootId })
-            }
-          >
-            Confirm 6h autopilot
-          </Button>
-          <Button
-            size="sm"
-            disabled={toggle.isPending}
-            onClick={() => setConfirming(false)}
-          >
-            Cancel
-          </Button>
-        </>
-      ) : (
-        <Button
-          size="sm"
-          disabled={toggle.isPending}
-          onClick={() => setConfirming(true)}
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className="choice-trigger autopilot-chip"
+        data-active={posture.active || undefined}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={
+          posture.active ? `Autopilot on, ${remaining}` : 'Autopilot off'
+        }
+        title={
+          posture.active
+            ? `Autopilot · ${scopeLabel} · ${formatExpiry(posture.expiresAt)}`
+            : 'Autopilot'
+        }
+        onClick={() => (open ? close() : setOpen(true))}
+      >
+        <span className="autopilot-chip__dot" aria-hidden="true" />
+        <span className="autopilot-chip__label" aria-hidden="true">
+          Autopilot
+          {posture.active && (
+            <span className="autopilot-chip__remaining">{` · ${remaining}`}</span>
+          )}
+        </span>
+        <ArrowDownGlyph className="choice-caret" />
+      </button>
+      {open && (
+        <ResponsiveDialogSurface
+          layer="popover"
+          ariaLabel="Autopilot"
+          onClose={close}
+          historyMode="entry"
+          returnFocusTarget={trigger.current}
+          anchorRef={trigger}
+          // Anchored to the chip's trailing edge, like the composer's other
+          // right-hand menus; without an alignment variant the panel falls
+          // back to the overlay's bottom-left corner.
+          overlayClassName="composer-popover-overlay composer-popover-overlay--end"
+          panelClassName="composer-popover-panel composer-actions-menu__panel autopilot-menu"
         >
-          Autopilot chat tree
-        </Button>
+          <ResponsiveDialogHeader
+            title={posture.active ? 'Autopilot is on' : 'Autopilot'}
+            closeLabel="Close autopilot menu"
+            onClose={close}
+          />
+          <div className="composer-mode-sheet__notes autopilot-menu__notes">
+            {posture.active ? (
+              <>
+                <span>{scopeLabel}</span>
+                <span>{`${formatExpiry(posture.expiresAt)} · ${remaining}`}</span>
+              </>
+            ) : (
+              <span>
+                Auto-allows routine prompts in this chat and the work it starts.
+                The workspace sandbox stays on.
+              </span>
+            )}
+          </div>
+          <div
+            className="composer-actions-menu__list"
+            role="menu"
+            aria-label="Autopilot"
+          >
+            {posture.active ? (
+              <button
+                type="button"
+                role="menuitem"
+                className="composer-actions-menu__item"
+                data-tone="danger"
+                disabled={toggle.isPending}
+                onClick={() =>
+                  toggle.mutate({ kind: 'revoke', grantId: posture.grantId })
+                }
+              >
+                Stop autopilot
+              </button>
+            ) : (
+              rootId &&
+              CHAT_DURATION_OPTIONS.map((option) => (
+                <button
+                  key={option.seconds}
+                  type="button"
+                  role="menuitem"
+                  className="composer-actions-menu__item"
+                  aria-label={`Turn on autopilot for ${option.label}`}
+                  disabled={toggle.isPending}
+                  onClick={() =>
+                    toggle.mutate({
+                      kind: 'enable',
+                      rootConversationId: rootId,
+                      seconds: option.seconds,
+                    })
+                  }
+                >
+                  <span aria-hidden="true">{`For ${option.label}`}</span>
+                  {option.seconds === AUTOPILOT_DEFAULT_DURATION_SECONDS && (
+                    <span
+                      className="composer-actions-menu__item-hint"
+                      aria-hidden="true"
+                    >
+                      Default
+                    </span>
+                  )}
+                </button>
+              ))
+            )}
+          </div>
+          {toggle.isError && (
+            <ErrorState
+              variant="compact"
+              title={userFacingErrorMessage(toggle.error)}
+            />
+          )}
+        </ResponsiveDialogSurface>
       )}
-      {toggle.isError && (
-        <StatusChip tone="negative">
-          {userFacingErrorMessage(toggle.error)}
-        </StatusChip>
-      )}
-    </div>
+    </>
   );
 }
 

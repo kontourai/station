@@ -637,8 +637,12 @@ draft. Clearing or editing a manually enlarged compact field resumes content
 sizing; the full-size editor keeps its manual size.
 
 The header loads its [Help controller](../../src-ui/src/components/header/HelpMenuController.tsx)
-when Help first opens, then retains its launcher while a prompt is sending,
-even if the menu closes. The [menu surface](../../src-ui/src/components/header/HelpMenuSurface.tsx)
+during idle time or when Help first opens. On Home, the idle warm-up waits
+until Start work has painted. If the idle load fails while Help is closed,
+opening Help retries once and shows the loading skeleton. If that retry fails,
+reopening Help shows the error and Retry, even if Help was closed when the
+request failed. Selecting Retry starts the next load. The header retains its
+launcher while a prompt is sending, even if the menu closes. The [menu surface](../../src-ui/src/components/header/HelpMenuSurface.tsx)
 keeps both prompts and chunk-load errors outside the clipped mobile toolbar,
 with focus entry and click-away dismissal. A chunk-load error leaves the
 workspace visible and offers an in-place Retry or a full-page Reload.
@@ -1373,6 +1377,13 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    holds"). On a phone the meta row scrolls sideways and hides while typing on a
    short screen, so the dock's Actions sheet (⋯) repeats the meter as a
    Conversation stats row naming the share used; it opens the same stats panel.
+   With the `autopilot-mode` Feature Preview on, the meta row also carries the
+   **Autopilot** chip (`AutopilotPostureControl`), not a strip above the input
+   (2026-12-08). It reads "Autopilot" when off and "Autopilot · 1h left" in the
+   caution ink when on, and its menu (a popover on desktop, a bottom sheet on a
+   phone) arms the chat tree for a chosen duration or stops it, stating the scope
+   and end time. Opening it never arms anything; it hides when managed policy
+   blocks arming and no grant is active.
 
 ### 3.1 Provider and model picker
 
