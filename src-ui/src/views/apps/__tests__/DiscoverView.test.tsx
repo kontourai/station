@@ -40,6 +40,9 @@ const state = vi.hoisted(() => ({
   showToast: vi.fn(),
   registryListeners: new Set<() => void>(),
   phone: false,
+  /** Extra preview components, e.g. an Agent offered an engine (#6085). */
+  previewAgents: [] as unknown[],
+  registryAgentEngines: true as boolean | null,
   registryStatus: {
     state: 'ready',
     failedPluginNames: [] as string[],
@@ -71,7 +74,10 @@ vi.mock('@kontourai/station-sdk', () => ({
       callbacks.onSuccess({
         valid: true,
         manifest: { name: id, displayName: 'Knowledge Docs', version: '1.0.0' },
-        components: [{ type: 'layout', id: 'knowledge-docs' }],
+        components: [
+          { type: 'layout', id: 'knowledge-docs' },
+          ...state.previewAgents,
+        ],
         conflicts: [],
         contentDigest: 'sha256:digest',
         registryTrustRevision: 'trust-1',
@@ -107,6 +113,33 @@ vi.mock('@kontourai/station-sdk', () => ({
     },
   }),
   useRegistryAgentActionMutation: () => ({ isPending: false, mutate: vi.fn() }),
+  // #6085: the direct-install flag is on; Discover must ask for its own.
+  usePluginAgentEnginesCapability: () => ({ data: true }),
+  usePluginRegistryAgentEnginesCapability: () => ({
+    data: state.registryAgentEngines,
+  }),
+  useEngineConnectionsQuery: () => ({
+    data: [
+      {
+        id: 'claude',
+        name: 'Claude Code',
+        kind: 'agent',
+        type: 'claude',
+        enabled: true,
+        capabilities: ['agent-runtime'],
+        config: { engineId: 'claude' },
+      },
+      {
+        id: 'codex',
+        name: 'Codex',
+        kind: 'agent',
+        type: 'codex',
+        enabled: true,
+        capabilities: ['agent-runtime'],
+        config: { engineId: 'codex' },
+      },
+    ],
+  }),
   useReloadPluginsMutation: () => ({ mutateAsync: async () => undefined }),
   usePluginsQuery: () => ({ data: [] }),
   useRegistrySourcesQuery: () => ({
@@ -175,6 +208,8 @@ afterEach(() => {
   state.sources = [];
   state.navigate.mockReset();
   state.phone = false;
+  state.previewAgents = [];
+  state.registryAgentEngines = true;
   state.showToast.mockReset();
   state.registryStatus = {
     state: 'ready',
@@ -399,6 +434,44 @@ describe('Apps › Discover', () => {
         }),
       }),
     ]);
+  });
+
+  test('Review shows the Engine row for a contributed Agent and installs on the engine picked', () => {
+    state.previewAgents = [
+      { type: 'agent', id: 'drops', engine: { defaultConnectionId: 'claude' } },
+    ];
+    render(<DiscoverView />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
+    );
+    const engine = screen.getByRole('combobox', {
+      name: 'Engine',
+    }) as HTMLSelectElement;
+    expect(engine.value).toBe('claude');
+    fireEvent.change(engine, { target: { value: 'codex' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    expect(state.pluginCalls).toEqual([
+      expect.objectContaining({
+        id: 'knowledge-docs-starter',
+        action: 'install',
+        agentEngines: { drops: 'codex' },
+      }),
+    ]);
+  });
+
+  test('a host whose registry install ignores the engine shows no Engine row and is sent none', () => {
+    state.previewAgents = [
+      { type: 'agent', id: 'drops', engine: { defaultConnectionId: 'claude' } },
+    ];
+    state.registryAgentEngines = false;
+    render(<DiscoverView />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
+    );
+    expect(screen.queryByRole('combobox', { name: 'Engine' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    expect(state.pluginCalls).toHaveLength(1);
+    expect(state.pluginCalls[0]).not.toHaveProperty('agentEngines');
   });
 
   test('facet counts follow the search and the other facet, and a chosen value stays to be cleared', () => {

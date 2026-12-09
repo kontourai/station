@@ -78,7 +78,13 @@ function makeLogger(): Logger {
   } as unknown as Logger;
 }
 
-function routes() {
+function routes(agentEngineChoice?: {
+  preview: never;
+  describe: () => Promise<{
+    defaultConnectionId: never;
+    connectionIds: string[];
+  }>;
+}) {
   const home = tempDir('station-trust-managed-update-');
   const packageRoot = join(home, 'plugins', 'demo');
   mkdirSync(join(packageRoot, '.git'), { recursive: true });
@@ -98,6 +104,7 @@ function routes() {
       packageMcpJournal: {} as never,
       applyConfigurationMutation: undefined as never,
       settleProviderAdapterRetirements: async () => {},
+      ...(agentEngineChoice ? { agentEngineChoice } : {}),
     }),
   );
 }
@@ -148,5 +155,25 @@ describe('managed update and install trust refusals', () => {
     });
     expect(body.success).toBe(false);
     expect(JSON.stringify(body)).not.toContain('/private/home');
+  });
+});
+
+describe('managed update and the Agent engine default (#6085)', () => {
+  test('the transaction gives only an Agent the update adds the default engine', async () => {
+    const app = routes({
+      preview: {
+        select: ({ enabled }: { enabled: () => unknown }) => enabled(),
+      } as never,
+      describe: async () => ({
+        defaultConnectionId: 'claude' as never,
+        connectionIds: ['claude'],
+      }),
+    });
+    installPluginFromSource.mockReset();
+    installPluginFromSource.mockRejectedValueOnce(new Error('stop here'));
+    await app.request('/demo/update', { method: 'POST' });
+    const options = installPluginFromSource.mock.calls[0]?.[3];
+    expect(options.agentEngineForAddedAgentsOnly).toBe(true);
+    expect(options.agentEngineFor('added')).toBe('claude');
   });
 });

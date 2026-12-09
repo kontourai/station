@@ -218,7 +218,7 @@ function choosesPluginAgentEngine(
  * uses. With the preview off the request's choice is ignored and nothing is
  * recorded, as before.
  */
-async function installAgentEngineChoice(
+export async function installAgentEngineChoice(
   choice: PluginAgentEngineChoiceDeps | undefined,
   requested: Record<string, string | null> | undefined,
 ): Promise<{
