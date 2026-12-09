@@ -35,7 +35,7 @@
 }
 .html-reply__choice-summary {
   display: block;
-  font-size: var(--k-text-xs);
+  font-size: var(--k-text-sm);
   font-weight: normal;
 }
 .html-reply__choice-reason {
