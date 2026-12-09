@@ -1323,7 +1323,6 @@ describe('consumed capability flags match what their routes serve', () => {
     taskResume: { personal: true, hosted: false },
     newChatDefault: { personal: true, hosted: true },
     pluginAgentEngines: { personal: true, hosted: true },
-  },
     pluginPaneApps: { personal: true, hosted: true },
   };
 
