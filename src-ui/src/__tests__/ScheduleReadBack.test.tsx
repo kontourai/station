@@ -144,6 +144,24 @@ describe("ScheduleReadBack asks the server in the schedule's zone", () => {
     ).toBeTruthy();
   });
 
+  test('weekly chips and the Weekdays preset read the same when they select the same days', () => {
+    const timezone = browserTimeZone() ?? 'UTC';
+    const { rerender } = render(
+      <ScheduleReadBack
+        schedule={{ kind: 'cron', expr: '0 8 * * 1-5', timezone }}
+      />,
+    );
+    const cadence = screen.getByText(/^Weekdays at 8:00 AM/).textContent;
+    rerender(
+      <ScheduleReadBack
+        schedule={{ kind: 'cron', expr: '0 8 * * 1,2,3,4,5', timezone }}
+      />,
+    );
+    expect(screen.getByText(cadence ?? '').className).toBe(
+      'schedule-read-back__rule',
+    );
+  });
+
   test('sends the zone with the expression', () => {
     render(
       <ScheduleReadBack

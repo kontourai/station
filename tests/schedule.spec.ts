@@ -1,5 +1,6 @@
 import { copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { nextOccurrences } from '@kontourai/ephemeris';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
 import {
@@ -201,14 +202,24 @@ async function seedScheduleCrudApi(page: Page) {
       },
     }),
   );
-  await page.route('**/scheduler/jobs/preview-schedule**', (route) =>
-    route.fulfill({
+  await page.route('**/scheduler/jobs/preview-schedule**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const expr = params.get('cron');
+    if (!expr) return rejectUnexpectedFixtureRequest(route);
+    const timezone = params.get('timezone') ?? undefined;
+    const count = Number(params.get('count') ?? 3);
+    const times = nextOccurrences(
+      { kind: 'cron', expr, timezone },
+      count,
+      Date.UTC(2026, 11, 8, 14, 30),
+    );
+    return route.fulfill({
       json: {
         success: true,
-        data: ['2026-04-26T15:00:00.000Z'],
+        data: times.map((time) => new Date(time).toISOString()),
       },
-    }),
-  );
+    });
+  });
   await page.route('**/scheduler/jobs', async (route) => {
     if (route.request().method() === 'POST') {
       const body = route.request().postDataJSON();
@@ -355,8 +366,8 @@ test.describe('Schedule Page', () => {
       .toBeGreaterThan(784);
     for (const day of await weekdays.all()) {
       const box = await day.boundingBox();
-      expect(box?.width).toBeGreaterThanOrEqual(44);
-      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect(box?.width).toBe(44);
+      expect(box?.height).toBe(44);
       expect((box?.x ?? 390) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
     }
     const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
@@ -743,7 +754,15 @@ for (const viewport of [
     await expect(
       page.getByRole('heading', { name: 'When', exact: true }),
     ).toBeVisible();
-    await expect(page.getByText(/^Every day at/)).toBeVisible();
+    const detailCadence = page.getByText(/^Every day at 9:00 AM/);
+    await expect(detailCadence).toHaveClass('schedule-read-back__rule');
+    await expect(detailCadence).toHaveCSS('font-weight', '600');
+    const detailForecast = page.getByText(/^Next:/);
+    await expect(detailForecast).toHaveClass('schedule-read-back__next');
+    const detailTimes =
+      (await detailForecast.textContent())?.split(' · ') ?? [];
+    expect(detailTimes).toHaveLength(3);
+    expect(detailTimes.every((time) => time.includes('9:00 AM'))).toBe(true);
     const directory = process.env.STATION_S4_SHOT_DIR;
     async function capture(
       screen: string,
@@ -780,9 +799,40 @@ for (const viewport of [
         'Summarise last week’s reviews and list anything that still needs attention.',
       );
     await form.getByRole('button', { name: 'Weekly', exact: true }).click();
+    const weekdays = form
+      .getByRole('group', { name: 'Run on days' })
+      .getByRole('button');
+    await expect(weekdays).toHaveCount(7);
+    for (const day of await weekdays.all()) {
+      const box = await day.boundingBox();
+      expect(box?.width).toBe(44);
+      expect(box?.height).toBe(44);
+    }
+    const timeLabel = form
+      .locator('.schedule-mode-editor__time-row > label')
+      .filter({ hasText: /^At/ });
+    await expect(timeLabel).toBeVisible();
+    const timeLabelStyle = await timeLabel.evaluate((label) => {
+      const view = getComputedStyle(label);
+      return [view.color, view.fontSize];
+    });
+    const readBackRule = form.getByText(/^Weekdays at 8:00 AM/);
+    await expect(readBackRule).toHaveCSS('font-weight', '600');
+    const valueStyle = await readBackRule.evaluate((value) => {
+      const view = getComputedStyle(value);
+      return [view.color, view.fontSize];
+    });
+    expect(timeLabelStyle[0]).not.toBe(valueStyle[0]);
+    const formForecast = form.getByText(/^Next:/);
+    await expect(formForecast).toHaveClass('schedule-read-back__next');
+    const formTimes = (await formForecast.textContent())?.split(' · ') ?? [];
+    expect(formTimes).toHaveLength(3);
+    expect(
+      formTimes.every((time) => /(?:Mon|Tue|Wed|Thu|Fri).*8:00 AM/.test(time)),
+    ).toBe(true);
     await expect(
-      form.getByRole('button', { name: 'Monday', exact: true }),
-    ).toBeVisible();
+      form.getByRole('link', { name: 'Change in Customize › Agents' }),
+    ).toHaveClass('inline-link');
     await capture('automation-form', form);
     await form.getByRole('button', { name: 'Cancel', exact: true }).click();
 
@@ -828,8 +878,20 @@ for (const viewport of [
                           kind: 'conversation',
                           conversationId: THREAD_ID,
                         },
-                        prompt:
-                          'Summarise the changes awaiting review.\nGroup them by project.\nLink to the open reviews.\nClose with the three most urgent decisions.',
+                        prompt: [
+                          'Summarise the changes awaiting review.',
+                          'Group them by project.',
+                          'Link to the open reviews.',
+                          'Note who still needs to respond.',
+                          'Show which approvals are complete.',
+                          'List any dependencies between reviews.',
+                          'Identify checks that are still running.',
+                          'Call out changes waiting on another team.',
+                          'Include links to supporting notes.',
+                          'Order the updates by time.',
+                          'Mention changes that can wait until next week.',
+                          'Close with the three most urgent decisions.',
+                        ].join('\n'),
                       },
                     },
                   ],
@@ -852,10 +914,33 @@ for (const viewport of [
       await expect
         .poll(async () => (await action.boundingBox())?.width ?? 0)
         .toBeGreaterThan(260);
+      await expect(card.locator('dt').nth(1)).toHaveCSS('margin-top', '8px');
     }
+    await expect(card.locator('.action-row__status')).toHaveCount(0);
+    const actionX = (
+      await card
+        .getByRole('button', { name: 'Create automation' })
+        .boundingBox()
+    )?.x;
+    const factsX = (await card.locator('dl').boundingBox())?.x;
+    expect(actionX).toBe(factsX);
     await capture('automation-proposal', card);
-    await card.getByRole('button', { name: 'Show all', exact: true }).click();
-    await expect(card.getByText(/three most urgent decisions/)).toBeVisible();
+    await expect(
+      card.getByRole('button', { name: 'Show all', exact: true }),
+    ).toHaveCount(0);
+    const instructions = card.getByRole('region', { name: 'What it does' });
+    await expect(instructions).toContainText(
+      'Close with the three most urgent decisions.',
+    );
+    expect(
+      await instructions.evaluate((node) => node.scrollHeight),
+    ).toBeGreaterThan(await instructions.evaluate((node) => node.clientHeight));
+    await instructions.focus();
+    await expect(instructions).toBeFocused();
+    await instructions.press('PageDown');
+    await expect
+      .poll(() => instructions.evaluate((node) => node.scrollTop))
+      .toBeGreaterThan(0);
     await card.getByRole('button', { name: 'Edit first', exact: true }).click();
     await expect(form.getByLabel('Name')).toHaveValue('Weekly review brief');
     await expect(
@@ -864,6 +949,19 @@ for (const viewport of [
     await form.getByLabel('Name').fill('Renamed brief');
     await expect(
       form.getByRole('button', { name: 'Create edited copy', exact: true }),
+    ).toBeVisible();
+    await expect(form.locator('.station-dialog__subtitle')).toHaveText(
+      'The original proposal stays open.',
+    );
+    await expect(form.getByText('Every 7 days', { exact: true })).toHaveCSS(
+      'font-weight',
+      '600',
+    );
+    await expect(form.getByText(/^First run about/)).toHaveClass(
+      'schedule-read-back__next',
+    );
+    await expect(
+      form.getByText('Uses this chat’s agent: Station', { exact: true }),
     ).toBeVisible();
     await capture('automation-edited-copy', form);
   });

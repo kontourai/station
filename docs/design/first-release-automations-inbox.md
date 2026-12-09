@@ -74,7 +74,7 @@ On a phone: The same page in one column. Amended while building: a run keeps its
 1. **A status pill beside the name.** Today Pause is hidden in a clickable status cell. _(layout; slice 5.14)_
 2. **Run now, Pause, Edit and ⋯ (Duplicate, Delete).** All are existing operations. Amended while building: a page header shows at most two labelled actions (#3045), so Run now and Pause or Resume are the buttons, Edit is the first item behind ⋯ above Duplicate and Delete, as the phone render draws, and a Done automation shows Run now alone. _(layout; slice 5.14)_
 3. **"Weekdays at 8:00 AM, Denver time": the rule in its own zone.** The jobs table does this today. Amended while building: the page uses the list's schedule sentence, so the same rule reads the same everywhere. _(copy; slice 5.14)_
-4. **The next five runs.** They come from the existing schedule preview. Amended while building: a phone shows the first three in one row, as the phone render draws. _(layout; slice 5.14)_
+4. **The next three runs on one line.** The page uses the same schedule read-back as the form. A paused automation says there are no runs while paused and names the next time from the schedule preview when available. _(layout; slices 5.14 and 5.15)_
 5. **"What it does" shows the prompt verbatim.** _(layout; slice 5.14)_
 6. **A run strip (16 runs) and a legend.** They come from the job's run log. _(layout; slice 5.14)_
 7. **Each run links to its chat or task.** Today no run links to the chat it ran in. "Open in chat" opens the chat the run was sent to; a dedicated target is one chat for every run, so landing on that run's own turn is follow-up chat work. Amended while building: transcript messages do not carry the run's client turn id and the chat reader anchors only agent-to-agent requests, so a run opens its chat, not its turn. _(new screen state; slice 5.14)_
@@ -118,7 +118,7 @@ On a phone: The same card in one column.
 1. **The proposal frame has a readable title, a "Proposed" tag, and facts.** The Automation card uses `StatusSummary` and `ActionRow`. [#6035](https://github.com/kontourai/station/issues/6035) tracks sharing the frame across cards. _(layout; slice 5.16)_
 2. **"When" reads as a sentence plus the first run.** Cron previews the first run in the schedule’s zone. An exact interval starts counting at creation. _(copy; slice 5.16)_
 3. **"Runs in: This chat · Station Assistant".** A conversation target uses that chat’s current agent. Project proposals run as Tasks, and old proposals without a target still write a file. _(copy; slice 5.16)_
-4. **Create automation, Edit first, Not now.** "Edit first" opens the form pre-filled. Submitting unchanged approves the exact proposal. **Create edited copy** makes a separate automation under ordinary creation rules and keeps the proposal open. **Not now** declines it. After approval, **Open automation** follows the stored job identity. _(new screen state; slice 5.16)_
+4. **Create automation, Edit first, Not now.** "Edit first" opens the form pre-filled. Submitting unchanged approves the exact proposal. **Create edited copy** makes a separate automation under ordinary creation rules and keeps the proposal open. **Not now** declines it from the quiet note line. The action row holds the two labelled actions (#3045). After approval, **Open automation** follows the stored job identity. _(new screen state; slice 5.16)_
 5. **"Nothing runs until you create it."** _(copy; slice 5.16)_
 
 ### `automations-inbox-07` Delete an automation

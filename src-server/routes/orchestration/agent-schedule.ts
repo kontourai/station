@@ -29,6 +29,7 @@ import {
   AGENT_WAKE_UP_MAX_PENDING_PER_CONVERSATION,
   AGENT_WAKE_UP_MIN_DELAY_MS,
   AGENT_WAKE_UP_NOTE_MAX_CHARS,
+  type AgentJobProposal,
   type AgentJobProposalJob,
   type AgentJobProposalRefusalCode,
   type AgentWakeUpFailureCode,

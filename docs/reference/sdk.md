@@ -5840,7 +5840,12 @@ operator. An agent can read only its own conversation's runs.
 `runJob(apiBase, target, opts?, requestKey?, jobId?)`: the request key is the
 **fourth** argument, after the `ClientRequestOptions`, and the job's id is the
 fifth; both go in the run's body. `useRunJob()` takes either the job name or
-`{ target, requestKey, jobId? }`. `useSchedulerProviders()` rows list
+`{ target, requestKey, jobId?, requestScope? }`. A conversation's automation row
+can carry a job ID from the scheduler. Pass it after the request options on
+`enableJob`, `disableJob` or `updateJob` to keep a stale action from reaching
+a replacement with the same name. The edit and toggle hooks take the job ID
+and the captured Station request scope as `jobId` and `requestScope`.
+`useSchedulerProviders()` rows list
 `capabilities`; send a create or run again only when the provider lists
 `request-key-replay`, and a run only while the first press is younger than the
 row's `requestKeyReplayMs` less one hour (never when the row has no

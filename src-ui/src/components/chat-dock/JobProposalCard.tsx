@@ -26,8 +26,8 @@ import { scheduleSentence } from '../../lib/scheduleSentence';
 import { scheduleMoment } from '../../views/schedule/ScheduleReadBack';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
-import { browserTimeZone } from '../scheduler/scheduleValue';
 import { StatusSummary } from '../StatusSummary';
+import { browserTimeZone } from '../scheduler/scheduleValue';
 import { WriteOutcome } from '../WriteOutcome';
 
 type Receipt = SchedulerCreateResponse | ConversationScheduledJob;

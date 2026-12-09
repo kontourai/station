@@ -61,7 +61,7 @@ export function scheduleSentence(
         ? null
         : dow === '*'
           ? 'Every day'
-          : dow === '1-5'
+          : dow === '1-5' || dow === '1,2,3,4,5'
             ? 'Weekdays'
             : dow === '0,6' || dow === '6,0'
               ? 'Weekends'
