@@ -36,6 +36,7 @@ export function resolveCoordinatorIdentity(pid, dependencies = {}) {
 // Per-stream raw-output cap. Two streams consume at most 6MiB, reserving the
 // remaining 2MiB of the reporter's aggregate 8MiB budget for attachments.
 const DEFAULT_OUTPUT_CAP_BYTES = 3 * 1024 * 1024;
+const WINDOWS_LAUNCHER_IPC_DRAIN_TIMEOUT_MS = 5_000;
 const WINDOWS_OUTPUT_EOF_TIMEOUT_MS = 5_000;
 const WINDOWS_TREE_SETTLEMENT_TIMEOUT_MS = 5_000;
 let coordinatorGuard;
@@ -403,6 +404,19 @@ function observeOwnedOutputEOF(child) {
     stream.once('close', onClose);
     stream.once('error', onError);
   }
+  // Spawn and listener setup are synchronous for Node children. These
+  // snapshots also cover streams a custom spawn function has already closed or drained.
+  for (const stream of streams) {
+    if (stream.errored) {
+      onError(stream.errored);
+      break;
+    }
+    if (stream.readableEnded) onEnd.call(stream);
+    else if (stream.closed || stream.destroyed) {
+      onClose.call(stream);
+      break;
+    }
+  }
   if (streams.length === 0) finish();
   return {
     wait(timeoutMs = WINDOWS_OUTPUT_EOF_TIMEOUT_MS) {
@@ -483,11 +497,15 @@ export function executeOwnedCommand(
     stateMessagesObserved: 0,
   };
   const abortSettlement = deferred();
+  const { promise: innerCompletion, resolve: settleInner } = deferred();
+  let innerSettled = false;
   let completeSettledJob = false;
-  let resolveInner;
-  const innerCompletion = new Promise((resolveCompletion) => {
-    resolveInner = resolveCompletion;
-  });
+  const resolveInner = (result, settledJob = false) => {
+    if (innerSettled) return;
+    innerSettled = true;
+    completeSettledJob = settledJob;
+    settleInner(result);
+  };
   const callerOnSpawn = spawnOptions.onSpawn;
   let attempts = 0;
   const parent = spawnOptions.resolveParentIdentity
@@ -630,56 +648,81 @@ export function executeOwnedCommand(
             });
             return;
           }
-          completeSettledJob =
+          resolveInner(
+            {
+              status: Number.isInteger(message.status) ? message.status : null,
+              signal:
+                typeof message.signal === 'string' ? message.signal : null,
+              ...(message.error
+                ? { error: new Error(String(message.error)) }
+                : {}),
+            },
             Number.isInteger(message.status) &&
-            !message.signal &&
-            !message.error;
-          resolveInner({
-            status: Number.isInteger(message.status) ? message.status : null,
-            signal: typeof message.signal === 'string' ? message.signal : null,
-            ...(message.error
-              ? { error: new Error(String(message.error)) }
-              : {}),
-          });
+              !message.signal &&
+              !message.error,
+          );
         });
       },
     },
     runtime,
   );
-  // Node can omit 'close' after IPC disconnects. Wait for both exit and
-  // disconnect before falling back, since COMPLETE can arrive after exit.
-  const disconnectedExit = deferred();
+  const { child } = execution;
+  const observedExit = deferred();
   let wrapperExit;
   let wrapperDisconnected = false;
-  const finishDisconnectedExit = () => {
-    if (wrapperExit && wrapperDisconnected)
-      disconnectedExit.resolve(wrapperExit);
+  let ipcDrainTimer;
+  const finishWrapperExit = () => {
+    if (wrapperExit) observedExit.resolve(wrapperExit);
   };
-  execution.child.once('disconnect', () => {
+  const onDisconnect = () => {
     wrapperDisconnected = true;
-    finishDisconnectedExit();
-  });
-  execution.child.once('exit', (status, signal) => {
+    finishWrapperExit();
+  };
+  const onExit = (status, signal) => {
     wrapperExit = { status, signal };
-    finishDisconnectedExit();
-  });
+    if (
+      wrapperDisconnected ||
+      (child.connected === false && child.channel == null)
+    ) {
+      finishWrapperExit();
+      return;
+    }
+    // This timer must stay ref'd. Node can unref the parent's IPC channel
+    // after an async send. When exit arrives first, the timer keeps the loop
+    // alive to read COMPLETE. Unref'ing it can strand the awaited result.
+    ipcDrainTimer = setTimeout(
+      finishWrapperExit,
+      spawnOptions.ipcDrainTimeoutMs ?? WINDOWS_LAUNCHER_IPC_DRAIN_TIMEOUT_MS,
+    );
+    void innerCompletion.then(finishWrapperExit);
+  };
+  child.once('disconnect', onDisconnect);
+  if (leaderReaped(child))
+    onExit(child.exitCode ?? null, child.signalCode ?? null);
+  else child.once('exit', onExit);
   // Observe pipes as soon as the launcher spawn returns, but reserve the EOF
   // allowance for trailing output after command or launcher completion.
-  const outputEOF = observeOwnedOutputEOF(execution.child);
+  const outputEOF = observeOwnedOutputEOF(child);
   const launcherCompletion = Promise.race([
     execution.completion,
-    disconnectedExit.promise,
-  ]);
-  const completion = Promise.race([
-    innerCompletion,
-    launcherCompletion.then((launcher) => ({
+    observedExit.promise,
+  ]).finally(() => {
+    clearTimeout(ipcDrainTimer);
+    child.removeListener('disconnect', onDisconnect);
+    child.removeListener('exit', onExit);
+  });
+  void launcherCompletion.then(async (launcher) => {
+    // Node queues IPC message delivery separately from the lifecycle events.
+    await nextCheckPhase();
+    resolveInner({
       status: null,
       signal: launcher.signal,
       error:
         launcher.error ??
         new Error('Windows owned launcher exited before command completion'),
-    })),
-  ]).then(async (result) => {
+    });
+  });
+  const completion = innerCompletion.then(async (result) => {
     try {
       await outputEOF.wait(spawnOptions.outputEofTimeoutMs);
       settlementEvidence.barriers.receiverOutputEof = true;
