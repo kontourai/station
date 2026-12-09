@@ -87,6 +87,7 @@ export interface OperateApproval {
    * applies.
    */
   isQuestion?: true;
+  singleCallApproval?: true;
   title: string;
   toolName?: string;
   toolInput?: unknown;

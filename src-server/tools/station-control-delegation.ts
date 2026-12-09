@@ -1743,6 +1743,7 @@ export interface DelegatedTaskSnapshot {
   transitionReason?: string;
   pendingRequest?: {
     id: string;
+    singleCallApproval?: true;
     title?: string;
     type?: string;
     /**
@@ -4155,7 +4156,7 @@ export function snapshotFor(options: {
             ...(typeof pendingRequest.eventId === 'string'
               ? { eventId: pendingRequest.eventId }
               : {}),
-            ...pendingRequestBody(pendingRequest),
+            ...pendingRequestPresentation(pendingRequest),
             // The TARGET Station's own observation, forwarded as-is. Never
             // re-derived here: this process holds neither that environment's
             // adapter registry nor its thread attachments (ADR 0012).
@@ -4170,17 +4171,21 @@ export function snapshotFor(options: {
 }
 
 /**
- * The presented question text of an open request — the same
- * `presentOpenRequest` wording a local attention item shows — when the
- * request carries a known type. Bounded by that presentation.
+ * The open request's shared presentation and adapter-supplied approval scope.
  */
-function pendingRequestBody(event: Record<string, unknown>): {
+function pendingRequestPresentation(event: Record<string, unknown>): {
   body?: string;
+  singleCallApproval?: true;
 } {
   const request = presentableOpenRequest(event);
   if (!request) return {};
   const body = presentOpenRequest(request).body;
-  return body ? { body } : {};
+  return {
+    ...(body ? { body } : {}),
+    ...(request.payload?.singleCallApproval === true
+      ? { singleCallApproval: true }
+      : {}),
+  };
 }
 
 /**

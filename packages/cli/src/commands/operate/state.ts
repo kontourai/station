@@ -333,7 +333,10 @@ function applyKeypress(
     }
     const selected =
       focusedSession.approvals[focusedSession.selectedApprovalIndex];
-    if (!selected) {
+    if (
+      !selected ||
+      (decision === 'acceptForSession' && selected.singleCallApproval)
+    ) {
       return { ...state, pendingIntent: null };
     }
     return {

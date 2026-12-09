@@ -60,20 +60,36 @@ export interface PendingRequestNotice {
   requestId: string;
   requestType: string;
   title: string;
+  singleCallApproval?: true;
+}
+
+function isSingleCallApproval(payload: unknown): boolean {
+  return (
+    payload !== null &&
+    typeof payload === 'object' &&
+    'singleCallApproval' in payload &&
+    payload.singleCallApproval === true
+  );
+}
+
+export function approvalDecisionPlaceholder(singleCallApproval?: true): string {
+  return singleCallApproval === true
+    ? '<accept|decline|cancel>'
+    : '<accept|acceptForSession|decline|cancel>';
 }
 
 /**
  * The exact ready-to-run command a `station approvals respond` notice
- * points at — the decision itself is left as a placeholder for the operator
- * to fill in, since only they know which of the four is correct.
+ * points at, with the choices offered for the observed request.
  */
 export function buildApprovalsRespondCommand(
   threadId: string,
   requestId: string,
+  singleCallApproval?: true,
 ): string {
   return `station approvals respond ${shellQuote(threadId)} ${shellQuote(
     requestId,
-  )} <accept|acceptForSession|decline|cancel>`;
+  )} ${approvalDecisionPlaceholder(singleCallApproval)}`;
 }
 
 /**
@@ -90,12 +106,13 @@ function printPendingRequestNotice({
   requestType,
   title,
   threadId,
+  singleCallApproval,
 }: PendingRequestNotice & { threadId: string }): void {
   process.stderr.write(
     `Pending ${requestType} request${
       title ? `: ${title}` : ''
     } (id: ${requestId}) on thread ${threadId} — the turn is waiting for a response.\n` +
-      `Respond: ${buildApprovalsRespondCommand(threadId, requestId)}\n`,
+      `Respond: ${buildApprovalsRespondCommand(threadId, requestId, singleCallApproval)}\n`,
   );
 }
 
@@ -542,13 +559,17 @@ async function confirmPendingRequest(
       inspected.canRespond &&
       !inspected.requiresAnswers
     ) {
+      const singleCallApproval =
+        candidate.payload?.singleCallApproval === true ? true : undefined;
       return {
         requestId: candidate.requestId,
         requestType: inspected.requestType,
         title: inspected.title,
+        ...(singleCallApproval ? { singleCallApproval } : {}),
         respondCommand: buildApprovalsRespondCommand(
           sessionId,
           candidate.requestId,
+          singleCallApproval,
         ),
       };
     }
@@ -1162,6 +1183,9 @@ function consumeOrchestrationEvents({
                 ? event.requestType
                 : 'unknown',
             title: typeof event.title === 'string' ? event.title : '',
+            ...(isSingleCallApproval(event.payload)
+              ? { singleCallApproval: true }
+              : {}),
           },
           typeof event.eventId === 'string' ? event.eventId : undefined,
         ) === true
@@ -1215,6 +1239,11 @@ function consumeOrchestrationEvents({
         ].includes(String(event.method))
       )
         return;
+      if (
+        event.method === 'request.opened' &&
+        isSingleCallApproval(raw.payload)
+      )
+        event.payload = { singleCallApproval: true };
       if (early.length >= 512 || bufferedBytes + bytes > 1024 * 1024) {
         throw new Error(
           'Chat observation exceeded its early-event buffer before acceptance. Inspect the conversation; do not retry automatically.',

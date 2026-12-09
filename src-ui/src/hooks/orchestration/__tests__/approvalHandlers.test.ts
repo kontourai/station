@@ -562,6 +562,20 @@ describe('the session-wide grant on the toast', () => {
     });
   });
 
+  test('the single-call Claude approval toast offers only Allow once and Deny', () => {
+    handleRequestOpenedEvent('http://localhost:1', {
+      ...requestOpened({
+        toolName: 'mcp__reports__read',
+        singleCallApproval: true,
+      }),
+      provider: 'claude',
+    });
+    expect(approvalToast().actions.map(({ label }) => label)).toEqual([
+      'Deny',
+      'Allow once',
+    ]);
+  });
+
   test('is offered only where the adapter marked the request', () => {
     handleRequestOpenedEvent('http://localhost:1', requestOpened(shellPayload));
     expect(

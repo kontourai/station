@@ -33,7 +33,12 @@ interface DelegatedTaskRecord {
   // 'trigger pending request' sentinel — lets tests exercise
   // `--on-request=fail`'s post-dispatch `observeDelegatedTask` check and the
   // status respond-command hint without a real target ever opening one.
-  pendingRequest?: { id: string; title?: string; type?: string };
+  pendingRequest?: {
+    id: string;
+    title?: string;
+    type?: string;
+    singleCallApproval?: true;
+  };
   // station#979 review r1 HIGH fix regression test: set when the create/
   // continue prompt is the 'trigger status probe failure' sentinel — the
   // NEXT status GET for this task 500s once, simulating a transient
@@ -69,6 +74,7 @@ interface ConversationRecord {
   environment: { id: string; name: string; kind: 'current' | 'ssh' };
   target: { kind: 'agent'; id: string };
   pendingRequest?: boolean;
+  singleCallApproval?: true;
   failProbe?: boolean;
 }
 
@@ -324,12 +330,16 @@ describe('station delegate over HTTP', () => {
             { sequence: 2, method: 'turn.completed', kind: 'message' },
           ],
           ...(body.prompt === 'trigger pending request' ||
+          body.prompt === 'trigger pending single call' ||
           body.prompt === 'trigger review pending'
             ? {
                 pendingRequest: {
                   id: 'req-pending-1',
                   title: 'Approve the write?',
                   type: 'approval',
+                  ...(body.prompt === 'trigger pending single call'
+                    ? { singleCallApproval: true as const }
+                    : {}),
                 },
               }
             : {}),
@@ -686,7 +696,11 @@ describe('station delegate over HTTP', () => {
           });
           return;
         }
-        record.pendingRequest = body.message === 'trigger canonical pending';
+        record.singleCallApproval =
+          body.message === 'trigger canonical single-call' ? true : undefined;
+        record.pendingRequest =
+          body.message === 'trigger canonical pending' ||
+          record.singleCallApproval === true;
         record.failProbe = body.message === 'trigger canonical probe failure';
         sendJson(200, {
           success: true,
@@ -735,6 +749,9 @@ describe('station delegate over HTTP', () => {
                     requestId: 'req-canonical',
                     requestType: 'approval',
                     title: 'Review change',
+                    ...(record.singleCallApproval
+                      ? { payload: { singleCallApproval: true } }
+                      : {}),
                   },
                 ]
               : [],
@@ -2046,6 +2063,26 @@ Nothing was sent at another approval mode.`);
     expect(requestBodies).toHaveLength(1);
   });
 
+  test('delegate continuation omits the session choice for a single-call Session approval', async () => {
+    const { runCli } = await import('../cli.js');
+    const exit = vi
+      .spyOn(process, 'exit')
+      .mockImplementation((() => undefined) as never);
+    await runCli([
+      'delegate',
+      '--session=conversation:ordinary',
+      'trigger canonical single-call',
+      '--on-request=fail',
+      '--json',
+      `--api-base=${apiBase}`,
+    ]);
+    expect(exit).toHaveBeenCalledWith(4);
+    const output = JSON.parse(String(consoleLog.mock.calls.at(-1)?.[0]));
+    expect(output.data.pendingRequest.respondCommand).toBe(
+      'station approvals respond conversation:ordinary:child req-canonical <accept|decline|cancel>',
+    );
+  });
+
   test.each(['local', 'saved'] as const)(
     'an unavailable %s probe preserves the accepted turn without a retry or local fallback',
     async (environment) => {
@@ -2629,6 +2666,33 @@ Nothing was sent at another approval mode.`);
     expect(text).toContain(
       `Respond: station delegate respond ${taskId} req-pending-1 <accept|acceptForSession|decline|cancel>`,
     );
+  });
+
+  test('delegate status and the blocked create hint omit the session decision for a single call', async () => {
+    const { runCli } = await import('../cli.js');
+    const exit = vi
+      .spyOn(process, 'exit')
+      .mockImplementation((() => undefined) as never);
+    await runCli([
+      'delegate',
+      '--agent=default',
+      '--on-request=fail',
+      '--json',
+      'trigger pending single call',
+      `--api-base=${apiBase}`,
+    ]);
+    const result = JSON.parse(String(consoleLog.mock.calls.at(-1)?.[0]));
+    const hint = `station delegate respond ${result.data.taskId} req-pending-1 <accept|decline|cancel>`;
+    expect(result.data.pendingRequest.respondCommand).toBe(hint);
+    expect(exit).toHaveBeenCalledWith(4);
+    consoleLog.mockClear();
+    await runCli([
+      'delegate',
+      'status',
+      result.data.taskId,
+      `--api-base=${apiBase}`,
+    ]);
+    expect(printedText()).toContain(hint);
   });
 
   test('--on-request=wait (default) on create does not check for a pending request (station#979 AC3 parity)', async () => {

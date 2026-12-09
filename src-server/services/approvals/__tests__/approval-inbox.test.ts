@@ -408,6 +408,24 @@ describe('approval inbox notifications', () => {
     });
   });
 
+  test('the single-call Claude approval inbox card offers only Allow once and Deny', async () => {
+    await emit('orchestration:event', {
+      event: {
+        createdAt: new Date().toISOString(),
+        method: 'request.opened',
+        payload: { toolName: 'mcp__reports__read', singleCallApproval: true },
+        provider: 'claude',
+        requestId: 'req-reports',
+        eventId: 'event-reports',
+        requestType: 'approval',
+        threadId: 'thread-reports',
+        title: 'Allow Reports',
+      },
+    });
+    const [card] = await notificationService.list();
+    expect(card?.actions?.map(({ id }) => id)).toEqual(['accept', 'decline']);
+  });
+
   test('offers the session-wide grant only where the adapter marked the request, and sends the typed scope', async () => {
     const openShell = (requestId: string, payload: Record<string, unknown>) =>
       emit('orchestration:event', {

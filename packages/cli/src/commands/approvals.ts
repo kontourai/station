@@ -69,6 +69,7 @@ interface PendingApproval {
    * request this listing showed and refuses one that has changed since.
    */
   requestEventId?: string;
+  singleCallApproval?: true;
   title: string;
   toolName?: string;
   ageMs?: number;
@@ -215,6 +216,9 @@ function derivePendingApprovals(
         ? { requestEventId: event.eventId }
         : {}),
       title: typeof event.title === 'string' ? event.title : '',
+      ...(payload?.singleCallApproval === true
+        ? { singleCallApproval: true }
+        : {}),
       toolName:
         typeof payload?.toolName === 'string' ? payload.toolName : undefined,
       ageMs: createdAt ? Date.now() - Date.parse(createdAt) : undefined,

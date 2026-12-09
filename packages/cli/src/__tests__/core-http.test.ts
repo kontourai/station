@@ -776,6 +776,15 @@ describe('CLI core commands over HTTP', () => {
               requestType: 'approval',
               title: 'Approve the write?',
               sessionState: 'needs_input',
+              ...(chatInputText === 'trigger request opened single call'
+                ? {
+                    provider: 'claude',
+                    payload: {
+                      toolName: 'mcp__reports__read',
+                      singleCallApproval: true,
+                    },
+                  }
+                : {}),
             };
             for (const event of [opening, ...chatRequestEvents]) {
               pendingChatEventsResponse.write(
@@ -3499,6 +3508,56 @@ describe('CLI core commands over HTTP', () => {
       'station approvals respond request-opened-thread req-open-1 <accept|acceptForSession|decline|cancel>',
     );
     expect(stderrText.match(/Pending approval request/g)?.length).toBe(1);
+  });
+
+  test('a single-call approval omits the session decision from the live and confirmed chat hints', async () => {
+    const { runCli } = await import('../cli.js');
+    const stderr = vi
+      .spyOn(process.stderr, 'write')
+      .mockImplementation(() => true);
+    const exit = vi
+      .spyOn(process, 'exit')
+      .mockImplementation((() => undefined) as never);
+    const threadId = 'request-single-call';
+    state.runtimeSessions.push({
+      threadId,
+      openRequestIds: ['req-open-1'],
+      answerability: { answerable: true },
+    });
+    state.runtimeSessionEvents[threadId] = [
+      {
+        method: 'request.opened',
+        provider: 'claude',
+        eventId: 'evt-open-1',
+        requestId: 'req-open-1',
+        requestType: 'approval',
+        title: 'Approve the write?',
+        turnId: 'turn-1',
+        payload: { toolName: 'mcp__reports__read', singleCallApproval: true },
+      },
+    ];
+
+    await runCli([
+      'chat',
+      'codex',
+      'trigger request opened single call',
+      `--conversation=${threadId}`,
+      '--on-request=fail',
+      '--json',
+      `--api-base=${apiBase}`,
+    ]);
+
+    const hint = `station approvals respond ${threadId} req-open-1 <accept|decline|cancel>`;
+    expect(
+      stderr.mock.calls.map(([chunk]) => String(chunk)).join(''),
+    ).toContain(hint);
+    const printed = _consoleLog.mock.calls
+      .map(([chunk]) => String(chunk))
+      .find((chunk) => chunk.includes('"pendingRequest"'));
+    expect(JSON.parse(printed ?? '{}').pendingRequest?.respondCommand).toBe(
+      hint,
+    );
+    expect(exit).toHaveBeenCalledWith(4);
   });
 
   test.each([

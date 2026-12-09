@@ -2270,6 +2270,10 @@ Keybindings:
 (This table is transcribed from `packages/cli/src/commands/operate/keys.ts`'s
 `OPERATE_KEYBINDINGS` — the canonical source; the two must not drift.)
 
+For a single-call approval, the footer omits `s` and only `a` can approve the
+call. The `chat` and `delegate` response hints list only the decisions available
+for that request.
+
 Examples:
 
 ```bash

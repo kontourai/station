@@ -6522,6 +6522,34 @@ describe('bound answers to a delegated input request (delegatedInputAnswers)', (
     expect(service.dispatchWithReceipt).not.toHaveBeenCalled();
   });
 
+  test('the task status read carries single-call scope from the recorded approval', async () => {
+    installCurrentStationFetch();
+    const service = localDelegatedTaskService('needs_input');
+    const detail = await service.readSession(
+      'task-alpha',
+      hostedAuthority('alpha'),
+    );
+    (detail as { events: unknown[] }).events.push({
+      method: 'request.opened',
+      provider: 'claude',
+      requestId: 'request-reports',
+      eventId: 'event-reports',
+      requestType: 'approval',
+      payload: { toolName: 'mcp__reports__read', singleCallApproval: true },
+    });
+    const { observeDelegatedTask } = await import(
+      '../station-control-delegation.js'
+    );
+    const snapshot = await observeDelegatedTask(
+      { taskId: 'task-alpha', readAuthority: hostedAuthority('alpha') },
+      service as never,
+    );
+    expect(snapshot.pendingRequest).toMatchObject({
+      id: 'request-reports',
+      singleCallApproval: true,
+    });
+  });
+
   test('the status read reports the open request’s event id and presented question', async () => {
     installCurrentStationFetch();
     const service = localDelegatedTaskService('needs_input');

@@ -62,7 +62,7 @@ export function render(state: OperateState): string[] {
     '',
     ...renderFleetRouting(state),
     '',
-    ...renderFooter(),
+    ...renderFooter(state),
   ];
 }
 
@@ -528,9 +528,16 @@ function coalesceTranscriptLines(
   return lines;
 }
 
-function renderFooter(): string[] {
-  const legend = OPERATE_KEYBINDINGS.map(
-    (entry) => `${entry.keys}:${entry.binding}`,
-  ).join('  ');
+function renderFooter(state: OperateState): string[] {
+  const session = state.focusedThreadId
+    ? state.sessions[state.focusedThreadId]
+    : undefined;
+  const selected = session?.approvals[session.selectedApprovalIndex];
+  const legend = OPERATE_KEYBINDINGS.filter(
+    (entry) =>
+      entry.binding !== 'accept-for-session' || !selected?.singleCallApproval,
+  )
+    .map((entry) => `${entry.keys}:${entry.binding}`)
+    .join('  ');
   return ['FOOTER', `  ${legend}`];
 }

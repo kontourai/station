@@ -25,14 +25,8 @@ import type {
  * `request.opened` event is pending unless a later `request.resolved` event
  * for the same `requestId` exists in the same buffer.
  *
- * Extended per run-003 friction (3)
- * (`.kontourai/flow-agents/s150-selfhosted/run-003-operator-log.md`) to also
- * carry `payload.toolInput` — confirmed present on the `request.opened`
- * event payload at `src-server/providers/adapters/claude-adapter.ts:361-363`
- * (`payload: {toolName, toolInput, blockedPath, displayName, suggestions}`).
- * This is a local, cited-not-forked derivation living entirely inside
- * `operate/` (per the plan's pull-work rollout note) — `approvals.ts`'s own
- * `PendingApproval` type/output is untouched.
+ * The approval row carries tool input for display and the adapter's
+ * single-call scope for both the footer and key handling.
  *
  * TRUE pure function (#168 iteration-2 review finding M1 fix): this used to
  * call `Date.now()` internally to precompute `ageMs`, which made identical
@@ -96,6 +90,9 @@ export function derivePendingApprovalsForSession(
         ? { isQuestion: true }
         : {}),
       title: typeof event.title === 'string' ? event.title : '',
+      ...(payload?.singleCallApproval === true
+        ? { singleCallApproval: true }
+        : {}),
       toolName:
         typeof payload?.toolName === 'string' ? payload.toolName : undefined,
       toolInput: payload?.toolInput,

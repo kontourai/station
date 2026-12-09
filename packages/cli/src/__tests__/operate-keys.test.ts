@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classifyKey, OPERATE_KEYBINDINGS } from '../commands/operate/keys.js';
+import { render } from '../commands/operate/render.js';
 import { initialState, reduce } from '../commands/operate/state.js';
 import type { KeyInfo, OperateState } from '../commands/operate/types.js';
 
@@ -78,6 +79,42 @@ describe('operate/keys: classifyKey', () => {
 });
 
 describe('operate/state: keypress -> intent (table-driven)', () => {
+  it('offers accept once and disables the session key for the selected single-call approval', () => {
+    const oneCall = reduce(stateWithTwoSessionsAndApprovals(), {
+      type: 'event',
+      event: {
+        threadId: 'thread-1',
+        eventId: 'evt-reports',
+        method: 'request.opened',
+        requestId: 'req-reports',
+        requestType: 'approval',
+        provider: 'claude',
+        title: 'Allow Reports',
+        payload: { toolName: 'mcp__reports__read', singleCallApproval: true },
+      },
+    });
+    const selected = reduce(oneCall, {
+      type: 'keypress',
+      key: key({ name: 'up' }),
+    });
+    const output = render(selected).join('\n');
+    expect(output).toContain('a:accept');
+    expect(output).not.toContain('s:accept-for-session');
+    expect(
+      reduce(selected, { type: 'keypress', key: key({ sequence: 's' }) })
+        .pendingIntent,
+    ).toBeNull();
+    expect(
+      reduce(selected, { type: 'keypress', key: key({ sequence: 'a' }) })
+        .pendingIntent,
+    ).toMatchObject({
+      requestId: 'req-reports',
+      expectedRequestEventId: 'evt-reports',
+      decision: 'accept',
+    });
+    expect(render(oneCall).join('\n')).toContain('s:accept-for-session');
+  });
+
   it('Tab cycles focus forward and emits move-focus(next), updating focusedThreadId', () => {
     const state = reduce(stateWithTwoSessionsAndApprovals(), {
       type: 'keypress',

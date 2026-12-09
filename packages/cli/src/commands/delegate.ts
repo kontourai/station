@@ -128,7 +128,11 @@ import {
   type OnRequestMode,
   resolveOnRequestMode,
 } from './model-options.js';
-import { buildApprovalsRespondCommand, shellQuote } from './session-client.js';
+import {
+  approvalDecisionPlaceholder,
+  buildApprovalsRespondCommand,
+  shellQuote,
+} from './session-client.js';
 
 const VALID_DECISIONS: ApprovalDecision[] = [
   'accept',
@@ -148,10 +152,11 @@ const VALID_DECISIONS: ApprovalDecision[] = [
 function buildDelegateRespondCommand(
   taskId: string,
   requestId: string,
+  singleCallApproval?: true,
 ): string {
   return `station delegate respond ${shellQuote(taskId)} ${shellQuote(
     requestId,
-  )} <accept|acceptForSession|decline|cancel>`;
+  )} ${approvalDecisionPlaceholder(singleCallApproval)}`;
 }
 
 /**
@@ -533,13 +538,8 @@ function formatStatusSummary(snapshot: DelegatedTaskSnapshot): string {
           : ''
       }`,
     );
-    // station#979: the ready-to-run command to answer it, mirroring
-    // chat/runtime's `station approvals respond` notice
-    // (session-client.ts's `printPendingRequestNotice`) — the decision
-    // itself is left as a placeholder since only the operator knows which
-    // of the four is correct.
     lines.push(
-      `Respond: ${buildDelegateRespondCommand(snapshot.taskId, snapshot.pendingRequest.id)}`,
+      `Respond: ${buildDelegateRespondCommand(snapshot.taskId, snapshot.pendingRequest.id, snapshot.pendingRequest.singleCallApproval)}`,
     );
   }
   lines.push(`Can interrupt: ${snapshot.canInterrupt}`);
@@ -698,6 +698,7 @@ async function checkOnRequestFail({
   const respondCommand = buildDelegateRespondCommand(
     taskId,
     snapshot.pendingRequest.id,
+    snapshot.pendingRequest.singleCallApproval,
   );
   if (jsonMode) {
     console.log(
@@ -1146,7 +1147,7 @@ async function runConversationContinuation(
             requestId: observed.pendingRequest.id,
             requestType: observed.pendingRequest.type ?? 'unknown',
             title: observed.pendingRequest.title ?? '',
-            respondCommand: `${buildDelegateRespondCommand(observed.taskId, observed.pendingRequest.id)} --on=${shellQuote(input.environment.id)}`,
+            respondCommand: `${buildDelegateRespondCommand(observed.taskId, observed.pendingRequest.id, observed.pendingRequest.singleCallApproval)} --on=${shellQuote(input.environment.id)}`,
           };
       } else {
         const observed = (
@@ -1160,6 +1161,7 @@ async function runConversationContinuation(
             respondCommand: buildApprovalsRespondCommand(
               receipt.sessionId,
               observed.requestId,
+              observed.singleCallApproval,
             ),
           };
       }
