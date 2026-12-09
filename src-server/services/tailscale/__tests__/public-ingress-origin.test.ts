@@ -1,13 +1,15 @@
-import { describe, expect, test } from 'vitest';
 import {
-  createPublicIngressOriginResolver,
   createTailscaleCli,
-  inspectServePort,
   parseMagicDnsHost,
   parseServeOwnedOrigins,
   parseServePublicOrigins,
   TAILSCALE_MACOS_APP_CLI,
   type TailscaleCliResult,
+} from '@kontourai/station-shared/tailscale';
+import { describe, expect, test } from 'vitest';
+import {
+  createPublicIngressOriginResolver,
+  inspectServePort,
 } from '../public-ingress-origin.js';
 
 /**

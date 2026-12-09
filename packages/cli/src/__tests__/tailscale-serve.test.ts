@@ -219,7 +219,7 @@ describe('Tailscale Serve pairing endpoint', () => {
     expect(command.calls).toHaveLength(2);
   });
 
-  test('refuses an unrecognized TCP 443 entry even when the Web proxy matches', async () => {
+  test('refuses an unrecognized TCP 443 entry even when the Web proxy matches (explicit 443)', async () => {
     const command = commandWith(
       JSON.stringify({
         TCP: { '443': { HTTPS: true, TCPForward: '127.0.0.1:22' } },
@@ -235,12 +235,13 @@ describe('Tailscale Serve pairing endpoint', () => {
       resolveTailscaleOfferEndpoint({
         localApiBase: LOCAL_API,
         environmentId: ENVIRONMENT_ID,
+        servePort: 443,
         dependencies: { command, probe: async () => 'same-station' },
       }),
     ).rejects.toThrow(/foreign or unrecognized mapping/);
   });
 
-  test('refuses a TCP-only HTTPS listener instead of overwriting it', async () => {
+  test('refuses a TCP-only HTTPS listener instead of overwriting it (explicit 443)', async () => {
     const command = commandWith(
       JSON.stringify({ TCP: { '443': { HTTPS: true } }, Web: {} }),
     );
@@ -249,13 +250,14 @@ describe('Tailscale Serve pairing endpoint', () => {
       resolveTailscaleOfferEndpoint({
         localApiBase: LOCAL_API,
         environmentId: ENVIRONMENT_ID,
+        servePort: 443,
         dependencies: { command, probe: async () => 'unreachable' },
       }),
     ).rejects.toThrow(/foreign or unrecognized mapping/);
     expect(command.calls).toHaveLength(2);
   });
 
-  test('refuses a matching root proxy with a shadowing path handler', async () => {
+  test('refuses a matching root proxy with a shadowing path handler (explicit 443)', async () => {
     const command = commandWith(
       JSON.stringify({
         TCP: { '443': { HTTPS: true } },
@@ -274,12 +276,13 @@ describe('Tailscale Serve pairing endpoint', () => {
       resolveTailscaleOfferEndpoint({
         localApiBase: LOCAL_API,
         environmentId: ENVIRONMENT_ID,
+        servePort: 443,
         dependencies: { command, probe: async () => 'same-station' },
       }),
     ).rejects.toThrow(/foreign or unrecognized mapping/);
   });
 
-  test('refuses duplicate case-variant listeners for the same HTTPS origin', async () => {
+  test('refuses duplicate case-variant listeners for the same HTTPS origin (explicit 443)', async () => {
     const command = commandWith(
       JSON.stringify({
         TCP: { '443': { HTTPS: true } },
@@ -298,6 +301,7 @@ describe('Tailscale Serve pairing endpoint', () => {
       resolveTailscaleOfferEndpoint({
         localApiBase: LOCAL_API,
         environmentId: ENVIRONMENT_ID,
+        servePort: 443,
         dependencies: { command, probe: async () => 'same-station' },
       }),
     ).rejects.toThrow(/foreign or unrecognized mapping/);
@@ -324,7 +328,7 @@ describe('Tailscale Serve pairing endpoint', () => {
     expect(command.calls.some((call) => call.includes('--bg'))).toBe(false);
   });
 
-  test('still refuses an identity-mismatched UI-proxy mapping', async () => {
+  test('still refuses an identity-mismatched UI-proxy mapping (explicit 443)', async () => {
     // The other direction of the same rule: port mismatch AND no live
     // identity proof stays fail-closed exactly as before.
     const command = commandWith(serveTo('http://127.0.0.1:3000'));
@@ -333,6 +337,7 @@ describe('Tailscale Serve pairing endpoint', () => {
       resolveTailscaleOfferEndpoint({
         localApiBase: LOCAL_API,
         environmentId: ENVIRONMENT_ID,
+        servePort: 443,
         dependencies: { command, probe: async () => 'unreachable' },
       }),
     ).rejects.toThrow(/not provably this Station/);
@@ -356,26 +361,28 @@ describe('Tailscale Serve pairing endpoint', () => {
     ]);
   });
 
-  test('refuses an unreachable proxy that targets a different local service', async () => {
+  test('refuses an unreachable proxy that targets a different local service (explicit 443)', async () => {
     const command = commandWith(serveTo('http://127.0.0.1:5000'));
 
     await expect(
       resolveTailscaleOfferEndpoint({
         localApiBase: LOCAL_API,
         environmentId: ENVIRONMENT_ID,
+        servePort: 443,
         dependencies: { command, probe: async () => 'unreachable' },
       }),
     ).rejects.toThrow(/not provably this Station/);
     expect(command.calls).toHaveLength(2);
   });
 
-  test('refuses a foreign mapping without leaking command stderr', async () => {
+  test('refuses a foreign mapping without leaking command stderr (explicit 443)', async () => {
     const command = commandWith(serveTo('http://127.0.0.1:5000'));
 
     await expect(
       resolveTailscaleOfferEndpoint({
         localApiBase: LOCAL_API,
         environmentId: ENVIRONMENT_ID,
+        servePort: 443,
         dependencies: { command, probe: async () => 'different-station' },
       }),
     ).rejects.toThrow(/different Station environment/);
@@ -396,6 +403,193 @@ describe('Tailscale Serve pairing endpoint', () => {
         dependencies: { command, probe: async () => 'unreachable' },
       }),
     ).rejects.toThrow(/MagicDNS is unavailable/);
+  });
+});
+
+/**
+ * `tailscale serve status --json` recorded on a macOS host where another app
+ * holds 443 and a Nightly Station holds 8443 (#6048). Host name replaced.
+ */
+const RECORDED_SERVE_STATUS = {
+  TCP: { '443': { HTTPS: true }, '8443': { HTTPS: true } },
+  Web: {
+    'station.tailnet.ts.net:443': {
+      Handlers: { '/': { Proxy: 'http://127.0.0.1:3773' } },
+    },
+    'station.tailnet.ts.net:8443': {
+      Handlers: { '/': { Proxy: 'http://127.0.0.1:38141' } },
+    },
+  },
+};
+
+/** What each published origin answers: a Station identity or nothing. */
+function probeByEndpoint(
+  answers: Record<string, 'same-station' | 'different-station'>,
+) {
+  return async (endpoint: string) => answers[endpoint] ?? 'unreachable';
+}
+
+describe('Tailscale Serve port without --tailscale-serve-port (#6048)', () => {
+  test('takes the first free port when 443 and 8443 serve something else, and says so', async () => {
+    const command = commandWith(JSON.stringify(RECORDED_SERVE_STATUS));
+
+    const result = await resolveTailscaleOfferEndpoint({
+      localApiBase: LOCAL_API,
+      environmentId: ENVIRONMENT_ID,
+      dependencies: {
+        command,
+        probe: probeByEndpoint({
+          [`${ORIGIN}:8443`]: 'different-station',
+        }),
+      },
+    });
+
+    expect(result).toEqual({
+      endpoint: `${ORIGIN}:8444`,
+      configured: true,
+      note: 'Tailscale Serve: HTTPS ports 443 and 8443 already serve something else, so this offer uses port 8444.',
+    });
+    // Only the free port is written; 443 and 8443 are never touched.
+    expect(command.calls.filter((call) => call.includes('--bg'))).toEqual([
+      ['serve', '--bg', '--https=8444', LOCAL_API],
+    ]);
+  });
+
+  test('reuses an address that already serves this Station instead of adding another', async () => {
+    const command = commandWith(
+      JSON.stringify({
+        TCP: { ...RECORDED_SERVE_STATUS.TCP, '8470': { HTTPS: true } },
+        Web: {
+          ...RECORDED_SERVE_STATUS.Web,
+          'station.tailnet.ts.net:8470': {
+            Handlers: { '/': { Proxy: LOCAL_API } },
+          },
+        },
+      }),
+    );
+
+    const result = await resolveTailscaleOfferEndpoint({
+      localApiBase: LOCAL_API,
+      environmentId: ENVIRONMENT_ID,
+      dependencies: {
+        command,
+        probe: probeByEndpoint({ [`${ORIGIN}:8470`]: 'same-station' }),
+      },
+    });
+
+    expect(result).toEqual({
+      endpoint: `${ORIGIN}:8470`,
+      configured: false,
+      note: "Tailscale Serve: reusing this Station's HTTPS address on port 8470.",
+    });
+    expect(command.calls.some((call) => call.includes('--bg'))).toBe(false);
+  });
+
+  test('prefers an existing address for this Station even when 443 is free', async () => {
+    const command = commandWith(
+      JSON.stringify({
+        TCP: { '8444': { HTTPS: true } },
+        Web: {
+          'station.tailnet.ts.net:8444': {
+            Handlers: { '/': { Proxy: LOCAL_API } },
+          },
+        },
+      }),
+    );
+
+    const result = await resolveTailscaleOfferEndpoint({
+      localApiBase: LOCAL_API,
+      environmentId: ENVIRONMENT_ID,
+      dependencies: {
+        command,
+        probe: probeByEndpoint({ [`${ORIGIN}:8444`]: 'same-station' }),
+      },
+    });
+
+    expect(result.endpoint).toBe(`${ORIGIN}:8444`);
+    expect(result.configured).toBe(false);
+  });
+
+  test('skips an address that points here but the server would not own (Funnel on)', async () => {
+    const command = commandWith(
+      JSON.stringify({
+        TCP: { '443': { HTTPS: true }, '8443': { HTTPS: true } },
+        Web: {
+          'station.tailnet.ts.net:443': {
+            Handlers: { '/': { Proxy: 'http://127.0.0.1:3773' } },
+          },
+          'station.tailnet.ts.net:8443': {
+            Handlers: { '/': { Proxy: LOCAL_API } },
+          },
+        },
+        AllowFunnel: { 'station.tailnet.ts.net:8443': true },
+      }),
+    );
+
+    const result = await resolveTailscaleOfferEndpoint({
+      localApiBase: LOCAL_API,
+      environmentId: ENVIRONMENT_ID,
+      dependencies: { command, probe: async () => 'unreachable' },
+    });
+
+    expect(result.endpoint).toBe(`${ORIGIN}:8444`);
+    expect(command.calls.at(-1)).toEqual([
+      'serve',
+      '--bg',
+      '--https=8444',
+      LOCAL_API,
+    ]);
+  });
+
+  test('keeps 443 and prints nothing extra when 443 is free', async () => {
+    const command = commandWith(emptyServe());
+
+    const result = await resolveTailscaleOfferEndpoint({
+      localApiBase: LOCAL_API,
+      environmentId: ENVIRONMENT_ID,
+      dependencies: { command, probe: async () => 'unreachable' },
+    });
+
+    expect(result).toEqual({ endpoint: ORIGIN, configured: true });
+  });
+
+  test('refuses without writing anything when every port it tries is taken', async () => {
+    const taken = (port: number) => [
+      `station.tailnet.ts.net:${port}`,
+      { Handlers: { '/': { Proxy: `http://127.0.0.1:${20_000 + port}` } } },
+    ];
+    const command = commandWith(
+      JSON.stringify({
+        Web: Object.fromEntries(
+          [443, 8443, 8444, 8445, 10000].map((port) => taken(port)),
+        ),
+      }),
+    );
+
+    await expect(
+      resolveTailscaleOfferEndpoint({
+        localApiBase: LOCAL_API,
+        environmentId: ENVIRONMENT_ID,
+        dependencies: { command, probe: async () => 'unreachable' },
+      }),
+    ).rejects.toThrow(
+      /Every HTTPS Serve port Station tries \(443, 8443, 8444, 8445, 10000\).*--tailscale-serve-port=<port>/,
+    );
+    expect(command.calls.some((call) => call.includes('--bg'))).toBe(false);
+  });
+
+  test('an explicit port keeps the strict refusal even when another port is free', async () => {
+    const command = commandWith(JSON.stringify(RECORDED_SERVE_STATUS));
+
+    await expect(
+      resolveTailscaleOfferEndpoint({
+        localApiBase: LOCAL_API,
+        environmentId: ENVIRONMENT_ID,
+        servePort: 443,
+        dependencies: { command, probe: async () => 'unreachable' },
+      }),
+    ).rejects.toThrow(/not provably this Station/);
+    expect(command.calls.some((call) => call.includes('--bg'))).toBe(false);
   });
 });
 

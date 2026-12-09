@@ -10,17 +10,23 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import {
+  activeLocalApiBase,
   activeLocalStationPath,
   publishActiveLocalStation,
   readActiveLocalStation,
   removeOwnedActiveLocalStation,
-} from '../commands/active-local-station.js';
+} from '../active-local-station.js';
 
 const roots: string[] = [];
 
-function record(value: unknown, mode = 0o600): string {
-  const root = mkdtempSync(join(tmpdir(), 'station-active-local-'));
+function freshRoot(prefix: string): string {
+  const root = mkdtempSync(join(tmpdir(), prefix));
   roots.push(root);
+  return root;
+}
+
+function record(value: unknown, mode = 0o600): string {
+  const root = freshRoot('station-active-local-');
   const path = join(root, 'active-local.json');
   writeFileSync(path, JSON.stringify(value), { mode });
   chmodSync(path, mode);
@@ -35,8 +41,7 @@ afterEach(() => {
 
 describe('active local Station record', () => {
   test('publishes a secured record and removes only the exact owner', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-active-local-home-'));
-    roots.push(root);
+    const root = freshRoot('station-active-local-home-');
     const owned = {
       apiBase: 'http://127.0.0.1:56050',
       ownerPid: process.pid,
@@ -57,8 +62,7 @@ describe('active local Station record', () => {
   });
 
   test('restores a replacement that lands after cleanup opens the owned record', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-active-local-race-'));
-    roots.push(root);
+    const root = freshRoot('station-active-local-race-');
     const owned = {
       apiBase: 'http://127.0.0.1:56050',
       ownerPid: process.pid,
@@ -80,6 +84,76 @@ describe('active local Station record', () => {
     expect(
       JSON.parse(readFileSync(activeLocalStationPath(root), 'utf8')),
     ).toEqual(replacement);
+  });
+
+  test('replaces any record by default, as station start always has', () => {
+    const root = freshRoot('station-active-local-replace-');
+    publishActiveLocalStation(
+      { apiBase: 'http://127.0.0.1:56050', ownerPid: process.pid },
+      root,
+    );
+    expect(
+      publishActiveLocalStation(
+        { apiBase: 'http://127.0.0.1:56051', ownerPid: process.pid + 1 },
+        root,
+        { isProcessAlive: () => true },
+      ),
+    ).toBe('published');
+    expect(
+      readActiveLocalStation({
+        path: activeLocalStationPath(root),
+        isProcessAlive: () => true,
+      }),
+    ).toBe('http://127.0.0.1:56051');
+  });
+
+  test('preserveLiveOwner keeps a different live owner and replaces a dead or same one', () => {
+    const root = freshRoot('station-active-local-preserve-');
+    const path = activeLocalStationPath(root);
+    publishActiveLocalStation(
+      { apiBase: 'http://127.0.0.1:56050', ownerPid: 4242 },
+      root,
+    );
+    const sidecar = { apiBase: 'http://127.0.0.1:56051', ownerPid: 4343 };
+
+    expect(
+      publishActiveLocalStation(sidecar, root, {
+        preserveLiveOwner: true,
+        isProcessAlive: () => true,
+      }),
+    ).toBe('preserved');
+    expect(readActiveLocalStation({ path, isProcessAlive: () => true })).toBe(
+      'http://127.0.0.1:56050',
+    );
+
+    expect(
+      publishActiveLocalStation(sidecar, root, {
+        preserveLiveOwner: true,
+        isProcessAlive: (pid) => pid !== 4242,
+      }),
+    ).toBe('published');
+    expect(readActiveLocalStation({ path, isProcessAlive: () => true })).toBe(
+      sidecar.apiBase,
+    );
+
+    expect(
+      publishActiveLocalStation(
+        { ...sidecar, apiBase: 'http://127.0.0.1:56052' },
+        root,
+        { preserveLiveOwner: true, isProcessAlive: () => true },
+      ),
+    ).toBe('published');
+  });
+
+  test.each([
+    ['127.0.0.1', 'http://127.0.0.1:43141'],
+    ['127.0.0.2', 'http://127.0.0.2:43141'],
+    ['0.0.0.0', 'http://127.0.0.1:43141'],
+    ['::', 'http://[::1]:43141'],
+    ['::1', 'http://[::1]:43141'],
+    ['192.168.1.20', 'http://127.0.0.1:43141'],
+  ])('records a %s listener as %s', (host, apiBase) => {
+    expect(activeLocalApiBase(host, 43141)).toBe(apiBase);
   });
 
   test('accepts an owner-safe live loopback origin', () => {
@@ -144,8 +218,7 @@ describe('active local Station record', () => {
       }),
     ).toBeUndefined();
 
-    const root = mkdtempSync(join(tmpdir(), 'station-active-local-link-'));
-    roots.push(root);
+    const root = freshRoot('station-active-local-link-');
     const target = record({
       schemaVersion: 1,
       apiBase: 'http://127.0.0.1:56050',
