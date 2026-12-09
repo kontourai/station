@@ -1,0 +1,7 @@
+{
+  "revision": "4a986e8775c604e08d73499177fbdf3134eb2e0f",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Only a projected inventory row for POST /api/me/layouts/from-plugin-pane was added; api.md already states a hidden plugin answers the same 404 as an uninstalled one.","inputs":["src-server/routes/plugins/plugin-identity-enumeration.ts"]}
+  ]
+}
