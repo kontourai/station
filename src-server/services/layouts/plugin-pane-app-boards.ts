@@ -26,7 +26,7 @@ export interface PluginPaneAppProvenance {
 /** The `config` key {@link PluginPaneAppProvenance} is stored under. */
 export const PLUGIN_PANE_APP_CONFIG_KEY = 'paneApp';
 
-export function readPluginPaneAppProvenance(
+function readPluginPaneAppProvenance(
   layout: Pick<LayoutConfig, 'config'>,
 ): PluginPaneAppProvenance | undefined {
   const value = layout.config[PLUGIN_PANE_APP_CONFIG_KEY];
