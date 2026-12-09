@@ -184,7 +184,7 @@ vi.mock(
 );
 
 vi.mock('../contexts/NavigationContext', () => ({
-  useNavigationActions: () => ({ navigate: navigationMocks.navigate }),
+  useNavigationActions: () => navigationMocks,
   useNavigation: () => ({
     setLayout: navigationMocks.setLayout,
     setConversation: navigationMocks.setConversation,
@@ -400,7 +400,10 @@ function availableFor(descriptorId: string) {
   };
 }
 
-async function renderProjectPage(waitForRenderTick = true) {
+async function renderProjectPage(
+  waitForRenderTick = true,
+  page: 'overview' | 'files' = 'overview',
+) {
   const values = new Map<string, string>();
   const store = new ConnectionStore({
     storage: {
@@ -425,7 +428,7 @@ async function renderProjectPage(waitForRenderTick = true) {
     view = render(
       <QueryClientProvider client={queryClient}>
         <ConnectionsProvider store={store}>
-          <ProjectPage slug="demo" />
+          <ProjectPage slug="demo" page={page} />
         </ConnectionsProvider>
       </QueryClientProvider>,
     );
@@ -493,10 +496,10 @@ describe('ProjectPage (#762 query-failure regression)', () => {
 
     await renderProjectPage();
 
-    expect(screen.getByText('Shared Demo Project')).toBeTruthy();
     expect(
-      screen.getByText('There is no shared work in this Project yet.'),
+      screen.getByRole('tablist', { name: 'Shared Demo Project views' }),
     ).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Tasks' })).toBeTruthy();
     expect(sdkMocks.sharedTaskQuery).toHaveBeenCalledTimes(1);
     expect(sdkMocks.operatorLayouts).not.toHaveBeenCalled();
     expect(sdkMocks.operatorGitStatus).not.toHaveBeenCalled();
@@ -514,7 +517,9 @@ describe('ProjectPage (#762 query-failure regression)', () => {
 
     await renderProjectPage();
 
-    expect(screen.getByRole('heading', { name: 'Channels' })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: 'Channels' }),
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'team, 2 unread' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /New channel/ })).toBeNull();
   });
@@ -581,67 +586,6 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     expect(sdkMocks.operatorGitStatus).not.toHaveBeenCalled();
   });
 
-  /**
-   * archive#3202. The sidebar badge is attached to the PROJECT, so the project
-   * page has to be able to discharge it — the page used to surface none of the
-   * sessions its own badge counted. "At the top" is the requirement, not a
-   * preference: it is the first thing the reader was sent here for.
-   */
-  test('leads the page with the live sessions the sidebar badge counts', async () => {
-    sdkMocks.sessions = [
-      {
-        threadId: 'waiting',
-        provider: 'claude',
-        controlMode: 'managed',
-        status: 'open',
-        projectSlug: 'demo',
-        assignedAgentSlug: 'codex',
-        displayTitle: 'Reply needed on the migration',
-        createdAt: '2026-08-02T19:00:00.000Z',
-        updatedAt: '2026-08-02T20:00:00.000Z',
-        lifecycleState: 'needs_input',
-        pendingReview: true,
-        answerability: { answerable: true },
-      },
-    ];
-
-    const { container } = await renderProjectPage();
-
-    const liveWork = container.querySelector('.project-page__live-work');
-    expect(liveWork).toBeTruthy();
-    expect(screen.getByText('Needs you · 1')).toBeTruthy();
-    expect(screen.getByText('Reply needed on the migration')).toBeTruthy();
-    // Above the existing content, not appended below it.
-    const open = container.querySelector('.project-page__layouts');
-    expect(open).toBeTruthy();
-    const position = (liveWork as Element).compareDocumentPosition(
-      open as Node,
-    );
-    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  test('shows no live-work section when nothing is in flight', async () => {
-    sdkMocks.sessions = [
-      {
-        threadId: 'finished',
-        provider: 'claude',
-        controlMode: 'managed',
-        status: 'open',
-        projectSlug: 'demo',
-        assignedAgentSlug: 'codex',
-        displayTitle: 'Finished and filed',
-        createdAt: '2026-08-02T19:00:00.000Z',
-        updatedAt: '2026-08-02T20:00:00.000Z',
-        lifecycleState: 'completed',
-        answerability: { answerable: true },
-      },
-    ];
-
-    const { container } = await renderProjectPage();
-
-    expect(container.querySelector('.project-page__live-work')).toBeNull();
-  });
-
   test('renders the loading placeholder while the project query is in flight', async () => {
     sdkMocks.project = undefined;
     sdkMocks.isLoading = true;
@@ -686,22 +630,6 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     expect(sdkMocks.refetch).toHaveBeenCalledTimes(1);
   });
 
-  test('keeps workspace add actions in the expandable workspace section', async () => {
-    await renderProjectPage();
-
-    expect(
-      screen.queryByRole('heading', { name: 'Workspace panes' }),
-    ).toBeNull();
-    fireEvent.click(screen.getByText('Open workspace'));
-    expect(screen.getByText('Workspace views')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '+ Add layout' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '+ Add pane' })).toBeTruthy();
-    // #765 F4: plain copy — no internal migration narrative in product copy.
-    expect(
-      screen.getByText('Workspace views open in this project.'),
-    ).toBeTruthy();
-  });
-
   // #1536 E8: the page carried a second grid listing every pane the
   // distribution installs — a catalog rendered as this project's state, and a
   // duplicate of the "+ Add pane" picker. The picker is now the only place the
@@ -713,19 +641,16 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     sdkMocks.paneInstances = [placed.instance];
     sdkMocks.paneAvailability = [availableFor(placed.descriptor.id)];
 
-    await renderProjectPage();
+    await renderProjectPage(true, 'files');
 
     // Not on the page: no card, no subsection label, no "Open Files" action.
     expect(screen.queryByText('Workspace panes')).toBeNull();
-    expect(screen.queryByText('Files')).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Open Files$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Files Add$/ })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: '+ Add pane' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
 
-    expect(
-      screen.getByRole('heading', { name: 'Add workspace pane' }),
-    ).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Open Files$/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Add a pane' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Files Add$/ })).toBeTruthy();
   });
 
   // #2465: the Device pane is host-global and dock-only (`supportedRegions:
@@ -741,29 +666,12 @@ describe('ProjectPage (#762 query-failure regression)', () => {
       availableFor(WORKSPACE_DEVICE_PANE_DESCRIPTOR.id),
     ];
 
-    await renderProjectPage();
-    fireEvent.click(screen.getByRole('button', { name: '+ Add pane' }));
+    await renderProjectPage(true, 'files');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
 
-    expect(screen.getByRole('button', { name: /^Open Files$/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Files Add$/ })).toBeTruthy();
     expect(screen.queryByText('Device')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Open Device$/ })).toBeNull();
-  });
-
-  // #1536 E4: with no layouts the section must say so once and keep the two
-  // actions that fix it, rather than render an empty band.
-  test('states the empty case once and keeps both add actions when the project has no layouts', async () => {
-    sdkMocks.layouts = [];
-
-    await renderProjectPage();
-
-    expect(screen.getByText('Nothing here yet')).toBeTruthy();
-    expect(
-      screen.getByText('Add a layout or a pane to open one in this project.'),
-    ).toBeTruthy();
-    expect(screen.getByRole('button', { name: '+ Add layout' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '+ Add pane' })).toBeTruthy();
-    // One affordance per action: the empty card does not repeat the header's.
-    expect(screen.queryByRole('button', { name: 'Add layout' })).toBeNull();
   });
 
   // archive#801 kept this shape: a layouts FAILURE is not emptiness, and it
@@ -776,19 +684,16 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     sdkMocks.paneAvailability = [availableFor(healthy.descriptor.id)];
     sdkMocks.paneInstances = [healthy.instance];
 
-    await renderProjectPage();
+    await renderProjectPage(true, 'files');
 
-    expect(screen.getByText("Couldn't load layouts")).toBeTruthy();
     expect(
-      screen.queryByRole('button', { name: /^Open Healthy pane$/ }),
+      screen.queryByRole('button', { name: /^Healthy pane Add$/ }),
     ).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: '+ Add pane' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /^Open Healthy pane$/ }),
-    );
-    const picker = screen.getByRole('dialog', { name: 'Add workspace pane' });
+    fireEvent.click(screen.getByRole('button', { name: /^Healthy pane Add$/ }));
+    const picker = screen.getByRole('dialog', { name: 'Add a pane' });
     expect(within(picker).getByRole('alert').textContent).toContain(
       "Couldn't load layouts.",
     );
@@ -816,9 +721,9 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     sdkMocks.paneAvailability = [availableFor(pane.descriptor.id)];
     sdkMocks.paneInstances = [pane.instance];
 
-    await renderProjectPage();
-    fireEvent.click(screen.getByRole('button', { name: '+ Add pane' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Open Terminal$/ }));
+    await renderProjectPage(true, 'files');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Terminal Add$/ }));
 
     expect(navigationMocks.setLayout).toHaveBeenCalledWith('demo', 'coding');
     expect(navigationMocks.navigate).toHaveBeenCalledWith(
@@ -848,8 +753,8 @@ describe('ProjectPage (#762 query-failure regression)', () => {
       },
     ];
     sdkMocks.paneInstances = [unavailable.instance];
-    await renderProjectPage();
-    fireEvent.click(screen.getByRole('button', { name: '+ Add pane' }));
+    await renderProjectPage(true, 'files');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
     expect(screen.getByText('Temporarily unavailable')).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', {
@@ -892,8 +797,8 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     sdkMocks.paneInstances = [contributed.instance];
     sdkMocks.paneAvailability = [availableFor(contributed.descriptor.id)];
 
-    await renderProjectPage();
-    fireEvent.click(screen.getByRole('button', { name: '+ Add pane' }));
+    await renderProjectPage(true, 'files');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
 
     const review = screen.getByRole('button', { name: 'Review and enable' });
     fireEvent.click(review);
@@ -905,24 +810,24 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     expect(navigationMocks.navigate).not.toHaveBeenCalledWith('/registry');
   });
 
-  test('keeps layout cards visible when the panes catalog fails, and reports the failure in the picker', async () => {
+  test('keeps view tabs visible when the panes catalog fails, and reports the failure in the picker', async () => {
     sdkMocks.layouts = [
       {
         id: 'coding',
-        slug: 'coding',
-        name: 'Coding',
-        type: 'coding',
+        slug: 'notes',
+        name: 'Notes',
+        type: 'default',
       },
     ];
     sdkMocks.paneCatalogError = true;
 
-    await renderProjectPage();
+    await renderProjectPage(true, 'files');
 
-    expect(screen.getByRole('button', { name: /Coding/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Notes' })).toBeTruthy();
     // A pane-catalog failure is not the project page's failure any more.
     expect(screen.queryByText("Couldn't load panes")).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: '+ Add pane' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
 
     // The Project room on the same page has its own Retry: ask the picker's.
     const failure = screen

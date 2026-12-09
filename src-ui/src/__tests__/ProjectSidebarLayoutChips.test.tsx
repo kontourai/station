@@ -76,7 +76,7 @@ const {
  * its own rather than being the silent default for every case here.
  */
 const DEMO_PROJECT_ID = '9f1d2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b';
-const CODING_LAYOUT_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+const NOTES_LAYOUT_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 const PROJECTS = [{ id: DEMO_PROJECT_ID, slug: 'demo', name: 'Demo' }];
 
 vi.mock('../contexts/ProjectsContext', () => ({
@@ -162,6 +162,8 @@ vi.mock('../hooks/useIsMobile', async (importActual) => ({
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useOrchestrationSessionsQuery: () => ({ data: [] }),
+  useTasksQuery: () => ({ data: [] }),
+  useModelConnectionsQuery: () => ({ data: [] }),
   useProjectLayoutsQuery: () => layouts,
   usePersonalLayoutsQuery: () => ({ data: [] }),
   useCreatePersonalLayoutMutation: () => ({
@@ -221,11 +223,11 @@ const CHAT_LAYOUT = {
   name: 'Chat',
   type: 'chat',
 };
-const CODING_LAYOUT = {
-  id: CODING_LAYOUT_ID,
-  slug: 'code',
-  name: 'Coding',
-  type: 'coding',
+const NOTES_LAYOUT = {
+  id: NOTES_LAYOUT_ID,
+  slug: 'notes',
+  name: 'Notes',
+  type: 'default',
 };
 const TASKS_LAYOUT = {
   id: '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f',
@@ -239,7 +241,7 @@ function renderSidebar(ui: ReactElement) {
 }
 
 function chipRow() {
-  return screen.getByRole('toolbar', { name: 'Demo layouts' });
+  return screen.getByRole('toolbar', { name: 'Demo views' });
 }
 
 function chip(name: string): HTMLButtonElement {
@@ -251,7 +253,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
     navState.selectedProject = 'demo';
     navState.selectedProjectLayout = null;
     navState.pathname = '/projects/demo';
-    layouts.data = [CODING_LAYOUT, TASKS_LAYOUT, CHAT_LAYOUT];
+    layouts.data = [NOTES_LAYOUT, TASKS_LAYOUT, CHAT_LAYOUT];
     boardAvailability.data = { hasBuilderRun: false };
     navigate.mockClear();
     setProject.mockClear();
@@ -264,43 +266,43 @@ describe('project layout chips in the real sidebar (#2063)', () => {
 
   test('the layouts render as one labelled chip row naming their project', async () => {
     renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('toolbar', { name: 'Demo layouts' });
+    await screen.findByRole('toolbar', { name: 'Demo views' });
 
     const row = chipRow();
     // The label names the project, so a reader landing on the row from
     // anywhere in a panel of several projects knows whose layouts these are.
-    expect(row.getAttribute('aria-label')).toBe('Demo layouts');
+    expect(row.getAttribute('aria-label')).toBe('Demo views');
     expect(row.getAttribute('aria-orientation')).toBe('vertical');
     expect(
       Array.from(row.querySelectorAll('button')).map((b) => b.textContent),
-    ).toEqual(['Coding', 'Tasks', 'Chat']);
+    ).toEqual(['Overview', 'Tasks', 'Notes', 'Chat']);
   });
 
   test('the row is one tab stop and arrow keys move between the chips', async () => {
     renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('toolbar', { name: 'Demo layouts' });
+    await screen.findByRole('toolbar', { name: 'Demo views' });
 
     // Exactly one chip is tabbable; the rest are reachable only by arrowing.
     const tabbable = Array.from(chipRow().querySelectorAll('button')).filter(
       (button) => button.tabIndex === 0,
     );
-    expect(tabbable.map((button) => button.textContent)).toEqual(['Coding']);
+    expect(tabbable.map((button) => button.textContent)).toEqual(['Overview']);
 
-    chip('Coding').focus();
+    chip('Overview').focus();
     fireEvent.keyDown(chipRow(), { key: 'ArrowDown' });
     expect(document.activeElement).toBe(chip('Tasks'));
     expect(chip('Tasks').tabIndex).toBe(0);
-    expect(chip('Coding').tabIndex).toBe(-1);
+    expect(chip('Overview').tabIndex).toBe(-1);
 
     fireEvent.keyDown(chipRow(), { key: 'ArrowUp' });
-    expect(document.activeElement).toBe(chip('Coding'));
+    expect(document.activeElement).toBe(chip('Overview'));
 
     // Wrapping, so End/Home are not the only way to the ends.
     fireEvent.keyDown(chipRow(), { key: 'ArrowUp' });
     expect(document.activeElement).toBe(chip('Chat'));
 
     fireEvent.keyDown(chipRow(), { key: 'Home' });
-    expect(document.activeElement).toBe(chip('Coding'));
+    expect(document.activeElement).toBe(chip('Overview'));
     fireEvent.keyDown(chipRow(), { key: 'End' });
     expect(document.activeElement).toBe(chip('Chat'));
   });
@@ -309,14 +311,14 @@ describe('project layout chips in the real sidebar (#2063)', () => {
     navState.selectedProjectLayout = 'tasks';
     navState.pathname = '/projects/demo/layouts/tasks';
     renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('toolbar', { name: 'Demo layouts' });
+    await screen.findByRole('toolbar', { name: 'Demo views' });
 
     expect(chip('Tasks').getAttribute('aria-current')).toBe('page');
-    expect(chip('Coding').getAttribute('aria-current')).toBeNull();
+    expect(chip('Notes').getAttribute('aria-current')).toBeNull();
     expect(chip('Chat').getAttribute('aria-current')).toBeNull();
     // Tab lands on the layout the reader is looking at, not on the first chip.
     expect(chip('Tasks').tabIndex).toBe(0);
-    expect(chip('Coding').tabIndex).toBe(-1);
+    expect(chip('Notes').tabIndex).toBe(-1);
   });
 
   /**
@@ -328,14 +330,14 @@ describe('project layout chips in the real sidebar (#2063)', () => {
    * the claim the test above makes.
    */
   test('the tab stop follows the current layout when the route changes elsewhere', async () => {
-    navState.selectedProjectLayout = 'code';
-    navState.pathname = '/projects/demo/layouts/code';
+    navState.selectedProjectLayout = 'notes';
+    navState.pathname = '/projects/demo/layouts/notes';
     renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('toolbar', { name: 'Demo layouts' });
+    await screen.findByRole('toolbar', { name: 'Demo views' });
 
     // The reader arrows away from the routed chip, taking the stop with them.
-    chip('Coding').focus();
-    fireEvent.keyDown(chipRow(), { key: 'ArrowDown' });
+    chip('Notes').focus();
+    fireEvent.keyDown(chipRow(), { key: 'ArrowUp' });
     expect(document.activeElement).toBe(chip('Tasks'));
     expect(chip('Tasks').tabIndex).toBe(0);
 
@@ -361,7 +363,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
    */
   test('the Chat chip selects the chat layout, the one App suspends ambient regions for', async () => {
     renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('toolbar', { name: 'Demo layouts' });
+    await screen.findByRole('toolbar', { name: 'Demo views' });
 
     fireEvent.click(chip('Chat'));
 
@@ -374,25 +376,25 @@ describe('project layout chips in the real sidebar (#2063)', () => {
 
   test('a plain layout chip selects its own layout', async () => {
     renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('toolbar', { name: 'Demo layouts' });
+    await screen.findByRole('toolbar', { name: 'Demo views' });
 
-    fireEvent.click(chip('Coding'));
-    expect(setLayout).toHaveBeenCalledWith('demo', 'code');
+    fireEvent.click(chip('Notes'));
+    expect(setLayout).toHaveBeenCalledWith('demo', 'notes');
   });
 
   /** The synthesized Board entry keeps its place, now as a chip. */
   test('the Board shortcut joins the chips when the server reports a Builder run', async () => {
     boardAvailability.data = { hasBuilderRun: true };
     renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('toolbar', { name: 'Demo layouts' });
+    await screen.findByRole('toolbar', { name: 'Demo views' });
 
     expect(
       Array.from(chipRow().querySelectorAll('button')).map(
         (b) => b.textContent,
       ),
-    ).toEqual(['Board', 'Coding', 'Tasks', 'Chat']);
+    ).toEqual(['Overview', 'Tasks', 'Session board', 'Notes', 'Chat']);
 
-    fireEvent.click(chip('Board'));
+    fireEvent.click(chip('Session board'));
     expect(navigate).toHaveBeenCalledWith('/projects/demo/session-board');
   });
 
@@ -400,16 +402,17 @@ describe('project layout chips in the real sidebar (#2063)', () => {
     boardAvailability.data = { hasBuilderRun: true };
     navState.pathname = '/projects/demo/session-board';
     renderSidebar(<ProjectSidebar />);
-    await screen.findByRole('toolbar', { name: 'Demo layouts' });
+    await screen.findByRole('toolbar', { name: 'Demo views' });
 
-    expect(chip('Board').getAttribute('aria-current')).toBe('page');
+    expect(chip('Session board').getAttribute('aria-current')).toBe('page');
   });
 
-  test('a project with no layouts renders no chip row at all', () => {
+  test('a project with no layouts still offers Overview', () => {
     layouts.data = [];
     renderSidebar(<ProjectSidebar />);
 
-    expect(screen.queryByRole('toolbar', { name: 'Demo layouts' })).toBeNull();
+    expect(chip('Overview').getAttribute('aria-current')).toBe('page');
+    expect(chipRow().querySelectorAll('button')).toHaveLength(1);
   });
 
   /**
@@ -463,9 +466,9 @@ describe('project layout chips in the real sidebar (#2063)', () => {
     test('right-clicking a chip offers the regions, and Right opens that Layout there', async () => {
       renderSidebar(<ProjectSidebar />);
 
-      await openChipMenu('Coding');
+      await openChipMenu('Notes');
       const surface = menu();
-      expect(surface?.getAttribute('aria-label')).toBe('Coding actions');
+      expect(surface?.getAttribute('aria-label')).toBe('Notes actions');
       expect(
         Array.from(surface?.querySelectorAll('[role="menuitem"]') ?? []).map(
           (row) => row.textContent,
@@ -480,7 +483,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
       // The id carries its project, which is why a region can hold another
       // project's Layout (#2157). Both halves are the server's own ids.
       expect(openSurfaceInRegion).toHaveBeenCalledWith(
-        `layout:${DEMO_PROJECT_ID}/${CODING_LAYOUT_ID}`,
+        `layout:${DEMO_PROJECT_ID}/${NOTES_LAYOUT_ID}`,
         { region: 'right' },
       );
       expect(menu()).toBeNull();
@@ -495,7 +498,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
      */
     test('the menu is a sibling of the strip, and the strip keeps its single tab stop', async () => {
       renderSidebar(<ProjectSidebar />);
-      expect(tabStops()).toEqual(['Coding']);
+      expect(tabStops()).toEqual(['Overview']);
 
       await openChipMenu('Tasks');
       const surface = menu();
@@ -511,7 +514,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
 
     test('Escape closes the menu and returns focus to the chip', async () => {
       renderSidebar(<ProjectSidebar />);
-      const target = await openChipMenu('Coding');
+      const target = await openChipMenu('Notes');
 
       act(() => {
         fireEvent.keyDown(document.activeElement ?? document.body, {
@@ -536,11 +539,11 @@ describe('project layout chips in the real sidebar (#2063)', () => {
       boardAvailability.data = { hasBuilderRun: true };
       renderSidebar(<ProjectSidebar />);
 
-      await openChipMenu('Board');
+      await openChipMenu('Session board');
       expect(menu()).toBeNull();
       // The chip beside it does have them, so this is the Board chip's own
       // answer rather than the menu being broken for every chip.
-      await openChipMenu('Coding');
+      await openChipMenu('Notes');
       expect(menu()).not.toBeNull();
     });
 
@@ -550,12 +553,12 @@ describe('project layout chips in the real sidebar (#2063)', () => {
       // next to it still does, so the absence belongs to the id rather than to
       // a menu that stopped working for this case.
       layouts.data = [
-        { id: 'l1', slug: 'code', name: 'Coding', type: 'coding' },
+        { id: 'l1', slug: 'notes', name: 'Notes', type: 'default' },
         TASKS_LAYOUT,
       ];
       renderSidebar(<ProjectSidebar />);
 
-      await openChipMenu('Coding');
+      await openChipMenu('Notes');
       expect(menu()).toBeNull();
       expect(openSurfaceInRegion).not.toHaveBeenCalled();
 
@@ -575,7 +578,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
       setViewportWidth(500);
       renderSidebar(<ProjectSidebar />);
 
-      await openChipMenu('Coding');
+      await openChipMenu('Notes');
       const surface = menu();
       expect(
         Array.from(surface?.querySelectorAll('[role="menuitem"]') ?? []).map(
@@ -589,7 +592,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
         );
       });
       expect(openSurfaceInRegion).toHaveBeenCalledWith(
-        `layout:${DEMO_PROJECT_ID}/${CODING_LAYOUT_ID}`,
+        `layout:${DEMO_PROJECT_ID}/${NOTES_LAYOUT_ID}`,
         { region: 'bottom' },
       );
     });
@@ -602,7 +605,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
      */
     test('Shift+Enter on the strip opens the menu for the chip holding the tab stop', async () => {
       renderSidebar(<ProjectSidebar />);
-      chip('Coding').focus();
+      chip('Notes').focus();
       fireEvent.keyDown(chipRow(), { key: 'ArrowDown' });
       expect(document.activeElement).toBe(chip('Tasks'));
 
@@ -661,7 +664,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
 
     test('a plain click still selects the layout', async () => {
       renderSidebar(<ProjectSidebar />);
-      await openChipMenu('Coding');
+      await openChipMenu('Notes');
       act(() => {
         fireEvent.click(screen.getByRole('menuitem', { name: 'Open in Left' }));
       });
@@ -669,8 +672,8 @@ describe('project layout chips in the real sidebar (#2063)', () => {
       // region is not also a navigation away from where the reader is.
       expect(setLayout).not.toHaveBeenCalled();
 
-      fireEvent.click(chip('Coding'));
-      expect(setLayout).toHaveBeenCalledWith('demo', 'code');
+      fireEvent.click(chip('Notes'));
+      expect(setLayout).toHaveBeenCalledWith('demo', 'notes');
     });
   });
 });

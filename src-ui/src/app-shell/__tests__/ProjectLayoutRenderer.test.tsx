@@ -36,7 +36,7 @@ import type { WorkspacePaneHostDocumentV1 } from '@kontourai/station-contracts/w
 import { paneAdaptationFromLayoutTab } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { type ReactNode, useEffect } from 'react';
+import { type ComponentProps, type ReactNode, useEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { captureTroubleshootSeeds } from '../../components/troubleshoot/__tests__/captureTroubleshootSeeds';
@@ -61,36 +61,9 @@ function withQueryClient(ui: ReactNode) {
   );
 }
 
-/**
- * The error the REAL layout fetcher (`getProjectLayout`, through
- * `unwrapProjectResponse`) throws for a given answer — the query hook's
- * `error`, built the way production builds it rather than by hand.
- */
-async function realLayoutError(
-  status: number,
-  body: unknown,
-): Promise<unknown> {
-  const { getProjectLayout } = await vi.importActual<
-    typeof import('@kontourai/station-sdk/client')
-  >('@kontourai/station-sdk/client');
-  const previous = globalThis.fetch;
-  globalThis.fetch = (async () =>
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { 'content-type': 'application/json' },
-    })) as typeof fetch;
-  try {
-    return await getProjectLayout(
-      'http://station.test',
-      'demo',
-      'review',
-    ).catch((caught: unknown) => caught);
-  } finally {
-    globalThis.fetch = previous;
-  }
-}
 const catalogMock = vi.fn();
 const navigationMock = vi.hoisted(() => ({
+  navigate: vi.fn(),
   setLayout: vi.fn(),
   setDockState: vi.fn(),
   updateParams: vi.fn(),
@@ -118,7 +91,6 @@ const trustedPluginLayoutMock = vi.hoisted(() => vi.fn());
 const pluginBoundaryMock = vi.hoisted(() => vi.fn());
 /** Every call to a layout-PLACEMENT seam, in call order. Asserted empty by the
  *  unplaced-Review case; hoisted because the SDK mock factory closes over it. */
-const placementCalls = vi.hoisted(() => [] as string[]);
 
 vi.mock('../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => new Set(['browser-experience']),
@@ -147,23 +119,6 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   telemetry: { track: telemetryTrackMock },
   // The Browser launcher's default transport; never called by these tests.
   authenticatedFetch: vi.fn(),
-  // The two seams a "materialize the builtin" implementation would actually
-  // reach for — `POST /:slug/layouts/apply` is only callable through these.
-  // Recorded rather than stubbed silently, so "places nothing" is a claim
-  // about the placement API and not about a `fetch` the mocked SDK can never
-  // reach (#2065 delta review MED-C).
-  applyProjectLayout: (...args: unknown[]) => {
-    placementCalls.push(`applyProjectLayout(${args.slice(1).join(', ')})`);
-    return Promise.resolve({});
-  },
-  useApplyProjectLayoutMutation: (projectSlug: string) => ({
-    mutate: (layoutId: string) => {
-      placementCalls.push(
-        `useApplyProjectLayoutMutation(${projectSlug}).mutate(${layoutId})`,
-      );
-    },
-    isPending: false,
-  }),
   // The rail's Diff badge reads the git status passively; unknown here.
   useGitStatusQuery: () => ({ data: undefined }),
   useProjectLayoutQuery: (...args: unknown[]) => {
@@ -441,6 +396,7 @@ vi.mock('../../views/LayoutView', () => ({
 // compares against at runtime, so `instanceof` really discriminates here.
 import { StationHttpError } from '@kontourai/station-sdk';
 import {
+  LayoutStackHost,
   ProjectLayoutRenderer,
   resolveBuiltinCodingPanePopOut,
 } from '../ProjectLayoutRenderer';
@@ -462,6 +418,36 @@ function drillIntoHostPane(instanceId?: string) {
   );
 }
 
+// Cover the stack host here, separately from the route that retires Coding.
+function BuiltinStackFixture({
+  projectSlug,
+  layoutSlug,
+}: {
+  projectSlug: string;
+  layoutSlug: string;
+}) {
+  const record = layoutQueryMock(projectSlug, layoutSlug)?.data as
+    | ComponentProps<typeof LayoutStackHost>['layout']
+    | undefined;
+  if (!record) throw new Error('Missing stack layout fixture');
+  const control = (value: unknown) =>
+    value === 'compare' || value === 'composition' ? value : 'legacy';
+  return (
+    <LayoutStackHost
+      projectSlug={projectSlug}
+      layoutSlug={layoutSlug}
+      layout={{ ...record, id: record.id ?? `layout:${layoutSlug}` }}
+      drillIns={[]}
+      stackName="Coding"
+      builtinCoding={{
+        file: control(record.config?.workspaceCompositionFilePane),
+        diff: control(record.config?.workspaceCompositionDiffPane),
+        evidence: control(record.config?.workspaceCompositionEvidencePanes),
+      }}
+    />
+  );
+}
+
 describe('ProjectLayoutRenderer', () => {
   afterEach(() => {
     deviceSettingsStore.resetMany([
@@ -473,11 +459,22 @@ describe('ProjectLayoutRenderer', () => {
     navigationStore.navigate('/', { pane: null, paneScope: null });
   });
 
+  test('the stored Coding address opens Chats filtered to the owning project', () => {
+    navigationMock.navigate.mockClear();
+    catalogMock.mockClear();
+    layoutQueryMock.mockReturnValue({ data: { type: 'coding', config: {} } });
+
+    render(<ProjectLayoutRenderer projectSlug="demo" layoutSlug="code" />);
+
+    expect(navigationMock.navigate).toHaveBeenCalledWith('/chats', {
+      project: 'demo',
+    });
+    expect(catalogMock).not.toHaveBeenCalled();
+  });
+
   /**
-   * App suspends the dock's Chat as soon as it knows the route is the
-   * built-in Coding layout, so every state before the pane host mounts must
-   * still show the centre's Chat — exactly one — with the state beside it,
-   * and answer "show Chat" (⌘D) so nothing falls back to the dock.
+   * Before the pane host mounts, the stack centre stays usable alongside its
+   * catalog state and answers the show-Chat command.
    */
   test.each([
     [
@@ -496,7 +493,7 @@ describe('ProjectLayoutRenderer', () => {
     mobileMock.mockReturnValue(false);
     chatWorkspacePaneMock.mockClear();
     layoutQueryMock.mockReturnValue({ data: { type: 'coding', config: {} } });
-    render(<ProjectLayoutRenderer projectSlug="demo" layoutSlug="coding" />);
+    render(<BuiltinStackFixture projectSlug="demo" layoutSlug="coding" />);
 
     expect(screen.getAllByTestId('coding-center-chat')).toHaveLength(1);
     expect(screen.getByText(text)).toBeTruthy();
@@ -505,7 +502,7 @@ describe('ProjectLayoutRenderer', () => {
   test('keeps a catalog-missing Coding workspace unavailable instead of mounting another shell', () => {
     catalogMock.mockReturnValue({ entries: [] });
     layoutQueryMock.mockReturnValue({ data: { type: 'coding', config: {} } });
-    render(<ProjectLayoutRenderer projectSlug="demo" layoutSlug="coding" />);
+    render(<BuiltinStackFixture projectSlug="demo" layoutSlug="coding" />);
     expect(screen.getByRole('alert').textContent).toContain(
       'Coding workspace unavailable',
     );
@@ -542,7 +539,7 @@ describe('ProjectLayoutRenderer', () => {
       refetch,
     });
     layoutQueryMock.mockReturnValue({ data: { type: 'coding', config: {} } });
-    render(<ProjectLayoutRenderer projectSlug="demo" layoutSlug="coding" />);
+    render(<BuiltinStackFixture projectSlug="demo" layoutSlug="coding" />);
 
     expect(screen.getByRole('alert').textContent).toContain(
       'The pane renderer is currently unavailable.',
@@ -582,7 +579,7 @@ describe('ProjectLayoutRenderer', () => {
     });
     layoutQueryMock.mockReturnValue({ data: { type: 'coding', config: {} } });
 
-    render(<ProjectLayoutRenderer projectSlug="demo" layoutSlug="coding" />);
+    render(<BuiltinStackFixture projectSlug="demo" layoutSlug="coding" />);
 
     expect(screen.getByRole('alert').textContent).toContain(
       'The pane renderer is currently unavailable.',
@@ -612,170 +609,7 @@ describe('ProjectLayoutRenderer', () => {
     expect(screen.getByText('Review rendered for demo')).toBeTruthy();
   });
 
-  /**
-   * #2065 HIGH-2. Nothing materializes the builtin layouts: a project gains
-   * `layouts/review.json` only after someone runs Add layout, and a real
-   * project carries `coding.json` and nothing else. So every href the inbox,
-   * Starter work and the retired `/review-queue` redirect mint into Review
-   * pointed at a 404 — a route the global queue answered for every project.
-   *
-   * The half this case does NOT carry: that the mounted layout opens on the
-   * receipt the link names. That is ReviewLayout's own reading of
-   * `window.location.search`, pinned by "opens a ?receipt= deep link on that
-   * receipt's findings" in `components/review/__tests__/ReviewLayout.test.tsx`
-   * — asserting it against this file's stub adapter would assert the stub.
-   */
-  test('a Project that never placed Review still opens the deep link, and places nothing (#2065)', () => {
-    placementCalls.length = 0;
-    try {
-      window.history.replaceState(
-        {},
-        '',
-        '/projects/demo/layouts/review?receipt=receipt-7',
-      );
-      // Exactly what the API answers for a Project with no `review.json`.
-      layoutQueryMock.mockReturnValue({
-        data: undefined,
-        isLoading: false,
-        error: new StationHttpError(404, 'Layout not found'),
-      });
-
-      render(<ProjectLayoutRenderer projectSlug="demo" layoutSlug="review" />);
-
-      expect(screen.getByText('Review rendered for demo')).toBeTruthy();
-      expect(screen.queryByText('Current layout view')).toBeNull();
-      // No silent placement: the Project's layout chips must still list only
-      // what somebody actually added, so resolving the definition may not
-      // write one. Asserted against the placement API itself — the mocked
-      // SDK is the only route to `POST /:slug/layouts/apply`, so a `fetch`
-      // spy here would observe nothing whatever the implementation did.
-      expect(placementCalls).toEqual([]);
-    } finally {
-      window.history.replaceState({}, '', '/');
-    }
-  });
-
-  test('an unplaced Review is the API\u2019s 404, never a request still in flight (#2065)', () => {
-    // The discriminating case for the `isLayoutRecordAbsent` gate. Without it
-    // the first render of ANY review link — before the query answers — mounts
-    // the builtin, which would flash it over a placed plugin layout and make
-    // the hijack case above pass only after a round trip.
-    layoutQueryMock.mockReturnValue({
-      data: undefined,
-      isLoading: true,
-      error: null,
-    });
-
-    render(<ProjectLayoutRenderer projectSlug="demo" layoutSlug="review" />);
-
-    expect(screen.getByText('Current layout view')).toBeTruthy();
-    expect(screen.queryByText('Review rendered for demo')).toBeNull();
-  });
-
-  test('re-checking an unplaced Review keeps the workbench mounted instead of flickering', () => {
-    layoutQueryMock.mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: new StationHttpError(404, 'Layout not found'),
-      errorUpdatedAt: 1,
-      fetchStatus: 'idle',
-    });
-    const view = render(
-      <ProjectLayoutRenderer projectSlug="demo" layoutSlug="review" />,
-    );
-    expect(screen.getByText('Review rendered for demo')).toBeTruthy();
-
-    // What TanStack reports once a refetch of the 404 starts.
-    layoutQueryMock.mockReturnValue({
-      data: undefined,
-      isLoading: true,
-      error: null,
-      errorUpdatedAt: 1,
-      fetchStatus: 'fetching',
-    });
-    view.rerender(
-      <ProjectLayoutRenderer projectSlug="demo" layoutSlug="review" />,
-    );
-
-    expect(screen.getByText('Review rendered for demo')).toBeTruthy();
-    expect(screen.queryByText('Current layout view')).toBeNull();
-  });
-
-  test('a Review request that failed for any other reason is not an unplaced layout (#2065)', () => {
-    // A 500 or a dead server means Station could not ASK whether the layout is
-    // placed. Substituting the builtin there would answer a question nobody
-    // answered, and hide the outage behind a working-looking page.
-    layoutQueryMock.mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: new StationHttpError(500, 'boom'),
-    });
-
-    render(<ProjectLayoutRenderer projectSlug="demo" layoutSlug="review" />);
-
-    expect(screen.getByText('Current layout view')).toBeTruthy();
-    expect(screen.queryByText('Review rendered for demo')).toBeNull();
-  });
-
-  test('a 200 envelope saying the layout is missing counts as unplaced (#2065)', async () => {
-    // On a 200 carrying `{"success":false,...}`, the REAL layout fetcher
-    // throws a StationHttpError whose status is the observed 200 (#2708 A-2).
-    // A 2xx status says nothing about absence, so the message tail classifies
-    // it — the carve-out in `isLayoutRecordAbsent`.
-    layoutQueryMock.mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: await realLayoutError(200, {
-        success: false,
-        error: 'Layout not found',
-      }),
-    });
-
-    render(<ProjectLayoutRenderer projectSlug="demo" layoutSlug="review" />);
-
-    expect(screen.getByText('Review rendered for demo')).toBeTruthy();
-  });
-
-  test('a missing PROJECT is not a Project with an unplaced Review (#2065)', async () => {
-    // `projectReadFailure` answers 404 for both resources and names which one
-    // in the envelope. A link into a deleted or renamed Project must say so,
-    // not render an empty Review workbench for a Project that is not there.
-    layoutQueryMock.mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: await realLayoutError(404, {
-        success: false,
-        error: 'Project not found',
-      }),
-    });
-
-    render(<ProjectLayoutRenderer projectSlug="gone" layoutSlug="review" />);
-
-    expect(screen.getByText('Current layout view')).toBeTruthy();
-    expect(screen.queryByText('Review rendered for gone')).toBeNull();
-  });
-
-  test('a 200 envelope saying the PROJECT is missing is not unplaced (#2065)', async () => {
-    // The fourth corner: the other two cases cover a failure-status missing
-    // Project and a 2xx missing Layout. This is the one the predicate reads
-    // entirely off the message, with no failure status to fall back on, so it
-    // is where a wording change would land first.
-    layoutQueryMock.mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: await realLayoutError(200, {
-        success: false,
-        error: 'Project not found',
-      }),
-    });
-
-    render(<ProjectLayoutRenderer projectSlug="gone" layoutSlug="review" />);
-
-    expect(screen.getByText('Current layout view')).toBeTruthy();
-    expect(screen.queryByText('Review rendered for gone')).toBeNull();
-  });
-
-  test('only Review resolves unplaced \u2014 a missing coding layout is still missing (#2065)', () => {
+  test('a missing layout retains the missing-layout surface', () => {
     // The scope line. `coding` and `tasks` read persisted configuration, so an
     // absent record is not an empty one for them; if this ever goes green the
     // fallback has generalized past what its docblock claims.
@@ -903,7 +737,7 @@ describe('ProjectLayoutRenderer', () => {
     catalogMock.mockReturnValue({ isLoading: true, entries: [] });
     layoutQueryMock.mockReturnValue({ data: { type: 'coding', config: {} } });
 
-    render(<ProjectLayoutRenderer projectSlug="demo" layoutSlug="coding" />);
+    render(<BuiltinStackFixture projectSlug="demo" layoutSlug="coding" />);
 
     expect(
       screen.getByRole('status', { name: 'Loading coding workspace panes' }),
@@ -915,7 +749,7 @@ describe('ProjectLayoutRenderer', () => {
     catalogMock.mockReturnValue({ isError: true, entries: [], refetch });
     layoutQueryMock.mockReturnValue({ data: { type: 'coding', config: {} } });
 
-    render(<ProjectLayoutRenderer projectSlug="demo" layoutSlug="coding" />);
+    render(<BuiltinStackFixture projectSlug="demo" layoutSlug="coding" />);
 
     expect(screen.getByRole('alert').textContent).toContain(
       "Couldn't load coding workspace",
@@ -965,7 +799,7 @@ describe('ProjectLayoutRenderer', () => {
     layoutQueryMock.mockReturnValue({ data: { type: 'coding', config: {} } });
 
     render(
-      <ProjectLayoutRenderer projectSlug="project-route" layoutSlug="coding" />,
+      <BuiltinStackFixture projectSlug="project-route" layoutSlug="coding" />,
     );
 
     expect(screen.queryByText("Couldn't load coding workspace")).toBeNull();
@@ -1079,14 +913,14 @@ describe('ProjectLayoutRenderer', () => {
     layoutQueryMock.mockReturnValue({ data: { type: 'coding', config: {} } });
 
     render(
-      <ProjectLayoutRenderer projectSlug="kontour-ai" layoutSlug="coding" />,
+      <BuiltinStackFixture projectSlug="kontour-ai" layoutSlug="coding" />,
     );
 
     drillIntoHostPane();
     expect(screen.getByText(/Hosted 3008a697/)).toBeTruthy();
     // Files, diff and terminal remain available with previews off.
     expect(screen.getByText(/instances 3/)).toBeTruthy();
-    expect(screen.getByText('Diff unavailable')).toBeTruthy();
+    expect(screen.getByText('Changes unavailable')).toBeTruthy();
     expect(
       screen.getByText(/Choose a Git repository before opening this pane/),
     ).toBeTruthy();
@@ -1179,7 +1013,7 @@ describe('ProjectLayoutRenderer', () => {
     const view = render(
       withQueryClient(
         <ConnectionsProvider>
-          <ProjectLayoutRenderer
+          <BuiltinStackFixture
             projectSlug="project-route"
             layoutSlug="coding"
           />
@@ -1247,7 +1081,7 @@ describe('ProjectLayoutRenderer', () => {
     render(
       withQueryClient(
         <ConnectionsProvider>
-          <ProjectLayoutRenderer
+          <BuiltinStackFixture
             projectSlug="project-route"
             layoutSlug="coding"
           />
@@ -1290,7 +1124,7 @@ describe('ProjectLayoutRenderer', () => {
     mobileMock.mockReturnValue(false);
     layoutQueryMock.mockReturnValue({ data: { type: 'coding', config: {} } });
     render(
-      <ProjectLayoutRenderer projectSlug="project-route" layoutSlug="coding" />,
+      <BuiltinStackFixture projectSlug="project-route" layoutSlug="coding" />,
     );
     const hostProps = hostMock.mock.lastCall?.[0];
     const diffId =
@@ -1309,10 +1143,10 @@ describe('ProjectLayoutRenderer', () => {
         paneScope: workspacePaneHostScopeKey(hostProps.document.scope),
       }),
     );
-    expect(stackCrumbs()).toEqual(['Chats', 'Chat', 'Diff']);
+    expect(stackCrumbs()).toEqual(['Chats', 'Chat', 'Changes']);
     expect(
       within(screen.getByRole('navigation', { name: 'Views' }))
-        .getByRole('button', { name: 'Diff' })
+        .getByRole('button', { name: 'Changes' })
         .getAttribute('aria-current'),
     ).toBe('page');
   });
@@ -1332,7 +1166,7 @@ describe('ProjectLayoutRenderer', () => {
     });
     catalogMock.mockReturnValue({ isLoading: true, entries: [] });
     const view = render(
-      <ProjectLayoutRenderer projectSlug="project-route" layoutSlug="coding" />,
+      <BuiltinStackFixture projectSlug="project-route" layoutSlug="coding" />,
     );
     const drillIn = () =>
       document.querySelector('.coding-workbench__page--drill-in')!;
@@ -1340,7 +1174,7 @@ describe('ProjectLayoutRenderer', () => {
 
     catalogMock.mockReturnValue(codingCatalog());
     view.rerender(
-      <ProjectLayoutRenderer projectSlug="project-route" layoutSlug="coding" />,
+      <BuiltinStackFixture projectSlug="project-route" layoutSlug="coding" />,
     );
     expect(drillIn().getAttribute('data-active')).toBe('true');
     expect(drillIn().hasAttribute('data-enter')).toBe(false);
@@ -1384,7 +1218,7 @@ describe('ProjectLayoutRenderer', () => {
       data: { type: 'coding', config: { workingDirectory: '/repo/workspace' } },
     });
     render(
-      <ProjectLayoutRenderer projectSlug="project-route" layoutSlug="coding" />,
+      <BuiltinStackFixture projectSlug="project-route" layoutSlug="coding" />,
     );
     expect(screen.getByText(/instances 1/)).toBeTruthy();
     expect(screen.queryByText('Diff pane /repo/workspace')).toBeNull();
@@ -1489,7 +1323,7 @@ describe('ProjectLayoutRenderer', () => {
       deviceSettingsStore.set(key, true);
       const singlePreviewView = render(
         withQueryClient(
-          <ProjectLayoutRenderer
+          <BuiltinStackFixture
             projectSlug="project-route"
             layoutSlug="coding"
           />,
@@ -1516,7 +1350,7 @@ describe('ProjectLayoutRenderer', () => {
         });
         singlePreviewView.rerender(
           withQueryClient(
-            <ProjectLayoutRenderer
+            <BuiltinStackFixture
               projectSlug="project-route"
               layoutSlug="coding"
             />,
@@ -1721,10 +1555,7 @@ describe('ProjectLayoutRenderer', () => {
     });
     const view = render(
       withQueryClient(
-        <ProjectLayoutRenderer
-          projectSlug="project-route"
-          layoutSlug="coding"
-        />,
+        <BuiltinStackFixture projectSlug="project-route" layoutSlug="coding" />,
       ),
     );
     drillIntoHostPane();
@@ -1849,10 +1680,7 @@ describe('ProjectLayoutRenderer', () => {
     ).length;
     view.rerender(
       withQueryClient(
-        <ProjectLayoutRenderer
-          projectSlug="project-route"
-          layoutSlug="coding"
-        />,
+        <BuiltinStackFixture projectSlug="project-route" layoutSlug="coding" />,
       ),
     );
     expect(
@@ -1935,9 +1763,7 @@ describe('ProjectLayoutRenderer', () => {
         placement: 'after',
       });
     });
-    expect(
-      screen.getByRole('dialog', { name: 'Add workspace pane' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Add a pane' })).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Host-only pane Not supported here',
@@ -1949,22 +1775,18 @@ describe('ProjectLayoutRenderer', () => {
     // The Coding occurrence is the stack's Chat page: the picker never offers
     // it as a pane.
     expect(
-      within(
-        screen.getByRole('dialog', { name: 'Add workspace pane' }),
-      ).queryByText('Coding'),
+      within(screen.getByRole('dialog', { name: 'Add a pane' })).queryByText(
+        'Coding',
+      ),
     ).toBeNull();
     const codingTrigger = screen.getByRole('button', {
-      name: 'Files Open in this workspace',
+      name: 'Files Showing',
     });
     codingTrigger.focus();
     fireEvent.click(codingTrigger);
-    expect(codingTrigger.closest('li')?.textContent).toContain(
-      'This pane is already open in this workspace.',
-    );
+    expect(codingTrigger.getAttribute('aria-disabled')).toBe('true');
     expect(open).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole('dialog', { name: 'Add workspace pane' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Add a pane' })).toBeTruthy();
     const preview = createFilePreviewPaneInstance(
       {
         version: '1.0',
@@ -2026,7 +1848,7 @@ describe('ProjectLayoutRenderer', () => {
     expect(pluginBoundaryMock).toHaveBeenCalledTimes(1);
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Open Placed plugin',
+        name: 'Placed plugin Add',
       }),
     );
     expect(open).toHaveBeenCalledWith(
@@ -2093,7 +1915,7 @@ describe('ProjectLayoutRenderer', () => {
       ),
     });
     view.rerender(
-      <ProjectLayoutRenderer projectSlug="project-route" layoutSlug="coding" />,
+      <BuiltinStackFixture projectSlug="project-route" layoutSlug="coding" />,
     );
     expect(screen.getByRole('alert').textContent).toContain(
       'Coding file workspace unavailable',
@@ -2174,7 +1996,7 @@ describe('ProjectLayoutRenderer', () => {
 
     render(
       withQueryClient(
-        <ProjectLayoutRenderer projectSlug="demo" layoutSlug="workspace" />,
+        <BuiltinStackFixture projectSlug="demo" layoutSlug="workspace" />,
       ),
     );
 
@@ -2273,7 +2095,7 @@ describe('ProjectLayoutRenderer', () => {
 
     render(
       withQueryClient(
-        <ProjectLayoutRenderer projectSlug="demo" layoutSlug="workspace" />,
+        <BuiltinStackFixture projectSlug="demo" layoutSlug="workspace" />,
       ),
     );
 
@@ -2414,7 +2236,7 @@ describe('ProjectLayoutRenderer', () => {
     });
     layoutQueryMock.mockReturnValue({ data: { type: 'coding', config: {} } });
     hostMock.mockClear();
-    render(<ProjectLayoutRenderer projectSlug="demo" layoutSlug="coding" />);
+    render(<BuiltinStackFixture projectSlug="demo" layoutSlug="coding" />);
     return hostMock.mock.lastCall?.[0];
   }
 
@@ -2441,9 +2263,9 @@ describe('ProjectLayoutRenderer', () => {
       hostProps.onOpenActionChange({ open: vi.fn(() => ({ ok: true })) });
       hostProps.onOpenCatalog({ type: 'add', targetGroupId: 'root' });
     });
-    const dialog = screen.getByRole('dialog', { name: 'Add workspace pane' });
+    const dialog = screen.getByRole('dialog', { name: 'Add a pane' });
     expect(
-      within(dialog).getByRole('button', { name: 'Open File Preview' }),
+      within(dialog).getByRole('button', { name: 'File Preview Add' }),
     ).toBeTruthy();
     expect(within(dialog).queryByText('Device')).toBeNull();
     expect(
@@ -2515,9 +2337,9 @@ describe('ProjectLayoutRenderer', () => {
         hostProps.onOpenActionChange({ open });
         hostProps.onOpenCatalog({ type: 'add', targetGroupId: 'root' });
       });
-      const dialog = screen.getByRole('dialog', { name: 'Add workspace pane' });
+      const dialog = screen.getByRole('dialog', { name: 'Add a pane' });
       const openButton = within(dialog).getByRole('button', {
-        name: 'Open File Preview',
+        name: 'File Preview Add',
       });
       fireEvent.click(openButton);
 
@@ -2532,12 +2354,10 @@ describe('ProjectLayoutRenderer', () => {
       ).toContain(sentence);
       // The picker stays on screen with its control live: a refusal is
       // information, and `no-lease` can clear while it is still open.
-      expect(
-        screen.getByRole('dialog', { name: 'Add workspace pane' }),
-      ).toBeTruthy();
+      expect(screen.getByRole('dialog', { name: 'Add a pane' })).toBeTruthy();
       expect(
         within(dialog)
-          .getByRole('button', { name: 'Open File Preview' })
+          .getByRole('button', { name: 'File Preview Add' })
           .hasAttribute('disabled'),
       ).toBe(false);
 
@@ -2548,12 +2368,10 @@ describe('ProjectLayoutRenderer', () => {
         hostProps.onOpenActionChange({ open: opened });
       });
       fireEvent.click(
-        within(dialog).getByRole('button', { name: 'Open File Preview' }),
+        within(dialog).getByRole('button', { name: 'File Preview Add' }),
       );
       expect(opened).toHaveBeenCalledOnce();
-      expect(
-        screen.queryByRole('dialog', { name: 'Add workspace pane' }),
-      ).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Add a pane' })).toBeNull();
       expect(screen.queryByText(sentence)).toBeNull();
     },
   );
@@ -2568,10 +2386,10 @@ describe('ProjectLayoutRenderer', () => {
     // The catalog offered an available occurrence with no builtin renderer in
     // this build. The card said "available" and the click was real, so it gets
     // a sentence rather than the silent return it used to take.
-    const dialog = screen.getByRole('dialog', { name: 'Add workspace pane' });
+    const dialog = screen.getByRole('dialog', { name: 'Add a pane' });
     trustedPluginLayoutMock.mockClear();
     fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Open Unrenderable pane' }),
+      within(dialog).getByRole('button', { name: 'Unrenderable pane Add' }),
     );
     expect(open).not.toHaveBeenCalled();
     // Pins the mechanism the comment names: the trusted-plugin resolver is
@@ -2583,9 +2401,7 @@ describe('ProjectLayoutRenderer', () => {
         name: 'Workspace pane could not open',
       }).textContent,
     ).toContain('This workspace cannot hold that pane, so it was not opened.');
-    expect(
-      screen.getByRole('dialog', { name: 'Add workspace pane' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Add a pane' })).toBeTruthy();
   });
 
   test('withdraws the pane picker when the host that owns it goes away', () => {
@@ -2594,9 +2410,7 @@ describe('ProjectLayoutRenderer', () => {
       hostProps.onOpenActionChange({ open: vi.fn(() => ({ ok: true })) });
       hostProps.onOpenCatalog({ type: 'add', targetGroupId: 'root' });
     });
-    expect(
-      screen.getByRole('dialog', { name: 'Add workspace pane' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Add a pane' })).toBeTruthy();
 
     // The host publishes null from the same effect cleanup that runs when it
     // unmounts. The picker is its control, so it goes too — rather than
@@ -2610,9 +2424,7 @@ describe('ProjectLayoutRenderer', () => {
     flushSync(() => {
       hostProps.onOpenActionChange(null);
     });
-    expect(
-      screen.queryByRole('dialog', { name: 'Add workspace pane' }),
-    ).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Add a pane' })).toBeNull();
   });
 
   test('awaits bounded typed pop-out results without exposing native details', async () => {
@@ -2789,7 +2601,7 @@ describe('ProjectLayoutRenderer', () => {
 
     render(
       withQueryClient(
-        <ProjectLayoutRenderer projectSlug="demo" layoutSlug="workspace" />,
+        <BuiltinStackFixture projectSlug="demo" layoutSlug="workspace" />,
       ),
     );
 
@@ -2858,7 +2670,7 @@ describe('ProjectLayoutRenderer', () => {
       });
 
       render(
-        <ProjectLayoutRenderer
+        <BuiltinStackFixture
           projectSlug="project-route"
           layoutSlug="workspace"
         />,
@@ -2907,7 +2719,7 @@ describe('ProjectLayoutRenderer', () => {
       ],
     });
     layoutQueryMock.mockReturnValue({ data: { type: 'coding', config: {} } });
-    render(<ProjectLayoutRenderer projectSlug="demo" layoutSlug="coding" />);
+    render(<BuiltinStackFixture projectSlug="demo" layoutSlug="coding" />);
     expect(screen.getByText(/Hosted demo/)).toBeTruthy();
 
     const preview = createFilePreviewPaneInstance(
@@ -2980,19 +2792,19 @@ describe('ProjectLayoutRenderer', () => {
     hostEffectMock.mockReset();
 
     const view = render(
-      <ProjectLayoutRenderer projectSlug="demo" layoutSlug="coding" />,
+      <BuiltinStackFixture projectSlug="demo" layoutSlug="coding" />,
     );
     expect(screen.getByText(/Hosted demo/)).toBeTruthy();
     const first = hostMock.mock.calls[0][0];
 
     view.rerender(
-      <ProjectLayoutRenderer projectSlug="demo" layoutSlug="coding" />,
+      <BuiltinStackFixture projectSlug="demo" layoutSlug="coding" />,
     );
     view.rerender(
-      <ProjectLayoutRenderer projectSlug="demo" layoutSlug="coding" />,
+      <BuiltinStackFixture projectSlug="demo" layoutSlug="coding" />,
     );
     view.rerender(
-      <ProjectLayoutRenderer projectSlug="demo" layoutSlug="coding" />,
+      <BuiltinStackFixture projectSlug="demo" layoutSlug="coding" />,
     );
 
     // The host really did render again — this is not "nothing happened".
@@ -3085,10 +2897,7 @@ describe('ProjectLayoutRenderer past the wide fold (#3040 review M5)', () => {
         },
       });
       render(
-        <ProjectLayoutRenderer
-          projectSlug="project-route"
-          layoutSlug="coding"
-        />,
+        <BuiltinStackFixture projectSlug="project-route" layoutSlug="coding" />,
       );
       await act(async () => undefined);
       drillIntoHostPane(terminal.instanceId);
