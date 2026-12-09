@@ -1,5 +1,5 @@
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseChatDeliveryLogEntry } from '@kontourai/station-contracts/chat-app';
 import {
@@ -9,6 +9,7 @@ import {
 import { orchestrationStorePath } from '@kontourai/station-shared/sqlite-store-integrity';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { CHAT_APPS_MIGRATION } from '../../../domain/migrations/025-chat-apps.js';
 import { createLogger } from '../../../utils/logger.js';
 import { DiscordAuthorizationService } from '../../discord/discord-authorization.js';
 import { DiscordGatewayConfigurationStore } from '../../discord/discord-gateway-config-store.js';
@@ -178,29 +179,91 @@ describe('kernel-registered chat channel adapters', () => {
     ]);
   });
 
-  test('a custom adapter cannot shadow Slack and Slack keeps its delivery path', async () => {
+  test('upgrading the legacy tables preserves Slack policy and receipts', async () => {
     const homeDir = makeTempDir('station-chat-channel-');
     const send = vi.fn(async () => ({ externalMessageId: '1700000000.1234' }));
     expect(
       () => new ChatAppCore(homeDir, [{ id: 'slack', version: 1, send }]),
     ).toThrow('Invalid or duplicate chat channel adapter');
+    const slackContext = {
+      app: 'slack',
+      externalWorkspaceId: 'TABC123',
+      externalChannelId: 'CABC123',
+      direction: 'outbound' as const,
+      action: 'notify' as const,
+    };
+    const slackSwitch = { ...killSwitch, app: 'slack' };
+    const slackLink = { ...link, app: 'slack', externalUserId: 'UABC123' };
+    const slackBinding = {
+      ...binding,
+      app: 'slack',
+      externalWorkspaceId: slackContext.externalWorkspaceId,
+      externalChannelId: slackContext.externalChannelId,
+      externalThreadId: undefined,
+    };
+    const prior = {
+      ...slackContext,
+      id: 'previous-delivery',
+      createdAt: now,
+      outcome: { state: 'delivered', externalMessageId: '1700000000.1000' },
+    };
+    const path = orchestrationStorePath(homeDir);
+    mkdirSync(dirname(path), { recursive: true });
+    const legacy = new DatabaseSync(path);
+    try {
+      legacy.exec(CHAT_APPS_MIGRATION);
+      legacy
+        .prepare(
+          'INSERT INTO chat_identity_links (app, external_user_id, record) VALUES (?, ?, ?)',
+        )
+        .run('slack', slackLink.externalUserId, JSON.stringify(slackLink));
+      legacy
+        .prepare(
+          'INSERT INTO chat_channel_bindings (app, workspace_id, channel_id, thread_id, record) VALUES (?, ?, ?, ?, ?)',
+        )
+        .run(
+          'slack',
+          slackBinding.externalWorkspaceId,
+          slackBinding.externalChannelId,
+          '',
+          JSON.stringify(slackBinding),
+        );
+      legacy
+        .prepare(
+          'INSERT INTO chat_app_kill_switches (app, record) VALUES (?, ?)',
+        )
+        .run('slack', JSON.stringify(slackSwitch));
+      legacy
+        .prepare('INSERT INTO chat_delivery_log (id, record) VALUES (?, ?)')
+        .run(prior.id, JSON.stringify(prior));
+    } finally {
+      legacy.close();
+    }
+
     const core = new ChatAppCore(homeDir);
-    await expect(
-      core.deliver(
-        {
-          app: 'slack',
-          externalWorkspaceId: 'TABC123',
-          externalChannelId: 'CABC123',
-          direction: 'outbound',
-          action: 'notify',
-        },
-        send,
-      ),
-    ).resolves.toBe(true);
+    expect(core.links.lookup('slack', slackLink.externalUserId)).toEqual({
+      state: 'linked',
+      link: slackLink,
+    });
+    expect(core.resolveBinding(slackContext)).toEqual(slackBinding);
+    await expect(core.deliver(slackContext, send)).resolves.toBe(false);
+    expect(send).not.toHaveBeenCalled();
+    core.setKillSwitch({ ...slackSwitch, disabled: false }, () => true);
+    await expect(core.deliver(slackContext, send)).resolves.toBe(true);
     expect(parseChatDeliveryLogEntry(core.deliveryLog()[0])?.outcome).toEqual({
       state: 'delivered',
       externalMessageId: '1700000000.1234',
     });
+    expect(core.deliveryLog().at(-1)).toEqual(prior);
+
+    const upgraded = new DatabaseSync(path);
+    try {
+      expect(() => upgraded.exec('DELETE FROM chat_app_kill_switches')).toThrow(
+        'chat app records are append-only',
+      );
+    } finally {
+      upgraded.close();
+    }
   });
 });
 
