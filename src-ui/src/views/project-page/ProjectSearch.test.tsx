@@ -18,6 +18,10 @@ vi.mock('../../contexts/ApiBaseContext', async (importOriginal) => ({
   useHostRequestAuthorityScope: () => scope,
 }));
 vi.mock('../../hooks/useIsMobile', () => ({ useIsMobile: () => false }));
+vi.mock('../../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => 'Fixture Station',
+}));
+
 
 const owner = { kind: 'station', stationId: 'station-a' };
 const complete = {
