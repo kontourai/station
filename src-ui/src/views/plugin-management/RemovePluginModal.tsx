@@ -9,7 +9,7 @@ import {
   ResponsiveDialogSurface,
   ResponsiveSurfaceActions,
 } from '../../components/ResponsiveDialogSurface';
-import { ErrorState } from '../../components/state';
+import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import '../PluginManagementView.css';
 
@@ -77,7 +77,7 @@ export function RemovePluginModal({
           ? ' Its stored data and code versions will be retained.'
           : ' This cannot be undone.'}
       </p>
-      {checking && <p>Checking your apps…</p>}
+      {checking && <SkeletonBlock count={1} label="Checking your apps" />}
       {removes.length > 0 && (
         <p data-testid="remove-plugin-apps">
           Also removes {listNames(removes.map((app) => app.name))} from your
