@@ -1,5 +1,5 @@
 {
-  "revision": "c8f63a85deafe50a12d30b9f0d1231670dfa68f7",
+  "revision": "ec5115db8817690c5955e9b87742e5d1179aa1de",
 
   "notes": [
     {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/runtime/routes/runtime-routes.ts"]},
@@ -12,7 +12,7 @@
 
     {"path":"docs/architecture/abstraction-review.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers.","inputs":["docs/architecture/abstraction-review.md","docs/guides/web-push-notifications.md"]},
 
-    {"path":"docs/architecture/module-map.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers. Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources.","inputs":["docs/architecture/module-map.md","src-server/routes/orchestration/tasks.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/app-shell/routing.ts","src-ui/src/components/modals/NewChatModal.tsx"]},
+    {"path":"docs/architecture/module-map.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers. Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/app-shell/routing.ts","src-ui/src/components/modals/NewChatModal.tsx","src-server/routes/orchestration/tasks.ts"]},
 
     {"path":"docs/architecture/modules/background-services.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
 
@@ -20,7 +20,7 @@
 
     {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/runtime/routes/runtime-routes.ts"]},
 
-    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/regions/region-model.ts"]},
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition. Checked canonical descriptor validation and renderer lookup for the built-in panes after removing the unused registry re-exports.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx","src-ui/src/regions/region-model.ts"]},
 
     {"path":"docs/design/answer-share-permalinks.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers. Reviewed the shared composer and startup projection imports alongside the retained feature boundaries.","inputs":["docs/design/answer-share-permalinks.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/main.tsx"]},
 
@@ -32,7 +32,7 @@
 
     {"path":"docs/design/channel-home-authority.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers.","inputs":["docs/design/channel-home-authority.md","src-server/runtime/routes/runtime-routes.ts"]},
 
-    {"path":"docs/design/chat-composer.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources. Reviewed the shared composer and startup projection imports alongside the retained feature boundaries.","inputs":["docs/design/chat-composer.md","src-server/routes/orchestration/tasks.ts","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/index.css","src-ui/src/views/ProjectPage.tsx"]},
+    {"path":"docs/design/chat-composer.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources. Reviewed the shared composer and startup projection imports alongside the retained feature boundaries.","inputs":["docs/design/chat-composer.md","src-ui/src/index.css","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/views/ProjectPage.tsx","src-server/routes/orchestration/tasks.ts"]},
 
     {"path":"docs/design/connections-onboarding.md","note":"Reviewed the cited round-one Project defaults and release documentation against the current route, pane and notification owners.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
 
@@ -42,7 +42,7 @@
 
     {"path":"docs/design/modality-ladder.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources.","inputs":["docs/design/modality-ladder.md","src-ui/src/app-shell/routing.ts"]},
 
-    {"path":"docs/design/motion.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources. Reviewed the added Project fixture states and the retained historical screenshot scope.","inputs":["docs/design/motion.md","src-ui/src/index.css","tests/screenshots.spec.ts"]},
+    {"path":"docs/design/motion.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources. Reviewed the added Project fixture states and the retained historical screenshot scope.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts","src-ui/src/index.css"]},
 
     {"path":"docs/design/notification-delivery.md","note":"Reviewed the cited round-one Project defaults and release documentation against the current route, pane and notification owners.","inputs":["docs/design/notification-delivery.md"]},
 
@@ -54,7 +54,7 @@
 
     {"path":"docs/design/pane-relationships.md","note":"Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition.","inputs":["docs/design/pane-relationships.md","src-ui/src/regions/region-model.ts"]},
 
-    {"path":"docs/design/placement.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources. Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition.","inputs":["docs/design/placement.md","src-ui/src/App.tsx","src-ui/src/app-shell/ProjectLayoutRenderer.tsx","src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx","src-ui/src/index.css","src-ui/src/regions/region-model.ts","src-ui/src/workspace-panes/RegionEmptyChooser.tsx"]},
+    {"path":"docs/design/placement.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources. Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition.","inputs":["docs/design/placement.md","src-ui/src/app-shell/ProjectLayoutRenderer.tsx","src-ui/src/App.tsx","src-ui/src/index.css","src-ui/src/regions/region-model.ts","src-ui/src/workspace-panes/RegionEmptyChooser.tsx","src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx"]},
 
     {"path":"docs/design/project-membership.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/runtime-routes.ts"]},
 
@@ -62,7 +62,7 @@
 
     {"path":"docs/design/settings-architecture.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources.","inputs":["docs/design/settings-architecture.md","src-ui/src/app-shell/ProjectLayoutRenderer.tsx","src-ui/src/index.css"]},
 
-    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources. Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition.","inputs":["docs/design/shell-ownership-and-boards.md","packages/contracts/src/layout.ts","src-ui/src/__tests__/ProjectSidebar.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx","src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx"]},
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources. Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition.","inputs":["docs/design/shell-ownership-and-boards.md","packages/contracts/src/layout.ts","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx","src-ui/src/__tests__/ProjectSidebar.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx"]},
 
     {"path":"docs/design/shell-plugins-distributions.md","note":"Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition.","inputs":["docs/design/shell-plugins-distributions.md","packages/contracts/src/layout.ts"]},
 
@@ -86,7 +86,7 @@
 
     {"path":"docs/guides/connections.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources.","inputs":["docs/guides/connections.md","src-ui/src/app-shell/routing.ts","src-ui/src/index.css","src-ui/src/views/project-settings/ProjectSourcesSection.tsx"]},
 
-    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/runtime/routes/runtime-routes.ts"]},
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers. Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition. Checked canonical descriptor validation and renderer lookup for the built-in panes after removing the unused registry re-exports.","inputs":["docs/guides/delegation-attempt-claims.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx","src-server/runtime/routes/runtime-routes.ts"]},
 
     {"path":"docs/guides/deployment-authentication.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/routes/runtime-routes.ts"]},
 
@@ -102,7 +102,7 @@
 
     {"path":"docs/guides/feature-previews.md","note":"Reviewed the cited round-one Project defaults and release documentation against the current route, pane and notification owners.","inputs":["docs/guides/feature-previews.md","src-ui/src/hooks/useSurfaceVisibilityFlags.ts"]},
 
-    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers.","inputs":["docs/guides/home-transfer-controller.md","src-server/runtime/routes/runtime-routes.ts"]},
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers. Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition. Checked canonical descriptor validation and renderer lookup for the built-in panes after removing the unused registry re-exports.","inputs":["docs/guides/home-transfer-controller.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx","src-server/runtime/routes/runtime-routes.ts"]},
 
     {"path":"docs/guides/knowledge.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources.","inputs":["docs/guides/knowledge.md","src-ui/src/index.css"]},
 
@@ -118,9 +118,15 @@
 
     {"path":"docs/guides/plugins.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources. Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition.","inputs":["docs/guides/plugins.md","src-ui/src/app-shell/__tests__/ProjectLayoutRenderer.test.tsx","src-ui/src/workspace-panes/WorkspacePaneAvailabilityList.tsx"]},
 
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition. Checked canonical descriptor validation and renderer lookup for the built-in panes after removing the unused registry re-exports.","inputs":["docs/guides/private-runner-partition.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition. Checked canonical descriptor validation and renderer lookup for the built-in panes after removing the unused registry re-exports.","inputs":["docs/guides/product-law-authoring.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
     {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the shared composer and startup projection imports alongside the retained feature boundaries.","inputs":["docs/guides/release-channel-ports.md","vite.config.ts"]},
 
-    {"path":"docs/guides/responsive-ui.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources. Reviewed the shared composer and startup projection imports alongside the retained feature boundaries.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/project-sidebar/ProjectSidebar.css","src-ui/src/index.css","src-ui/src/main.tsx"]},
+    {"path":"docs/guides/repository-layout.md","note":"Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition. Checked canonical descriptor validation and renderer lookup for the built-in panes after removing the unused registry re-exports.","inputs":["docs/guides/repository-layout.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources. Reviewed the shared composer and startup projection imports alongside the retained feature boundaries.","inputs":["docs/guides/responsive-ui.md","src-ui/src/index.css","src-ui/src/main.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.css"]},
 
     {"path":"docs/guides/self-configuring-agent.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/app-shell/routing.ts"]},
 
@@ -134,7 +140,9 @@
 
     {"path":"docs/guides/web-push-notifications.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/App.tsx"]},
 
-    {"path":"docs/guides/work-board-security.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers.","inputs":["docs/guides/work-board-security.md","src-server/runtime/routes/runtime-routes.ts"]},
+    {"path":"docs/guides/work-board-security.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers. Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition. Checked canonical descriptor validation and renderer lookup for the built-in panes after removing the unused registry re-exports.","inputs":["docs/guides/work-board-security.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition. Checked canonical descriptor validation and renderer lookup for the built-in panes after removing the unused registry re-exports.","inputs":["docs/guides/workspace-packages.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
 
     {"path":"docs/learn/walkthroughs.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources.","inputs":["docs/learn/walkthroughs.md","src-ui/src/index.css","src-ui/src/views/ProjectPage.tsx"]},
 
@@ -142,11 +150,11 @@
 
     {"path":"docs/patterns/frontend.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources. Reviewed the shared composer and startup projection imports alongside the retained feature boundaries.","inputs":["docs/patterns/frontend.md","src-ui/src/index.css","src-ui/src/main.tsx"]},
 
-    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/app-shell/routing.ts"]},
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources. Checked View routing, the shared pane placement read, and the declared app stack after retiring built-in Coding composition. Checked canonical descriptor validation and renderer lookup for the built-in panes after removing the unused registry re-exports.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx","src-ui/src/app-shell/routing.ts"]},
 
     {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/index.css"]},
 
-    {"path":"docs/reference/api.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers.","inputs":["docs/reference/api.md","src-server/routes/orchestration/tasks.ts","src-server/runtime/routes/runtime-routes.ts"]},
+    {"path":"docs/reference/api.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers.","inputs":["docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts","src-server/routes/orchestration/tasks.ts"]},
 
     {"path":"docs/reference/config.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers.","inputs":["docs/reference/config.md","src-server/runtime/routes/runtime-routes.ts"]},
 
@@ -174,11 +182,11 @@
 
     {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
 
-    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/__tests__/ProjectSidebarRow.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx","src-ui/src/workspace-panes/RegionEmptyChooser.tsx"]},
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx","src-ui/src/__tests__/ProjectSidebarRow.test.tsx","src-ui/src/workspace-panes/RegionEmptyChooser.tsx"]},
 
     {"path":"docs/security/remote-access-threat-model.md","note":"Checked the GitHub queue scope and notification delivery defaults against the runtime and provider callers.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/runtime-routes.ts"]},
 
-    {"path":"docs/user/getting-started.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources. Reviewed the shared composer and startup projection imports alongside the retained feature boundaries.","inputs":["docs/user/getting-started.md","src-server/routes/orchestration/tasks.ts","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/index.css","src-ui/src/views/ProjectPage.tsx"]},
+    {"path":"docs/user/getting-started.md","note":"Checked the Project breadcrumbs, Files frame, retired Coding routes, and rows implicated by these sources. Reviewed the shared composer and startup projection imports alongside the retained feature boundaries.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/index.css","src-ui/src/views/ProjectPage.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-server/routes/orchestration/tasks.ts"]},
 
     {"path":"docs/user/native-recovery.md","note":"Reviewed the shared composer and startup projection imports alongside the retained feature boundaries.","inputs":["docs/user/native-recovery.md","src-ui/src/main.tsx"]},
 
@@ -224,9 +232,9 @@
 
     {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed the cited round-one Project breadcrumb, action visibility, or fixture change. Retained the historical frame and its original capture revision. The new first-release frames are separate fixture evidence.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]},
 
-    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed the cited round-one Project breadcrumb, action visibility, or fixture change. Retained the historical frame and its original capture revision. The new first-release frames are separate fixture evidence.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/views/ProjectPage.tsx"]},
+    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed the cited round-one Project breadcrumb, action visibility, or fixture change. Retained the historical frame and its original capture revision. The new first-release frames are separate fixture evidence.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/views/ProjectPage.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]},
 
-    {"path":"docs/learn/media/project-start-after.png","note":"Reviewed the cited round-one Project breadcrumb, action visibility, or fixture change. Retained the historical frame and its original capture revision. The new first-release frames are separate fixture evidence.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/views/ProjectPage.tsx"]},
+    {"path":"docs/learn/media/project-start-after.png","note":"Reviewed the cited round-one Project breadcrumb, action visibility, or fixture change. Retained the historical frame and its original capture revision. The new first-release frames are separate fixture evidence.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/views/ProjectPage.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]},
 
     {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Reviewed the cited round-one Project breadcrumb, action visibility, or fixture change. Retained the historical frame and its original capture revision. The new first-release frames are separate fixture evidence.","inputs":["docs/learn/media/oauth-mcp-sign-in-comparison.png","src-ui/src/index.css"]},
 
@@ -240,13 +248,13 @@
 
     {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Reviewed the cited round-one Project breadcrumb, action visibility, or fixture change. Retained the historical frame and its original capture revision. The new first-release frames are separate fixture evidence.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","src-ui/src/index.css"]},
 
-    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the cited round-one Project breadcrumb, action visibility, or fixture change. Retained the historical frame and its original capture revision. The new first-release frames are separate fixture evidence.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/routes/runtime-routes.ts","src-ui/src/index.css"]},
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the cited round-one Project breadcrumb, action visibility, or fixture change. Retained the historical frame and its original capture revision. The new first-release frames are separate fixture evidence.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-ui/src/index.css","src-server/runtime/routes/runtime-routes.ts"]},
 
-    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the cited round-one Project breadcrumb, action visibility, or fixture change. Retained the historical frame and its original capture revision. The new first-release frames are separate fixture evidence.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/routes/runtime-routes.ts","src-ui/src/index.css"]},
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the cited round-one Project breadcrumb, action visibility, or fixture change. Retained the historical frame and its original capture revision. The new first-release frames are separate fixture evidence.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-ui/src/index.css","src-server/runtime/routes/runtime-routes.ts"]},
 
-    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the cited round-one Project breadcrumb, action visibility, or fixture change. Retained the historical frame and its original capture revision. The new first-release frames are separate fixture evidence.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/routes/runtime-routes.ts","src-ui/src/index.css"]},
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the cited round-one Project breadcrumb, action visibility, or fixture change. Retained the historical frame and its original capture revision. The new first-release frames are separate fixture evidence.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-ui/src/index.css","src-server/runtime/routes/runtime-routes.ts"]},
 
-    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the cited round-one Project breadcrumb, action visibility, or fixture change. Retained the historical frame and its original capture revision. The new first-release frames are separate fixture evidence.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/routes/runtime-routes.ts","src-ui/src/index.css"]},
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the cited round-one Project breadcrumb, action visibility, or fixture change. Retained the historical frame and its original capture revision. The new first-release frames are separate fixture evidence.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-ui/src/index.css","src-server/runtime/routes/runtime-routes.ts"]},
 
     {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Reviewed the cited round-one Project breadcrumb, action visibility, or fixture change. Retained the historical frame and its original capture revision. The new first-release frames are separate fixture evidence.","inputs":["docs/learn/media/session-goals-before-390-dark.png","src-ui/src/index.css"]},
 
