@@ -1,0 +1,7 @@
+{
+  "revision": "c8ba55f9ee6e053a5a1980b0464ae433dbba9d39",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Documented POST /agents/:slug/tools mcpLoading (set only when unset, 400 on other values, older hosts ignore it), checked against agent-tools.ts and its route tests.","inputs":["docs/reference/api.md","src-server/routes/agents/agent-tools.ts","src-server/routes/schemas/schema-definitions/runtime.ts"]}
+  ]
+}

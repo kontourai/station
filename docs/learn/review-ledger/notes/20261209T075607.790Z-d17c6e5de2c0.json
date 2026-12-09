@@ -1,0 +1,9 @@
+{
+  "revision": "6aa60a98801e5203a095e527fa900a8a829449e3",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Adds hot-load and soft-failure tests; no documented claim changes.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Adds hot-load and soft-failure tests; no documented claim changes.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]}
+  ]
+}
