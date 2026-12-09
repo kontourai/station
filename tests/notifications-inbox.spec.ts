@@ -591,8 +591,11 @@ for (const width of [1440, 390]) {
         await expect(page).toHaveURL(/\/inbox$/);
         await bell.getByRole('button', { name: 'Close inbox' }).click();
         await expect(bell).toHaveCount(0);
-        await page.getByRole('button', { name: 'Inbox, 1 needs you' }).click();
+        await page.getByRole('button', { name: 'Inbox', exact: true }).click();
         await expect(bell.getByText('Weekly summary')).toHaveCount(1);
+        await expect(
+          bell.getByRole('button', { name: 'Send answer' }),
+        ).toHaveCount(0);
         await expect(bell.getByText('Allowed once.')).toHaveCount(0);
         await expect(
           bell.getByText('Check the report changes', { exact: true }),
