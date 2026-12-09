@@ -886,15 +886,15 @@ const USAGE_RECEIPT_EPOCH = `COALESCE((SELECT MAX(epoch.sequence) FROM orchestra
                     WHERE epoch.thread_id = e.thread_id AND epoch.method = 'session.started'
                       AND epoch.sequence <= e.sequence), 0)`;
 
-const USAGE_RECEIPT_AGENT_ID = `COALESCE(
+const USAGE_RECEIPT_AGENT_ID = `CASE WHEN json_valid(config.payload) THEN COALESCE(
   CASE WHEN json_type(config.payload, '$.metadata.assignedAgentSlug') = 'text'
     THEN NULLIF(json_extract(config.payload, '$.metadata.assignedAgentSlug'), '') END,
   CASE WHEN json_type(config.payload, '$.metadata.agentSlug') = 'text'
     THEN NULLIF(json_extract(config.payload, '$.metadata.agentSlug'), '') END
-)`;
+) END`;
 
-// Anchor delayed usage to the turn start so a later Session configuration
-// cannot reassign an older turn. Some imported observations have no start.
+// Use the assignment at turn start, or at observation for imports without a turn
+// start. A Session start without an assignment ends the previous run's attribution.
 const USAGE_RECEIPT_AGENT_COLUMN = `,
                 (SELECT ${USAGE_RECEIPT_AGENT_ID}
                    FROM orchestration_events config INDEXED BY idx_events_history_projection
@@ -909,8 +909,7 @@ const USAGE_RECEIPT_AGENT_COLUMN = `,
                           AND started.sequence <= e.sequence
                         ORDER BY started.sequence ASC LIMIT 1),
                       e.sequence)
-                    AND json_valid(config.payload)
-                    AND ${USAGE_RECEIPT_AGENT_ID} IS NOT NULL
+                    AND (config.method = 'session.started' OR ${USAGE_RECEIPT_AGENT_ID} IS NOT NULL)
                   ORDER BY config.sequence DESC LIMIT 1) AS agent_id
 `;
 

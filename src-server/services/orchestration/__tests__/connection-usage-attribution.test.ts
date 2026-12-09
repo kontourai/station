@@ -284,6 +284,15 @@ describe('usage attribution to connections', () => {
       });
     }
     completeTurn(store, session.threadId, 'build-turn', 30);
+    store.appendEvent({
+      ...session,
+      eventId: 'agent-session-restart',
+      sessionId: session.threadId,
+      method: 'session.started',
+      initialState: 'created',
+      metadata: { userId: OWNER },
+    });
+    completeTurn(store, session.threadId, 'unassigned-after-restart', 15);
     startLegacySession(store, 'legacy-agent-session');
     completeTurn(store, 'legacy-agent-session', 'legacy-agent-turn', 50);
 
@@ -318,7 +327,7 @@ describe('usage attribution to connections', () => {
     });
     expect(rows.get('agent:unattributed')).toMatchObject({
       agentName: 'Unattributed',
-      inputTokens: 50,
+      inputTokens: 65,
     });
 
     agents = agents.filter(({ slug }) => slug !== 'reviewer');
