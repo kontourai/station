@@ -33,6 +33,19 @@ import {
 
 export const WORKFLOW_RUN_COMPLETED = 'github.workflow_run.completed' as const;
 
+const foldRepositoryCase = (name: string) =>
+  name.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+
+export function sameGitHubRepository(
+  actual: string | undefined,
+  expected: string,
+): boolean {
+  return (
+    actual !== undefined &&
+    foldRepositoryCase(actual) === foldRepositoryCase(expected)
+  );
+}
+
 export type WorkflowRunNormalization =
   | Readonly<{ kind: 'event'; event: AutomationEvent; updatedAtMs: number }>
   | Readonly<{
@@ -88,8 +101,8 @@ export function workflowRunNormalization(
  * Refusals, in order: `malformed_request` for a missing or invalid id,
  * attempt, status, conclusion, path, event, SHA, URL or timestamp;
  * `wrong_repository` when `repository.full_name` is not the source's
- * repository; `stale_event` when `updated_at` is older than the freshness
- * bound.
+ * repository (ignoring ASCII case); `stale_event` when `updated_at` is older
+ * than the freshness bound.
  */
 export function normalizeGitHubWorkflowRun(
   run: unknown,

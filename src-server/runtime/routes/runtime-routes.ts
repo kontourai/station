@@ -1076,6 +1076,7 @@ import type {
 import { ServerUpdateCoordinator } from '../../services/server-update/server-update-coordinator.js';
 import { createConversationIntentSummaryEvidenceCatalog } from '../../services/session-summary/conversation-intent-summary-source.js';
 import { ExistingAgentSetupImportModule } from '../../services/setup/existing-agent-setup-import.js';
+import { SetupBundleService } from '../../services/setup-bundle/setup-bundle-service.js';
 import {
   AnswerShareService,
   NO_CHANNEL_LOG_OBSERVER,
@@ -1304,6 +1305,7 @@ import {
   createRuntimeSystemRouteDeps,
   readExecutionTargetAgent,
 } from './runtime-route-support.js';
+import { createSetupBundleRoutes } from './setup-bundle-routes.js';
 import {
   configureStationReachabilityRoutes,
   type StationReachabilityRouteOptions,
@@ -14876,6 +14878,29 @@ export function configureRuntimeRoutes(
       projectMembershipAuthority(request).operator(),
     operatorId: () => getCachedUser().alias,
   });
+  if (!isHostedTenantExecutionRequired()) {
+    const setupBundles = new SetupBundleService({
+      featurePreviews: context.featurePreviews,
+      projects: context.projectService,
+      layouts: context.storageAdapter,
+      agents: context.agentService,
+      applyAgentConfigurationMutation: context.applyAgentConfigurationMutation,
+      skills: context.skillService,
+      scheduler: schedulerService,
+      homeDir: context.configLoader.getProjectHomeDir(),
+      logger: context.logger,
+      dedicatedSchedulesAvailable: scheduledConversationRuns !== undefined,
+    });
+    context.app.route(
+      '/api/setup-bundles',
+      createSetupBundleRoutes({
+        service: setupBundles,
+        operator: automationOperator,
+        jobOwner: agentSchedule.jobOwner,
+        logger: context.logger,
+      }),
+    );
+  }
   context.app.route(
     '/automations',
     createAutomationRoutes(

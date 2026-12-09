@@ -1,0 +1,17 @@
+{
+  "revision": "df322d2cf057794b9e68e657e974529fe8a4f7a3",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the revised Windows launcher paragraph against the owned-command runner and its focused Windows tests. The guidance still routes callers through the same host-wide slots, evidence lanes, and fixture-effectiveness rules. The revision describes the failure result for missing launcher IPC and preserves the existing Job and output proof requirements.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the revised Windows launcher paragraph against the owned-command runner and its focused Windows tests. The guidance still routes callers through the same host-wide slots, evidence lanes, and fixture-effectiveness rules. The revision describes the failure result for missing launcher IPC and preserves the existing Job and output proof requirements.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the revised Windows launcher paragraph against the owned-command runner and its focused Windows tests. The guidance still routes callers through the same host-wide slots, evidence lanes, and fixture-effectiveness rules. The revision describes the failure result for missing launcher IPC and preserves the existing Job and output proof requirements.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the revised Windows launcher paragraph against the owned-command runner and its focused Windows tests. The guidance still routes callers through the same host-wide slots, evidence lanes, and fixture-effectiveness rules. The revision describes the failure result for missing launcher IPC and preserves the existing Job and output proof requirements.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the revised Windows launcher paragraph against the owned-command runner and its focused Windows tests. The guidance still routes callers through the same host-wide slots, evidence lanes, and fixture-effectiveness rules. The revision describes the failure result for missing launcher IPC and preserves the existing Job and output proof requirements.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the revised Windows launcher paragraph against the owned-command runner and its focused Windows tests. The guidance still routes callers through the same host-wide slots, evidence lanes, and fixture-effectiveness rules. The revision describes the failure result for missing launcher IPC and preserves the existing Job and output proof requirements.","inputs":["docs/guides/testing.md"]}
+  ]
+}
