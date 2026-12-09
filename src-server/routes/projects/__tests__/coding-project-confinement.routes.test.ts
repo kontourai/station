@@ -71,6 +71,7 @@ function appAs(principal: RuntimeAuthenticatedRequestPrincipal) {
   app.route(
     '/',
     createCodingRoutes(new FileTreeService(), {
+      memberCaller: async () => undefined,
       resolveProjectFolder: (slug) => (slug === 'acme' ? project : undefined),
     }),
   );

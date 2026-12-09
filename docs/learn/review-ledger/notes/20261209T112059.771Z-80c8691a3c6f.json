@@ -1,0 +1,61 @@
+{
+  "revision": "1027b00d5696ef5de41833e46ca25e22398f646a",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the foreground sender after it gained original-draft restoration. The prepared message still uses the established orchestration route and request body.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the several-model UI from NewChatModal through the lazy dock chunk and the shared StartComposer model slot. The ordinary Home path still uses StartComposer with its default row, and the sender retains its existing boundary.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked the sender change and its caller. Original draft text is local rollback state. The wire message remains the prepared text and does not add UI commands or bridge events.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the receipt gate, the live no-answer notice and chat action, and the late shared-folder warning in the mounted suite. The design now says the linked chat owns subsequent delivery status.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatDockSeveralModelStart.test.tsx","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/severalModelStart.ts","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useNewChatSelectionModel.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the modal dispatch, which now keeps the ordinary current-Station choice for added models. The worktree restriction and connection setup guard still run before dispatch.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the failed foreground send and the retained outbox path. The sequence reports unconfirmed delivery when the sender settles, and the linked chat owns any eventual retry or delivery result.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked that the first chat still stays selected. The unconfirmed notice opens the applicable chat in the isolated browser, and the late-result callback stays scoped to the current Station.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the Open chat action through the existing dock navigation and durable chat identity. A settled notice and a late receipt both point to the chat without selecting it automatically.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked that the sender still waits for interactive account preferences before dispatch. The raw draft restoration option does not change the source or write path for approval defaults.","inputs":["docs/design/settings-architecture.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked that preserving typed text on a refusal leaves normal outgoing preparation intact. The mounted mention test confirms both first requests receive expanded text.","inputs":["docs/guides/commands.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Verified that the corrected inventory entry names the Chromium phone chip suite. The preview slot preserves the chip targets, and the isolated phone crop shows its linked unconfirmed notice.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the inventory reference correction and the current dark phone crops. The slot extraction reuses the existing class names and stylesheet.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the changed inventory reference. It names the real browser owner of model-chip geometry. The inventory correction changes no service or API boundary.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked that the preview row is passed into the shared StartComposer rather than imported by Home. The UI still uses the shared button and chip style, and the inventory names the covering test.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/reference/api.md","note":"Checked that the revised dock notice uses the existing delivery outcome and response. The ordinary current-Station decision and receipt gate rely on the existing foreground endpoint.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the server placement default against the added-model launch. The modal now preserves the original explicit Station choice, and the worktree receipt gate still protects sequential starts.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Traced the submittedDraft override into UI rollback. It adds no request field and does not change the existing receipt and delivery contract shapes.","inputs":["docs/reference/contracts.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that the existing SDK sender still gets the prepared message. The new original-draft option is local to client rollback and adds no SDK API.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked whole ordinary first, retry and held sign-in bodies in the mounted preview-off cases. Original draft text stays local on a refused added send.","inputs":["docs/reference/session-api.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the common sender after the optional rollback change. The several-model offer still excludes visual skill drafts, which retain their existing start and send lifecycle.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the isolated three-chat worktree sequence and the late Stop result. The linked notice opens an ordinary chat that retains its own delivery state.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the current-Station worktree offer, first-commit reason, permission blocking and one preview-off start in the isolated browser. The guide still describes the supported start journey.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useNewChatSelectionModel.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the changed dock notification action. It reuses ordinary chat navigation and has no Project board or panel effect.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the foreground request and receipt through the local rollback and unconfirmed status changes. The optional raw draft stays within the UI.","inputs":["packages/sdk/README.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reviewed this prior ordinary composer capture against the preview-off parity assertions. The added-model controls and outcome notices are outside this historical view.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed this prior composer capture against the shared Start layout and current preview-off assertions. The new raw-draft outcome has its own isolated capture.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed the historical Project composer capture and the ordinary shared Start slot. It remains a record of the older Project entry, with no preview controls.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Reviewed the historical Project composer capture and the preview-off parity check. The new preview feedback is represented in the current isolated captures.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}

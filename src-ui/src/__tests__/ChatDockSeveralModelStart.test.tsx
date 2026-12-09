@@ -1,0 +1,1418 @@
+/** @vitest-environment jsdom */
+import { readFileSync } from 'node:fs';
+import { URL as NodeURL } from 'node:url';
+import {
+  agentId,
+  engineConnectionId,
+} from '@kontourai/station-contracts/agent-identity';
+import { FOREGROUND_MESSAGE_INDETERMINATE_CODE } from '@kontourai/station-contracts/orchestration';
+import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
+import {
+  type ForegroundMessageInput,
+  setClientCredentialResolver,
+} from '@kontourai/station-sdk/client';
+import type { fetchEngineAccounts } from '@kontourai/station-sdk/engine-accounts';
+import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
+import {
+  durableMentionAuthority,
+  mentionToken,
+} from '../components/chat/composer-mentions';
+import { ChatWorkspacePane } from '../components/chat-dock/ChatDock';
+import { DockShell } from '../components/chat-dock/DockShell';
+import { GLOBAL_CONTEXT } from '../components/modals/new-chat-modal-utils';
+import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
+import { ActiveChatsProvider } from '../contexts/ActiveChatsContext';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { activeChatsStore } from '../contexts/active-chats-store';
+import { ConversationsProvider } from '../contexts/ConversationsContext';
+import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
+import { MessageContextContext } from '../contexts/MessageContextContext';
+import { NavigationProvider } from '../contexts/NavigationContext';
+import { navigationStore } from '../contexts/navigation-store';
+import { ToastProvider, toastStore } from '../contexts/ToastContext';
+import { resetStartChoicesForTests } from '../hooks/useStartSelection';
+import {
+  dispatchNewChatIntent,
+  type NewChatIntent,
+  stationIdentityKey,
+} from '../lib/newChatIntent';
+import {
+  _resetOutboundQueueStorage,
+  _setOutboundQueueStorage,
+  noteCurrentStation,
+  outboundDispatch,
+} from '../lib/outboundQueue';
+
+const fixture = vi.hoisted(() => ({
+  preview: true,
+  autopilot: false,
+  paired: false,
+  visualSkills: false,
+  approvalSupported: true,
+  authorityCurrent: true,
+  preferencesLoading: false,
+  preferencesScopeStale: false,
+  dispatchStart: undefined as (() => void) | undefined,
+  worktreeBase: 'commit' as ProjectChatDefaultsView['worktreeBase'],
+  project: {
+    slug: 'sample',
+    name: 'Sample',
+    workingDirectory: '/work/sample',
+    defaultWorkspaceIsolation: 'worktree',
+  },
+  scope: {
+    apiBase: 'http://station.test',
+    authorityKey: 'test-start-authority',
+    isCurrent: (): boolean => true,
+    requiresEnrolledCredential: false,
+  },
+  credential: {
+    origin: 'http://station.test',
+    connectionId: 'test',
+    authorityGeneration: 1,
+    credentialState: 'anonymous',
+  },
+}));
+const skill = JSON.parse(
+  readFileSync(
+    new NodeURL(
+      '../../../examples/visual-skill-experience/io.kontourai.station/experiences/stress-test-idea.json',
+      import.meta.url,
+    ),
+    'utf8',
+  ),
+);
+const agents = [
+  {
+    slug: agentId('sample-agent'),
+    name: 'Sample Agent',
+    available: true,
+    definitionFingerprint: 'sample-profile',
+    execution: {
+      agentConnectionId: engineConnectionId('muse'),
+      modelId: 'model-a',
+    },
+    modelOptions: [{ id: 'model-a', name: 'Model A' }],
+  },
+  {
+    slug: agentId('second-engine'),
+    name: 'Second Engine',
+    available: true,
+    executionDefault: true,
+    engineConnectionType: 'acp',
+    execution: {
+      agentConnectionId: engineConnectionId('second-engine'),
+      modelId: 'model-b',
+    },
+    modelOptions: ['B', 'C', 'D', 'E'].map((letter) => ({
+      id: `model-${letter.toLowerCase()}`,
+      name: `Model ${letter}`,
+    })),
+  },
+];
+const agentConnections = [
+  {
+    id: 'muse',
+    name: 'First Engine',
+    kind: 'agent',
+    type: 'muse',
+    enabled: true,
+    status: 'ready',
+    config: {},
+    capabilities: ['agent-runtime'],
+  },
+  {
+    id: 'second-engine',
+    name: 'Second Engine',
+    kind: 'agent',
+    type: 'acp',
+    enabled: true,
+    status: 'ready',
+    config: {},
+    capabilities: ['agent-runtime'],
+  },
+];
+
+vi.mock('@kontourai/station-connect', () => ({
+  useConnections: () => ({
+    activeConnection: { id: 'test', name: 'Test Station' },
+    captureCredentialEvidence: () => fixture.credential,
+  }),
+}));
+vi.mock('../contexts/VoiceProviderContext', () => ({
+  useVoiceProviderContext: () => ({ activeSTT: null, activeTTS: null }),
+  useOptionalVoiceProviderContext: () => null,
+}));
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
+vi.mock('../contexts/useShowSurface', () => ({
+  useShowSurface: () => () => {},
+}));
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: fixture.scope.apiBase }),
+  useHostRequestAuthorityScope: () => fixture.scope,
+}));
+vi.mock('../contexts/ConfigContext', () => ({
+  useConfig: () => ({ defaultChatFontSize: 14 }),
+  CONFIG_DEFAULTS: { defaultChatFontSize: 14 },
+}));
+vi.mock('../contexts/ModelsContext', () => ({
+  useModelsCatalog: () => ({
+    models: [],
+    isLiveConfirmed: true,
+    modelsLoading: false,
+  }),
+}));
+vi.mock('../contexts/ProjectsContext', () => ({
+  useProjects: () => ({ projects: [fixture.project] }),
+  useScopedProjectsQuery: () => ({ data: [fixture.project], isSuccess: true }),
+  useScopedProjectQuery: (slug: string) => ({
+    data: slug ? fixture.project : undefined,
+    isSuccess: true,
+  }),
+  useScopedProjectChatDefaultsQuery: (slug: string) => ({
+    data: slug
+      ? ({
+          version: 'station.project-chat-defaults/v1',
+          projectSlug: slug,
+          worktreeBase: fixture.worktreeBase,
+          model: { selection: 'fixed', lastUsed: [] },
+          approvalMode: { selection: 'fixed', resolved: { source: 'none' } },
+        } satisfies ProjectChatDefaultsView)
+      : undefined,
+    isPending: false,
+  }),
+  useScopedProjectRunLocationsQuery: () => ({ data: {} }),
+  useProject: () => ({ project: fixture.project, isLoading: false }),
+}));
+vi.mock('../hooks/useExitTransition', () => ({
+  useExitTransition: (open: boolean) => ({ mounted: open, exiting: false }),
+}));
+vi.mock('../hooks/orchestration/ensureOrchestrationEventStream', () => ({
+  ensureOrchestrationEventStream: () => {},
+}));
+vi.mock('../components/chat/ShareIntakeController', () => ({
+  ShareIntakeController: () => null,
+}));
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  telemetry: { track: () => {} },
+  useAgentsQuery: () => ({ data: agents, isSuccess: true }),
+  useModelPickerCatalogQuery: () => ({
+    data: { agentConnections, modelConnections: [] },
+  }),
+  useEngineConnectionsQuery: () => ({ data: agentConnections }),
+  useACPConnectionsQuery: () => ({
+    data: [
+      {
+        id: 'second-engine',
+        command: 'sample-engine',
+        ...(fixture.approvalSupported ? { stationApprovalRequests: true } : {}),
+      },
+    ],
+  }),
+  useConversationInventoryQuery: () => ({ data: [] }),
+  useFeaturePreviewsQuery: () => ({
+    data: [
+      { id: 'several-model-start', enabled: fixture.preview },
+      { id: 'autopilot-mode', enabled: fixture.autopilot },
+      { id: 'paired-station-chats', enabled: fixture.paired },
+      { id: 'visual-skills', enabled: fixture.visualSkills },
+    ],
+  }),
+  useSkillExperienceInventoryQuery: () => ({
+    data: {
+      executionContract: '1.0',
+      experiences: fixture.visualSkills
+        ? [
+            {
+              definition: skill,
+              identity: {
+                pluginId: 'sample',
+                pluginVersion: '1.0.0',
+                experienceId: skill.id,
+                incarnation: 'sample-installation',
+                materialization: 'sample-materialization',
+                contentDigest: 'sample-content',
+                definitionDigest: 'sample-definition',
+              },
+            },
+          ]
+        : [],
+      diagnostics: [],
+    },
+  }),
+  useTasksQuery: () => ({
+    data: [],
+    status: 'success',
+    isPending: false,
+    isError: false,
+    refetch: () => {},
+  }),
+  useRemoteSessionsQuery: () => ({
+    data: { environments: [] },
+    status: 'success',
+    isPending: false,
+    isError: false,
+    refetch: () => {},
+  }),
+  useOrchestrationSessionsQuery: () => ({
+    data: [],
+    status: 'success',
+    refetch: () => {},
+  }),
+}));
+vi.mock('../components/chat-start/StartComposer', async (importOriginal) => {
+  const real =
+    await importOriginal<
+      typeof import('../components/chat-start/StartComposer')
+    >();
+  return {
+    ...real,
+    StartComposer: (props: ComponentProps<typeof real.StartComposer>) => {
+      fixture.dispatchStart = props.onStart;
+      return <real.StartComposer {...props} />;
+    },
+  };
+});
+vi.mock('@kontourai/station-sdk/engine-accounts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchEngineAccounts: () =>
+    new Promise<Awaited<ReturnType<typeof fetchEngineAccounts>>>((resolve) => {
+      finishAccountRead = resolve;
+    }),
+}));
+
+const message = 'Describe the sample project.';
+const starts: ForegroundMessageInput[] = [];
+const replies: Array<(response: Response) => void> = [];
+const disconnects: Array<(error: Error) => void> = [];
+const interrupts: string[] = [];
+let finishAccountRead:
+  | ((accounts: Awaited<ReturnType<typeof fetchEngineAccounts>>) => void)
+  | undefined;
+
+function answer(
+  index: number,
+  mode: 'worktree' | 'shared' | 'refused' | 'directory' | 'missing',
+) {
+  const workspace =
+    mode === 'directory'
+      ? { kind: 'directory', cwd: '/work/sample' }
+      : mode === 'missing'
+        ? undefined
+        : { kind: 'project', workspaceIsolation: { mode } };
+  const { conversationId } = starts[index];
+  replies[index](
+    mode === 'refused'
+      ? Response.json(
+          {
+            success: false,
+            code: 'worktree_unavailable',
+            error: 'Unable to prepare a worktree.',
+          },
+          { status: 409 },
+        )
+      : Response.json({
+          success: true,
+          data: {
+            sessionId: `execution-${index}`,
+            conversationId: `accepted-${conversationId}`,
+            providerTurnId: `turn-${index}`,
+            resolution: { workspace },
+          },
+        }),
+  );
+}
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal('matchMedia', (media: string) => ({
+    media,
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+  }));
+  fixture.preview = true;
+  fixture.autopilot = false;
+  fixture.paired = false;
+  fixture.visualSkills = false;
+  fixture.approvalSupported = true;
+  fixture.authorityCurrent = true;
+  fixture.preferencesLoading = false;
+  fixture.preferencesScopeStale = false;
+  fixture.dispatchStart = undefined;
+  fixture.worktreeBase = 'commit';
+  fixture.scope.isCurrent = () => fixture.authorityCurrent;
+  fixture.project.defaultWorkspaceIsolation = 'worktree';
+  window.localStorage.clear();
+  toastStore.clear();
+  resetStartChoicesForTests();
+  starts.length = 0;
+  replies.length = 0;
+  disconnects.length = 0;
+  interrupts.length = 0;
+  finishAccountRead = undefined;
+  navigationStore.navigate('/', { dock: 'open', maximize: null, chat: null });
+  vi.stubGlobal(
+    'fetch',
+    async (input: RequestInfo | URL, options?: RequestInit) => {
+      if (
+        fixture.autopilot &&
+        String(input).startsWith(
+          'http://station.test/config/autopilot-grants/sessions/',
+        ) &&
+        (options?.method ?? 'GET') === 'GET'
+      ) {
+        return Response.json({ success: true, data: { active: false } });
+      }
+      if (
+        String(input) === 'http://station.test/api/orchestration/chat' &&
+        options?.method === 'POST'
+      ) {
+        starts.push(JSON.parse(String(options.body)));
+        return new Promise<Response>((resolve, reject) => {
+          replies.push(resolve);
+          disconnects.push(reject);
+        });
+      }
+      if (
+        String(input) === 'http://station.test/api/orchestration/commands' &&
+        options?.method === 'POST'
+      ) {
+        const command = JSON.parse(String(options.body));
+        if (command.type === 'interruptTurn') {
+          interrupts.push(command.threadId);
+          return Response.json({
+            success: true,
+            data: {
+              outcome: 'cooperative',
+              threadId: command.threadId,
+              turnId: 'turn-0',
+            },
+          });
+        }
+      }
+      throw new Error(`Unmodeled Station request: ${String(input)}`);
+    },
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  _resetOutboundQueueStorage();
+  for (const id of Object.keys(activeChatsStore.getSnapshot()))
+    activeChatsStore.removeChat(id);
+  window.localStorage.clear();
+  window.history.replaceState({}, '', '/');
+  navigationStore.navigate('/', { dock: null, maximize: null, chat: null });
+  vi.unstubAllGlobals();
+});
+
+async function openDraft({
+  context = 'sample',
+  initialFiles,
+  intent,
+}: {
+  context?: string;
+  initialFiles?: File[];
+  intent?: Partial<NewChatIntent>;
+} = {}) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const tree = () => (
+    <QueryClientProvider client={client}>
+      <AccountPreferencesContext.Provider
+        value={{
+          status: fixture.preferencesLoading ? 'loading' : 'device',
+          saving: false,
+          retrying: false,
+          waitingForConnection: false,
+          error: false,
+          conflict: false,
+          requestScope: fixture.preferencesScopeStale
+            ? { ...fixture.scope, isCurrent: () => false }
+            : undefined,
+          save: () => {},
+          retry: () => {},
+        }}
+      >
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: 'verified',
+            namespace: 'sample-operator',
+            observation: null,
+          }}
+        >
+          <ActiveChatsProvider>
+            <ConversationsProvider>
+              <ToastProvider>
+                <KeyboardShortcutsProvider>
+                  <MessageContextContext>
+                    <NavigationProvider>
+                      <DockShell>
+                        {(shellChrome) => (
+                          <ChatWorkspacePane
+                            placement="dock"
+                            shellChrome={shellChrome}
+                          />
+                        )}
+                      </DockShell>
+                    </NavigationProvider>
+                  </MessageContextContext>
+                </KeyboardShortcutsProvider>
+              </ToastProvider>
+            </ConversationsProvider>
+          </ActiveChatsProvider>
+        </AuthorityPersistenceContext.Provider>
+      </AccountPreferencesContext.Provider>
+    </QueryClientProvider>
+  );
+  const mounted = render(tree());
+  await showDraft(context, initialFiles, intent);
+  return () => mounted.rerender(tree());
+}
+
+async function showDraft(
+  context = 'sample',
+  initialFiles?: File[],
+  intent?: Partial<NewChatIntent>,
+) {
+  act(() => {
+    expect(
+      dispatchNewChatIntent({
+        initialPrompt: message,
+        initialFiles,
+        selection: {
+          context,
+          agentSlug: 'sample-agent',
+          model: { modelId: 'model-a', providerOptions: {} },
+        },
+        ...intent,
+      }),
+    ).toBe(true);
+  });
+  if (intent?.startWithDefault) return;
+  await screen.findByRole('form', { name: 'Start work' });
+  openRunSettings();
+}
+
+function openRunSettings() {
+  fireEvent.click(
+    within(screen.getByRole('form', { name: 'Start work' })).getByTestId(
+      'run-setup-trigger',
+    ),
+  );
+}
+
+async function choosePermissions() {
+  fireEvent.click(screen.getByRole('button', { name: /^Permissions:/ }));
+  fireEvent.click(await screen.findByRole('radio', { name: /^Ask first/ }));
+}
+
+async function openAddModel() {
+  if (!screen.queryByRole('button', { name: 'Add model' })) openRunSettings();
+  fireEvent.click(screen.getByRole('button', { name: 'Add model' }));
+}
+
+async function chooseModels(models: string[]) {
+  await choosePermissions();
+  for (const model of models) {
+    await openAddModel();
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: new RegExp(`^Model ${model}`),
+      }),
+    );
+  }
+}
+
+async function selectSeveral(models = ['B']) {
+  const refresh = await openDraft();
+  await chooseModels(models);
+  return refresh;
+}
+
+async function startSeveral(models = ['B']) {
+  const refresh = await selectSeveral(models);
+  fireEvent.click(
+    screen.getByRole('button', { name: `Start ${models.length + 1} chats` }),
+  );
+  await waitFor(() => expect(starts).toHaveLength(1));
+  return refresh;
+}
+
+test.each(['first', 'later'] as const)(
+  'reports an unsent %s chat while account preferences load',
+  async (position) => {
+    fixture.preferencesLoading = position === 'first';
+    const refresh = await selectSeveral();
+    fireEvent.click(screen.getByRole('button', { name: 'Start 2 chats' }));
+    if (position === 'later') {
+      await waitFor(() => expect(starts).toHaveLength(1));
+      fixture.preferencesLoading = true;
+      refresh();
+      await act(async () => answer(0, 'worktree'));
+    }
+    await waitFor(() =>
+      expect(toastStore.getSnapshot().at(-1)?.message).toMatch(
+        position === 'first'
+          ? /Started 0 of 2 chats.*The first chat was not sent/i
+          : /Started 1 of 2 chats.*Model B.*did not start.*drafts keep your message/i,
+      ),
+    );
+    expect(starts).toHaveLength(position === 'first' ? 0 : 1);
+    expect(Object.values(activeChatsStore.getSnapshot()).at(-1)?.input).toBe(
+      message,
+    );
+  },
+);
+
+test('reports the first chat unsent when its preferences request scope is stale', async () => {
+  fixture.preferencesScopeStale = true;
+  await openDraft();
+  await openAddModel();
+  fireEvent.click(await screen.findByRole('button', { name: /^Model B/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Start 2 chats' }));
+  await waitFor(() =>
+    expect(toastStore.getSnapshot().at(-1)?.message).toMatch(
+      /Started 0 of 2 chats.*The first chat was not sent/i,
+    ),
+  );
+  expect(starts).toHaveLength(0);
+  expect(Object.values(activeChatsStore.getSnapshot())[0]?.input).toBe(message);
+});
+
+test('starts two chats in order and keeps the first chat open', async () => {
+  await startSeveral(['C']);
+  expect(Object.keys(activeChatsStore.getSnapshot())).toHaveLength(1);
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(2));
+  expect(
+    activeChatsStore.getSnapshot()[starts[1].conversationId!]?.defaultModel,
+  ).toBe('model-b');
+  await act(async () => answer(1, 'worktree'));
+  expect(starts.map((start) => start.message)).toEqual([message, message]);
+  expect(starts[0].target.model?.override).toBe('model-a');
+  expect(starts[1].target.model?.override).toBe('model-c');
+  expect(starts.map((start) => start.setApprovalMode)).toEqual(['ask', 'ask']);
+  expect(starts[1].target.agent).toMatchObject({
+    executionAgent: 'second-engine',
+  });
+  expect(starts[0].conversationId).not.toBe(starts[1].conversationId);
+  expect(starts[0].clientTurnId).not.toBe(starts[1].clientTurnId);
+  expect(Object.keys(activeChatsStore.getSnapshot())).toHaveLength(2);
+  await waitFor(() =>
+    expect(navigationStore.getSnapshot().activeChat).toBe(
+      `accepted-${starts[0].conversationId}`,
+    ),
+  );
+});
+
+test('keeps a later refusal in its own chat', async () => {
+  await startSeveral();
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(2));
+  await act(async () => answer(1, 'refused'));
+  await waitFor(() =>
+    expect(
+      activeChatsStore.getSnapshot()[starts[1].conversationId!]?.input,
+    ).toBe(message),
+  );
+  expect(toastStore.getSnapshot()).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        message: expect.stringMatching(/Started 1 of 2 chats.*Model B/),
+      }),
+    ]),
+  );
+
+  expect(navigationStore.getSnapshot().activeChat).toBe(
+    `accepted-${starts[0].conversationId}`,
+  );
+});
+
+test('stops the remaining starts after a later shared receipt', async () => {
+  await startSeveral(['B', 'C']);
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(2));
+  await act(async () => answer(1, 'shared'));
+  expect(
+    await screen.findByText(/Model C.*This Project shares one folder/i),
+  ).toBeTruthy();
+  expect(starts).toHaveLength(2);
+});
+
+test('links to an unconfirmed middle chat after its request settles', async () => {
+  await startSeveral(['B', 'C']);
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(2));
+  await act(async () => disconnects[1](new TypeError('Failed to fetch')));
+  await waitFor(() =>
+    expect(toastStore.getSnapshot()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          message: expect.stringMatching(
+            /Model B[^.]*was not confirmed. Open it to check/i,
+          ),
+          actions: [expect.objectContaining({ label: 'Open chat' })],
+        }),
+      ]),
+    ),
+  );
+  const note = await screen.findByText(
+    /Model B[^.]*was not confirmed.*Model C[^.]*did not start/,
+  );
+  expect(note.textContent).not.toContain('Still checking');
+  fireEvent.click(await screen.findByRole('button', { name: 'Open chat' }));
+  expect(navigationStore.getSnapshot().activeChat).toBe(
+    starts[1].conversationId,
+  );
+  expect(starts).toHaveLength(2);
+});
+
+test('stops when delivery confirms the first chat without its worktree receipt', async () => {
+  await startSeveral();
+  const { conversationId, clientTurnId } = starts[0];
+  await act(async () => {
+    activeChatsStore.updateChat(conversationId!, {
+      deliveryChecks: { [clientTurnId!]: 'started' },
+    });
+    disconnects[0](new TypeError('Failed to fetch'));
+  });
+  expect(
+    await screen.findByText(/Model B.*could not confirm Model A.s folder/i),
+  ).toBeTruthy();
+  expect(starts).toHaveLength(1);
+});
+
+test.each(['preview', 'authority'] as const)(
+  'stops after the in-flight start when the %s changes',
+  async (change) => {
+    const refresh = await startSeveral();
+    if (change === 'preview') fixture.preview = false;
+    else fixture.authorityCurrent = false;
+    refresh();
+    await act(async () => answer(0, 'worktree'));
+    if (change === 'preview') {
+      expect(
+        await screen.findByText(
+          /Model B.*preview or Station connection changed/i,
+        ),
+      ).toBeTruthy();
+    } else {
+      await waitFor(() =>
+        expect(toastStore.getSnapshot().at(-1)?.message).toMatch(
+          /Station connection changed/i,
+        ),
+      );
+    }
+    expect(starts).toHaveLength(1);
+  },
+);
+
+test('continues past a definite middle refusal', async () => {
+  await startSeveral(['B', 'C']);
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(2));
+  await act(async () => answer(1, 'refused'));
+  await waitFor(() => expect(starts).toHaveLength(3));
+  expect(starts[2].target.model?.override).toBe('model-c');
+  await act(async () => answer(2, 'worktree'));
+  await waitFor(() =>
+    expect(toastStore.getSnapshot().at(-1)?.message).toMatch(
+      /Started 2 of 3 chats.*Model B.*did not start/i,
+    ),
+  );
+});
+
+test.each([
+  ['worktree', 'started in its own worktree', 2],
+  ['shared', 'started in the shared Project folder', 2],
+  ['refused', 'did not start', 1],
+] as const)(
+  'Stop skips the rest and updates the notice after a late %s reply',
+  async (mode, result, count) => {
+    await startSeveral(['B', 'C']);
+    await act(async () => answer(0, 'worktree'));
+    await waitFor(() => expect(starts).toHaveLength(2));
+    fireEvent.click(
+      (
+        await screen.findAllByRole('button', { name: 'Stop the current turn' })
+      )[0],
+    );
+    await waitFor(() => expect(interrupts).toEqual(['execution-0']));
+    const pending = await screen.findByText(
+      /Still checking Model B.*Model C.*A chat was stopped/i,
+    );
+    const toastId = toastStore.getSnapshot().at(-1)?.id;
+    expect(toastStore.getSnapshot().at(-1)?.message).toMatch(
+      /Started 1 of 3 chats.*Still checking Model B/i,
+    );
+    await act(async () => answer(1, mode));
+    expect(starts).toHaveLength(2);
+    await screen.findByText(
+      new RegExp(
+        `Model B.*${result}.*Model C.*did not start.*A chat was stopped`,
+      ),
+    );
+    expect(
+      pending.isConnected && pending.textContent?.includes('Still checking'),
+    ).toBeFalsy();
+    expect(toastStore.getSnapshot().at(-1)).toMatchObject({
+      id: toastId,
+      type: mode === 'shared' ? 'warning' : 'info',
+      message: expect.stringMatching(
+        new RegExp(`^Started ${count} of 3 chats.*Model B[^.]*${result}`),
+      ),
+    });
+    const openChat = await screen.findByRole('button', {
+      name: 'Open chat',
+    });
+    fireEvent.click(openChat);
+    await waitFor(() =>
+      expect(navigationStore.getSnapshot().activeChat).toBe(
+        mode === 'refused'
+          ? starts[1].conversationId
+          : `accepted-${starts[1].conversationId}`,
+      ),
+    );
+  },
+);
+
+test('a first-chat timeout waits for its late receipt and skips the other model', async () => {
+  await selectSeveral();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Start 2 chats' }));
+    await vi.waitFor(() => expect(starts).toHaveLength(1));
+    await act(async () => vi.advanceTimersByTimeAsync(30_000));
+    expect(
+      screen.getByText(
+        /Still checking Model A.*Model B.*did not answer in time/i,
+      ),
+    ).toBeTruthy();
+    await act(async () => answer(0, 'worktree'));
+    expect(
+      screen.getByText(
+        /Model A started in its own worktree.*Model B.*did not start/i,
+      ),
+    ).toBeTruthy();
+    expect(starts).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('a timed-out request is still checking and the next model is skipped', async () => {
+  await startSeveral(['B', 'C']);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    await act(async () => answer(0, 'worktree'));
+    await vi.waitFor(() => expect(starts).toHaveLength(2));
+    await act(async () => vi.advanceTimersByTimeAsync(30_000));
+    expect(
+      screen.getByText(
+        /Still checking Model B.*Model C.*did not answer in time/i,
+      ),
+    ).toBeTruthy();
+    expect(toastStore.getSnapshot().at(-1)?.message).toMatch(
+      /Started 1 of 3 chats.*Still checking Model B.*Model C.*did not start/i,
+    );
+    await act(async () => answer(1, 'worktree'));
+    expect(
+      screen.getByText(
+        /Model B.*started in its own worktree.*Model C.*did not start/i,
+      ),
+    ).toBeTruthy();
+    expect(toastStore.getSnapshot().at(-1)?.message).toMatch(
+      /Started 2 of 3 chats.*Model B.*started/i,
+    );
+    expect(starts).toHaveLength(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('leaves the first send under outbox custody without starting another chat', async () => {
+  const station = {
+    apiBase: fixture.scope.apiBase,
+    authorityNamespace: 'sample-operator',
+    host: true,
+  };
+  noteCurrentStation(station);
+  const storage = new Map<string, unknown>();
+  _setOutboundQueueStorage({
+    getItem: async (key) => storage.get(key),
+    setItem: async (key, value) => {
+      storage.set(key, value);
+    },
+    updateItem: async (key, update) => {
+      storage.set(key, update(storage.get(key)));
+    },
+  });
+  await startSeveral();
+  await act(async () => disconnects[0](new TypeError('Failed to fetch')));
+  await waitFor(() =>
+    expect(toastStore.getSnapshot().at(-1)?.message).toMatch(
+      /Started 0 of 2 chats.*Model B.*did not start.*Model A was not confirmed/i,
+    ),
+  );
+  expect(await outboundDispatch.snapshot()).toEqual([
+    expect.objectContaining({ clientTurnId: starts[0].clientTurnId }),
+  ]);
+  expect(starts).toHaveLength(1);
+});
+
+test('stops after a later indeterminate Station response', async () => {
+  await startSeveral(['B', 'C']);
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(2));
+  await act(async () =>
+    replies[1](
+      Response.json(
+        {
+          success: false,
+          code: FOREGROUND_MESSAGE_INDETERMINATE_CODE,
+          outcome: 'indeterminate',
+          receiptStatus: 'unavailable',
+          receipt: {},
+          session: { threadId: 'execution-1' },
+        },
+        { status: 409 },
+      ),
+    ),
+  );
+  expect(
+    await screen.findByText(
+      /Model B[^.]*was not confirmed. Open it to check.*Model C.*did not start/i,
+    ),
+  ).toBeTruthy();
+  expect(starts).toHaveLength(2);
+});
+
+test('closing the dock retires the sequence with a request still out', async () => {
+  await startSeveral(['B', 'C']);
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(2));
+  cleanup();
+  await waitFor(() =>
+    expect(toastStore.getSnapshot().at(-1)?.message).toMatch(
+      /Still checking Model B.*Model C.*The chat pane closed/i,
+    ),
+  );
+  await act(async () => answer(1, 'worktree'));
+  expect(starts).toHaveLength(2);
+});
+
+test('a double submit still starts each selected model once', async () => {
+  await selectSeveral();
+  const form = screen.getByRole('form', { name: 'Start work' });
+  act(() => {
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+  });
+  await waitFor(() => expect(starts).toHaveLength(1));
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(2));
+  await act(async () => answer(1, 'worktree'));
+  await waitFor(() =>
+    expect(toastStore.getSnapshot().at(-1)?.message).toBe(
+      'Started 2 of 2 chats.',
+    ),
+  );
+  expect(starts).toHaveLength(2);
+});
+
+test('shows the four-model cap and lets an extra model be removed', async () => {
+  await selectSeveral(['B', 'C', 'D']);
+  fireEvent.click(screen.getByTestId('run-setup-trigger'));
+  const add = screen.getByRole('button', { name: 'Add model' });
+  expect((add as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByText('Up to 4 models.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Start 4 chats' })).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Remove model Model C/ }),
+  );
+  expect(
+    screen.queryByRole('button', { name: /^Remove model Model C/ }),
+  ).toBeNull();
+  expect(screen.getByRole('button', { name: 'Start 3 chats' })).toBeTruthy();
+});
+
+test('keeps the selected models visible and Start disabled without a message', async () => {
+  await selectSeveral();
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'What would you like done?' }),
+    {
+      target: { value: '' },
+    },
+  );
+  expect(
+    screen.getByRole('button', { name: /^Remove model Model B/ }),
+  ).toBeTruthy();
+  expect(
+    (screen.getByRole('button', { name: 'Start 2 chats' }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  expect(
+    screen.getByText('Write a message to start these chats.'),
+  ).toBeTruthy();
+});
+
+test('refuses a stale added model before sending', async () => {
+  const refresh = await selectSeveral();
+  agentConnections[1].status = 'error';
+  try {
+    refresh();
+    fireEvent.click(screen.getByRole('button', { name: 'Start 2 chats' }));
+    expect(
+      await screen.findByText(/Model B.*is unavailable. Remove it to start/i),
+    ).toBeTruthy();
+    expect(starts).toHaveLength(0);
+  } finally {
+    agentConnections[1].status = 'ready';
+  }
+});
+
+test.each([
+  'shared project',
+  'no project',
+  'files attached',
+  'slash command',
+] as const)('does not offer add model with %s', async (condition) => {
+  if (condition === 'shared project') {
+    fixture.project.defaultWorkspaceIsolation = 'shared';
+    fixture.worktreeBase = undefined;
+  }
+  await openDraft({
+    context: condition === 'no project' ? GLOBAL_CONTEXT : 'sample',
+    initialFiles:
+      condition === 'files attached'
+        ? [new File(['example text'], 'example.txt')]
+        : undefined,
+  });
+  if (condition === 'slash command') {
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'What would you like done?' }),
+      {
+        target: { value: '/help' },
+      },
+    );
+  }
+  expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
+});
+
+test.each([
+  ['no-commits', 'worktree', false],
+  [undefined, 'worktree', false],
+  ['unchecked', 'shared', true],
+] as const)(
+  'uses Station’s worktree base %s with Project metadata %s for Add model',
+  async (worktreeBase, projectIsolation, offered) => {
+    fixture.worktreeBase = worktreeBase;
+    fixture.project.defaultWorkspaceIsolation = projectIsolation;
+    await openDraft();
+    expect(Boolean(screen.queryByRole('button', { name: 'Add model' }))).toBe(
+      offered,
+    );
+  },
+);
+
+test('keeps a several-model draft unsent when its branch has no commit at Start', async () => {
+  const refresh = await selectSeveral();
+  expect(screen.getByRole('button', { name: 'Start 2 chats' })).toBeTruthy();
+  fixture.worktreeBase = 'no-commits';
+  refresh();
+
+  const reason = await screen.findByText(/Make a first commit/);
+  const start = screen.getByRole<HTMLButtonElement>('button', {
+    name: /^Start/,
+  });
+  expect(start.disabled).toBe(true);
+  expect(start.getAttribute('aria-describedby')).toBe(reason.id);
+  const composer = screen.getByRole('form', { name: 'Start work' });
+  expect(fixture.dispatchStart).toBeDefined();
+  await act(async () => fixture.dispatchStart!());
+
+  expect(starts).toHaveLength(0);
+  expect(Object.keys(activeChatsStore.getSnapshot())).toHaveLength(0);
+  expect(within(composer).getByDisplayValue(message)).toBeTruthy();
+});
+
+test('disables added engines that cannot honour the chosen permissions', async () => {
+  fixture.approvalSupported = false;
+  await openDraft();
+  await choosePermissions();
+  await openAddModel();
+  const model = await screen.findByRole('button', { name: /^Model B/ });
+  expect(model.getAttribute('disabled')).not.toBeNull();
+  expect(model.textContent).toContain('Cannot use these permissions');
+  fireEvent.click(model);
+  expect(screen.queryByRole('button', { name: 'Start 2 chats' })).toBeNull();
+  expect(starts).toHaveLength(0);
+});
+
+test('offers an unsupported engine with its own default when no permissions are picked', async () => {
+  fixture.approvalSupported = false;
+  await openDraft();
+  await openAddModel();
+  fireEvent.click(await screen.findByRole('button', { name: /^Model B/ }));
+  expect(screen.getByText(/Each chat bills separately/)).toBeTruthy();
+  expect(screen.getByText(/Model B.*Engine default/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Start 2 chats' }));
+  await waitFor(() => expect(starts).toHaveLength(1));
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(2));
+  expect(starts[1].setApprovalMode).toBeUndefined();
+  await act(async () => answer(1, 'worktree'));
+});
+
+test('an added model blocks Start if it cannot honour a later permission pick', async () => {
+  fixture.approvalSupported = false;
+  await openDraft();
+  await openAddModel();
+  fireEvent.click(await screen.findByRole('button', { name: /^Model B/ }));
+  if (!screen.queryByRole('button', { name: /^Permissions:/ }))
+    openRunSettings();
+  await choosePermissions();
+  expect(
+    screen.getByText('Remove models that cannot use these permissions.'),
+  ).toBeTruthy();
+  const start = screen.getByRole('button', { name: 'Start 2 chats' });
+  expect(start.getAttribute('disabled')).not.toBeNull();
+  expect(fixture.dispatchStart).toBeDefined();
+  await act(async () => fixture.dispatchStart!());
+  expect(starts).toHaveLength(0);
+});
+
+test('prepares the same first request for a single start and a several-model start', async () => {
+  await openDraft();
+  const edit = () =>
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'What would you like done?' }),
+      { target: { value: `  [SYSTEM_EVENT] ${message}  ` } },
+    );
+  edit();
+  fireEvent.click(screen.getByRole('button', { name: /^Start$/ }));
+  await waitFor(() => expect(starts).toHaveLength(1));
+  await act(async () => answer(0, 'worktree'));
+  await showDraft();
+  edit();
+  // The ordinary start used default permissions. Keep the same choice.
+  if (!screen.queryByRole('button', { name: 'Add model' })) openRunSettings();
+  fireEvent.click(screen.getByRole('button', { name: 'Add model' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Model B/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Start 2 chats' }));
+  await waitFor(() => expect(starts).toHaveLength(2));
+  const body = ({
+    conversationId,
+    clientTurnId,
+    ...request
+  }: ForegroundMessageInput) => request;
+  expect(starts[0].message).toBe(message);
+  expect(body(starts[1])).toEqual(body(starts[0]));
+  await act(async () => answer(1, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(3));
+  expect(starts[2].message).toBe(message);
+  await act(async () => answer(2, 'worktree'));
+});
+
+test.each(['directory', 'missing'] as const)(
+  'stops after a later accepted receipt with a %s workspace',
+  async (mode) => {
+    await startSeveral(['B', 'C']);
+    await act(async () => answer(0, 'worktree'));
+    await waitFor(() => expect(starts).toHaveLength(2));
+    await act(async () => answer(1, mode));
+    expect(
+      await screen.findByText(
+        /Model C.*did not start.*could not confirm Model B[^.]*’s folder/i,
+      ),
+    ).toBeTruthy();
+    expect(toastStore.getSnapshot().at(-1)?.message).toMatch(
+      /Started 2 of 3 chats/i,
+    );
+    expect(starts).toHaveLength(2);
+  },
+);
+
+test.each(['shared', 'refused'] as const)(
+  'stops after the first chat when its result is %s',
+  async (mode) => {
+    await startSeveral();
+    await act(async () => answer(0, mode));
+    expect(await screen.findByText(/Model B.*did not start/i)).toBeTruthy();
+    expect(starts).toHaveLength(1);
+    expect(Object.keys(activeChatsStore.getSnapshot())).toHaveLength(1);
+  },
+);
+
+test.each([
+  'remote engine',
+  'target Station',
+  'sign-in-held start',
+  'task shaping',
+] as const)('does not offer added models for a %s', async (condition) => {
+  fixture.paired = condition === 'target Station';
+  const binding =
+    condition === 'sign-in-held start'
+      ? {
+          stationKey: stationIdentityKey(fixture.scope),
+          station: 'current',
+          connectionId: 'muse',
+          agentSlug: 'sample-agent',
+          account: 'default' as const,
+        }
+      : undefined;
+  await openDraft({
+    intent: {
+      taskShaping: condition === 'task shaping',
+      ...(binding ? { binding } : {}),
+      selection: {
+        context: 'sample',
+        agentSlug: 'sample-agent',
+        model: {
+          modelId: 'model-a',
+          providerOptions: {},
+          ...(condition === 'remote engine' || condition === 'target Station'
+            ? { environmentId: 'paired-sample' }
+            : {}),
+        },
+      },
+    },
+  });
+  if (condition === 'target Station') {
+    expect(
+      screen.getByLabelText('Checking which project the chat starts in'),
+    ).toBeTruthy();
+  }
+  expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
+});
+
+test('choosing a visual skill removes the Add model offer', async () => {
+  fixture.visualSkills = true;
+  await openDraft();
+  expect(screen.getByRole('button', { name: 'Add model' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'More start options' }));
+  fireEvent.click(
+    await screen.findByRole('menuitemcheckbox', { name: 'Use a visual skill' }),
+  );
+  const skillChoice = await screen.findByRole('button', {
+    name: new RegExp(skill.title),
+  });
+  fireEvent.click(skillChoice);
+  expect(skillChoice.getAttribute('aria-pressed')).toBe('true');
+  if (!screen.queryByRole('button', { name: /^Permissions:/ }))
+    openRunSettings();
+  expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
+});
+
+test('sends the expanded mention and restores the written draft after a middle refusal', async () => {
+  await selectSeveral(['B', 'C']);
+  const authority = durableMentionAuthority({
+    apiBase: fixture.credential.origin,
+    connectionId: fixture.credential.connectionId,
+    authorityGeneration: fixture.credential.authorityGeneration,
+    credentialState: fixture.credential.credentialState,
+  });
+  const token = mentionToken({
+    label: 'sample.txt',
+    path: 'sample.txt',
+    type: 'file',
+    authority,
+    workspace: fixture.project.workingDirectory,
+  });
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'What would you like done?' }),
+    {
+      target: { value: `Read ${token}  ` },
+    },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Start 3 chats' }));
+  await waitFor(() => expect(starts).toHaveLength(1));
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(2));
+  expect(starts.map(({ message: text }) => text)).toEqual([
+    'Read @"/work/sample/sample.txt"',
+    'Read @"/work/sample/sample.txt"',
+  ]);
+  await act(async () => answer(1, 'refused'));
+  await waitFor(() => expect(starts).toHaveLength(3));
+  expect(activeChatsStore.getSnapshot()[starts[1].conversationId!]?.input).toBe(
+    `Read ${token}  `,
+  );
+  await act(async () => answer(2, 'worktree'));
+});
+
+test('an over-long first draft is kept and nothing is sent', async () => {
+  await selectSeveral();
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'What would you like done?' }),
+    {
+      target: { value: 'w'.repeat(CHAT_INPUT_MAX_CHARS + 1) },
+    },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Start 2 chats' }));
+  await waitFor(() =>
+    expect(toastStore.getSnapshot().at(-1)?.message).toMatch(
+      /Started 0 of 2 chats.*The first chat was not sent/i,
+    ),
+  );
+  expect(starts).toHaveLength(0);
+  expect(Object.values(activeChatsStore.getSnapshot())[0]?.input).toHaveLength(
+    CHAT_INPUT_MAX_CHARS + 1,
+  );
+});
+
+test.each([true, false])(
+  'keeps Autopilot in the reply composer with the several-model preview %s',
+  async (preview) => {
+    fixture.preview = preview;
+    fixture.autopilot = true;
+    setClientCredentialResolver(() => ({
+      origin: fixture.scope.apiBase,
+      requestAuthority: fixture.scope,
+    }));
+    onTestFinished(() => setClientCredentialResolver(undefined));
+    await openDraft();
+    expect(screen.queryByRole('button', { name: 'Autopilot off' })).toBeNull();
+    if (preview) {
+      await chooseModels(['B']);
+      expect(
+        screen.getByRole('button', { name: /^Remove model Model B/ }),
+      ).toBeTruthy();
+      if (!screen.queryByRole('button', { name: 'Add model' }))
+        openRunSettings();
+      expect(screen.getByRole('button', { name: 'Add model' })).toBeTruthy();
+    } else {
+      expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
+    }
+
+    fireEvent.click(
+      screen.getByRole('button', { name: preview ? 'Start 2 chats' : 'Start' }),
+    );
+    await waitFor(() => expect(starts).toHaveLength(1));
+    await act(async () => answer(0, 'worktree'));
+    if (preview) {
+      await waitFor(() => expect(starts).toHaveLength(2));
+      await act(async () => answer(1, 'worktree'));
+    }
+
+    const chip = await screen.findByRole('button', { name: 'Autopilot off' });
+    expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /^Remove model Model B/ }),
+    ).toBeNull();
+    fireEvent.click(chip);
+    expect(screen.getByRole('dialog', { name: 'Autopilot' })).toBeTruthy();
+  },
+);
+
+test('preview off sends the ordinary first message and its retry', async () => {
+  fixture.preview = false;
+  await openDraft();
+  expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^Start$/ }));
+  await waitFor(() => expect(starts).toHaveLength(1));
+  expect(starts[0]).toEqual({
+    conversationId: expect.any(String),
+    clientTurnId: expect.any(String),
+    attachments: [],
+    message,
+    target: {
+      agent: 'sample-agent',
+      model: { override: 'model-a', options: {} },
+      workspace: { kind: 'project', projectSlug: 'sample' },
+    },
+  });
+  await act(async () => answer(0, 'refused'));
+  fireEvent.click(await screen.findByRole('button', { name: /^Send$/ }));
+  await waitFor(() => expect(starts).toHaveLength(2));
+  expect(starts[1]).toEqual({ ...starts[0], clientTurnId: expect.any(String) });
+  expect(starts[1].clientTurnId).not.toBe(starts[0].clientTurnId);
+  await act(async () => answer(1, 'worktree'));
+});
+
+test('preview off sends a held message only after confirming its signed-in account', async () => {
+  fixture.preview = false;
+  const verdict = vi.fn();
+  await openDraft({
+    intent: {
+      startWithDefault: true,
+      onBoundStart: verdict,
+      binding: {
+        stationKey: stationIdentityKey(fixture.scope),
+        station: 'current',
+        connectionId: 'muse',
+        agentSlug: 'sample-agent',
+        account: 'default',
+        namespace: 'sample-account',
+      },
+    },
+  });
+  await waitFor(() => {
+    expect(verdict).not.toHaveBeenCalled();
+    expect(finishAccountRead).toBeDefined();
+  });
+  expect(starts).toHaveLength(0);
+  await act(async () =>
+    finishAccountRead?.({
+      engine: 'muse',
+      activeProfileRef: null,
+      accounts: [
+        {
+          ref: null,
+          label: 'Sample account',
+          authState: 'authenticated',
+          login: 'unavailable',
+          namespace: 'sample-account',
+        },
+      ],
+    }),
+  );
+  await waitFor(() => expect(starts).toHaveLength(1));
+  expect(starts[0]).toEqual({
+    conversationId: expect.any(String),
+    clientTurnId: expect.any(String),
+    attachments: [],
+    message,
+    target: {
+      agent: 'sample-agent',
+      model: { override: 'model-a', options: {} },
+      workspace: { kind: 'project', projectSlug: 'sample' },
+      expectedCredential: { profileRef: null, namespace: 'sample-account' },
+    },
+  });
+  expect(verdict).not.toHaveBeenCalled();
+  await act(async () => answer(0, 'worktree'));
+  expect(verdict).toHaveBeenCalledExactlyOnceWith('verified');
+});
