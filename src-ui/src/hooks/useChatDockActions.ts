@@ -180,6 +180,7 @@ export function useChatDockActions({
       executionAgent?: AgentData,
       expectedDefinitionFingerprint?: string,
       executionOnCurrentStation?: boolean,
+      { activate }: { activate?: false } = {},
     ) => {
       const execution = {
         ...resolveAgentExecution(executionAgent ?? agent),
@@ -230,9 +231,11 @@ export function useChatDockActions({
         projectName,
         sessionExecution,
       );
-      setActiveSessionId(sessionId);
-      setActiveChat(sessionId, 'replace-empty');
-      if (revealDock) {
+      if (activate !== false) {
+        setActiveSessionId(sessionId);
+        setActiveChat(sessionId, 'replace-empty');
+      }
+      if (activate !== false && revealDock) {
         dismissPhoneLayer();
         setDockState(true, lastDockMaximized);
       }
