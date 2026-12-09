@@ -1316,3 +1316,49 @@ test('new chat shows Station when the Station Agent matches the capability set',
     dialog.getByRole('button', { name: 'Station', exact: true }),
   ).toBeVisible();
 });
+
+for (const width of [390, 1280]) {
+  test(`ambiguous provider readiness fits New Chat at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await seedRoutes(page);
+    await page.route('**/api/agents', (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: [
+            {
+              ...AGENTS[0],
+              available: false,
+              unavailableReason: 'Private catalog provider diagnostic',
+              unavailableFix: {
+                kind: 'model-connection',
+                code: 'model_provider_ambiguous',
+              },
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto('/?dock=open');
+    await openNewChatForViewport(page);
+    const modal = page.getByRole('region', { name: 'New chat', exact: true });
+    const reason = modal.getByText(
+      'Needs: one provider turned on, or a default chosen',
+      { exact: true },
+    );
+    await expect(reason).toBeVisible();
+    const recovery = modal.getByRole('link', { name: 'Open providers' });
+    await expect(recovery).toHaveAttribute('href', '/customize/providers');
+    await expect(
+      modal.getByText('Private catalog provider diagnostic'),
+    ).toHaveCount(0);
+    for (const item of [reason, recovery]) {
+      const box = await item.boundingBox();
+      if (!box) throw new Error('Expected a laid out readiness row');
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    }
+  });
+}
