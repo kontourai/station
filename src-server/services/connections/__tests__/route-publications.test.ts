@@ -58,6 +58,38 @@ describe('live route publications', () => {
     expect(cli).not.toHaveBeenCalled();
   });
 
+  test('names a Nearby app address only for exactly one owned HTTPS app origin', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+    const { state, publications } = setup();
+    expect(await publications.nearbyAppOrigin()).toBe(APP);
+    // Serve points the address at another program: not this Station's.
+    state.serve.Web[`${HOST}:8448`] = {
+      Handlers: { '/': { Proxy: 'http://127.0.0.1:9999' } },
+    };
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(await publications.nearbyAppOrigin()).toBeUndefined();
+    // Two owned addresses: none is chosen.
+    state.serve.Web[`${HOST}:8448`] = {
+      Handlers: { '/': { Proxy: 'http://127.0.0.1:5284' } },
+    };
+    (state.serve.Web as Record<string, unknown>)[`${HOST}:8450`] = {
+      Handlers: { '/': { Proxy: 'http://127.0.0.1:3282' } },
+    };
+    (state.serve.TCP as Record<string, unknown>)['8450'] = { HTTPS: true };
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(await publications.nearbyAppOrigin()).toBeUndefined();
+    // Funnel makes the address public, so it is no longer owned.
+    delete (state.serve.Web as Record<string, unknown>)[`${HOST}:8450`];
+    state.serve.AllowFunnel[`${HOST}:8448`] = true;
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(await publications.nearbyAppOrigin()).toBeUndefined();
+    state.serve.AllowFunnel[`${HOST}:8448`] = false;
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(await publications.nearbyAppOrigin()).toBe(APP);
+    state.enabled = false;
+    expect(await publications.nearbyAppOrigin()).toBeUndefined();
+  });
+
   test('resolves app and approval roles from one owned Serve snapshot', async () => {
     const { publications, cli } = setup();
     expect(await publications.resolve()).toEqual({

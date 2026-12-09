@@ -2,6 +2,7 @@
 import type { ServerProviderDeps } from '@voltagent/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LanDiscovery } from '../../../services/connections/lan-discovery.js';
+import { RoutePublications } from '../../../services/connections/route-publications.js';
 import { DIRECT_LISTENER_LINK } from '../../bootstrap/supervisor-link.js';
 import { stationHonoServer } from '../voltagent-hono-runtime.js';
 
@@ -23,7 +24,13 @@ vi.mock('@homebridge/ciao', () => ({
       createService(config: any) {
         const listener = doubles.listeners.at(-1);
         expect(listener.listening).toBe(true);
-        expect(config.port).toBe(listener.address().port);
+        // Via an app address the SRV port is that address's own port; a LAN
+        // listener advertises its actual bound port.
+        expect(config.port).toBe(
+          config.txt.transport === 'https'
+            ? Number(new URL(config.txt.appOrigin).port || 443)
+            : listener.address().port,
+        );
         if (doubles.failure === 'create') throw new Error('create failed');
         let resolve!: () => void;
         let reject!: (error: Error) => void;
@@ -154,11 +161,156 @@ describe('API host discovery lifecycle', () => {
   });
   it('keeps loopback-only host running without publishing unrelated interfaces', async () => {
     const discovery = new LanDiscovery();
-    await discovery.configure({ lanDiscoveryEnabled: true });
+    discovery.setAppOriginResolver(async () => undefined);
     const provider = host(discovery, '127.0.0.1');
     await provider.start();
+    // Off, the host still says it only accepts local connections.
+    expect(discovery.snapshot()).toMatchObject({
+      state: 'disabled',
+      localOnly: true,
+    });
+    await discovery.configure({ lanDiscoveryEnabled: true });
     expect(provider.isRunning()).toBe(true);
     expect(doubles.entries).toHaveLength(0);
+    expect(discovery.snapshot()).toMatchObject({
+      state: 'loopback-only',
+      localOnly: true,
+    });
+  });
+  it('points nearby devices at the one HTTPS app address a loopback-only host owns, and withdraws it when that address goes', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let origin: string | undefined = 'https://station.example.ts.net:8460';
+    const discovery = new LanDiscovery();
+    discovery.setAppOriginResolver(async () => origin);
+    const provider = host(discovery, '127.0.0.1');
+    await provider.start();
+    await discovery.configure({ lanDiscoveryEnabled: true });
+    const entry = doubles.entries.at(-1);
+    expect(entry.config).toMatchObject({
+      type: 'station',
+      port: 8460,
+      restrictedAddresses: ['192.168.55.2'],
+      disabledIpv6: true,
+      txt: { v: '1', transport: 'https', appOrigin: origin },
+    });
+    expect(Object.keys(entry.config.txt).sort()).toEqual([
+      'appOrigin',
+      'transport',
+      'v',
+    ]);
+    expect(entry.options.interface).toEqual(['en0']);
+    entry.resolve();
+    await Promise.resolve();
+    expect(discovery.snapshot()).toMatchObject({
+      state: 'published-app-origin',
+      appOrigin: origin,
+      localOnly: true,
+      addresses: ['192.168.55.2'],
+    });
+    expect(discovery.snapshot().message).toContain(origin);
+
+    // A changed address replaces the advertisement rather than editing it.
+    origin = 'https://station.example.ts.net:8461';
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(entry.service.destroy).toHaveBeenCalledOnce();
+    expect(entry.responder.shutdown).toHaveBeenCalledOnce();
+    const changed = doubles.entries.at(-1);
+    expect(changed).not.toBe(entry);
+    expect(changed.config).toMatchObject({
+      port: 8461,
+      txt: { transport: 'https', appOrigin: origin },
+    });
+    changed.resolve();
+    await Promise.resolve();
+    expect(discovery.snapshot().appOrigin).toBe(origin);
+
+    // The address going away withdraws the advertisement entirely.
+    origin = undefined;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(changed.service.destroy).toHaveBeenCalledOnce();
+    expect(changed.responder.shutdown).toHaveBeenCalledOnce();
+    expect(discovery.snapshot()).toMatchObject({
+      state: 'loopback-only',
+      localOnly: true,
+    });
+    expect(discovery.snapshot().appOrigin).toBeUndefined();
+    const count = doubles.entries.length;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(doubles.entries).toHaveLength(count);
+
+    // It comes back when the address does, and turning discovery off withdraws it.
+    origin = 'https://station.example.ts.net:8460';
+    await vi.advanceTimersByTimeAsync(5000);
+    const restored = doubles.entries.at(-1);
+    expect(restored.config.txt.appOrigin).toBe(origin);
+    await discovery.configure({ lanDiscoveryEnabled: false });
+    expect(restored.service.destroy).toHaveBeenCalledOnce();
+    expect(discovery.snapshot().state).toBe('disabled');
+  });
+  it.each([
+    ['an http origin', 'http://station.example.ts.net:8460'],
+    ['a path', 'https://station.example.ts.net:8460/app'],
+    ['a non-canonical port', 'https://station.example.ts.net:443'],
+  ])('a loopback-only host never advertises %s', async (_label, origin) => {
+    const discovery = new LanDiscovery();
+    discovery.setAppOriginResolver(async () => origin);
+    const provider = host(discovery, '127.0.0.1');
+    await provider.start();
+    await discovery.configure({ lanDiscoveryEnabled: true });
+    expect(doubles.entries.filter((entry) => entry.config)).toHaveLength(0);
+    expect(discovery.snapshot().state).toBe('loopback-only');
+  });
+  it('a loopback-only host advertises only an app address Tailscale Serve maps to its own listener', async () => {
+    // Faked `performance` ages the one-second ownership answer between checks.
+    vi.useFakeTimers({
+      toFake: ['setInterval', 'clearInterval', 'performance'],
+    });
+    const HOST = 'station.example.ts.net';
+    const discovery = new LanDiscovery();
+    const provider = host(discovery, '127.0.0.1');
+    await provider.start();
+    const ownPort = doubles.listeners.at(-1).address().port;
+    let target = ownPort + 1;
+    let previewOn = true;
+    const publications = new RoutePublications({
+      appPorts: [ownPort],
+      consentPort: ownPort + 3,
+      enabled: () => previewOn,
+      configuredOrigin: () => undefined,
+      legacyOrigin: null,
+      cli: async (args) => ({
+        exitCode: 0,
+        stdout: JSON.stringify(
+          args[0] === 'status'
+            ? { Self: { DNSName: `${HOST}.`, Online: true } }
+            : {
+                TCP: { '8460': { HTTPS: true } },
+                Web: {
+                  [`${HOST}:8460`]: {
+                    Handlers: { '/': { Proxy: `http://127.0.0.1:${target}` } },
+                  },
+                },
+              },
+        ),
+      }),
+    });
+    discovery.setAppOriginResolver(() => publications.nearbyAppOrigin());
+    await discovery.configure({ lanDiscoveryEnabled: true });
+    // Serve maps the address to another program: not this Station's.
+    expect(doubles.entries.filter((entry) => entry.config)).toHaveLength(0);
+    expect(discovery.snapshot().state).toBe('loopback-only');
+    target = ownPort;
+    await vi.advanceTimersByTimeAsync(5000);
+    const entry = doubles.entries.at(-1);
+    expect(entry.config.txt).toEqual({
+      v: '1',
+      transport: 'https',
+      appOrigin: `https://${HOST}:8460`,
+    });
+    // Turning the preview off withdraws it.
+    previewOn = false;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(entry.service.destroy).toHaveBeenCalledOnce();
     expect(discovery.snapshot().state).toBe('loopback-only');
   });
   it('owns responder cleanup if service creation throws, without stopping the API host', async () => {

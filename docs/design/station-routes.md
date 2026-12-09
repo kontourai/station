@@ -260,7 +260,11 @@ When LAN publication is enabled and there is exactly one discovered app origin,
 the publisher can include it as DNS-SD TXT `appOrigin`, refreshing it as host
 publication changes. Android/iOS discovery retains resolved private-LAN endpoint
 validation before preferring a canonical HTTPS DNS hint; an absent or rejected
-hint keeps the legacy LAN URL. TXT is untrusted discovery input, never consent
+hint keeps the legacy LAN URL. A loopback-only listener is advertised only
+through that one owned app origin, with `transport=https`; such a candidate has
+no LAN URL to fall back to and is dropped without a valid hint
+([loopback-only hosts](../guides/connections.md#loopback-only-hosts)). TXT is
+untrusted discovery input, never consent
 metadata, an identity assertion, a credential grant, or authority to apply
 advertised routes to a saved Station.
 

@@ -154,12 +154,18 @@ export function registerNativeConnectionDiscovery(): () => void {
           const host = entry.host.includes(':')
             ? `[${entry.host}]`
             : entry.host;
+          const appOrigin = httpsAppOrigin(entry.appOrigin);
+          // `transport=https` advertises a Station reachable only at its app
+          // address (a computer that accepts only local connections): its LAN
+          // address and port lead nowhere, so without a valid `appOrigin`
+          // there is nothing to connect to.
+          if (entry.transport === 'https' && !appOrigin) continue;
           try {
             const url = new URL(`${entry.transport}://${host}:${entry.port}`);
             candidates.push({
               candidateVersion: 1,
               name: entry.name,
-              url: httpsAppOrigin(entry.appOrigin) ?? url.origin,
+              url: appOrigin ?? url.origin,
               source: 'lan-dns-sd',
               discoveredAt: Date.now(),
             });

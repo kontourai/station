@@ -46,6 +46,67 @@ describe('connection candidate panel', () => {
     expect(onRefresh).not.toHaveBeenCalled();
   });
 
+  test('names the real reasons nothing was found and offers scanning or a pairing code', () => {
+    const onScanQr = vi.fn();
+    const onEnterPairingCode = vi.fn();
+    const props = {
+      discovering: false,
+      candidates: [],
+      providers: [{ providerId: 'native.lan', status: 'empty' as const }],
+      providerCount: 1,
+      existingUrls: new Set<string>(),
+      onRefresh: vi.fn(),
+      onSelect: vi.fn(),
+    };
+    const view = render(
+      <ConnectionManagerDiscoverPanel
+        {...props}
+        onScanQr={onScanQr}
+        onEnterPairingCode={onEnterPairingCode}
+      />,
+    );
+    expect(screen.getByRole('status').textContent).toBe('No Stations found.');
+    const causes = screen
+      .getByRole('list', { name: 'Your computer may not appear because:' })
+      .querySelectorAll('li');
+    expect([...causes].map((cause) => cause.textContent)).toEqual([
+      expect.stringMatching(
+        /isn’t advertising.*Let nearby devices find this Station under Station › Devices with access/,
+      ),
+      expect.stringMatching(/only accepts local connections/),
+      expect.stringMatching(/different or guest Wi-Fi/),
+      expect.stringMatching(/only over Tailscale/),
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Scan a QR code' }));
+    expect(onScanQr).toHaveBeenCalledOnce();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enter a pairing code' }),
+    );
+    expect(onEnterPairingCode).toHaveBeenCalledOnce();
+
+    // Without a camera only the pairing code is offered; while looking, or
+    // after a failure with its own advice, the causes are not shown.
+    view.rerender(
+      <ConnectionManagerDiscoverPanel
+        {...props}
+        onEnterPairingCode={onEnterPairingCode}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Scan a QR code' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Enter a pairing code' }),
+    ).toBeTruthy();
+    view.rerender(<ConnectionManagerDiscoverPanel {...props} discovering />);
+    expect(screen.queryByRole('list')).toBeNull();
+    view.rerender(
+      <ConnectionManagerDiscoverPanel
+        {...props}
+        providers={[{ providerId: 'native.lan', status: 'permission-denied' }]}
+      />,
+    );
+    expect(screen.queryByRole('list')).toBeNull();
+  });
+
   test.each([
     ['permission-required', /After returning to Station, choose Check again/],
     ['permission-denied', /permission is denied/],

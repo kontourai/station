@@ -36,6 +36,19 @@ export class RoutePublications {
     });
   }
 
+  /**
+   * The single app address Nearby discovery may name: present only while the
+   * preview is on and exactly one owned HTTPS app origin exists. Several, or
+   * none, leave the hint out rather than choose one.
+   */
+  async nearbyAppOrigin(): Promise<string | undefined> {
+    const publication = await this.resolve();
+    return publication.status !== 'disabled' &&
+      publication.appOrigins.length === 1
+      ? publication.appOrigins[0]
+      : undefined;
+  }
+
   async resolve(): Promise<Publication> {
     if (!this.input.enabled()) {
       return {

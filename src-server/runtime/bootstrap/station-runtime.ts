@@ -2138,13 +2138,10 @@ export class StationRuntime {
             (await this.configLoader.loadAppConfig()).trustedConsentOrigin,
           legacyOrigin: this.consentChannel.trustedOrigin,
         });
-        lanDiscoveryFor(this.configLoader).setAppOriginResolver(async () => {
-          const publication = await this.routePublications!.resolve();
-          return publication.status !== 'disabled' &&
-            publication.appOrigins.length === 1
-            ? publication.appOrigins[0]
-            : undefined;
-        });
+        const routePublications = this.routePublications;
+        lanDiscoveryFor(this.configLoader).setAppOriginResolver(() =>
+          routePublications.nearbyAppOrigin(),
+        );
         this.reviewedTariffsPreview = this.featurePreviews.bind({
           id: 'reviewed-usage-tariffs',
           label: 'Reviewed tariff sources',

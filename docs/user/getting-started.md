@@ -211,11 +211,19 @@ Scanning a pairing code on the phone needs a reachable HTTPS address, such as
 the computer's Tailscale HTTPS address, which Station lists first when it is
 configured. Both devices still need access to that address.
 
-For local network access, enable **Settings → Pairing → Discover this Station
-nearby** on the computer, then choose **Find nearby Stations** on the native phone
+For local network access, turn on **Let nearby devices find this Station** on
+the computer (the Station page, under **Devices with access**), then choose
+**Find nearby Stations** on the native phone
 app (on the welcome screen it is under **More ways to connect**). Discovery is
 off by default and shows names and local addresses without
-granting access. Select the intended computer, confirm the exact address and any
+granting access. The desktop app accepts only local connections, so it can
+appear nearby only when it has one HTTPS Tailscale address and the **Dynamic
+HTTPS routes** preview is on; the phone then connects to that address and must
+be on your tailnet. Otherwise the computer says it can't be reached directly:
+scan its QR code or enter a pairing code instead. If nothing is found, the phone
+lists why: the computer isn't advertising, it only accepts local connections,
+the phone is on a different or guest Wi-Fi, or you reach it only over Tailscale,
+which local discovery can't see. Select the intended computer, confirm the exact address and any
 unencrypted HTTP warning, request access, and approve on the computer. Android
 versions before Android 14 offer QR and manual address entry instead. Browser
 clients do not browse the local network. Choose **Enter Station address** to

@@ -13,6 +13,28 @@ import type {
 
 const controllers = new WeakMap<object, LanDiscovery>();
 
+/** A listener that accepts connections only from this computer. */
+function loopbackOnly(bound: AddressInfo): boolean {
+  return bound.address === '::1' || bound.address.startsWith('127.');
+}
+
+/**
+ * An exact canonical HTTPS origin short enough for one TXT entry, or
+ * `undefined`. The resolver supplies only origins this Station owns; this
+ * refuses anything that is not already in canonical form rather than coerce it.
+ */
+function advertisableOrigin(value: string | undefined): string | undefined {
+  if (!value || Buffer.byteLength(value, 'utf8') > 245) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.origin === value
+      ? value
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** One owner shared by the API listener and its authorized configuration route. */
 export function lanDiscoveryFor(owner: object): LanDiscovery {
   let controller = controllers.get(owner);
@@ -47,24 +69,44 @@ export class LanDiscovery {
   private managedRefusal?: string;
 
   snapshot(): LanDiscoveryStatus {
-    return { ...this.status };
+    const bound = this.boundAddress();
+    return {
+      ...this.status,
+      ...(bound ? { localOnly: loopbackOnly(bound) } : {}),
+    };
   }
 
   setAppOriginResolver(resolve: () => Promise<string | undefined>): void {
     this.resolveAppOrigin = resolve;
   }
 
+  private async currentAppOrigin(): Promise<string | undefined> {
+    return advertisableOrigin(
+      await this.resolveAppOrigin?.().catch(() => undefined),
+    );
+  }
+
   private async refreshAppOrigin(): Promise<void> {
-    if (this.refreshingOrigin || !this.enabled || !this.publication?.service)
+    if (this.refreshingOrigin || !this.enabled) return;
+    const bound = this.boundAddress();
+    // A loopback-only listener is advertised only through its app address, so
+    // that address appearing, changing or going away rebuilds the publication.
+    if (bound && loopbackOnly(bound)) {
+      this.refreshingOrigin = true;
+      try {
+        const origin = await this.currentAppOrigin();
+        if (this.enabled && this.listener && origin !== this.appOrigin)
+          await this.reconcile();
+      } finally {
+        this.refreshingOrigin = false;
+      }
       return;
+    }
+    if (!this.publication?.service) return;
     this.refreshingOrigin = true;
     const publication = this.publication;
     try {
-      const resolved = await this.resolveAppOrigin?.().catch(() => undefined);
-      const origin =
-        resolved && Buffer.byteLength(resolved, 'utf8') <= 245
-          ? resolved
-          : undefined;
+      const origin = await this.currentAppOrigin();
       if (publication !== this.publication || origin === this.appOrigin) return;
       this.appOrigin = origin;
       publication.service?.updateTxt({
@@ -130,9 +172,15 @@ export class LanDiscovery {
     return bound && typeof bound !== 'string' ? bound : undefined;
   }
 
+  /**
+   * Private IPv4 interfaces to advertise on: those the listener accepts, or,
+   * for a loopback-only listener (advertised only through its app address),
+   * every eligible one.
+   */
   private lanInterfaces(): Array<{ name: string; address: string }> {
-    const bound = this.listener?.address();
-    if (!bound || typeof bound === 'string') return [];
+    const bound = this.boundAddress();
+    if (!bound) return [];
+    const anyInterface = loopbackOnly(bound);
     return Object.entries(networkInterfaces()).flatMap(([name, entries]) =>
       (entries ?? [])
         .filter(
@@ -142,7 +190,9 @@ export class LanDiscovery {
             (entry.address.startsWith('10.') ||
               entry.address.startsWith('192.168.') ||
               /^172\.(1[6-9]|2\d|3[01])\./.test(entry.address)) &&
-            (bound.address === '0.0.0.0' || bound.address === entry.address),
+            (anyInterface ||
+              bound.address === '0.0.0.0' ||
+              bound.address === entry.address),
         )
         .map((entry) => ({ name, address: entry.address })),
     );
@@ -168,8 +218,9 @@ export class LanDiscovery {
           return;
         }
         this.networkKey = JSON.stringify(this.lanInterfaces());
-        const bound = this.listener?.address();
-        if (!bound || typeof bound === 'string') {
+        const bound = this.boundAddress();
+        if (!bound) {
+          this.appOrigin = undefined;
           this.status = {
             state: 'unavailable',
             message:
@@ -177,11 +228,18 @@ export class LanDiscovery {
           };
           return;
         }
-        if (bound.address === '::1' || bound.address.startsWith('127.')) {
+        const origin = await this.currentAppOrigin();
+        if (generation !== this.generation) return;
+        this.appOrigin = origin;
+        // A loopback-only listener can't be reached from another device. It is
+        // advertised only when it owns exactly one HTTPS app address, and then
+        // nearby devices are pointed there instead of at this computer.
+        const viaAppOrigin = loopbackOnly(bound);
+        if (viaAppOrigin && !origin) {
           this.status = {
             state: 'loopback-only',
             message:
-              'Station listens only on this computer. Configure a LAN listener before enabling nearby discovery.',
+              'This computer only accepts local connections, so nearby devices can’t reach it directly.',
           };
           return;
         }
@@ -190,8 +248,9 @@ export class LanDiscovery {
         if (!interfaces.length) {
           this.status = {
             state: 'unavailable',
-            message:
-              'No reachable private IPv4 interface matches the Station listener. Check the LAN connection and listener address.',
+            message: viaAppOrigin
+              ? 'No private network connection to advertise on. Check the Wi-Fi or Ethernet connection.'
+              : 'No reachable private IPv4 interface matches the Station listener. Check the LAN connection and listener address.',
           };
           return;
         }
@@ -206,22 +265,21 @@ export class LanDiscovery {
         });
         const publication: NonNullable<typeof this.publication> = { responder };
         this.publication = publication;
-        const origin = await this.resolveAppOrigin?.().catch(() => undefined);
-        this.appOrigin =
-          origin && Buffer.byteLength(origin, 'utf8') <= 245
-            ? origin
-            : undefined;
-        if (generation !== this.generation) return;
+        // Via the app address, the SRV port is the HTTPS address's own port:
+        // nothing listens on the LAN address, and `transport=https` tells a
+        // client to connect only to `appOrigin`.
+        const appUrl = viaAppOrigin && origin ? new URL(origin) : undefined;
+        const port = appUrl ? Number(appUrl.port || 443) : bound.port;
         const service = responder.createService({
           name: this.name,
           type: 'station',
-          port: bound.port,
+          port,
           restrictedAddresses: addresses,
           disabledIpv6: true,
           txt: {
             v: '1',
-            transport: 'http',
-            ...(this.appOrigin ? { appOrigin: this.appOrigin } : {}),
+            transport: appUrl ? 'https' : 'http',
+            ...(origin ? { appOrigin: origin } : {}),
           },
         });
         publication.service = service;
@@ -256,13 +314,23 @@ export class LanDiscovery {
             return;
           }
           clearTimeout(this.timer);
-          this.status = {
-            state: 'published',
-            message: 'Advertising on this local network.',
-            serviceName: service.getFQDN().split('._station.')[0],
-            port: bound.port,
-            addresses,
-          };
+          const serviceName = service.getFQDN().split('._station.')[0];
+          this.status = appUrl
+            ? {
+                state: 'published-app-origin',
+                message: `Nearby devices are pointed to ${origin} (they must be on your tailnet).`,
+                serviceName,
+                port,
+                addresses,
+                appOrigin: origin,
+              }
+            : {
+                state: 'published',
+                message: 'Advertising on this local network.',
+                serviceName,
+                port: bound.port,
+                addresses,
+              };
         }, failed);
       })
       .catch(() => {
