@@ -1,4 +1,3 @@
-import type { MoveToolServerArgument } from '@kontourai/station-contracts/tool-server-arguments';
 import type {
   InstallResult,
   RegistryItem,
@@ -12,6 +11,7 @@ import type {
   ToolServerEventStreamFrame,
   ToolServerEventStreamInput,
 } from '@kontourai/station-contracts/tool';
+import type { MoveToolServerArgument } from '@kontourai/station-contracts/tool-server-arguments';
 import type { ApiRequestScope } from '../client/http';
 import {
   discoverIntegrationEvents,

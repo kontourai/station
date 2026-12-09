@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { HIDDEN_ARGUMENT } from '../tool-server-arguments.js';
 import { toolServerConfigIssue } from '../tool.js';
+import { HIDDEN_ARGUMENT } from '../tool-server-arguments.js';
 
 test('keeps the remote fields and the local launch guard at the config boundary', () => {
   expect(

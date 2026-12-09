@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { toolServerConfigIssue } from '../tool.js';
 import {
   classifyToolServerLaunch,
   expandSecureArgumentReferences,
@@ -7,7 +8,6 @@ import {
   secureReferenceNames,
   toolServerArgumentSuggestions,
 } from '../tool-server-arguments.js';
-import { toolServerConfigIssue } from '../tool.js';
 import {
   acceptedArguments,
   argumentRefusals,

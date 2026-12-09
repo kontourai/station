@@ -69,6 +69,11 @@ import {
   param,
   validate,
 } from '../schemas/schemas.js';
+import {
+  reviewedDefinition,
+  reviewedEnvironment,
+  reviewKey,
+} from '../schemas/tool-server-intake.js';
 import { demandSseResponse } from '../sse-response.js';
 import {
   changesAny,
@@ -76,12 +81,6 @@ import {
   refuseUngrantedCommandChoice,
   submitsAnyEntry,
 } from '../working-directory-authority.js';
-
-import {
-  reviewedDefinition,
-  reviewedEnvironment,
-  reviewKey,
-} from '../schemas/tool-server-intake.js';
 
 async function readIntakeJson(c: Context): Promise<unknown> {
   const body = await readBoundedRequestBody(c.req.raw, 64 * 1024);

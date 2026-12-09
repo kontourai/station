@@ -3,14 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
 import { HIDDEN_ARGUMENT } from '@kontourai/station-contracts/tool-server-arguments';
+import { ToolServerCredentialStore } from '@kontourai/station-shared/tool-server-credential-store';
+import { describe, expect, test, vi } from 'vitest';
 import {
   acceptedArguments,
   argumentRefusals,
   argumentRuleRepresentatives,
   fixtureArgumentSecret,
 } from '../../../../packages/contracts/src/__tests__/tool-server-arguments.fixture.js';
-import { ToolServerCredentialStore } from '@kontourai/station-shared/tool-server-credential-store';
-import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';

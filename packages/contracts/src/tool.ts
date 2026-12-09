@@ -1,8 +1,3 @@
-import {
-  classifyToolServerLaunch,
-  HIDDEN_ARGUMENT,
-  hideRefusedArguments,
-} from './tool-server-arguments.js';
 import type { ACPProviderRoutingStatus } from './acp';
 import type { EngineConnectionId } from './agent-identity';
 import type { ProviderCapabilityInventory } from './catalog';
@@ -13,6 +8,11 @@ import type {
 import type { ControlPlaneObservation } from './engine-capability-matrix';
 import type { ModelInventoryExecutionIdentity } from './model-inventory';
 import type { CanonicalModelIdentityReference } from './model-inventory.js';
+import {
+  classifyToolServerLaunch,
+  HIDDEN_ARGUMENT,
+  hideRefusedArguments,
+} from './tool-server-arguments.js';
 
 /**
  * Filesystem-safety-only guard for a tool-server/integration id (repo

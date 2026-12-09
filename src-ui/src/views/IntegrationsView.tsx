@@ -1,9 +1,9 @@
+import { toolServerConfigIssue } from '@kontourai/station-contracts/tool';
 import {
   classifyToolServerLaunch,
   hideRefusedArguments,
   type MoveToolServerArgument,
 } from '@kontourai/station-contracts/tool-server-arguments';
-import { toolServerConfigIssue } from '@kontourai/station-contracts/tool';
 import {
   type IntegrationLifecycleResult,
   type IntegrationViewModel,

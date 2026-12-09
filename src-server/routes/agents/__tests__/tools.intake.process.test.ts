@@ -1,7 +1,7 @@
-import { HIDDEN_ARGUMENT } from '@kontourai/station-contracts/tool-server-arguments';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { inspect } from 'node:util';
+import { HIDDEN_ARGUMENT } from '@kontourai/station-contracts/tool-server-arguments';
 import {
   connectMCP,
   MCPLocalConnectionCustody,

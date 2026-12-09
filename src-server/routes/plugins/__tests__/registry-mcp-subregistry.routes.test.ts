@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { argumentRuleRepresentatives } from '../../../../packages/contracts/src/__tests__/tool-server-arguments.fixture.js';
 import { describe, expect, test, vi } from 'vitest';
+import { argumentRuleRepresentatives } from '../../../../packages/contracts/src/__tests__/tool-server-arguments.fixture.js';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
