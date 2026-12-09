@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { deviceSettingsStub } from './device-settings-browser-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 const cascade = [
@@ -20,8 +21,6 @@ const controls: Plugin = {
   setup(builder) {
     const modules: Record<string, string> = {
       useAgentSchedule: `export const useAgentSchedule=()=>({schedule:{wakeUps:[{id:'wake',dueAt:'2026-11-15T23:00:00Z',state:window.checkBackNeedsApproval?'needs_approval':'pending',note:'Check results'}],jobProposals:[],automationProposals:[]},loaded:true,cancelWakeUp:{mutate(){}},approveWakeUp:{},declineWakeUp:{},declineProposal:{},approveProposal:{},confirmAutomationProposal:{},declineAutomationProposal:{}});`,
-      DeviceSettingsContext:
-        'export const useDeviceSettings = () => ({chatReturnBehavior:"newline"});',
       KeyboardShortcutsContext: 'export const setShortcutContext = () => {};',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
@@ -101,7 +100,7 @@ test.each([
   async ({ initiallyHidden }) => {
     const { browser, page, errors } = await scrollBrowserFixture(
       composerFixture,
-      [controls],
+      [deviceSettingsStub, controls],
       {},
       async (page) => {
         if (initiallyHidden)
@@ -219,7 +218,7 @@ test.each([
     for (const theme of ['dark', 'light']) {
       const { browser, page, errors } = await scrollBrowserFixture(
         composerFixture,
-        [controls],
+        [deviceSettingsStub, controls],
         { viewport: { width, height: 900 } },
         async (page) => {
           if (needsApproval)
@@ -300,7 +299,7 @@ test.each([
 test('typing and viewport ticks resize a long draft without replacing the dock reservation observers', async () => {
   const { browser, page } = await scrollBrowserFixture(
     composerFixture,
-    [controls],
+    [deviceSettingsStub, controls],
     {},
     async (page) => {
       await page.addInitScript(`
@@ -399,7 +398,7 @@ test.each([320, 390])(
   async (width) => {
     const { browser, page, errors } = await scrollBrowserFixture(
       composerFixture,
-      [controls],
+      [deviceSettingsStub, controls],
       { viewport: { width, height: 844 }, hasTouch: true, isMobile: true },
       async (page) => {
         await page.addInitScript(() => {
@@ -459,7 +458,7 @@ test.each([320, 390])(
 test('touch Send keeps focus through mobile submit concealment and keyboard Send still submits', async () => {
   const { browser, page } = await scrollBrowserFixture(
     composerFixture,
-    [controls],
+    [deviceSettingsStub, controls],
     { hasTouch: true, isMobile: true },
   );
   try {
@@ -492,7 +491,7 @@ test.each(['steer', 'queue'])(
   async (busy) => {
     const { browser, page } = await scrollBrowserFixture(
       composerFixture,
-      [controls],
+      [deviceSettingsStub, controls],
       { hasTouch: true, isMobile: true },
       async (page) => {
         await page.addInitScript(
@@ -536,7 +535,7 @@ test.each(['steer', 'queue'])(
 test('Run setup keeps touch focus, restores focus during model selection, and traps keyboard focus', async () => {
   const { browser, page } = await scrollBrowserFixture(
     composerFixture,
-    [controls],
+    [deviceSettingsStub, controls],
     { hasTouch: true, isMobile: true },
     async (page) => {
       await page.addInitScript(() =>
