@@ -16,7 +16,6 @@ import { BranchGlyph, DiffGlyph, FolderGlyph } from '../icons/Glyph';
 import { useConversationPullRequestLinks } from '../pull-requests/useConversationPullRequestLinks';
 import { SessionScheduledSection } from './SessionScheduledSection';
 import { SESSION_CONTEXT_CARD_WIDTH } from './sessionContextCardModel';
-import { useSessionWorktreeFacts } from './useSessionWorktree';
 import { WorktreeDiscardControl } from './WorktreeDiscardControl';
 import './SessionContextCard.css';
 
@@ -55,6 +54,7 @@ export interface SessionContextCardProps {
   /** The composer queue's own count ("N pending messages"). */
   pendingMessages: number;
   conversationId: string | null;
+  worktreeFacts?: SessionWorktreeSettlementRead;
   /** Chat details, where the linked pull requests are managed. */
   onOpenChatDetails?: () => void;
   /**
@@ -264,6 +264,7 @@ export function SessionContextRows({
   onOpenBackgroundTasks,
   pendingMessages,
   conversationId,
+  worktreeFacts,
   onOpenChatDetails,
   inventory,
   origin,
@@ -281,8 +282,7 @@ export function SessionContextRows({
 }) {
   const changed = gitStatus?.isRepo ? gitStatus.changes.length : 0;
   const startedAt = details?.startedAt;
-  const facts = useSessionWorktreeFacts(conversationId ?? undefined).data;
-  const settlement = facts?.settlement;
+  const settlement = worktreeFacts?.settlement;
   const discarded =
     settlement?.state === 'settled' && settlement.outcome === 'discarded';
   const discardedAt = discarded ? settlement.settledAt : undefined;
@@ -399,10 +399,10 @@ export function SessionContextRows({
             </span>
           </Row>
         ) : null}
-        {conversationId && facts && !discarded ? (
+        {conversationId && worktreeFacts && !discarded ? (
           <WorktreeRow
             conversationId={conversationId}
-            facts={facts}
+            facts={worktreeFacts}
             now={now}
           />
         ) : null}

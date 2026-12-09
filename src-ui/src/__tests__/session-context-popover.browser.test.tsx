@@ -31,19 +31,27 @@ function appCss(): string {
 
 const VIEWPORT = { width: 1280, height: 820 };
 
-async function popoverFixture() {
-  const fixture = await scrollBrowserFixture(`
+async function popoverFixture(
+  state: 'worktree' | 'no-worktree' | 'older-host' = 'worktree',
+) {
+  let worktreeReads = 0;
+  const fixture = await scrollBrowserFixture(
+    `
     import React, {useEffect, useRef, useState} from 'react';
     import {createRoot} from 'react-dom/client';
+    import {ConnectionsProvider} from '@kontourai/station-connect';
     import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
     import {SessionContextSheet} from './src-ui/src/components/chat-dock/SessionContextSheet';
+    import {useSessionWorktreeFacts} from './src-ui/src/components/chat-dock/useSessionWorktree';
+    import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
     const client = new QueryClient({defaultOptions: {queries: {retry: false, enabled: false}}});
     function App() {
       const chip = useRef(null);
       const [top, setTop] = useState(null);
       const [open, setOpen] = useState(false);
+      const worktreeFacts = useSessionWorktreeFacts('fixture-chat').data;
       useEffect(() => { window.__placeChip = (y) => setTop(y); }, []);
-      return <QueryClientProvider client={client}>
+      return <>
         {top !== null && <button ref={chip} type="button" className="session-context-chip" aria-haspopup="dialog" aria-expanded={open}
           style={{position: 'fixed', top, right: 240}} onClick={() => setOpen(true)}>Working</button>}
         {open && <SessionContextSheet
@@ -57,20 +65,62 @@ async function popoverFixture() {
           backgroundTasksRunning={2}
           onOpenBackgroundTasks={() => {}}
           pendingMessages={1}
-          conversationId={null}
+          conversationId="fixture-chat"
+          worktreeFacts={worktreeFacts}
           inventory={{onOpen() {}}}
         />}
-      </QueryClientProvider>;
+      </>;
     }
     document.documentElement.dataset.theme = 'dark';
-    createRoot(document.getElementById('root')).render(<App/>);
-  `);
+    createRoot(document.getElementById('root')).render(
+      <ConnectionsProvider defaultUrl={location.origin}>
+        <QueryClientProvider client={client}>
+          <NavigationProvider><App/></NavigationProvider>
+        </QueryClientProvider>
+      </ConnectionsProvider>
+    );
+  `,
+    [],
+    {},
+    async (page) => {
+      await page.route(
+        '**/sessions/fixture-chat/worktree-settlement',
+        (route) => {
+          worktreeReads += 1;
+          return state !== 'older-host'
+            ? route.fulfill({
+                json: {
+                  success: true,
+                  data: {
+                    settlement: null,
+                    worktree:
+                      state === 'worktree'
+                        ? {
+                            path: '/workspace/station-worktrees/fixture-chat',
+                            branch: 'station/session/fixture-chat',
+                            baseRef: 'main',
+                            createdAt: '2026-11-01T00:00:00Z',
+                          }
+                        : null,
+                  },
+                },
+              })
+            : route.fulfill({ status: 404, body: 'Not found' });
+        },
+      );
+    },
+  );
   await fixture.page.setViewportSize(VIEWPORT);
   await fixture.page.addStyleTag({ content: appCss() });
-  return fixture;
+  return { ...fixture, worktreeReads: () => worktreeReads };
 }
 
 async function openAt(page: Page, chipTop: number) {
+  await page.waitForFunction(
+    () =>
+      typeof (window as unknown as { __placeChip?: unknown }).__placeChip ===
+      'function',
+  );
   await page.evaluate((y) => {
     (window as unknown as { __placeChip(y: number): void }).__placeChip(y);
   }, chipTop);
@@ -115,11 +165,36 @@ test('a chip low in the window (a bottom dock) opens its popover upward, unscrol
     expect(placed.bottom).toBeLessThanOrEqual(placed.chipTop);
     expect(placed.top).toBeGreaterThanOrEqual(0);
     expect(placed.scrolls).toBe(false);
+    await page.getByRole('button', { name: 'Discard worktree' }).waitFor();
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
   }
 });
+
+test.each(['no-worktree', 'older-host'] as const)(
+  'Details opens repeatedly without another worktree request (%s)',
+  async (state) => {
+    const { browser, page, errors, worktreeReads } =
+      await popoverFixture(state);
+    try {
+      await expect.poll(worktreeReads).toBe(1);
+      await openAt(page, 60);
+      await page.getByRole('button', { name: 'Close chat context' }).click();
+      await page
+        .getByRole('dialog', { name: 'This chat' })
+        .waitFor({ state: 'hidden' });
+      await openAt(page, 60);
+      expect(
+        await page.getByRole('button', { name: 'Discard worktree' }).count(),
+      ).toBe(0);
+      expect(worktreeReads()).toBe(1);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
 
 test('a chip near the top of the window opens its popover downward, inside the viewport', async () => {
   const { browser, page, errors } = await popoverFixture();
