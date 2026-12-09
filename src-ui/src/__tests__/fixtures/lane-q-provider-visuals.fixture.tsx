@@ -14,12 +14,13 @@ import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/o
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { AttentionCard } from '../../components/attention/AttentionCard';
-import { AttentionHistoryItem } from '../../components/attention/AttentionHistoryItem';
 import { MessageBubble } from '../../components/chat/MessageBubble';
 import { OutboundQueuedMessages } from '../../components/chat/OutboundQueuedMessages';
 import { InboxRow } from '../../components/chat-dock/ChatDockInboxRows';
 import { ChatSetupHelper } from '../../components/chat-start/ChatSetupHelper';
 import { renderHomeWorkRow } from '../../components/home/HomeWorkRow';
+import { InboxUpdateRows } from '../../components/notifications/InboxUpdateRows';
+import { useInboxUpdateCompletion } from '../../components/notifications/inbox-updates';
 import { NotificationContainer } from '../../components/notifications/NotificationContainer';
 import { NotificationHistoryItem } from '../../components/notifications/NotificationHistoryItem';
 import { SessionDetailErrors } from '../../components/session-detail/SessionDetailErrors';
@@ -30,6 +31,7 @@ import { activeChatsStore } from '../../contexts/active-chats-store';
 import { NavigationProvider } from '../../contexts/NavigationContext';
 import { ToastProvider } from '../../contexts/ToastContext';
 import { notifyTurnTerminal } from '../../hooks/orchestration/turnAttentionNotifications';
+import { useAttentionInbox } from '../../hooks/useAttentionInbox';
 import { buildHomeWorkItems } from '../../views/home/home-view-model';
 import { buildWorkFacts } from '../../views/home/work-facts';
 import { PausedNotice } from '../../views/schedule/AutomationFacts';
@@ -98,6 +100,23 @@ const agent = {
   unavailableFix: { kind: 'model-connection', code },
 } satisfies AgentData;
 const noAction = () => {};
+const visualScope = {
+  apiBase: window.location.origin,
+  authorityKey: station,
+  isCurrent: () => true,
+};
+
+function ProjectedFailureFixture() {
+  const inbox = { ...useAttentionInbox(), authority: visualScope };
+  const completion = useInboxUpdateCompletion(inbox);
+  return (
+    <InboxUpdateRows
+      rows={[{ kind: 'attention', id: attention.id, item: attention }]}
+      inbox={inbox}
+      completion={completion}
+    />
+  );
+}
 const fixture = new URLSearchParams(window.location.search).get('fixture');
 const operator = fixture !== 'reader-bubble';
 const narrow = window.innerWidth === 390;
@@ -256,15 +275,7 @@ function Fixture() {
           aria-label="History session failure"
           className="notification-history"
         >
-          <AttentionHistoryItem
-            item={attention}
-            isPending={false}
-            isDismissPending={false}
-            onAction={noAction}
-            onDismiss={noAction}
-            onMarkDone={noAction}
-            onClose={noAction}
-          />
+          <ProjectedFailureFixture />
         </section>
       );
     case 'inbox-notification':
@@ -275,10 +286,9 @@ function Fixture() {
         >
           <NotificationHistoryItem
             notification={notification}
-            isActionPending={false}
-            isDismissPending={false}
-            onAction={noAction}
-            onDismiss={noAction}
+            authority={visualScope}
+            menuItems={[]}
+            context={[]}
             onOpen={noAction}
           />
         </section>

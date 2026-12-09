@@ -457,7 +457,6 @@
 }
 .new-project-modal .editor-input[aria-invalid="true"] {
   border-color: var(--st-danger-ink);
-  box-shadow: inset 0 0 0 1px var(--st-danger-ink);
 }
 
 .new-project-steps {

@@ -388,7 +388,6 @@ function InboxChrome() {
   return (
     <>
       <HeaderActions
-        helpPrompts={[]}
         showHelp={false}
         showNotifications={isOpen}
         showOverflow={false}
@@ -396,7 +395,6 @@ function InboxChrome() {
         onCloseHelp={noop}
         onCloseNotifications={() => setOpen(false)}
         onCloseOverflow={noop}
-        onHelpPrompt={noop}
         onOpenConnections={noop}
         onOpenStation={noop}
         onOpenProfile={noop}
