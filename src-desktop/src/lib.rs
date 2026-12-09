@@ -10440,6 +10440,10 @@ fn build_sidecar_command(
         .env_remove("NODE_COMPILE_CACHE")
         .env("STATION_HOST", "127.0.0.1")
         .env("STATION_STDOUT_HANDSHAKE", "1")
+        // The sidecar publishes and removes `runtime/active-local.json`
+        // itself, so `station environment offer` and other CLI commands find
+        // this Station the way they find one `station start` launched (#6048).
+        .env("STATION_PUBLISH_ACTIVE_LOCAL", "1")
         // Only the handshake line is read from stdout; every other line is
         // discarded. Pretty-printed logs there cost CPU per line, and a pipe
         // left full after this process dies wedges the server's exit hooks
@@ -20172,6 +20176,7 @@ mod tests {
             ("STATION_HOME", "/home/example/.station-nightly"),
             ("STATION_HOST", "127.0.0.1"),
             ("STATION_STDOUT_HANDSHAKE", "1"),
+            ("STATION_PUBLISH_ACTIVE_LOCAL", "1"),
             ("STATION_STDOUT_LOGS", "0"),
             ("STATION_INSTANCE_ID", "desktop-sidecar-nightly"),
             ("STATION_BOOT_ID", "018f8f10-1df4-7d5b-b1f1-3a5c5dc7a111"),

@@ -1,16 +1,30 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import type { loadInstalledManagedPolicy } from '@kontourai/station-shared/managed-policy';
+import {
+  createTailscaleCli,
+  parseServeOwnedOrigins,
+  type TailscaleCliExecutor,
+} from '@kontourai/station-shared/tailscale';
 import { assertInstalledPolicyAllowsRemoteClients } from './managed-remote-clients.js';
 
-const execFileAsync = promisify(execFile);
 const TAILSCALE_COMMAND_TIMEOUT_MS = 10_000;
 const TAILSCALE_PROBE_TIMEOUT_MS = 5_000;
+
+/**
+ * HTTPS Serve ports an offer without `--tailscale-serve-port` may take, in
+ * order. 443 gives the plain MagicDNS origin; the rest are tried only when an
+ * earlier one already serves something that is not this Station.
+ */
+export const AUTO_TAILSCALE_SERVE_PORTS = [443, 8443, 8444, 8445, 10000];
 
 export interface TailscaleCommandResult {
   exitCode: number | null;
   stdout: string;
   stderr: string;
+  /**
+   * True when no Tailscale executable exists at all. When omitted, a `null`
+   * exit code is read as unavailable.
+   */
+  unavailable?: boolean;
 }
 
 export type TailscaleCommand = (
@@ -33,32 +47,45 @@ export interface TailscaleOfferEndpoint {
   endpoint: string;
   /** True only when this invocation changed the HTTPS Serve mapping. */
   configured: boolean;
+  /**
+   * Why an offer without `--tailscale-serve-port` used a port other than
+   * 443, for the operator. Absent when it used 443 or the port was given.
+   */
+  note?: string;
 }
 
-async function runTailscale(
-  args: readonly string[],
-): Promise<TailscaleCommandResult> {
-  try {
-    const { stdout, stderr } = await execFileAsync('tailscale', args, {
-      encoding: 'utf8',
-      maxBuffer: 256 * 1024,
-      timeout: TAILSCALE_COMMAND_TIMEOUT_MS,
-      windowsHide: true,
-    });
-    return { exitCode: 0, stdout, stderr };
-  } catch (error) {
-    const result = error as {
-      code?: number | string;
-      stdout?: string | Buffer;
-      stderr?: string | Buffer;
-    };
+/**
+ * The Tailscale commands an offer runs, finding the executable the way the
+ * server does (`@kontourai/station-shared/tailscale`): on macOS the Tailscale
+ * app bundle first, so a CLI with no Tailscale on PATH still finds it, then
+ * `tailscale` on PATH. A read falls back to the next install on any failure;
+ * a configuration change (`serve --bg`) falls back only when an install is
+ * missing or not executable, so a failed or timed-out change is never
+ * repeated through another install and its own exit code is reported.
+ */
+export function createTailscaleCommand(
+  input: { platform?: NodeJS.Platform; execute?: TailscaleCliExecutor } = {},
+): TailscaleCommand {
+  const shared = {
+    timeoutMs: TAILSCALE_COMMAND_TIMEOUT_MS,
+    ...(input.platform ? { platform: input.platform } : {}),
+    ...(input.execute ? { execute: input.execute } : {}),
+  };
+  const read = createTailscaleCli(shared);
+  const change = createTailscaleCli({ ...shared, fallThrough: 'unavailable' });
+  return async (args) => {
+    const readsOnly = args.at(-1) === '--json';
+    const result = await (readsOnly ? read : change)(args);
     return {
-      exitCode: typeof result.code === 'number' ? result.code : null,
-      stdout: String(result.stdout ?? ''),
-      stderr: String(result.stderr ?? ''),
+      exitCode: result.exitCode,
+      stdout: result.stdout,
+      stderr: '',
+      unavailable: result.unavailable === true,
     };
-  }
+  };
 }
+
+const runTailscale = createTailscaleCommand();
 
 async function probeTailscaleEndpoint(
   endpoint: string,
@@ -252,19 +279,112 @@ function tailscaleFailure(
   action: string,
   result: TailscaleCommandResult,
 ): Error {
-  const unavailable = result.exitCode === null;
+  const unavailable =
+    result.unavailable === true ||
+    (result.exitCode === null && result.unavailable === undefined);
   return new Error(
     unavailable
-      ? `Tailscale CLI is unavailable while trying to ${action}. Install Tailscale and ensure \`tailscale\` is on PATH.`
-      : `Tailscale could not ${action}. Check that tailscaled is running and authenticated, then rerun the offer.`,
+      ? `Tailscale CLI is unavailable while trying to ${action}. Install Tailscale (on macOS, the Tailscale app in /Applications), or put \`tailscale\` on PATH.`
+      : `Tailscale could not ${action}${typeof result.exitCode === 'number' ? ` (exit code ${result.exitCode})` : ''}. Check that tailscaled is running and authenticated, then rerun the offer.`,
   );
 }
 
+type ServePortDecision =
+  | { kind: 'keep'; endpoint: string }
+  | { kind: 'publish'; endpoint: string }
+  | { kind: 'refuse'; endpoint: string; reason: string };
+
 /**
- * Establishes the narrow Tailscale Serve mapping used by pairing. It never
- * overwrites an occupied HTTPS listener unless the live MagicDNS endpoint
- * proves it already serves this Station; an unreachable foreign-looking
- * mapping remains a refusal, not an invitation to clobber it.
+ * Whether one HTTPS Serve port can carry this Station's pairing endpoint. It
+ * never decides to overwrite an occupied listener unless the live MagicDNS
+ * endpoint proves it already serves this Station; an unreachable
+ * foreign-looking mapping is a refusal, not an invitation to clobber it.
+ */
+async function decideServePort(input: {
+  serveJson: string;
+  origin: string;
+  servePort: number;
+  localApiBase: string;
+  environmentId: string;
+  probe: TailscaleEndpointProbe;
+}): Promise<ServePortDecision> {
+  const { origin, servePort } = input;
+  const endpoint = servePort === 443 ? origin : `${origin}:${servePort}`;
+  const mapping = httpsServeMapping(input.serveJson, origin, servePort);
+  const reachability = await input.probe(endpoint, input.environmentId);
+
+  if (reachability === 'different-station') {
+    return {
+      kind: 'refuse',
+      endpoint,
+      reason: `The MagicDNS endpoint ${endpoint} reaches a different Station environment. Refusing to overwrite its HTTPS Serve mapping.`,
+    };
+  }
+  if (mapping.kind === 'foreign') {
+    return {
+      kind: 'refuse',
+      endpoint,
+      reason: `Tailscale HTTPS Serve on ${endpoint} already has a foreign or unrecognized mapping. Refusing to overwrite it; inspect with \`tailscale serve status --json\`.`,
+    };
+  }
+  if (mapping.kind === 'proxy') {
+    if (reachability === 'same-station') {
+      // The live identity handshake through the public origin is the
+      // STRONGER proof, and it must be consulted before port equality: a
+      // Serve mapping that fronts the UI listener (which proxies API routes)
+      // answers as this exact Station while pointing at a different loopback
+      // port. Refusing it on port mismatch rejected healthy publications and
+      // pushed operators to swap a working UI mapping over to the bare API —
+      // replacing the browser publication with a narrower one (#2284). A
+      // proven-identical Station keeps its mapping untouched.
+      return { kind: 'keep', endpoint };
+    }
+    if (!isExpectedProxy(mapping.proxy, input.localApiBase)) {
+      return {
+        kind: 'refuse',
+        endpoint,
+        reason: `Tailscale HTTPS Serve on ${endpoint} is not provably this Station. Refusing to overwrite it; inspect with \`tailscale serve status --json\`.`,
+      };
+    }
+    // An unreachable listener is repairable only after the configured proxy
+    // independently proves it already targets this exact Station loopback.
+    // Re-running the idempotent command can then restore reachability without
+    // clobbering a foreign local service.
+  }
+  return { kind: 'publish', endpoint };
+}
+
+/**
+ * The ports an offer without `--tailscale-serve-port` tries, in order: every
+ * Serve address the server would already admit as this Station's own (the
+ * shared ownership rule, so the reused address is one Station accepts as its
+ * Origin), then {@link AUTO_TAILSCALE_SERVE_PORTS}.
+ */
+function automaticServePorts(
+  serveJson: string,
+  origin: string,
+  localApiBase: string,
+): number[] {
+  const localPort = Number(new URL(localApiBase).port);
+  const owned = parseServeOwnedOrigins(serveJson, new URL(origin).hostname, [
+    localPort,
+  ]).map((owned) => Number(new URL(owned).port || '443'));
+  return [...new Set([...owned, ...AUTO_TAILSCALE_SERVE_PORTS])];
+}
+
+/** `HTTPS port 443` or `HTTPS ports 443, 8443 and 8444`. */
+function portList(ports: readonly number[]): string {
+  if (ports.length === 1) return `HTTPS port ${ports[0]}`;
+  return `HTTPS ports ${ports.slice(0, -1).join(', ')} and ${ports.at(-1)}`;
+}
+
+/**
+ * Establishes the narrow Tailscale Serve mapping used by pairing. With an
+ * explicit `servePort` only that port is considered and any refusal stands.
+ * Without one, an address that already serves this Station is reused, and
+ * otherwise the first of {@link AUTO_TAILSCALE_SERVE_PORTS} that is free (or
+ * already this Station's) is used, so another app on 443 no longer blocks the
+ * offer. No occupied listener is ever overwritten.
  */
 export async function resolveTailscaleOfferEndpoint(input: {
   localApiBase: string;
@@ -287,8 +407,13 @@ export async function resolveTailscaleOfferEndpoint(input: {
       'Tailscale pairing requires a live loopback Station API with an explicit port.',
     );
   }
-  const servePort = input.servePort ?? 443;
-  if (!Number.isInteger(servePort) || servePort < 1 || servePort > 65535) {
+  const explicitPort = input.servePort;
+  if (
+    explicitPort !== undefined &&
+    (!Number.isInteger(explicitPort) ||
+      explicitPort < 1 ||
+      explicitPort > 65535)
+  ) {
     throw new Error(
       'Tailscale Serve port must be an integer from 1 through 65535.',
     );
@@ -299,48 +424,93 @@ export async function resolveTailscaleOfferEndpoint(input: {
   if (status.exitCode !== 0)
     throw tailscaleFailure('read Tailscale status', status);
   const origin = magicDnsOrigin(status.stdout);
-  const endpoint = servePort === 443 ? origin : `${origin}:${servePort}`;
 
   const serve = await command(['serve', 'status', '--json']);
   if (serve.exitCode !== 0) {
     throw tailscaleFailure('read the HTTPS Serve configuration', serve);
   }
-  const mapping = httpsServeMapping(serve.stdout, origin, servePort);
-  const reachability = await probe(endpoint, input.environmentId);
+  const decide = (servePort: number) =>
+    decideServePort({
+      serveJson: serve.stdout,
+      origin,
+      servePort,
+      localApiBase: input.localApiBase,
+      environmentId: input.environmentId,
+      probe,
+    });
 
-  if (reachability === 'different-station') {
-    throw new Error(
-      `The MagicDNS endpoint ${endpoint} reaches a different Station environment. Refusing to overwrite its HTTPS Serve mapping.`,
-    );
-  }
-  if (mapping.kind === 'foreign') {
-    throw new Error(
-      `Tailscale HTTPS Serve on ${endpoint} already has a foreign or unrecognized mapping. Refusing to overwrite it; inspect with \`tailscale serve status --json\`.`,
-    );
-  }
-  if (mapping.kind === 'proxy') {
-    if (reachability === 'same-station') {
-      // The live identity handshake through the public origin is the
-      // STRONGER proof, and it must be consulted before port equality: a
-      // Serve mapping that fronts the UI listener (which proxies API routes)
-      // answers as this exact Station while pointing at a different loopback
-      // port. Refusing it on port mismatch rejected healthy publications and
-      // pushed operators to swap a working UI mapping over to the bare API —
-      // replacing the browser publication with a narrower one (#2284). A
-      // proven-identical Station keeps its mapping untouched.
-      return { endpoint, configured: false };
+  let servePort: number;
+  let decision: ServePortDecision;
+  let note: string | undefined;
+  if (explicitPort !== undefined) {
+    servePort = explicitPort;
+    decision = await decide(servePort);
+    if (decision.kind === 'refuse') throw new Error(decision.reason);
+  } else {
+    const refused: Array<{ servePort: number; decision: ServePortDecision }> =
+      [];
+    let chosen: { servePort: number; decision: ServePortDecision } | undefined;
+    for (const candidate of automaticServePorts(
+      serve.stdout,
+      origin,
+      input.localApiBase,
+    )) {
+      const candidateDecision = await decide(candidate);
+      if (candidateDecision.kind !== 'refuse') {
+        chosen = { servePort: candidate, decision: candidateDecision };
+        break;
+      }
+      refused.push({ servePort: candidate, decision: candidateDecision });
     }
-    if (!isExpectedProxy(mapping.proxy, input.localApiBase)) {
+    if (!chosen) {
       throw new Error(
-        `Tailscale HTTPS Serve on ${endpoint} is not provably this Station. Refusing to overwrite it; inspect with \`tailscale serve status --json\`.`,
+        `Every HTTPS Serve port Station tries (${refused.map((entry) => entry.servePort).join(', ')}) already serves something else, and none is this Station. Free one with \`tailscale serve --https=<port> off\`, or pick a free port with --tailscale-serve-port=<port>; inspect with \`tailscale serve status --json\`.`,
       );
     }
-    // An unreachable listener is repairable only after the configured proxy
-    // independently proves it already targets this exact Station loopback.
-    // Re-running the idempotent command can then restore reachability without
-    // clobbering a foreign local service.
+    servePort = chosen.servePort;
+    decision = chosen.decision;
+    if (servePort !== 443) {
+      note =
+        refused.length === 0
+          ? `Tailscale Serve: reusing this Station's HTTPS address on port ${servePort}.`
+          : `Tailscale Serve: ${portList(refused.map((entry) => entry.servePort))} already ${refused.length === 1 ? 'serves' : 'serve'} something else, so this offer uses port ${servePort}.`;
+    }
   }
 
+  if (decision.kind === 'keep') {
+    return {
+      endpoint: decision.endpoint,
+      configured: false,
+      ...(note ? { note } : {}),
+    };
+  }
+  // The choice above rests on a Serve read taken before up to several
+  // seconds of probing; another offer may have taken the port since. Read it
+  // again and publish only onto the listener exactly as it was judged.
+  // (Tailscale has no compare-and-set, so a change between this read and the
+  // write below is still possible, but the window is one command long.)
+  const recheck = await command(['serve', 'status', '--json']);
+  if (recheck.exitCode !== 0) {
+    throw tailscaleFailure('read the HTTPS Serve configuration', recheck);
+  }
+  const judged = httpsServeMapping(serve.stdout, origin, servePort);
+  const current = httpsServeMapping(recheck.stdout, origin, servePort);
+  if (JSON.stringify(current) !== JSON.stringify(judged)) {
+    if (
+      current.kind === 'proxy' &&
+      isExpectedProxy(current.proxy, input.localApiBase)
+    ) {
+      // Another offer for this same Station published it meanwhile.
+      return {
+        endpoint: decision.endpoint,
+        configured: false,
+        ...(note ? { note } : {}),
+      };
+    }
+    throw new Error(
+      `Tailscale HTTPS Serve on ${decision.endpoint} changed while this offer was checking it. Nothing was overwritten; rerun the offer.`,
+    );
+  }
   const publish = await command([
     'serve',
     '--bg',
@@ -350,5 +520,9 @@ export async function resolveTailscaleOfferEndpoint(input: {
   if (publish.exitCode !== 0) {
     throw tailscaleFailure('configure HTTPS Serve', publish);
   }
-  return { endpoint, configured: true };
+  return {
+    endpoint: decision.endpoint,
+    configured: true,
+    ...(note ? { note } : {}),
+  };
 }
