@@ -410,8 +410,17 @@ member admitted to the Project reads it too, with only their own values,
 because the start applies the same approval layer to their chats; any other
 caller gets 404. A member's composer does not see the Project's model fields,
 so for a member `fixed` means the Agent's own model chain; `last-used` still
-uses the member's own recorded model. The composer only displays this view
-("Set when the chat starts" until it is read) and never waits for it to send.
+uses the member's own recorded model. The composer shows “Set when the chat
+starts” until it reads the approval default. The first send can resolve
+approval even without a cached answer.
+
+For Projects that resolve to worktree mode, `worktreeBase` is `commit` when
+HEAD resolves to a commit and `no-commits` when it does not, as with a new
+repository or an orphan branch. `unchecked` covers a folder without a
+repository, a read that is refused or fails, a busy repository, and a read
+that reaches its deadline. Shared workspace mode and shared member reads
+omit the field. The composer blocks Start on `no-commits` when the draft runs
+on this Station and rechecks while the blocked composer is visible.
 
 The person's personal per-engine approval default is queued for a chat's
 first send as before (with its account namespace, so offline replay and
@@ -2964,6 +2973,13 @@ marked `(draft)`; the saved dashboard remains unchanged for an existing Board.
 Agent-originated requests cannot use PUT or DELETE to publish/dismiss; the
 `propose_personal_board` tool reaches only the proposal endpoint. The principal
 is never a body field.
+
+Pass `?inspect=surface` on the Board GET to include the accepted surface and
+field-level validation issues for the saved definition and pending proposal.
+An invalid stored definition is returned as null in the parsed view, with
+issues in `inspection.issues`. Add `&revision=<expected>` to report whether that
+revision is current or stale. Inspection uses the same owner check as the
+ordinary read and leaves the Board's revision unchanged.
 
 Definitions have version 1, name, description and at most 24 sections. Live
 sources are Tasks, attention, recent work and Projects; notes and safe HTTP/HTTPS
@@ -6976,6 +6992,18 @@ or removing a designation withdraws the wakes still queued for the old
 conversation and revokes its designation-derived Station Control and Knowledge
 credentials. Independently authored Agent or Project grants remain separate.
 
+For a person's enabled local coordinator, `POST /api/orchestration/chat` and
+`POST /api/orchestration/chat/:conversationId/continue` accept an optional
+`clientObservation`. It contains the client-reported capture time, omitted
+count, visible Tasks, open approval count and IDs, active runs, visible Boards,
+and route. A malformed snapshot or one exceeding 16 KiB of serialized UTF-8
+JSON returns 400 with `invalid_client_observation`. The snapshot accompanies
+the model input as untrusted context and is recorded on `turn.started`; ordinary
+read and execution authorization still applies. Other turns ignore this field.
+Retrying with the same `clientTurnId` requires the original snapshot.
+Observation-bearing sends use live foreground dispatch, so a busy reply may
+need to be resent after the current turn finishes.
+
 The default-off coordinator-picture preview, which also needs
 `coordinator-session`, adds
 `GET /api/orchestration/coordinator/picture` for the person's readable notes.
@@ -9885,3 +9913,20 @@ Setup/review/grant JSON fields and failure limits are described in
 A refused/ambiguous operation is not a successful external effect. After review,
 read the artifact again for `review.id`; after an uncertain response, inspect
 retained state instead of creating another publication attempt.
+
+## Portable setup bundles
+
+Personal Station operator API behind **Portable setup bundles**. The routes
+require a current operator principal and return the standard
+`feature_preview_disabled` 404 while the preview is off.
+
+| Method and path | JSON request | Response data |
+| --- | --- | --- |
+| `POST /api/setup-bundles/export` | `{ name, description?, projects?, agents?, skills?, schedules? }` with arrays of names | Portable v1 bundle |
+| `POST /api/setup-bundles/preview` | `{ bundle, conflictPolicy? }` | `digest`, ordered `entries`, and `warnings` |
+| `POST /api/setup-bundles/import` | `{ bundle, conflictPolicy?, expectedPlanDigest? }` | The current plan, `completed` writes, and `complete` |
+
+The request limit is 1 MiB. `conflictPolicy` defaults to `skip`. An import
+with plan conflicts, a mismatched expected digest, or an interrupted batch
+reports `complete: false`. See
+[Setup Bundles](cli.md#setup-bundle).

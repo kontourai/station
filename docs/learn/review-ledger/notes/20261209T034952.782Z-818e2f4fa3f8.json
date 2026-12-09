@@ -1,0 +1,7 @@
+{
+  "revision": "8fff6292019237e1c04cbe987867c5555b9bc51d",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"DevicePairingPanel change is client-side only; the address-status route contract (one boolean, every-origin CORS) and pairing offer approval fields described here are unchanged. Older Stations' handshake fallback is documented in connect.md. No prose change.","inputs":["docs/reference/api.md","packages/connect/src/react/DevicePairingPanel.tsx"]}
+  ]
+}

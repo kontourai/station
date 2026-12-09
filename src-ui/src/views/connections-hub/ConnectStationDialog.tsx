@@ -9,6 +9,7 @@ import {
   normalizeHostInput,
   type PendingPairingExchange,
   QRScanner,
+  readPairingCode,
   savePendingExchange,
   useConnectionCandidates,
   useConnections,
@@ -434,18 +435,28 @@ export function ConnectStationDialog({
   const deviceSavedCopy = scope
     ? 'Device access saved. Switch to it from Stations.'
     : 'Device access saved. This Station is available in Stations.';
-  const acceptCode = (payload: string) => {
-    const offer = decodeDevicePairingPayload(payload);
-    if (!offer) {
-      if (address.trim() && /^[A-Za-z0-9]{6,16}$/.test(payload)) {
-        identifyStation({ address, manualCode: payload.toUpperCase() });
-      } else
-        setError(
-          'Enter an unexpired invitation, or the Station address and its short pairing code.',
-        );
+  // A scan or a typed/pasted value: the raw payload, the host's app link or
+  // its browser link, or a short code for the address above.
+  const acceptCode = (value: string) => {
+    const reading = readPairingCode(value);
+    const offer =
+      reading.status === 'ok'
+        ? decodeDevicePairingPayload(reading.payload)
+        : null;
+    if (reading.status === 'ok' && offer) {
+      identifyStation({ address: offer.endpoint, payload: reading.payload });
       return;
     }
-    identifyStation({ address: offer.endpoint, payload });
+    if (reading.status === 'unusable') {
+      setError(reading.message);
+      return;
+    }
+    if (address.trim() && /^[A-Za-z0-9]{6,16}$/.test(value)) {
+      identifyStation({ address, manualCode: value.toUpperCase() });
+    } else
+      setError(
+        'Enter an unexpired invitation, or the Station address and its short pairing code.',
+      );
   };
   const close = () => onClose();
   const status = observed?.status;

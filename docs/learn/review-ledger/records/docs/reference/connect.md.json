@@ -192,6 +192,8 @@
 
     "src-server/services/terminal/terminal-gateway.ts",
 
+    "packages/connect/src/core/pairingAddressCheck.ts",
+
     "packages/connect/src/core/pairingFailureCopy.ts"
   ],
 

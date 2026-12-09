@@ -1276,6 +1276,44 @@ describe('Connect Station grant composition', () => {
     localStorage.clear();
   });
 
+  test('a pasted host app link identifies its Station; an expired one says it expired and asks nothing', async () => {
+    const offer = (expiresAt: number) =>
+      encodeDevicePairingPayload({
+        protocolVersion: 1,
+        environmentId: 'remote-station',
+        offerId: 'pasted-offer',
+        challenge: 'pasted-challenge',
+        endpoint: 'https://destination.test',
+        scope: 'orchestration:read',
+        expiresAt,
+      });
+    // The link the host's QR shows and **Copy link** copies, for either app.
+    const appLink = (payload: string) =>
+      `station-nightly://pair?linkVersion=1&clientChannel=nightly&payload=${encodeURIComponent(payload)}`;
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Pairing code' }));
+
+    fireEvent.change(screen.getByLabelText('Pairing code'), {
+      target: { value: appLink(offer(Date.now() - 1_000)) },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      await screen.findByText(
+        'This pairing code expired. Make a new one on the Station.',
+      ),
+    ).toBeTruthy();
+    expect(fetch).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Pairing code'), {
+      target: { value: appLink(offer(Date.now() + 60_000)) },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByText('remote-station');
+    expect(String(vi.mocked(fetch).mock.calls[0]?.[0])).toContain(
+      'https://destination.test',
+    );
+  });
+
   test('without a camera API the dialog offers no Scan QR method and no camera error', () => {
     expect(navigator.mediaDevices).toBeUndefined();
     mount();

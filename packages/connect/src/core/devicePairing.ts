@@ -10,7 +10,6 @@ import {
   MATCH_NUMBER_PATTERN,
   type PairedDevice,
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
-  PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
   PUBLIC_STATION_HANDSHAKE_PATH,
@@ -171,7 +170,11 @@ export function encodeDevicePairingPayload(
 
 export function decodeDevicePairingPayload(
   value: string,
-  options: { requireCanonicalOfferFields?: boolean } = {},
+  options: {
+    requireCanonicalOfferFields?: boolean;
+    /** The time to judge expiry against; defaults to now. */
+    now?: number;
+  } = {},
 ): ScannedPairingOffer | null {
   if (!value.startsWith(PAYLOAD_PREFIX)) return null;
   try {
@@ -198,7 +201,7 @@ export function decodeDevicePairingPayload(
       typeof payload.challenge !== 'string' ||
       typeof payload.endpoint !== 'string' ||
       typeof payload.expiresAt !== 'number' ||
-      payload.expiresAt <= Date.now()
+      payload.expiresAt <= (options.now ?? Date.now())
     ) {
       return null;
     }
@@ -224,7 +227,7 @@ export function decodeDevicePairingPayload(
  * page. Read through `globalThis` because this module also type-checks under
  * a Node `lib`, where `window` is not a name.
  */
-function pageOrigin(): string | undefined {
+export function pageOrigin(): string | undefined {
   const origin = (globalThis as { location?: { origin?: unknown } }).location
     ?.origin;
   return typeof origin === 'string' ? origin : undefined;
@@ -232,76 +235,6 @@ function pageOrigin(): string | undefined {
 
 /** Long enough for a slow tailnet hop, short enough to retry within the offer. */
 const PAIRING_REQUEST_TIMEOUT_MS = 20_000;
-
-/** What asking a Station whether it accepts this page's address came back with. */
-export type PairingAddressCheck =
-  /** The Station answered and takes a code from this page's address. */
-  | { state: 'accepted' }
-  /** The Station answered and does not list this page's address. */
-  | { state: 'blocked' }
-  /**
-   * No answer a page can read: the Station is off, out of reach, or an older
-   * one whose gate refuses an unlisted page with a response its browser hides.
-   */
-  | { state: 'unreachable' }
-  /** A Station that predates the check; nothing is known, so nothing is refused. */
-  | { state: 'unchecked' };
-
-const ADDRESS_CHECK_TIMEOUT_MS = 6_000;
-const ADDRESS_CHECK_MAX_BYTES = 1_024;
-
-/**
- * Asks a Station whether it takes a code from this page's address, before a
- * code is spent on it. It is a bare cross-origin `GET` with no credentials
- * and no body, which starts nothing on the Station: a code, an offer or a
- * request is never created or used by asking. The answer is one boolean: the
- * Station names itself to no page it has not accepted, so there is no name to
- * show. A page on the Station's own address is accepted without asking.
- * Anything unreadable is `unreachable`, never `accepted`.
- */
-export async function checkPairingAddress(
-  endpoint: string,
-  signal?: AbortSignal,
-): Promise<PairingAddressCheck> {
-  let url: URL;
-  try {
-    url = new URL(PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH, endpoint);
-  } catch {
-    return { state: 'unreachable' };
-  }
-  if (url.origin === pageOrigin()) return { state: 'accepted' };
-  const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), ADDRESS_CHECK_TIMEOUT_MS);
-  const abortFromCaller = () => abort.abort();
-  if (signal?.aborted) abort.abort();
-  else signal?.addEventListener('abort', abortFromCaller, { once: true });
-  try {
-    const response = await fetch(url, {
-      method: 'GET',
-      mode: 'cors',
-      credentials: 'omit',
-      redirect: 'error',
-      cache: 'no-store',
-      signal: abort.signal,
-    });
-    // A Station that has no such route: nothing to learn from it.
-    if (response.status === 404 || response.status === 405)
-      return { state: 'unchecked' };
-    if (!response.ok) return { state: 'unreachable' };
-    const text = await response.text();
-    if (text.length > ADDRESS_CHECK_MAX_BYTES) return { state: 'unreachable' };
-    const body = JSON.parse(text) as { accepts?: unknown } | null;
-    if (body?.accepts === true) return { state: 'accepted' };
-    return body?.accepts === false
-      ? { state: 'blocked' }
-      : { state: 'unreachable' };
-  } catch {
-    return { state: 'unreachable' };
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', abortFromCaller);
-  }
-}
 
 /**
  * True only for a request that never reached the Station. Anything else thrown

@@ -385,7 +385,11 @@ Station also offers **Enter Station address** on its welcome screen, beside
 **Enter a pairing code**, with **Find nearby Stations** and **Manage Stations**
 under **More ways to connect**. Enter its address, a pairing code,
 or scan a QR code. Scanning is offered only where the browser has a camera
-API, which a plain HTTP page lacks. Return in the address field continues. Without a controlling
+API, which a plain HTTP page lacks. The scanner and the pairing-code field take
+any code a Station shows: the QR shown by **Connect a device** (an app link for
+the Stable or Nightly app, read the same in either app), the raw pairing payload,
+or a copied browser pairing link. A code that has expired, is damaged or needs a
+newer Station app says so instead of being ignored. Return in the address field continues. Without a controlling
 Station there is no peer option to weigh, so the destination goes straight to
 its one Device request instead of a second **Request selected access** step.
 When that request is handed to the application shell, the dialog's status line
