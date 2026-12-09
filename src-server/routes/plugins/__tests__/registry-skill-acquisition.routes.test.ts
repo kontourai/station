@@ -700,7 +700,7 @@ test('adding a reviewed package cannot offer its command to unrelated agents aft
     writeFile(
       file,
       [
-        '---',
+        '--- ',
         `name: ${name}`,
         'description: Fixture command',
         'agent: unrelated',

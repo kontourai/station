@@ -14,7 +14,8 @@ import type {
   RegistryCatalogSelection,
   RegistryItem,
 } from '@kontourai/station-contracts/catalog';
-import { parse, stringify } from 'yaml';
+import { parseSkillDocument } from 'agent-skills-ts-sdk';
+import { stringify } from 'yaml';
 import type { SkillConfig } from '../../domain/config-loader.js';
 import type { ISkillRegistryProvider } from '../../providers/provider-interfaces.js';
 import { isRecord } from '../../utils/is-record.js';
@@ -74,11 +75,13 @@ const getSkillTargetDir = skillsRootDir;
  * as a global command or target an agent. Keep every other metadata field.
  */
 function stripPublishedSkillScope(markdown: string): string {
-  const frontmatter =
-    /^(\uFEFF?---\r?\n)([\s\S]*?)(^---[ \t]*\r?\n|^---[ \t]*$)/m.exec(markdown);
-  if (frontmatter?.index !== 0) return markdown;
-  const metadata: unknown = parse(frontmatter[2], { maxAliasCount: 32 });
-  if (!isRecord(metadata)) return markdown;
+  let parsed: ReturnType<typeof parseSkillDocument>;
+  try {
+    parsed = parseSkillDocument(markdown);
+  } catch {
+    return markdown;
+  }
+  const { metadata, body } = parsed;
   const command = isRecord(metadata.command) ? metadata.command : undefined;
   if (
     !Object.hasOwn(metadata, 'agent') &&
@@ -91,12 +94,7 @@ function stripPublishedSkillScope(markdown: string): string {
   delete metadata.global;
   delete metadata.scope;
   if (command) command.global = false;
-  return (
-    frontmatter[1] +
-    stringify(metadata) +
-    frontmatter[3] +
-    markdown.slice(frontmatter[0].length)
-  );
+  return `---\n${stringify(metadata)}---\n${body}\n`;
 }
 
 export async function installSkillFromRegistry({
