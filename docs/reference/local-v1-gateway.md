@@ -62,8 +62,10 @@ Native Project turns with a server-bound session workspace can call
 `lsp_definition`, `lsp_references`, `lsp_hover` and `lsp_diagnostics`. Pass a
 workspace-relative file path and, for symbol queries, a zero-based line and
 UTF-16 character offset. Diagnostics require a server advertising pull
-diagnostics. Worktree sessions use their own root. A missing executable or
-unsupported operation produces a tool error with a reason.
+diagnostics. Station matches `workspaceRoot` to the session root after resolving
+both paths. A worktree session needs an entry for that worktree's root. A missing
+configuration, unavailable executable, or unsupported operation produces a tool
+error with a reason.
 
 Station starts up to four stdio servers on demand, one query at a time per
 server. Each protocol request has an eight-second deadline and a 1 MiB frame

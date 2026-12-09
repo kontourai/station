@@ -17,6 +17,7 @@ import { loadLspTools } from '../../../runtime/tools/lsp-tools.js';
 import { createLogger } from '../../../utils/logger.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { LspPoolService } from '../lsp-pool-service.js';
+import { LspStdio } from '../lsp-stdio.js';
 
 const makeTempDir = trackTempDirs();
 const fakeServer = String.raw`
@@ -211,6 +212,50 @@ test('a missing binary yields a degraded result and idle servers shut down', asy
       .toContain('shutdown\n');
   } finally {
     vi.useRealTimers();
+    await pool.close();
+  }
+});
+
+test('the pool can reacquire an idle slot after process teardown rejects', async () => {
+  const { root, server } = makeWorkspace();
+  const pool = new LspPoolService(JSON.stringify([server]));
+  const close = LspStdio.prototype.close;
+  const closeSpy = vi.spyOn(LspStdio.prototype, 'close');
+  const query = () =>
+    pool.query(root, 'hover', { path: position.path, position });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    await query();
+    closeSpy.mockImplementationOnce(async function (this: LspStdio) {
+      await close.call(this);
+      throw new Error('fixture teardown rejection');
+    });
+    vi.advanceTimersByTime(60_000);
+    vi.useRealTimers();
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    await expect(closeSpy.mock.results[0]?.value).rejects.toThrow(
+      'fixture teardown rejection',
+    );
+    await expect(query()).resolves.toEqual({ contents: 'const item = 1;' });
+  } finally {
+    vi.useRealTimers();
+    closeSpy.mockRestore();
+    await pool.close();
+  }
+});
+
+test('a configured workspace alias matches the canonical session root', async () => {
+  const { home, root, server } = makeWorkspace();
+  const alias = join(home, 'alias');
+  symlinkSync(root, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  const pool = new LspPoolService(
+    JSON.stringify([{ ...server, workspaceRoot: alias }]),
+  );
+  try {
+    await expect(
+      pool.query(root, 'hover', { path: position.path, position }),
+    ).resolves.toEqual({ contents: 'const item = 1;' });
+  } finally {
     await pool.close();
   }
 });

@@ -10,6 +10,12 @@ import { currentNativeExecutionWorkspace } from '../conversation/native-executio
 import { currentNativeForegroundRelay } from '../conversation/native-foreground-invocation.js';
 import type { ITool } from '../types.js';
 
+const LSP_OPERATIONS: readonly LspOperation[] = [
+  'definition',
+  'references',
+  'hover',
+  'diagnostics',
+];
 const descriptions = {
   definition: 'Find the definition of a symbol in the current workspace.',
   references: 'Find references to a symbol in the current workspace.',
@@ -36,7 +42,7 @@ export function loadLspTools(
   return preview.select({
     disabled: () => [],
     enabled: () =>
-      (Object.keys(descriptions) as LspOperation[]).map((operation) => ({
+      LSP_OPERATIONS.map((operation) => ({
         name: `lsp_${operation}`,
         description: descriptions[operation],
         replay: 'safe' as const,

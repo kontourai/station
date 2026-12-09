@@ -11,6 +11,7 @@ import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { MonitoringEmitter } from '../../../monitoring/emitter.js';
 import type { MonitoringEvent } from '../../../monitoring/schema.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { ProviderService } from '../../../services/connections/provider-service.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { LocalV1Gateway } from '../../../services/inference/local-v1-gateway.js';
@@ -156,9 +157,11 @@ async function setup({ stall = false, refuse = false } = {}) {
       resolveCredentialAuthority: () => 'device-credential',
     },
   });
-  app.route('/v1', createLocalV1GatewayRoutes(preview, gateway));
+  const routes = createLocalV1GatewayRoutes(preview, gateway);
+  app.route('/v1', routes);
   return {
     app,
+    routes,
     previews,
     observed,
     forwarded,
@@ -183,6 +186,7 @@ function completion(
   app: Hono,
   protocol: 'openai' | 'anthropic',
   body: unknown,
+  extraHeaders?: Record<string, string>,
 ) {
   return app.request(
     'http://127.0.0.1/v1/' +
@@ -195,6 +199,7 @@ function completion(
         ...(protocol === 'anthropic'
           ? { 'x-api-key': credential }
           : { authorization: `Bearer ${credential}` }),
+        ...extraHeaders,
       },
       body: JSON.stringify(body),
     },
@@ -239,6 +244,72 @@ test('ordinary HTTP admission enforces credentials, inference scope, direct loop
     ).status,
   ).toBe(404);
   expect(forwarded).toEqual([]);
+});
+
+test('Anthropic requests with both credential transports are refused before generation', async () => {
+  const { app, previews, forwarded } = await setup();
+  await previews.setEnabled('local-v1-gateway', true);
+  const ambiguous = await completion(app, 'anthropic', defaultInput, {
+    authorization: `Bearer ${credential}`,
+  });
+  expect(ambiguous.status).toBe(400);
+  expect(await ambiguous.json()).toEqual({
+    error: { code: 'ambiguous_credential' },
+  });
+  expect(forwarded).toEqual([]);
+});
+
+test('the gateway rejects a pre-admitted operator session even on direct loopback', async () => {
+  const { routes, previews, forwarded } = await setup();
+  await previews.setEnabled('local-v1-gateway', true);
+  const request = new Request('http://127.0.0.1/chat/completions', {
+    method: 'POST',
+    headers: { host: '127.0.0.1', 'content-type': 'application/json' },
+    body: JSON.stringify(defaultInput),
+  });
+  setRuntimeAuthenticatedRequestPrincipal(request, {
+    kind: 'credential',
+    credential,
+    source: 'session',
+    authority: 'operator-session',
+    operatorSession: {
+      sessionId: 'operator-session',
+      passkeyId: 'operator-passkey',
+      boundDeviceId: 'operator-device',
+      expiresAt: Number.MAX_SAFE_INTEGER,
+      idleExpiresAt: Number.MAX_SAFE_INTEGER,
+      isCurrent: () => true,
+    },
+  });
+  const denied = await routes.fetch(request, localEnvironment);
+  expect(denied.status).toBe(403);
+  expect(await denied.json()).toEqual({
+    error: { code: 'local_inference_credential_required' },
+  });
+  expect(forwarded).toEqual([]);
+});
+
+test('four live OpenAI streams fill the shared gateway capacity for Anthropic', async () => {
+  const { app, previews, forwarded } = await setup({ stall: true });
+  await previews.setEnabled('local-v1-gateway', true);
+  const input = { ...defaultInput, stream: true };
+  const live = await Promise.all(
+    Array.from({ length: 4 }, () => completion(app, 'openai', input)),
+  );
+  try {
+    expect(live.map((response) => response.status)).toEqual([
+      200, 200, 200, 200,
+    ]);
+    const overflow = await completion(app, 'anthropic', input);
+    expect(overflow.status).toBe(429);
+    expect(await overflow.json()).toMatchObject({
+      type: 'error',
+      error: { type: 'rate_limit_error' },
+    });
+    expect(forwarded).toHaveLength(4);
+  } finally {
+    await Promise.all(live.map((response) => response.body?.cancel()));
+  }
 });
 
 test.each(['openai', 'anthropic'] as const)(
@@ -297,30 +368,33 @@ test.each(['openai', 'anthropic'] as const)(
   },
 );
 
-test('stream cancellation closes the upstream without recording a completion', async () => {
-  const { app, previews, observed, upstreamDisconnected } = await setup({
-    stall: true,
-  });
-  await previews.setEnabled('local-v1-gateway', true);
-  const response = await completion(app, 'openai', {
-    ...defaultInput,
-    stream: true,
-  });
-  expect(response.status).toBe(200);
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error('Expected a live SSE response.');
-  const decoder = new TextDecoder();
-  let streamed = '';
-  while (!streamed.includes('"answer"')) {
-    const part = await reader.read();
-    if (part.done)
-      throw new Error('The provider answer never reached the client.');
-    streamed += decoder.decode(part.value, { stream: true });
-  }
-  await reader.cancel();
-  await expect.poll(upstreamDisconnected).toBe(true);
-  expect(observed).toEqual([]);
-});
+test.each(['openai', 'anthropic'] as const)(
+  '%s stream cancellation closes the upstream without recording a completion',
+  async (protocol) => {
+    const { app, previews, observed, upstreamDisconnected } = await setup({
+      stall: true,
+    });
+    await previews.setEnabled('local-v1-gateway', true);
+    const response = await completion(app, protocol, {
+      ...defaultInput,
+      stream: true,
+    });
+    expect(response.status).toBe(200);
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('Expected a live SSE response.');
+    const decoder = new TextDecoder();
+    let streamed = '';
+    while (!streamed.includes('"answer"')) {
+      const part = await reader.read();
+      if (part.done)
+        throw new Error('The provider answer never reached the client.');
+      streamed += decoder.decode(part.value, { stream: true });
+    }
+    await reader.cancel();
+    await expect.poll(upstreamDisconnected).toBe(true);
+    expect(observed).toEqual([]);
+  },
+);
 
 test('upstream failure returns a fixed wire error without provider detail', async () => {
   const { app, previews, observed, forwarded } = await setup({ refuse: true });

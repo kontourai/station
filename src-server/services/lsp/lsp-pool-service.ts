@@ -163,11 +163,14 @@ export class LspPoolService {
         'lsp_configuration_invalid',
         'The Station language server configuration is invalid.',
       );
-    const matches = servers.data.filter(
-      (entry) =>
-        relative(entry.workspaceRoot, root) === '' &&
-        entry.extensions.includes(extension),
-    );
+    const matches = servers.data.filter((entry) => {
+      if (!entry.extensions.includes(extension)) return false;
+      try {
+        return relative(canonicalPath(entry.workspaceRoot), root) === '';
+      } catch {
+        return false;
+      }
+    });
     if (matches.length !== 1)
       throw new LspFailure(
         'lsp_server_unconfigured',
@@ -325,14 +328,14 @@ export class LspPoolService {
 
   private retire(key: string, entry: Entry): Promise<void> {
     clearTimeout(entry.idle);
-    entry.closing ??= entry.rpc.close().then(
-      () => {
-        this.servers.delete(key);
-      },
-      () => {
+    entry.closing ??= entry.rpc
+      .close()
+      .catch(() => {
         logger.warn('Language server process tree did not confirm exit.');
-      },
-    );
+      })
+      .finally(() => {
+        this.servers.delete(key);
+      });
     return entry.closing;
   }
 
