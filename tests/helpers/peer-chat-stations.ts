@@ -579,15 +579,16 @@ export async function addDirectReceiver(page: Page, receiver: LiveStation) {
         `${receiver.api}/.well-known/station/v1/pairing/exchange`,
   );
   await setup
-    .getByRole('button', { name: 'Request access', exact: true })
+    .getByRole('region', { name: 'Device access', exact: true })
+    .getByRole('button', { name: 'Connect', exact: true })
     .click();
   const request = await requested;
   expect(request.status()).toBe(202);
   const { requestId } = (await request.json()) as { requestId: string };
   await expect(
-    setup.getByText('Device access requested. Track it in connection status.', {
-      exact: true,
-    }),
+    setup
+      .getByRole('status')
+      .filter({ hasText: /^Waiting for the code to be approved on / }),
   ).toBeVisible();
   await setup.getByRole('button', { name: 'Done', exact: true }).click();
   await openStationDetailsDialog(page);
@@ -771,7 +772,7 @@ export async function ensureConnectionInboxOpen(page: Page) {
   const mobileHeader = page.getByTestId('chat-dock-mobile-header');
   // Reload resolves before the responsive dock chrome has mounted.
   await expect(
-    mobileHeader.or(page.getByRole('button', { name: /^(Show|Hide) inbox/ })),
+    mobileHeader.or(page.getByRole('button', { name: /^(Show|Hide) chats/ })),
   ).toBeVisible();
   if (await mobileHeader.isVisible()) {
     const inbox = page.getByRole('region', { name: 'Chats', exact: true });
