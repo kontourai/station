@@ -1,0 +1,55 @@
+{
+  "revision": "5dc8de5eddf555ae4ea1b3c8b23b6103c1104b5f",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Traced ToolDef launch validation to the managed configuration writer and the existing MCP factory. The header rule keeps arguments credential-free and leaves stdio, SSE and Streamable HTTP transport support in place.","inputs":["docs/architecture.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the configuration and tool route owners against the new secure-name validation at the route and locked file writer. The integration mutation lock still separates discovery, controlled writes and runtime delivery.","inputs":["docs/architecture/module-map.md","src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked that the changed route is tool-server management. The documented MCP Apps resource, tool, negotiation and approval entry points retain their existing authorization boundary.","inputs":["docs/design/mcp-ui-host.md","src-server/routes/agents/__tests__/tools.routes.test.ts","src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Followed the terminal transport citation in the API reference. Its bounded credit and operator authority claims are unaffected by the reviewed tool-server section.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Tool server term, state vocabulary and Skills navigation against the mounted routes. Save feedback uses the existing Off wording and leaves the status vocabulary intact.","inputs":["docs/glossary.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the SDK catalogue action owner. The save mutation acknowledges Off after a managed launch change; Project Agent attachment and Ask-first authority remain with Tool Library.","inputs":["docs/guides/agent-configuration.md","packages/sdk/src/query-domains/catalog.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked local header placeholders, secure environment custody, visible Add failure and the turned-off Save result against real routes and the mounted UI. Rechecked the shared Station account capture.","inputs":["docs/guides/connections.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Followed the integration API references. Reviewed local launch writes keep operator authority and do not change external client capabilities, request scope or revocation.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the current Connections citations. The revised Tools guidance applies to local program arguments and does not change pairing, device scope or broker routing.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the managed tool-server guards against plugin transport and declared MCP contributions. Admission and read redaction apply to tool-server launch configuration while plugin manifest discovery retains its own contract.","inputs":["docs/guides/plugins.md","src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the covered Add footer inventory entry against the shared Dialog and two Chromium viewports. The failure stays above the footer controls and the phone header keeps both actions together.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Starter Work capture citations against the revised manifest. The change refreshes the shared tool server account crop; the cited work and request inspection media remain current.","inputs":["docs/guides/starter-work.md","docs/learn/media.json"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the responsive action inventory and fixture in light and dark. The Add footer error uses existing danger text and shared dialog chrome, with no new theme or responsive rule.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Recaptured the shared account section in desktop Chromium with a local fixture. Verified the current Tool server wording, field gap, suggested scope and absence of machine names or paths.","inputs":["docs/learn/media/oauth-mcp-sign-in-comparison.png","src-ui/src/views/integrations/IntegrationAccountSection.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the action inventory addition against the backend request and result boundary cited by the pattern. The footer presents an error returned by the ordinary save flow; execution and secure storage gates stay server-owned.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the shared Dialog, PageSection, editor labels and checkbox layout against the Add and picker cases at desktop and phone widths. The action inventory records the fixture that observes the footers.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked the portable package projection and author guidance about literal credentials. The new managed writer refuses literal launch headers, and package discovery retains existing owner-qualified ToolDefs.","inputs":["docs/reference/agent-plugins.md","src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the no-turn management inventory against the affected routes. The fixture exercises a local process only after explicit Check; routine saved launch and secure-field updates save Off without dispatching a conversation.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked credential header refusal, whole-value secure placeholders, launch updates and returned Off state against the mounted routes, credential store and a real hermetic process fixture.","inputs":["docs/reference/api.md","packages/contracts/src/tool.ts","src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the ToolDef subpath and classifier behavior. The shared helper recognizes split and inline header flags and accepts a whole-value placeholder only for a named secure environment field.","inputs":["docs/reference/contracts.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the integration mutation using the actual API envelope. It can return an Off result on a launch change while the existing success callback continues to receive its documented void value.","inputs":["docs/reference/sdk.md","packages/contracts/src/tool.ts","packages/sdk/src/query-domains/catalog.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the normalized ToolDef and connection factory. The argument stays a literal placeholder and the approved value reaches the program through the environment; the shared connection constructor still owns the transport.","inputs":["docs/reference/shared.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Skills About and Browse against the updated screenshot fixture. Attached agents remain links and the Remove confirmation still states the effect on new chats.","inputs":["docs/user/getting-started.md","src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the sampled MCP UI route and stated setup boundaries against tool server management changes. The local examples remain separate from the new read redaction and storage rule.","inputs":["examples/mcp-ui-demo/README.md","src-server/routes/agents/tools.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Checked the catalogued definitions and saved-off state against the managed integration writer. Existing fixture recipes remain separate from credential transfer and local executable setup.","inputs":["examples/registry/integrations/README.md","src-server/domain/config-loader-storage.ts"]}
+  ]
+}
