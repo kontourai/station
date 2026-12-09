@@ -22,6 +22,7 @@ import {
   scanInstalledPluginInventory,
 } from '../../services/plugins/installed-plugin-inventory.js';
 import type { PackageMcpAdmissionJournal } from '../../services/plugins/package-mcp-admission.js';
+import type { PluginBrowserRecovery } from '../../services/plugins/plugin-browser-recovery.js';
 import { readPluginCatalogInstallationAsync } from '../../services/plugins/plugin-catalog-installation.js';
 import { settlePluginCommandEffectsForResponse } from '../../services/plugins/plugin-command-effects.js';
 import { scanPluginPromptFileSafety } from '../../services/plugins/plugin-command-skill-source.js';
@@ -118,6 +119,7 @@ export interface PluginAgentEngineChoiceDeps {
 }
 
 interface PluginInstallRouteDeps {
+  browserRecovery?: PluginBrowserRecovery;
   recoveryInventoryPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   agentEngineChoice?: PluginAgentEngineChoiceDeps;
   installationHost?: PluginInstallationHost;
@@ -426,6 +428,9 @@ export function registerPluginInstallRoutes(
             hasBundle:
               catalog.readiness.state === 'ready' &&
               existsSync(join(catalog.packageRoot, 'dist', 'bundle.js')),
+            ...(deps.browserRecovery?.isDisabled(manifest.name)
+              ? { browserDisabled: true }
+              : {}),
             ...(catalog.retained ? { retainedOnRemoval: true } : {}),
             hasSettings:
               catalog.readiness.state === 'ready' &&

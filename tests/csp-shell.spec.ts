@@ -10,6 +10,7 @@ import {
 } from '../packages/cli/src/commands/lifecycle';
 import { monitorBrowserHealth } from './helpers/browser-health';
 import { openStationsDialog } from './helpers/station-chrome';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 let uiServer: http.Server;
 let upstream: http.Server;
@@ -117,6 +118,7 @@ test('boots the built shell under CSP and opens its connection recovery UI', asy
     }
     await route.fulfill({ json: { success: true, data: [] } });
   });
+  await mockShellRecoveryStatus(page, uiOrigin);
   await page.route('**/config/app', (route) =>
     route.fulfill({ json: { success: true, data: {} } }),
   );

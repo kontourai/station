@@ -24,6 +24,7 @@ import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
 import type { ConsentChannelService } from '../../services/consent/consent-channel.js';
 import { PrincipalUnresolvedError } from '../../services/identity/principal-resolver.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
+import { PluginBrowserRecovery } from '../../services/plugins/plugin-browser-recovery.js';
 import {
   createPluginCommandEffectAdmission,
   type PluginCommandEffectAdmissionDeps,
@@ -57,6 +58,7 @@ import { registerPluginInstallRoutes } from './plugin-install-routes.js';
 import { registerPluginLifecycleRoutes } from './plugin-lifecycle-routes.js';
 import { preparePluginProviders } from './plugin-loader.js';
 import { registerPluginPublicRoutes } from './plugin-public-routes.js';
+import { registerPluginSafeModeRoutes } from './plugin-safe-mode-routes.js';
 import { registerPluginValidateRoutes } from './plugin-validate-routes.js';
 import {
   type PluginVisibilityRouteDeps,
@@ -134,6 +136,10 @@ export function createPluginRoutes(
 ) {
   const app = new Hono();
   const pluginsDir = join(projectHomeDir, 'plugins');
+  const browserRecovery = new PluginBrowserRecovery(
+    projectHomeDir,
+    process.env.STATION_SHELL_SAFE_MODE === '1',
+  );
   /**
    * The projection `GET /` applies, and the ONE resolution path to it.
    *
@@ -157,8 +163,13 @@ export function createPluginRoutes(
     const service = runtime.visibility.service;
     return (installed) => service.visiblePlugins(caller, installed);
   };
-  if (runtime?.visibility)
+  if (runtime?.visibility) {
     registerPluginVisibilityRoutes(app, runtime.visibility);
+    registerPluginSafeModeRoutes(app, {
+      recovery: browserRecovery,
+      resolvePrincipal: runtime.visibility.resolvePrincipal,
+    });
+  }
   const agentsDir = join(projectHomeDir, 'agents');
   const capture = (name: string) =>
     capturePluginRuntimeArtifact(pluginsDir, name, runtime?.packageMcpJournal);
@@ -378,6 +389,7 @@ export function createPluginRoutes(
     projectHomeDir,
   });
   registerPluginInstallRoutes(app, {
+    browserRecovery,
     recoveryInventoryPreview: runtime?.recoveryInventoryPreview,
     agentEngineChoice: runtime?.agentEngineChoice,
     registryTrustPolicyAuthority: runtime?.registryTrustPolicyAuthority,
@@ -415,6 +427,7 @@ export function createPluginRoutes(
     grantReconciliation,
   });
   registerPluginPublicRoutes(app, {
+    browserRecovery,
     packageMcpJournal: runtime?.packageMcpJournal,
     eventBus,
     logger,
