@@ -130,12 +130,32 @@
   padding-inline: 0;
 }
 
-.chat-workspace-header__actions svg[data-placement="left"] {
+/* The dock toggle's chevron points the way the dock will move — toward its
+   edge while open, back out of it while collapsed — and turns as the dock
+   opens or collapses. */
+.chat-workspace-header__dock-toggle svg {
+  transition: rotate var(--motion-base) var(--ease-standard);
+}
+
+.chat-workspace-header__dock-toggle[data-placement="left"] svg {
   rotate: 90deg;
 }
 
-.chat-workspace-header__actions svg[data-placement="right"] {
+.chat-workspace-header__dock-toggle[data-placement="right"] svg {
   rotate: -90deg;
+}
+
+.chat-workspace-header__dock-toggle[data-collapsed] svg {
+  rotate: 180deg;
+}
+
+.chat-workspace-header__dock-toggle[data-placement="left"][data-collapsed] svg {
+  rotate: 270deg;
+}
+
+.chat-workspace-header__dock-toggle[data-placement="right"][data-collapsed]
+  svg {
+  rotate: 90deg;
 }
 
 .region-chrome:has(.chat-workspace-header) > .chat-dock__title {

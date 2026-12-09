@@ -1,0 +1,68 @@
+/* This chat's autopilot in the composer row: a quiet toolbar pill like the
+   Run setup trigger beside it. The painted surface stays quiet; the hit area
+   remains 44px. On, it takes the caution ink and says how long is left. */
+.choice-trigger.autopilot-chip {
+  flex: 0 1 auto;
+  min-width: 44px;
+  min-height: 44px;
+  gap: var(--k-space-1);
+  padding-inline: var(--k-space-2);
+  border-color: transparent;
+  border-radius: calc(var(--k-radius-md) * 2);
+  background: transparent;
+  box-shadow: none;
+  color: var(--k-text-muted);
+  font-weight: 400;
+}
+
+.choice-trigger.autopilot-chip:hover,
+.choice-trigger.autopilot-chip[aria-expanded="true"] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--k-text) 7%, transparent);
+}
+
+.choice-trigger.autopilot-chip[data-active] {
+  color: var(--st-warning-ink);
+}
+
+.autopilot-chip__dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.autopilot-chip[data-active] .autopilot-chip__dot {
+  background: currentColor;
+}
+
+/* The words give way before the composer's other controls do: in a narrow
+   composer only the dot and caret remain, and the accessible name keeps the
+   state and time left. */
+.autopilot-chip__label {
+  min-width: 0;
+  max-width: clamp(
+    0px,
+    calc((100cqw - var(--composer-label-collapse, 380px)) * 1000),
+    16rem
+  );
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.autopilot-chip .choice-caret {
+  margin-left: 0;
+}
+
+/* The "+" menu's width, kept in the variable the anchored clamp reads so the
+   panel's edge and its clamp bounds cannot disagree. */
+.composer-popover-panel.autopilot-menu {
+  --composer-popover-width: 320px;
+}
+
+.autopilot-menu__notes {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}

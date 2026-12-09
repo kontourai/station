@@ -2857,11 +2857,6 @@ function LiveConversationBody({
         apiBase={apiBase}
         sessionId={activeOrchestrationSession?.threadId}
       />
-      <AutopilotPostureControl
-        apiBase={apiBase}
-        sessionId={activeOrchestrationSession?.threadId}
-        conversationId={activeSession.conversationId}
-      />
       {/* #3157: the limited conversation's own banner, from the server's
           recovery projection; it re-reads with each snapshot update. */}
       <UsageLimitBanner
@@ -3256,6 +3251,13 @@ function LiveConversationBody({
                   onClick={() => setShowStatsPanel(true)}
                 />
               ) : undefined
+            }
+            autopilot={
+              <AutopilotPostureControl
+                apiBase={apiBase}
+                sessionId={activeOrchestrationSession?.threadId}
+                conversationId={activeSession.conversationId}
+              />
             }
             activityRef={setScrollControlsTarget}
             layoutReservationRef={composerLayoutReservationRef}
