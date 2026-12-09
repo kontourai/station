@@ -1105,7 +1105,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
               Authorization: `Bearer ${OPERATOR_SECRET}`,
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ bindVerifiedIdentity: true }),
+            body: JSON.stringify({
+              bindVerifiedIdentity: true,
+              matchNumber: pending.matchNumber,
+            }),
           },
           REMOTE_TAILNET_ENV,
         );
@@ -1328,6 +1331,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       const pairingBody = {
         deviceName: 'Bound collaborator',
         requireAccountBinding: true,
+        showsMatchNumber: true,
       };
       const pairingRequest = await request(
         PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
@@ -1347,6 +1351,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         requestId: string;
         offerId: string;
         proof: string;
+        matchNumber: string;
         requireAccountBinding: true;
         accountCandidate: { issuer: string; subject: string };
       };
@@ -1359,7 +1364,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       });
       const confirmed = await request(
         `/api/pairing/requests/${pending.requestId}/confirm`,
-        { bindAccountIdentity: true },
+        { bindAccountIdentity: true, matchNumber: pending.matchNumber },
         operator,
       );
       expect(confirmed.status, await confirmed.clone().text()).toBe(200);
@@ -3241,7 +3246,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           {
             method: 'POST',
             headers: operatorHeaders,
-            body: JSON.stringify({ bindVerifiedIdentity: true }),
+            body: JSON.stringify({
+              bindVerifiedIdentity: true,
+              matchNumber: pending.matchNumber,
+            }),
           },
           REMOTE_TAILNET_ENV,
         );

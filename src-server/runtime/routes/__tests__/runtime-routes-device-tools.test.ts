@@ -83,6 +83,10 @@ vi.mock('../../../services/devices/device-tools.js', async (importOriginal) => {
   };
 });
 
+vi.mock('../../../services/devices/android-avd-list.js', () => ({
+  createAndroidAvdLister: () => async () => [],
+}));
+
 vi.mock('../runtime-route-support.js', () => {
   const runtimeSupportStub = new Proxy({}, { get: () => () => undefined });
   return {

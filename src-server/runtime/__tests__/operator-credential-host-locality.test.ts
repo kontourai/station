@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type HttpBindings } from '@hono/node-server';
 import {
+  type DevicePairingCodeRequestResponse,
   type DevicePairingOffer,
-  type DevicePairingRequest,
   type PairedDevice,
   PUBLIC_DEVICE_PAIRING_LOCAL_GRANT_PATH,
   PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
@@ -21,6 +21,7 @@ import { reportOperatorCredentialUse } from '../../security/host-operator-creden
 import {
   isRuntimeRequestPrincipalCurrent,
   type RuntimeAuthenticatedRequestPrincipal,
+  runtimeRequestPrincipalMayAccessHttpRoute,
   setRuntimeAuthenticatedRequestPrincipal,
 } from '../../security/runtime-request-security.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
@@ -37,7 +38,10 @@ import {
 } from '../../utils/internal-api-token.js';
 import type { Logger } from '../../utils/logger.js';
 import { configureRuntimeHttp } from '../bootstrap/runtime-http.js';
-import { runtimeAttentionRouteOptions } from '../routes/runtime-attention-route-options.js';
+import {
+  runtimeAttentionRouteOptions,
+  runtimePairingDecisionFor,
+} from '../routes/runtime-attention-route-options.js';
 import {
   configureDevicePairingHostRoutes,
   configureDevicePairingPublicRoutes,
@@ -132,6 +136,13 @@ async function createHarness(
       security.verifyOperatorCredential(credential),
     isApprovalCurrent: (request) =>
       isRuntimeRequestPrincipalCurrent(request, security),
+    mayDenyPairingRequest: (request, requestId) =>
+      runtimeRequestPrincipalMayAccessHttpRoute(request, security, {
+        method: 'DELETE',
+        path: `/api/pairing/requests/${encodeURIComponent(requestId)}`,
+      }),
+    pairingDecisionFor: (request, pending) =>
+      runtimePairingDecisionFor(request, pending, security),
     isRequestPrincipalCurrent: (request) =>
       isRuntimeRequestPrincipalCurrent(request, security),
     auditDeviceAccess: (record) => deviceAccessAudit.push(record),
@@ -190,21 +201,23 @@ async function createHarness(
         host,
       )
     ).json()) as DevicePairingOffer;
-    const pending = (await (
-      await call(
-        '/.well-known/station/v1/pairing/request',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            deviceName: name,
-            offerId: offer.offerId,
-            proof: offer.challenge,
-          }),
-        },
-        { peer: REMOTE_PEER },
-      )
-    ).json()) as DevicePairingRequest;
+    const requested = await call(
+      '/.well-known/station/v1/pairing/request',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceName: name,
+          offerId: offer.offerId,
+          proof: offer.challenge,
+          showsMatchNumber: true,
+        }),
+      },
+      { peer: REMOTE_PEER },
+    );
+    expect(requested.status, await requested.clone().text()).toBe(202);
+    const pending =
+      (await requested.json()) as DevicePairingCodeRequestResponse;
     const confirmed = await call(
       `/api/pairing/requests/${pending.requestId}/confirm`,
       {
@@ -213,11 +226,11 @@ async function createHarness(
           'Content-Type': 'application/json',
           ...bearer(operatorCredential),
         },
-        body: '{}',
+        body: JSON.stringify({ matchNumber: pending.matchNumber }),
       },
       host,
     );
-    expect(confirmed.status).toBe(200);
+    expect(confirmed.status, await confirmed.clone().text()).toBe(200);
     const exchange = await call(
       '/.well-known/station/v1/pairing/exchange',
       {
@@ -1524,7 +1537,7 @@ describe('the attention read agrees with the approve and deny routes', () => {
       deviceName: 'Asking device',
       source: 'pairing-code',
       requesterPosition: 'off-box',
-    }).requestId;
+    });
   }
 
   /** What `GET /api/attention` offers `caller` for one pending request. */
@@ -1628,8 +1641,9 @@ describe('the attention read agrees with the approve and deny routes', () => {
     async (who, shape, [approve, deny]) => {
       const h = await createHarness();
       const caller: Caller = (await callers(h))[who];
-      const approveId = pending(h, shapes[shape]);
-      const denyId = pending(h, shapes[shape]);
+      const approvedRequest = pending(h, shapes[shape]);
+      const { requestId: approveId, matchNumber } = approvedRequest;
+      const { requestId: denyId } = pending(h, shapes[shape]);
 
       const shown = await offered(h, caller, approveId);
       expect(shown.approve).toBe(approve);
@@ -1655,7 +1669,14 @@ describe('the attention read agrees with the approve and deny routes', () => {
 
       const confirmed = await h.call(
         `/api/pairing/requests/${approveId}/confirm`,
-        { method: 'POST', headers: h.bearer(caller.credential) },
+        {
+          method: 'POST',
+          headers: {
+            ...h.bearer(caller.credential),
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ matchNumber }),
+        },
         caller.position,
       );
       const denied = await h.call(
