@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { seedDeveloperPreview } from './helpers/developer-previews';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
 
 // The Flow run console is a builtin layout component
@@ -184,6 +185,7 @@ const COMPLETED_CONSOLE = {
 
 test.describe('Flow run console layout', () => {
   test.beforeEach(async ({ page }) => {
+    await seedDeveloperPreview(page, 'experimentalFlowEnabled');
     await seedOrchestrationRoutes(page);
     await page.route('**/api/projects/dev/layouts/flow-console', (route) =>
       route.fulfill({
@@ -303,10 +305,21 @@ test.describe('Flow run console layout', () => {
       });
     });
 
+    const projectTaskList = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        response.request().method() === 'GET' &&
+        url.pathname === '/api/tasks' &&
+        url.searchParams.get('projectId') === 'dev' &&
+        response.ok()
+      );
+    });
     await page.goto('/projects/dev/layouts/flow-console');
+    await projectTaskList;
+    const taskReadsBeforeInspect = taskReads;
     await page.getByRole('button', { name: 'Inspect evaluation' }).click();
     await expect(page.getByText(/Original verdict: wait/)).toBeVisible();
-    expect(taskReads).toBe(0);
+    expect(taskReads).toBe(taskReadsBeforeInspect);
 
     await page.getByRole('button', { name: /Keep gate evaluation/ }).click();
     await page.getByRole('button', { name: /Task A/ }).click();

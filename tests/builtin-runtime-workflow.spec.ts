@@ -462,9 +462,9 @@ async function openRuntimeSession(
     .fill(firstMessage);
   await composer.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole('button', { name: 'Earlier' }).click();
   const selectedChat = page
     .getByRole('complementary', { name: 'Chats' })
+    .getByRole('region', { name: 'Working', exact: true })
     .locator('button[aria-current="true"]');
   await expect(selectedChat).toBeVisible();
   // A hover row draws the runtime as its mark, named in the mark's tooltip;
