@@ -27,11 +27,11 @@ import {
 } from 'node:fs';
 import { isIP } from 'node:net';
 import { dirname, join } from 'node:path';
-import { acquireFileMutationLock } from '@kontourai/station-shared/lifecycle-events';
+import { acquireFileMutationLock } from './lifecycle-events.js';
 import {
   admitStationRuntimeHome,
   resolveRuntimeHome,
-} from '@kontourai/station-shared/runtime-path-resolver';
+} from './runtime-path-resolver.js';
 
 interface ActiveLocalStationRecord {
   schemaVersion: 1;
