@@ -110,12 +110,21 @@ after all deliveries commit. A failed intake resumes from the last committed
 item. An item dated up to 10 minutes after Station's clock is not yet
 classified: the poll stops before it, keeps the cursor at the last committed
 item and records a partial look, and a later poll delivers it and everything
-numbered after it. An item dated further ahead is refused and passed.
-Repository replacement or an invalid cursor stalls that stream until its rules
+numbered after it. An item dated further ahead is refused as `clock_behind`
+and passed, and the stream's record says `clock_behind`: if this Station's
+clock runs persistently behind, every new item would be lost that way, so the
+record names the clock as the cause. Repository replacement or an invalid cursor stalls that stream until its rules
 are turned off and on again. The source's poll record lists each stream's last
 look (workflow runs, issues, pull requests) with a typed reason when it was not
-complete, and its overall outcome is the most severe of them, so a failing
-stream is not hidden by a newer successful look of another. A scheduler tick
+complete, when it is next due, and, for an incomplete new item stream, how
+many numbers were still to be classified. Its overall outcome is the most
+severe of them, so a failing stream is not hidden by a newer successful look
+of another. The next due time is stored with each look and is the schedule
+the poll follows, so a changed interval applies from the look after next; a
+stopped stream has none. The overall outcome still counts a stream whose rules
+were turned off until a tick drops it, and a workflow-run stream's record is
+kept after its rules are off (dropping it would replay up to 72 hours of
+runs). A scheduler tick
 that sees a source, stream or preview disarmed drops the stream's cursor, and
 writes nothing when there is none to drop. Re-enabling takes a new baseline.
 Restarting with the stream armed resumes the stored cursor. Before each GitHub
