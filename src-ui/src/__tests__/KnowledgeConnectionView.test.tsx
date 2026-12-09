@@ -302,12 +302,12 @@ describe('KnowledgeConnectionView (customize-14)', () => {
       within(group)
         .getByRole('link', { name: 'Acme Web' })
         .getAttribute('href'),
-    ).toBe('/projects/acme-web/edit?section=knowledge');
+    ).toBe('/projects/acme-web/settings?section=knowledge');
     expect(
       within(group)
         .getByRole('link', { name: 'Notes API' })
         .getAttribute('href'),
-    ).toBe('/projects/notes-api/edit?section=knowledge');
+    ).toBe('/projects/notes-api/settings?section=knowledge');
     expect(
       within(group)
         .getByRole('link', { name: 'Open in Settings' })
@@ -346,7 +346,7 @@ describe('KnowledgeConnectionView (customize-14)', () => {
       within(group)
         .getByRole('link', { name: 'Project 15' })
         .getAttribute('href'),
-    ).toBe('/projects/project-15/edit?section=knowledge');
+    ).toBe('/projects/project-15/settings?section=knowledge');
     expect(
       within(group).queryByRole('button', { name: /Show all/ }),
     ).toBeNull();

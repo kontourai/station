@@ -43,6 +43,10 @@ import {
   warmRegionHostImports,
 } from './warmRegionHostImports';
 
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
+}));
 vi.mock('../../workspace-panes/AgentsWorkspacePane', () => ({
   AgentsWorkspacePane: () => <div data-testid="sessions-view" />,
 }));
@@ -533,13 +537,13 @@ test('without a project a placed coding pane keeps its tab and shows the placeho
   expect(
     within(menu)
       .getByRole('menuitem', {
-        name: 'Diff Choose a project for this dock before opening that pane.',
+        name: 'Changes Choose a project for this dock before opening that pane.',
       })
       .getAttribute('aria-disabled'),
   ).toBe('true');
   expect(
     within(menu)
-      .getByRole('menuitem', { name: 'Agents' })
+      .getByRole('menuitem', { name: 'Agents Add' })
       .getAttribute('aria-disabled'),
   ).toBeNull();
   fireEvent.keyDown(document, { key: 'Escape' });
@@ -780,7 +784,7 @@ test('the "+" opens the chooser menu; Terminal lands as the selected tab beside 
   fireEvent.click(
     within(
       screen.getByRole('menu', { name: 'Add to Bottom region' }),
-    ).getByRole('menuitem', { name: 'Terminal' }),
+    ).getByRole('menuitem', { name: 'Terminal Add' }),
   );
   await act(async () => {
     await vi.dynamicImportSettled();
@@ -953,7 +957,7 @@ test('an empty region shows no rows while the dock’s project read is in flight
   );
   expect(
     within(list)
-      .getByRole('button', { name: 'Terminal' })
+      .getByRole('button', { name: 'Terminal Add' })
       .getAttribute('aria-disabled'),
   ).toBeNull();
   expect(

@@ -225,6 +225,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useAttentionQuery: () => ({ data: { items: [], pendingCount: 0 } }),
   // The phone overflow's Live work row reads the session inventory.
   useOrchestrationSessionsQuery: () => ({ data: [], isError: false }),

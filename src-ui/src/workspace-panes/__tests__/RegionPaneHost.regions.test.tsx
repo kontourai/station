@@ -39,6 +39,10 @@ import {
   warmRegionHostImports,
 } from './warmRegionHostImports';
 
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
+}));
 vi.mock('../../workspace-panes/AgentsWorkspacePane', () => ({
   AgentsWorkspacePane: () => <div data-testid="sessions-view" />,
 }));
@@ -651,7 +655,7 @@ test('choosing Agents in an empty Right region places it there and renders it', 
     within(list)
       .getAllByRole('button')
       .map((row) => row.querySelector('.region-chooser__title')?.textContent),
-  ).toEqual(['Chat', 'Agents', 'Device', 'Terminal', 'Diff', 'Files']);
+  ).toEqual(['Files', 'Changes', 'Terminal', 'Chat', 'Agents']);
   expect(
     within(list)
       .getByRole('button', {
@@ -660,7 +664,7 @@ test('choosing Agents in an empty Right region places it there and renders it', 
       .getAttribute('aria-disabled'),
   ).toBe('true');
 
-  fireEvent.click(within(list).getByRole('button', { name: 'Agents' }));
+  fireEvent.click(within(list).getByRole('button', { name: 'Agents Add' }));
   expect(currentModel().regions.right).toMatchObject({
     panes: ['workspace-agents'],
     occupant: 'workspace-agents',
@@ -685,12 +689,8 @@ test('choosing Agents in an empty Right region places it there and renders it', 
 });
 
 /**
- * #2154 A4: a surface placed elsewhere is offered as a MOVE — "Move here
- * from Bottom" — and choosing it is `placeSurface`'s existing rule: Chat
- * joins Right, and Bottom, emptied by a move rather than a close, HIDES
- * (#2153). Reverting the chooser to hide placed surfaces reds the row
- * lookup; reverting `placeSurface`'s vacate to `'keep'` reds the
- * `visible: false` assertion.
+ * Chat is already showing in Bottom. Choosing it in Right moves the
+ * pane and hides the newly empty Bottom region (#2153, #2154).
  */
 test('choosing Chat from an empty Right region moves it there and hides the Bottom it empties', async () => {
   renderShells();
@@ -711,7 +711,7 @@ test('choosing Chat from an empty Right region moves it there and hides the Bott
   });
   fireEvent.click(
     within(rightShell).getByRole('button', {
-      name: 'Chat Move here from Bottom',
+      name: 'Chat Showing',
     }),
   );
   expect(currentModel().regions.right).toMatchObject({
