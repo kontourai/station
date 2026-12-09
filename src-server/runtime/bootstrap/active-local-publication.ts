@@ -10,10 +10,16 @@
  * this process knows when its loopback listener is bound and when it stops
  * serving, and the record format and its locking stay in one module.
  *
- * The record names this process's pid. A record owned by a different live
- * process is left alone, and removal deletes only the record this process
- * wrote. A sidecar that dies without shutting down leaves a record whose
- * owner is gone, which every reader already ignores.
+ * The record names this process's pid, and removal deletes only the record
+ * this process wrote. Publishing replaces any record already there, without
+ * asking whether its pid is alive: the desktop starts this server only after
+ * winning the home-scoped registry claim, which no other live Station can
+ * hold, so a record already present is left over from a Station that did not
+ * shut down cleanly (a Windows force-kill or `kill -9` skips the removal).
+ * Its pid may since belong to an unrelated process, so liveness proves
+ * nothing about it, and keeping it would leave the CLI pointed at a dead
+ * address. A Station `station start` launches on the same home later
+ * replaces this record the same way.
  */
 
 import {
@@ -35,9 +41,8 @@ export interface ActiveLocalPublication {
 
 /**
  * Publishes this process's record when its launcher asked for it. Returns
- * `undefined` when not asked, when another live Station owns the record, or
- * when it cannot be written; discovery is a convenience, so a failure is
- * logged and never stops Station from serving.
+ * `undefined` when not asked or when it cannot be written; discovery is a
+ * convenience, so a failure is logged and never stops Station from serving.
  */
 export function publishOwnActiveLocalStation(input: {
   env: NodeJS.ProcessEnv;
@@ -46,7 +51,6 @@ export function publishOwnActiveLocalStation(input: {
   port: number;
   logger: PublicationLogger;
   pid?: number;
-  isProcessAlive?: (pid: number) => boolean;
 }): ActiveLocalPublication | undefined {
   if (input.env[PUBLISH_ACTIVE_LOCAL_ENV] !== '1') return undefined;
   const record = {
@@ -54,17 +58,7 @@ export function publishOwnActiveLocalStation(input: {
     ownerPid: input.pid ?? process.pid,
   };
   try {
-    const outcome = publishActiveLocalStation(record, input.homeDir, {
-      preserveLiveOwner: true,
-      ...(input.isProcessAlive ? { isProcessAlive: input.isProcessAlive } : {}),
-    });
-    if (outcome === 'preserved') {
-      input.logger.warn(
-        'Another running Station owns this home’s local discovery record; leaving it in place',
-        { apiBase: record.apiBase },
-      );
-      return undefined;
-    }
+    publishActiveLocalStation(record, input.homeDir);
   } catch (error) {
     input.logger.warn('Could not publish the local discovery record', {
       err: error,

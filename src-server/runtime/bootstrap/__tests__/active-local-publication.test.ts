@@ -56,29 +56,33 @@ describe('publishOwnActiveLocalStation', () => {
     publication?.remove();
   });
 
-  test('leaves a record owned by another live Station in place, before and after its own shutdown', () => {
+  test('replaces a stale record whose pid now belongs to an unrelated live process', () => {
     const homeDir = home();
-    const other = { apiBase: 'http://127.0.0.1:5000', ownerPid: 4242 };
-    publishActiveLocalStation(other, homeDir);
-    const log = logger();
+    const path = activeLocalStationPath(homeDir);
+    // A sidecar force-killed on Windows (or by kill -9) never removed its
+    // record, and the OS has since given its pid to another process. The
+    // parent of this test worker is alive and is no Station.
+    const stale = { apiBase: 'http://127.0.0.1:5000', ownerPid: process.ppid };
+    publishActiveLocalStation(stale, homeDir);
+    expect(readActiveLocalStation({ path })).toBe(stale.apiBase);
 
     const publication = publishOwnActiveLocalStation({
       env: { STATION_PUBLISH_ACTIVE_LOCAL: '1' },
       homeDir,
       host: '127.0.0.1',
       port: 43141,
-      logger: log,
-      isProcessAlive: (pid) => pid === 4242,
+      logger: logger(),
     });
 
-    expect(publication).toBeUndefined();
-    expect(log.warn).toHaveBeenCalledOnce();
-    expect(
-      readActiveLocalStation({
-        path: activeLocalStationPath(homeDir),
-        isProcessAlive: () => true,
-      }),
-    ).toBe(other.apiBase);
+    expect(publication).toBeDefined();
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({
+      schemaVersion: 1,
+      apiBase: 'http://127.0.0.1:43141',
+      ownerPid: process.pid,
+    });
+    expect(readActiveLocalStation({ path })).toBe('http://127.0.0.1:43141');
+    publication?.remove();
+    expect(existsSync(path)).toBe(false);
   });
 
   test('replaces a record whose owner is gone', () => {
@@ -93,7 +97,6 @@ describe('publishOwnActiveLocalStation', () => {
       host: '0.0.0.0',
       port: 43141,
       logger: logger(),
-      isProcessAlive: (pid) => pid !== 4242,
     });
     expect(publication).toBeDefined();
     expect(

@@ -514,8 +514,6 @@ async function main() {
       },
     });
 
-    // A supervisor may stop us immediately after readiness. Install all
-    // shutdown handlers before publishing that ownership handoff.
     // The desktop sidecar's discovery record, for a CLI on this machine
     // (#6048). After the shutdown handlers, so every graceful exit removes it.
     activeLocal = publishOwnActiveLocalStation({
@@ -525,6 +523,9 @@ async function main() {
       port,
       logger,
     });
+
+    // A supervisor may stop us immediately after readiness. Install all
+    // shutdown handlers before publishing that ownership handoff.
     // Emit a single structured readiness line for a supervising parent process
     // (the desktop spawner) once every listener is bound. No-op unless the
     // supervisor opted in with STATION_STDOUT_HANDSHAKE=1.

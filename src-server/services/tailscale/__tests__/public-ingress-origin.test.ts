@@ -522,6 +522,43 @@ describe('Tailscale CLI executable discovery', () => {
     expect(calls).toEqual([TAILSCALE_MACOS_APP_CLI]);
   });
 
+  test.each([
+    ['missing', { stdout: '', exitCode: null, unavailable: true }, true],
+    [
+      'not executable',
+      { stdout: '', exitCode: null, notExecutable: true },
+      true,
+    ],
+    ['non-zero', { stdout: 'denied', exitCode: 7 }, false],
+    ['timed out', { stdout: '', exitCode: null }, false],
+  ] as const)(
+    "fallThrough 'unavailable' moves past a %s candidate only when it could not run",
+    async (_label, official, fallsThrough) => {
+      const calls: string[] = [];
+      const cli = createTailscaleCli({
+        platform: 'darwin',
+        fallThrough: 'unavailable',
+        execute: async (executable) => {
+          calls.push(executable);
+          return executable === TAILSCALE_MACOS_APP_CLI
+            ? official
+            : { stdout: 'path', exitCode: 0 };
+        },
+      });
+
+      const result = await cli(['serve', '--bg', '--https=443', 'x']);
+
+      if (fallsThrough) {
+        expect(result).toEqual({ stdout: 'path', exitCode: 0 });
+        expect(calls).toEqual([TAILSCALE_MACOS_APP_CLI, 'tailscale']);
+      } else {
+        // The real result, exit code included, and no second install.
+        expect(result).toEqual(official);
+        expect(calls).toEqual([TAILSCALE_MACOS_APP_CLI]);
+      }
+    },
+  );
+
   test('returns no successful result when an executor throws', async () => {
     const cli = createTailscaleCli({
       platform: 'darwin',

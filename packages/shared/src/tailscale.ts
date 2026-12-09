@@ -18,6 +18,11 @@ export interface TailscaleCliResult {
   readonly exitCode: number | null;
   /** True only when the executable does not exist; installed failures are unverifiable. */
   readonly unavailable?: boolean;
+  /**
+   * True when the executable exists but this process may not run it. Not
+   * `unavailable`: an installed Tailscale stays unverifiable, never absent.
+   */
+  readonly notExecutable?: boolean;
 }
 
 export type TailscaleCli = (
@@ -280,6 +285,9 @@ const tailscaleCliExecutor =
             ...(error && ['ENOENT', 'ENOTDIR'].includes(String(error.code))
               ? { unavailable: true }
               : {}),
+            ...(error && String(error.code) === 'EACCES'
+              ? { notExecutable: true }
+              : {}),
           });
         },
       );
@@ -290,6 +298,12 @@ const tailscaleCliExecutor =
  * candidate, and only a successful invocation is accepted. This preserves the
  * ordinary PATH install as a fallback when a packaged macOS app cannot invoke
  * its official app-bundle command.
+ *
+ * `fallThrough: 'unavailable'` is for a command that changes configuration:
+ * the next candidate runs only when this one is missing or not executable. A
+ * candidate that ran and failed or timed out may already have changed
+ * something, so its own result, with its real exit code, is the answer and no
+ * other Tailscale install repeats the change.
  */
 export function createTailscaleCli(
   input: {
@@ -300,11 +314,14 @@ export function createTailscaleCli(
      * a command that changes Serve configuration may need longer.
      */
     readonly timeoutMs?: number;
+    /** Which failures move on to the next candidate (default: any). */
+    readonly fallThrough?: 'any-failure' | 'unavailable';
   } = {},
 ): TailscaleCli {
   const candidates = tailscaleCliExecutableCandidates(input.platform);
   const execute =
     input.execute ?? tailscaleCliExecutor(input.timeoutMs ?? 2_500);
+  const onlyWhenUnavailable = input.fallThrough === 'unavailable';
   return async (args) => {
     let allAbsent = true;
     for (const executable of candidates) {
@@ -312,10 +329,20 @@ export function createTailscaleCli(
         const result = await execute(executable, args);
         if (result.exitCode === 0) return result;
         if (result.unavailable !== true) allAbsent = false;
+        if (
+          onlyWhenUnavailable &&
+          result.unavailable !== true &&
+          result.notExecutable !== true
+        ) {
+          return result;
+        }
       } catch {
         allAbsent = false;
-        // A malformed executor or failed spawn is indistinguishable from an
-        // unavailable candidate at this narrow, fail-closed boundary.
+        // Whether a throwing executor ran the command is unknown, so a
+        // configuration change is not repeated with another install.
+        if (onlyWhenUnavailable) return { stdout: '', exitCode: null };
+        // Otherwise a malformed executor or failed spawn is indistinguishable
+        // from an unavailable candidate at this narrow, fail-closed boundary.
       }
     }
     return {

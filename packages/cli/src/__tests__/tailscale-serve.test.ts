@@ -1,5 +1,7 @@
+import { TAILSCALE_MACOS_APP_CLI } from '@kontourai/station-shared/tailscale';
 import { describe, expect, test, vi } from 'vitest';
 import {
+  createTailscaleCommand,
   resolveTailscaleOfferEndpoint,
   type TailscaleCommand,
 } from '../commands/tailscale-serve.js';
@@ -590,6 +592,175 @@ describe('Tailscale Serve port without --tailscale-serve-port (#6048)', () => {
       }),
     ).rejects.toThrow(/not provably this Station/);
     expect(command.calls.some((call) => call.includes('--bg'))).toBe(false);
+  });
+});
+
+/** Answers `serve status` from `statuses` in order, repeating the last. */
+function commandWithServeSequence(statuses: string[]): TailscaleCommand & {
+  calls: string[][];
+} {
+  const calls: string[][] = [];
+  let read = 0;
+  const command = (async (args) => {
+    calls.push([...args]);
+    if (args[0] === 'status')
+      return { exitCode: 0, stdout: status(), stderr: '' };
+    if (args[0] === 'serve' && args[1] === 'status') {
+      const stdout = statuses[Math.min(read, statuses.length - 1)] ?? '';
+      read += 1;
+      return { exitCode: 0, stdout, stderr: '' };
+    }
+    if (args[0] === 'serve') return { exitCode: 0, stdout: '', stderr: '' };
+    throw new Error(`unexpected tailscale args: ${args.join(' ')}`);
+  }) as TailscaleCommand & { calls: string[][] };
+  command.calls = calls;
+  return command;
+}
+
+describe('Serve changes while an offer is choosing a port', () => {
+  test('refuses without writing when another service took the chosen port meanwhile', async () => {
+    const command = commandWithServeSequence([
+      emptyServe(),
+      canonicalHttpsServeTo('http://127.0.0.1:5000'),
+    ]);
+
+    await expect(
+      resolveTailscaleOfferEndpoint({
+        localApiBase: LOCAL_API,
+        environmentId: ENVIRONMENT_ID,
+        dependencies: { command, probe: async () => 'unreachable' },
+      }),
+    ).rejects.toThrow(
+      `Tailscale HTTPS Serve on ${ORIGIN} changed while this offer was checking it. Nothing was overwritten`,
+    );
+    expect(command.calls.filter((call) => call[1] === 'status')).toHaveLength(
+      2,
+    );
+    expect(command.calls.some((call) => call.includes('--bg'))).toBe(false);
+  });
+
+  test('a concurrent offer for this same Station publishing the port is kept, not rewritten', async () => {
+    const command = commandWithServeSequence([
+      JSON.stringify(RECORDED_SERVE_STATUS),
+      JSON.stringify({
+        TCP: { ...RECORDED_SERVE_STATUS.TCP, '8444': { HTTPS: true } },
+        Web: {
+          ...RECORDED_SERVE_STATUS.Web,
+          'station.tailnet.ts.net:8444': {
+            Handlers: { '/': { Proxy: LOCAL_API } },
+          },
+        },
+      }),
+    ]);
+
+    const result = await resolveTailscaleOfferEndpoint({
+      localApiBase: LOCAL_API,
+      environmentId: ENVIRONMENT_ID,
+      dependencies: {
+        command,
+        probe: probeByEndpoint({ [`${ORIGIN}:8443`]: 'different-station' }),
+      },
+    });
+
+    expect(result.endpoint).toBe(`${ORIGIN}:8444`);
+    expect(result.configured).toBe(false);
+    expect(command.calls.some((call) => call.includes('--bg'))).toBe(false);
+  });
+
+  test('publishes when the second read still shows the port as judged', async () => {
+    const command = commandWithServeSequence([emptyServe(), emptyServe()]);
+
+    await resolveTailscaleOfferEndpoint({
+      localApiBase: LOCAL_API,
+      environmentId: ENVIRONMENT_ID,
+      dependencies: { command, probe: async () => 'unreachable' },
+    });
+
+    expect(command.calls.slice(-2)).toEqual([
+      ['serve', 'status', '--json'],
+      ['serve', '--bg', '--https=443', LOCAL_API],
+    ]);
+  });
+});
+
+describe('which Tailscale install runs each offer command', () => {
+  const recordingExecutor = (
+    answers: Record<
+      string,
+      { stdout: string; exitCode: number | null; unavailable?: boolean }
+    >,
+  ) => {
+    const calls: string[] = [];
+    const execute = async (executable: string, args: readonly string[]) => {
+      calls.push(`${executable} ${args.join(' ')}`);
+      return answers[executable] ?? { stdout: '', exitCode: null };
+    };
+    return { calls, execute };
+  };
+
+  test('a failed serve change keeps its exit code and is not repeated with another install', async () => {
+    const { calls, execute } = recordingExecutor({
+      [TAILSCALE_MACOS_APP_CLI]: { stdout: '', exitCode: 1 },
+      tailscale: { stdout: '', exitCode: 0 },
+    });
+    const command = createTailscaleCommand({ platform: 'darwin', execute });
+
+    const result = await command(['serve', '--bg', '--https=8444', LOCAL_API]);
+
+    expect(result).toMatchObject({ exitCode: 1, unavailable: false });
+    expect(calls).toEqual([
+      `${TAILSCALE_MACOS_APP_CLI} serve --bg --https=8444 ${LOCAL_API}`,
+    ]);
+  });
+
+  test('a timed-out serve change (no exit code) is not repeated either', async () => {
+    const { calls, execute } = recordingExecutor({
+      [TAILSCALE_MACOS_APP_CLI]: { stdout: '', exitCode: null },
+      tailscale: { stdout: '', exitCode: 0 },
+    });
+    const command = createTailscaleCommand({ platform: 'darwin', execute });
+
+    const result = await command(['serve', '--bg', '--https=443', LOCAL_API]);
+
+    expect(result.exitCode).toBeNull();
+    expect(calls).toHaveLength(1);
+  });
+
+  test('a serve change moves to PATH only when the app bundle is missing', async () => {
+    const { calls, execute } = recordingExecutor({
+      [TAILSCALE_MACOS_APP_CLI]: {
+        stdout: '',
+        exitCode: null,
+        unavailable: true,
+      },
+      tailscale: { stdout: '', exitCode: 0 },
+    });
+    const command = createTailscaleCommand({ platform: 'darwin', execute });
+
+    await expect(
+      command(['serve', '--bg', '--https=443', LOCAL_API]),
+    ).resolves.toMatchObject({ exitCode: 0 });
+    expect(calls).toEqual([
+      `${TAILSCALE_MACOS_APP_CLI} serve --bg --https=443 ${LOCAL_API}`,
+      `tailscale serve --bg --https=443 ${LOCAL_API}`,
+    ]);
+  });
+
+  test('a read still falls back to PATH when the app bundle fails, as the server does', async () => {
+    const { calls, execute } = recordingExecutor({
+      [TAILSCALE_MACOS_APP_CLI]: { stdout: '', exitCode: 1 },
+      tailscale: { stdout: status(), exitCode: 0 },
+    });
+    const command = createTailscaleCommand({ platform: 'darwin', execute });
+
+    await expect(command(['status', '--json'])).resolves.toMatchObject({
+      exitCode: 0,
+      stdout: status(),
+    });
+    expect(calls).toEqual([
+      `${TAILSCALE_MACOS_APP_CLI} status --json`,
+      'tailscale status --json',
+    ]);
   });
 });
 

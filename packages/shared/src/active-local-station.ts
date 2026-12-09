@@ -4,8 +4,9 @@
  * (`station environment offer`, `core-api`'s base resolution). Two writers
  * own it, never at once for one home: `station start` (on behalf of the
  * process it launched) and a desktop sidecar server, which publishes for
- * itself when its shell sets {@link PUBLISH_ACTIVE_LOCAL_ENV}. Each removes
- * only a record naming its own pid and address.
+ * itself when its shell sets {@link PUBLISH_ACTIVE_LOCAL_ENV}. Publishing
+ * replaces whatever record is there; each writer removes only a record
+ * naming its own pid and address.
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -40,8 +41,7 @@ interface ActiveLocalStationRecord {
 
 /**
  * Set to `1` by the desktop shell on its sidecar: that server publishes and
- * removes its own record ({@link publishActiveLocalStation} with
- * `preserveLiveOwner`). `station start` publishes for its child instead and
+ * removes its own record. `station start` publishes for its child instead and
  * removes this from the child's environment.
  */
 export const PUBLISH_ACTIVE_LOCAL_ENV = 'STATION_PUBLISH_ACTIVE_LOCAL';
@@ -128,21 +128,10 @@ function ensureTrustedRuntimeDirectory(path: string): void {
   }
 }
 
-/**
- * Atomically writes the record. By default it replaces whatever is there, as
- * `station start` always has. With `preserveLiveOwner` it leaves a record that
- * names a different, still-running process untouched and reports
- * `'preserved'`: a desktop sidecar must not take discovery away from a live
- * Station another launcher started on the same home.
- */
 export function publishActiveLocalStation(
   record: { apiBase: string; ownerPid: number },
   stationHome?: string,
-  options: {
-    preserveLiveOwner?: boolean;
-    isProcessAlive?: (pid: number) => boolean;
-  } = {},
-): 'published' | 'preserved' {
+): void {
   const apiBase = safeLoopbackOrigin(record.apiBase);
   if (
     !apiBase ||
@@ -159,17 +148,6 @@ export function publishActiveLocalStation(
   const temporary = `${path}.${process.pid}.${randomUUID()}.tmp`;
   let fd: number | undefined;
   try {
-    if (options.preserveLiveOwner) {
-      const current = readActiveLocalRecord(path);
-      const isProcessAlive = options.isProcessAlive ?? processIsAlive;
-      if (
-        current &&
-        current.ownerPid !== record.ownerPid &&
-        isProcessAlive(current.ownerPid)
-      ) {
-        return 'preserved';
-      }
-    }
     fd = openSync(
       temporary,
       fsConstants.O_WRONLY |
@@ -189,7 +167,6 @@ export function publishActiveLocalStation(
     fd = undefined;
     renameSync(temporary, path);
     syncDirectory(dirname(path));
-    return 'published';
   } finally {
     if (fd !== undefined) closeSync(fd);
     rmSync(temporary, { force: true });
@@ -257,14 +234,11 @@ export function removeOwnedActiveLocalStation(
   }
 }
 
-/**
- * The owner-safe record at `path` (a regular, unlinked, owner-only file with a
- * loopback origin and a positive pid), without judging whether the owner is
- * still running.
- */
-function readActiveLocalRecord(
-  path: string,
-): { apiBase: string; ownerPid: number } | undefined {
+export function readActiveLocalStation(
+  options: { path?: string; isProcessAlive?: (pid: number) => boolean } = {},
+): string | undefined {
+  const path = options.path ?? activeLocalStationPath();
+  const isProcessAlive = options.isProcessAlive ?? processIsAlive;
   let fd: number | undefined;
   try {
     const pathInfo = lstatSync(path);
@@ -281,29 +255,18 @@ function readActiveLocalRecord(
     const parsed = JSON.parse(
       readFileSync(fd, 'utf8'),
     ) as Partial<ActiveLocalStationRecord>;
-    const apiBase = safeLoopbackOrigin(parsed.apiBase);
     if (
       parsed.schemaVersion !== 1 ||
       !Number.isSafeInteger(parsed.ownerPid) ||
       (parsed.ownerPid ?? 0) <= 0 ||
-      !apiBase
+      !isProcessAlive(parsed.ownerPid as number)
     ) {
       return undefined;
     }
-    return { apiBase, ownerPid: parsed.ownerPid as number };
+    return safeLoopbackOrigin(parsed.apiBase);
   } catch {
     return undefined;
   } finally {
     if (fd !== undefined) closeSync(fd);
   }
-}
-
-export function readActiveLocalStation(
-  options: { path?: string; isProcessAlive?: (pid: number) => boolean } = {},
-): string | undefined {
-  const record = readActiveLocalRecord(
-    options.path ?? activeLocalStationPath(),
-  );
-  const isProcessAlive = options.isProcessAlive ?? processIsAlive;
-  return record && isProcessAlive(record.ownerPid) ? record.apiBase : undefined;
 }

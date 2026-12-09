@@ -86,63 +86,23 @@ describe('active local Station record', () => {
     ).toEqual(replacement);
   });
 
-  test('replaces any record by default, as station start always has', () => {
+  test('publishing replaces any existing record, live owner or not', () => {
     const root = freshRoot('station-active-local-replace-');
     publishActiveLocalStation(
       { apiBase: 'http://127.0.0.1:56050', ownerPid: process.pid },
       root,
     );
-    expect(
-      publishActiveLocalStation(
-        { apiBase: 'http://127.0.0.1:56051', ownerPid: process.pid + 1 },
-        root,
-        { isProcessAlive: () => true },
-      ),
-    ).toBe('published');
-    expect(
-      readActiveLocalStation({
-        path: activeLocalStationPath(root),
-        isProcessAlive: () => true,
-      }),
-    ).toBe('http://127.0.0.1:56051');
-  });
-
-  test('preserveLiveOwner keeps a different live owner and replaces a dead or same one', () => {
-    const root = freshRoot('station-active-local-preserve-');
-    const path = activeLocalStationPath(root);
     publishActiveLocalStation(
-      { apiBase: 'http://127.0.0.1:56050', ownerPid: 4242 },
+      { apiBase: 'http://127.0.0.1:56051', ownerPid: process.ppid },
       root,
     );
-    const sidecar = { apiBase: 'http://127.0.0.1:56051', ownerPid: 4343 };
-
     expect(
-      publishActiveLocalStation(sidecar, root, {
-        preserveLiveOwner: true,
-        isProcessAlive: () => true,
-      }),
-    ).toBe('preserved');
-    expect(readActiveLocalStation({ path, isProcessAlive: () => true })).toBe(
-      'http://127.0.0.1:56050',
-    );
-
-    expect(
-      publishActiveLocalStation(sidecar, root, {
-        preserveLiveOwner: true,
-        isProcessAlive: (pid) => pid !== 4242,
-      }),
-    ).toBe('published');
-    expect(readActiveLocalStation({ path, isProcessAlive: () => true })).toBe(
-      sidecar.apiBase,
-    );
-
-    expect(
-      publishActiveLocalStation(
-        { ...sidecar, apiBase: 'http://127.0.0.1:56052' },
-        root,
-        { preserveLiveOwner: true, isProcessAlive: () => true },
-      ),
-    ).toBe('published');
+      JSON.parse(readFileSync(activeLocalStationPath(root), 'utf8')),
+    ).toEqual({
+      schemaVersion: 1,
+      apiBase: 'http://127.0.0.1:56051',
+      ownerPid: process.ppid,
+    });
   });
 
   test.each([

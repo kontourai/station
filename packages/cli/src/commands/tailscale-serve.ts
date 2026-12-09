@@ -2,6 +2,7 @@ import type { loadInstalledManagedPolicy } from '@kontourai/station-shared/manag
 import {
   createTailscaleCli,
   parseServeOwnedOrigins,
+  type TailscaleCliExecutor,
 } from '@kontourai/station-shared/tailscale';
 import { assertInstalledPolicyAllowsRemoteClients } from './managed-remote-clients.js';
 
@@ -54,25 +55,37 @@ export interface TailscaleOfferEndpoint {
 }
 
 /**
- * The executables the server tries too (`@kontourai/station-shared/tailscale`):
- * on macOS the Tailscale app bundle first, so a CLI with no Tailscale on PATH
- * still finds it, then `tailscale` on PATH.
+ * The Tailscale commands an offer runs, finding the executable the way the
+ * server does (`@kontourai/station-shared/tailscale`): on macOS the Tailscale
+ * app bundle first, so a CLI with no Tailscale on PATH still finds it, then
+ * `tailscale` on PATH. A read falls back to the next install on any failure;
+ * a configuration change (`serve --bg`) falls back only when an install is
+ * missing or not executable, so a failed or timed-out change is never
+ * repeated through another install and its own exit code is reported.
  */
-const tailscaleCli = createTailscaleCli({
-  timeoutMs: TAILSCALE_COMMAND_TIMEOUT_MS,
-});
-
-async function runTailscale(
-  args: readonly string[],
-): Promise<TailscaleCommandResult> {
-  const result = await tailscaleCli(args);
-  return {
-    exitCode: result.exitCode,
-    stdout: result.stdout,
-    stderr: '',
-    unavailable: result.unavailable === true,
+export function createTailscaleCommand(
+  input: { platform?: NodeJS.Platform; execute?: TailscaleCliExecutor } = {},
+): TailscaleCommand {
+  const shared = {
+    timeoutMs: TAILSCALE_COMMAND_TIMEOUT_MS,
+    ...(input.platform ? { platform: input.platform } : {}),
+    ...(input.execute ? { execute: input.execute } : {}),
+  };
+  const read = createTailscaleCli(shared);
+  const change = createTailscaleCli({ ...shared, fallThrough: 'unavailable' });
+  return async (args) => {
+    const readsOnly = args.at(-1) === '--json';
+    const result = await (readsOnly ? read : change)(args);
+    return {
+      exitCode: result.exitCode,
+      stdout: result.stdout,
+      stderr: '',
+      unavailable: result.unavailable === true,
+    };
   };
 }
+
+const runTailscale = createTailscaleCommand();
 
 async function probeTailscaleEndpoint(
   endpoint: string,
@@ -272,7 +285,7 @@ function tailscaleFailure(
   return new Error(
     unavailable
       ? `Tailscale CLI is unavailable while trying to ${action}. Install Tailscale (on macOS, the Tailscale app in /Applications), or put \`tailscale\` on PATH.`
-      : `Tailscale could not ${action}. Check that tailscaled is running and authenticated, then rerun the offer.`,
+      : `Tailscale could not ${action}${typeof result.exitCode === 'number' ? ` (exit code ${result.exitCode})` : ''}. Check that tailscaled is running and authenticated, then rerun the offer.`,
   );
 }
 
@@ -470,6 +483,33 @@ export async function resolveTailscaleOfferEndpoint(input: {
       configured: false,
       ...(note ? { note } : {}),
     };
+  }
+  // The choice above rests on a Serve read taken before up to several
+  // seconds of probing; another offer may have taken the port since. Read it
+  // again and publish only onto the listener exactly as it was judged.
+  // (Tailscale has no compare-and-set, so a change between this read and the
+  // write below is still possible, but the window is one command long.)
+  const recheck = await command(['serve', 'status', '--json']);
+  if (recheck.exitCode !== 0) {
+    throw tailscaleFailure('read the HTTPS Serve configuration', recheck);
+  }
+  const judged = httpsServeMapping(serve.stdout, origin, servePort);
+  const current = httpsServeMapping(recheck.stdout, origin, servePort);
+  if (JSON.stringify(current) !== JSON.stringify(judged)) {
+    if (
+      current.kind === 'proxy' &&
+      isExpectedProxy(current.proxy, input.localApiBase)
+    ) {
+      // Another offer for this same Station published it meanwhile.
+      return {
+        endpoint: decision.endpoint,
+        configured: false,
+        ...(note ? { note } : {}),
+      };
+    }
+    throw new Error(
+      `Tailscale HTTPS Serve on ${decision.endpoint} changed while this offer was checking it. Nothing was overwritten; rerun the offer.`,
+    );
   }
   const publish = await command([
     'serve',
