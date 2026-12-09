@@ -2311,7 +2311,9 @@ This [handler](../../src-server/routes/agents/agent-tools.ts) inspects Stationâ€
 active Agent/model/memory and recorded MCP status. It does not run a fresh
 provider turn. An external engine can be usable through orchestration without
 appearing in this active-Agent map. Missing identities return 404; known inactive
-ones return 409; pending activation returns 503.
+ones return 409; pending activation returns 503. A listed built-in
+`station-browser` entry with no recorded status is left out of `integrations`
+rather than reported disconnected.
 
 ```http
 GET /agents/:slug/health
