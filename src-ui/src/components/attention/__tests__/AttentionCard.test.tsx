@@ -837,7 +837,9 @@ describe('#2323 S5 plugin lifecycle proposal row', () => {
       screen.getByTestId('attention-plugin-proposal-author').textContent,
     ).toBe('Proposed by station in conversation c1');
     expect(
-      screen.getByRole('link', { name: 'Review and add…' }).getAttribute('href'),
+      screen
+        .getByRole('link', { name: 'Review and add…' })
+        .getAttribute('href'),
     ).toBe('/plugins?proposal=p1');
     // No approve-shaped control: the row decides nothing.
     expect(

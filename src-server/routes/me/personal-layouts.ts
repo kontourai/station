@@ -14,12 +14,12 @@
  * its path segment for the same reason (#2060).
  */
 import { randomUUID } from 'node:crypto';
+import type { ResolvedCatalogLayout } from '@kontourai/station-contracts/distribution';
 import type {
   LayoutConfig,
   LayoutOwner,
   LayoutReadView,
 } from '@kontourai/station-contracts/layout';
-import type { ResolvedCatalogLayout } from '@kontourai/station-contracts/distribution';
 import {
   layoutSubject,
   layoutUsesRepositoryWorkspace,
@@ -204,8 +204,7 @@ function isLayoutApp(
   layoutSlug: string,
 ): boolean {
   return (
-    layout.config.plugin === plugin &&
-    layout.config.pluginLayout === layoutSlug
+    layout.config.plugin === plugin && layout.config.pluginLayout === layoutSlug
   );
 }
 

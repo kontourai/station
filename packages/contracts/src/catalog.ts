@@ -461,8 +461,7 @@ export function deriveRegistryAppFacts(input: {
         sandboxedToolView = true;
       // A plugin layout's tab action sends only through the package action
       // its `data` names, so it adds no prompt of its own (#5462).
-      if (tab.actions !== undefined && !Array.isArray(tab.actions))
-        return null;
+      if (tab.actions !== undefined && !Array.isArray(tab.actions)) return null;
     }
   }
 

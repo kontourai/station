@@ -22,15 +22,15 @@ import {
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { compareProposalDigest } from '../../utils/pluginProposal';
 import {
-  agentEnginesForInstall,
-  InstallPreviewAgentEngine,
-  initialAgentEngineChoices,
-} from './InstallPreviewAgentEngine';
-import {
   type AppPlacement,
   offersPlacement,
   WhereItGoes,
 } from './appPlacement';
+import {
+  agentEnginesForInstall,
+  InstallPreviewAgentEngine,
+  initialAgentEngineChoices,
+} from './InstallPreviewAgentEngine';
 import { PermissionTierMeanings } from './PluginPermissionsSection';
 import { PluginRegistryTrustSection } from './PluginRegistryTrustSection';
 import { ReinstallDelta } from './ReinstallDelta';
@@ -471,7 +471,9 @@ function useAskingChatTitle(
     !!author.conversationId;
   const chats = useConversationsQuery(vouched ? author.agentSlug : undefined);
   if (!vouched) return undefined;
-  const found = (chats.data as Array<{ id: string; title?: string }> | undefined)
+  const found = (
+    chats.data as Array<{ id: string; title?: string }> | undefined
+  )
     ?.find((chat) => chat.id === author.conversationId)
     ?.title?.trim();
   return found || undefined;

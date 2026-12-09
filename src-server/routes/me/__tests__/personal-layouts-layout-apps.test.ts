@@ -232,8 +232,6 @@ describe('POST /layouts/from-plugin-layout', () => {
 
   test('refuses a body with fields it does not take', async () => {
     const { add } = harness();
-    expect((await add({ plugin: ENTERPRISE, slug: 'mine' })).status).toBe(
-      400,
-    );
+    expect((await add({ plugin: ENTERPRISE, slug: 'mine' })).status).toBe(400);
   });
 });

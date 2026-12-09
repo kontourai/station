@@ -659,7 +659,9 @@ test('#5462: the inventory row says what the installed app is, as Discover does'
   const response = (await (await app.request('/')).json()) as {
     plugins: Array<{ name: string; app?: unknown; capabilities?: unknown }>;
   };
-  const row = response.plugins.find((plugin) => plugin.name === f.manifest.name);
+  const row = response.plugins.find(
+    (plugin) => plugin.name === f.manifest.name,
+  );
   // The fixture's one pane needs a project, so it opens there, as a view.
   expect(row?.app).toEqual(
     expect.objectContaining({

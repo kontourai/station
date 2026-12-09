@@ -73,10 +73,7 @@ export function LayoutAppAction({
       pending={add.isPending}
       error={add.error}
       add={(onAdded) =>
-        add.mutate(
-          { plugin: pluginName, layoutSlug },
-          { onSuccess: onAdded },
-        )
+        add.mutate({ plugin: pluginName, layoutSlug }, { onSuccess: onAdded })
       }
     />
   );

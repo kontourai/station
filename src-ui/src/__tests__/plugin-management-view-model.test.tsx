@@ -1349,7 +1349,9 @@ describe('usePluginManagementViewModel', () => {
   });
 
   test('says which placement failed, and keeps the install', async () => {
-    mocks.addLayoutApp.mockRejectedValueOnce(new Error('Plugin layout not found'));
+    mocks.addLayoutApp.mockRejectedValueOnce(
+      new Error('Plugin layout not found'),
+    );
     const { result } = renderHook(() => usePluginManagementViewModel());
     await primePreview(result, {
       ...PREVIEW,
