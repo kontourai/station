@@ -391,53 +391,50 @@ export function shouldIgnoreShortcut(
   const target = event.target;
   const targetElement = target instanceof Element ? target : null;
   const ownerDocument = targetElement?.ownerDocument ?? document;
-  const { id, key, modifiers } = shortcut;
-  const desktopQuit = id === KERNEL_RESERVED_SHORTCUTS.desktopQuit.id;
-  if (
-    (desktopQuit && event.isComposing) ||
-    editingChordOwnsKey(shortcut, targetElement, ownerDocument)
-  )
-    return true;
+  const desktopQuit = shortcut.id === KERNEL_RESERVED_SHORTCUTS.desktopQuit.id;
+  if (desktopQuit && event.isComposing) return true;
+  if (editingChordOwnsKey(shortcut, targetElement, ownerDocument)) return true;
   if (
     !desktopQuit &&
-    ((targetElement?.closest('[data-live-surface-keyboard]') &&
-      id !== 'browser.screenshot') ||
-      isModalDialogOpen(ownerDocument))
+    targetElement?.closest('[data-live-surface-keyboard]') &&
+    shortcut.id !== 'browser.screenshot'
   )
     return true;
-  const hasCommandModifier = modifiers.some((m) => m !== 'shift');
-  const isSpace = normalizeShortcutKey(key) === 'space';
+  if (!desktopQuit && isModalDialogOpen(ownerDocument)) return true;
+  const hasCommandModifier = shortcut.modifiers.some((m) => m !== 'shift');
+  const key = normalizeShortcutKey(shortcut.key);
+  const isSpace = key === 'space';
   if (
     !hasCommandModifier &&
     ((isSpace &&
       targetElement?.closest(
         'button,input,summary,[role=button],[role=checkbox],[role=switch]',
       )) ||
-      ((isSpace || key.length === 1) && isTextEntryTarget(targetElement)))
+      ((isSpace || shortcut.key.length === 1) &&
+        isTextEntryTarget(targetElement)))
   )
     return true;
-  if (key.toLowerCase() === 'escape') {
-    if (
-      (id === 'app.escapeUp' || id === 'view.escape') &&
-      targetElement?.closest('#chat-dock')
-    )
-      return true;
-    if (ownerDocument.querySelector('[data-escape-owner]')) return true;
+  if (key === 'escape') {
     return Boolean(
-      targetElement?.matches(TEXT_ENTRY_SELECTOR) ||
+      ((shortcut.id === 'app.escapeUp' || shortcut.id === 'view.escape') &&
+        targetElement?.closest('#chat-dock')) ||
+        ownerDocument.querySelector('[data-escape-owner]') ||
+        targetElement?.matches(TEXT_ENTRY_SELECTOR) ||
         targetElement?.closest('[data-escape-owner]'),
     );
   }
-  if (isPluginShortcutId(id)) {
+  if (isPluginShortcutId(shortcut.id)) {
     // A plugin chord without Cmd/Ctrl/Alt is a printable key: it must not
     // swallow what the user is typing into a kernel field (the composer).
-    if (hasCommandModifier) return false;
-    return Boolean(targetElement?.matches(TEXT_ENTRY_SELECTOR));
+    return (
+      !hasCommandModifier &&
+      Boolean(targetElement?.matches(TEXT_ENTRY_SELECTOR))
+    );
   }
-  if (!id.startsWith('dock.')) return false;
   return Boolean(
-    targetElement?.matches(DOCK_TEXT_ENTRY_SELECTOR) &&
-      (id !== 'dock.openConversation' ||
+    shortcut.id.startsWith('dock.') &&
+      targetElement?.matches(DOCK_TEXT_ENTRY_SELECTOR) &&
+      (shortcut.id !== 'dock.openConversation' ||
         !targetElement.closest(
           '[data-chat-workspace] [data-surface=composer]',
         )),

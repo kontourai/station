@@ -263,6 +263,14 @@ export function ProjectSidebarRow({
     </>
   );
   const showReorderHandle = !collapsed && reorder && reorder.count > 1;
+  const icon = (
+    <ProjectIcon
+      project={project}
+      size={collapsed ? 28 : 22}
+      fallback="initials"
+      className="sidebar__project-icon"
+    />
+  );
 
   return (
     <div
@@ -295,24 +303,14 @@ export function ProjectSidebarRow({
           title={collapsed ? railLabel : `Open ${project.name} workspace`}
         >
           {collapsed ? (
-            <ProjectIcon
-              project={project}
-              size={28}
-              fallback="initials"
-              className="sidebar__project-icon"
-            />
+            icon
           ) : (
             <span
               className="sidebar__project-icon-slot"
               style={{ color: accent }}
               aria-hidden="true"
             >
-              <ProjectIcon
-                project={project}
-                size={22}
-                fallback="initials"
-                className="sidebar__project-icon"
-              />
+              {icon}
             </span>
           )}
           <span className="sidebar__project-name">{project.name}</span>
