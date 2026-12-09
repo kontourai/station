@@ -1,3 +1,4 @@
+import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
 import { fetchConversationById } from '@kontourai/station-sdk';
 import { useQuery } from '@tanstack/react-query';
 
@@ -22,10 +23,11 @@ const NONE: SideChatRelation = { state: 'none' };
 const UNKNOWN: SideChatRelation = { state: 'unknown' };
 
 /** The relation a point read answers, without asking. */
-function sideChatRelationOf(
-  lookup: Awaited<ReturnType<typeof fetchConversationById>> | undefined,
+export function sideChatRelationOf(
+  lookup: Pick<ConversationListItem, 'forkProvenance'> | undefined,
 ): SideChatRelation {
-  const forkedFrom = lookup?.forkProvenance?.forkedFrom;
+  if (!lookup) return UNKNOWN;
+  const forkedFrom = lookup.forkProvenance?.forkedFrom;
   return forkedFrom?.relation === 'side-chat'
     ? { state: 'side-chat', parentId: forkedFrom.sourceConversationId }
     : NONE;
@@ -94,5 +96,5 @@ export function useSideChatRelation(input: {
   });
   if (!input.enabled || !input.conversationId) return NONE;
   if (read.isPending || read.isError) return UNKNOWN;
-  return sideChatRelationOf(read.data ?? undefined);
+  return read.data ? sideChatRelationOf(read.data) : NONE;
 }

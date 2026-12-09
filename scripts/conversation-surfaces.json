@@ -169,6 +169,11 @@
       "reason": "P2.4 desktop Inbox adapter."
     },
     {
+      "file": "src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx",
+      "requires": ["inbox"],
+      "reason": "Chat workspace preview desktop list and palette adapter."
+    },
+    {
       "file": "src-ui/src/components/chat-dock/MobileInboxPanel.tsx",
       "requires": ["inbox"],
       "reason": "P2.4 mobile Inbox adapter."

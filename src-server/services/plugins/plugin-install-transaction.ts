@@ -2290,6 +2290,12 @@ export async function synchronizePluginAgentDefinitions(options: {
    * records nothing, so the Agent stays on Station's engine as before.
    */
   engineFor?: (slug: string) => EngineConnectionId | null | undefined;
+  /**
+   * #6085: consult `engineFor` only for an Agent `previousManifest` did not
+   * declare. An update gives an Agent it adds the install default and leaves
+   * the Agents that were already installed as they were.
+   */
+  engineForAddedAgentsOnly?: boolean;
 }): Promise<void> {
   const persistedOwnership =
     options.persistedOwnership ??
@@ -2320,6 +2326,9 @@ export async function synchronizePluginAgentDefinitions(options: {
     );
   }
   if (!options.manifest.agents?.length) return;
+  const previousAgentSlugs = new Set(
+    (options.previousManifest?.agents ?? []).map((agent) => agent.slug),
+  );
   assertPluginNameSegment(options.pluginName);
   mkdirSync(options.agentsDir, { recursive: true });
   for (const agent of options.manifest.agents) {
@@ -2371,7 +2380,13 @@ export async function synchronizePluginAgentDefinitions(options: {
             ),
             { encoding: 'utf-8', mode: 0o600 },
           );
-          if (options.engineFor)
+          if (
+            options.engineFor &&
+            !(
+              options.engineForAddedAgentsOnly &&
+              previousAgentSlugs.has(agent.slug)
+            )
+          )
             recordPluginAgentInstallEngine({
               stagedDir,
               projectHomeDir: options.projectHomeDir,
@@ -3337,6 +3352,11 @@ async function installPluginFromSourceUnderContext(
     excludeGitMetadata?: boolean;
     /** #5995: see `synchronizePluginAgentDefinitions`'s `engineFor`. */
     agentEngineFor?: (slug: string) => EngineConnectionId | null | undefined;
+    /**
+     * #6085: see `synchronizePluginAgentDefinitions`'s
+     * `engineForAddedAgentsOnly`. An update sets it.
+     */
+    agentEngineForAddedAgentsOnly?: boolean;
   },
 ): Promise<InstalledPluginResult> {
   const {
@@ -4358,7 +4378,11 @@ async function installPluginFromSourceUnderContext(
             : undefined,
           include: (slug) => !skipSet.has(`agent:${slug}`),
           ...(options?.agentEngineFor
-            ? { engineFor: options.agentEngineFor }
+            ? {
+                engineFor: options.agentEngineFor,
+                engineForAddedAgentsOnly:
+                  options.agentEngineForAddedAgentsOnly === true,
+              }
             : {}),
           logger,
         });

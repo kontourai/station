@@ -203,8 +203,14 @@ banner says. To keep such changes, duplicate the Agent as your own. See
 With the `plugin-agent-engine-choice` Feature Preview on, installing a plugin
 records this choice for each of its Agents whose definition names no engine:
 the engine Station's own Agent uses, or another one picked in the install
-preview. With no engine set up, the Agent stays on Station's engine and needs a
-model connection, as before. See [plugin install](../reference/api.md#install-plugin).
+preview. Installs from a source (Plugins) and from a registry (Apps › Discover)
+both show the picker. A plugin update gives that default to each Agent the new
+version adds; it does not change Agents that were already installed, and never
+replaces a recorded choice. Change any of them under **Agents** afterwards.
+With no engine set up, the Agent stays on Station's engine and needs a model
+connection, as before. See [plugin install](../reference/api.md#install-plugin),
+[registry install](../reference/api.md#install-plugin-from-registry) and
+[update](../reference/api.md#update-plugin).
 
 The picker writes approval keys as `mcp/<server>/<action>`, with
 `mcp/<server>/*` for future-tool Ask defaults. Legacy names remain readable;

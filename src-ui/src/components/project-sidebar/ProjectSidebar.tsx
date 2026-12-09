@@ -60,6 +60,7 @@ import {
   SkeletonList,
   useRetainedReadFailure,
 } from '../state';
+import { ChatSidebarSlot } from './chat-sidebar-slots';
 import { ProjectSidebarHeader } from './ProjectSidebarHeader';
 import { ProjectSidebarNav } from './ProjectSidebarNav';
 import { ProjectSidebarRow } from './ProjectSidebarRow';
@@ -276,7 +277,7 @@ function ProjectSidebarImpl() {
   const [resizing, setResizing] = useState(false);
   // The resize edge belongs to the expanded desktop sidebar: the collapsed
   // rail has a fixed width and the phone drawer is not a column.
-  const resizable = chatWorkspace && !isMobile && !effectiveCollapsed;
+  const showProjectChats = chatWorkspace && !isMobile && !effectiveCollapsed;
   // One set of props for every part the quiet chunk draws.
   const quietProps = {
     collapsed: effectiveCollapsed,
@@ -432,7 +433,7 @@ function ProjectSidebarImpl() {
           onKeyDown={handleNavigationKeyDown}
           data-resizing={resizing || undefined}
           style={
-            resizable && sidebarWidth.width !== null
+            showProjectChats && sidebarWidth.width !== null
               ? ({
                   '--sidebar-width': `${Math.max(SIDEBAR_MIN_WIDTH, Math.min(sidebarWidth.width, sidebarMaxWidth()))}px`,
                 } as CSSProperties)
@@ -532,6 +533,7 @@ function ProjectSidebarImpl() {
                 </svg>
               </button>
             </div>
+            {showProjectChats && <ChatSidebarSlot name="tools" />}
             {offlineNothingHeld && !effectiveCollapsed ? (
               <HeldReadNote since={0} />
             ) : null}
@@ -611,6 +613,7 @@ function ProjectSidebarImpl() {
                       : null
                   }
                   collapsed={effectiveCollapsed}
+                  showProjectChats={showProjectChats}
                   onNavigate={isMobile ? () => setMobileOpen(false) : undefined}
                   accent={accentBySlug.get(project.slug)}
                   liveCount={projectLiveCount(liveLanes)}
@@ -634,6 +637,7 @@ function ProjectSidebarImpl() {
                   }
                 />
               )}
+            {showProjectChats && <ChatSidebarSlot name="ungrouped" />}
             {archivedCount > 0 && !effectiveCollapsed && (
               <DisclosureToggle
                 className="sidebar__archived-toggle"
@@ -679,7 +683,7 @@ function ProjectSidebarImpl() {
             componentProps={{ part: 'footer', ...quietProps }}
             pending={null}
           />
-          {resizable && (
+          {showProjectChats && (
             <ResizeEdge
               label="Resize sidebar"
               edge="end"

@@ -1,0 +1,31 @@
+{
+  "revision": "5085aea69d459a1dd09610ddf2d12a7212af585b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the workspace lists and palette against their Inbox controller and row owners. Both lists read the inventory fork relationship and selection still uses the existing conversation activation path.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/ChatPalette.tsx","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the sidebar and palette grouping, stored chat selection, shared scope and message-search entry. The Side chats preview can provide the parent relationship through conversation inventory while the composer keeps its existing actions.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/ChatPalette.tsx","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the dock placement and its relationship to the conversation reader. A Chat workspace selection still uses the current placement and opening controllers.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the Chat workspace preview entry points against the dock and center placement code. Enter selects through the existing destination, and the modified Enter chord applies the dock presentation.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the palette, row and scope actions against the responsive inventory. The chat palette preserves a 44px touch floor and the phone list retains its status groups.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the action inventory against the chat palette styles. The added entries retain the existing theme tokens and the touch-target floor in light and dark modes.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the responsive inventory references. The added entries describe client controls, and chat activation still uses the existing request and stream contracts.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the palette and sidebar actions against the shared shell and row recipes. The controls use the shell layer and preserve phone target sizing.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/reference/api.md","note":"Checked how the two workspace lists consume the side-chat marker. They use the existing conversation inventory facts while the dock header continues to use the single-conversation read.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the chat dock changes against the documented attachment recovery behavior. The lists change selection and keep the existing attachment resend refusal and recovery path.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the direct chat, Project and Task relationships against the new project list and chat palette. Selecting an existing chat still opens its conversation without creating a new Task.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the revised side-chat instructions against the sidebar, chat palette and phone list. The desktop lists place a side chat beneath its parent when both rows are visible.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the Board build-through-chat entry against the dock changes. The Board flow still opens its new-chat draft and the palette changes chat selection.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

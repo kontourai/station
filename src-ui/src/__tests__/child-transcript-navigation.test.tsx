@@ -635,9 +635,9 @@ test("the chat workspace header names an open subagent as its parent chat's chil
                 title="Parent chat"
                 isMobile={false}
                 fullscreen
-                switcherOpen={false}
-                switcherId="switcher"
-                switcherTrigger={createRef()}
+                paletteOpen={false}
+                paletteId="chat-palette"
+                paletteAnchor={createRef()}
                 onSwitchChat={vi.fn()}
                 onBack={vi.fn()}
                 details={{
