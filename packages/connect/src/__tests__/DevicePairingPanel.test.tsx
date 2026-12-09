@@ -2846,6 +2846,48 @@ describe('device pairing panels', () => {
     expect(document.body.textContent).not.toContain(credential);
   });
 
+  test('a code request with a wrong matching number requires a fresh pairing code', async () => {
+    const fetchMock = mockRequesterFetch()
+      .mockResolvedValueOnce(
+        response({
+          requestId: 'request-code',
+          offerId: 'offer-code',
+          deviceName: 'This browser',
+          scope: 'station:interactive',
+          createdAt: Date.now(),
+          expiresAt: Date.now() + 60_000,
+          status: 'pending',
+        }),
+      )
+      .mockResolvedValueOnce(
+        response({ error: 'request_denied', reason: 'match_mismatch' }, 403),
+      );
+    const onPaired = vi.fn();
+    render(
+      <JoinDevicePairingPanel
+        initialMode="manual"
+        initialManualEndpoint="https://station.example.test"
+        onPaired={onPaired}
+        onCancel={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Pairing code'), {
+      target: { value: 'PAIRME2345' },
+    });
+    await connectWhenReady();
+
+    expect(await screen.findByText('Number didn’t match')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Enter a new code' }));
+
+    expect(screen.getByLabelText('Pairing code')).toHaveProperty('value', '');
+    expect(screen.getByLabelText('Station server address')).toHaveProperty(
+      'value',
+      'https://station.example.test',
+    );
+    expect(onPaired).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   test('a bare host address is paired over an https endpoint', async () => {
     const fetchMock = mockRequesterFetch()
       .mockResolvedValueOnce(
@@ -3349,8 +3391,9 @@ describe('device pairing panels', () => {
           }),
         ).toBeTruthy();
       }
+      expect(screen.queryByTestId('pairing-qr')).toBeNull();
       expect(
-        screen.getByText(/anyone with it can pair until it expires/i),
+        screen.getByRole('button', { name: 'Create pairing code' }),
       ).toBeTruthy();
     },
   );

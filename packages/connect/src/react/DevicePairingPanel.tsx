@@ -621,7 +621,10 @@ export function JoinDevicePairingPanel({
   const [error, setError] = useState<string | null>(null);
   // Guidance after a recovery step; not a failure, so not the error box.
   const [notice, setNotice] = useState<string | null>(null);
-  const [numberMismatch, setNumberMismatch] = useState(false);
+  const [numberMismatch, setNumberMismatch] = useState<Pick<
+    PendingPairingExchange,
+    'endpoint' | 'requestKind' | 'targetConnectionLabel'
+  > | null>(null);
   // An address the panel itself refused, shown on that field.
   const [addressError, setAddressError] = useState<string | null>(null);
   const addressErrorId = useId();
@@ -817,24 +820,21 @@ export function JoinDevicePairingPanel({
           return;
         }
 
-        // The shared pairing-state map (station#3849) — this surface is the
-        // dialog the reader opened for ONE request, so it takes the
-        // request-subject decline; `PendingPairingReconciler` renders chrome
-        // about a device and takes the other. The two states this map does
-        // not carry stay here.
         if (
           completion.status === 'declined' &&
           completion.reason === 'match_mismatch'
-        )
-          setNumberMismatch(true);
+        ) {
+          setNumberMismatch({
+            endpoint: pending.endpoint,
+            requestKind: pending.requestKind,
+            targetConnectionLabel: pendingLabel,
+          });
+          setPending(null);
+          return;
+        }
         const message =
           completion.status === 'declined'
-            ? pairingStateCopy(
-                completion.reason === 'match_mismatch'
-                  ? 'mismatch-access-request'
-                  : 'declined-access-request',
-                pendingLabel,
-              ).message
+            ? pairingStateCopy('declined-access-request', pendingLabel).message
             : completion.status === 'expired'
               ? pairingStateCopy(
                   pending.requestKind === 'direct'
@@ -1227,24 +1227,42 @@ export function JoinDevicePairingPanel({
     );
   }
 
-  const ownedMismatch = pending && pending.requestId === mismatchedRequestId;
-  if (numberMismatch || ownedMismatch) {
-    const copy = pairingStateCopy('mismatch-access-request', pendingLabel);
+  const mismatch =
+    pending && pending.requestId === mismatchedRequestId
+      ? {
+          endpoint: pending.endpoint,
+          requestKind: pending.requestKind,
+          targetConnectionLabel: pendingLabel,
+        }
+      : numberMismatch;
+  if (mismatch) {
+    const needsCode = mismatch.requestKind === 'code';
+    const copy = pairingStateCopy(
+      needsCode ? 'mismatch-pairing-code' : 'mismatch-access-request',
+      mismatch.targetConnectionLabel,
+    );
     return (
       <div className="pairing-wait" role="alert">
         <strong>{copy.title}</strong>
-        <p>{ownedMismatch ? copy.message : error}</p>
+        <p>{copy.message}</p>
         <button
           type="button"
           style={primaryBtnStyle}
           onClick={() => {
-            setNumberMismatch(false);
+            setNumberMismatch(null);
             setPending(null);
             setError(null);
-            void beginDirect();
+            if (needsCode) {
+              setReviewOffer(null);
+              setMode('manual');
+              setManualEndpoint(mismatch.endpoint);
+              setManualCode('');
+            } else {
+              void beginDirect();
+            }
           }}
         >
-          Ask again
+          {needsCode ? 'Enter a new code' : 'Ask again'}
         </button>
       </div>
     );

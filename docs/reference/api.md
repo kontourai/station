@@ -9226,10 +9226,10 @@ The daemon resolver checks this node's own Serve configuration against the
 Station API/UI-proxy port. This is configuration evidence, not phone reachability
 or approval; it does not enumerate other tailnet nodes, use allowed origins as
 mapping evidence or change Tailscale settings. The **Connect a device** step lists the
-HTTPS routes below and these Serve origins, and opens a pre-approved code on the
-first one. A pairing code carries a secret and the phone's decoder accepts only
-HTTPS, so cleartext LAN or Tailscale IP routes and loopback are never offered,
-although the offer service itself accepts private-network HTTP.
+HTTPS routes below and these Serve origins, and opens a code for request-time
+approval on the first one. A pairing code carries a secret and the phone's
+decoder accepts only HTTPS, so cleartext LAN or Tailscale IP routes and loopback
+are never offered. The offer service itself accepts private-network HTTP.
 
 `GET /api/system/routes` is a read-tier leaf any paired device may call. It
 answers `{ "environmentId": string, "routes": [{ "kind": "lan" | "tailscale" |

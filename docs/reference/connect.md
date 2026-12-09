@@ -703,7 +703,7 @@ computer** step and invite a device to the selected Station server. A host that 
 remote clients) passes its explanation as `pairingRefusal`: the modal then
 disables **Connect a device** in the Station menu and the Devices list, and shows
 the explanation in place of the pairing panel. The panel asks the Station for its reachable
-routes (`GET /api/system/routes`) and opens straight to a pre-approved code on
+routes (`GET /api/system/routes`) and opens straight to a pairing code on
 the first HTTPS one (a code carries a secret, and the phone's decoder accepts
 only HTTPS, so cleartext LAN and Tailscale IP routes are not listed). With
 several routes, a full-width **Reach this Station through** list sits above the
@@ -731,7 +731,9 @@ Scan the code with the phone camera to open the selected installed Station
 channel. The receiving Station assigns a matching number when the phone
 requests access. Review the request on the receiving Station and type the
 six digits shown on the phone. This applies to a published tailnet address
-and to an address you enter yourself. Station’s in-app scanner reads
+and to an address you enter yourself. If the digits do not match, Station
+ends the request. Create a new pairing code on the receiving Station and
+enter it on the phone. Station’s in-app scanner reads
 that same QR (the app link of any channel), so **Scanner inside Station** under
 **More options**, which shows the raw payload instead, is optional.
 **Devices with access → Connect a device** also opens the invitation panel. The step

@@ -73,6 +73,7 @@ export const pairingUpgradeCopy = {
  */
 export type PairingStateCopyId =
   | 'mismatch-access-request'
+  | 'mismatch-pairing-code'
   | 'mismatch-device'
   | 'legacy-pending'
   /** A decline, read inside the dialog that made the request. */
@@ -127,6 +128,10 @@ const PAIRING_STATE_COPY: Record<
   'mismatch-access-request': (label) => ({
     title: pairingApprovalCopy.mismatchTitle,
     message: `${sentenceSubject(label)} turned this request down because the number typed there didn\u2019t match this one. Ask again to get a new number.`,
+  }),
+  'mismatch-pairing-code': (label) => ({
+    title: pairingApprovalCopy.mismatchTitle,
+    message: `${sentenceSubject(label)} turned this request down because the number typed there didn\u2019t match this one. Create a new pairing code there and enter it here.`,
   }),
   'mismatch-device': (label) => ({
     title: pairingApprovalCopy.mismatchTitle,
