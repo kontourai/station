@@ -925,6 +925,13 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ORCHESTRATION_READ,
     origin: 'explicit',
   },
+  {
+    id: '/api/setup-bundles:operator',
+    method: '*',
+    prefix: '/api/setup-bundles',
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
   // Epic #3439: Automation reads return bounded projections — hashed
   // transport keys, outcome codes, ids and secret-free sources, never a
   // payload or secret. The shared ledger is operator management.
@@ -1880,6 +1887,33 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit' as const,
   })),
+  // #6048: why a phone cannot reach this Station (read), and setting up or
+  // removing the Tailscale Serve mapping that fixes it. The family tier; the
+  // handlers additionally admit only the operator on this computer to change
+  // anything.
+  {
+    id: '/api/pairing/reachability:GET:manage',
+    method: 'GET',
+    prefix: '/api/pairing/reachability',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+    personalTokens: 'refused',
+  },
+  ...[
+    '/api/pairing/reachability/tailnet',
+    '/api/pairing/reachability/tailnet/remove',
+  ].map(
+    (prefix): PairingScopeRouteRule => ({
+      id: `${prefix}:POST:manage`,
+      method: 'POST',
+      prefix,
+      exact: true,
+      scope: PAIRING_SCOPE_ACCESS_MANAGE,
+      origin: 'explicit',
+      personalTokens: 'refused',
+    }),
+  ),
   {
     id: '/api/pairing/native-relay-enrollments:manage',
     method: 'GET',
@@ -2061,6 +2095,17 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
     origin: 'explicit',
   },
+  ...READ_METHODS.map(
+    (method): PairingScopeRouteRule => ({
+      id: '/api/projects/:slug/worktrees:orchestration-read',
+      method,
+      prefix: '/api/projects/:slug/worktrees',
+      exact: true,
+      accountBoundPerson: true,
+      scope: PAIRING_SCOPE_ORCHESTRATION_READ,
+      origin: 'explicit',
+    }),
+  ),
   // Downloading the public agent registry makes this Station reach out to
   // the network on request, so it takes the same operate tier as the re-check.
   {
@@ -2307,6 +2352,24 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
       exact: true,
       scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
       origin: 'explicit',
+    }),
+  ),
+  ...(
+    [
+      ['GET', '/v1/models'],
+      ['HEAD', '/v1/models'],
+      ['POST', '/v1/chat/completions'],
+      ['POST', '/v1/messages'],
+    ] as const
+  ).map(
+    ([method, prefix]): PairingScopeRouteRule => ({
+      id: `${prefix}:${method}:local-inference`,
+      method,
+      prefix,
+      exact: true,
+      scope: PAIRING_SCOPE_INFERENCE_INVOKE,
+      origin: 'explicit',
+      personalTokens: 'refused',
     }),
   ),
   // Telemetry producer management mints and revokes ingest credentials.
@@ -5010,6 +5073,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
       method: 'GET',
       path: '/api/orchestration/sessions/:threadId/worktree-settlement',
     },
+    { method: 'GET', path: '/api/projects/:slug/worktrees' },
     // Immutable experience history uses the same Session read authority;
     // the reader also authorizes every historical thread before publication.
     {
@@ -5237,7 +5301,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // What a new chat in this Project starts with for the caller: the
     // Project's own new-chat settings, which `GET /:slug` already returns,
     // and the model and approval mode the caller's own last chat here
-    // started with. A read of the caller's own history; mutates nothing.
+    // started with, plus whether the Project has a commit to start from.
     { method: 'GET', path: '/api/projects/:slug/chat-defaults' },
     // #5065: the Project's memory notes, behind the `project-coordination`
     // preview. Project-scoped notes in this Station's own Project data; every
@@ -5936,6 +6000,10 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // only the operator credential, so a paired device that reaches it with
     // the family read scope is refused there; the scope is the floor.
     { method: 'GET', path: '/api/plugins/recovery-backups' },
+    // The plugin family scope admits the request. The recovery handler checks
+    // the caller and reserves changes to browser admission for the operator.
+    { method: 'GET', path: '/api/plugins/safe-mode' },
+    { method: 'PUT', path: '/api/plugins/safe-mode' },
     // archive#3677 PR 3: locality-gated in-handler (see the family comment
     // on PAIRING_SCOPE_DOMAIN_PREFIXES) — the scope tier is deliberately the
     // family default, and the home-possession check is the authority.

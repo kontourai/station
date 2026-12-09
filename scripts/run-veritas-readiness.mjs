@@ -22,10 +22,10 @@ if (process.platform === 'win32') {
 /**
  * Veritas diffs `--changed-from A --changed-to B` as the two-point range
  * `A..B`. When A is a moving ref such as `origin/main` that has advanced past
- * the branch's base, that range counts files added on newer main as changed and
- * readiness fails with ENOENT reading them (#5120). Resolve such a ref to
- * `git merge-base A B` (the three-dot `A...B` base). A ref that is already an
- * ancestor of B (an explicit base SHA, CI's `HEAD^`) is passed through as given.
+ * the branch's base, that range includes changes from newer main (#5120).
+ * Resolve such a ref to `git merge-base A B` (the three-dot `A...B` base) so
+ * readiness evaluates the branch's changes. A ref that is already an ancestor
+ * of B (an explicit base SHA, CI's `HEAD^`) is passed through as given.
  */
 function branchScopedArgs(args) {
   const flagValue = (flag) => {

@@ -1847,6 +1847,115 @@ describe('ResponsiveDialogSurface', () => {
     expect(overlay.style.getPropertyValue('--responsive-anchor-top')).toBe('');
     anchor.remove();
   });
+
+  describe('a popover opened from a higher-layer host', () => {
+    beforeEach(() => {
+      setMobileViewport(false);
+      document.documentElement.style.setProperty(
+        '--layer-surface-popover',
+        '9250',
+      );
+    });
+    afterEach(() => {
+      document.documentElement.style.removeProperty('--layer-surface-popover');
+    });
+
+    const raisedLayerOf = (name: string) =>
+      screen
+        .getByRole('dialog', { name })
+        .closest<HTMLElement>('.responsive-surface-overlay')
+        ?.style.getPropertyValue('--responsive-host-raised-layer');
+
+    /** A dialog-layer host with a picker opened from a trigger inside it. */
+    function PickerInDialog({ hostLayer }: { hostLayer: number }) {
+      const trigger = useRef<HTMLButtonElement>(null);
+      const [open, setOpen] = useState(false);
+      return (
+        <ResponsiveDialogSurface
+          layer="dialog"
+          ariaLabel="New automation"
+          onClose={vi.fn()}
+          // jsdom loads no stylesheet; the overlay's layer is stated here.
+          overlayStyle={{ zIndex: hostLayer }}
+        >
+          <button ref={trigger} type="button" onClick={() => setOpen(true)}>
+            Agent
+          </button>
+          {open && (
+            <ResponsiveDialogSurface
+              layer="popover"
+              ariaLabel="Choose Agent"
+              anchorRef={trigger}
+              onClose={() => setOpen(false)}
+            >
+              <p>Agents</p>
+            </ResponsiveDialogSurface>
+          )}
+        </ResponsiveDialogSurface>
+      );
+    }
+
+    test('paints just above a dialog host instead of behind it', () => {
+      render(<PickerInDialog hostLayer={10000} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
+      expect(raisedLayerOf('Choose Agent')).toBe('10001');
+    });
+
+    test('paints above a system-layer host too', () => {
+      render(<PickerInDialog hostLayer={20000} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
+      expect(raisedLayerOf('Choose Agent')).toBe('20001');
+    });
+
+    test('finds a host through the React tree when it has no anchor', () => {
+      // An unanchored popover has no trigger whose DOM ancestry can be read;
+      // the overlay chain still names the dialog it was opened from.
+      function MenuInDialog() {
+        const [open, setOpen] = useState(false);
+        return (
+          <ResponsiveDialogSurface
+            layer="dialog"
+            ariaLabel="Host"
+            onClose={vi.fn()}
+            overlayStyle={{ zIndex: 10000 }}
+          >
+            <button type="button" onClick={() => setOpen(true)}>
+              More
+            </button>
+            {open && (
+              <ResponsiveDialogSurface
+                layer="popover"
+                ariaLabel="Unanchored"
+                onClose={() => setOpen(false)}
+              >
+                <p>Menu</p>
+              </ResponsiveDialogSurface>
+            )}
+          </ResponsiveDialogSurface>
+        );
+      }
+      render(<MenuInDialog />);
+      fireEvent.click(screen.getByRole('button', { name: 'More' }));
+      expect(raisedLayerOf('Unanchored')).toBe('10001');
+    });
+
+    test('keeps the popover layer under a lower host', () => {
+      const anchor = document.createElement('button');
+      document.body.appendChild(anchor);
+      render(
+        <ResponsiveDialogSurface
+          layer="popover"
+          ariaLabel="Composer picker"
+          anchorRef={{ current: anchor }}
+          onClose={vi.fn()}
+        >
+          <p>Models</p>
+        </ResponsiveDialogSurface>,
+      );
+      expect(raisedLayerOf('Composer picker')).toBe('');
+      anchor.remove();
+    });
+  });
 });
 
 describe('the phone sheet drag handle', () => {

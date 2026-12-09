@@ -1,0 +1,7 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the LAN-discovery section against desktop.rs (shared Windows/macOS mdns-sd browser: private/link-local IPv4, 32 hints, 5 s window, 1.5 s confirmed shutdown), desktop_discovery.rs selected-controller admission, the widened PlatformProfileContext gate (mobile, windows, macos) and the macOS Info.plist NSLocalNetworkUsageDescription/NSBonjourServices declarations. Linux desktop remains unregistered. Local Network denial outcome is stated from Apple's documented behaviour, not observed.","inputs":["docs/guides/connections.md","src-desktop/src/lib.rs"]}
+  ]
+}

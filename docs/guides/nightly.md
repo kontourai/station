@@ -316,37 +316,37 @@ keeps two independent mechanisms and separately labelled actions:
 A machine's [managed policy](managed-policy.md#update-control) can turn both
 checks off, make the nightly channel unavailable, or send them to a mirror.
 
-The update proposal shows **What’s new** for the offered version. The connected
-server section also shows the installed server version’s changelog. Release notes
+In Updates, **Release notes** is the one fold for changelogs. Its **Version**
+picker starts at the offered version, then the installed one, then earlier
+releases, with **App** and **Server** tabs when both update separately. Nothing
+loads until it opens. Release notes
 come from the exact version’s GitHub Release, with the native updater’s notes
 available as a fallback for desktop downloads. GitHub prose is informational;
 it never determines whether an update is available or safe to install. Missing
 archives remain an explicit, retryable state; notes from another version are
-never substituted. Installed server notes remain available without an offered
-update; an app’s installed notes stay folded until opened. The
+never substituted. Installed notes remain available without an offered
+update. The
 sidebar icon shows a circular download indicator using the updater’s byte
 counts, or an indeterminate arc when the total size is unknown. An observed
 server download can also drive the ring while the panel stays closed.
 
 Desktop and server summaries share their badge, version, and last-check
-layout in Updates and System settings. Their channels publish independently;
+layout in Updates and System settings; Updates uses a one-row form with the
+version as a date and the check as a relative time. Their channels publish independently;
 a newer app version alone does not mean a server update is available. The
 sidebar indicator signals an available update or an update in progress,
 not informational version differences or a failed background check.
 
-Controlled component examples: [phone status summary](../learn/media/updates-after-390-dark.png),
-[desktop status summary](../learn/media/updates-after-1440-light.png), and
-[release history](../learn/media/updates-history-after-390-dark.png). These
-illustrate the UI with fixture data; they do not qualify an installed app or
-a provider delivery. They were taken before the visual refresh, so the status
-label ("Update available") now appears as a sentence-case chip with a dot, not
-an uppercase tag. The status summaries show the Nightly date/build label
-and keep the raw version in the code element title;
+Controlled component examples: [phone server card](../learn/media/updates-after-390-dark.png),
+[desktop server card](../learn/media/updates-after-1440-light.png), and
+[release picker](../learn/media/updates-history-after-390-dark.png). These
+illustrate the web panel with fixture data; they do not show the desktop app
+row and do not qualify an installed app or a provider delivery. The summaries
+show a Nightly by its date and keep the exact version in the title;
 [the release UI review](https://github.com/kontourai/station/blob/main/docs/reviews/release-candidates-20261115/README.md)
 contains inspected before/after layouts at 390/1440 pixels in both themes.
 
-**Previous versions and changelogs** opens a release picker in the same panel.
-It lists versioned releases from GitHub’s most recent 100 releases; **All
+Earlier releases in that picker list versioned releases from GitHub’s most recent 100 releases; **All
 releases on GitHub** reaches older entries. Rolling release pointers are not
 presented as a particular historical version. Missing notes, network errors,
 and retry actions remain separate from the update controls.
@@ -428,8 +428,12 @@ recheck its outcome. The section shows the running version once in its
 header, with one status badge and one primary action; address, channel,
 install facts, finished-update history and the method explanation fold into a
 collapsed **Details**, while errors, warnings and the restart confirmation stay
-visible. Manual host instructions remain in the server section, the source
-disclosure inside its **Details**, and **Update policies and details** opens
+visible. In the Updates dialog that card is compact: address, instance and
+install facts move to **Copy diagnostics** instead of a **Details** fold, and a
+built-in server shows no card, only one line under the app. Manual host
+instructions remain in the server section. **Source installation details**
+appears only with Developer tools on, and for a built-in server a missing
+source record is expected rather than a warning. **Update settings** opens
 System settings.
 
 ### When the server is older than the app

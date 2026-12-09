@@ -1,6 +1,6 @@
 import { ArrowRightGlyph, InfoGlyph, SearchGlyph } from '../icons/Glyph';
 import { HelpMenuSurface } from './HelpMenuSurface';
-import type { HeaderHelpPrompt } from './utils';
+import type { HeaderHelpPrompt } from './help-prompts';
 
 interface HelpMenuProps {
   isOpen: boolean;

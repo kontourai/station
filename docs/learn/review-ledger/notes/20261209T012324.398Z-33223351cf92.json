@@ -1,0 +1,13 @@
+{
+  "revision": "79b05fd0471a3e196465b9b673c9646154cfcee6",
+
+  "notes": [
+    {"path":"docs/guides/native-model-channel-lab.md","note":"Reviewed launcher exit and later IPC delivery in the Windows owned-command runner. Node can unref the parent channel after an asynchronous send, so the ref-counted drain timer keeps the process alive long enough for COMPLETE. The focused Windows suites passed before and after restoration. Unrefing the timer made the subprocess exit 13, and the duplicate COMPLETE test kept the accepted Job evidence intact. The receiver stream snapshots defend custom spawn functions that return an already closed or drained stream.","inputs":["scripts/lib/owned-process.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed launcher exit and later IPC delivery in the Windows owned-command runner. Node can unref the parent channel after an asynchronous send, so the ref-counted drain timer keeps the process alive long enough for COMPLETE. The focused Windows suites passed before and after restoration. Unrefing the timer made the subprocess exit 13, and the duplicate COMPLETE test kept the accepted Job evidence intact. The receiver stream snapshots defend custom spawn functions that return an already closed or drained stream.","inputs":["scripts/lib/owned-process.mjs"]},
+
+    {"path":"docs/reference/station-weight.md","note":"Reviewed launcher exit and later IPC delivery in the Windows owned-command runner. Node can unref the parent channel after an asynchronous send, so the ref-counted drain timer keeps the process alive long enough for COMPLETE. The focused Windows suites passed before and after restoration. Unrefing the timer made the subprocess exit 13, and the duplicate COMPLETE test kept the accepted Job evidence intact. The receiver stream snapshots defend custom spawn functions that return an already closed or drained stream.","inputs":["scripts/lib/owned-process.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed launcher exit and later IPC delivery in the Windows owned-command runner. Node can unref the parent channel after an asynchronous send, so the ref-counted drain timer keeps the process alive long enough for COMPLETE. The focused Windows suites passed before and after restoration. Unrefing the timer made the subprocess exit 13, and the duplicate COMPLETE test kept the accepted Job evidence intact. The receiver stream snapshots defend custom spawn functions that return an already closed or drained stream.","inputs":["scripts/lib/owned-process.mjs"]}
+  ]
+}

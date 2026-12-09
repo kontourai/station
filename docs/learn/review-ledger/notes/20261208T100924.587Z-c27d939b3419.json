@@ -1,0 +1,9 @@
+{
+  "revision": "98980ad43bc5a68a01d39b48fe75dc60815f733f",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the reference to the keyboard-shortcuts guide. The Chat workspace preview registers Open chat, and the guide continues to document the global command palette entry point.","inputs":["docs/architecture/abstraction-review.md","docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the regenerated Corpus topic against the updated module map. Topic reads and ranked search use the same MCP operations and routes.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

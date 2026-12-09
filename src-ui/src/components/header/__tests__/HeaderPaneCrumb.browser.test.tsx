@@ -69,8 +69,6 @@ vi.mock('../useHeaderViewModel', () => ({
     closeNotifications: vi.fn(),
     closeOverflow: vi.fn(),
     goHome: vi.fn(),
-    handleHelpPrompt: vi.fn(),
-    helpPrompts: [],
     openConnectionModal: vi.fn(),
     openProfile: vi.fn(),
     showHelp: false,

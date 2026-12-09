@@ -1663,6 +1663,7 @@ interface InstanceSelector {
 }
 
 export interface StartOptions extends InstanceSelector {
+  safeMode?: boolean;
   /** Extra pairing-trust origins merged into ALLOWED_ORIGINS (#1672). */
   allowedOrigins?: string[];
   build?: boolean;
@@ -5323,6 +5324,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     STATION_INSTANCE_ID: instanceId,
     STATION_INSTANCE_STATE_PATH: statePath,
     STATION_HOST: host,
+    STATION_SHELL_SAFE_MODE: opts.safeMode ? '1' : '0',
     // The sibling UI listener's port. The server never binds it, but a
     // `tailscale serve` mapping published for this Station usually targets
     // the UI proxy rather than the API, so the API needs it to recognise

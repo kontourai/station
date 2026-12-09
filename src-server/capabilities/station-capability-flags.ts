@@ -201,6 +201,17 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // config.ts) records the default for new chats. Served in every deployment
   // mode; a client records the default only on this flag.
   newChatDefault: true,
+  // #5995: POST /api/plugins/install (src-server/routes/plugins/
+  // plugin-install-routes.ts) accepts `agentEngines`. An older host strips the
+  // field and installs on its own default, so a client offers the engine
+  // choice only on this flag. Whether the choice applies is the
+  // `plugin-agent-engine-choice` Feature Preview's. Served in every mode.
+  pluginAgentEngines: true,
+  // #6085: POST /api/registry/plugins/install (src-server/routes/plugins/
+  // registry.ts) accepts the same `agentEngines`. A separate flag because a
+  // host with only `pluginAgentEngines` strips it there, so a registry
+  // install would drop the person's pick. Served in every mode.
+  pluginRegistryAgentEngines: true,
   // #6000: POST /api/me/layouts/from-plugin-pane (src-server/routes/me/
   // personal-layouts.ts) adds a plugin pane as the caller's own app. A
   // static fact: the off `pane-apps` preview answers its own typed 404.

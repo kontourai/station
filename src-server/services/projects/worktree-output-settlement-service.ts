@@ -6,6 +6,7 @@ import {
 } from '@kontourai/monument';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
 import type {
+  WorktreeDiscardInspection,
   WorktreeOutputSettlement,
   WorktreeOutputSettlementEvidence,
   WorktreeOutputSettlementRefusal,
@@ -24,6 +25,7 @@ import type {
 import { readPullRequestByIdentity } from '../pull-requests/pull-request-identity-read.js';
 import {
   cleanupPolicyForTerminalState,
+  folderLeftDetail,
   type SessionWorktreeDiscard,
   type SessionWorktreeInspection,
   sessionExitWorktreeMetadata,
@@ -73,6 +75,8 @@ interface SettleInput {
   stillAuthorized: () => boolean;
 }
 
+type InspectInput = Pick<SettleInput, 'sessionId' | 'metadata'>;
+
 /** The request key every cleanup-policy record carries; one per Session. */
 const CLEANUP_REQUEST_KEY = 'cleanup-policy';
 
@@ -118,6 +122,7 @@ const DISCARD_REFUSAL: Record<
   'uncommitted-changes': 'uncommitted-changes',
   'branch-moved': 'branch-moved',
   'branch-checked-out-elsewhere': 'branch-checked-out-elsewhere',
+  'folder-left': 'folder-left-behind',
 };
 
 /**
@@ -127,7 +132,12 @@ const DISCARD_REFUSAL: Record<
 function requestDigest(request: WorktreeOutputSettlementRequest): string {
   const canonical =
     request.outcome === 'discarded'
-      ? [request.outcome, request.acceptUncommittedLoss === true]
+      ? [
+          request.outcome,
+          request.acceptUncommittedLoss === true,
+          // Only when sent, so a request without it keeps the digest it had.
+          ...(request.expectedHead ? [request.expectedHead] : []),
+        ]
       : request.outcome === 'kept'
         ? [request.outcome]
         : [
@@ -255,6 +265,74 @@ export class WorktreeOutputSettlementService {
 
   settle(input: SettleInput): Promise<WorktreeOutputSettlementResult> {
     return this.queue.run(input.sessionId, () => this.settleNow(input));
+  }
+
+  /**
+   * #5990: what a discard would lose, for the person about to confirm one.
+   * The same reads a discard is judged on; nothing is recorded or removed.
+   */
+  inspectForDiscard(input: InspectInput): Promise<WorktreeDiscardInspection> {
+    // In the Session's queue, so it never reads a folder a discard is removing.
+    return this.queue.run(input.sessionId, async () => {
+      const inspection = await this.inspect(input);
+      if (inspection.kind === 'refused') {
+        const refusal = inspection.result;
+        if (refusal.kind !== 'refused') return { state: 'missing' };
+        if (await this.leftBehind(input, refusal.reason))
+          return { state: 'left-behind' };
+        return refusal.reason === 'worktree-missing'
+          ? { state: 'missing' }
+          : { state: 'unreadable', detail: refusal.detail };
+      }
+      // A branch with no commit of its own has none to lose, whatever its
+      // base names.
+      const ownCommits = input.metadata.baseCommit !== inspection.head;
+      const containment = ownCommits
+        ? await this.deps.worktrees.baseContainment(
+            input.metadata,
+            inspection.head,
+          )
+        : undefined;
+      const compared =
+        containment?.kind === 'contained' ||
+        containment?.kind === 'not-contained'
+          ? containment
+          : undefined;
+      return {
+        state: 'present',
+        head: inspection.head,
+        uncommittedChanges: inspection.dirty,
+        ignoredFiles: inspection.ignoredEntries,
+        commitsNotOnBase: ownCommits
+          ? compared
+            ? compared.kind === 'not-contained'
+            : null
+          : false,
+        baseBranch: compared?.baseBranch ?? null,
+        turnRunning: this.deps.isWorkspaceBusy?.(input.metadata.path) === true,
+        branchCheckedOutElsewhere: inspection.checkedOutElsewhere,
+      };
+    });
+  }
+
+  /**
+   * Whether a discard that began left its folder on disk: Git no longer
+   * lists the folder as this Session's worktree, or it has lost the `.git`
+   * file that made it one, and it is still there. Only asked while a discard
+   * is pending; before one begins, such a folder is simply not a worktree.
+   */
+  private async leftBehind(
+    input: InspectInput,
+    reason: WorktreeOutputSettlementRefusal,
+  ): Promise<boolean> {
+    if (this.deps.store.read(input.sessionId)?.record.state !== 'pending')
+      return false;
+    if (reason === 'worktree-replaced') return true;
+    if (reason !== 'worktree-missing') return false;
+    const observed = await this.deps.worktrees
+      .observeSessionWorktree(input.metadata)
+      .catch(() => undefined);
+    return observed?.worktree === 'present';
   }
 
   /**
@@ -426,6 +504,14 @@ export class WorktreeOutputSettlementService {
         'branch-checked-out-elsewhere',
         `Branch ${input.metadata.branch} is checked out in another checkout; nothing was removed.`,
       );
+    if (
+      request.expectedHead !== undefined &&
+      request.expectedHead !== inspection.head
+    )
+      return refused(
+        'branch-moved',
+        `Branch ${input.metadata.branch} has a commit that was not there when this discard was confirmed; nothing was removed.`,
+      );
     const accept = request.acceptUncommittedLoss === true;
     if (inspection.dirty && !accept)
       return refused(
@@ -481,6 +567,11 @@ export class WorktreeOutputSettlementService {
         ))
       )
         this.deps.store.abandonPending(record.sessionId, record.requestKey);
+      // A discard already began here. A folder that is no longer a checkout
+      // is then what its own removal left, not "something else": say what
+      // the person can do about it.
+      if (result.reason === 'replaced')
+        return refused('folder-left-behind', folderLeftDetail(metadata.path));
       return refused(DISCARD_REFUSAL[result.reason], result.detail);
     }
     const settled = this.deps.store.settlePending({
@@ -605,7 +696,7 @@ export class WorktreeOutputSettlementService {
   }
 
   private async inspect(
-    input: SettleInput,
+    input: InspectInput,
   ): Promise<
     | Extract<SessionWorktreeInspection, { kind: 'present' }>
     | { kind: 'refused'; result: WorktreeOutputSettlementResult }

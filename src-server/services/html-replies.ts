@@ -4,9 +4,29 @@ import { isAbsolute, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   HTML_REPLY_LIMITS,
-  type HtmlReplyPage,
+  type HtmlReplyPublishInput,
+  isHtmlReplyChoices,
+  type PreparedHtmlReply,
 } from '@kontourai/station-contracts/html-reply';
+import { z } from 'zod';
 import { HtmlReplyRefusal } from './html-reply-errors.js';
+
+export const htmlReplyChoicesSchema = z
+  .array(
+    z
+      .object({
+        id: z.string().max(HTML_REPLY_LIMITS.choiceIdBytes),
+        label: z.string().max(HTML_REPLY_LIMITS.choiceLabelBytes),
+        summary: z
+          .string()
+          .max(HTML_REPLY_LIMITS.choiceSummaryBytes)
+          .optional(),
+      })
+      .strict(),
+  )
+  .min(1)
+  .max(HTML_REPLY_LIMITS.choices)
+  .refine(isHtmlReplyChoices, 'Invalid HTML reply choices');
 
 function imageMime(bytes: Buffer): string {
   if (
@@ -33,9 +53,11 @@ function imageMime(bytes: Buffer): string {
  * deliberately does not evaluate JavaScript or fetch remote resources.
  */
 export async function prepareHtmlReply(
-  input: { html: string; height: number },
+  input: HtmlReplyPublishInput,
   imageRoot: string,
-): Promise<HtmlReplyPage> {
+): Promise<PreparedHtmlReply> {
+  if (input.choices !== undefined && !isHtmlReplyChoices(input.choices))
+    throw new HtmlReplyRefusal('Invalid HTML reply page');
   if (Buffer.byteLength(input.html) > HTML_REPLY_LIMITS.sourceBytes)
     throw new HtmlReplyRefusal('HTML reply source exceeds 256 KiB');
   if (
@@ -117,5 +139,10 @@ export async function prepareHtmlReply(
     (whole, quote: string, source: string) =>
       images.has(source) ? `${quote}${images.get(source)}${quote}` : whole,
   );
-  return { version: 1, html, height: input.height };
+  return {
+    version: 1,
+    html,
+    height: input.height,
+    ...(input.choices ? { choices: input.choices } : {}),
+  };
 }

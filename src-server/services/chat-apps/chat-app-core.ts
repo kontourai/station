@@ -8,8 +8,10 @@ import {
   type ChatDeliveryOutcome,
   type ChatDiscordImport,
   importLegacyDiscordConfiguration,
+  parseChatAppId,
   parseChatAppKillSwitch,
   parseChatChannelBinding,
+  parseChatDeliveryLogEntry,
 } from '@kontourai/station-contracts/chat-app';
 import type {
   DiscordCapability,
@@ -21,6 +23,11 @@ import {
   isDiscordGatewayConfiguration,
 } from '../discord/discord-gateway-config-store.js';
 import { ChatAppStore, readChatRecord } from './chat-app-store.js';
+import {
+  type ChatChannelAdapter,
+  ChatChannelAdapterRegistry,
+  type ChatChannelDeliveryContext,
+} from './chat-channel-adapter-registry.js';
 import { ChatIdentityLinks } from './chat-identity-links.js';
 
 export interface LegacyDiscordRequest {
@@ -45,10 +52,7 @@ export type LegacyDiscordAuthorization =
         | 'app_disabled';
     };
 
-type DeliveryContext = Omit<
-  ChatDeliveryLogEntry,
-  'id' | 'createdAt' | 'outcome'
->;
+type SendChatMessage = () => Promise<void | { externalMessageId: string }>;
 type DiscordImportPolicy = Pick<ChatDiscordImport, 'enabled' | 'guilds'>;
 
 const logger = createLogger({ name: 'chat-app-core' });
@@ -66,11 +70,13 @@ export interface DiscordImportResult {
 
 export class ChatAppCore {
   private readonly store: ChatAppStore;
+  private readonly adapters: ChatChannelAdapterRegistry;
   readonly links: ChatIdentityLinks;
 
-  constructor(homeDir: string) {
+  constructor(homeDir: string, adapters: readonly ChatChannelAdapter[] = []) {
+    this.adapters = new ChatChannelAdapterRegistry(adapters);
     this.store = new ChatAppStore(homeDir);
-    this.links = new ChatIdentityLinks(this.store);
+    this.links = new ChatIdentityLinks(this.store, this.adapters);
   }
 
   importLegacyDiscord(
@@ -283,6 +289,7 @@ export class ChatAppCore {
       externalThreadId?: string;
     },
   ): ChatChannelBinding | undefined {
+    if (!this.adapters.has(input.app)) return undefined;
     const read = (threadId: string) =>
       readChatRecord<ChatChannelBinding>(
         db
@@ -317,7 +324,7 @@ export class ChatAppCore {
   // UNWIRED(#4143): lane 3C supplies current operator authority for management writes.
   bind(binding: ChatChannelBinding, beforeCommit: () => boolean): void {
     const parsed = parseChatChannelBinding(binding);
-    if (!parsed || parsed.provenance)
+    if (!parsed || parsed.provenance || !this.adapters.has(parsed.app))
       throw new Error('Invalid channel binding');
     this.store.transaction(
       (db) => this.appendBindingIn(db, parsed),
@@ -344,15 +351,17 @@ export class ChatAppCore {
   }
 
   isDisabled(app: ChatAppId): boolean {
-    return this.store.read(
-      (db) => this.killSwitchIn(db, app)?.disabled === true,
+    return (
+      !this.adapters.has(app) ||
+      this.store.read((db) => this.killSwitchIn(db, app)?.disabled === true)
     );
   }
 
   // UNWIRED(#4143): lane 3C supplies current operator authority for management writes.
   setKillSwitch(value: ChatAppKillSwitch, beforeCommit: () => boolean): void {
     const parsed = parseChatAppKillSwitch(value);
-    if (!parsed) throw new Error('Invalid chat app kill switch');
+    if (!parsed || !this.adapters.has(parsed.app))
+      throw new Error('Invalid chat app kill switch');
     this.store.transaction((db) => {
       db.prepare(
         'INSERT INTO chat_app_kill_switches(app, record) VALUES (?,?)',
@@ -371,7 +380,7 @@ export class ChatAppCore {
   }
 
   recordDelivery(
-    context: DeliveryContext,
+    context: ChatChannelDeliveryContext,
     outcome: ChatDeliveryOutcome,
   ): string {
     const entry = {
@@ -427,19 +436,83 @@ export class ChatAppCore {
   }
 
   async deliver(
-    context: DeliveryContext,
-    send: () => Promise<void | { externalMessageId: string }>,
+    context: ChatChannelDeliveryContext,
+    message: string | SendChatMessage,
   ): Promise<boolean> {
-    const id = this.recordDelivery(context, { state: 'pending' });
+    if (!parseChatAppId(context.app)) return false;
+    const sender = this.adapters.sender(context.app);
+    const entry: ChatDeliveryLogEntry = {
+      ...context,
+      id: randomUUID(),
+      createdAt: new Date().toISOString(),
+      outcome: { state: 'pending' },
+    };
+    const registered = this.adapters.has(context.app);
+    if ((sender || !registered) && !parseChatDeliveryLogEntry(entry))
+      return false;
+    const refuse = (reason: 'not-connected' | 'invalid-message') => {
+      this.recordDelivery(context, { state: 'refused', reason });
+      return false;
+    };
+    if (!registered) return refuse('not-connected');
+    let send: SendChatMessage;
+    if (sender) {
+      if (typeof message !== 'string' || context.direction !== 'outbound')
+        return refuse('invalid-message');
+      const { externalWorkspaceId, externalChannelId, externalThreadId } =
+        context;
+      send = () =>
+        sender(
+          { externalWorkspaceId, externalChannelId, externalThreadId },
+          message,
+        );
+    } else {
+      if (typeof message !== 'function') return refuse('invalid-message');
+      send = message;
+    }
+    this.store.transaction(
+      (db) => this.appendDeliveryIn(db, entry),
+      () => true,
+    );
     if (this.isDisabled(context.app)) {
-      this.settleDelivery(id, { state: 'refused', reason: 'app-disabled' });
+      this.settleDelivery(entry.id, {
+        state: 'refused',
+        reason: 'app-disabled',
+      });
       return false;
     }
-    let receipt: void | { externalMessageId: string };
+    if (sender) {
+      const target = this.resolveBinding(context)?.target;
+      const matchesTarget =
+        target?.kind === 'project'
+          ? target.projectId === context.projectId
+          : target?.kind === 'conversation' &&
+            target.conversationId === context.conversationId;
+      if (!matchesTarget) {
+        this.settleDelivery(entry.id, {
+          state: 'refused',
+          reason: 'channel-unbound',
+        });
+        return false;
+      }
+    }
+    let outcome:
+      | Extract<ChatDeliveryOutcome, { state: 'delivered' }>
+      | undefined;
     try {
-      receipt = await send();
+      const receipt = await send();
+      if (receipt)
+        outcome = {
+          state: 'delivered',
+          externalMessageId: receipt.externalMessageId,
+        };
+      if (
+        sender &&
+        (!outcome || !parseChatDeliveryLogEntry({ ...entry, outcome }))
+      )
+        throw new Error('Invalid chat channel adapter receipt');
     } catch {
-      this.settleDelivery(id, {
+      this.settleDelivery(entry.id, {
         state: 'failed',
         reason: 'transport-delivery-failed',
       });
@@ -447,12 +520,8 @@ export class ChatAppCore {
     }
     // An injected/older transport may acknowledge without a provider message
     // id. Retain pending/unknown custody instead of inventing delivery proof.
-    if (receipt)
-      this.settleDelivery(id, {
-        state: 'delivered',
-        externalMessageId: receipt.externalMessageId,
-      });
-    return Boolean(receipt);
+    if (outcome) this.settleDelivery(entry.id, outcome);
+    return Boolean(outcome);
   }
 }
 

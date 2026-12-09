@@ -15,10 +15,25 @@
       "exempt": "person-only",
       "reason": "A person explicitly selects Station tools for the canonical Agent; agent tools cannot grant themselves this selection."
     },
+    "host-reachability-publish": {
+      "route": "POST /api/pairing/reachability/tailnet",
+      "exempt": "person-only",
+      "reason": "Only the operator on this computer may change its Tailscale Serve configuration; `station environment offer --tailscale` keeps the CLI path."
+    },
+    "host-reachability-unpublish": {
+      "route": "POST /api/pairing/reachability/tailnet/remove",
+      "exempt": "person-only",
+      "reason": "Undoes the operator's own publish from Connect a device; `tailscale serve --https=<port> off` is the command-line equivalent."
+    },
     "project-parallel-writer-policy": {
       "route": "GET /config/app",
       "cli": ["config get"],
       "tools": ["get_config"]
+    },
+    "project-worktrees": {
+      "route": "GET /api/projects/:slug/worktrees",
+      "exempt": "person-only",
+      "reason": "Project settings shows this inventory for a person to review and clean up. The route refuses agent callers."
     },
     "storage report": {
       "route": "GET /api/diagnostics/storage",
@@ -29,6 +44,11 @@
       "route": "POST /api/tasks/:taskId/resume",
       "exempt": "person-only",
       "reason": "Only the operator in person may resume an ended Task; a CLI call on the host carries the same home credential an agent's shell could, so it cannot present that witness."
+    },
+    "worktree-discard": {
+      "route": "POST /api/orchestration/sessions/:threadId/worktree-settlement",
+      "exempt": "person-only",
+      "reason": "Only a person may discard a chat's worktree and branch; the route refuses agents, and a CLI call on the host carries the same home credential an agent's shell could."
     }
   },
   "cli": {
@@ -958,6 +978,18 @@
     "setup local": {
       "exempt": "local-host",
       "reason": "First-run setup of this machine/hosted target."
+    },
+    "setup-bundle export": {
+      "exempt": "person-only",
+      "reason": "The Station operator reviews and transfers setup across Stations through the Feature Preview."
+    },
+    "setup-bundle import": {
+      "exempt": "person-only",
+      "reason": "The Station operator reviews and transfers setup across Stations through the Feature Preview."
+    },
+    "setup-bundle preview": {
+      "exempt": "person-only",
+      "reason": "The Station operator reviews and transfers setup across Stations through the Feature Preview."
     },
     "shortcut": {
       "exempt": "local-host",

@@ -265,12 +265,12 @@ const START_FAILURES: Readonly<Record<string, AutomationStartFailure>> = {
 
 /**
  * A poll source's progress: when it last polled (any outcome) and the
- * `updated_at` cursor of its last successful poll.
+ * coverage cursor of its last complete or partial poll.
  */
 export type AutomationPollState = Readonly<{
   sourceId: string;
   lastPolledAt: number;
-  /** Absent until a poll succeeds. */
+  /** Absent until a complete or partial look. */
   cursorMs?: number;
   lastOutcome: AutomationPollOutcome;
 }>;
@@ -679,8 +679,8 @@ export interface AutomationLedger {
   listPolls(): AutomationPollRecord[];
   pollState(sourceId: string): AutomationPollState | undefined;
   /**
-   * Records one poll attempt. The cursor only moves forward, and only a
-   * successful poll may move it.
+   * Records one poll attempt. Complete and partial looks can move the cursor
+   * forward.
    */
   recordPoll(input: {
     sourceId: string;
@@ -2747,8 +2747,8 @@ class SqliteAutomationLedger implements AutomationLedger {
     cursorMs?: number;
   }): void {
     const cursor =
-      input.outcome === 'ok' && input.cursorMs !== undefined
-        ? input.cursorMs
+      input.outcome === 'ok' || input.outcome === 'partial'
+        ? (input.cursorMs ?? null)
         : null;
     this.transaction(() => {
       this.db

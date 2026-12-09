@@ -385,7 +385,11 @@ Station also offers **Enter Station address** on its welcome screen, beside
 **Enter a pairing code**, with **Find nearby Stations** and **Manage Stations**
 under **More ways to connect**. Enter its address, a pairing code,
 or scan a QR code. Scanning is offered only where the browser has a camera
-API, which a plain HTTP page lacks. Return in the address field continues. Without a controlling
+API, which a plain HTTP page lacks. The scanner and the pairing-code field take
+any code a Station shows: the QR shown by **Connect a device** (an app link for
+the Stable or Nightly app, read the same in either app), the raw pairing payload,
+or a copied browser pairing link. A code that has expired, is damaged or needs a
+newer Station app says so instead of being ignored. Return in the address field continues. Without a controlling
 Station there is no peer option to weigh, so the destination goes straight to
 its one Device request instead of a second **Request selected access** step.
 When that request is handed to the application shell, the dialog's status line
@@ -3030,25 +3034,35 @@ so browser timer overflow cannot close a valid link early.
 
 ## Make this host discoverable on the LAN
 
-On Windows, browsing is separately gated by **Desktop Nearby discovery**
+On the Windows and macOS desktop apps, browsing is separately gated by **Desktop Nearby discovery**
 (`desktop-nearby`) in **Settings → Advanced → Feature previews** on the
 currently selected, already-authorized Station. It defaults to off. The native
 host checks that Station's authenticated admission route before preparation and
-again before opening multicast sockets; an older host, missing authorization,
-unreadable preview state or disabled preview leaves QR and address entry
-available. Disabling prevents the next scan; an already admitted scan remains
+again before opening multicast sockets. **Find nearby Stations** (and **Nearby
+Stations** in Connect a Station) appears only after that admission answers yes:
+the app asks each time the Stations dialog or Connect a Station opens and again
+when the selected Station changes. An older host, missing authorization,
+unreadable preview state or disabled preview hides it and leaves QR and address
+entry as they are; after turning the preview on, reopen the dialog. Disabling prevents the next scan; an already admitted scan remains
 bounded to a five-second browse window. Shutdown confirmation can take another
 1.5 seconds; unconfirmed shutdown keeps further scans unavailable until restart.
 This is not the `dynamic-route-publications` preview:
-that switch controls publishing an HTTPS hint, not Windows browsing.
+that switch controls publishing an HTTPS hint, not desktop browsing.
 
-The Windows browser uses `mdns-sd` 0.22.0 on private/link-local IPv4 interfaces,
-returns at most 32 untrusted hints, and requires confirmed browser shutdown before
-another foreground request. macOS and Linux desktop browsing are not enabled by this
-Windows slice. Neither multicast browsing nor advertisement implies discovery
+Windows and macOS share one desktop browser. It uses `mdns-sd` 0.22.0 on
+private/link-local IPv4 interfaces, returns at most 32 untrusted hints, and
+requires confirmed browser shutdown before another foreground request. On macOS
+the first scan can raise the system Local Network prompt; the app declares
+`NSLocalNetworkUsageDescription` and `NSBonjourServices` (`_station._tcp`) so the
+prompt names its reason. Before each scan, macOS sends one mDNS query from a
+plain socket; when Local Network access is denied (the send fails with
+EHOSTUNREACH, EPERM or EACCES) the scan stops there and Nearby Stations says
+to turn on Station in System Settings › Privacy & Security › Local Network,
+instead of reporting that nothing was found. Linux desktop browsing
+is not enabled. Neither multicast browsing nor advertisement implies discovery
 across a Tailscale network.
 
-The Windows [native browser](../../src-desktop/plugins/station-discovery/src/windows.rs)
+The desktop [native browser](../../src-desktop/plugins/station-discovery/src/desktop.rs)
 uses the existing [native adapter](../../src-ui/src/platform/native/connectionDiscovery.ts)
 and shared candidate registry. [Selected-controller admission](../../src-desktop/src/desktop_discovery.rs)
 checks the existing [Feature Preview registry](../../src-server/routes/system/feature-previews.ts);
@@ -3137,6 +3151,85 @@ when a reply comes later than that, when the daemon fails, or when it
 takes more than 3 seconds. The selected address
 stays visible and an explicit edit takes precedence over a suggestion. No
 Tailscale configuration or listener binding is changed.
+
+## Make this Station reachable from Connect a device
+
+**Connect a device** takes its pairing address from `GET /api/system/routes`
+(the addresses this Station reports it is reached on). A pairing code carries a
+secret, so the panel offers only HTTPS addresses on a host other than this
+computer, best first; loopback is never offered. The desktop app's local
+Station listens on `127.0.0.1` only, so until something such as Tailscale Serve
+points at it there is no such address.
+
+With **Reachable from Connect a device** (`host-reachability`) on in
+**Settings → Advanced → Feature previews**, the panel then reads
+`GET /api/pairing/reachability` and shows why, with the one action that fixes
+it, instead of a blank address field:
+
+| Diagnosis | What the panel says and offers |
+| --- | --- |
+| `no-tailscale` | Tailscale is missing (**Install Tailscale**), signed out or stopped (**Check again**). |
+| `magicdns-off` | MagicDNS or HTTPS certificates are off for the tailnet (**Open Tailscale DNS settings**). |
+| `serve-elsewhere` | Tailscale is sharing other apps on this computer, but not Station (**Make reachable on my tailnet**). |
+| `not-published` | Tailscale is ready and nothing serves this Station (**Make reachable on my tailnet**). |
+| `lan-http-only` | Only plain HTTP local-network addresses exist; a code needs HTTPS. |
+
+When the Station listens only on this computer, the panel also says so, since
+that is why no local-network address appears. **Use another address** keeps the
+manual address field and the [suggested Tailscale endpoints](#suggested-tailscale-endpoints).
+When several HTTPS addresses exist, **Reach this Station through** lists each
+with a short hint.
+
+**Make reachable on my tailnet** calls `POST /api/pairing/reachability/tailnet`.
+The Station:
+
+1. Reads `tailscale status --json` and `tailscale serve status --json`, trying
+   the macOS app bundle's command before `tailscale` on PATH.
+2. Reuses a Serve listener whose every handler already proxies to this
+   Station's API port, if it answers as this Station.
+3. Otherwise picks the first HTTPS port no Serve listener, TCP forward,
+   Funnel entry or foreground session on this node uses (443, then 8443,
+   8444, …). It reads Serve once more right before writing and refuses
+   (`port_taken`) if another Station or app took that port meanwhile, then
+   runs `tailscale serve --bg --https=<port> http://127.0.0.1:<api-port>`.
+4. Reads Serve back (retrying a failed read) to confirm the listener on that
+   port is exactly the one it made.
+5. Asks `https://<magicdns-name>:<port>/.well-known/station/v1` and requires
+   this Station's environment id. It connects to this node's own Tailscale
+   address and keeps the MagicDNS name for TLS and `Host`, so it works when
+   this computer does not resolve its own MagicDNS name (for example
+   `--accept-dns=false`). A different Station, or no answer within 45 seconds,
+   removes the new listener again and reports why.
+6. Clears its cached Serve lookups, including a lookup still running, so
+   `/api/system/routes` and admission see the new address at once. The panel
+   then creates the code and shows the QR.
+
+A failure never hides a live mapping. When Station cannot confirm the new
+listener (`serve_unverified`) or cannot remove one it made (`remove_failed`),
+the panel names the address, offers **Stop sharing**, and shows the command
+that removes it by hand, such as `tailscale serve --https=8444 off`.
+
+It never turns on Funnel and never changes a listener another app uses. Only
+the operator on this computer may run it: the host's operator credential, or a
+device signed in here with home possession (the desktop app's own grant, or a
+browser opened from a `station open` link on this computer) that holds device
+access management. A paired phone or another computer is refused, as is an agent. A
+[managed policy](managed-policy.md#network-exposure) without `remote` refuses
+it, and the read reports the policy instead of a Tailscale diagnosis.
+
+To undo it, choose **More options → Stop sharing on my tailnet** while the code
+shows that address. That calls `POST /api/pairing/reachability/tailnet/remove`
+with the origin, which runs `tailscale serve --https=<port> off` only when the
+listener at that origin serves this Station alone. From a shell, the same
+command removes it. Removal stays available after the preview is turned off,
+with the same authority, so a mapping made while it was on can still be
+undone. Pairing still decides who may use the Station; Serve makes
+its API reachable from every device on the tailnet.
+
+`station environment offer --tailscale` configures Serve through its own
+implementation in the CLI; the server-side one is
+[`tailscale-serve-exposure.ts`](../../src-server/services/connections/tailscale-serve-exposure.ts),
+mounted by [the reachability routes](../../src-server/runtime/routes/station-reachability-routes.ts).
 
 
 ## Share a Project summary with a browser assistant

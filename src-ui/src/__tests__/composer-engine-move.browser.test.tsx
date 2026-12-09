@@ -2,23 +2,21 @@ import { resolve } from 'node:path';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { deviceSettingsStub } from './device-settings-browser-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 // Controls that need an API provider are stubbed; the four chips on the row
 // (Agent, Engine & model, Mode, Approval) are the real components.
-const controls: Plugin = {
+const controls = (fullToolbar = false): Plugin => ({
   name: 'composer-controls',
   setup(builder) {
     const modules: Record<string, string> = {
-      DeviceSettingsContext:
-        'export const useDeviceSettings = () => ({chatReturnBehavior:"newline"});',
-      KeyboardShortcutsContext: 'export const setShortcutContext = () => {};',
+      KeyboardShortcutsContext:
+        'export const setShortcutContext = () => {}; export const withShortcutHint = (label) => label;',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
     };
     const names = [
-      'ComposerActionsMenu',
-      'VoiceOrb',
       'ComposerIconAction',
       'ComposerStopButton',
       'SessionModelPicker',
@@ -26,12 +24,14 @@ const controls: Plugin = {
       'FileMentionAutocomplete',
       'SessionReferencePicker',
       'ComposerAttachmentStrip',
-      'FileAttachmentInput',
       'SlashCommandSelector',
       'ModelCatalogUnavailableState',
       'ComposerContextUsage',
       'ContextPercentage',
     ];
+    if (!fullToolbar) {
+      names.push('ComposerActionsMenu', 'VoiceOrb', 'FileAttachmentInput');
+    }
     for (const name of names) modules[name] = `export const ${name}=()=>null;`;
     modules.ModelSelector = 'export const ModelSelectorAutocomplete=()=>null;';
     builder.onResolve({ filter: /./ }, (args) => {
@@ -45,7 +45,7 @@ const controls: Plugin = {
       loader: 'tsx',
     }));
   },
-};
+});
 
 /** A phone composer whose Agent (no mark) now points at another engine. */
 function composer(
@@ -55,18 +55,22 @@ function composer(
     to = 'OpenCode Zen gateway (work)',
     reopenFreshContext = false,
     staged = false,
+    preview = false,
   } = {},
 ) {
   return `
     import React, {useEffect, useRef, useState} from 'react';
     import {createRoot} from 'react-dom/client';
+    ${preview ? "import './src-ui/src/components/control-surfaces.css';" : ''}
     import {ChatInputArea} from './src-ui/src/components/chat/ChatInputArea';
+    import {ChatWorkspacePreviewContext} from './src-ui/src/app-shell/chat-workspace-preview';
     import {chatNextTurnStartsSession} from './src-ui/src/utils/engine';
     import {conversationCanMutate} from './src-ui/src/contexts/conversation-open-policy';
     import {resolveConversationOpen} from './packages/sdk/src/conversation-open';
     const fresh = ${reopenFreshContext};
     function App(){
       const textareaRef=useRef(null);
+      const actionsTrigger=useRef(null);
       const [open, setOpen] = useState(undefined);
       const [text, setText] = useState('');
       const [sent, setSent] = useState('');
@@ -79,7 +83,8 @@ function composer(
         conversationOpenState: open,
       }) && open?.callerAccess?.continue !== false);
       const noop=()=>{};
-      return <div className="chat-dock__body" style={{height:700,display:'flex',flexDirection:'column',justifyContent:'flex-end'}}>
+      return <ChatWorkspacePreviewContext.Provider value={{enabled:${preview},foldLeft:false,foldRight:false,foldSidebar:false,spanDock:false,workspaceWidth:window.innerWidth}}>
+        <div className="chat-dock__body" style={{height:700,display:'flex',flexDirection:'column',justifyContent:'flex-end'}}>
         {fresh && <output id="sent-continuation">{sent}</output>}
         <ChatInputArea agentSlug="reviewer" sessionId="fixture" input={text} textareaRef={textareaRef} attachments={[]} disabled={!canSend} turnInFlight={false} modelSupportsAttachments={false} fontSize={14} dockHeight={700} apiBase="http://station.test" canModelSelect={true} availableModels={[]} modelQuery={null} commandQuery={null} slashCommands={[]}
           agentLabel="Release reviewer (work)" onOpenAgentHandoff={noop}
@@ -96,12 +101,21 @@ function composer(
             label: 'Next message: Agent B · OpenCode · glm-5.3-flash',
             onUndo: () => setPending(false),
           } : undefined}
+          {...(${preview} ? {
+            modelSupportsAttachments: true,
+            voiceState: 'idle', voiceSupported: true, onVoiceStart: noop, onVoiceStop: noop,
+            secondaryActions: {
+              triggerRef: actionsTrigger, commandLauncherDisabled: false, commandLauncherShortcut: '',
+              onOpenDelegation: noop, onOpenCommandLauncher: noop,
+            },
+          } : {})}
           currentModel="${model}"
           executionMode="external"
           acpSessionModes={[{id:'build',name:'build'},{id:'plan',name:'plan'}]} acpCurrentModeId="build" onAcpSessionModeChange={noop}
           acpApproval={{control:'engine', engineName:'OpenCode Zen gateway (work)', engineId:'opencode'}}
           onInputChange={setText} onSend={async () => setSent(text)} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={noop} onModelOpen={noop} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
-      </div>;
+        </div>
+      </ChatWorkspacePreviewContext.Provider>;
     }
     createRoot(document.getElementById('root')).render(<App/>);
   `;
@@ -147,7 +161,8 @@ function unclipped(selector: string) {
 
 test('a phone composer shows the next-turn destination in full above its Run setup trigger', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(composer(true), [
-    controls,
+    deviceSettingsStub,
+    controls(),
   ]);
   try {
     await page.waitForSelector('textarea');
@@ -186,8 +201,11 @@ test('a phone composer shows the next-turn destination in full above its Run set
 });
 
 /** Mount `composer`, with the app's design tokens, until Run setup is ready. */
-async function mounted(source: string) {
-  const fixture = await scrollBrowserFixture(source, [controls]);
+async function mounted(source: string, fullToolbar = false) {
+  const fixture = await scrollBrowserFixture(source, [
+    deviceSettingsStub,
+    controls(fullToolbar),
+  ]);
   // Design tokens: the row and the Run setup sheet at their real widths.
   await fixture.page.addStyleTag({
     content: resolveCssImports(resolve('src-ui/src/index.css')),
@@ -197,11 +215,100 @@ async function mounted(source: string) {
     () =>
       document.querySelectorAll('.chat-input__settings > .composer-run-control')
         .length === 1 &&
-      document.querySelectorAll('.composer-run-panel__choices .composer-choice')
-        .length >= 4,
+      document.querySelectorAll(
+        '.composer-run-panel__choices .composer-choice, .chat-input__settings > .chat-input__model-btn--workspace',
+      ).length >= 4,
   );
   return fixture;
 }
+
+test('the narrow Chat workspace composer keeps Run setup and Send in separate touch targets', async () => {
+  const { browser, page, errors } = await mounted(
+    composer(false, {
+      preview: true,
+      model: 'opencode-zen-gateway-reasoning-model-preview-2026-11',
+    }),
+    true,
+  );
+  try {
+    const row = page.locator('.chat-controls-row');
+    const message = page.getByRole('textbox', { name: 'Message' });
+    const setup = row.getByRole('button', {
+      name: /^Run setup.*Default differs/,
+    });
+    const send = row.getByRole('button', { name: 'Send', exact: true });
+    await row.getByRole('button', { name: 'Attach files' }).waitFor();
+    await row.getByRole('button', { name: 'Speak message' }).waitFor();
+    await row.getByRole('button', { name: 'Composer actions' }).waitFor();
+    await row.getByRole('button', { name: 'More draft options' }).waitFor();
+    await row.getByRole('button', { name: /^Engine & model:/ }).waitFor();
+
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const theme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.evaluate(
+          (value) => (document.documentElement.dataset.theme = value),
+          theme,
+        );
+        for (const draft of ['', 'Keep the Send target reachable']) {
+          await message.fill(draft);
+          expect(await send.isVisible()).toBe(Boolean(draft));
+          expect(await setup.isVisible()).toBe(true);
+          const { left, right, overflow, buttons } = await row.evaluate(
+            (row) => {
+              const box = row.getBoundingClientRect();
+              const buttons = [...row.querySelectorAll('button')]
+                .map((button) => button.getBoundingClientRect())
+                .filter((box) => box.width && box.height)
+                .map(({ left, right, width, height }) => ({
+                  left,
+                  right,
+                  width,
+                  height,
+                }));
+              return {
+                left: box.left,
+                right: box.right,
+                overflow: row.scrollWidth - row.clientWidth,
+                buttons,
+              };
+            },
+          );
+          const scenario = [width, theme, draft ? 'draft' : 'empty'].join(
+            ' / ',
+          );
+          expect(overflow, scenario).toBeLessThanOrEqual(1);
+          let previousRight = left;
+          for (const button of buttons) {
+            expect(button.left, scenario).toBeGreaterThanOrEqual(
+              previousRight - 1,
+            );
+            expect(button.right, scenario).toBeLessThanOrEqual(right + 1);
+            expect(button.width, scenario).toBeGreaterThanOrEqual(44);
+            expect(button.height, scenario).toBeGreaterThanOrEqual(44);
+            previousRight = button.right;
+          }
+          expect(await setup.getByText('Default differs').isVisible()).toBe(
+            false,
+          );
+        }
+      }
+    }
+
+    await setup.click();
+    const dialog = page.getByRole('dialog', { name: 'Agent & model' });
+    await dialog.getByLabel(/Engine differs from Agent default/).click();
+    expect(
+      await dialog
+        .getByText('Agent default: OpenCode Zen gateway (work)')
+        .isVisible(),
+    ).toBe(true);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
 
 /** The closed trigger's label, Agent name and hint as painted. */
 function closedTrigger() {
@@ -450,7 +557,7 @@ function sheetFaults() {
 test('a freshly reopened context reservation enables a real composer submission', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(
     composer(false, { reopenFreshContext: true }),
-    [controls],
+    [deviceSettingsStub, controls()],
     { viewport: { width: 390, height: 844 } },
     async (page) => {
       await page.route(
@@ -504,7 +611,7 @@ test('a freshly reopened context reservation enables a real composer submission'
 test('a staged Agent notice can be undone without clearing the composer', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(
     composer(false, { staged: true }),
-    [controls],
+    [deviceSettingsStub, controls()],
     { viewport: { width: 390, height: 844 } },
   );
   try {

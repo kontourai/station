@@ -1,0 +1,9 @@
+{
+  "revision": "6246e37729f40648bae75492011acbf5c7a284d4",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Verified the absolute GitHub link targets the Chat workspace preview section in the composer design document. Its instructions still match the guide. Public documentation hygiene passed.","inputs":["docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the abstraction review's shortcut rules finding against the updated guide. The link from that finding still reaches the guide, and the guide's new GitHub link only changes how readers reach the preview design.","inputs":["docs/guides/keyboard-shortcuts.md"]}
+  ]
+}

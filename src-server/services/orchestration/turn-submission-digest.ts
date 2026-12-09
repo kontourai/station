@@ -215,6 +215,7 @@ export function foregroundTurnSubmissionDigest(input: {
   stagedSubmission?: StagedTurnSubmission;
   skillExperience?: SkillExperienceStartInputV1;
   ephemeral?: boolean;
+  clientObservation?: import('@kontourai/station-contracts/coordinator').CoordinatorClientObservation;
   expectedInputRequest?: unknown;
   setApprovalMode?: unknown;
   setApprovalModeBasedOn?: unknown;
@@ -236,6 +237,9 @@ export function foregroundTurnSubmissionDigest(input: {
       : {}),
     scope: {
       target: input.target,
+      ...(input.clientObservation
+        ? { clientObservation: input.clientObservation }
+        : {}),
       ...(input.mcpPromptOrigin
         ? { mcpPromptOrigin: input.mcpPromptOrigin }
         : {}),

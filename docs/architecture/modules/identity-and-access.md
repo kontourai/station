@@ -64,7 +64,10 @@ references; no virtual response installs a browser cookie.
 
 Host-issued `ui-bootstrap` browser sessions can create and cancel Device
 invitations, decide pending requests and manage paired Devices while their
-current grant retains `access:manage`. Admission uses the private mint record
+current grant retains `access:manage`. Because the credential was minted on this
+computer, it can also make the Station reachable on the tailnet
+([Connections](../../guides/connections.md#make-this-station-reachable-from-connect-a-device));
+no paired Device can, whatever its standing. Admission uses the private mint record
 and exact route leaves. On a personal Station the owner's own paired Devices that
 already hold a host shell get the same standing (owner-device standing,
 `DevicePairingService.credentialHasOwnerStanding`,

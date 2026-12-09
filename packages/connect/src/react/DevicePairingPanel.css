@@ -174,13 +174,15 @@
   color: var(--text-primary, #eee);
 }
 
-/* Pair phone: routes beside the code, everything else under More options. */
+/* Pair phone: a route choice (only when there are several) at full width
+   above the code, everything else under More options. */
 .pairing-quick {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
-    "routes code"
-    "more more";
+    "routes"
+    "code"
+    "more";
   gap: 16px;
   align-items: start;
 }
@@ -203,14 +205,19 @@
   grid-area: more;
   justify-self: start;
 }
-@media (max-width: 560px) {
-  .pairing-quick {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "code"
-      "routes"
-      "more";
-  }
+/* The one route's address, whole: it wraps rather than truncates. */
+.pairing-quick__address {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  max-width: 100%;
+  text-align: center;
+}
+.pairing-quick__address > code {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.8rem;
+  color: var(--text-primary, #eee);
+  overflow-wrap: anywhere;
 }
 .pairing-quick__hint {
   margin: 0;
@@ -501,4 +508,42 @@
   /* The warning's own ink, which holds its contrast on the soft fill in both
      themes; the lighter status colour does not on a light page. */
   color: var(--warning-text);
+}
+
+/* #6048: why a phone cannot reach this Station, and the one fix. */
+.pairing-reachability {
+  display: grid;
+  gap: var(--k-space-2, 8px);
+  justify-items: start;
+}
+.pairing-reachability > .pairing-quick__notice {
+  justify-self: stretch;
+}
+.pairing-reachability .pairing-quick__hint {
+  text-align: start;
+}
+.pairing-reachability__manual > summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--text-secondary, #999);
+}
+.pairing-reachability__manual-body {
+  display: grid;
+  gap: var(--k-space-3, 12px);
+  padding-top: var(--k-space-3, 12px);
+}
+.pairing-reachability__error {
+  margin: 0;
+  color: var(--status-error, #e66);
+}
+.pairing-reachability__stranded {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.pairing-reachability__stranded .pairing-quick__hint {
+  text-align: start;
+}
+.pairing-reachability__stranded code {
+  overflow-wrap: anywhere;
 }
