@@ -50,15 +50,15 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useApproveProposedChangeMutation: () => ({
     isPending: false,
-    mutate: approve,
+    mutateAsync: async (...args: unknown[]) => approve(...args),
   }),
   useBulkApproveProposedChangesMutation: () => ({
     isPending: false,
-    mutate: bulkApprove,
+    mutateAsync: async (...args: unknown[]) => bulkApprove(...args),
   }),
   useBulkRejectProposedChangesMutation: () => ({
     isPending: false,
-    mutate: bulkReject,
+    mutateAsync: async (...args: unknown[]) => bulkReject(...args),
   }),
   useProjectsQuery: () => ({
     data: [
@@ -72,7 +72,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     isLoading: false,
     isError: proposedChangesErrored,
   }),
-  useRejectProposedChangeMutation: () => ({ isPending: false, mutate: reject }),
+  useRejectProposedChangeMutation: () => ({
+    isPending: false,
+    mutateAsync: async (...args: unknown[]) => reject(...args),
+  }),
   useReviewEvidenceQuery: () => ({
     data: {
       receipts: reviewReceipts,
@@ -234,8 +237,8 @@ describe('the review layout kind', () => {
     window.history.replaceState({}, '', '/projects/project-a/layouts/review');
     approve.mockReset();
     reject.mockReset();
-    bulkApprove.mockReset();
-    bulkReject.mockReset();
+    bulkApprove.mockReset().mockReturnValue([]);
+    bulkReject.mockReset().mockReturnValue([]);
     runReview.mockReset();
     changes = [makeChange()];
     surveyReviews = [makeSurveyReview()];
@@ -335,10 +338,10 @@ describe('the review layout kind', () => {
     // The recorded reason names the surface that decided, the same way the
     // inbox's own test pins "from notifications" — two surfaces, one payload
     // builder, distinguishable in the audit record.
-    expect(approve).toHaveBeenCalledWith(
-      { id: 'change-1', decision: { reason: 'Approved from review layout' } },
-      { onSuccess: expect.any(Function) },
-    );
+    expect(approve).toHaveBeenCalledWith({
+      id: 'change-1',
+      decision: { reason: 'Approved from review layout' },
+    });
     expect(reject).not.toHaveBeenCalled();
   });
 
@@ -399,7 +402,6 @@ describe('the review layout kind', () => {
 
     expect(bulkApprove).toHaveBeenCalledWith(
       expect.objectContaining({ ids: ['change-1', 'change-2'] }),
-      { onSuccess: expect.any(Function) },
     );
     expect(bulkReject).not.toHaveBeenCalled();
   });

@@ -2,7 +2,10 @@ import {
   useApproveProposedChangeMutation,
   useRejectProposedChangeMutation,
 } from '@kontourai/station-sdk';
-import { useRecordInboxDecision } from '../../hooks/useRecordInboxDecision';
+import {
+  publishInboxDecision,
+  useRecordInboxDecision,
+} from '../../hooks/useRecordInboxDecision';
 
 /**
  * #2064 (D4): the one place a proposed-change decision is made from the UI.
@@ -52,11 +55,10 @@ export function useProposedChangeDecision(surface: string) {
       const reason = proposedChangeDecisionReason(decision, surface);
       const mutation =
         decision === 'approve' ? approveMutation : rejectMutation;
-      mutation.mutate(
-        { id, decision: { reason } },
-        {
-          onSuccess: recordDecision(`proposed-change:${id}`),
-        },
+      const record = recordDecision(`proposed-change:${id}`);
+      publishInboxDecision(
+        mutation.mutateAsync({ id, decision: { reason } }),
+        record,
       );
     },
   };

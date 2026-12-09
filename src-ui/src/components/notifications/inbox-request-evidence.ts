@@ -7,21 +7,20 @@ import { LIVE_NOTIFICATION_STATUSES } from '@kontourai/station-sdk';
 import type { QueryClient } from '@tanstack/react-query';
 import {
   attentionRequestIdentity,
-  type InboxRequestIdentity,
+  canonicalRequestKey,
   type InboxTerminalEvidence,
+  inboxRequestAliases,
   notificationRequestIdentity,
 } from './inbox-request-identity';
 
 export interface InboxRequestEvidence extends InboxTerminalEvidence {
-  mirrors: ReadonlyMap<string, InboxRequestIdentity>;
   seen: ReadonlySet<string>;
 }
 
 const empty: InboxRequestEvidence = {
-  mirrors: new Map(),
+  aliases: new Map(),
   seen: new Set(),
   settled: new Set(),
-  links: new Set(),
 };
 
 export const emptyInboxEvidence = () => empty;
@@ -41,70 +40,86 @@ function createEvidence(
   ];
   let snapshot = empty;
   let projection: AttentionProjection | undefined;
-  const settled = new Set<string>();
-  const links = new Set<string>();
-  const decisions = new Map<
-    string,
-    {
-      identity: InboxRequestIdentity;
-      revision: string | undefined;
-    }
-  >();
+  let notices: readonly Notification[] | undefined;
+  let observedTerminal = new Set<string>();
+  let decisions = new Map<string, string | undefined>();
   const listeners = new Set<() => void>();
   let detach: (() => void) | undefined;
 
   function publish(next: InboxRequestEvidence) {
     if (
       snapshot.seen.size === next.seen.size &&
-      snapshot.mirrors.size === next.mirrors.size &&
-      [...next.mirrors].every(
-        ([id, identity]) => snapshot.mirrors.get(id)?.key === identity.key,
+      snapshot.aliases.size === next.aliases.size &&
+      [...next.aliases].every(
+        ([alias, key]) => snapshot.aliases.get(alias) === key,
       ) &&
+      [...next.seen].every((key) => snapshot.seen.has(key)) &&
       snapshot.settled.size === next.settled.size &&
-      [...next.settled].every((key) => snapshot.settled.has(key)) &&
-      snapshot.links.size === next.links.size &&
-      [...next.links].every((link) => snapshot.links.has(link))
+      [...next.settled].every((key) => snapshot.settled.has(key))
     )
       return;
     snapshot = next;
     for (const listener of listeners) listener();
   }
 
-  function update(mirrors = snapshot.mirrors, seen = snapshot.seen) {
-    const terminalKeys = new Set(settled);
-    const terminalLinks = new Set(links);
-    for (const [key, { identity, revision }] of decisions) {
-      const item = projection?.items.find(
-        (candidate) => attentionRequestIdentity(candidate)?.key === key,
-      );
+  function update() {
+    const items = projection?.items ?? [];
+    const aliases = inboxRequestAliases(items, notices ?? [], snapshot.aliases);
+    const keyOf = (key: string) => canonicalRequestKey(key, aliases);
+    const seen = new Set([...snapshot.seen].map(keyOf));
+    const revisions = new Map<string, string>();
+    for (const item of items) {
+      const identity = attentionRequestIdentity(item);
+      if (!identity) continue;
+      const key = keyOf(identity.key);
+      seen.add(key);
+      revisions.set(key, item.updatedAt);
+    }
+
+    observedTerminal = new Set([...observedTerminal].map(keyOf));
+    for (const notice of notices ?? []) {
+      if (LIVE_NOTIFICATION_STATUSES.includes(notice.status)) continue;
+      const identity = notificationRequestIdentity(notice);
+      if (identity) observedTerminal.add(keyOf(identity.key));
+    }
+
+    const pending = new Map<string, string | undefined>();
+    const settled = new Set(observedTerminal);
+    for (const [captured, revision] of decisions) {
+      const key = keyOf(captured);
+      const current = revisions.get(key);
       // An absent row cannot confirm an accepted decision. A provider can
       // temporarily remove that same request from both reads.
-      if (settled.has(key) || (item && revision && item.updatedAt > revision)) {
-        decisions.delete(key);
+      if (
+        observedTerminal.has(key) ||
+        (current && revision && current > revision)
+      )
         continue;
-      }
-      terminalKeys.add(key);
-      if (identity.link) terminalLinks.add(identity.link);
+      pending.set(key, revision);
+      settled.add(key);
     }
-    publish({ mirrors, seen, settled: terminalKeys, links: terminalLinks });
+    decisions = pending;
+    publish({ aliases, seen, settled });
   }
 
   function capture(request: AttentionItem | string) {
-    const item =
+    const key =
       typeof request === 'string'
-        ? projection?.items.find(
-            (candidate) => attentionRequestIdentity(candidate)?.key === request,
-          )
-        : request;
-    const identity = item
-      ? attentionRequestIdentity(item)
-      : typeof request === 'string'
-        ? { key: request }
-        : undefined;
-    const revision = item?.updatedAt;
+        ? request
+        : attentionRequestIdentity(request)?.key;
+    if (!key) return () => {};
+    const resolve = (value: string) =>
+      canonicalRequestKey(value, snapshot.aliases);
+    const canonical = resolve(key);
+    const revision =
+      typeof request === 'string'
+        ? projection?.items.find((item) => {
+            const identity = attentionRequestIdentity(item);
+            return identity && resolve(identity.key) === canonical;
+          })?.updatedAt
+        : request.updatedAt;
     return () => {
-      if (!identity) return;
-      decisions.set(identity.key, { identity, revision });
+      decisions.set(canonical, revision);
       update();
     };
   }
@@ -112,30 +127,12 @@ function createEvidence(
   function observeProjection(next: AttentionProjection | undefined) {
     if (!next) return;
     projection = next;
-    const mirrors = new Map(snapshot.mirrors);
-    const seen = new Set(snapshot.seen);
-    for (const item of next.items ?? []) {
-      const identity = attentionRequestIdentity(item);
-      if (!identity) continue;
-      seen.add(identity.key);
-      if (identity.notificationId)
-        mirrors.set(identity.notificationId, identity);
-    }
-    update(mirrors, seen);
+    update();
   }
 
   function observeStored(stored: readonly Notification[] | undefined) {
     if (!stored) return;
-    for (const notification of stored) {
-      const identity = notificationRequestIdentity(
-        notification,
-        snapshot.mirrors,
-      );
-      if (!identity || LIVE_NOTIFICATION_STATUSES.includes(notification.status))
-        continue;
-      settled.add(identity.key);
-      if (identity.link) links.add(identity.link);
-    }
+    notices = stored;
     update();
   }
 

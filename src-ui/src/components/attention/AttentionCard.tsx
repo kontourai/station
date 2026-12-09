@@ -46,7 +46,10 @@ import {
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
-import { useRecordInboxDecision } from '../../hooks/useRecordInboxDecision';
+import {
+  publishInboxDecision,
+  useRecordInboxDecision,
+} from '../../hooks/useRecordInboxDecision';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { openApprovalConversation } from '../../lib/openApprovalConversation';
 import {
@@ -609,19 +612,19 @@ function DevicePairingActions({
             const scope = requestedScope
               ? keptScopeForApproval(requestedScope, kept)
               : undefined;
-            confirmMutation.mutate(
-              scope === undefined
-                ? item.source.requestId
-                : { requestId: item.source.requestId, scope },
-              // Decided: close rather than offer the same decision again
-              // until the item refreshes away.
-              {
-                onSuccess: () => {
-                  record();
-                  setReviewing(false);
-                  setDecided(true);
+            publishInboxDecision(
+              confirmMutation.mutateAsync(
+                scope === undefined
+                  ? item.source.requestId
+                  : { requestId: item.source.requestId, scope },
+                {
+                  onSuccess: () => {
+                    setReviewing(false);
+                    setDecided(true);
+                  },
                 },
-              },
+              ),
+              record,
             );
           }}
         >
@@ -635,13 +638,15 @@ function DevicePairingActions({
           disabled={busy}
           onClick={() => {
             const record = recordDecision(item);
-            denyMutation.mutate(item.source.requestId, {
-              onSuccess: () => {
-                record();
-                setReviewing(false);
-                setDecided(true);
-              },
-            });
+            publishInboxDecision(
+              denyMutation.mutateAsync(item.source.requestId, {
+                onSuccess: () => {
+                  setReviewing(false);
+                  setDecided(true);
+                },
+              }),
+              record,
+            );
           }}
         >
           Deny
@@ -912,19 +917,27 @@ function ApprovalActions({
   // archive#3779: measured — this does NOT delete. `DELETE /notifications/:id`
   // sets `status: 'dismissed'` and keeps the record; what differs from the bulk
   // acknowledge is the subject and terminality, not destruction.
-  const dismiss = () => dismissMutation.mutate(item.source.notificationId);
+  const dismiss = () => {
+    const record = recordDecision(item);
+    publishInboxDecision(
+      dismissMutation.mutateAsync(item.source.notificationId),
+      record,
+    );
+  };
   const lastAction = useRef<string | null>(null);
   const decide = (actionId: string) => {
     const record = recordDecision(item);
     lastAction.current = actionId;
-    mutation.mutate(
-      { actionId, id: item.source.notificationId },
-      {
-        onSuccess: () => {
-          record();
-          if (item.openHref) openApprovalConversation(item.openHref);
+    publishInboxDecision(
+      mutation.mutateAsync(
+        { actionId, id: item.source.notificationId },
+        {
+          onSuccess: () => {
+            if (item.openHref) openApprovalConversation(item.openHref);
+          },
         },
-      },
+      ),
+      record,
     );
   };
   return (

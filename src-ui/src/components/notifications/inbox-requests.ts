@@ -8,8 +8,9 @@ import { suppressMirroredNotifications } from '../../utils/attention';
 import type { InboxRequestEvidence } from './inbox-request-evidence';
 import {
   attentionRequestIdentity,
+  canonicalRequestKey,
+  inboxRequestAliases,
   notificationRequestIdentity,
-  requestIsSettled,
   visibleInboxAttention,
 } from './inbox-request-identity';
 
@@ -35,74 +36,51 @@ export function reconcileInboxRequests(
   stored: Notification[],
   evidence: InboxRequestEvidence,
 ) {
-  const mirrors = new Map(evidence.mirrors);
-  for (const item of attention) {
-    const identity = attentionRequestIdentity(item);
-    if (identity?.notificationId)
-      mirrors.set(identity.notificationId, identity);
-  }
-  const notices = stored.map((notification) => ({
-    notification,
-    identity: notificationRequestIdentity(notification, mirrors),
-  }));
-  const settled = new Set(evidence.settled);
-  const links = new Set(evidence.links);
-  const terminal = { settled, links };
+  const aliases = inboxRequestAliases(attention, stored, evidence.aliases);
+  const keyOf = (key: string) => canonicalRequestKey(key, aliases);
+  const notices = stored.map((notification) => {
+    const identity = notificationRequestIdentity(notification);
+    return { notification, key: identity && keyOf(identity.key) };
+  });
+  const settled = new Set([...evidence.settled].map(keyOf));
+  const seen = new Set([...evidence.seen].map(keyOf));
+  const terminal = { settled, aliases };
   const requests = new Map<string, InboxRequest>();
-  const linksByRequest = new Map<string, string[]>();
-  for (const link of evidence.links) requests.set(link, { state: 'settled' });
-  for (const { notification, identity } of notices) {
-    if (!identity) continue;
-    if (identity.link) {
-      const links = linksByRequest.get(identity.key) ?? [];
-      links.push(identity.link);
-      linksByRequest.set(identity.key, links);
-    }
-    if (LIVE_NOTIFICATION_STATUSES.includes(notification.status)) continue;
-    settled.add(identity.key);
-    if (identity.link) links.add(identity.link);
-    requests.set(identity.link ?? identity.key, { state: 'settled' });
+  for (const { notification, key } of notices) {
+    if (key && !LIVE_NOTIFICATION_STATUSES.includes(notification.status))
+      settled.add(key);
   }
+  for (const key of settled) requests.set(key, { state: 'settled' });
 
-  for (const { notification, identity } of notices) {
-    if (!identity) continue;
-    if (requestIsSettled(identity, terminal)) {
-      if (identity.link) requests.set(identity.link, { state: 'settled' });
-      continue;
-    }
-    const request: InboxRequest =
-      mirrors.has(notification.id) ||
-      evidence.seen.has(identity.key) ||
-      requiresProjection(notification)
+  for (const { notification, key } of notices) {
+    if (!key || settled.has(key)) continue;
+    requests.set(
+      key,
+      seen.has(key) || requiresProjection(notification)
         ? { state: 'unavailable' }
-        : { state: 'stored', notification };
-    requests.set(identity.key, request);
-    if (identity.link) requests.set(identity.link, request);
+        : { state: 'stored', notification },
+    );
   }
 
   const items = visibleInboxAttention(attention, terminal);
   for (const item of items) {
     const identity = attentionRequestIdentity(item);
     if (!identity) continue;
-    const request: InboxRequest = {
+    requests.set(keyOf(identity.key), {
       state: item.snoozedUntil ? 'snoozed' : 'live',
       item,
-    };
-    requests.set(identity.key, request);
-    if (identity.link) requests.set(identity.link, request);
-    for (const link of linksByRequest.get(identity.key) ?? [])
-      requests.set(link, request);
+    });
   }
-  const notifications = notices.flatMap(({ notification, identity }) => {
-    if (!identity) return [notification];
-    const request = requests.get(identity.key);
+  const notifications = notices.flatMap(({ notification, key }) => {
+    if (!key) return [notification];
+    const request = requests.get(key);
     return request?.state === 'stored' && request.notification === notification
       ? [notification]
       : [];
   });
 
   return {
-    requests,
+    request: (key: string) => requests.get(keyOf(key)),
     items,
     terminal,
     notifications: suppressMirroredNotifications(

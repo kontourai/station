@@ -11,30 +11,82 @@ import {
 
 export interface InboxRequestIdentity {
   key: string;
-  link?: string;
-  notificationId?: string;
-  exact?: true;
+  aliases?: string[];
 }
 
 export interface InboxTerminalEvidence {
   settled: ReadonlySet<string>;
-  links: ReadonlySet<string>;
+  aliases: ReadonlyMap<string, string>;
 }
 
 export function exactKey(threadId: string, requestId: string, eventId: string) {
   return JSON.stringify(['request', threadId, requestId, eventId]);
 }
 
-export function peerInboxRequestKey(peer: AttentionPeerRequestReference) {
+function peerRequestIdentity(
+  peer: AttentionPeerRequestReference,
+): InboxRequestIdentity {
+  const scope = [
+    'peer-request',
+    peer.environmentId,
+    peer.taskId,
+    peer.requestId,
+  ];
+  const alias = JSON.stringify(scope);
   if (peer.threadId && peer.requestEventId)
-    return JSON.stringify([
-      'peer-request',
-      peer.environmentId,
-      peer.taskId,
-      peer.threadId,
-      peer.requestId,
-      peer.requestEventId,
-    ]);
+    return {
+      key: JSON.stringify([...scope, peer.threadId, peer.requestEventId]),
+      aliases: [alias],
+    };
+  return { key: alias };
+}
+
+export function peerInboxRequestKey(peer: AttentionPeerRequestReference) {
+  return peerRequestIdentity(peer).key;
+}
+
+function localAlias(threadId: string, requestId: string) {
+  return JSON.stringify(['request', threadId, requestId]);
+}
+
+function noticeKey(id: string) {
+  return `notice:${id}`;
+}
+
+export function canonicalRequestKey(
+  key: string,
+  aliases: ReadonlyMap<string, string>,
+) {
+  let next = aliases.get(key);
+  while (next !== undefined && next !== key) {
+    key = next;
+    next = aliases.get(key);
+  }
+  return key;
+}
+
+export function inboxRequestAliases(
+  attention: readonly AttentionItem[],
+  notices: readonly Notification[],
+  previous: ReadonlyMap<string, string>,
+) {
+  const aliases = new Map(previous);
+  for (const notice of notices) {
+    const identity = notificationRequestIdentity(notice);
+    if (!identity) continue;
+    for (const alias of identity.aliases ?? []) {
+      // A stored response can arrive after attention has already moved on to
+      // another event with the same link. Its explicit event keeps its own key.
+      if (!aliases.has(alias)) aliases.set(alias, identity.key);
+    }
+  }
+  for (const item of attention) {
+    const identity = attentionRequestIdentity(item);
+    if (!identity) continue;
+    for (const alias of identity.aliases ?? [])
+      aliases.set(alias, identity.key);
+  }
+  return aliases;
 }
 
 export function attentionRequestIdentity(
@@ -45,29 +97,27 @@ export function attentionRequestIdentity(
       const { notificationId } = item.source;
       const link = `approval:${notificationId}`;
       const ref = item.requestReference;
+      return ref
+        ? {
+            key: exactKey(ref.threadId, ref.requestId, ref.requestEventId),
+            aliases: [link, localAlias(ref.threadId, ref.requestId)],
+          }
+        : { key: link };
+    }
+    case 'device-pairing':
       return {
-        key: ref
-          ? exactKey(ref.threadId, ref.requestId, ref.requestEventId)
-          : link,
-        link,
-        notificationId,
-        ...(ref ? { exact: true } : {}),
+        key: `device-pairing:${item.source.requestId}`,
+        aliases: item.source.notificationId
+          ? [noticeKey(item.source.notificationId)]
+          : undefined,
       };
-    }
-    case 'device-pairing': {
-      const key = `device-pairing:${item.source.requestId}`;
-      return { key, link: key, notificationId: item.source.notificationId };
-    }
-    case 'tool-request': {
-      const key = `tool-request:${item.source.requestId}`;
-      return { key, link: key };
-    }
+    case 'tool-request':
+      return { key: `tool-request:${item.source.requestId}` };
     case 'review_pending':
     case 'needs_input': {
       const peer =
         item.environmentKind === 'peer' ? item.peerRequestReference : undefined;
-      const key = peer && peerInboxRequestKey(peer);
-      if (key) return { key, exact: true };
+      if (peer) return peerRequestIdentity(peer);
       const ref =
         item.environmentKind === 'peer'
           ? undefined
@@ -77,7 +127,7 @@ export function attentionRequestIdentity(
       if (ref)
         return {
           key: exactKey(ref.threadId, ref.requestId, ref.requestEventId),
-          exact: true,
+          aliases: [localAlias(ref.threadId, ref.requestId)],
         };
       return { key: JSON.stringify([item.kind, item.id, item.updatedAt]) };
     }
@@ -95,10 +145,12 @@ export function attentionRequestIdentity(
   }
 }
 
-export function notificationRequestIdentity(
-  { id, source, category, metadata }: Notification,
-  mirrors: ReadonlyMap<string, InboxRequestIdentity>,
-): InboxRequestIdentity | undefined {
+export function notificationRequestIdentity({
+  id,
+  source,
+  category,
+  metadata,
+}: Notification): InboxRequestIdentity | undefined {
   if (
     category === 'approval' ||
     category === BLOCKING_NOTIFICATION_CATEGORIES.approvalRequest
@@ -107,49 +159,42 @@ export function notificationRequestIdentity(
     if (
       source === 'approval-inbox' &&
       typeof metadata?.threadId === 'string' &&
-      typeof metadata.requestId === 'string' &&
-      typeof metadata.requestEventId === 'string'
-    )
-      return {
-        key: exactKey(
-          metadata.threadId,
-          metadata.requestId,
-          metadata.requestEventId,
-        ),
-        link,
-        notificationId: id,
-        exact: true,
-      };
-    return { key: link, link, notificationId: id };
+      typeof metadata.requestId === 'string'
+    ) {
+      const alias = localAlias(metadata.threadId, metadata.requestId);
+      if (typeof metadata.requestEventId === 'string')
+        return {
+          key: exactKey(
+            metadata.threadId,
+            metadata.requestId,
+            metadata.requestEventId,
+          ),
+          aliases: [link, alias],
+        };
+      return { key: alias, aliases: [link] };
+    }
+    return { key: link };
   }
   if (
     category === 'device-pairing' ||
     category === BLOCKING_NOTIFICATION_CATEGORIES.devicePairing
   ) {
-    if (
-      source === 'device-pairing' &&
-      typeof metadata?.requestId === 'string'
-    ) {
-      const key = `device-pairing:${metadata.requestId}`;
-      return { key, link: key, notificationId: id };
-    }
-    return mirrors.get(id) ?? { key: `notice:${id}`, notificationId: id };
+    if (source === 'device-pairing' && typeof metadata?.requestId === 'string')
+      return {
+        key: `device-pairing:${metadata.requestId}`,
+        aliases: [noticeKey(id)],
+      };
+    return { key: noticeKey(id) };
   }
-  if (category === 'tool-request' || category === 'needs_input') {
-    return { key: `notice:${id}`, notificationId: id };
-  }
+  if (category === 'tool-request' || category === 'needs_input')
+    return { key: noticeKey(id) };
 }
 
 export function requestIsSettled(
-  { key, link, notificationId, exact }: InboxRequestIdentity,
-  { settled, links }: InboxTerminalEvidence,
+  key: string,
+  { settled, aliases }: InboxTerminalEvidence,
 ) {
-  return (
-    settled.has(key) ||
-    (link !== undefined &&
-      (settled.has(link) || (!exact && links.has(link)))) ||
-    (notificationId !== undefined && settled.has(`notice:${notificationId}`))
-  );
+  return settled.has(canonicalRequestKey(key, aliases));
 }
 
 export function visibleInboxAttention(
@@ -162,15 +207,20 @@ export function visibleInboxAttention(
     if (
       !identity ||
       item.acknowledgedAt ||
-      requestIsSettled(identity, terminal)
+      requestIsSettled(identity.key, terminal)
     )
       continue;
-    if (!byRequest.has(identity.key) || item.kind === 'approval')
-      byRequest.set(identity.key, item);
+    const key = canonicalRequestKey(identity.key, terminal.aliases);
+    if (!byRequest.has(key) || item.kind === 'approval')
+      byRequest.set(key, item);
   }
   return attention.filter((item) => {
     const identity = attentionRequestIdentity(item);
-    return !identity || byRequest.get(identity.key) === item;
+    return (
+      !identity ||
+      byRequest.get(canonicalRequestKey(identity.key, terminal.aliases)) ===
+        item
+    );
   });
 }
 

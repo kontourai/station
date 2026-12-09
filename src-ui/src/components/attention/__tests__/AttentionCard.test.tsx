@@ -107,16 +107,18 @@ vi.mock('@kontourai/station-sdk', () => ({
     isPending: pairingMocks.confirmPairingState.isPending,
     error: pairingMocks.confirmPairingState.error,
     variables: pairingMocks.confirmPairingState.variables,
-    mutate: pairingMocks.confirmPairing,
+    mutateAsync: async (...args: unknown[]) =>
+      pairingMocks.confirmPairing(...args),
   }),
   useDenyDevicePairingRequestMutation: () => ({
     isPending: pairingMocks.denyPairingState.isPending,
     error: pairingMocks.denyPairingState.error,
-    mutate: pairingMocks.denyPairing,
+    mutateAsync: async (...args: unknown[]) =>
+      pairingMocks.denyPairing(...args),
   }),
   useDismissNotificationMutation: () => ({
     isPending: false,
-    mutate: dismiss,
+    mutateAsync: async (...args: unknown[]) => dismiss(...args),
   }),
   useSystemStatusForApiBaseQuery: () => ({
     data: { build: { channel: pairingMocks.statusChannel } },
@@ -124,11 +126,11 @@ vi.mock('@kontourai/station-sdk', () => ({
   useDismissPluginLifecycleProposalMutation: () => ({
     isPending: false,
     error: null,
-    mutate: dismissProposal,
+    mutateAsync: async (...args: unknown[]) => dismissProposal(...args),
   }),
   useNotificationActionMutation: () => ({
     isPending: false,
-    mutate: action,
+    mutateAsync: async (...args: unknown[]) => action(...args),
   }),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
@@ -844,9 +846,7 @@ describe('#2323 S5 plugin lifecycle proposal row', () => {
       screen.queryByRole('button', { name: /install|approve/i }),
     ).toBeNull();
     screen.getByRole('button', { name: 'Dismiss' }).click();
-    expect(dismissProposal).toHaveBeenCalledWith('p1', {
-      onSuccess: expect.any(Function),
-    });
+    expect(dismissProposal).toHaveBeenCalledWith('p1');
     // It is decision-resolved, so the acknowledge affordance is absent.
     expect(acknowledge).not.toHaveBeenCalled();
   });

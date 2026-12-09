@@ -119,11 +119,17 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     useMarkPersonNotificationReadMutation: () => ({}),
     useConfirmDevicePairingRequestMutation: () => {
       const mutation = sdk.useConfirmDevicePairingRequestMutation();
-      return matrixTransport ? mutation : { mutate: confirmPairing };
+      return matrixTransport
+        ? mutation
+        : {
+            mutateAsync: async (...args: unknown[]) => confirmPairing(...args),
+          };
     },
     useDenyDevicePairingRequestMutation: () => {
       const mutation = sdk.useDenyDevicePairingRequestMutation();
-      return matrixTransport ? mutation : { mutate: denyPairing };
+      return matrixTransport
+        ? mutation
+        : { mutateAsync: async (...args: unknown[]) => denyPairing(...args) };
     },
     useSystemStatusForApiBaseQuery: () => ({ data: undefined }),
     useUnsnoozeAttentionItemMutation: (apiBase?: string) => {
@@ -732,7 +738,7 @@ test('the same exact approval and link recover when its provider returns', async
   expect(screen.getAllByRole('button', { name: 'Deny' })).toHaveLength(2);
 });
 
-test('a pairing approval retires both mounted rows before either read changes', () => {
+test('a pairing approval retires both mounted rows before either read changes', async () => {
   const pairing: AttentionItem = {
     ...matrixRow,
     snoozedUntil: undefined,
@@ -753,7 +759,9 @@ test('a pairing approval retires both mounted rows before either read changes', 
     document.querySelector('.notification-history') as HTMLElement,
   );
   expect(bell.getByRole('button', { name: 'Approve' })).toBeTruthy();
-  fireEvent.click(page.getByRole('button', { name: 'Approve' }));
+  await act(async () =>
+    fireEvent.click(page.getByRole('button', { name: 'Approve' })),
+  );
   expect(confirmPairing).toHaveBeenCalledOnce();
   expect(bell.queryByRole('button', { name: 'Approve' })).toBeNull();
   expect(bell.queryByRole('button', { name: 'Deny' })).toBeNull();
@@ -795,6 +803,15 @@ test('an earlier exact notification does not retire a later exact event at the s
   expect(screen.getByText('Build approval paused')).toBeTruthy();
   expect(screen.queryByText(unavailable)).toBeNull();
 });
+
+const storedRequestCategories = [
+  'approval',
+  'approval-request',
+  'device-pairing',
+  'pairing-request',
+  'tool-request',
+  'needs_input',
+] as const;
 
 const matrixRequests = [
   {
@@ -849,6 +866,23 @@ const matrixRequests = [
         environmentId: 'fixture-peer',
         taskId: 'fixture-task',
         ...lifecycleReference,
+        requestType: 'approval',
+        callerCanRespond: true,
+      },
+    },
+  },
+  {
+    label: 'peer review with a request id only',
+    item: {
+      ...matrixRow,
+      kind: 'review_pending',
+      source: { threadId: lifecycleReference.threadId },
+      environmentKind: 'peer',
+      viewerCanRespond: true,
+      peerRequestReference: {
+        environmentId: 'fixture-peer',
+        taskId: 'fixture-task',
+        requestId: lifecycleReference.requestId,
         requestType: 'approval',
         callerCanRespond: true,
       },
@@ -941,11 +975,11 @@ const matrixRequests = [
       limitExceeded: true,
     },
   },
-  {
-    label: 'legacy notification without a projection',
+  ...storedRequestCategories.map((category) => ({
+    label: `stored-only ${category}`,
     item: undefined,
-    mirror: matrixMirror,
-  },
+    mirror: { ...matrixMirror, category },
+  })),
 ] satisfies {
   label: string;
   item: AttentionItem | undefined;
@@ -961,20 +995,83 @@ const matrixActions = [
   'undo',
   'refresh',
 ] as const;
-const decideButtons: Record<string, string> = {
-  'exact approval': 'Allow once',
-  'lifecycle review': 'Allow once',
-  question: 'Send answer',
-  'peer review': 'Allow',
-  'peer input': 'Send answer',
-  'device pairing': 'Approve',
-  'tool request': 'Decline',
-  'proposed change': 'Reject',
-  'plugin proposal': 'Dismiss',
-  'gate exception': 'Accept exception…',
+const exactDecision = {
+  path: '/api/orchestration/commands',
+  body: {
+    type: 'respondToRequest',
+    threadId: lifecycleReference.threadId,
+    requestId: lifecycleReference.requestId,
+    expectedRequestEventId: lifecycleReference.requestEventId,
+    decision: 'accept',
+  },
+};
+const peerDecision = {
+  path: '/api/orchestration/delegations/fixture-task/respond',
+  body: {
+    environmentId: 'fixture-peer',
+    requestId: lifecycleReference.requestId,
+    decision: 'accept',
+  },
+};
+const decideControls: Record<
+  string,
+  { button: string; path: string; body?: unknown }
+> = {
+  'exact approval': { button: 'Allow once', ...exactDecision },
+  'lifecycle review': { button: 'Allow once', ...exactDecision },
+  question: {
+    button: 'Send answer',
+    path: '/api/orchestration/chat',
+    body: {
+      target: { agent: 'reviewer', environment: { kind: 'current' } },
+      conversationId: lifecycleReference.threadId,
+      message: 'The weekly report',
+      clientTurnId: expect.any(String),
+      expectedInputRequest: lifecycleReference,
+    },
+  },
+  'peer review': { button: 'Allow', ...peerDecision },
+  'peer review with a request id only': { button: 'Allow', ...peerDecision },
+  'peer input': {
+    button: 'Send answer',
+    path: '/api/orchestration/delegations/fixture-task/continue',
+    body: {
+      message: 'The weekly report',
+      environmentId: 'fixture-peer',
+      expectedInputRequest: lifecycleReference,
+      clientTurnId: expect.any(String),
+    },
+  },
+  'device pairing': {
+    button: 'Approve',
+    path: '/api/pairing/requests/fixture-pair/confirm',
+  },
+  'tool request': {
+    button: 'Decline',
+    path: '/api/tool-library/requests/fixture-tool/decline',
+    body: { expectedActor: 'operator' },
+  },
+  'proposed change': {
+    button: 'Reject',
+    path: '/api/proposed-changes/fixture-change/reject',
+    body: { reason: 'Rejected from notifications' },
+  },
+  'plugin proposal': {
+    button: 'Dismiss',
+    path: '/api/plugin-proposals/fixture-proposal/dismiss',
+  },
+  'gate exception': {
+    button: 'Accept exception…',
+    path: '/api/projects/alpha/flow/runs/fixture-run/exception',
+    body: {
+      gate: gateSource.gateId,
+      reason: 'Reviewed',
+      authority: 'Operator',
+    },
+  },
 };
 
-function matrixServer() {
+function matrixServer(holdPairing?: Promise<void>) {
   matrixTransport = true;
   _setApiBase(base);
   setClientCredentialResolver(() => ({
@@ -1044,6 +1141,8 @@ function matrixServer() {
         body:
           typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
       });
+      if (path.endsWith('/pairing/requests/fixture-pair/confirm'))
+        await holdPairing;
       if (path.endsWith('/api/orchestration/commands'))
         return Response.json({
           success: true,
@@ -1227,9 +1326,12 @@ test.each(matrixCases)(
       expect(view.invalidate).toHaveBeenCalledWith({
         queryKey: ['attention', base, 'operator'],
       });
+      expect(view.invalidate).toHaveBeenCalledWith({
+        queryKey: ['notifications', base, 'operator'],
+      });
       noticeError = undefined;
-    } else if (decideButtons[label]) {
-      const control = decideButtons[label];
+    } else if (decideControls[label]) {
+      const { button: control, path, body } = decideControls[label];
       if (control === 'Send answer') {
         const textbox = await within(scopedRow()).findByRole('textbox');
         await waitFor(() =>
@@ -1252,7 +1354,7 @@ test.each(matrixCases)(
         );
       }
       await waitFor(() => {
-        expect(writes).toHaveLength(1);
+        expect(writes).toEqual([{ path, method: 'POST', body }]);
         expect(bell.queryByText(matrixRow.title)).toBeNull();
       });
     } else {
@@ -1279,6 +1381,111 @@ test.each(matrixCases)(
     }
   },
 );
+
+test('a peer approval with only a request id clears the matching bell row', async () => {
+  const writes = matrixServer();
+  const fixture = matrixRequests.find(
+    ({ label }) => label === 'peer review with a request id only',
+  );
+  const item = fixture?.item;
+  if (item?.kind !== 'review_pending' || !item.peerRequestReference)
+    throw new Error('Missing peer approval fixture');
+  const row = { ...item, snoozedUntil: undefined };
+  const other = {
+    ...row,
+    id: 'other-peer-row',
+    title: 'Other paired Station request',
+    peerRequestReference: {
+      ...item.peerRequestReference,
+      environmentId: 'other-fixture-peer',
+    },
+  };
+  attention = { items: [row, other], pendingCount: 2 };
+  const view = mount(true);
+  const page = within(
+    document.querySelector('.notifications-page') as HTMLElement,
+  );
+  const bell = within(
+    document.querySelector('.notification-history') as HTMLElement,
+  );
+  expect(bell.getAllByRole('button', { name: 'Allow' })).toHaveLength(2);
+  fireEvent.click(
+    within(page.getAllByTestId('attention-item')[0]).getByRole('button', {
+      name: 'Allow',
+    }),
+  );
+  await waitFor(() => {
+    expect(writes).toEqual([{ ...peerDecision, method: 'POST' }]);
+    expect(bell.queryByText(row.title)).toBeNull();
+  });
+
+  // The paired Station can report the same request with all its identifiers
+  // on the following refresh without changing its request revision.
+  attention = {
+    items: [
+      {
+        ...row,
+        peerRequestReference: {
+          ...item.peerRequestReference,
+          ...lifecycleReference,
+        },
+      },
+      other,
+    ],
+    pendingCount: 2,
+  };
+  view.refresh();
+  expect(bell.queryByText(row.title)).toBeNull();
+  expect(bell.getByText(other.title)).toBeTruthy();
+  expect(bell.getAllByRole('button', { name: 'Allow' })).toHaveLength(1);
+  expect(page.queryByText(row.title)).toBeNull();
+});
+
+test('an accepted pairing decision reaches the bell after the page card unmounts', async () => {
+  let accept!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    accept = resolve;
+  });
+  const writes = matrixServer(hold);
+  previews = [{ id: 'attention-snooze', enabled: true }];
+  const pairing = matrixRequests.find(
+    ({ label }) => label === 'device pairing',
+  );
+  if (!pairing?.item || !pairing.mirror)
+    throw new Error('Missing pairing fixture');
+  attention = {
+    items: [{ ...pairing.item, snoozedUntil: undefined }],
+    pendingCount: 1,
+  };
+  notifications = [pairing.mirror];
+  const view = mount(true);
+  const page = within(
+    document.querySelector('.notifications-page') as HTMLElement,
+  );
+  const bell = within(
+    document.querySelector('.notification-history') as HTMLElement,
+  );
+  fireEvent.click(page.getByRole('button', { name: 'Approve' }));
+  await waitFor(() =>
+    expect(writes).toEqual([
+      {
+        path: '/api/pairing/requests/fixture-pair/confirm',
+        method: 'POST',
+        body: undefined,
+      },
+    ]),
+  );
+  fireEvent.click(page.getByRole('tab', { name: /^Snoozed/ }));
+  expect(page.queryByRole('button', { name: 'Approve' })).toBeNull();
+  expect(bell.getByRole('button', { name: 'Approve' })).toBeTruthy();
+  await act(async () => accept());
+  await waitFor(() =>
+    expect(view.invalidate).toHaveBeenCalledWith({
+      queryKey: ['attention'],
+    }),
+  );
+  expect(bell.queryByRole('button', { name: 'Approve' })).toBeNull();
+});
 
 test('a cold live approval link focuses its visible row when startup releases focus', () => {
   startupActive = true;
@@ -1561,16 +1768,8 @@ test('Send again uses the Inbox viewer scope and the paused feedback’s owning 
 test.each(settledStatuses)(
   'Updates omit %s requests and keep unresolved requests and actioned scheduler links',
   (status) => {
-    const categories = [
-      'approval',
-      'approval-request',
-      'device-pairing',
-      'pairing-request',
-      'tool-request',
-      'needs_input',
-    ];
     notifications = [
-      ...categories.map((category) =>
+      ...storedRequestCategories.map((category) =>
         stored({
           id: category,
           category,

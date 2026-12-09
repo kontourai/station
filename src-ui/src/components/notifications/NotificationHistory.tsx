@@ -215,7 +215,6 @@ function NotificationHistoryPanel({
                   setConfirmed((previous) =>
                     new Map(previous).set(key, { item, decision, index }),
                   );
-                  inbox.settle(item);
                 }}
                 menuItems={
                   snooze.enabled && !receiptKeys.has(key)

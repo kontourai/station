@@ -6,7 +6,10 @@ import {
   useSurveyFlowReviewsQuery,
 } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useState } from 'react';
-import { useRecordInboxDecision } from '../../hooks/useRecordInboxDecision';
+import {
+  publishInboxDecision,
+  useRecordInboxDecision,
+} from '../../hooks/useRecordInboxDecision';
 import { Button } from '../Button';
 import { CheckGlyph } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
@@ -256,12 +259,10 @@ export function ReviewLayout({
     );
     const mutation =
       bulkAction === 'approve' ? bulkApproveMutation : bulkRejectMutation;
-    mutation.mutate(input, {
-      onSuccess: (results) => {
-        for (const result of results) {
-          if (result.status !== 'pending') pending.get(result.id)?.();
-        }
-      },
+    publishInboxDecision(mutation.mutateAsync(input), (results) => {
+      for (const result of results) {
+        if (result.status !== 'pending') pending.get(result.id)?.();
+      }
     });
     setBulkAction(null);
     setSelectedId(null);

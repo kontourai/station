@@ -94,12 +94,12 @@ vi.mock('@kontourai/station-sdk', () => ({
   useApproveProposedChangeMutation: () => ({
     isPending: false,
     error: null,
-    mutate: approveChange,
+    mutateAsync: async (...args: unknown[]) => approveChange(...args),
   }),
   useRejectProposedChangeMutation: () => ({
     isPending: false,
     error: null,
-    mutate: rejectChange,
+    mutateAsync: async (...args: unknown[]) => rejectChange(...args),
   }),
   useResolveDiffCommentMutation: () => ({
     isPending: false,
@@ -198,13 +198,10 @@ describe('deciding review work from the attention inbox', () => {
       }),
     );
 
-    expect(approveChange).toHaveBeenCalledWith(
-      {
-        id: 'change-1',
-        decision: { reason: 'Approved from notifications' },
-      },
-      { onSuccess: expect.any(Function) },
-    );
+    expect(approveChange).toHaveBeenCalledWith({
+      id: 'change-1',
+      decision: { reason: 'Approved from notifications' },
+    });
     expect(rejectChange).not.toHaveBeenCalled();
     expect(resolveComment).not.toHaveBeenCalled();
   });
@@ -219,13 +216,10 @@ describe('deciding review work from the attention inbox', () => {
       }),
     );
 
-    expect(rejectChange).toHaveBeenCalledWith(
-      {
-        id: 'change-1',
-        decision: { reason: 'Rejected from notifications' },
-      },
-      { onSuccess: expect.any(Function) },
-    );
+    expect(rejectChange).toHaveBeenCalledWith({
+      id: 'change-1',
+      decision: { reason: 'Rejected from notifications' },
+    });
     expect(approveChange).not.toHaveBeenCalled();
   });
 

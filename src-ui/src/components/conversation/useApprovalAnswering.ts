@@ -181,8 +181,7 @@ export function useApprovalAnswering(apiBase: string) {
       scope: CapturedApprovalAuthority,
     ) => {
       if (!scope.isCurrent()) throw new StationRequestAuthorityError();
-      const key = peerInboxRequestKey(reference);
-      const record = key ? capture(key, scope) : undefined;
+      const record = capture(peerInboxRequestKey(reference), scope);
       const result = await createTaskConversationActions({
         apiBase: scope.apiBase,
         requestScope: scope,
@@ -195,7 +194,11 @@ export function useApprovalAnswering(apiBase: string) {
         environmentId: reference.environmentId,
         decision,
       });
-      record?.();
+      if (
+        result.status === 'resolved' &&
+        result.requestId === reference.requestId
+      )
+        record();
       return result;
     },
     [capture],
@@ -244,8 +247,7 @@ export function useApprovalAnswering(apiBase: string) {
       scope: CapturedApprovalAuthority,
     ) => {
       if (!scope.isCurrent()) throw new StationRequestAuthorityError();
-      const key = peerInboxRequestKey(reference);
-      const record = key ? capture(key, scope) : undefined;
+      const record = capture(peerInboxRequestKey(reference), scope);
       const result = await createTaskConversationActions({
         apiBase: scope.apiBase,
         requestScope: scope,
@@ -263,7 +265,7 @@ export function useApprovalAnswering(apiBase: string) {
           requestEventId: reference.requestEventId,
         },
       });
-      record?.();
+      record();
       return result;
     },
     [capture],

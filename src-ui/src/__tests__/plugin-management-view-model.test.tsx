@@ -129,7 +129,8 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePluginChangelogQuery: () => ({ data: null }),
   usePluginInstallMutation: () => ({
     isPending: false,
-    mutate: mocks.installMutate,
+    mutateAsync: async (...args: unknown[]) =>
+      mocks.installMutate(...args) ?? {},
   }),
   usePluginPreviewMutation: () => ({
     isPending: false,
@@ -137,7 +138,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   usePluginProvidersQuery: () => ({ data: undefined, isLoading: false }),
   usePluginProviderToggleMutation: () => ({ mutate: vi.fn() }),
-  usePluginRemoveMutation: () => ({ mutate: mocks.removeMutate }),
+  usePluginRemoveMutation: () => ({
+    mutateAsync: async (...args: unknown[]) =>
+      mocks.removeMutate(...args) ?? {},
+  }),
   usePluginLifecycleProposalQuery: (id: string | null | undefined) => {
     mocks.proposalQueryIds.push(id);
     return id
@@ -152,7 +156,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     isLoading: false,
     refetch: mocks.refetchPlugins,
   }),
-  usePluginUpdateMutation: () => ({ mutate: mocks.updateMutate }),
+  usePluginUpdateMutation: () => ({
+    mutateAsync: async (...args: unknown[]) =>
+      mocks.updateMutate(...args) ?? {},
+  }),
   usePluginUpdateCheckQuery: () => ({
     data: { status: 'complete', updates: [] },
   }),

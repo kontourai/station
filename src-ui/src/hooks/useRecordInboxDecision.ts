@@ -30,3 +30,11 @@ export function useRecordInboxDecision() {
   const scope = useHostRequestAuthorityScope();
   return (request: AttentionItem | string) => capture(request, scope);
 }
+
+/** A mutation promise survives its last observer. UI callbacks still follow the card. */
+export function publishInboxDecision<T>(
+  mutation: Promise<T>,
+  accept?: (result: T) => void,
+) {
+  void mutation.then(accept, () => {});
+}

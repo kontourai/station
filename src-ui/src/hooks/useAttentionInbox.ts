@@ -2,6 +2,7 @@ import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import { useNotificationsQuery, useQueryClient } from '@kontourai/station-sdk';
 import {
   attentionRequestIdentity,
+  canonicalRequestKey,
   inboxAttentionCount,
   requestIsSettled,
 } from '../components/notifications/inbox-request-identity';
@@ -27,7 +28,7 @@ export function useAttentionInbox() {
     query: attentionQuery,
   } = useScopedAttention(authority, true, stored);
   const projected = attention?.items ?? [];
-  const { items, notifications, requests, terminal } = reconcileInboxRequests(
+  const { items, notifications, request, terminal } = reconcileInboxRequests(
     projected,
     sortNotifications(stored ?? []),
     evidence,
@@ -35,31 +36,29 @@ export function useAttentionInbox() {
 
   return {
     items,
-    requests,
+    request,
     error: attentionQuery.error ?? notificationsQuery.error,
     loading: attentionQuery.isLoading || notificationsQuery.isLoading,
     authority,
     pendingCount: attention?.pendingCount ?? 0,
     needsYouCount: inboxAttentionCount(attention, terminal),
     hasProjection: (item: AttentionItem) => {
-      const key = attentionRequestIdentity(item)?.key;
-      return (
-        !!key &&
-        projected.some(
-          (candidate) => attentionRequestIdentity(candidate)?.key === key,
-        )
-      );
+      const identity = attentionRequestIdentity(item);
+      if (!identity) return false;
+      const aliases = terminal.aliases;
+      const key = canonicalRequestKey(identity.key, aliases);
+      return projected.some((candidate) => {
+        const current = attentionRequestIdentity(candidate);
+        return current && canonicalRequestKey(current.key, aliases) === key;
+      });
     },
     isSettled: (item: AttentionItem) => {
       const identity = attentionRequestIdentity(item);
       return (
         !!identity &&
-        (requestIsSettled(identity, terminal) ||
-          requestIsSettled(identity, store?.snapshot() ?? terminal))
+        (requestIsSettled(identity.key, terminal) ||
+          requestIsSettled(identity.key, store?.snapshot() ?? terminal))
       );
-    },
-    settle: (item: AttentionItem) => {
-      if (authority?.isCurrent()) store?.capture(item)();
     },
     unavailableSources: attention?.unavailableSources ?? [],
     notifications,

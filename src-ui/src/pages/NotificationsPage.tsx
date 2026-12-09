@@ -121,7 +121,7 @@ export function NotificationsPage() {
       : toolRequest
         ? `tool-request:${toolRequest}`
         : undefined;
-  const linkedRequest = linkKey ? inbox.requests.get(linkKey) : undefined;
+  const linkedRequest = linkKey ? inbox.request(linkKey) : undefined;
   const focused =
     linkedRequest?.state === 'live' ? linkedRequest.item : undefined;
   const focusedSnoozed =
@@ -436,7 +436,6 @@ export function NotificationsPage() {
                                 focused === item ? linkKey : undefined,
                             },
                           ]);
-                          inbox.settle(item);
                         }}
                       />
                     )}
