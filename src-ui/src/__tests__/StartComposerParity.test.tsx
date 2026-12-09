@@ -516,6 +516,18 @@ test('Home yields its start surface to an open dock showing a chat and restores 
 
 // #5493: an open dock with no chat in it has no composer of its own, so Home
 // keeps its start surface rather than leaving the page with none.
+test('ordinary Home and dock starts have the same model and Start controls with the preview off', () => {
+  const { dock } = renderBoth();
+  for (const root of [screen.getByTestId('home'), dock()]) {
+    const form = formOf(root);
+    const setup = within(setupOf(root));
+    expect(setup.getByRole('button', { name: /^Model:/ })).toBeTruthy();
+    expect(setup.queryByRole('button', { name: 'Add model' })).toBeNull();
+    expect(form.querySelector('.start-composer__model-row')).toBeNull();
+    expect(within(form).getByRole('button', { name: /^Start$/ })).toBeTruthy();
+  }
+});
+
 test('Home keeps its start surface beside an open dock with no chat in it', () => {
   render(<HomeWithDockToggle />);
   fireEvent.click(screen.getByRole('button', { name: 'Toggle dock' }));

@@ -95,6 +95,12 @@ export class FeaturePreviewRegistry {
         'Offer Continue on a chat turn a Station restart cut off. It sends the agent a short note to pick up where it stopped.',
     });
     this.rememberConsumer({
+      id: 'several-model-start',
+      label: 'Start on several models',
+      description:
+        'Start one request on up to four models in a worktree Project. Each chat bills separately.',
+    });
+    this.rememberConsumer({
       id: 'task-capabilities',
       label: 'Task capabilities',
       description:
