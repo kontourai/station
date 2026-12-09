@@ -1268,29 +1268,99 @@ export function isToolClientMetadataDocumentUrl(value: string): boolean {
 
 const SECRET_MARKER =
   /(?:^|[=:/])(?:ghp_|github_pat_|sk-|xox[baprs]-|AKIA)[a-z0-9_-]{8,}/i;
-const SECRET_FLAG =
-  /^--?(?:api[-_]?key|token|access[-_]?token|password|secret|authorization|credential)(?:[=:]|$)/i;
-
 const CREDENTIAL_NAME =
-  /(?:^|[-_])(?:api[-_]?key|access[-_]?key|private[-_]?key|token|password|passwd|secret|credential|authorization|cookie)(?:[-_]|$)/i;
+  /(?:^|[-_])(?:api[-_]?keys?|access[-_]?keys?|private[-_]?keys?|tokens?|passwords?|passwd|secrets?|keys?|bearer|auth|authorization|authentication|credentials?|cookies?|oauth[0-9]*bearer)(?:[-_]|$)/i;
+const ARGUMENT_FLAG = /^--?([a-z][a-z0-9_-]*)(?:[=:\s]\s*(.*))?$/i;
 const HEADER_FLAG = /^(?:--headers?(?=[=\s]|$)|-H)(?:[=\s])?(.*)$/;
 const HEADER_PAIR = /^([a-z][a-z0-9_-]*)\s*:\s*(.*)$/i;
-const HEADER_PLACEHOLDER = /^\$\{([a-z_][a-z0-9_]{0,127})\}$/i;
+const SECURE_PLACEHOLDER = /^\$\{([a-z_][a-z0-9_]{0,127})\}$/i;
+const AUTH_SCHEME_VALUE = /\b(?:Bearer|Basic)\s+[^\s"'[\]{},]/i;
 
-function containsCredentialHeader(
+function credentialName(name: string): boolean {
+  // Match words in dashed, underscored and camel-case names, including
+  // acronym prefixes, without treating author, keyboard or monkey as secrets.
+  return CREDENTIAL_NAME.test(
+    name
+      .replace(/([A-Z])([A-Z][a-z])/g, '$1-$2')
+      .replace(/([a-z0-9])([A-Z])/g, '$1-$2'),
+  );
+}
+
+function isSecurePlaceholder(
+  value: unknown,
+  secureEnvNames: readonly string[],
+): boolean {
+  if (typeof value !== 'string') return false;
+  const match = SECURE_PLACEHOLDER.exec(value.trim());
+  return Boolean(match && secureEnvNames.includes(match[1]));
+}
+
+function containsCredentialJson(
+  value: string,
+  secureEnvNames: readonly string[],
+): boolean {
+  if (!value.startsWith('{') && !value.startsWith('[')) return false;
+  let input: unknown;
+  try {
+    input = JSON.parse(value);
+  } catch {
+    return false;
+  }
+  const pending = [input];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (typeof node === 'string' && AUTH_SCHEME_VALUE.test(node)) return true;
+    if (!node || typeof node !== 'object') continue;
+    for (const [key, field] of Object.entries(node)) {
+      if (
+        key.toLowerCase() === 'headers' &&
+        field &&
+        typeof field === 'object' &&
+        Object.entries(field).some(
+          ([header, value]) =>
+            credentialName(header) &&
+            !isSecurePlaceholder(value, secureEnvNames),
+        )
+      )
+        return true;
+      pending.push(field);
+    }
+  }
+  return false;
+}
+
+function containsCredentialArguments(
   args: readonly string[],
   secureEnvNames: readonly string[],
 ): boolean {
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index].trim();
-    if (/^(?:Bearer|Basic)\s+\S/i.test(arg)) return true;
-    const flag = HEADER_FLAG.exec(arg);
-    const inline = flag?.[1];
-    const value = flag ? inline || args[++index]?.trim() : arg;
-    const pair = value && HEADER_PAIR.exec(value);
-    if (!flag && (!pair || !CREDENTIAL_NAME.test(pair[1]))) continue;
-    const placeholder = pair && HEADER_PLACEHOLDER.exec(pair[2]);
-    if (!placeholder || !secureEnvNames.includes(placeholder[1])) return true;
+    const option = ARGUMENT_FLAG.exec(arg);
+    if (
+      SECRET_MARKER.test(arg) ||
+      AUTH_SCHEME_VALUE.test(arg) ||
+      containsCredentialAssignment(arg) ||
+      containsCredentialJson(option?.[2] ?? arg, secureEnvNames)
+    )
+      return true;
+
+    const header = HEADER_FLAG.exec(arg);
+    const headerValue = header ? header[1] || args[++index]?.trim() : arg;
+    const pair = headerValue && HEADER_PAIR.exec(headerValue);
+    if (header || (pair && credentialName(pair[1]))) {
+      if (!pair || !isSecurePlaceholder(pair[2], secureEnvNames)) return true;
+      continue;
+    }
+
+    if (!option || !credentialName(option[1])) continue;
+    const value = option[2] ?? args[index + 1]?.trim();
+    // An authentication mode selects a scheme without supplying material.
+    if (
+      option[1].toLowerCase() === 'auth-type' &&
+      /^(?:basic|bearer|digest|none)$/i.test(value ?? '')
+    )
+      continue;
+    if (!isSecurePlaceholder(value, secureEnvNames)) return true;
   }
   return false;
 }
@@ -1300,7 +1370,7 @@ function containsCredentialAssignment(value: string): boolean {
     /(?:^|[\s"'=,;])(?:-e)?([a-z_][a-z0-9_]*)=/gi,
   );
   for (const [, name] of assignments) {
-    if (CREDENTIAL_NAME.test(name)) return true;
+    if (credentialName(name)) return true;
   }
   return false;
 }
@@ -1340,15 +1410,10 @@ export function toolServerConfigIssue(input: {
 }): ToolServerConfigIssue | undefined {
   if (input.headers !== undefined) return 'headers';
   if (
-    containsCredentialHeader(input.args ?? [], input.secureEnvNames ?? []) ||
-    input.args?.some(
-      (arg) =>
-        SECRET_FLAG.test(arg) ||
-        SECRET_MARKER.test(arg) ||
-        containsCredentialAssignment(arg),
-    ) ||
+    containsCredentialArguments(input.args ?? [], input.secureEnvNames ?? []) ||
     (input.command &&
       (SECRET_MARKER.test(input.command) ||
+        AUTH_SCHEME_VALUE.test(input.command) ||
         containsCredentialAssignment(input.command) ||
         /(?:^|\s)(?:--headers?(?:[=\s]|$)|-H(?:\s|[='"]|[A-Z]))/i.test(
           input.command,

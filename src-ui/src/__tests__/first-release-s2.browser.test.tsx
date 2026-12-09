@@ -452,6 +452,42 @@ test.each([1440, 390])(
             );
           const button = (name: string | RegExp) =>
             page.getByRole('button', { name, exact: typeof name === 'string' });
+          async function expectPhoneServerActions(name: string) {
+            if (width !== 390) return;
+            const header = page.locator('.page-frame__header');
+            const action = header.getByRole('button', { name, exact: true });
+            const overflow = header.getByRole('button', {
+              name: 'More tool server actions',
+            });
+            await action.waitFor({ state: 'visible' });
+            const primary = (await action.boundingBox())!;
+            const menu = (await overflow.boundingBox())!;
+            const title = (await header
+              .getByRole('heading', { level: 1 })
+              .boundingBox())!;
+            const content = (await page
+              .locator('.tool-server-page')
+              .boundingBox())!;
+            const gap = await action.evaluate((el) =>
+              Number.parseFloat(getComputedStyle(el.parentElement!).columnGap),
+            );
+
+            expect(
+              Math.abs(primary.x - title.x),
+              'action starts at the title edge',
+            ).toBeLessThan(3);
+            expect(
+              Math.abs(menu.x + menu.width - content.x - content.width),
+              'menu ends at the content edge',
+            ).toBeLessThan(3);
+            expect(
+              Math.abs(primary.x + primary.width + gap - menu.x),
+              'action fills the row up to the menu gap',
+            ).toBeLessThan(3);
+            expect(Math.abs(primary.y - menu.y)).toBeLessThan(3);
+            expect(menu.width).toBeCloseTo(44, 0);
+            expect(menu.height).toBeCloseTo(44, 0);
+          }
           const toolList = '/customize/tools';
           const detail = '/customize/tools/reports';
           const add = '/customize/tools/new';
@@ -511,12 +547,7 @@ test.each([1440, 390])(
 
           await scene('list-status', '/customize/tools/needs-check');
           await button('See why').click();
-          if (width === 390) {
-            const check = await button('Check now').first().boundingBox();
-            const menu = await button('More tool server actions').boundingBox();
-            expect(Math.abs(check!.y - menu!.y)).toBeLessThan(8);
-            expect(check!.width).toBeGreaterThan(menu!.width * 2);
-          }
+          await expectPhoneServerActions('Check now');
           await submitScreenshot(
             'tool-detail-reason',
             'The server did not answer.',
@@ -543,6 +574,7 @@ test.each([1440, 390])(
           await scene('save-turns-off', detail);
           await button('Remove REPORT_TOKEN').click();
           await button('Save').click();
+          await expectPhoneServerActions('Turn on');
           await submitScreenshot(
             'tool-save-turns-off',
             'Saved. It’s off until you turn it on again.',
@@ -550,6 +582,7 @@ test.each([1440, 390])(
           await scene('base', '/customize/tools/station-docs');
           await page.getByRole('region', { name: 'Used by' }).waitFor();
           expect(await button('Add to agent').count()).toBe(0);
+          await expectPhoneServerActions('Check now');
           await capture('tool-detail-builtin');
           await scene('detail-unchecked', detail);
           await submitScreenshot(

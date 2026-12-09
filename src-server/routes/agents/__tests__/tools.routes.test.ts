@@ -1092,6 +1092,33 @@ describe('Tool Routes', () => {
       shape: 'short API-key header flags',
       args: ['-H', 'X-API-Key: opaque-fixture-value'],
     },
+    {
+      shape: 'split OAuth bearer flag',
+      args: ['--oauth2Bearer', 'opaque-fixture-value'],
+    },
+    {
+      shape: 'inline OAuth bearer flag',
+      args: ['--oauth2Bearer=opaque-fixture-value'],
+    },
+    {
+      shape: 'inline auth with a scheme',
+      args: ['--auth=Bearer opaque-fixture-value'],
+    },
+    {
+      shape: 'split auth token flag',
+      args: ['--auth-token', 'opaque-fixture-value'],
+    },
+    {
+      shape: 'inline provider token flag',
+      args: ['--github-token=opaque-fixture-value'],
+    },
+    {
+      shape: 'JSON config with authorization',
+      args: [
+        '--config',
+        '{"headers":{"Authorization":"Bearer opaque-fixture-value"}}',
+      ],
+    },
   ])(
     'ordinary tool server creation refuses $shape before publishing a definition',
     async ({ args }) => {

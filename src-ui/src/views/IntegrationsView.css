@@ -155,13 +155,21 @@
   font-size: inherit;
 }
 
+.page__actions:has(> .tool-server-actions--phone),
 .tool-server-actions--phone,
 .customize-section-frame--tools .page-create-action--inline > button {
   inline-size: 100%;
 }
 
-.tool-server-actions--phone > button {
+.tool-server-actions--phone > button:not(.action-overflow__trigger) {
   flex: 1 1 0;
+  min-block-size: 44px;
+}
+
+.tool-server-actions--phone > .action-overflow__trigger {
+  flex: 0 0 44px;
+  inline-size: 44px;
+  block-size: 44px;
 }
 
 .tool-server-actions--phone > .action-row__status {

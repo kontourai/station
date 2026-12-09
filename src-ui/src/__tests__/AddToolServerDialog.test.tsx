@@ -220,9 +220,15 @@ test.each(
     ['--header=Authorization: Bearer fixture-opaque-value'],
     ['-H', 'X-API-Key: fixture-opaque-value'],
     ['--headers', 'Cookie: fixture-opaque-value'],
+    ['--oauth2Bearer', 'opaque-fixture-value'],
+    ['--oauth2Bearer=opaque-fixture-value'],
+    ['--auth=Bearer opaque-fixture-value'],
+    ['--auth-token', 'opaque-fixture-value'],
+    ['--github-token=opaque-fixture-value'],
+    ['--config', '{"headers":{"Authorization":"Bearer opaque-fixture-value"}}'],
   ].map((args) => ({ args })),
 )(
-  'refuses pasted header arguments inline and keeps them out of requests $args',
+  'refuses pasted credential arguments inline and keeps them out of requests $args',
   ({ args }) => {
     const { calls } = mount();
     pasteConfig(JSON.stringify({ command: 'fixture-bridge', args }));

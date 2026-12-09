@@ -2410,10 +2410,13 @@ the original qualification evidence.
 
 For a server that runs on this computer, **Add and run a check** runs the
 program with Station's access to the computer. Enter local credentials in the
-secure environment fields. Station refuses a credential assignment such as
-`API_KEY=…` in the command or arguments. Header arguments require a full
-`${NAME}` placeholder backed by a secure environment field and a program that
-supports it. Keep the entire header value in Environment. Saving a changed
+secure environment fields. Station refuses credential assignments such as
+`API_KEY=…` in the command or arguments and literal credentials in flags,
+embedded Basic or Bearer values, and JSON header values. A credential flag or
+header value requires a whole `${NAME}` placeholder backed by a secure
+environment field and a program that supports it. The same rule applies to
+credential-labelled flags whose value is a file path. Keep the entire header
+value in Environment. Saving a changed
 local launch or adding, replacing, or removing a saved environment variable
 turns the tool server off.
 Review the saved settings and choose **Check now** before turning it on.
