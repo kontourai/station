@@ -4,6 +4,7 @@ import type {
   AccountPreferencesView,
 } from '@kontourai/station-contracts/account-preferences';
 import { devices, expect, type Locator, type Page } from '@playwright/test';
+import { ensureChatDockOpen } from './helpers/agents-journey';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -152,7 +153,10 @@ async function startProjectTask(
   const chatHeader = page.locator('.chat-dock__header');
   await expect(chatHeader).toBeVisible();
   await expect(chatHeader).toContainText(prompt);
-  if (options.settle) await completeStartedTurn(page, prompt);
+  if (options.settle) {
+    await ensureChatDockOpen(page);
+    await completeStartedTurn(page, prompt);
+  }
 }
 
 async function mockStationModelProviders(
@@ -1642,9 +1646,13 @@ test.describe('Task-first Home (#332, mocked)', () => {
       mimeType: 'text/markdown',
       buffer: Buffer.from('# Launcher context'),
     });
+    const attachments = page.getByRole('list', { name: 'Attached files' });
+    const attachment = attachments.getByRole('listitem');
+    await expect(attachment).toHaveCount(1);
     await expect(
-      page.getByRole('button', { name: 'Review 1 attachment' }),
+      attachment.getByText('launcher-context.md', { exact: true }),
     ).toBeVisible();
+    await expect(attachment.getByRole('status')).toHaveText('Ready');
 
     // Commands lives inside the composer's grouped "+" menu now
     // (docs/design/chat-composer.md §3.2) — the "+" trigger is the
@@ -1997,23 +2005,20 @@ test.describe('Task-first Home (#332, mocked)', () => {
         });
         await composer.fill(draft);
 
-        // Restore returns the chat to where it was before it went full screen
-        // (owner decision, 2026-11-25). This chat opened full from Home, so it
-        // goes back to its bar over Home; it used to shrink to Half instead.
+        // #6062 restores the last open dock level. A new chat opened full
+        // from Home returns to Half with its draft.
         const snap = () =>
           page.evaluate(() => localStorage.getItem('station.chatDock.snap'));
         const dockHeight = async () =>
           Math.round((await dock.boundingBox())?.height ?? 0);
         await restore.click();
         await expect(dock).not.toHaveClass(/is-maximized/);
-        await expect(dock).toHaveClass(/is-collapsed/);
-        await expect.poll(snap).toBe('collapsed');
+        await expect(dock).not.toHaveClass(/is-collapsed/);
+        await expect.poll(snap).toBe('half');
         await expect(
           page.getByRole('region', { name: 'Home', exact: true }),
         ).toBeInViewport();
 
-        // Opened from the bar, the chat rests on Half with its draft intact.
-        await dock.getByRole('button', { name: /^Open chat:/ }).click();
         await expect(composer).toHaveValue(draft);
 
         const geometry = [];
