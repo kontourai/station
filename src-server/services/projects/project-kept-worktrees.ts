@@ -5,7 +5,10 @@ import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy'
 import type { ProjectWorktreesRead } from '@kontourai/station-contracts/workspace-isolation';
 import { mapWithConcurrency } from '../../utils/bounded-async.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
-import { isCanonicalPathWithin } from '../../utils/path-containment.js';
+import {
+  canonicalPathThroughExistingAncestor,
+  isCanonicalPathWithin,
+} from '../../utils/path-containment.js';
 import type { EventStore } from '../orchestration/event-store.js';
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
 import { createSessionActivityReader } from '../orchestration/session-activity-reader.js';
@@ -148,6 +151,7 @@ export function createProjectKeptWorktreeReader(deps: {
   >;
   settlements: Pick<WorktreeOutputSettlementService, 'read'>;
   otherProjectDirectories: (projectId: string) => readonly string[];
+  stationDirectories: readonly string[];
   reviewWorkspaceDirectory: string;
 }) {
   const activity = createSessionActivityReader(deps);
@@ -182,7 +186,13 @@ export function createProjectKeptWorktreeReader(deps: {
       resolvePaths(paths),
       resolvePaths(projectFolders),
       existingPath(deps.reviewWorkspaceDirectory),
-      resolvePaths(directories),
+      mapWithConcurrency(
+        [...new Set([...directories, ...deps.stationDirectories])],
+        16,
+        async (path) =>
+          (await existingPath(path)) ??
+          canonicalPathThroughExistingAncestor(path),
+      ),
     ]);
     return {
       checkouts: new Set(checkouts),
@@ -261,12 +271,12 @@ export function createProjectKeptWorktreeReader(deps: {
         };
       },
     );
-    let inventoryLimited = shared.starts.truncated;
+    let unrecordedLimited = false;
     let unrecorded: ProjectWorktreesRead['unrecorded'] = [];
     if (includeUnrecorded && current?.state === 'read') {
       shared.exclusions ??= exclusionPaths(project).catch(() => undefined);
       const excluded = await shared.exclusions;
-      if (!excluded) inventoryLimited = true;
+      if (!excluded) unrecordedLimited = true;
       else {
         unrecorded = current.listing.entries.flatMap(
           ({ main, path, branch }) =>
@@ -305,7 +315,8 @@ export function createProjectKeptWorktreeReader(deps: {
       kept,
       unrecorded,
       repositories: [...repositories.values()],
-      inventoryLimited,
+      inventoryLimited: shared.starts.truncated,
+      ...(unrecordedLimited ? { unrecordedLimited: true } : {}),
     };
   };
 

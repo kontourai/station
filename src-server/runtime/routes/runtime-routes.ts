@@ -12469,6 +12469,10 @@ export function configureRuntimeRoutes(
                   ? [resolve(expandTilde(workingDirectory))]
                   : [],
               ),
+          stationDirectories: [
+            process.cwd(),
+            context.configLoader.getProjectHomeDir(),
+          ],
           reviewWorkspaceDirectory,
         }),
       }),

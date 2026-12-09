@@ -252,7 +252,9 @@ discard and when the window regains focus. If the repository changes during
 the read, Station tries again once. A personal Station's owner can also see
 other linked checkouts. Station leaves out the main checkout, Project folders
 and their nested checkouts, and checkouts containing a chat's recorded working
-folder. Worktree names used for chats, Tasks or reviews are excluded. Station
+folder, even if that working folder has been deleted. It also leaves out
+checkouts containing the Station home or process working folder. Worktree
+names used for chats, Tasks or reviews are excluded. Station
 shows the folder path and offers Copy only for paths with the safe characters
 listed in the [API reference](../reference/api.md#kept-project-worktrees).
 

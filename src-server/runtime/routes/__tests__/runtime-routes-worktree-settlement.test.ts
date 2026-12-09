@@ -13,11 +13,13 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
+  rmdirSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { basename, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -114,8 +116,12 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     vi.restoreAllMocks();
   });
 
-  async function setup(hosted = false) {
-    const homeDir = makeTempDir('runtime-worktree-settlement-');
+  async function setup(
+    hosted = false,
+    stationPaths?: { home: string; cwd: string },
+  ) {
+    const homeDir =
+      stationPaths?.home ?? makeTempDir('runtime-worktree-settlement-');
     if (hosted) {
       const registry = join(homeDir, 'tenants.json');
       writeFileSync(
@@ -245,9 +251,18 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       }),
     });
     Reflect.set(context as object, 'buildRuntimeContext', () => context);
-    const configured = configureRuntimeRoutes(
-      context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
-    );
+    const cwd =
+      stationPaths &&
+      vi.spyOn(process, 'cwd').mockReturnValue(stationPaths.cwd);
+    const configured = (() => {
+      try {
+        return configureRuntimeRoutes(
+          context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
+        );
+      } finally {
+        cwd?.mockRestore();
+      }
+    })();
     closers.unshift(async () => {
       configured.serverUpdate.stop();
       await configured.projectRoomRuntime.close();
@@ -420,6 +435,40 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     expect(paths).not.toContain(realpathSync(insideProject));
     expect(paths).not.toContain(realpathSync(review));
     expect(paths).toEqual([realpathSync(manual)]);
+    rmdirSync(subfolder);
+    const afterRemoval = await call(
+      OPERATE,
+      'GET',
+      '/api/projects/one/worktrees',
+    );
+    expect(afterRemoval.status).toBe(200);
+    expect(afterRemoval.json.data.unrecorded).toEqual([
+      expect.objectContaining({ path: realpathSync(manual) }),
+    ]);
+  });
+
+  test('withholds checkouts containing the Station home or working folder', async () => {
+    const repo = createRepository();
+    const homeCheckout = join(repo, '..', 'home checkout');
+    const processCheckout = join(repo, '..', 'working checkout');
+    const manual = join(repo, '..', 'unused checkout');
+    for (const path of [homeCheckout, processCheckout, manual])
+      git(repo, 'worktree', 'add', '--quiet', '--detach', path);
+    const home = join(homeCheckout, 'station home');
+    const cwd = join(processCheckout, 'station process');
+    mkdirSync(home);
+    mkdirSync(cwd);
+    const { call, projects } = await setup(false, { home, cwd });
+    projects.set('one', {
+      id: 'project-one',
+      slug: 'one',
+      workingDirectory: repo,
+    });
+    const response = await call(OPERATE, 'GET', '/api/projects/one/worktrees');
+    expect(response.status).toBe(200);
+    expect(response.json.data.unrecorded).toEqual([
+      expect.objectContaining({ path: realpathSync(manual) }),
+    ]);
   });
 
   test.skipIf(process.platform === 'win32')(
@@ -427,9 +476,20 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     async () => {
       const { call, projects } = await setup();
       const repo = createRepository();
-      const paths = ['\\', '&', '|', '^', ';', '`', '$', "'", '"', '%'].map(
-        (char, index) => join(repo, '..', `checkout ${index}${char} name`),
-      );
+      const paths = [
+        '\\',
+        '&',
+        '|',
+        '^',
+        ';',
+        '`',
+        '$',
+        "'",
+        '"',
+        '%',
+        '\u2019',
+        '\u200b',
+      ].map((char, index) => join(repo, '..', `checkout ${index}${char} name`));
       for (const path of paths)
         git(repo, 'worktree', 'add', '--quiet', '--detach', path);
       projects.set('one', {
@@ -450,6 +510,65 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       }
     },
   );
+
+  test('counts live working folders toward the cap and skips removed ones', async () => {
+    const { call, projects, homeDir } = await setup();
+    const repo = createRepository();
+    const manual = join(repo, '..', 'unused checkout');
+    git(repo, 'worktree', 'add', '--quiet', '--detach', manual);
+    projects.set('one', {
+      id: 'project-one',
+      slug: 'one',
+      workingDirectory: repo,
+    });
+    const db = new DatabaseSync(join(homeDir, 'orchestration.sqlite'));
+    try {
+      db.exec(`
+        BEGIN;
+        WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n + 1 FROM ids WHERE n < 8194)
+        INSERT INTO provider_session_state (thread_id, provider, status, cwd, created_at, updated_at)
+        SELECT 'removed-' || n, 'station-agent', 'closed',
+          '/removed/checkout-' || n, '2026-08-01T00:00:00Z', '2026-08-01T00:00:00Z' FROM ids;
+        INSERT INTO worktree_output_settlements (
+          session_id, state, outcome, actor_kind, actor_id, request_key, request_digest,
+          repo_path, worktree_path, branch, base_ref, evidence_json, requested_at, settled_at)
+        SELECT thread_id, 'settled',
+          CASE WHEN substr(thread_id, -1) % 2 = 0 THEN 'cleaned-up-without-decision' ELSE 'discarded' END,
+          CASE WHEN substr(thread_id, -1) % 2 = 0 THEN 'station' ELSE 'person' END,
+          'test-actor', thread_id, thread_id,
+          '/recorded/repo', cwd, thread_id, 'main', '{}', created_at, updated_at
+        FROM provider_session_state WHERE thread_id LIKE 'removed-%';
+        COMMIT;`);
+      const route = '/api/projects/one/worktrees';
+      expect(await call(OPERATE, 'GET', route)).toMatchObject({
+        status: 200,
+        json: {
+          data: {
+            inventoryLimited: false,
+            unrecorded: [
+              expect.objectContaining({ path: realpathSync(manual) }),
+            ],
+          },
+        },
+      });
+      db.exec(`
+        INSERT INTO provider_session_state (thread_id, provider, status, cwd, created_at, updated_at)
+        SELECT 'live-' || thread_id, provider, 'ready', '/live' || cwd, created_at, updated_at
+        FROM provider_session_state WHERE thread_id LIKE 'removed-%' LIMIT 4097;`);
+      expect(await call(OPERATE, 'GET', route)).toMatchObject({
+        status: 200,
+        json: {
+          data: {
+            inventoryLimited: false,
+            unrecordedLimited: true,
+            unrecorded: [],
+          },
+        },
+      });
+    } finally {
+      db.close();
+    }
+  });
 
   test('deduplicates starts, ignores settled chats for the cap, and withholds suggestions when open chats overflow', async () => {
     const { call, projects, store } = await setup();

@@ -129,7 +129,7 @@ The transcript is never edited. See
 A paired device needs `orchestration:read`. A signed-in Project member can
 read their chat worktrees on an account-bound device. Agents and Station
 Control callers receive a 404. The response is
-`{success: true, data: {kept, unrecorded, repositories, inventoryLimited}}`.
+`{success: true, data: {kept, unrecorded, repositories, inventoryLimited, unrecordedLimited?}}`.
 
 - `kept` contains `conversationId`, `title`, `branch`, `path`,
   `lastActivityAt`, `turnRunning`, `folderState`, `discardPending`, and
@@ -143,15 +143,18 @@ Control callers receive a 404. The response is
 - `unrecorded` contains `path`, `folderName`, and a nullable `branch` and
   `removeCommand`. Only the owner of a personal Station receives these rows.
   Station excludes the main checkout, Project folders and their nested
-  checkouts, checkouts that contain a chat's recorded working folder, and
-  checkout names used for reviews or provisioned worktrees. Both command
+  checkouts, checkouts containing a chat's recorded working folder, and
+  checkouts containing the Station home or process working folder. It also
+  excludes names used for reviews or provisioned worktrees. Both command
   paths must use only letters, combining marks, decimal digits, spaces,
   `. _ + @ , = ~ : / -`, or backslashes on Windows. Other paths appear
   without a copyable command.
 - `repositories` gives each checked repository's `path`, `truncated` flag,
   and `unread` flag. Station checks up to 256 Git entries per repository. One
   failed repository read leaves its affected rows unreadable and the rest visible.
-- `inventoryLimited` marks an incomplete Station worktree inventory.
+- `inventoryLimited` marks an incomplete kept list. When present,
+  `unrecordedLimited` means Station withheld other linked checkouts because
+  it could not check all protected folders.
 
 Use the Session settlement route to inspect or discard a recorded worktree.
 

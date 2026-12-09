@@ -247,6 +247,7 @@ export interface ProjectWorktreesRead {
   }>;
   repositories: Array<{ path: string; truncated: boolean; unread: boolean }>;
   inventoryLimited: boolean;
+  unrecordedLimited?: boolean;
 }
 
 /**

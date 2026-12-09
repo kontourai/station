@@ -13,6 +13,7 @@
 
 .project-kept-worktrees__notice {
   color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
 }
 
 .project-kept-worktrees__row-actions .page-row__link {

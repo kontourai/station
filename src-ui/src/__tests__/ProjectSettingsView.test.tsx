@@ -2307,29 +2307,37 @@ describe('Kept worktrees in Chat workspace', () => {
     ).toBeTruthy();
   });
 
-  test('shows the inventory limit without checkout suggestions', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        Response.json({
-          success: true,
-          data: {
-            kept: [],
-            unrecorded: [],
-            repositories: [],
-            inventoryLimited: true,
-          },
-        }),
-      ),
-    );
-    renderProjectSettings('thread-execution', true);
-    expect(
-      await screen.findByText('Station could not check every worktree.'),
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole('heading', { name: 'Other linked checkouts' }),
-    ).toBeNull();
-  });
+  test.each([
+    [true, false, 'Station could not check every worktree.'],
+    [false, true, 'Station could not check other linked checkouts.'],
+  ])(
+    'shows the inventory limit without checkout suggestions (%s, %s)',
+    async (inventoryLimited, unrecordedLimited, notice) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          Response.json({
+            success: true,
+            data: {
+              kept: [],
+              unrecorded: [],
+              repositories: [],
+              inventoryLimited,
+              unrecordedLimited,
+            },
+          }),
+        ),
+      );
+      renderProjectSettings('thread-execution', true);
+      expect(await screen.findByText(notice)).toBeTruthy();
+      expect(!!screen.queryByText('This Project has no kept worktrees.')).toBe(
+        !inventoryLimited,
+      );
+      expect(
+        screen.queryByRole('heading', { name: 'Other linked checkouts' }),
+      ).toBeNull();
+    },
+  );
 
   test('names each action and keeps discard decisions and request keys with their chat', async () => {
     const heads = { alpha: 'a'.repeat(40), beta: 'b'.repeat(40) };

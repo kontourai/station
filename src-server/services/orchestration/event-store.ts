@@ -8727,7 +8727,7 @@ export class EventStore {
           SELECT e.thread_id,
             COALESCE(MIN(CASE WHEN e.method = 'session.started' THEN e.sequence END), MIN(e.sequence)) AS sequence,
             MIN(e.created_at) AS first_activity
-          FROM orchestration_events e INDEXED BY idx_events_worktree_start_scope
+          FROM orchestration_events e INDEXED BY idx_events_worktree_start_scope_v1
           WHERE ${WORKTREE_START_PREDICATE} ${projectScope}
             AND NOT EXISTS (
               SELECT 1 FROM orchestration_conversation_sessions lineage
@@ -8780,7 +8780,17 @@ export class EventStore {
   listWorktreeCheckoutDirectories(): string[] | undefined {
     const limit = 4096;
     const folders = this.readStatement(
-      'SELECT DISTINCT cwd AS path FROM provider_session_state WHERE cwd IS NOT NULL LIMIT ?',
+      `SELECT DISTINCT session.cwd AS path
+       FROM provider_session_state session INDEXED BY idx_provider_session_cwd_v1
+       LEFT JOIN orchestration_conversation_sessions lineage ON lineage.session_id = session.thread_id
+       WHERE session.cwd IS NOT NULL AND NOT EXISTS (
+         SELECT 1 FROM worktree_output_settlements settlement
+         WHERE settlement.session_id = COALESCE(lineage.conversation_id, session.thread_id)
+           AND settlement.worktree_path = session.cwd
+           AND settlement.state = 'settled'
+           AND settlement.outcome IN ('discarded', 'cleaned-up-without-decision')
+       )
+       LIMIT ?`,
     ).all(limit + 1);
     if (folders.length > limit) return undefined;
     // Kept or released output can keep its registration after the Session row goes away.

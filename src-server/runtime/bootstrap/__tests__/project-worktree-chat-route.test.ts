@@ -240,6 +240,7 @@ describe('Project worktrees through the chat route', () => {
           eventStore: store!,
           settlements: runtime['worktreeOutputSettlements']!,
           otherProjectDirectories: () => [],
+          stationDirectories: [],
           reviewWorkspaceDirectory: join(project.repo, '..', 'reviews'),
         }),
       }),

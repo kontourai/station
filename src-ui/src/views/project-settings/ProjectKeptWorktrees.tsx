@@ -51,6 +51,12 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
     (repository) => repository.truncated,
   );
   const unread = data?.repositories.some((repository) => repository.unread);
+  const keptUnchecked =
+    data?.inventoryLimited ||
+    data?.kept.some(
+      ({ folderState }) =>
+        folderState === 'unread' || folderState === 'not-checked',
+    );
 
   return (
     <section
@@ -83,11 +89,13 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
           }
         />
       )}
-      {(truncated || unread || data?.inventoryLimited) && (
+      {(truncated || unread || keptUnchecked || data?.unrecordedLimited) && (
         <p className="project-kept-worktrees__notice">
           {truncated
             ? 'Station checks up to 256 worktrees per repository.'
-            : 'Station could not check every worktree.'}
+            : keptUnchecked
+              ? 'Station could not check every worktree.'
+              : 'Station could not check other linked checkouts.'}
         </p>
       )}
       {data?.kept.length === 0 && !data.inventoryLimited && (
