@@ -739,16 +739,11 @@ describe('RegistryView', () => {
   });
 
   test('opens a published skill at its installed Skill page', () => {
-    const item = registryItems.skills[0]!;
-    item.installed = true;
-    try {
-      render(<BrowseSkills />);
-      fireEvent.click(screen.getByRole('button', { name: /Skill One/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'Open' }));
-      expect(navigateMock).toHaveBeenCalledWith('/skills/skill-one');
-    } finally {
-      delete item.installed;
-    }
+    installedByTab.skills.add('skill-one');
+    render(<BrowseSkills />);
+    fireEvent.click(screen.getByRole('button', { name: /Skill One/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(navigateMock).toHaveBeenCalledWith('/skills/skill-one');
   });
 
   test('re-syncs the rendered tab when the route prop changes after mount (Back/Forward)', () => {
