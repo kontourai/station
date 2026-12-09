@@ -48,13 +48,14 @@ export async function fetchPeerCredentials(): Promise<PeerCredentialSummary[]> {
     `${apiBase}/api/environments/peers`,
   );
   const fallback = 'Peer credentials request failed';
-  const result: ApiEnvelope<PeerCredentialSummary[]> = await response
-    .json()
-    .catch((error: unknown) => {
-      rethrowDeadline(error);
-      if (!response.ok) throw envelopeError(response, undefined, fallback);
-      throw error;
-    });
+  let result: ApiEnvelope<PeerCredentialSummary[]>;
+  try {
+    result = await response.json();
+  } catch (error: unknown) {
+    rethrowDeadline(error);
+    if (!response.ok) throw envelopeError(response, undefined, fallback);
+    throw error;
+  }
   if (!response.ok) throw envelopeError(response, result, fallback);
   if (!result.success || result.data === undefined) {
     throw new Error(apiErrorMessage(result, fallback));
