@@ -393,6 +393,9 @@ export function composeAgentSchedule(
         ),
     };
   };
+  const maySetProjectJob = (projectId: string, creatorId: string) =>
+    deps.projectExists?.(projectId) === true &&
+    deps.principalMayInProject?.(creatorId, projectId, 'execute') === true;
   const mayViewProjectJob = (c: Context, projectId: string) => {
     if (requestMayBeAnAgent(c.req.raw)) return false;
     const requester = person(c);
@@ -563,7 +566,7 @@ export function composeAgentSchedule(
     dispatchActor: deps.dispatchActor,
     person,
     jobAgentTarget,
-    mayReadProjectJob: mayViewProjectJob,
+    mayApproveProjectJob: maySetProjectJob,
     ...(deps.projectSchedulesEnabled
       ? { projectSchedulesEnabled: deps.projectSchedulesEnabled }
       : {}),
@@ -632,9 +635,7 @@ export function composeAgentSchedule(
     person,
     admitAutomationTarget: admitAutomationTargetFor(deps, person),
     jobOwner: jobOwnerFor(deps, person),
-    maySetProjectJob: (projectId, creatorId) =>
-      deps.projectExists?.(projectId) === true &&
-      deps.principalMayInProject?.(creatorId, projectId, 'execute') === true,
+    maySetProjectJob,
     admitAutomationJob: admitAutomationJobFor(person),
     mayReadAutomationJob: (c, job) => {
       if (job.projectId) return mayViewProjectJob(c, job.projectId);

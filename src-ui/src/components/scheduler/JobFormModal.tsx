@@ -183,8 +183,8 @@ export function JobFormModal({
     write: (body) => {
       const input = body as Parameters<typeof addJob.mutate>[0];
       if (proposal) {
-        if (!proposal.isCurrent())
-          return Promise.reject(new Error('The Station connection changed.'));
+        if (interactionDisabled || !proposal.isCurrent())
+          return Promise.reject(new Error('This proposal is unavailable.'));
         return proposal.create(input);
       }
       return new Promise<SchedulerCreateResponse>((resolve, reject) =>
@@ -202,7 +202,8 @@ export function JobFormModal({
         : replays,
     readBack: async (body) => {
       if (proposal) {
-        if (!proposal.isCurrent() || !body.proposalId) return 'unknown';
+        if (interactionDisabled || !proposal.isCurrent() || !body.proposalId)
+          return 'unknown';
         readReceipt.current = await proposal.readReceipt();
         return readReceipt.current?.jobId ? 'applied' : 'absent';
       }
@@ -551,15 +552,15 @@ export function JobFormModal({
   const nameHint = followsInstructions && !nameError;
   const isChat = runIn === 'chat';
 
-  if (hidden) return null;
   return (
     <Dialog
+      open={!hidden}
       title={isEdit ? `Edit ${jobLabel(job)}` : 'New automation'}
       closeLabel="Close automation editor"
       onClose={onClose}
       size="lg"
       panelClassName="schedule__modal"
-      initialSheetDetent="full"
+      startFull
       initialFocusRef={!isEdit ? promptRef : undefined}
       initialFocusPolicy={!isEdit ? 'desktop' : 'panel'}
       footer={
@@ -568,8 +569,12 @@ export function JobFormModal({
             lead
             id="schedule-create-outcome"
             state={create.state}
-            onCheck={() => void create.check()}
-            onRetry={() => void create.retry()}
+            onCheck={
+              interactionDisabled ? undefined : () => void create.check()
+            }
+            onRetry={
+              interactionDisabled ? undefined : () => void create.retry()
+            }
             onFix={fillSuggestedName}
           />
           <Button variant="secondary" onClick={onClose}>

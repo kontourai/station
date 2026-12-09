@@ -399,13 +399,11 @@ describe('JobFormModal schedule compatibility', () => {
         },
       };
       hostCapability.conversationTarget = true;
-      const create = vi
-        .fn()
-        .mockResolvedValue({
-          output: 'created',
-          name: 'morning-report',
-          jobId: 'receipt-id',
-        });
+      const create = vi.fn().mockResolvedValue({
+        output: 'created',
+        name: 'morning-report',
+        jobId: 'receipt-id',
+      });
       const onCreated = vi.fn();
       const client = new QueryClient();
       render(

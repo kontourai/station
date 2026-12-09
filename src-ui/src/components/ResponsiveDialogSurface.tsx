@@ -24,8 +24,11 @@ import { tabStops, wrapTabFocus } from '../utils/focusable';
 import { ComposerTextarea } from './ComposerChoiceSummary';
 import { useDialogHistoryHost } from './DialogHistoryHost';
 import { registerDialogHistory } from './dialog-history';
+import { LazyBoundary } from './LazyBoundary';
 import { type OverlayLayer, OverlayLayerContext } from './overlay-layer';
-import { useResponsiveSheetGesture } from './useResponsiveSheetGesture';
+import './ResponsiveDialogSurface.css';
+
+const loadSheetHandle = () => import('./ResponsiveSheetHandle');
 
 type InitialFocusPolicy = 'always' | 'desktop' | 'panel';
 /**
@@ -82,7 +85,7 @@ export interface ResponsiveDialogSurfaceProps {
    * sheet never carries two.
    */
   sheetGesture?: boolean;
-  initialSheetDetent?: 'default' | 'full';
+  startFull?: boolean;
   /**
    * Desktop only: while a `popover` opened from inside this surface is open,
    * this panel hides and the child takes its place at this surface's anchor,
@@ -218,7 +221,7 @@ export function ResponsiveDialogSurface({
   historyMode = 'entry',
   anchorRef,
   sheetGesture = true,
-  initialSheetDetent = 'default',
+  startFull,
   yieldToChildPopover = false,
 }: ResponsiveDialogSurfaceProps) {
   const inheritedTextareaRef = useContext(ComposerTextarea);
@@ -276,14 +279,8 @@ export function ResponsiveDialogSurface({
   // ordinary dialog on a phone: an alertdialog asks for a decision a stray
   // swipe must not make for the user. A consumer with its own grab gesture
   // opts out.
-  const sheetHandle = useResponsiveSheetGesture({
-    enabled:
-      sheetGesture && isMobile && open && dismissible && role === 'dialog',
-    overlayRef,
-    panelRef,
-    onDismiss: () => onCloseRef.current(),
-    initialDetent: initialSheetDetent,
-  });
+  const sheetCanDrag =
+    sheetGesture && isMobile && open && dismissible && role === 'dialog';
 
   useEffect(() => {
     if (
@@ -638,6 +635,7 @@ export function ResponsiveDialogSurface({
       // What this surface decided it is on this viewport, so a consumer
       // styles its sheet without restating the mobile media query.
       data-sheet={isMobile ? '' : undefined}
+      data-sheet-start-full={sheetCanDrag && startFull ? '' : undefined}
       data-anchored={anchorVars ? '' : undefined}
       data-anchor-side={anchorVars ? anchorSide : undefined}
       role="presentation"
@@ -677,10 +675,17 @@ export function ResponsiveDialogSurface({
             {children}
           </div>
         )}
-        {sheetHandle.showHandle && (
-          <div {...sheetHandle.handleProps}>
-            <span className="responsive-sheet-handle__grip" />
-          </div>
+        {sheetCanDrag && (
+          <LazyBoundary
+            load={loadSheetHandle}
+            componentProps={{
+              overlayRef,
+              panelRef,
+              onDismiss: () => onCloseRef.current(),
+              startFull,
+            }}
+            pending={null}
+          />
         )}
       </OverlayLayerContext.Provider>
     </div>,

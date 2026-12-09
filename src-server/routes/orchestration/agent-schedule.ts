@@ -207,7 +207,7 @@ export interface AgentScheduleRoutesDeps {
   ): Promise<StationControlResolvedDispatchTarget | undefined>;
   /** The `project-schedules` preview; absent or off refuses `projectId`. */
   projectSchedulesEnabled?(): boolean;
-  mayReadProjectJob?(c: Context, projectId: string): boolean;
+  mayApproveProjectJob?(projectId: string, personId: string): boolean;
   /**
    * A hosted Station: proposals are refused, since the scheduler that
    * would approve them is not offered there.
@@ -588,7 +588,7 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
         if (
           proposed.job.projectId &&
           (deps.projectSchedulesEnabled?.() !== true ||
-            !deps.mayReadProjectJob?.(c, proposed.job.projectId))
+            !deps.mayApproveProjectJob?.(proposed.job.projectId, reader.userId))
         )
           return false;
         return true;

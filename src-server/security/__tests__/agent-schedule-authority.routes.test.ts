@@ -339,6 +339,7 @@ async function boot(options: {
         c as never,
       ),
     ...options.projectAccess,
+    projectSchedulesEnabled: () => options.projectAccess !== undefined,
     agentProject: async (slug) => {
       if (!facts.agents.has(slug)) throw new Error('no such agent');
       return facts.agents.get(slug) ?? undefined;
@@ -1249,15 +1250,15 @@ describe('exact approval receipts through the live scheduler route', () => {
       personRequest(method, path, body, world.baseUrl);
     const create = (body: unknown) => request('POST', '/scheduler/jobs', body);
     const source = `conv-${nextSession()}`;
-    function propose(name: string, conversationId = source) {
+    function propose(name: string, destination = source) {
       const result = world.store.insertJobProposal({
-        conversationId,
-        sessionId: sessionOf(conversationId),
+        conversationId: source,
+        sessionId: sessionOf(source),
         job: {
           name,
           prompt: 'Check',
           schedule: { kind: 'every', everyMs: 3_600_000 },
-          target: { kind: 'conversation', conversationId },
+          target: { kind: 'conversation', conversationId: destination },
         },
         now: clock.now,
       });
@@ -1286,7 +1287,8 @@ describe('exact approval receipts through the live scheduler route', () => {
     const fixture = await approvalWorld();
     const { world, scheduler, create, propose, request, source } = fixture;
     try {
-      const proposal = propose('bound-check');
+      const destination = `conv-${nextSession()}`;
+      const proposal = propose('bound-check', destination);
       const body = {
         ...proposal.job,
         proposalId: proposal.id,
@@ -1322,7 +1324,7 @@ describe('exact approval receipts through the live scheduler route', () => {
       expect((await create({ ...body, provider: 'built-in' })).body.code).toBe(
         'job_proposal_mismatch',
       );
-      const other = propose('bound-check');
+      const other = propose('bound-check', destination);
       expect((await create({ ...body, proposalId: other.id })).body.code).toBe(
         'request_key_reused',
       );
@@ -1339,6 +1341,12 @@ describe('exact approval receipts through the live scheduler route', () => {
         (await request('GET', schedulePath(source))).body.data.jobs,
       ).toEqual([]);
       facts.mayNotSend.delete(source);
+      facts.mayNotSend.add(destination);
+      expect((await create(body)).status).toBe(404);
+      expect(
+        (await request('GET', schedulePath(source))).body.data.jobs,
+      ).toEqual([]);
+      facts.mayNotSend.delete(destination);
       await scheduler.removeJob('bound-check');
       await scheduler.addJob({ name: 'bound-check', prompt: 'Replacement' });
       expect((await create(body)).body.data.jobId).toBe(second.body.data.jobId);
@@ -4145,6 +4153,7 @@ describe('Project schedule membership', () => {
       scheduler,
       request: (method: string, path: string, body?: unknown) =>
         personRequest(method, path, body, served.baseUrl),
+      store: served.store,
       signInAsMember: () => {
         actor = member;
       },
@@ -4228,6 +4237,48 @@ describe('Project schedule membership', () => {
           projectId: job.projectId,
           createdBy: { userId: member.id },
         }),
+      ]);
+    } finally {
+      await close();
+    }
+  });
+
+  test('a Project approval receipt disappears when the approving person loses execute access', async () => {
+    const { job, request, store, signInAsMember, demoteMember, close } =
+      await projectWorld();
+    try {
+      signInAsMember();
+      const sessionId = nextSession();
+      const conversationId = `conv-${sessionId}`;
+      const result = store.insertJobProposal({
+        conversationId,
+        sessionId,
+        job,
+        now: clock.now,
+      });
+      if (result.outcome !== 'proposed') throw new Error(result.outcome);
+      const body = {
+        ...result.proposal.job,
+        proposalId: result.proposal.id,
+        requestKey: 'project-approval-key',
+      };
+      const create = () => request('POST', '/scheduler/jobs', body);
+      const list = () => request('GET', schedulePath(conversationId));
+      const saved = await create();
+      expect(saved.status).toBe(200);
+      expect((await list()).body.data.jobs).toEqual([
+        {
+          proposalId: body.proposalId,
+          name: job.name,
+          jobId: saved.body.data.jobId,
+        },
+      ]);
+
+      await demoteMember();
+      expect((await create()).status).toBe(404);
+      expect((await list()).body.data.jobs).toEqual([]);
+      expect((await request('GET', '/scheduler/jobs')).body.data).toEqual([
+        expect.objectContaining({ name: job.name }),
       ]);
     } finally {
       await close();

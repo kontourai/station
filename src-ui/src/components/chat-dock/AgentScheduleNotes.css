@@ -229,11 +229,16 @@
 }
 
 .job-proposal-card__actions,
-.job-proposal-card__action-row {
+.job-proposal-card__action-row,
+.job-proposal-card__footer {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-start;
   gap: var(--k-space-2);
+}
+
+.job-proposal-card__footer {
+  align-items: center;
 }
 
 .job-proposal-card[data-compact] .agent-schedule-card__facts {

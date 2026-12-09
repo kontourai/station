@@ -35,11 +35,13 @@ beforeEach(() => {
 });
 afterEach(() => bannerStore.reset());
 
-test('opens local Station facts only on request and closes the panel when selection changes', () => {
+test('opens local Station facts only on request and closes the panel when selection changes', async () => {
   const view = render(<StationDetailsHost />);
   expect(screen.queryByRole('dialog')).toBeNull();
   act(openStationDetails);
-  const details = screen.getByRole('dialog', { name: 'Station details' });
+  const details = await screen.findByRole('dialog', {
+    name: 'Station details',
+  });
   expect(within(details).getByText('Studio Station')).toBeTruthy();
   expect(within(details).getByText('https://station.test')).toBeTruthy();
   expect(
@@ -54,11 +56,11 @@ test('opens local Station facts only on request and closes the panel when select
   view.rerender(<StationDetailsHost />);
   expect(screen.queryByRole('dialog')).toBeNull();
   act(openStationDetails);
-  expect(screen.getByText('Other Station')).toBeTruthy();
+  expect(await screen.findByText('Other Station')).toBeTruthy();
   expect(screen.queryByText('Studio Station')).toBeNull();
 });
 
-test('keeps routine connection information in details and exposes a workspace restriction only while work is blocked', () => {
+test('keeps routine connection information in details and exposes a workspace restriction only while work is blocked', async () => {
   bannerStore.present({
     id: BANNER_IDS.offline,
     priority: BANNER_PRIORITY.connectionTransient,
@@ -73,7 +75,7 @@ test('keeps routine connection information in details and exposes a workspace re
   );
   expect(screen.queryByRole('status')).toBeNull();
   act(openStationDetails);
-  expect(screen.getByText('Check this Station address.')).toBeTruthy();
+  expect(await screen.findByText('Check this Station address.')).toBeTruthy();
   fireEvent.click(
     screen.getByRole('button', { name: 'Close Station details' }),
   );
@@ -93,7 +95,7 @@ test('keeps routine connection information in details and exposes a workspace re
     within(workspace).getByRole('button', { name: 'Review Station' }),
   );
   expect(
-    within(screen.getByRole('dialog')).getByText(
+    within(await screen.findByRole('dialog')).getByText(
       'Request access before resuming work.',
     ),
   ).toBeTruthy();
@@ -101,7 +103,7 @@ test('keeps routine connection information in details and exposes a workspace re
   expect(screen.queryByRole('status')).toBeNull();
 });
 
-test('keeps setup-return guidance and its action in the current workspace instead of Station details', () => {
+test('keeps setup-return guidance and its action in the current workspace instead of Station details', async () => {
   const resume = vi.fn();
   const id = 'chrome:new-chat:setup-return:project-one';
   bannerStore.present({
@@ -129,7 +131,7 @@ test('keeps setup-return guidance and its action in the current workspace instea
   expect(resume).toHaveBeenCalledOnce();
   act(openStationDetails);
   expect(
-    within(screen.getByRole('dialog')).queryByText(
+    within(await screen.findByRole('dialog')).queryByText(
       'Provider setup is ready to resume.',
     ),
   ).toBeNull();

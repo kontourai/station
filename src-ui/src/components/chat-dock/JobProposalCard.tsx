@@ -330,6 +330,18 @@ export function JobProposalCard({
                 </Button>
               }
             />
+          </div>
+          {declineFailed && (
+            <p role="alert">Couldn’t confirm that the proposal was closed.</p>
+          )}
+          <div className="job-proposal-card__footer">
+            {outcome?.kind === 'edited-copy' ? (
+              <p role="status">
+                You created an edited copy. The proposal is still open.
+              </p>
+            ) : (
+              <p>Nothing runs until you create it.</p>
+            )}
             <Button
               variant="ghost"
               disabled={unavailable}
@@ -338,16 +350,6 @@ export function JobProposalCard({
               Not now
             </Button>
           </div>
-          {declineFailed && (
-            <p role="alert">Couldn’t confirm that the proposal was closed.</p>
-          )}
-          {outcome?.kind === 'edited-copy' ? (
-            <p role="status">
-              You created an edited copy. The proposal is still open.
-            </p>
-          ) : (
-            <p>Nothing runs until you create it.</p>
-          )}
         </>
       )}
     </section>

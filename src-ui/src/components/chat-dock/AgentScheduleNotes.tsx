@@ -6,6 +6,7 @@ import {
   AUTOMATION_PROPOSAL_UNTRUSTED_SINCE_COPY,
   type AutomationProposal,
 } from '@kontourai/station-contracts/automation';
+import { stationControlToolName } from '@kontourai/station-contracts/station-control-refusal';
 import { type ReactNode, useId, useState } from 'react';
 import { useAgentSchedule } from '../../hooks/useAgentSchedule';
 import {
@@ -29,6 +30,64 @@ import './AgentScheduleNotes.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { ScheduledCheckBackContext } from '../status/ScheduledCheckBackContext';
 
+/** The station-control tools that change what a chat has scheduled. */
+const SCHEDULE_TOOLS = new Set([
+  'schedule_wake_up',
+  'cancel_wake_up',
+  'propose_job',
+]);
+
+interface SchedulePart {
+  type?: string;
+  toolName?: string;
+  state?: string;
+  args?: unknown;
+  input?: unknown;
+}
+
+/** Whether a tool call's text names a scheduling tool, by the call object. */
+const callNamesScheduleTool = new WeakMap<object, boolean>();
+
+/**
+ * Whether a call is a scheduling tool, or a script that ran one. A script
+ * tool runs Station Control tools inside a single call, so the stream never
+ * shows the scheduling tool as a call of its own; the script's arguments
+ * name it. The arguments are read once per call: a part that was not
+ * updated keeps its object across stream updates.
+ */
+function mayHaveScheduled(part: SchedulePart): boolean {
+  if (SCHEDULE_TOOLS.has(stationControlToolName(part.toolName) ?? ''))
+    return true;
+  let named = callNamesScheduleTool.get(part);
+  if (named === undefined) {
+    const call = JSON.stringify(part.args ?? part.input ?? '');
+    named = [...SCHEDULE_TOOLS].some((tool) => call.includes(tool));
+    callNamesScheduleTool.set(part, named);
+  }
+  return named;
+}
+
+/**
+ * When the chat's schedule may have changed: a turn started or ended (a
+ * check-back sent, a stop), or the running turn finished a call that
+ * scheduled something. Not every streamed event: the summary's event count
+ * moves on every delta, and each move re-read the schedule.
+ */
+export function agentScheduleRefreshKey(
+  openTurnId: string | undefined,
+  parts: readonly SchedulePart[] | undefined,
+): string {
+  const scheduled = (parts ?? []).filter(
+    (part) =>
+      part.type === 'tool-invocation' &&
+      part.state !== 'call' &&
+      part.state !== 'running' &&
+      part.state !== 'partial-call' &&
+      mayHaveScheduled(part),
+  ).length;
+  return `${openTurnId ?? 'idle'}:${scheduled}`;
+}
+
 const wakeUpKey = (wakeUp: AgentWakeUp) => wakeUp.id;
 const proposalKey = (proposal: AgentJobProposal) => proposal.id;
 const automationProposalKey = (proposal: AutomationProposal) => proposal.id;
@@ -42,15 +101,31 @@ const NO_AUTOMATION_PROPOSALS: readonly AutomationProposal[] = [];
  * Rows that arrive or leave while the chat is open grow and collapse in
  * place; nothing shows when nothing is scheduled.
  */
-export function AgentScheduleNotes(props: {
+export function AgentScheduleNotes({
+  children,
+  conversationId,
+  chatAgent,
+  openTurnId,
+  scheduleParts,
+}: {
   children?: ReactNode;
   conversationId: string;
-  refreshKey: string;
   chatAgent?: { name: string; engine?: string };
+  openTurnId?: string;
+  scheduleParts?: readonly SchedulePart[];
 }) {
-  const model = useAgentSchedule(props.conversationId, props.refreshKey);
+  const model = useAgentSchedule(
+    conversationId,
+    agentScheduleRefreshKey(openTurnId, scheduleParts),
+  );
   return (
-    <ScopedScheduleNotes key={model.scheduleScope} model={model} {...props} />
+    <ScopedScheduleNotes
+      key={model.scheduleScope}
+      model={model}
+      chatAgent={chatAgent}
+    >
+      {children}
+    </ScopedScheduleNotes>
   );
 }
 
@@ -72,7 +147,6 @@ function ScopedScheduleNotes({
     declineWakeUp,
     declineProposal,
     scope,
-    scheduleScope,
     createProposalJob,
     readProposalReceipt,
     refreshProposals,
@@ -88,33 +162,26 @@ function ScopedScheduleNotes({
     loaded,
     { transitionExit: true },
   );
-  const [answers, setAnswers] = useState<{
-    scope: string;
-    values: Record<
-      string,
-      { proposal: AgentJobProposal; outcome: JobProposalOutcome }
-    >;
-  }>();
-  const remembered =
-    answers?.scope === scheduleScope ? answers.values : undefined;
+  const [answers, setAnswers] = useState<
+    Record<string, { proposal: AgentJobProposal; outcome: JobProposalOutcome }>
+  >({});
   const remember = (
     proposal: AgentJobProposal,
     outcome: JobProposalOutcome,
   ) => {
-    setAnswers((previous) => ({
-      scope: scheduleScope,
-      values: Object.fromEntries(
+    setAnswers((previous) =>
+      Object.fromEntries(
         Object.entries({
-          ...(previous?.scope === scheduleScope ? previous.values : {}),
+          ...previous,
           [proposal.id]: { proposal, outcome },
         }).slice(-12),
       ),
-    }));
+    );
   };
   const proposals = usePresenceList(
     [
       ...schedule.jobProposals,
-      ...Object.values(remembered ?? {})
+      ...Object.values(answers)
         .filter(
           ({ proposal }) =>
             !schedule.jobProposals.some(({ id }) => id === proposal.id),
@@ -270,11 +337,10 @@ function ScopedScheduleNotes({
             >
               {scope?.isCurrent() && (
                 <JobProposalCard
-                  key={scheduleScope}
                   proposal={item}
                   scope={scope}
                   chatAgent={chatAgent}
-                  outcome={remembered?.[item.id]?.outcome}
+                  outcome={answers[item.id]?.outcome}
                   create={createProposalJob}
                   readReceipt={() => readProposalReceipt(item.id)}
                   onOutcome={(outcome) => {
@@ -644,3 +710,5 @@ function AutomationProposalCard({
     </section>
   );
 }
+
+export default AgentScheduleNotes;

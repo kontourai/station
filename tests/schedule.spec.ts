@@ -1,3 +1,4 @@
+import { copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
@@ -573,6 +574,7 @@ test.describe('Schedule Page', () => {
       .getByRole('link', { name: 'My local model', exact: true })
       .click();
     await expect(page).toHaveURL(/\/customize\/providers\/existing-model$/);
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await page
       .getByRole('textbox', { name: 'Base URL', exact: true })
       .fill('http://127.0.0.1:11435');
@@ -734,12 +736,14 @@ for (const viewport of [
 ]) {
   test(`automation form and proposal at ${viewport.width}px`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize(viewport);
     await seedScheduleCrudApi(page);
     await page.goto('/automations/daily-report');
-    const when = page.getByRole('region', { name: 'When' });
-    await expect(when.getByText(/Every day at/)).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'When', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText(/^Every day at/)).toBeVisible();
     const directory = process.env.STATION_S4_SHOT_DIR;
     async function capture(
       screen: string,
@@ -751,14 +755,21 @@ for (const viewport of [
           (value) => document.documentElement.setAttribute('data-theme', value),
           theme,
         );
+        const filename = `${screen}-${viewport.width}-${theme}.png`;
         await surface.screenshot({
-          path: join(directory, `${screen}-${viewport.width}-${theme}.png`),
+          path: testInfo.outputPath(filename),
           animations: 'disabled',
         });
+        await copyFile(
+          testInfo.outputPath(filename),
+          join(directory, filename),
+        );
       }
     }
     await capture('automation-page', page.getByRole('main'));
     await page.goto('/automations');
+    await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
+    await capture('automations-list', page.getByRole('main'));
     await page
       .getByRole('button', { name: 'New automation', exact: true })
       .click();
@@ -854,5 +865,6 @@ for (const viewport of [
     await expect(
       form.getByRole('button', { name: 'Create edited copy', exact: true }),
     ).toBeVisible();
+    await capture('automation-edited-copy', form);
   });
 }

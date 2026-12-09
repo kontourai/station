@@ -7,6 +7,7 @@ import {
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useOnline } from '../../hooks/useOnline';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
+import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { MessageGlyph } from '../icons/Glyph';
@@ -19,7 +20,6 @@ import {
   HeldReadNote,
   SkeletonList,
 } from '../state';
-import { useSheetGesturesPreview } from '../useResponsiveSheetGesture';
 import {
   type CollapsibleInboxSectionId,
   InboxGroupList,

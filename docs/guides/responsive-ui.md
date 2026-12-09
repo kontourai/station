@@ -60,6 +60,10 @@ level component for a surface with custom chrome; that consumer must supply its
 own overlay positioning/background and panel colors. The shared markers do not
 by themselves produce a complete visual dialog.
 
+Use `startFull` on a dismissible `Dialog` whose phone form should open at full
+height with its footer visible. Its body scrolls within the docked sheet.
+[Initial Full height stylesheet](../../src-ui/src/components/ResponsiveDialogSurface.css).
+
 The `Dialog` body is a keyboard stop only while its content overflows it, so a
 short confirmation tabs through its own controls and a long body can still be
 scrolled from the keyboard. It follows the content as it changes, including a
