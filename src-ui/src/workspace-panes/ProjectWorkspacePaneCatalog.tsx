@@ -15,7 +15,6 @@ import { WORKSPACE_FILE_PREVIEW_PANE_DESCRIPTOR_ID } from '@kontourai/station-co
 import type { WorkspacePaneAvailabilityAction } from '@kontourai/station-contracts/workspace-pane-availability';
 import { WORKSPACE_PLUGIN_DRAFT_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-plugin-draft-pane';
 import { WORKSPACE_SPATIAL_BOARD_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-spatial-board';
-import { Button } from '../components/Button';
 import { Dialog } from '../components/Dialog';
 import { PageCallout } from '../components/PageCallout';
 import { Empty, ErrorState, SkeletonList } from '../components/state';

@@ -44,7 +44,6 @@ const LABEL_READERS = new Set([
   join('views', 'home', 'home-view-model.ts'),
   join('views', 'home', 'home-lane-model.ts'),
   join('views', 'sessions', 'sessions-lane-model.ts'),
-  join('views', 'project-page', 'project-live-work-model.ts'),
   join('components', 'kontour', 'station-tones.ts'),
   join('components', 'status', 'StatusGlyph.tsx'),
   join('contexts', 'open-chats-store.ts'),
@@ -52,7 +51,7 @@ const LABEL_READERS = new Set([
 
 /** Surfaces that print a session's state, each through the ladder. */
 const GUARDED_SURFACES = [
-  join('views', 'project-page', 'ProjectLiveWorkSection.tsx'),
+  join('views', 'project-page', 'ProjectOverviewSection.tsx'),
   join('components', 'session-detail', 'SessionDetailHeader.tsx'),
   join('components', 'chat-dock', 'ChatDockInboxRows.tsx'),
   join('components', 'chat-dock', 'ChatInboxHoverCard.tsx'),

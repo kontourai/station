@@ -222,56 +222,31 @@ describe('ProjectSidebarRow', () => {
     ).toBeNull();
   });
 
-  /**
-   * archive#3202. The number was `aria-hidden` beside a visually-hidden
-   * sentence, so it was announced but never SHOWN in words — "what does the
-   * '6' next to kontour mean?". The label is supplied by the same derivation
-   * that produced the count; the row must render it in both channels and must
-   * not compose a second wording of its own.
-   */
-  test('shows the live-work count and says what it means in both channels', () => {
-    layoutsQueryMock.mockReturnValue({ data: [] });
-    const { container } = render(
+  test('a collapsed project shows its attention count, and the open project puts the count on Tasks', () => {
+    const view = (isActive: boolean) => (
       <ProjectSidebarRow
         project={project}
-        isActive={false}
+        isActive={isActive}
         activeLayout={null}
         collapsed={false}
-        liveCount={3}
-        liveLabel="Needs you: 2 · Running: 1"
-      />,
+        attentionCount={3}
+        waitingOnYou={1}
+      />
     );
-
-    const count = container.querySelector('.sidebar__project-live-count');
-    const label = container.querySelector('.sidebar__project-live-label');
-    expect(count?.textContent).toBe('3');
-    // Visible to a pointer user…
-    expect(count?.getAttribute('title')).toBe('Needs you: 2 · Running: 1');
-    // …announced once to everyone else, and the two are the same sentence.
-    expect(label?.textContent).toBe(count?.getAttribute('title'));
-    expect(count?.getAttribute('aria-hidden')).toBe('true');
+    layoutsQueryMock.mockReturnValue({
+      data: [{ id: 'tasks', slug: 'tasks', name: 'Tasks', type: 'tasks' }],
+    });
+    const { rerender } = render(view(false));
     expect(
-      screen.getByRole('button', {
-        name: /demo project.*needs you: 2 · running: 1/i,
-      }),
+      screen.getByRole('button', { name: /demo project.*needs attention: 3/i }),
     ).toBeTruthy();
-  });
+    expect(screen.queryByText('Tasks')).toBeNull();
 
-  test('renders no badge at all for a project with nothing live', () => {
-    layoutsQueryMock.mockReturnValue({ data: [] });
-    const { container } = render(
-      <ProjectSidebarRow
-        project={project}
-        isActive={false}
-        activeLayout={null}
-        collapsed={false}
-        liveCount={0}
-        liveLabel=""
-      />,
-    );
-
-    expect(container.querySelector('.sidebar__project-live-count')).toBeNull();
-    expect(container.querySelector('.sidebar__project-live-label')).toBeNull();
+    rerender(view(true));
+    expect(screen.queryByText('Needs attention: 3')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: /^Tasks/ }).textContent,
+    ).toContain('1');
   });
 
   test('keeps the hardcoded Board shortcut for a project without the layout', async () => {
