@@ -22,6 +22,9 @@ The messaging core in
 bindings, refusal and delivery receipts, and the per-app kill switch. Migration
 [025-chat-apps.ts](../../src-server/domain/migrations/025-chat-apps.ts) creates
 append-only tables in the existing `<home>/data/orchestration.sqlite` store.
+[The adapter migration](../../src-server/domain/migrations/032-chat-channel-adapters.ts)
+preserves their records and append-only behavior while allowing custom adapter
+ids in the messaging core.
 
 ## What it does and does not do
 

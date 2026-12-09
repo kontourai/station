@@ -1,0 +1,7 @@
+{
+  "revision": "419d83cc980d52ec8656bdaa583da88a138d0710",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the two Chat workspace preview cases against the inline composer model control. Their shared setup now locates that control before checking approvals, and uses Run setup for the preview-off cases. The coverage matrix still describes the same fixture-backed browser journeys. The Playwright sources typechecked.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

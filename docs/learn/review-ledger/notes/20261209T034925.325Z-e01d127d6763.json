@@ -1,0 +1,7 @@
+{
+  "revision": "8fff6292019237e1c04cbe987867c5555b9bc51d",
+
+  "notes": [
+    {"path":"docs/guides/operator-passkeys.md","note":"DevicePairingPanel change (join reader, address-check module) does not touch operator sign-in or passkey handoff from the pairing panel. No prose change.","inputs":["docs/guides/operator-passkeys.md","packages/connect/src/react/DevicePairingPanel.tsx"]}
+  ]
+}
