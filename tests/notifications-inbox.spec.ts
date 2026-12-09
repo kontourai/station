@@ -118,6 +118,16 @@ async function fixture(
   const decisions: unknown[] = [];
   const replies: unknown[] = [];
 
+  await page.route('**/api/feature-previews', (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill({
+      json: {
+        success: true,
+        data: [{ id: 'attention-snooze', label: 'Snooze', enabled: true }],
+      },
+    });
+  });
   await page.route('**/api/system/status', (route) =>
     route.fulfill({
       json: {
@@ -230,6 +240,7 @@ async function fixture(
 
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   const directory = process.env.STATION_INBOX_SCREENSHOT_DIR;
+  await expect(page.locator('.station-startup-frame')).toHaveCount(0);
   await page.screenshot({
     path: testInfo.outputPath(`${name}.png`),
     animations: 'disabled',
@@ -272,6 +283,7 @@ for (const width of [1440, 390]) {
           inbox.getByRole('heading', { name: 'Needs you · 2' }),
         ).toBeVisible();
         await expect(inbox.getByText(command)).toBeVisible();
+        await expect(inbox.getByRole('tab', { name: 'Snoozed' })).toBeVisible();
         const replyInput = inbox.getByRole('textbox', { name: 'Message' });
         await expect(replyInput).toBeEnabled();
         expect((await replyInput.boundingBox())!.width).toBeGreaterThan(180);

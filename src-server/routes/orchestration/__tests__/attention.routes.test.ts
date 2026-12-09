@@ -11,6 +11,7 @@ import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { FileConversationAcknowledgementStore } from '../../../services/orchestration/conversation-acknowledgement-store.js';
+import { PluginLifecycleProposalService } from '../../../services/plugins/plugin-lifecycle-proposals.js';
 import { AttentionProjectionService } from '../../../services/projects/attention-projection.js';
 import { FileAttentionSnoozeStore } from '../../../services/projects/attention-snooze-store.js';
 import { createLogger } from '../../../utils/logger.js';
@@ -353,6 +354,146 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
 
 describe('revision-bound Inbox completion and viewer counts', () => {
   const tempDir = trackTempDirs();
+
+  test('Needs you counts only the viewer’s pending decisions across and outside Projects', async () => {
+    const home = tempDir('inbox-count-');
+    const readerId = 'human:device:inbox-reader';
+    const operatorId = 'human:local:operator';
+    const version = '2026-11-16T09:00:00.000Z';
+    const now = Date.parse(version);
+    const later = '2026-11-16T10:00:00.000Z';
+    const registry = new FeaturePreviewRegistry(
+      home,
+      createLogger({ name: 'inbox-count' }),
+    );
+    const preview = registry.bind({
+      id: 'attention-snooze',
+      label: 'Attention snooze',
+      description: 'Hold a request.',
+    });
+    await registry.setEnabled('attention-snooze', true);
+    const plugins = new PluginLifecycleProposalService(home);
+    await plugins.propose({
+      kind: 'update',
+      pluginName: 'example',
+      rationale: 'Fixture update',
+      author: { principal: 'agent' },
+    });
+    const sessions = [
+      {
+        threadId: 'project-question',
+        lifecycleState: 'needs_input',
+        projectSlug: 'public',
+      },
+      { threadId: 'projectless-question', lifecycleState: 'needs_input' },
+      {
+        threadId: 'private-question',
+        lifecycleState: 'needs_input',
+        projectSlug: 'private',
+      },
+      { threadId: 'earlier-review', lifecycleState: 'review_pending' },
+      { threadId: 'deferred-question', lifecycleState: 'needs_input' },
+      {
+        threadId: 'failed-chat',
+        lifecycleState: 'failed',
+        projectSlug: 'public',
+      },
+    ].map((session) => ({
+      ...session,
+      provider: 'codex',
+      createdAt: version,
+      updatedAt: version,
+      answerability: { answerable: true },
+    }));
+    const acks = new FileConversationAcknowledgementStore(home);
+    const projection = new AttentionProjectionService(
+      { list: () => [] } as never,
+      {
+        listSessionReadModel: async (authority: SessionReadAuthority) =>
+          sessions.filter(
+            (session) =>
+              session.projectSlug !== 'private' ||
+              authority.userId === operatorId,
+          ),
+        readSessionFlowRun: async () => null,
+        readSession: async () => ({ events: [] }),
+      } as never,
+      { getRunConsole: async () => ({ gates: [] }) } as never,
+      undefined,
+      acks,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      plugins,
+      undefined,
+      { store: new FileAttentionSnoozeStore(home), preview, now: () => now },
+    );
+    const app = createAttentionRoutes(projection, {
+      readAuthorityForRequest: (request) =>
+        sessionReadAuthorityFromRequest(
+          request.headers.get('x-test-user') ?? readerId,
+          undefined,
+          undefined,
+        ),
+      viewerIsOperator: (c) => c.req.header('x-test-user') === operatorId,
+    });
+
+    const snooze = await app.request('/needs_input:deferred-question/snooze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ until: later }),
+    });
+    expect(snooze.status).toBe(200);
+    const acknowledged = await app.request(
+      '/review_pending:earlier-review/ack',
+      {
+        method: 'POST',
+      },
+    );
+    expect(acknowledged.status).toBe(200);
+    const reader = (await json(await app.request('/'))).data;
+    expect(reader).toMatchObject({
+      needsYouCount: 2,
+      pendingCount: 3,
+      items: expect.arrayContaining([
+        expect.objectContaining({
+          id: 'needs_input:project-question',
+          projectSlug: 'public',
+        }),
+        expect.objectContaining({ id: 'needs_input:projectless-question' }),
+        expect.objectContaining({
+          id: 'needs_input:deferred-question',
+          snoozedUntil: later,
+        }),
+        expect.objectContaining({
+          id: 'review_pending:earlier-review',
+          acknowledgedAt: expect.any(String),
+        }),
+        expect.objectContaining({ id: 'session-failed:failed-chat' }),
+      ]),
+    });
+    const readerIds = reader.items.map((row: { id: string }) => row.id);
+    expect(readerIds).toHaveLength(5);
+    const operator = (
+      await json(
+        await app.request('/', {
+          headers: { 'x-test-user': operatorId },
+        }),
+      )
+    ).data;
+    expect(operator.needsYouCount).toBe(6);
+    expect(operator.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'needs_input:private-question',
+          projectSlug: 'private',
+        }),
+        expect.objectContaining({ kind: 'plugin-lifecycle-proposal' }),
+      ]),
+    );
+  });
 
   test('a replacement failed turn in the same chat survives completing an older update', async () => {
     const createdAt = '2026-11-16T09:00:00.000Z';
