@@ -384,7 +384,11 @@
 
     "src-ui/src/__tests__/useHeaderViewModel.test.tsx",
 
-    "src-ui/src/__tests__/active-chats-store.test.ts"
+    "src-ui/src/__tests__/active-chats-store.test.ts",
+
+    "src-ui/src/components/chat-dock/severalModelStart.ts",
+
+    "src-ui/src/__tests__/ChatDockSeveralModelStart.test.tsx"
   ],
 
   "checks": [
