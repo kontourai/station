@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 /**
  * archive#223/#332 root-route readiness regression coverage (product bucket, mocked
@@ -192,6 +193,7 @@ async function mockRootRouteHarness(
     // success response is benign for all of these on this route's path.
     await route.fulfill(json({ success: true, data: [] }));
   });
+  await mockShellRecoveryStatus(page);
 }
 
 /** Installs a `MutationObserver` before navigation so the New Project

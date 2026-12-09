@@ -43,6 +43,7 @@ import { Header } from './components/header/Header';
 import { LazyBoundary } from './components/LazyBoundary';
 import { NativeContextMenuGuard } from './components/NativeContextMenuGuard';
 import { ConnectionBannerSource } from './components/notifications/ConnectionBannerSource';
+import { HomeRecoveryBannerSource } from './components/notifications/HomeRecoveryBannerSource';
 import {
   SetupReturnNotice,
   StationDetailsHost,
@@ -821,6 +822,7 @@ function App({
                     />
                   )}
                   <ConnectionBannerSource />
+                  <HomeRecoveryBannerSource />
                   {stationRoutes && (
                     <LazyBoundary
                       load={loadStationRouteLearning}

@@ -307,6 +307,17 @@ export async function tailFixture(
     await fixture.page.addStyleTag({
       content: resolveCssImports(resolve(import.meta.dirname, sheet)),
     });
+  if (classicScrollbars) {
+    await fixture.page.addStyleTag({
+      content: `
+        .chat-dock__body .chat-messages {
+          scrollbar-width: auto;
+          scrollbar-color: auto;
+        }
+        .chat-dock__body .chat-messages::-webkit-scrollbar { width: 12px; }
+      `,
+    });
+  }
   await fixture.page.locator('.chat-input').waitFor();
   return fixture;
 }

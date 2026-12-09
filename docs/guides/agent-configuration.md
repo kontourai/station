@@ -211,6 +211,12 @@ after **Unlock**, and the next update of the plugin replaces it, as the lock
 banner says. To keep such changes, duplicate the Agent as your own. See
 [the overrides](../../src-server/domain/plugin-agent-operator-overrides.ts).
 
+With the `plugin-agent-engine-choice` Feature Preview on, installing a plugin
+records this choice for each of its Agents whose definition names no engine:
+the engine Station's own Agent uses, or another one picked in the install
+preview. With no engine set up, the Agent stays on Station's engine and needs a
+model connection, as before. See [plugin install](../reference/api.md#install-plugin).
+
 The picker writes approval keys as `mcp/<server>/<action>`, with
 `mcp/<server>/*` for future-tool Ask defaults. Legacy names remain readable;
 legacy flattened Always grants cannot override these source Ask defaults.

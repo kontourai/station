@@ -452,6 +452,14 @@ export interface PluginComponent {
   conflict?: ConflictInfo;
   /** False when omission would change the installed package truth. */
   skippable?: boolean;
+  /**
+   * #5995: present on an Agent whose definition names no engine and that has
+   * no engine choice recorded yet, while the `plugin-agent-engine-choice`
+   * Feature Preview is on. The install gives the Agent `defaultConnectionId`
+   * (the engine Station's default Agent uses; `null` keeps Station's own
+   * engine) unless the install request's `agentEngines` names another.
+   */
+  engine?: { defaultConnectionId: string | null };
 }
 
 export interface PluginUpdateRecord {

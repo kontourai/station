@@ -380,13 +380,18 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         {model.docked && (
           <button
             type="button"
+            className="chat-workspace-header__dock-toggle"
             aria-label={chrome.isDockOpen ? 'Hide chat' : 'Show chat'}
+            aria-expanded={chrome.isDockOpen}
             title={chrome.isDockOpen ? 'Hide chat' : 'Show chat'}
+            // The chevron points the way the dock will move: toward its edge
+            // while open, back out of it while collapsed. The button carries
+            // the state, since a glyph renders no attributes of its own.
+            data-placement={chrome.effectiveDockSlotPlacement}
+            data-collapsed={chrome.isDockOpen ? undefined : ''}
             onClick={() => chrome.setRegionOpen(!chrome.isDockOpen)}
           >
-            <ArrowDownGlyph
-              data-placement={chrome.effectiveDockSlotPlacement}
-            />
+            <ArrowDownGlyph />
           </button>
         )}
       </div>

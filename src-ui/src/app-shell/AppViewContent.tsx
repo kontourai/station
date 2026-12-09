@@ -16,6 +16,7 @@ import {
   customizeItemForView,
 } from './destination-registry';
 import { RouteViewBoundary } from './RouteViewBoundary';
+import { loadBuiltinHome } from './shellBootAdmission';
 
 // A pinned item's page carries "Unpin from sidebar" in its header. The chunk
 // loads on a Customize item's own page and draws nothing unless the item is
@@ -70,7 +71,7 @@ const StationPage = lazy(() =>
   })),
 );
 const HomeView = lazy(() =>
-  import('../views/HomeView').then((module) => ({
+  loadBuiltinHome().then((module) => ({
     default: module.HomeView,
   })),
 );

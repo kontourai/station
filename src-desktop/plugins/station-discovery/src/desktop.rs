@@ -1,3 +1,7 @@
+//! Windows and macOS desktop browser for `_station._tcp`. One bounded
+//! implementation serves both: private/link-local IPv4 interfaces only, at
+//! most 32 untrusted hints, a five-second foreground window and confirmed
+//! daemon shutdown before another request can own the scan slot.
 use mdns_sd::{
     instance_name_unescaped, DaemonStatus, IfKind, IfPredicate, RecvTimeoutError, ResolvedService,
     ServiceDaemon, ServiceEvent,
@@ -154,15 +158,25 @@ pub async fn discover(
         Err(status) => return Ok(DiscoveryResult::empty(status)),
     };
     let check = admission.0.clone();
-    let worker = tauri::async_runtime::spawn_blocking(move || {
-        if check() {
-            browse(cancelled)
-        } else {
-            Ok(DiscoveryResult::empty("unavailable"))
-        }
-    })
-    .await;
+    let worker =
+        tauri::async_runtime::spawn_blocking(move || admitted_browse(&*check, cancelled, browse))
+            .await;
     Ok(state.complete(&scan_id, worker.unwrap_or(Err(()))))
+}
+
+/// Rechecks the selected Station's `desktop-nearby` admission immediately
+/// before any multicast socket exists. A refused or unreadable preview returns
+/// `unavailable` without calling the browser.
+fn admitted_browse(
+    admitted: &dyn Fn() -> bool,
+    cancelled: Arc<AtomicBool>,
+    browse: impl FnOnce(Arc<AtomicBool>) -> Result<DiscoveryResult, ()>,
+) -> Result<DiscoveryResult, ()> {
+    if admitted() {
+        browse(cancelled)
+    } else {
+        Ok(DiscoveryResult::empty("unavailable"))
+    }
 }
 
 fn private_ipv4(address: Ipv4Addr) -> bool {
@@ -204,6 +218,12 @@ fn browse(cancelled: Arc<AtomicBool>) -> Result<DiscoveryResult, ()> {
     if cancelled.load(Ordering::Acquire) {
         return Ok(DiscoveryResult::empty("cancelled"));
     }
+    // mdns-sd only logs failed sends, so a denied macOS Local Network
+    // permission would otherwise surface as an ordinary empty scan.
+    #[cfg(target_os = "macos")]
+    if let Some(status) = local_network_refusal(send_probe_query) {
+        return Ok(DiscoveryResult::empty(status));
+    }
     let daemon = match ServiceDaemon::new() {
         Ok(daemon) => daemon,
         Err(_) => return Ok(DiscoveryResult::empty("unavailable")),
@@ -221,6 +241,66 @@ fn browse(cancelled: Arc<AtomicBool>) -> Result<DiscoveryResult, ()> {
         return Ok(DiscoveryResult::empty("cancelled"));
     }
     Ok(result)
+}
+
+/// One PTR question for `_station._tcp.local.`, as a plain mDNS query.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+const PROBE_QUERY: &[u8] = &[
+    0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, // header: one question
+    8, b'_', b's', b't', b'a', b't', b'i', b'o', b'n', // _station
+    4, b'_', b't', b'c', b'p', // _tcp
+    5, b'l', b'o', b'c', b'a', b'l', 0, // local
+    0, 12, 0, 1, // PTR, IN
+];
+
+/// Maps the probe's send error to the panel's `permission-denied` state.
+/// macOS reports a denied Local Network permission on a multicast send as
+/// EHOSTUNREACH, EPERM or EACCES; any other outcome lets the browser run.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn local_network_refusal(
+    send: impl FnOnce() -> Option<std::io::Result<()>>,
+) -> Option<&'static str> {
+    match send()? {
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::HostUnreachable | std::io::ErrorKind::PermissionDenied
+            ) =>
+        {
+            Some("permission-denied")
+        }
+        _ => None,
+    }
+}
+
+/// Sends the probe from an ephemeral socket on the first eligible private
+/// IPv4 interface; `None` when no such interface exists.
+#[cfg(target_os = "macos")]
+fn send_probe_query() -> Option<std::io::Result<()>> {
+    use socket2::{Domain, Protocol, SockAddr, Socket, Type};
+    let interface =
+        if_addrs::get_if_addrs()
+            .ok()?
+            .into_iter()
+            .find_map(|interface| match interface.ip() {
+                std::net::IpAddr::V4(address)
+                    if !interface.is_loopback() && private_ipv4(address) =>
+                {
+                    Some(address)
+                }
+                _ => None,
+            })?;
+    let send = || -> std::io::Result<()> {
+        let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
+        socket.set_multicast_if_v4(&interface)?;
+        socket.set_multicast_ttl_v4(255)?;
+        socket.bind(&SockAddr::from(std::net::SocketAddrV4::new(interface, 0)))?;
+        let group = std::net::SocketAddrV4::new(Ipv4Addr::new(224, 0, 0, 251), 5353);
+        socket
+            .send_to(PROBE_QUERY, &SockAddr::from(group))
+            .map(|_| ())
+    };
+    Some(send())
 }
 
 fn browse_daemon(daemon: &ServiceDaemon, cancelled: &AtomicBool) -> DiscoveryResult {
@@ -334,6 +414,109 @@ mod tests {
             .as_resolved_service();
             assert!(candidate(&service).is_none());
         }
+    }
+
+    #[test]
+    fn refused_admission_returns_unavailable_without_opening_a_browser() {
+        let state = DiscoveryState::default();
+        let cancelled = state.start("refused").unwrap();
+        let browsed = AtomicBool::new(false);
+        let result = admitted_browse(&|| false, cancelled, |_| {
+            browsed.store(true, Ordering::Release);
+            Ok(DiscoveryResult::empty("available"))
+        });
+        assert!(!browsed.load(Ordering::Acquire), "preview-off scan browsed");
+        let result = state.complete("refused", result);
+        assert_eq!(result.status, "unavailable");
+        assert!(result.candidates.is_empty());
+        // The refused request released its slot; an admitted one browses.
+        let cancelled = state.start("admitted").unwrap();
+        let result = admitted_browse(&|| true, cancelled, |_| {
+            browsed.store(true, Ordering::Release);
+            Ok(DiscoveryResult::empty("empty"))
+        });
+        assert!(browsed.load(Ordering::Acquire));
+        assert_eq!(state.complete("admitted", result).status, "empty");
+    }
+
+    /// Live LAN check, never run by default. Advertise one Station first, e.g.
+    /// `dns-sd -R live-check _station._tcp local. 3999 v=1 transport=http`,
+    /// then run with `STATION_DISCOVERY_LIVE_NAME=live-check
+    /// STATION_DISCOVERY_LIVE_PORT=3999 cargo test -p
+    /// tauri-plugin-station-discovery live_ -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs a real _station._tcp advertisement on this LAN"]
+    fn live_browse_finds_a_real_advertisement_and_confirms_shutdown() {
+        let name = std::env::var("STATION_DISCOVERY_LIVE_NAME").expect("live name");
+        let port: u16 = std::env::var("STATION_DISCOVERY_LIVE_PORT")
+            .expect("live port")
+            .parse()
+            .unwrap();
+        // With Local Network access allowed, the macOS probe sends cleanly.
+        #[cfg(target_os = "macos")]
+        assert!(matches!(send_probe_query(), Some(Ok(()))));
+        let started = Instant::now();
+        let result =
+            browse(Arc::new(AtomicBool::new(false))).expect("browser shutdown was not confirmed");
+        let elapsed = started.elapsed();
+        for candidate in &result.candidates {
+            println!("candidate {candidate:?}");
+        }
+        println!("status {} after {elapsed:?}", result.status);
+        assert!(elapsed >= SCAN_DURATION && elapsed < SCAN_DURATION + SHUTDOWN_DURATION);
+        let found = result
+            .candidates
+            .iter()
+            .find(|candidate| candidate.name == name)
+            .expect("advertisement not found");
+        assert_eq!(result.status, "available");
+        assert_eq!(found.port, port);
+        assert_eq!(found.transport, "http");
+        assert!(private_ipv4(found.host.parse().unwrap()));
+        // Confirmed shutdown lets the next request bind again; cancelling it
+        // mid-window still confirms its own daemon shutdown.
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let canceller = {
+            let cancelled = cancelled.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(500));
+                cancelled.store(true, Ordering::Release);
+            })
+        };
+        let started = Instant::now();
+        let again = browse(cancelled).expect("cancelled browser shutdown was not confirmed");
+        canceller.join().unwrap();
+        println!("cancelled rerun finished after {:?}", started.elapsed());
+        assert_eq!(again.status, "cancelled");
+        assert!(again.candidates.is_empty());
+        assert!(started.elapsed() < SCAN_DURATION);
+    }
+
+    #[test]
+    fn local_network_send_refusals_map_to_permission_denied() {
+        use std::io::{Error, ErrorKind};
+        for kind in [ErrorKind::HostUnreachable, ErrorKind::PermissionDenied] {
+            assert_eq!(
+                local_network_refusal(|| Some(Err(Error::from(kind)))),
+                Some("permission-denied"),
+                "{kind:?}"
+            );
+        }
+        // Raw macOS errnos: EPERM 1, EACCES 13, EHOSTUNREACH 65.
+        #[cfg(target_os = "macos")]
+        for code in [1, 13, 65] {
+            assert_eq!(
+                local_network_refusal(|| Some(Err(Error::from_raw_os_error(code)))),
+                Some("permission-denied"),
+                "errno {code}"
+            );
+        }
+        assert_eq!(local_network_refusal(|| Some(Ok(()))), None);
+        assert_eq!(local_network_refusal(|| None), None);
+        for kind in [ErrorKind::AddrNotAvailable, ErrorKind::NetworkUnreachable] {
+            assert_eq!(local_network_refusal(|| Some(Err(Error::from(kind)))), None);
+        }
+        assert_eq!(PROBE_QUERY.len(), 12 + 21 + 4);
     }
 
     #[test]

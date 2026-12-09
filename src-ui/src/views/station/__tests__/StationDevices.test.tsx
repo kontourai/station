@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useAttentionQuery: () => ({ data: { items: [], pendingCount: 0 } }),
   usePairedDevicesQuery: () => ({
     data: state.devices,
     isPending: false,
@@ -63,9 +64,6 @@ vi.mock('../../../hooks/useActiveStationName', () => ({
 }));
 vi.mock('../../../hooks/useIsMobile', () => ({
   useIsMobile: () => state.isMobile,
-}));
-vi.mock('../../../hooks/useAttentionInbox', () => ({
-  useAttentionInbox: () => ({ items: [] }),
 }));
 vi.mock('../../../components/page-frame', () => ({
   PageFrameActions: ({ children }: { children: React.ReactNode }) => children,

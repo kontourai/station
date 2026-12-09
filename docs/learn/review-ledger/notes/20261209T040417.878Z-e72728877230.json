@@ -1,0 +1,9 @@
+{
+  "revision": "16ed7f342bff3dcbf13a2206574c89574d358377",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Followed the SDK reference link through the restored inventory implementation and the unchanged public exports for Session and layout utilities. The guide's authenticated contract and refusal evidence requirements still apply.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the canonical SDK reference after restoring the inventory source link. The public exports and authority contract are unchanged, and the routed consumer tests still cover the moved calls.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}
