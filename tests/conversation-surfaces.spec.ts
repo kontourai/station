@@ -413,7 +413,7 @@ test('attached record fixture requires consent and opens the owned child in the 
     .fill('Continue this exact draft.');
   expect(commands).toEqual([]);
   // One action, no confirmation: Continue adopts and carries the draft.
-  await detail
+  await page
     .getByRole('button', { name: 'Continue in Station', exact: true })
     .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
