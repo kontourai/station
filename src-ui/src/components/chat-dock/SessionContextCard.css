@@ -346,6 +346,14 @@
   font-weight: 600;
 }
 
+/* The worktree's state and its one action, on one line. */
+.session-context-card__worktree {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+}
+
 /* What a discard of the chat's worktree loses, one line each. */
 .session-context-card__losses {
   margin: 0;

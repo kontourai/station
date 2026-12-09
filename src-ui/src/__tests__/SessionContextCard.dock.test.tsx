@@ -1217,7 +1217,11 @@ describe('the chat’s own worktree', () => {
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Discard this chat’s worktree?',
     });
-    expect(dialog.textContent).toContain('station/session/thread-1');
+    // The branch is the Branch row's to show; the dialog says what happens.
+    expect(dialog.textContent).toContain(
+      'The chat cannot continue afterwards.',
+    );
+    expect(dialog.textContent).not.toContain('station/session/thread-1');
     await within(dialog).findByText('Changes that are not committed');
     within(dialog).getByText('Commits that are not on main');
     fireEvent.click(

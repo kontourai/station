@@ -309,7 +309,7 @@ function WorktreeRow({ conversationId }: { conversationId: string }) {
           {settledAgo ? ` · ${settledAgo}` : ''}
         </span>
       ) : (
-        <>
+        <span className="session-context-card__worktree">
           <span className="session-context-card__secondary">
             {unfinished ? 'Discard did not finish' : 'Kept for this chat'}
           </span>
@@ -320,13 +320,13 @@ function WorktreeRow({ conversationId }: { conversationId: string }) {
           >
             Discard
           </Button>
-        </>
+        </span>
       )}
       <ConfirmModal
         isOpen={deciding}
         variant="danger"
         title="Discard this chat’s worktree?"
-        message={`Station removes the folder and the branch ${worktree.branch}, and this chat cannot continue.`}
+        message="Station removes this chat’s folder and branch. The chat cannot continue afterwards."
         details={
           inspection.isPending ? (
             <LoadingDots />
