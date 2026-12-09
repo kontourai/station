@@ -1,8 +1,12 @@
 import type {
-  HtmlReplyPage,
+  HtmlReplyActionTargets,
   HtmlReplyReference,
+  PreparedHtmlReply,
 } from '@kontourai/station-contracts/html-reply';
-import { HTML_REPLY_LIMITS } from '@kontourai/station-contracts/html-reply';
+import {
+  HTML_REPLY_CHOICES_PREVIEW_ID,
+  HTML_REPLY_LIMITS,
+} from '@kontourai/station-contracts/html-reply';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { createLogger } from '../../utils/logger.js';
@@ -10,7 +14,12 @@ import { createLogger } from '../../utils/logger.js';
 const logger = createLogger({ name: 'html-replies' });
 
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
-import { prepareHtmlReply } from '../../services/html-replies.js';
+import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import {
+  htmlReplyChoicesSchema,
+  prepareHtmlReply,
+} from '../../services/html-replies.js';
 import { HtmlReplyRefusal } from '../../services/html-reply-errors.js';
 import type { createHtmlReplyPages } from '../../services/orchestration/html-reply-pages.js';
 import type { StationControlCaller } from '../../tools/station-control-shared.js';
@@ -23,9 +32,17 @@ const htmlReplyInput = z
     theme: z.enum(['light', 'dark']).default('dark'),
   })
   .strict();
+const htmlReplyPublishInput = htmlReplyInput.extend({
+  choices: htmlReplyChoicesSchema.optional(),
+});
 
 export function createHtmlReplyRoutes(deps: {
   pages: ReturnType<typeof createHtmlReplyPages>;
+  choicesPreview?: FeaturePreviewSelector;
+  actions?(
+    sessionId: string,
+    request: Request,
+  ): HtmlReplyActionTargets | undefined;
   isInternalRequest(request: Request): boolean;
   resolveCaller(request: Request): StationControlCaller | null;
   sessionContext(
@@ -34,7 +51,7 @@ export function createHtmlReplyRoutes(deps: {
   capturePublisher?(
     sessionId: string,
   ):
-    | ((conversationId: string, page: HtmlReplyPage) => HtmlReplyReference)
+    | ((conversationId: string, page: PreparedHtmlReply) => HtmlReplyReference)
     | null
     | undefined;
   /** The frame origin, only when this request's client can reach it. */
@@ -47,6 +64,16 @@ export function createHtmlReplyRoutes(deps: {
   ): Promise<unknown>;
 }) {
   const app = new Hono();
+  const choicesEnabled = () =>
+    deps.choicesPreview?.select({
+      enabled: () => true,
+      disabled: () => false,
+    }) ?? false;
+  const disabled = () =>
+    new FeaturePreviewDisabledError(
+      HTML_REPLY_CHOICES_PREVIEW_ID,
+      'Visual reply actions',
+    ).refusal;
   const run = (operation: 'render' | 'preview') => async (c: Context) => {
     c.header('Cache-Control', 'no-store');
     c.header('X-Content-Type-Options', 'nosniff');
@@ -73,7 +100,9 @@ export function createHtmlReplyRoutes(deps: {
       );
     const body = await readBoundedRequestBody(
       c.req.raw,
-      HTML_REPLY_LIMITS.sourceBytes * 6 + 4096,
+      HTML_REPLY_LIMITS.sourceBytes * 6 +
+        4096 +
+        HTML_REPLY_LIMITS.choicesBytes * 6,
     );
     if (body.status !== 'ok')
       return c.json(
@@ -84,7 +113,15 @@ export function createHtmlReplyRoutes(deps: {
         413,
       );
     try {
-      const input = htmlReplyInput.parse(JSON.parse(body.body));
+      const input = (
+        operation === 'render' ? htmlReplyPublishInput : htmlReplyInput
+      ).parse(JSON.parse(body.body));
+      if (
+        'choices' in input &&
+        input.choices !== undefined &&
+        !choicesEnabled()
+      )
+        return c.json(disabled(), 404);
       const page = await prepareHtmlReply(input, owner.cwd);
       if (
         !deps.resolveCaller(c.req.raw) ||
@@ -99,6 +136,7 @@ export function createHtmlReplyRoutes(deps: {
           success: true,
           data: await deps.preview(page, input.width, input.theme),
         });
+      if (page.choices && !choicesEnabled()) return c.json(disabled(), 404);
       return c.json({
         success: true,
         htmlReply: publish
@@ -135,10 +173,15 @@ export function createHtmlReplyRoutes(deps: {
       return c.json({ success: false, error: 'Page not found' }, 404);
     const reference: HtmlReplyReference = { version: 1, sessionId, pageId };
     const page = deps.pages.read(reference);
+    const interactive = choicesEnabled();
     return page
       ? c.json({
           success: true,
-          data: page,
+          data: interactive ? page : { ...page, choices: undefined },
+          ...(interactive ? { interactive: true } : {}),
+          actions: interactive
+            ? deps.actions?.(sessionId, c.req.raw)
+            : undefined,
           frameOrigin: deps.frameOrigin?.(c),
         })
       : c.json({ success: false, error: 'Page not found' }, 404);

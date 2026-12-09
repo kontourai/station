@@ -1,0 +1,11 @@
+{
+  "revision": "91cc0880bff3e4b07878cd880fc8c5fe86d8b135",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Bounded #6087 delta: a listed built-in station-browser is no longer refused by Project tool policy when no catalog integration has the id; the integration store refuses to create or replace a station-browser definition (ConfigLoader.saveIntegration, saveIntegrationConfig, plugin publication), while one stored earlier still loads with a warning, takes probe/OAuth updates, restores and deletes. Grepped this page for station-browser, reserved ids, integration writes and Project tool policy claims; none changes.","inputs":["src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Bounded #6087 delta: a listed built-in station-browser is no longer refused by Project tool policy when no catalog integration has the id; the integration store refuses to create or replace a station-browser definition (ConfigLoader.saveIntegration, saveIntegrationConfig, plugin publication), while one stored earlier still loads with a warning, takes probe/OAuth updates, restores and deletes. Grepped this page for station-browser, reserved ids, integration writes and Project tool policy claims; none changes.","inputs":["src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Bounded #6087 delta: a listed built-in station-browser is no longer refused by Project tool policy when no catalog integration has the id; the integration store refuses to create or replace a station-browser definition (ConfigLoader.saveIntegration, saveIntegrationConfig, plugin publication), while one stored earlier still loads with a warning, takes probe/OAuth updates, restores and deletes. Grepped this page for station-browser, reserved ids, integration writes and Project tool policy claims; none changes.","inputs":["src-server/domain/config-loader-storage.ts"]}
+  ]
+}

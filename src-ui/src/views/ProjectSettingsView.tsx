@@ -60,6 +60,7 @@ import { MemorySection } from './project-settings/MemorySection';
 import { NewChatDefaultsSection } from './project-settings/NewChatDefaultsSection';
 import { OverviewNotificationsSection } from './project-settings/OverviewNotificationsSection';
 import { ProjectCheckoutFreshnessNotice } from './project-settings/ProjectCheckoutFreshnessNotice';
+import { ProjectKeptWorktrees } from './project-settings/ProjectKeptWorktrees';
 import { ProjectLifecycleSection } from './project-settings/ProjectLifecycleSection';
 import { ProjectModelsSection } from './project-settings/ProjectModelsSection';
 import { ProjectPullRequestSettings } from './project-settings/ProjectPullRequestSettings';
@@ -896,6 +897,9 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
                   </select>
                 }
               />
+              {activeSection === 'thread-execution' && (
+                <ProjectKeptWorktrees slug={slug} />
+              )}
             </PageSection>
           </div>
 

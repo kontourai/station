@@ -3,6 +3,7 @@ import type {
   BoardWidget,
 } from '@kontourai/station-contracts/board';
 import { useBoardQuery } from '@kontourai/station-sdk';
+import { PublishedHtmlReply } from '../components/chat/PublishedHtmlReply';
 import { UIBlockRenderer } from '../components/chat/UIBlockRenderer';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import './BoardView.css';
@@ -80,7 +81,14 @@ export function BoardView({ reference }: BoardViewProps) {
                       key={widget.id}
                       className={`board-view__cell board-view__cell--${widget.size}`}
                     >
-                      <UIBlockRenderer block={widget.block} />
+                      {widget.htmlReply ? (
+                        <PublishedHtmlReply
+                          reference={widget.htmlReply}
+                          mode="board"
+                        />
+                      ) : (
+                        <UIBlockRenderer block={widget.block} />
+                      )}
                     </div>
                   ))}
                 </div>

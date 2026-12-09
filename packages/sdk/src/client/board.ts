@@ -9,6 +9,7 @@ import type {
   BoardReference,
   BoardWidgetSize,
 } from '@kontourai/station-contracts/board';
+import type { HtmlReplyReference } from '@kontourai/station-contracts/html-reply';
 import { envelopeError } from './api-error-message';
 import {
   type ClientRequestOptions,
@@ -118,7 +119,12 @@ export interface PinBoardWidgetInput {
 /** `POST /api/board/pin` — refuses (`BoardProvenanceRefusedError`) a claiming block with no `derivedFrom`. */
 export async function pinBoardWidget(
   apiBase: string,
-  input: PinBoardWidgetInput,
+  input:
+    | PinBoardWidgetInput
+    | {
+        readonly reference: BoardReference;
+        readonly htmlReply: HtmlReplyReference;
+      },
   opts?: ClientRequestOptions,
 ): Promise<Board> {
   const response = await mutateJson(
