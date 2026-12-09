@@ -7,7 +7,7 @@ import {
 } from '../app-shell/useShellRecovery';
 import { Button } from '../components/Button';
 import { PageFrame } from '../components/page-frame/PageFrame';
-import { ErrorState, SkeletonList } from '../components/state';
+import { Empty, ErrorState, SkeletonList } from '../components/state';
 import './page-layout.css';
 
 export function SafeModeView({
@@ -36,7 +36,7 @@ export function SafeModeView({
   const failedSurface = failedSlot === 'home' ? 'Home' : 'Inbox/Chat';
 
   return (
-    <main>
+    <main className="content-view">
       <PageFrame
         routeIdentity={SAFE_MODE_PATH}
         spec={{
@@ -83,7 +83,7 @@ export function SafeModeView({
                 }
               />
             ) : plugins.data.length === 0 ? (
-              <p>No plugins installed.</p>
+              <Empty label="No plugins installed." />
             ) : (
               <ul className="content-stack" aria-label="Installed plugins">
                 {plugins.data.map((plugin) => {

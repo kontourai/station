@@ -6,6 +6,8 @@ const pluginName = 'shell-safe-mode-test';
 const homeModule = /\/assets\/HomeView-[^/]+\.js(?:\?|$)/;
 const browserBundle = /\/api\/plugins\/[^/]+\/bundle\.(?:js|css)(?:\?|$)/;
 
+test.use({ serviceWorkers: 'block' });
+
 test('a missing required Home module opens the plugin manager before any plugin fetch', async ({
   authenticatedRequest,
   page,
@@ -33,7 +35,8 @@ test('a missing required Home module opens the plugin manager before any plugin 
     const observedModule = page.waitForResponse(homeModule);
     const observedPlugin = page.waitForRequest(
       (request) =>
-        browserBundle.test(request.url()) && request.url().includes(pluginName),
+        new URL(request.url()).pathname ===
+        `/api/plugins/${pluginName}/bundle.js`,
     );
     await page.goto('/');
     expect((await observedModule).ok()).toBe(true);
@@ -54,13 +57,13 @@ test('a missing required Home module opens the plugin manager before any plugin 
       if (browserBundle.test(request.url())) requests.push(request.url());
     });
     await page.reload();
+    await expect.poll(() => failedLoads).toBeGreaterThan(0);
     await expect(
       page.getByRole('heading', { name: 'Safe mode' }),
     ).toBeVisible();
     await expect(
       page.getByText('Home could not load.', { exact: false }),
     ).toBeVisible();
-    expect(failedLoads).toBeGreaterThan(0);
     await expect(
       page.getByRole('heading', { name: 'Installed plugins' }),
     ).toBeVisible();
