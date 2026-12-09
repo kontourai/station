@@ -584,7 +584,9 @@ test.describe('Project forms', () => {
       await expect(overlay).toHaveCSS('height', '360px');
       await expect(overlay).toHaveCSS('overflow', 'hidden');
 
-      await page.locator('#new-project-name').fill('Keyboard-safe project');
+      const name = page.getByRole('textbox', { name: 'Name', exact: true });
+      await name.click();
+      await name.fill('Keyboard-safe project');
       await page.getByRole('radio', { name: /^A folder/ }).check();
       await page
         .getByPlaceholder('~/code/my-project')
@@ -593,9 +595,7 @@ test.describe('Project forms', () => {
       await expect(
         page.getByRole('button', { name: 'Browse all' }),
       ).toHaveCount(0);
-      await expect(page.locator('#new-project-name')).toHaveValue(
-        'Keyboard-safe project',
-      );
+      await expect(name).toHaveValue('Keyboard-safe project');
       await expect(page.getByPlaceholder('~/code/my-project')).toHaveValue(
         '/tmp/keyboard-safe',
       );

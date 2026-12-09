@@ -613,7 +613,9 @@ test.describe('Project Navigation', () => {
     page,
   }) => {
     await page.goto('/projects/new');
-    await page.locator('#new-project-name').fill('Delivery notes');
+    const name = page.getByRole('textbox', { name: 'Name', exact: true });
+    await name.click();
+    await name.fill('Delivery notes');
     // Drive the tiles the way a person does: click what is drawn.
     const tile = (title: string) =>
       page.locator('.new-project-modal__intent', { hasText: title });
@@ -622,9 +624,7 @@ test.describe('Project Navigation', () => {
       .getByPlaceholder('~/code/my-project')
       .fill('/tmp/delivery-notes');
     await tile('Start empty').click();
-    await expect(page.locator('#new-project-name')).toHaveValue(
-      'Delivery notes',
-    );
+    await expect(name).toHaveValue('Delivery notes');
     await tile('A folder').click();
     await expect(page.getByPlaceholder('~/code/my-project')).toHaveValue(
       '/tmp/delivery-notes',
