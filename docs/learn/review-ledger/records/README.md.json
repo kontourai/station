@@ -48,7 +48,11 @@
 
     "docs/guides/plugins.md",
 
-    "docs/strategy/constitution.md"
+    "docs/strategy/constitution.md",
+
+    "docs/reference/verification-receipts.md",
+
+    "src-ui/src/views/task-workspace/TaskRoomVerification.tsx"
   ],
 
   "checks": [

@@ -936,6 +936,8 @@ export class StrandsFramework {
           })
         : await createStrandsManagedModel({
             providerConnection: binding.providerConnection,
+            modelConnectionFailover:
+              config.dispatchEvidenceSource?.modelConnectionFailover,
             modelId: binding.modelId,
             spec,
             appConfig: config.appConfig,

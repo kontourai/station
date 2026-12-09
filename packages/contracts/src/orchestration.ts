@@ -1369,7 +1369,13 @@ export interface OrchestrationEngineStartWaitFrame {
   pendingStart?: true;
 }
 
+export interface WorkspaceFileCollision {
+  otherSessionId: string;
+  paths: string[];
+}
+
 export interface OrchestrationSessionSummary extends ProviderSession {
+  workspaceFileCollisions?: WorkspaceFileCollision[];
   /** Soonest armed check-back in this conversation; approval proposals are excluded. */
   nextWakeUpAt?: string;
   /** Aggregate owned execution activity; the parent's own event fold is retained. */
