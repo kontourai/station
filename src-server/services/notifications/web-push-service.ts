@@ -7,7 +7,9 @@
  * this class only classifies one send's outcome (sent/gone/error) so the
  * caller never has to inspect a `WebPushError` directly.
  */
+
 import type { WebPushSubscription } from '@kontourai/station-contracts';
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import * as webpush from 'web-push';
 import type { VapidKeyPair } from './vapid-key-service.js';
 
@@ -18,6 +20,7 @@ export interface WebPushPayload {
   body?: string;
   category: string;
   notificationId: string;
+  allowedDecisions?: AllowedApprovalDecision['decision'][];
   /** Deep link the service worker focuses-or-opens on tap. */
   url: string;
   apiBase?: string;

@@ -47,12 +47,12 @@
  */
 
 import { createHash } from 'node:crypto';
-import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import type {
   Notification,
   NotificationEnvelopeV1,
   NotificationUrgency,
 } from '@kontourai/station-contracts/notification';
+import { notificationApprovalDecisionIds } from '@kontourai/station-contracts/notification';
 import { errorMessage } from '../../../utils/error-message.js';
 import { sealApnsAlert } from '../agent-activity-seal.js';
 import type {
@@ -382,16 +382,13 @@ export function composeApnsAlertPlaintext(input: {
         }
       : {}),
   };
-  const choices =
-    input.notification.source === 'approval-inbox'
-      ? readAllowedApprovalDecisions(
-          input.notification.metadata?.allowedDecisions,
-        )
-      : undefined;
-  if (choices)
-    base.allowedDecisions = [
-      ...new Set(choices.map(({ decision }) => decision)),
-    ].join(',');
+  const choices = input.notification.source
+    ? notificationApprovalDecisionIds({
+        source: input.notification.source,
+        metadata: input.notification.metadata,
+      })
+    : undefined;
+  if (choices) base.allowedDecisions = choices.join(',');
   if (input.hideContent) return JSON.stringify(base);
   // Display form (#3382); every cut, here and below, re-bounds the raw text
   // so it ends in "…" and keeps the title's "(+N lines)" count.

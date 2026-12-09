@@ -62,6 +62,17 @@ export function actionsFromApprovalDecisions(
     }));
 }
 
+export function notificationApprovalDecisionIds(
+  notification: Pick<Notification, 'source' | 'metadata'>,
+): AllowedApprovalDecision['decision'][] | undefined {
+  if (notification.source !== APPROVAL_INBOX_NOTIFICATION_SOURCE)
+    return undefined;
+  const choices = readAllowedApprovalDecisions(
+    notification.metadata?.allowedDecisions,
+  );
+  return choices && [...new Set(choices.map(({ decision }) => decision))];
+}
+
 /** Approval inbox buttons always come from the published choice list. */
 export function publishedNotificationActions(
   notification: Pick<Notification, 'source' | 'actions' | 'metadata'>,

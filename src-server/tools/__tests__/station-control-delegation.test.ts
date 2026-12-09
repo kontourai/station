@@ -6529,14 +6529,22 @@ describe('bound answers to a delegated input request (delegatedInputAnswers)', (
       'task-alpha',
       hostedAuthority('alpha'),
     );
-    (detail as { events: unknown[] }).events.push({
-      method: 'request.opened',
-      provider: 'claude',
-      requestId: 'request-reports',
-      eventId: 'event-reports',
-      requestType: 'approval',
-      payload: { toolName: 'mcp__reports__read', singleCallApproval: true },
-    });
+    const { publishApprovalDecisions } = await import(
+      '../../services/orchestration/approval-choices.js'
+    );
+    (detail as { events: unknown[] }).events.push(
+      publishApprovalDecisions({
+        method: 'request.opened',
+        threadId: 'task-alpha',
+        createdAt: '2026-12-09T00:00:00Z',
+        title: 'Read reports',
+        provider: 'claude',
+        requestId: 'request-reports',
+        eventId: 'event-reports',
+        requestType: 'approval',
+        payload: { toolName: 'mcp__reports__read', singleCallApproval: true },
+      }),
+    );
     const { observeDelegatedTask } = await import(
       '../station-control-delegation.js'
     );
@@ -6547,6 +6555,11 @@ describe('bound answers to a delegated input request (delegatedInputAnswers)', (
     expect(snapshot.pendingRequest).toMatchObject({
       id: 'request-reports',
       singleCallApproval: true,
+      allowedDecisions: [
+        expect.objectContaining({ decision: 'accept' }),
+        expect.objectContaining({ decision: 'decline' }),
+        { decision: 'cancel' },
+      ],
     });
   });
 

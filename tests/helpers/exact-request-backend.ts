@@ -88,9 +88,10 @@ export async function exactRequestBackend(
     logger: { debug() {}, warn() {} },
   });
   const logger = { debug() {}, warn() {} };
-  const notifications = projectSlug
-    ? new NotificationService(eventBus, dirname(databasePath))
-    : undefined;
+  const notifications =
+    projectSlug || approval
+      ? new NotificationService(eventBus, dirname(databasePath))
+      : undefined;
   const provider = notifications
     ? new ApprovalInboxNotificationProvider({
         approvalRegistry: { has: () => false, resolve: () => false },
@@ -141,31 +142,7 @@ export async function exactRequestBackend(
     undefined,
   );
   const attention = new AttentionProjectionService(
-    notifications ?? {
-      list: async () =>
-        approval
-          ? [
-              {
-                id: 'browser-approval',
-                source: 'approval-inbox',
-                status: 'delivered',
-                category: 'approval-request',
-                priority: 'high',
-                title: 'Fixture approval',
-                createdAt: now,
-                updatedAt: now,
-                metadata: {
-                  threadId: session.threadId,
-                  sessionId: session.threadId,
-                  sessionKind: 'runtime',
-                  requestKind: 'orchestration',
-                  requestId: 'browser-request',
-                  requestEventId: currentEvent,
-                },
-              },
-            ]
-          : [],
-    },
+    notifications ?? { list: async () => [] },
     service,
     { getRunConsole: async () => ({ gates: [] }) } as never,
     undefined,
@@ -202,6 +179,8 @@ export async function exactRequestBackend(
     async (route) => {
       const request = route.request();
       const url = new URL(request.url());
+      if (url.pathname === '/api/attention')
+        await notifications?.drainAsyncDispatch();
       const response = await app.request(url.pathname + url.search, {
         method: request.method(),
         headers: request.headers(),

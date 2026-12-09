@@ -70,7 +70,6 @@
  *   approval. An approval in an ephemeral (webhook) session, a stopped turn,
  *   and any other registry approval are unmarked and carried.
  */
-import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import {
   type NativePushNotificationData,
   type NativePushNotificationPlaintext,
@@ -79,7 +78,7 @@ import type {
   Notification,
   NotificationEnvelopeV1,
 } from '@kontourai/station-contracts/notification';
-import { APPROVAL_INBOX_NOTIFICATION_SOURCE } from '@kontourai/station-contracts/notification';
+import { notificationApprovalDecisionIds } from '@kontourai/station-contracts/notification';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
 import { classifyNotificationCategory } from '@kontourai/station-shared/notification-priority';
 import { errorMessage } from '../../../utils/error-message.js';
@@ -230,19 +229,10 @@ export class FcmAlertChannel implements DeliveryChannel {
     const urgent =
       envelope.urgency === 'attention' || envelope.urgency === 'failed';
     const route = nativeSessionReference(notification, envelope);
-    const choices =
-      notification.source === APPROVAL_INBOX_NOTIFICATION_SOURCE
-        ? readAllowedApprovalDecisions(notification.metadata?.allowedDecisions)
-        : undefined;
+    const choices = notificationApprovalDecisionIds(notification);
     return this.#sendAll(notification.id, to, urgent, (hideContent) => ({
       kind: 'alert',
-      ...(choices
-        ? {
-            allowedDecisions: [
-              ...new Set(choices.map(({ decision }) => decision)),
-            ].join(','),
-          }
-        : {}),
+      ...(choices ? { allowedDecisions: choices.join(',') } : {}),
       ...fitContent(
         hideContent ? HIDDEN_TITLE : notification.title,
         hideContent ? HIDDEN_BODY : notification.body,
