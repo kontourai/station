@@ -103,12 +103,7 @@ let registrations = 0;
  * Its commit runs after the history write succeeds, so a rejected write
  * leaves the store's index in place.
  */
-interface EntryAdoption {
-  state: Record<string, unknown>;
-  commit: () => void;
-}
-
-type EntryAdopter = (state: Record<string, unknown>) => EntryAdoption;
+type EntryAdopter = (state: Record<string, unknown>) => () => void;
 
 let adoptCollapsedEntry: EntryAdopter | null = null;
 
@@ -219,13 +214,9 @@ function replaceAdoptedEntry(
   state: Record<string, unknown>,
   adopt?: EntryAdopter | null,
 ) {
-  const adoption = adopt?.(state);
-  window.history.replaceState(
-    adoption?.state ?? state,
-    '',
-    window.location.href,
-  );
-  adoption?.commit();
+  const commit = adopt?.(state);
+  window.history.replaceState(state, '', window.location.href);
+  commit?.();
 }
 
 /**
@@ -399,10 +390,7 @@ function skipClosedEntry(
  * reader fragment returns to the linked chat's entry first. Back past the
  * layer's own entry closes it.
  */
-function landedOnFragmentEntry(
-  layer: DialogHistoryEntry,
-  pageUrl = layer.pushedUrl,
-) {
+function landedOnFragmentEntry(layer: DialogHistoryEntry, sourceUrl?: URL) {
   // The entry this layer sits over carries its beneath stamp. It is the entry
   // a Back off the layer lands on, whatever else it carries: a fragment stamp
   // an earlier registration of the same layer left on it does not make it a
@@ -415,7 +403,7 @@ function landedOnFragmentEntry(
     return true;
   if (window.history.state != null) return false;
   if (!layer.stamped && window.location.href === layer.pushedUrl) return false;
-  const page = new URL(pageUrl, window.location.href);
+  const page = sourceUrl ?? new URL(layer.pushedUrl, window.location.href);
   return (
     window.location.origin === page.origin &&
     window.location.pathname === page.pathname
@@ -439,18 +427,15 @@ function layersLeftBehind(landed: number | undefined): DialogHistoryEntry[] {
 }
 
 function stampFragmentEntry(layer: DialogHistoryEntry, adopt?: EntryAdopter) {
+  const state: Record<string, unknown> = {
+    [DIALOG_FRAGMENT_KEY]: layer.token,
+  };
+  if (adopt) {
+    state[DIALOG_HISTORY_KEY] = layer.id;
+    state[DIALOG_INDEXED_KEY] = true;
+  }
   try {
-    replaceAdoptedEntry(
-      {
-        ...plainState(window.history.state),
-        [DIALOG_FRAGMENT_KEY]: layer.token,
-        ...(adopt && {
-          [DIALOG_HISTORY_KEY]: layer.id,
-          [DIALOG_INDEXED_KEY]: true,
-        }),
-      },
-      adopt,
-    );
+    replaceAdoptedEntry(state, adopt);
   } catch {
     // A rejected write leaves the entry recognizable by its lack of state.
   }
@@ -482,7 +467,7 @@ export function adoptDialogFragmentEntry(
       landed !== undefined &&
       landed !== departed + 1) ||
     layersLeftBehind(landed).length > 0 ||
-    !landedOnFragmentEntry(top, sourceUrl.href)
+    !landedOnFragmentEntry(top, sourceUrl)
   )
     return;
 

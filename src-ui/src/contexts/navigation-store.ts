@@ -531,13 +531,8 @@ class NavigationStore {
         new URL(this.navigationHref),
         (state) =>
           this.adoptNextEntry(
-            {
-              ...state,
-              [TRANSCRIPT_CHAT_LINK_KEY]: true,
-              [TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY]:
-                readerNavigationEntryIndex(linkedSource) ?? this.historyIndex,
-            },
-            true,
+            state,
+            readerNavigationEntryIndex(linkedSource) ?? this.historyIndex,
           ),
       );
     }
@@ -737,25 +732,22 @@ class NavigationStore {
    * A fragment has no index and a collapsed dialog inherited the index below
    * it. Assigning the next index gives Back a delta of one for either entry.
    *
-   * Deriving the state and advancing the index are separated so the caller can
-   * order the advance after its history write succeeds; this store stays the
-   * only writer of `historyIndex`, but it is no longer the one that decides
-   * when the write counted.
+   * The caller supplies a fresh state object. The store advances its own index
+   * only when the caller commits the successful history write.
    */
   private adoptNextEntry(
     state: Record<string, unknown>,
-    pushed = false,
-  ): {
-    state: Record<string, unknown>;
-    commit: () => void;
-  } {
+    readerIndex?: number,
+  ): () => void {
     const nextIndex = this.historyIndex + 1;
-    return {
-      state: { ...state, [NAVIGATION_INDEX_KEY]: nextIndex },
-      commit: () => {
-        this.historyIndex = nextIndex;
-        if (pushed) this.pruneForwardLocations();
-      },
+    if (readerIndex !== undefined) {
+      state[TRANSCRIPT_CHAT_LINK_KEY] = true;
+      state[TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY] = readerIndex;
+    }
+    state[NAVIGATION_INDEX_KEY] = nextIndex;
+    return () => {
+      this.historyIndex = nextIndex;
+      if (readerIndex !== undefined) this.pruneForwardLocations();
     };
   }
 
@@ -1066,10 +1058,9 @@ class NavigationStore {
     const nextIndex = options?.replace
       ? this.historyIndex
       : this.historyIndex + 1;
-    const nextHistoryState: Record<string, unknown> = {
-      ...withoutDialogStamps(window.history.state ?? {}),
-      [NAVIGATION_INDEX_KEY]: nextIndex,
-    };
+    const currentHistoryState = window.history.state;
+    const nextHistoryState = withoutDialogStamps(currentHistoryState ?? {});
+    nextHistoryState[NAVIGATION_INDEX_KEY] = nextIndex;
     // A dialog's same-URL Back marker belongs only to the entry on which the
     // dialog opened. Carrying it into a new route makes ordinary dialog
     // cleanup treat the destination as its own marker and immediately Back
@@ -1090,7 +1081,7 @@ class NavigationStore {
       delete nextHistoryState[DIALOG_HISTORY_KEY];
     } else if (
       !options?.replace ||
-      window.history.state?.[DIALOG_INDEXED_KEY] === true
+      currentHistoryState?.[DIALOG_INDEXED_KEY] === true
     ) {
       nextHistoryState[DIALOG_INDEXED_KEY] = true;
     }
