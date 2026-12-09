@@ -48,6 +48,10 @@ import { useProjects } from '../contexts/ProjectsContext';
 import { toastStore, useNotificationHistory } from '../contexts/ToastContext';
 import { useAttentionInbox } from '../hooks/useAttentionInbox';
 import { useIsMobile } from '../hooks/useIsMobile';
+import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../lib/startup-presentation';
 import { attentionKindLabel } from '../utils/attention';
 import { notificationCategoryLabel } from '../utils/notificationLabels';
 import {
@@ -431,7 +435,10 @@ function SnoozedSection({
 }) {
   const focusedRow = useRef<HTMLLIElement>(null);
   useEffect(() => {
-    if (focusedItemId) focusedRow.current?.focus();
+    if (!focusedItemId) return;
+    const focusRow = () => focusedRow.current?.focus();
+    if (initialStartupIsActive()) return afterInitialStartup(focusRow);
+    focusRow();
   }, [focusedItemId]);
   return (
     <PageSection
