@@ -13,6 +13,7 @@
 
 import {
   JoinDevicePairingPanel,
+  type PairingResult,
   useConnections,
 } from '@kontourai/station-connect';
 import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
@@ -73,6 +74,32 @@ export function MobileWelcomeBoundary({ children }: { children: ReactNode }) {
   // Keep the application query tree unmounted until there is a real target.
   // The connection manager and pending pairing owner live outside this boundary.
   return (
+    <MobileWelcome
+      productName={profile.productName || 'Station'}
+      pairingError={pairingError}
+      onPaired={handlePaired}
+      onOpenSample={() => setSampleOpen(true)}
+    />
+  );
+}
+
+/**
+ * The welcome itself, without the boundary's decisions about when to show it.
+ * It needs no Station connection, so the component catalog renders it in a
+ * browser, where the boundary never shows (it is phone-only).
+ */
+export function MobileWelcome({
+  productName,
+  pairingError,
+  onPaired,
+  onOpenSample,
+}: {
+  productName: string;
+  pairingError?: string;
+  onPaired: (result: PairingResult) => void | Promise<void>;
+  onOpenSample: () => void;
+}) {
+  return (
     <main className="mobile-welcome" aria-labelledby="mobile-welcome-title">
       <div className="mobile-welcome__content">
         <p className="mobile-welcome__eyebrow">Station on your phone</p>
@@ -127,9 +154,10 @@ export function MobileWelcomeBoundary({ children }: { children: ReactNode }) {
           <JoinDevicePairingPanel
             layout="card"
             initialMode="manual"
-            hostAppName={profile.productName || 'Station'}
+            hostAppName={productName}
             originIsStation={false}
-            onPaired={handlePaired}
+            focusOnOpen={false}
+            onPaired={onPaired}
             onCancel={() => undefined}
           />
         </section>
@@ -183,11 +211,7 @@ export function MobileWelcomeBoundary({ children }: { children: ReactNode }) {
         </p>
         <p className="mobile-welcome__footnote">
           You can also{' '}
-          <Button
-            variant="ghost"
-            tone="link"
-            onClick={() => setSampleOpen(true)}
-          >
+          <Button variant="ghost" tone="link" onClick={onOpenSample}>
             look around a sample
           </Button>{' '}
           before connecting.

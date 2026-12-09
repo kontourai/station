@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -4084,6 +4085,53 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
     );
     return { request, created, deleted };
   }
+
+  test.each([
+    ['stable', 'Station', /^station-stable:\/\/pair\?/],
+    ['nightly', 'Station Nightly', /^station-nightly:\/\/pair\?/],
+  ] as const)(
+    'says under the QR code which app it opens, %s, and Change reaches the choice (#6048)',
+    async (channel, appName, link) => {
+      const { request } = quickPairRequest();
+      render(
+        <HostDevicePairingPanel
+          quickPair
+          apiBase="http://127.0.0.1:3774"
+          publicEndpoint="http://127.0.0.1:3774"
+          getCredential={() => 'device'}
+          request={request}
+          onCancel={vi.fn()}
+          initialClientChannel={channel}
+        />,
+      );
+      const qr = await screen.findByTestId('pairing-qr');
+      // The line names the app the link in the QR code opens.
+      expect(qr.getAttribute('data-payload')).toMatch(link);
+      const opens = screen.getByTestId('pairing-qr-opens');
+      expect(opens.textContent).toBe(
+        `Scan it with your phone’s Camera app. Opens ${appName}. Change`,
+      );
+      const more = screen.getByText('More options').closest('details')!;
+      expect(more.open).toBe(false);
+      fireEvent.click(
+        within(opens).getByRole('button', {
+          name: 'Change which app the QR code opens',
+        }),
+      );
+      expect(more.open).toBe(true);
+      const select = screen.getByLabelText(
+        'Pairing client channel',
+      ) as HTMLSelectElement;
+      expect(document.activeElement).toBe(select);
+      // Choosing the other app changes the line and the link together.
+      fireEvent.change(select, {
+        target: { value: channel === 'stable' ? 'nightly' : 'stable' },
+      });
+      expect(screen.getByTestId('pairing-qr-opens').textContent).toContain(
+        channel === 'stable' ? 'Opens Station Nightly.' : 'Opens Station.',
+      );
+    },
+  );
 
   test('opens straight to a pairing code on the best reachable route', async () => {
     const { request, created } = quickPairRequest();

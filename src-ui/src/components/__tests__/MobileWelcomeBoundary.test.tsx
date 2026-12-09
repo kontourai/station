@@ -206,6 +206,9 @@ describe('fresh phone connection entry', () => {
       expect(
         within(card).getByRole('textbox', { name: 'Station address' }),
       ).toBeTruthy();
+      // Opening the welcome leaves the Camera steps in view: nothing is
+      // focused, so the keyboard does not rise over them.
+      expect(document.activeElement).toBe(document.body);
       expect(onOpen).not.toHaveBeenCalled();
     } finally {
       window.removeEventListener(OPEN_CONNECTIONS_MODAL_EVENT, onOpen);

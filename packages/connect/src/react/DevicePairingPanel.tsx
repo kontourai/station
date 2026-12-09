@@ -455,6 +455,7 @@ export function JoinDevicePairingPanel({
   layout = 'dialog',
   onAddressChange,
   onAddressRefused,
+  focusOnOpen = true,
 }: {
   onPaired: (result: PairingResult) => void | Promise<void>;
   onCancel: () => void;
@@ -543,6 +544,13 @@ export function JoinDevicePairingPanel({
    * its own rows, so the panel leaves that button out of its block.
    */
   onAddressRefused?: (pageAddress: string | null) => void;
+  /**
+   * Put the cursor in the first empty field when code entry opens. A screen
+   * that leads with something else above the card (the phone welcome's Camera
+   * app steps, #6048) turns it off, so opening it neither scrolls past those
+   * steps nor raises the keyboard.
+   */
+  focusOnOpen?: boolean;
 }) {
   const currentRequestScope = useRef('');
   currentRequestScope.current = JSON.stringify([
@@ -663,6 +671,9 @@ export function JoinDevicePairingPanel({
   // already known. Nothing moves when both are prefilled.
   useEffect(() => {
     if (mode !== 'manual') return;
+    // Only the mode it opened in stays unfocused; switching to typing later,
+    // or a scan falling back to it, is the person's own act.
+    if (!focusOnOpen && mode === initialMode && !fellBackToTyping) return;
     // After a scan fell back to typing the person came for the code: go to it.
     const field = fellBackToTyping
       ? manualCodeRef.current
@@ -672,7 +683,7 @@ export function JoinDevicePairingPanel({
           ? manualCodeRef.current
           : null;
     field?.focus();
-  }, [mode, fellBackToTyping]);
+  }, [mode, fellBackToTyping, focusOnOpen, initialMode]);
   // The address typed, as the origin a request would go to; null until it is
   // one. Wherever a code is typed the Station is asked first: a Station too
   // old to answer reads as unchecked, so nothing is lost by always asking.

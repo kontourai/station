@@ -282,6 +282,31 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
 });
 
 describe('the connect screen’s form (first-run-09 and 10)', () => {
+  test('opens with the cursor in the address unless the screen asks it not to (#6048)', () => {
+    const first = render(
+      <JoinDevicePairingPanel
+        layout="card"
+        initialMode="manual"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', { name: 'Station address' }),
+    );
+    first.unmount();
+    render(
+      <JoinDevicePairingPanel
+        layout="card"
+        initialMode="manual"
+        focusOnOpen={false}
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    screen.getByRole('textbox', { name: 'Station address' });
+    expect(document.activeElement).toBe(document.body);
+  });
   function openCard() {
     render(
       <JoinDevicePairingPanel
