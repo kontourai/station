@@ -195,12 +195,12 @@ draft** only while `prompt-links` is on, so by default the current composer
 has no **⋯**.
 
 The Project comparison captures also precede the shared Project Room and
-Overview-first navigation. They retain their original revisions. Direct Agent
-chat now stays in Home/the dock; Project Room speech is shared discussion and
-only an explicit Agent request starts Agent work. Files & connections contains
-source and workspace controls, with specialist management still in Settings.
+Overview-first navigation. They retain their original revisions. Overview starts a direct Agent chat or helps shape a Task for the current
+Project. Project Room speech is shared discussion. An explicit Agent request
+starts Agent work there. Files holds source controls, while Workspace in
+Project Settings controls where work starts.
 
-Home and the chat dock share one start composer (`StartComposer`, driven in
+Home, Project Overview and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
 control beside Start inside the message box, and a Station/location line below
 it. First-run Home uses **Start your first conversation**. Station's one-sentence
@@ -635,12 +635,11 @@ keeps both prompts and chunk-load errors outside the clipped mobile toolbar,
 with focus entry and click-away dismissal. A chunk-load error leaves the
 workspace visible and offers an in-place Retry or a full-page Reload.
 
-The Project header leads with its name, description and observed Git branch,
-and with the `project-coordination` preview on, the Project's one-line goal.
-Files & connections holds source controls and the **Where Agent work starts**
-workspace selector; specialist management remains in Project Settings. A branch badge does not claim a GitHub integration or whole
-Project synchronization: portable Project identity and per-Station resource
-bindings remain separate from Git content synchronization.
+The desktop Project bar shows the project name, icon and observed Git
+branch. Both desktop and phone offer Overview, Tasks, app views, Files and
+Settings. Project Overview uses the shared Start composer with the project
+fixed. A branch badge reports local Git status. Portable Project identity and
+per-Station resource bindings are separate from Git content synchronization.
 
 **Build with chat** on a Personal Board offers a removable composer draft in
 a new, explicitly projectless chat. Only one ambient pane on the captured

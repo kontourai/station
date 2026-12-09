@@ -108,8 +108,6 @@ export function ProjectConversationList({
   const channelRows: Row[] = index.channels.entries.map((entry) =>
     rowFor(entry, current, onOpenChannel, onOpenTask),
   );
-  // Before a room is opened, or on a host without channels, the Project has
-  // one channel: its default room, reached the same way.
   const placeholder =
     (isProjectShared(project) || coordinator) &&
     !index.channels.isPending &&

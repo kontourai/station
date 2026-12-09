@@ -8,6 +8,15 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { setClientCredentialResolver } from '../../../../../packages/sdk/src/client/http';
 import { ProjectConversationList } from '../ProjectConversationList';
 
+vi.mock('@kontourai/station-sdk/project-room-coordinator', async (load) => ({
+  ...(await load<
+    typeof import('@kontourai/station-sdk/project-room-coordinator')
+  >()),
+  useProjectRoomCoordinatorCapability: (enabled: boolean) => ({
+    data: enabled ? capability : undefined,
+  }),
+}));
+
 const API = 'https://station.example';
 const general = '11111111-1111-4111-8111-111111111111';
 const design = '22222222-2222-4222-8222-222222222222';
@@ -18,6 +27,9 @@ const running = 'station:fix-login';
 let markers: Map<string, { latest: number; seen: number }>;
 let tasks: Array<Record<string, unknown>>;
 let summaries: string[][];
+let emptyRoom: boolean;
+let preview: boolean;
+let capability: boolean;
 
 function task(id: string, title: string, minute: number, extra = {}) {
   return {
@@ -46,6 +58,9 @@ beforeEach(() => {
     },
   }));
   summaries = [];
+  emptyRoom = false;
+  preview = false;
+  capability = false;
   markers = new Map([
     [`project-room:team:${general}`, { latest: 7, seen: 4 }],
     [`project-room:team:${design}`, { latest: 2, seen: 2 }],
@@ -63,18 +78,22 @@ beforeEach(() => {
     vi.fn(async (input: string, init?: RequestInit) => {
       const url = new URL(input);
       const ok = (data: unknown) => Response.json({ success: true, data });
+      if (url.pathname === '/api/feature-previews')
+        return ok([{ id: 'project-room-coordinator', enabled: preview }]);
       if (url.pathname === '/api/projects/team/channels')
         return ok({
-          channels: [
-            { channelId: general, name: 'general', isDefault: true },
-            { channelId: design, name: 'design', isDefault: false },
-            {
-              channelId: research,
-              name: 'research',
-              archivedAt: '2026-11-01T00:00:00.000Z',
-              isDefault: false,
-            },
-          ],
+          channels: emptyRoom
+            ? []
+            : [
+                { channelId: general, name: 'general', isDefault: true },
+                { channelId: design, name: 'design', isDefault: false },
+                {
+                  channelId: research,
+                  name: 'research',
+                  archivedAt: '2026-11-01T00:00:00.000Z',
+                  isDefault: false,
+                },
+              ],
         });
       if (url.pathname === '/api/tasks') return ok(tasks);
       if (url.pathname === '/api/agents') return ok([]);
@@ -139,7 +158,10 @@ interface Handlers {
   onNewChannel(): void;
 }
 
-function renderList(handlers: Partial<Handlers> = {}) {
+function renderList(
+  handlers: Partial<Handlers> = {},
+  options: { sidebar?: boolean; shared?: boolean } = {},
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -152,9 +174,14 @@ function renderList(handlers: Partial<Handlers> = {}) {
   render(
     <QueryClientProvider client={client}>
       <ProjectConversationList
-        project={{ slug: 'team', id: 'project-team', name: 'Team' }}
+        project={{
+          slug: 'team',
+          id: 'project-team',
+          name: 'Team',
+          sharingEnabled: options.shared,
+        }}
         requestScope={{ apiBase: API, authorityKey: 'one' }}
-        variant="sidebar"
+        variant={options.sidebar ? 'sidebar' : 'page'}
         {...props}
       />
     </QueryClientProvider>,
@@ -164,6 +191,60 @@ function renderList(handlers: Partial<Handlers> = {}) {
 
 const UNREAD = 'conversation-list__row--unread';
 const bold = (element: HTMLElement) => element.classList.contains(UNREAD);
+
+test('the sidebar lists live channels and leaves Task rooms to Tasks', async () => {
+  renderList({}, { sidebar: true });
+  expect(await screen.findByRole('button', { name: 'design' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Task room/ })).toBeNull();
+});
+
+test.each([
+  {
+    label: 'an ordinary empty project',
+    shared: false,
+    preview: false,
+    capability: true,
+    visible: false,
+  },
+  {
+    label: 'the preview on an unsupported Station',
+    shared: false,
+    preview: true,
+    capability: false,
+    visible: false,
+  },
+  {
+    label: 'the preview on a supported Station',
+    shared: false,
+    preview: true,
+    capability: true,
+    visible: true,
+  },
+  {
+    label: 'a shared project',
+    shared: true,
+    preview: false,
+    capability: false,
+    visible: true,
+  },
+])(
+  'the sidebar uses the shared-project and coordinator authority for $label',
+  async (fixture) => {
+    emptyRoom = true;
+    preview = fixture.preview;
+    capability = fixture.capability;
+    const { client } = renderList(
+      {},
+      { sidebar: true, shared: fixture.shared },
+    );
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    if (fixture.visible)
+      expect(
+        await screen.findByRole('button', { name: 'general' }),
+      ).toBeTruthy();
+    else expect(screen.queryByRole('button', { name: 'general' })).toBeNull();
+  },
+);
 
 test('lists live channels, default first, and only Tasks whose rooms exist, newest first', async () => {
   renderList();
