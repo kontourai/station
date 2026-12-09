@@ -30,6 +30,9 @@
 //!   restore the bundled frontend exists, and never on a machine with a
 //!   managed policy installed.
 
+// The menu and dialogs that use most of this exist only on macOS (#6060).
+#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
