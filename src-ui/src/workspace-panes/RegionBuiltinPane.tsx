@@ -15,6 +15,7 @@ import type {
 import { WORKSPACE_PULL_REQUEST_PANE_DESCRIPTOR } from '@kontourai/station-contracts/workspace-pull-request-pane';
 import { WORKSPACE_TERMINAL_PANE_DESCRIPTOR } from '@kontourai/station-contracts/workspace-terminal-pane';
 import { getBuiltinWorkspacePaneRenderer } from './builtinWorkspacePaneRegistry';
+import { WORKSPACE_VISUAL_REPLY_PANE_DESCRIPTOR } from './visual-reply-pane';
 
 /**
  * The descriptors a region host renders through the built-in registry
@@ -43,6 +44,7 @@ export const REGION_BUILTIN_DESCRIPTORS: ReadonlyMap<
     WORKSPACE_LAYOUT_PANE_DESCRIPTOR,
     WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR,
     WORKSPACE_TERMINAL_PANE_DESCRIPTOR,
+    WORKSPACE_VISUAL_REPLY_PANE_DESCRIPTOR,
   ].map((descriptor) => [descriptor.id, descriptor]),
 );
 

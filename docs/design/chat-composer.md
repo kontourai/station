@@ -208,7 +208,19 @@ source and workspace controls, with specialist management still in Settings.
 Home and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
 control beside Start inside the message box, and a Station/location line below
-it. First-run Home uses **Start your first conversation**. Station's one-sentence
+it. The **Start on several models** preview adds **Add model** so one request
+can start up to four chats in order. The offer uses this Station's worktree
+status. It is available when the branch has a commit or Git could not be
+checked. Each accepted start must return a worktree receipt before Station
+sends the next. Station
+waits up to 30 seconds for a start. An unanswered start, Stop, or unmounting
+the chat pane ends the sequence. Collapsing the dock keeps the sequence running.
+Station links to a chat when its request has no confirmed result. The notice
+reports a late receipt if it arrives before the request settles. The linked chat
+shows later delivery updates. A definite refusal after the first worktree leaves its draft open
+and lets the remaining starts continue. Added models must support any explicit
+permissions pick. First-run Home uses
+**Start your first conversation**. Station's one-sentence
 note on what it found on this computer sits under that heading, and the Project
 picker is in the message box's own bar, beside the Agent & model control and
 Start (stacked, each 44 px high, at phone width). The location line is left out
@@ -1376,7 +1388,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    caution ink when on, and its menu (a popover on desktop, a bottom sheet on a
    phone) arms the chat tree for a chosen duration or stops it, stating the scope
    and end time. Opening it never arms anything; it hides when managed policy
-   blocks arming and no grant is active.
+   blocks arming and no grant is active. The reply controls wrap when space is tight
+   so each button stays reachable.
 
 ### 3.1 Provider and model picker
 
@@ -1955,6 +1968,23 @@ Earlier Project before/after illustrations on this page are historical
 comparisons. Their duplicate callout and older dock chrome are not current
 acceptance evidence. See the [current improvement round](../plans/onboarding-improvement-rounds.md)
 for actual captures and remaining Terminal and pairing work.
+
+## Chat workspace preview
+
+On desktop, expand a project in the sidebar to see its chats and channels.
+Use **New chat** on a project row to start a draft there. Chats without a
+project row still appear in a named group in the sidebar. On phones, Chats
+keeps its status groups. Both lists remember the same status filter on this
+device.
+
+Select the chat title or **Search chats**, or press Ctrl+O (Command+O on Mac),
+to open the chat palette. Type to filter chats by title, use the arrow keys to
+move, and press Enter to open. Ctrl+Enter (Command+Enter on Mac) opens the
+selected chat in the dock. The sidebar **Filter chats** menu and palette
+scope chips show the same scope, including a saved Station or project.
+Choose **Search messages** to search message contents. With **Side chats**
+enabled, both lists place a side chat beneath its parent when both rows are
+visible. The conversation inventory supplies the parent relationship.
 
 ## Inbox shelves and conversation resolution
 

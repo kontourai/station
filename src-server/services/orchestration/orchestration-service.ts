@@ -62,8 +62,8 @@ import {
 } from '@kontourai/station-contracts/execution-confinement';
 import {
   HTML_REPLY_PUBLICATION_ID_PREFIX,
-  type HtmlReplyPage,
   type HtmlReplyReference,
+  type PreparedHtmlReply,
 } from '@kontourai/station-contracts/html-reply';
 import type { SessionGrantScope } from '@kontourai/station-contracts/input-request';
 import {
@@ -17758,7 +17758,7 @@ export class OrchestrationService {
   captureHtmlReplyPublisher(
     sessionId: string,
   ):
-    | ((conversationId: string, page: HtmlReplyPage) => HtmlReplyReference)
+    | ((conversationId: string, page: PreparedHtmlReply) => HtmlReplyReference)
     | null
     | undefined {
     const adapterId =
@@ -18009,6 +18009,18 @@ export class OrchestrationService {
         threadId,
         this.readStartConfinementStamp(threadId),
       ) === 'host'
+    );
+  }
+
+  sessionMayUseFullAccess(threadId: string): boolean {
+    const mode = this.approvalPosture.decision(threadId)?.approvalMode;
+    if (mode === 'ask' || mode === 'auto') return false;
+    // The scheduler cannot resolve a Default pick asynchronously at claim time.
+    // Hold host-stamped chats until they have an explicit restricted mode.
+    return (
+      mode === 'never' ||
+      this.approvalPosture.appliedOf(threadId)?.mode === 'never' ||
+      this.sessionRunsHost(threadId)
     );
   }
 

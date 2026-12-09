@@ -587,6 +587,9 @@ test('phone Chats Back returns to the existing list entry and Forward reopens it
 
 test('the Chats inspector opens Changes and clears the prior chip on a failed route lookup', async () => {
   mountExistingRouteChat({ changes: true });
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
   const details = await screen.findByRole('tab', { name: 'Details' });
   expect(details.getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('button', { name: 'Changes: 1 file' })).toBeTruthy();
@@ -646,7 +649,7 @@ test.each([false, true])(
       fireEvent.click(screen.getByRole('button', { name: 'More' }));
       fireEvent.click(screen.getByRole('menuitem', { name: 'Chats' }));
       expect(
-        await screen.findByRole('region', { name: 'Switch chat' }),
+        await screen.findByRole('dialog', { name: 'Open chat' }),
       ).toBeTruthy();
     } else {
       expect(

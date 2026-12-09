@@ -1581,7 +1581,11 @@ runs on Station's own engine. With the `plugin-agent-engine-choice` Feature
 Preview on, the install instead records an engine for it as the person's
 choice: the one Station's default Agent uses, or one picked in the preview
 (`agentEngines`; see [install](../reference/api.md#install-plugin)). Authors
-need not, and cannot portably, name a connection id.
+need not, and cannot portably, name a connection id. A registry install
+(Apps › Discover, `POST /api/registry/plugins/install`) shows the same
+**Engine** row and takes the same `agentEngines`, behind the
+`pluginRegistryAgentEngines` capability; see
+[registry install](../reference/api.md#install-plugin-from-registry).
 
 Echo the preview's `grantRevision` for the parent and each dependency approval,
 as the [CLI installer](../../packages/cli/src/commands/install.ts) does. These
@@ -1666,6 +1670,12 @@ DELETE /api/plugins/:name
 # Check for updates across all plugins
 GET /api/plugins/check-updates
 ```
+
+Update has no review step. With the `plugin-agent-engine-choice` Feature
+Preview on, an Agent that the new version adds and that names no engine gets
+the engine Station's default Agent uses, recorded as at install. Agents that
+were already installed keep what they run on, and a recorded engine choice is
+never replaced. Change an Agent's engine under **Agents**.
 
 Apps › Library shows when an update check was unavailable or incomplete and offers
 a retry. A partial check keeps any updates it found. The view confirms that

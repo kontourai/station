@@ -83,7 +83,10 @@ LAN address first on every probe after the first failover.
   address change. The name comes from the public-ingress resolver's cached
   `tailscale status` read, so it costs no extra process.
 - **Tailscale HTTPS**: the Tailscale Serve origins that proxy to this Station,
-  from the existing public-ingress resolver.
+  from the existing public-ingress resolver. When there are none, the
+  `host-reachability` preview lets the host explain why and publish one on a
+  free Serve port; publishing invalidates the resolver's cache so the next read
+  reports it ([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device)).
 
 The handshake capability `connectionRoutes` tells a client the route exists.
 An older Station omits it, and the client simply learns nothing.

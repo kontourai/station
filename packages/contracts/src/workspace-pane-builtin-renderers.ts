@@ -37,6 +37,7 @@ export const BUILTIN_WORKSPACE_PANE_RENDERER_NAMES = [
   'workspace-trust',
   'workspace-browser-preview',
   'workspace-file-preview',
+  'workspace-visual-reply',
   // A Project's plugin draft, previewed without installing it (epic #2323
   // S3). Its descriptor lives in `workspace-plugin-draft-pane.ts`.
   'workspace-plugin-draft',

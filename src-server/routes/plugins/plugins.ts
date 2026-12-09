@@ -71,7 +71,10 @@ export function createPluginRoutes(
   eventBus?: EventBus,
   runtime?: {
     recoveryInventoryPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
-    /** #5995: the engine an install gives a contributed Agent. */
+    /**
+     * #5995: the engine an install gives a contributed Agent; #6085: also an
+     * Agent an update adds.
+     */
     agentEngineChoice?: import('./plugin-install-routes.js').PluginAgentEngineChoiceDeps;
     onTelemetryRemoval?: (
       publisher: TelemetryPublisherId,
@@ -356,6 +359,7 @@ export function createPluginRoutes(
     projectVisiblePlugins,
   });
   registerPluginLifecycleRoutes(app, {
+    agentEngineChoice: runtime?.agentEngineChoice,
     onTelemetryRemoval: runtime?.onTelemetryRemoval,
     registryTrustPolicyAuthority: runtime?.registryTrustPolicyAuthority,
     // #2067: `GET /check-updates` is operator-only; this is what refuses.

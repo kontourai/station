@@ -292,7 +292,11 @@ export function TaskOutputRow({
             <span title={output.materialization.digest}>
               {output.materialization.digest}
             </span>
-            <span>{output.source.relativePath}</span>
+            <span>
+              {output.source.kind === 'workspace-file'
+                ? output.source.relativePath
+                : output.materialization.fileName}
+            </span>
           </>
         )}
         <time dateTime={output.createdAt}>{time(output.createdAt)}</time>

@@ -18,6 +18,7 @@ export const TABLED_CAPABILITY_FLAGS: readonly string[] = Object.freeze([
   'pluginAgentEngines',
   'pluginPaneAppRemoval',
   'pluginPaneApps',
+  'pluginRegistryAgentEngines',
   'privateMemoryReview',
   'privateOperationalOutcomes',
   'projectSchedules',
