@@ -1499,7 +1499,7 @@ describe('ClaudeTranscriptSessionSource', () => {
         cwd: '/workspace/project',
         timestamp: '2026-07-22T00:00:00.000Z',
       };
-      const prompt = 'Check the <task-notification> format.';
+      const prompt = '<task-notification>Sample markup</task-notification>';
       writeFileSync(
         join(directory, 'session-a.jsonl'),
         [
@@ -1507,6 +1507,7 @@ describe('ClaudeTranscriptSessionSource', () => {
             ...metadata,
             type: 'user',
             uuid: 'user-1',
+            promptSource: 'typed',
             message: { role: 'user', content: prompt },
           },
           {
@@ -1514,9 +1515,6 @@ describe('ClaudeTranscriptSessionSource', () => {
             type: 'user',
             uuid: 'notice-1',
             parentUuid: 'user-1',
-            origin: { kind: 'task-notification' },
-            promptSource: 'system',
-            rowSource: 'recorded',
             message: {
               role: 'user',
               content: [

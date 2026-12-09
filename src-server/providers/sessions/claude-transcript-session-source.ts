@@ -914,7 +914,7 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
           (raw.type === 'user' &&
             (Array.isArray(message.content)
               ? message.content.some(isClaudeToolResult)
-              : claudeTaskNotification(message.content) !== undefined)))
+              : claudeTaskNotification(raw, message.content) !== undefined)))
       ) {
         retainRecordTurn(recordTurns, recordId, activeTurnId);
       }
@@ -1091,8 +1091,13 @@ interface CachedLeadingIdentity {
 
 // The CLI records background-task notices as a standalone wrapper in a
 // string-valued user message. Older rows can lack turn-origin metadata.
-function claudeTaskNotification(content: unknown) {
+function claudeTaskNotification(
+  record: Record<string, unknown>,
+  content: unknown,
+) {
   if (
+    record.promptSource === 'typed' ||
+    record.promptSource === 'sdk' ||
     typeof content !== 'string' ||
     !content.trimStart().startsWith('<task-notification>') ||
     !content.trimEnd().endsWith('</task-notification>')
@@ -1127,7 +1132,9 @@ function claudeUserPrompt(
   }
   const content = message?.content;
   if (typeof content === 'string') {
-    return claudeTaskNotification(content) === undefined ? content : undefined;
+    return claudeTaskNotification(record, content) === undefined
+      ? content
+      : undefined;
   }
   // The CLI stamps SDK prompts with both fields. Text-shaped reminders and
   // tool follow-ups can also use the user role without being SDK prompts.
@@ -1209,7 +1216,7 @@ function mapClaudeRecord(
         startsTurn: { createdAt, recordId, threadId: session.threadId },
       };
     }
-    const notification = claudeTaskNotification(content);
+    const notification = claudeTaskNotification(raw, content);
     if (notification) {
       return {
         events: [
