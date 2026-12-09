@@ -148,10 +148,11 @@ export const PAIRING_SCOPE_ACCESS_DEVICES = 'access:devices' as const;
  * that scope authorizes starting arbitrary agent sessions and driving turns
  * here, and borrowing a GPU must not imply running agents.
  *
- * The scope buys exactly the `/api/inference/**` family and the
- * `GET /api/connections/model-inventory` leaf (§10 OQ-2) — completions only,
- * never `delegate_task`, no tools, no filesystem, no session creation
- * (§3.2). It is granted **only** through {@link PAIRING_SCOPE_PRESETS}'s
+ * This scope covers the `/api/inference/**` family, the
+ * `GET /api/connections/model-inventory` leaf (§10 OQ-2), and the three
+ * direct-loopback model gateway endpoints when their preview is enabled.
+ * It conveys model discovery and completion authority only. It is
+ * granted **only** through {@link PAIRING_SCOPE_PRESETS}'s
  * `inference` preset or an explicit scope string; it is NOT in
  * {@link DEFAULT_GRANT_PAIRING_SCOPE}, so no existing credential gains it by
  * upgrading this build.
@@ -1292,6 +1293,11 @@ export interface StationCapabilityFlags {
    * for new chats (`AppConfig.newChatDefault`).
    */
   newChatDefault?: boolean;
+  /**
+   * #5995: `POST /api/plugins/install` accepts `agentEngines`, the engine
+   * each contributed Agent runs on, offered by the preview's `engine` field.
+   */
+  pluginAgentEngines?: boolean;
   /**
    * #6000: `POST /api/me/layouts/from-plugin-pane` adds an installed
    * plugin's pane that needs no project as the caller's own app.

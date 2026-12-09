@@ -130,7 +130,19 @@
 
     "src-ui/src/views/task-workspace/TaskRoomVerification.tsx",
 
-    "src-server/runtime/routes/runtime-routes.ts"
+    "src-ui/src/components/updates/DesktopAppUpdateRow.tsx",
+
+    "src-ui/src/components/updates/UpdatesReleaseNotes.tsx",
+
+    "src-server/services/setup-bundle/setup-bundle-service.ts",
+
+    "src-server/routes/inference/local-v1-gateway.ts",
+
+    "src-server/runtime/tools/lsp-tools.ts",
+
+    "src-server/routes/chat/chat.ts",
+
+    "src-server/services/lsp/lsp-pool-service.ts"
   ],
 
   "checks": [

@@ -396,22 +396,21 @@ describe('the cursor', () => {
 
   test('a page cut at its limit continues with nothing lost and nothing repeated', () => {
     const w = world();
-    w.session('s1', OPERATOR, 'p1');
+    const sessionIds = ['s1', 's2', 's3', 's4', 's5'];
+    for (const id of sessionIds) w.session(id, OPERATOR, 'p1');
     const start = w.head();
-    for (let n = 1; n <= 5; n += 1) w.turn('s1', n, 'completed');
+    for (const id of sessionIds) w.turn(id, 1, 'completed');
     const seen: string[] = [];
     const mores: boolean[] = [];
     let cursor = start;
     for (let pages = 0; pages < 10; pages += 1) {
       const page = w.read(cursor, 2)!;
-      seen.push(...page.milestones.map((m) => m.at));
+      seen.push(...page.milestones.map((m) => m.sessionId));
       mores.push(page.more);
       cursor = page.cursor;
       if (!page.more) break;
     }
-    expect(seen).toHaveLength(5);
-    expect(new Set(seen).size).toBe(5);
-    expect([...seen].sort()).toEqual(seen);
+    expect(seen).toEqual(sessionIds);
     expect(mores).toEqual([true, true, false]);
   });
 

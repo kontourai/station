@@ -9,7 +9,7 @@ mod bundled_server_state;
 mod channel_ports_generated;
 #[cfg(not(mobile))]
 mod desktop_companion;
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 mod desktop_discovery;
 #[cfg(not(mobile))]
 mod desktop_installation;
@@ -15381,7 +15381,9 @@ If a stable instance is running, this launch will focus its window and exit.",
     let builder = builder.plugin(tauri_plugin_station_agent_activity::init());
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_station_discovery::init());
-    #[cfg(target_os = "windows")]
+    // Windows and macOS desktop browse only after the selected authorized
+    // Station admits its default-off `desktop-nearby` Feature Preview.
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
     let builder = builder.plugin(tauri_plugin_station_discovery::init(
         desktop_discovery::admitted,
     ));

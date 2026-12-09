@@ -529,6 +529,42 @@ describe('Automation operator surface (#4513)', () => {
     expect((await s.send('GET', '/rules')).status).toBe(200);
   });
 
+  test('an edit can name a standing Task for later episodes (#5570)', async () => {
+    const s = await operatorSurface();
+    const created = await s.send('POST', '/rules', {
+      ...DISPATCH_RULE,
+      sourceId: s.sourceId,
+    });
+    const rule = ((await json(created)) as { data: { id: string } }).data;
+
+    const edited = await s.send('PUT', `/rules/${rule.id}`, {
+      ...DISPATCH_RULE,
+      episode: {
+        ...DISPATCH_RULE.episode,
+        recurringTaskId: 'task-standing',
+        completeOnRecovery: true,
+      },
+      expectedFingerprint: await s.fingerprint(),
+    });
+    expect(edited.status).toBe(200);
+    expect(s.store.read().rules[0]?.episode).toMatchObject({
+      recurringTaskId: 'task-standing',
+      completeOnRecovery: true,
+    });
+
+    // The store still refuses a standing Task without a close matcher.
+    const { closeOn: _closeOn, ...noClose } = DISPATCH_RULE.episode!;
+    const refused = await s.send('PUT', `/rules/${rule.id}`, {
+      ...DISPATCH_RULE,
+      episode: { ...noClose, recurringTaskId: 'task-standing' },
+      expectedFingerprint: await s.fingerprint(),
+    });
+    expect(refused.status).toBe(409);
+    expect(s.store.read().rules[0]?.episode).toMatchObject({
+      recurringTaskId: 'task-standing',
+    });
+  });
+
   test('this surface creates and edits dispatch-task rules only', async () => {
     const s = await operatorSurface({
       grants: ['dispatch-task', 'isolated-repair'],

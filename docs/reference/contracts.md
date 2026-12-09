@@ -79,6 +79,12 @@ strings. Raw titles, bodies, labels and author logins are excluded.
 It accepts the built-ins plus bounded legacy and registry-namespaced publisher
 IDs; see the [publisher ID grammar](usage-telemetry.md#plugin-publishers).
 
+`@kontourai/station-contracts/setup-bundle` validates the closed v1
+`station.setup-bundle` JSON envelope and its [operator API](api.md#portable-setup-bundles).
+The portable fields reuse the Project, Layout, Agent, Skill Markdown and
+scheduler contracts. The server checks resource names and credential shapes and
+resolves named references against the destination Station.
+
 ## Ownership rules
 
 - This package owns stable cross-package types and constants. Existing domain
@@ -369,7 +375,7 @@ representation for immutable payload comparison, not an identity/signature grant
 
 
 The `@kontourai/station-contracts/html-reply` subpath defines prepared page
-bytes, publication references, byte/height limits and theme variable names for
+bytes, publication references, optional retained choices, byte and height limits, and theme variable names for
 [visual replies](../user/html-replies.md). It grants no publication or
 conversation access. Filesystem preparation stays in the server.
 
@@ -444,7 +450,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/connection-quota` | Provider-reported quota snapshots, explicit unavailable outcomes, and pure rolling-observation merging; absent provider data stays absent |
 | `@kontourai/station-contracts/self-hosted-broker` | Versioned browser Origin scope, native proof-key surface and distinct v2 native offer metadata and closed invitation-authenticated older-scope observations; routing authority is separate from signing trust, account identity and Project permission |
 | `@kontourai/station-contracts/relay-ice` | Closed relay-only short-lived end-user ICE receipt, exact native scope/optional surface, issue/expiry times and a 600-second ceiling; no issuer secret or application/Device/account grant |
-| `@kontourai/station-contracts/workspace-isolation` | Shared/worktree policy and owned worktree Session metadata, including the original base ref and optional resolved `baseCommit`, and the optional `owner` that marks a Task-owned worktree (`{ kind: 'task', taskId }`, [#4507](../design/task-dispatcher.md#workspace-isolation)); see [source identity](../design/isolated-agent-runs.md#current-project-worktree-source-identity). A recorded starting commit is not a current-workspace or execution-isolation guarantee. It also names a worktree Session's one output settlement (`WorktreeOutputSettlement`, its outcome, actor, evidence, request and refusal codes); see [worktree output settlement](../design/isolated-agent-runs.md#worktree-output-settlement). Types only: the route validates the request. |
+| `@kontourai/station-contracts/workspace-isolation` | Shared/worktree policy and owned worktree Session metadata, including the original base ref and optional resolved `baseCommit`, and the optional `owner` that marks a Task-owned worktree (`{ kind: 'task', taskId }`, [#4507](../design/task-dispatcher.md#workspace-isolation)); see [source identity](../design/isolated-agent-runs.md#current-project-worktree-source-identity). A recorded starting commit is not a current-workspace or execution-isolation guarantee. It also names a worktree Session's one output settlement (`WorktreeOutputSettlement`, its outcome, actor, evidence, request and refusal codes), the worktree a conversation holds as a read returns it (`SessionWorktreeFacts`) and what a discard would lose (`WorktreeDiscardInspection`), and the Project worktree list (`ProjectWorktreesRead`); see [worktree output settlement](../design/isolated-agent-runs.md#worktree-output-settlement). Types only: the route validates the request. |
 | `@kontourai/station-contracts/execution-confinement` | Confinement levels, observed postures, workspace access, policy basis, the content-free session confinement record and the server-only confinement plan (#2494), and the content-free confinement preflight a Station reports before any start with its boundary parser `parseConfinementPreflight` (#4774); the restricted-network plan, the record's `network: 'restricted'`, the preflight's `restrictedNetwork` fact and the `confinedNetwork` setting's parser `parseConfinedNetworkSetting` (#4769); see [confinement providers](../design/approval-posture-server-ordered.md#410-confinement-providers-2494). The record's posture is what the started engine reported applying, never the configuration Station sent, and describes the session start. Its refusal codes reach callers from a server-side `SessionStartRefusedError` raised before the engine is announced, so a refused start is settled (`rejected`), not fenced as indeterminate |
 | `@kontourai/station-contracts/execution-preparation` | Version requirement, typed refusal codes and path-free receipt for version-matched portable execution; see [remote execution preparation](../design/remote-execution-preparation.md) |
 | `@kontourai/station-contracts/execution-target` | Environment, Agent and workspace intent, including profile-preserving receiver-owned engine overrides and exact portable Project/resource execution; see [receiver execution offers](../design/portable-project-identity.md#receiver-execution-offers). A validated continuation without an owned-worktree binding reports its server-read bound workspace; owned worktrees retain the existing repository-root receipt form; the optional `confinement` is the started session's recorded confinement, attached after the start |
@@ -469,7 +475,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/project-checkout-freshness` | How far a Project's checkout is behind its upstream, from local git refs: the `GET /api/projects/:slug/checkout-freshness` view (`stale`, `not-stale` or `unknown` with a reason), the default thresholds, `resolveProjectCheckoutStaleThresholds` and `projectCheckoutStaleReasons` |
 | `@kontourai/station-contracts/project-lifecycle` | Pause, Archive and Delete for a Project: the `ProjectConfig.lifecycle` state, the `POST /api/projects/:slug/lifecycle` request and result (turns interrupted, still running after `PROJECT_LIFECYCLE_STOP_WAIT_MS`), `projectLifecycleHoldsWork`, the held-turn refusal, and the `GET /api/projects/:slug/deletion-preview` counts |
 | `@kontourai/station-contracts/project-session-context` | What a new Session in a Project starts from (#5062, #5065): the brief and memory note shapes and limits, their parsers, `composeProjectSessionContext` (the one composer of the brief and memory index, labelled as background) and the per-turn `ProjectSessionContextComposed` receipt. |
-| `@kontourai/station-contracts/project-chat-defaults` | How a Project's new chat picks its model and approval mode (`fixed` or `last-used`), the `GET /api/projects/:slug/chat-defaults` view, and `resolveProjectChatApprovalDefault`, the one resolution the session start and that view share |
+| `@kontourai/station-contracts/project-chat-defaults` | How a Project's new chat picks its model and approval mode (`fixed` or `last-used`), the `GET /api/projects/:slug/chat-defaults` view, and `resolveProjectChatApprovalDefault`, the one resolution the session start and that view share. `ProjectChatDefaultsView.worktreeBase` is present for the Project owner in worktree mode and reports whether HEAD resolves to a commit (`commit` or `no-commits`), or `unchecked` if there is no repository or the read is refused, fails, stays busy, or reaches its deadline. |
 | `@kontourai/station-contracts/project-membership` | Exact Station/local/portable Project scope, member roles/actions including Commenter (view and discuss), invitations, administration projections, sharing enablement and refusal details |
 | `@kontourai/station-contracts/provider` | Provider kinds and provider-facing contract enums/types, including `PROVIDER_OPENCODE` and `isAcpFamilyEngine` (`ACP_FAMILY_ENGINE_IDS`: `acp` and `opencode`, the engines that run saved ACP connection records). Read it where a behaviour belongs to the ACP connection a session runs on, never to tell the engines apart. See [the OpenCode native transport decision](../decisions/opencode-native-transport.md) |
 | `@kontourai/station-contracts/runtime` | Session metadata, workflow metadata, runtime responses. `ConversationStatsResponse.engineMcp` is the folded engine MCP status (`foldEngineMcpStatus`, also the live chat's reducer); the stats parser drops a server entry that does not parse and keeps the first 64 of the rest, and refuses an `engineMcp` of the wrong shape. `ConversationStatsResponse.engines` (`ConversationEngineUsage`) is each engine's own usage, one row per engine on every engine-events view (one row for a single-engine conversation); `reportsEngineTokens` says whether a row reported any token figure, cache figures included; the parser refuses a malformed entry, an engine listed twice and a list longer than `CONVERSATION_STATS_ENGINES_MAX` |
@@ -484,7 +490,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/task-overview` | Project Overview groups (#5064): `deriveTaskOverviewPlacement` files a Task's `deriveTaskLane` derivation under Waiting on you, Ready for review, Working, Landing, Idle or Resolved, with the "not queued" note for a ready pull request nobody armed and auto-resolve of an Idle Task after its Project's `overviewAutoResolveDays` (default 7, restarted by `TaskRecord.overviewReopenedAt`); `partitionTaskOverview` orders the groups. Waiting on you reads only the run and the Task, never pull requests. Pure; the caller passes `now`; never stored |
 | `@kontourai/station-contracts/task-memory` | Task memory (#4003): the Task summary revision and keyed record shapes, limits, default importance, the stateless write check (`checkTaskRecordWrite`, `taskSummaryRefusal`), refusal wording, the person's views, `taskAwaitsAnswer` for the Tasks list's `openQuestionCount`, the mark on a question a stepped automation run wrote (`TaskRecordAutomationMark` as `TaskMemoryRecord.automation`, read-only and never accepted as input; an ordinary write to a marked question is refused as `automation-question`, and a question's key decides nothing), and the Learning shapes (`TaskLearningView`, candidates, promotion and dismissal input, limits) for a done Task's promotion candidates. Every bound is a refusal |
 | `@kontourai/station-contracts/task-review` | Task review thread, event, evidence, capture and independent code-review checkout projections; person and caller-bound station-control DTOs; strict boundary parsing, append-transition checks, derived views/counts, quote relocation and freshness. Code-review request identity retains Project and Task incarnations. [Contract source](../../packages/contracts/src/task-review.ts) and [pure contract tests](../../packages/contracts/src/__tests__/task-review.test.ts). Runtime integration and evidence belong to the Task review API and SDK references |
-| `@kontourai/station-contracts/chat-app` | Discord/Slack chips sharing status action shapes, principal links and explicit legacy import provenance, Project/conversation channel bindings, approval-correlated delivery attempts, per-app kill switches, hashed two-step link-code records and confirmation requests; [source](../../packages/contracts/src/chat-app.ts), [boundary tests](../../packages/contracts/src/__tests__/chat-app.test.ts) |
+| `@kontourai/station-contracts/chat-app` | Canonical adapter ids, chips sharing status action shapes, principal links and explicit Discord import provenance, Project/conversation channel bindings, approval-correlated delivery attempts, per-app kill switches, hashed two-step link-code records and confirmation requests; [source](../../packages/contracts/src/chat-app.ts), [boundary tests](../../packages/contracts/src/__tests__/chat-app.test.ts) |
 | `@kontourai/station-contracts/integration-status` | Per-connection actions for GitHub, Discord, Slack, webhooks, Linear and Jira. Each action requires a `computedBy` probe ID, `works`, `unverified`, `not-configured`, `waiting-on-provider`, `unsupported` or `failed` state, and a diagnostic/upstream reason; [source](../../packages/contracts/src/integration-status.ts), [boundary tests](../../packages/contracts/src/__tests__/integration-status.test.ts) |
 | `@kontourai/station-contracts/task-write-back` | Bounded Task-bound outbound attempts, targets, initiators, outcomes and retry chains; [source](../../packages/contracts/src/task-write-back.ts), [store tests](../../src-server/services/orchestration/__tests__/task-write-back-store.test.ts) |
 | `@kontourai/station-contracts/task-approval` | Task approval decisions, first-winner outcomes and refusal codes; bounded, closed `parseTaskApprovalDecision` and `parseTaskApprovalOutcome`. [Contract source](../../packages/contracts/src/task-approval.ts) and [parser tests](../../packages/contracts/src/__tests__/task-approval.test.ts). Store arbitration, admission and engine settlement are separate runtime work |
@@ -499,7 +505,18 @@ value; see [event content spill](../design/event-content-spill.md).
 
 ## Integration status and Task write-back
 
-The chat-app subpath publishes contracts ahead of its runtime lanes (#4143–#4145).
+The chat-app subpath retains `CHAT_APP_IDS` as a compatibility alias for
+`BUILTIN_CHAT_APP_IDS` (Discord and Slack). `parseChatAppId` accepts a canonical
+id such as `matrix` or `acme.ops:matrix`. Each segment contains 1–64 lowercase
+ASCII letters, digits, periods, or hyphens, starts and ends with an
+alphanumeric character, and excludes consecutive periods and consecutive
+hyphens. The plain id `station` is reserved. Custom external ids use the
+bounded text rules below. The kernel's
+[adapter registry](../../src-server/services/chat-apps/chat-channel-adapter-registry.ts)
+determines registration independently of parsing and persisted records.
+Task-approval decisions keep their existing Station, Discord, and Slack
+channel vocabulary.
+
 Integration status has an operator-only runtime read and an SDK query. A parsed
 probe ID alone does not prove that a live probe ran or that its action is authorized;
 `unverified` means the probe did not establish action-level availability;
@@ -509,8 +526,9 @@ Existing Discord v1 configuration remains unchanged, including optional grants
 and its permissive handling of extra keys. The
 [compatibility tests](../../packages/contracts/src/__tests__/discord-compatibility.test.ts)
 use the real private store's writer and reader before calling the pure
-`importLegacyDiscordConfiguration` projection. This is contract preparation,
-not a completed runtime migration.
+`importLegacyDiscordConfiguration` projection. The
+[Discord gateway](../guides/discord-gateway.md) calls the messaging core to
+retain legacy authority in the orchestration database.
 
 `IntegrationConnectionStatus.authentication` is an opt-in GitHub-only
 `GitHubCliAuthentication` observation, not a grant. Its state is `signed-in`,
@@ -602,8 +620,7 @@ attempts on mismatch and lock it at the bound. An unknown `challengeId` changes
 nothing. On success it must atomically bind the caller principal with consumption. It must never accept a
 client-supplied principal. Channel binding writes and kill switches require
 operator authorization. A binding or identity link grants no Project membership.
-Slack tokens stay in secret bindings, outside these shapes; one Slack workspace
-per Station and the Discord import remain responsibilities of the runtime lanes.
+Slack token custody and workspace admission belong to its runtime lanes.
 
 The `task-review` subpath defines the [Task review API](api.md#task-review-threads)
 and its SDK types; runtime delivery and verification are documented in the API reference.
@@ -1088,6 +1105,12 @@ and its status and limits, and
 `isCoordinatorWakeClientTurnId`. The handshake advertises the routes as
 `StationCapabilityFlags.coordinatorSession`, withdrawn on a hosted Station.
 
+`CoordinatorForegroundTurnContext.clientObservation` carries a
+`CoordinatorClientObservation` of the sending client's UI. It is capped at
+16 KiB of serialized UTF-8 JSON and is optional on foreground input and
+`TurnStartedEvent`. The reported identifiers are context for the model, and
+access follows the request's independently resolved permissions.
+
 `@kontourai/station-contracts/chat-attachment` also owns
 `QueuedChatAttachmentDescriptor` (kind, name, MIME type, size), the form a
 queued follow-up's files take on `ConversationInboxEntry.attachments`, and
@@ -1229,6 +1252,7 @@ non-retryable.
 | `client_turn_input_unsupported` | `input_unsupported` | `false` |
 | `client_turn_settled` | `conflict` | `false` |
 | `confined_full_access_unavailable` | `permission_denied` | `false` |
+| `agent_station_tools_unavailable` | `warning` | `false` |
 | `confinement_mechanism_unavailable` | `permission_denied` | `false` |
 | `confinement_not_observed` | `permission_denied` | `false` |
 | `confinement_workspace_incompatible` | `permission_denied` | `false` |

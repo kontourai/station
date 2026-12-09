@@ -15,6 +15,8 @@ import { BranchGlyph, DiffGlyph, FolderGlyph } from '../icons/Glyph';
 import { useConversationPullRequestLinks } from '../pull-requests/useConversationPullRequestLinks';
 import { SessionScheduledSection } from './SessionScheduledSection';
 import { SESSION_CONTEXT_CARD_WIDTH } from './sessionContextCardModel';
+import { useSessionWorktreeFacts } from './useSessionWorktree';
+import { WorktreeDiscardControl } from './WorktreeDiscardControl';
 import './SessionContextCard.css';
 
 /**
@@ -24,8 +26,9 @@ import './SessionContextCard.css';
  * row's status line, the Background tasks count, the composer's pending
  * queue — and every action opens a surface that already exists. The card adds
  * no read of its own except the pull request links, which share the one
- * cache entry Chat details and the Coding pull requests panel read, and the
- * Scheduled section, which shares the chat's agent-schedule entry.
+ * cache entry Chat details and the Coding pull requests panel read, the
+ * Scheduled section, which shares the chat's agent-schedule entry, and the
+ * Worktree row, which reads whether the chat holds a worktree of its own.
  */
 export interface SessionContextCardProps {
   workspace: {
@@ -197,6 +200,55 @@ function PullRequestsRow({
   );
 }
 
+/** What became of a chat's worktree, in the row's own words. */
+const WORKTREE_OUTCOME = {
+  discarded: 'Discarded',
+  kept: 'Merged into its base',
+  released: 'In a pull request',
+  'cleaned-up-without-decision': 'Removed when its Session ended',
+} as const;
+
+/**
+ * The worktree Station made for this chat (#5990): kept until a person
+ * discards it, here. Shown only for a chat that holds one. The dialog is not
+ * run through the rows' `wrap`: it opens over the sheet, which stays.
+ */
+function WorktreeRow({ conversationId }: { conversationId: string }) {
+  const facts = useSessionWorktreeFacts(conversationId);
+  const now = useCoarseNow(undefined, {
+    enabled: Boolean(facts.data?.settlement?.settledAt),
+  });
+  const worktree = facts.data?.worktree;
+  if (!worktree) return null;
+  const settlement = facts.data?.settlement;
+  // Only a settled record is a decision. A pending one is a discard that
+  // did not finish (a file in the folder was open elsewhere): still open.
+  const settled = settlement?.state === 'settled' ? settlement : undefined;
+  const unfinished = settlement?.state === 'pending';
+  const settledAgo = relativeTimeAgoFromIso(settled?.settledAt, now);
+  return (
+    <Row label="Worktree">
+      {settled ? (
+        <span className="session-context-card__secondary">
+          {WORKTREE_OUTCOME[settled.outcome]}
+          {settledAgo ? ` · ${settledAgo}` : ''}
+        </span>
+      ) : (
+        <span className="session-context-card__worktree">
+          <span className="session-context-card__secondary">
+            {unfinished ? 'Discard did not finish' : 'Kept for this chat'}
+          </span>
+          <WorktreeDiscardControl
+            conversationId={conversationId}
+            path={worktree.path}
+            unfinished={unfinished}
+          />
+        </span>
+      )}
+    </Row>
+  );
+}
+
 /**
  * The rows, shared by the inline card and the sheet. `wrap` runs before a
  * row's action: the sheet closes itself first, so the surface the row opens
@@ -321,6 +373,9 @@ export function SessionContextRows({
             </span>
           </Row>
         ) : null}
+        {conversationId ? (
+          <WorktreeRow conversationId={conversationId} />
+        ) : null}
         {details?.agentModel && (
           <Row label="Agent and model">
             <span className="session-context-card__primary">
@@ -329,16 +384,24 @@ export function SessionContextRows({
           </Row>
         )}
         {details?.approvals && <Row label="Approvals">{details.approvals}</Row>}
-        {details && <li className="session-context-card__section">Work</li>}
+        {details &&
+          (changed > 0 ||
+            backgroundTasksRunning > 0 ||
+            pendingMessages > 0 ||
+            details.runningWork) && (
+            <li className="session-context-card__section">Work</li>
+          )}
         {details && changed > 0 && (
-          <Row
-            label="Changes"
-            icon={<DiffGlyph className="session-context-card__glyph" />}
-            onSelect={run(onOpenChanges)}
-            actionHint="Open changed files"
-          >
-            {changed} changed {changed === 1 ? 'file' : 'files'}
-          </Row>
+          <li>
+            <button
+              type="button"
+              className="session-context-card__link"
+              onClick={run(onOpenChanges)}
+            >
+              <DiffGlyph className="session-context-card__glyph" /> {changed}{' '}
+              changed {changed === 1 ? 'file' : 'files'}
+            </button>
+          </li>
         )}
         {(
           details
@@ -388,7 +451,7 @@ export function SessionContextRows({
         {details?.usage && (
           <>
             <li className="session-context-card__section">Usage</li>
-            <Row label="Context">{details.usage}</Row>
+            <li className="session-context-card__usage">{details.usage}</li>
           </>
         )}
       </ul>
@@ -402,6 +465,7 @@ export function SessionContextRows({
               type="button"
               className="session-context-card__link"
               aria-haspopup="dialog"
+              data-kind={details ? 'copy' : undefined}
               onClick={(event) => {
                 const trigger = inventoryTrigger ?? event.currentTarget;
                 wrap(() => inventory.onOpen(trigger));

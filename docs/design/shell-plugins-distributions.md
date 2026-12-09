@@ -765,7 +765,8 @@ behavior.
 - Operator-configured sign-in exists: an OIDC configuration file and an
   authentication module
   ([deployment authentication](../guides/deployment-authentication.md)).
-- Safe mode does not exist. Only per-plugin recovery exists.
+- The [kernel's Safe mode](../guides/plugins.md#safe-mode) opens the installed
+  plugin manager with browser bundles paused.
 - No documented white-label *build* path exists. Desktop, iOS and Android
   identity is set in build configuration
   ([tauri.conf.json](../../src-desktop/tauri.conf.json)).
@@ -2240,6 +2241,15 @@ Proof: resolver unit tests and route tests for the refusals. A resolver
 that can return an empty slot must fail them.
 
 ### f. Safe mode [security]
+
+The current implementation checks the built-in Home and Inbox/Chat module
+loads and Home renderer selection before admitting any plugin bundles. The
+CLI boot option, Settings action and reserved `/safe-mode` URL open the
+kernel's recovery manager. Browser-code disablement keeps the package,
+installation state and grants intact. Existing pane render Retry and Close
+continue to work locally. Escalation after two failed explicit render retries
+still needs an independent observation channel after in-page plugins have
+been admitted. See [Safe mode](../guides/plugins.md#safe-mode) for the operator flow.
 
 - Kernel boot state with explicit entry: a CLI flag, a Settings action and a
   reserved URL.

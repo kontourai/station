@@ -513,6 +513,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     // Creates and repairs one invalid plugin directory in the runner-owned
     // temporary home, then removes it and reloads before yielding the server.
     'tests/plugin-rejection-visibility.spec.ts',
+    'tests/shell-safe-mode.spec.ts',
     // Seeds exact historical/current-child events only in the managed temporary home.
     'tests/workspace-search-exact-message.spec.ts',
     'tests/survey-review-workbench.spec.ts',
@@ -1618,6 +1619,16 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale: 'Promoted plugin update lane.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/shell-safe-mode.spec.ts',
+    bucket: 'product',
+    surface: 'Plugins',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'A production shell with an unavailable required Home module opens recovery before plugin browser requests and can disable a broken installed bundle.',
     exceptions: [],
   },
   {

@@ -85,8 +85,12 @@ projection orders by group, then by order within the group. `customizeItemForVie
 names the item a view belongs to, from the same management ownership, so the page's
 list and the sidebar's Customize button cannot disagree about it. Composition and
 filtering do not invoke labels or badges; Customize projection resolves its optional
-label/route overrides. A
-flag-gated surface stays registered and routable while `getAdvertised` hides it.
+label/route overrides. A flag-gated surface stays registered while
+`getAdvertised` hides it. The Chats registry entry advertises `/chats` in the
+sidebar when the Chat workspace preview is on.
+[`routing.ts`](../../../src-ui/src/app-shell/routing.ts) parses `/chats/<id>`.
+[`App.tsx`](../../../src-ui/src/App.tsx) waits for preview settings before
+opening Chats or showing Page not found.
 Developer advertisement uses the device-scoped `device:developer-tools` flag; other
 flags can come from server previews. `hiddenFromNav` removes the sidebar affordance;
 route, palette, badge, and header callers remain independent projections. Parameterized

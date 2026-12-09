@@ -1,0 +1,7 @@
+{
+  "revision": "df322d2cf057794b9e68e657e974529fe8a4f7a3",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed the Windows launcher paragraph against the owned-command runner, the heavy-check and Biome callers, and the focused Windows run. All eight regression cases failed with the original runner and passed with the repair. Missing launcher IPC produces a failure while Job and receiver EOF remain independent evidence requirements.","inputs":["docs/guides/testing.md"]}
+  ]
+}

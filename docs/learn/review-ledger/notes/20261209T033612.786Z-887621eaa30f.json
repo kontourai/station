@@ -1,0 +1,13 @@
+{
+  "revision": "aaff5fc46c60b2409a3e97929faddf5170d371eb",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked both Discard entry points. The shared dialog names a folder left on disk and blocks Discard until the person has removed it.","inputs":["docs/user/getting-started.md","src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the Project list and settlement read together. Pending worktree rows remain visible and the shared dialog shows the left-behind path without requesting removal.","inputs":["docs/design/isolated-agent-runs.md","src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Project response and settlement inspection. The list marks pending discards, and the settlement inspection reports a folder left behind.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the Project settings fixture change for the worktree retry. The Project knowledge assertions are unchanged.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]}
+  ]
+}

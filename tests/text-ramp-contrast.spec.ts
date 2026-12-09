@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { contrastRatio } from './helpers/color-contrast';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 /**
  * The four-rung text ramp — primary / secondary / tertiary / muted — and the
@@ -95,6 +96,7 @@ async function mockReady(page: import('@playwright/test').Page) {
       body: JSON.stringify({ success: true, data: body }),
     });
   });
+  await mockShellRecoveryStatus(page);
 }
 
 /**

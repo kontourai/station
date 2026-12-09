@@ -1542,11 +1542,11 @@ validated exact coordinator, target, and guard PID/start identities; a wrapper
 start that was not already known remains `null`. Environment, arguments, command
 paths, and raw unredacted output are outside this diagnostic. The record locates
 the missing proof barrier; it does not claim the underlying Windows failure is
-fixed. The [owned-command runner](../../scripts/lib/owned-process.mjs) accepts
-an observed wrapper `exit` after Job settlement, or its existing `close`
-observation. Windows can emit `exit` without
-`close` after IPC disconnect. Wrapper exit alone never proves Job settlement or
-output completion; the command's guard, EOF and drain barriers still apply.
+fixed. The [owned-command runner](../../scripts/lib/owned-process.mjs) observes
+wrapper exit even when Windows omits `close` or `disconnect`. It gives pending
+IPC delivery a bounded window after exit and reports a command failure if the
+launcher provides no result. Job settlement still requires proof from the
+guard and output barriers or an explicit abort acknowledgement.
 
 ### Unified usability feedback
 
@@ -2572,8 +2572,10 @@ whole test run.
   pool's `queue/` directory, and only the earliest N live tickets may claim a
   slot. A ticket whose waiter died is removed by the next reader.
 - The wait is bounded. After `STATION_HEAVY_CHECK_SLOT_WAIT_MS` (default 30
-  minutes) the check fails with exit status 1 and names the holders. It never
-  passes without running.
+  minutes) the slot runner exits with status 1 and names the holders. For a
+  slotted pre-push step, the hook reports an infrastructure failure, prints
+  the reproduction command, and refuses the push. A check that reaches a
+  finding prints its own guidance and also refuses the push.
 - A slotted check started inside another one (for example `test:focused`
   inside `docs:truth:gate`) runs under its ancestor's slot and prints one line
   naming it. `STATION_HEAVY_CHECK_SLOT_HELD` names the holder's exact claim

@@ -1,0 +1,7 @@
+{
+  "revision": "09802552f36c2cb5c076909db95197e91dc95afc",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Added the Chat workspace preview's desktop subagent breadcrumb (Back, parent, subagent; parent status and Changes hidden; Back/parent/Escape/Chats return) against ChatWorkspaceHeader.tsx and ChatDock focusSessionInPane; phone claim checked against ChatDock's mobile-header fallback while a child reader is open.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

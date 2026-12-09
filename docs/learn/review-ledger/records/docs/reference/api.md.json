@@ -680,7 +680,15 @@
 
     "src-server/routes/chat/conversation-work-search.ts",
 
-    "src-server/services/knowledge/knowledge-storage.ts"
+    "src-server/services/knowledge/knowledge-storage.ts",
+
+    "src-server/routes/projects/project-worktree-routes.ts",
+
+    "src-server/services/projects/project-kept-worktrees.ts",
+
+    "src-server/runtime/routes/setup-bundle-routes.ts",
+
+    "src-server/runtime/routes/__tests__/setup-bundle.routes.test.ts"
   ],
 
   "checks": [

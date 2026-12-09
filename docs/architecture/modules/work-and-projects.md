@@ -7,6 +7,7 @@
 | [ProjectFileTransactions](#projectfiletransactions) | Serialize Project lifecycle and nested record mutations under exact revision capabilities. | `src-server/domain/project-file-transactions.ts` |
 | [ProjectIdentity](#projectidentity) | Prepare and attach portable identity while preserving receiver-local Project identity. | `src-server/services/projects/project-identity-service.ts` |
 | [TaskDispatcher and TaskGraph](#taskdispatcher-and-taskgraph) | Dispatch a task while keeping graph state and orchestration detail local. | `src-server/services/projects/task-dispatcher.ts` |
+| [SetupBundleService](#setupbundleservice) | Project portable setup declarations and plan operator imports through domain owners. | `src-server/services/setup-bundle/setup-bundle-service.ts` |
 
 ## ProjectFileTransactions
 
@@ -346,6 +347,14 @@ model recovery refuses positive additions. Agent restrictions and store ACLs
 remain authoritative. The [Knowledge guide](../../guides/knowledge.md#project-tools-and-automatic-store-detection)
 explains the UI and opt-out behavior.
 
+The `lsp-code-intelligence` preview adds read-only tools to native Project
+chats with an authorized session workspace. The
+[LSP service](../../../src-server/services/lsp/lsp-pool-service.ts) owns the
+bounded pool of operator-configured language servers and confines file queries
+and navigation results to the bound workspace. The
+[gateway and language server reference](../../reference/local-v1-gateway.md#lsp-code-intelligence)
+describes configuration and limits.
+
 ## TaskReviewThreads
 
 The [Overview Timeline](../../../src-ui/src/views/task-workspace/TaskOverviewTimeline.tsx)
@@ -650,3 +659,21 @@ engine evidence, ahead of live provider and hosted qualification.
 exercise real Git, SQLite, room binding authority and blob storage with a CDP
 double, including restart, Task isolation, digest corruption and region bounds.
 They do not qualify a real Chromium or provider run.
+
+## SetupBundleService
+
+[SetupBundleService](../../../src-server/services/setup-bundle/setup-bundle-service.ts)
+reads selected setup through the Project, Agent, Skill and built-in scheduler
+owners. A closed v1 contract and explicit projection exclude machine bindings,
+operator credentials and conversation records. The text scan redacts known
+credentials in authored fields and refuses recognizable credentials on import.
+
+The personal operator routes recheck current authority and the preview before
+publication. Preview and apply share one planning pass. Apply refreshes the
+plan against live state and checks an expected preview digest when supplied.
+It uses the Project and Layout transactions, runtime Agent mutation runner,
+Skill package writer and scheduler ledger. The Agent runner schedules live
+reconciliation after each durable Agent write. Each write
+commits independently. A write failure stops the batch with the completed
+entries so the operator can preview again. Jobs start disabled in the ledger.
+See [Setup Bundles](../../reference/cli.md#setup-bundle).
