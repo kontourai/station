@@ -98,7 +98,7 @@ export class FeaturePreviewRegistry {
       id: 'several-model-start',
       label: 'Start on several models',
       description:
-        'Start one request on up to four models in a worktree Project. Each engine bills separately.',
+        'Start one request on up to four models in a worktree Project. Each chat bills separately.',
     });
     this.rememberConsumer({
       id: 'task-capabilities',
