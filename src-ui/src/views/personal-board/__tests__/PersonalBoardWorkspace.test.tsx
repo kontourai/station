@@ -123,9 +123,7 @@ test('Retry Projects reloads the project list and preserves the board draft', ()
   state.projectsError = true;
   rerender(<PersonalBoardWorkspace slug="daily" />);
 
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Retry Projects', exact: true }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Retry Projects' }));
 
   expect(state.refetchProjects).toHaveBeenCalledOnce();
   expect(state.refetch).not.toHaveBeenCalled();
