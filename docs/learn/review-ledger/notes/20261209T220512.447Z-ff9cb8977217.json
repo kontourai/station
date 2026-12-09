@@ -1,0 +1,9 @@
+{
+  "revision": "fe3e74781607b189a25893711281d51c7cfe41b8",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Only the deliveries route's polls paragraph changed (nextDueAt worked out at read time); this page does not describe automation poll records.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the deliveries route's polls paragraph changed (nextDueAt worked out at read time); this page does not describe automation poll records.","inputs":["docs/reference/api.md"]}
+  ]
+}
