@@ -375,13 +375,7 @@ function pinnedLookup(address: string): LookupFunction {
   const family = isIPv4(address) ? 4 : 6;
   return (_hostname, options, callback) => {
     // Node asks for every address when it races IPv4 and IPv6.
-    if (typeof options === 'object' && options?.all === true)
-      (
-        callback as unknown as (
-          error: null,
-          addresses: { address: string; family: number }[],
-        ) => void
-      )(null, [{ address, family }]);
+    if (options.all === true) callback(null, [{ address, family }]);
     else callback(null, address, family);
   };
 }
