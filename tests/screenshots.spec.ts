@@ -4114,6 +4114,18 @@ function projectOverviewScreens(): Screen[] {
                     }),
               ],
             );
+            if (surface === 'legacy-coding') {
+              fixtures.push([
+                '**/api/feature-previews',
+                respond([
+                  {
+                    id: 'chat-workspace',
+                    label: 'Chat workspace',
+                    enabled: true,
+                  },
+                ]),
+              ]);
+            }
             const now = new Date().toISOString();
             const busy = !['setup', 'created', 'member'].includes(surface);
             const task = (id: string, title: string) => ({

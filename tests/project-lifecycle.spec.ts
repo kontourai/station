@@ -1,5 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import {
+  enableChatWorkspacePreview,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 function json(body: unknown, status = 200) {
@@ -389,6 +392,7 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
   ).toBeVisible();
 
   await test.step('Back leaves the retired Coding address', async () => {
+    await enableChatWorkspacePreview(page);
     const layoutRead = page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === '/api/projects/demo/layouts',
