@@ -793,7 +793,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const agents = useAgents();
   const agentsLoaded = useAgentsLoaded();
   const { projects, isConfirmedLoaded: projectsConfirmed } = useProjects();
-  const { showToast, dismissToast } = useToast();
+  const { showToast, upsertToast, dismissToast } = useToast();
   // station#3687 seams 3/5: an inbox click that opened nothing says so.
   const showInboxOpenFailure = useCallback(
     (message: string) => void showToast(message),
@@ -3266,20 +3266,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     };
   };
 
-  const sendSeveralModelMessage = useSendMessage(
-    apiBase,
-    (sessionId) => {
-      if (
-        requestAuthority?.isCurrent() &&
-        navigationStore.getSnapshot().activeChat === sessionId
-      ) {
-        stampStartedChat(sessionId);
-      }
-    },
-    (error) => {
-      if (error.message.includes('401')) requestAuth?.();
-    },
-  );
+  const sendSeveralModelMessage = useSendMessage(apiBase, (sessionId) => {
+    if (
+      requestAuthority?.isCurrent() &&
+      navigationStore.getSnapshot().activeChat === sessionId
+    ) {
+      stampStartedChat(sessionId);
+    }
+  });
+  const sendSeveralModelMessageRef = useRef(sendSeveralModelMessage);
+  useLayoutEffect(() => {
+    sendSeveralModelMessageRef.current = sendSeveralModelMessage;
+  }, [sendSeveralModelMessage]);
   const handleStartNewChatWithMessage = useCallback(
     async (
       initialMessage?: string,
@@ -5141,6 +5139,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const startSeveralModels = (starts: SeveralModelStart[]) => {
     const lifetime = severalStartLifetime.current;
     if (!lifetime) return;
+    let noteId: string | undefined;
+    let toastId: string | undefined;
     let prepared:
       | {
           message: string;
@@ -5169,10 +5169,26 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           : undefined;
       },
       send: async (chat, first, { onSending, ...observers }, signal) => {
+        let admissionReported = false;
+        let requestMade = false;
+        const onForegroundRequest = () => {
+          requestMade = true;
+        };
+        const onAdmission: NonNullable<typeof observers.onAdmission> = (
+          status,
+        ) => {
+          admissionReported = true;
+          observers.onAdmission?.(status);
+        };
+        const finish = (result: unknown) => {
+          if (result === false && !admissionReported)
+            onAdmission(requestMade ? 'indeterminate' : 'not-invoked');
+          return result === true;
+        };
         if (!first) {
           if (!prepared) throw new Error('The start message was not prepared.');
           onSending();
-          const admitted = await sendSeveralModelMessage(
+          const admitted = await sendSeveralModelMessageRef.current(
             chat.sessionId,
             chat.agentSlug,
             undefined,
@@ -5180,9 +5196,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             undefined,
             chat.ambientContext,
             undefined,
-            { ...observers, connection: prepared.connection },
+            {
+              ...observers,
+              onAdmission,
+              onForegroundRequest,
+              onAuthError: requestAuth,
+              connection: prepared.connection,
+            },
           );
-          return admitted === true;
+          return finish(admitted);
         }
         return new Promise<boolean>((resolve, reject) => {
           setPendingGoalSend({
@@ -5193,11 +5215,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             several: {
               isCurrent: () => !signal.aborted && canStart(),
               abandon: () => {
-                observers.onAdmission?.('not-invoked');
-                resolve(false);
+                resolve(finish(false));
               },
               run: (send) => {
-                let admitted = false;
+                let result: boolean | undefined = false;
                 void send(chat.initialMessage, undefined, {
                   ambientContext: chat.ambientContext,
                   startSignal: signal,
@@ -5205,34 +5226,66 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     prepared = { message, connection };
                     onSending();
                   },
-                  onSent: (result) => {
-                    admitted = result;
+                  onSent: (_admitted, rawResult) => {
+                    result = rawResult;
                   },
                   ...observers,
-                }).then(() => {
-                  if (!prepared) observers.onAdmission?.('not-invoked');
-                  resolve(admitted);
-                }, reject);
+                  onAdmission,
+                  onForegroundRequest,
+                }).then(() => resolve(finish(result)), reject);
               },
             },
           });
         });
       },
       onStopped: (sessionId, message) => {
-        if (requestAuthority?.isCurrent()) {
-          addEphemeralMessage(sessionId, {
-            role: 'system',
-            endsWhen: 'next-send',
-            content: message,
-          });
-        }
+        if (!requestAuthority?.isCurrent()) return;
+        const previous =
+          activeChatsStore.getSnapshot()[sessionId]?.ephemeralMessages;
+        addEphemeralMessage(sessionId, {
+          role: 'system',
+          endsWhen: 'next-send',
+          content: message,
+        });
+        const current =
+          activeChatsStore.getSnapshot()[sessionId]?.ephemeralMessages;
+        if (current !== previous) noteId = current?.at(-1)?.id;
       },
       onSummary: (message) => {
-        showToast(
+        toastId = showToast(
           requestAuthority?.isCurrent()
             ? message
             : 'The Station connection changed. Check your chats.',
         );
+      },
+      onLateResult: (firstChat, note, summary, resultChat) => {
+        if (!requestAuthority?.isCurrent()) return;
+        const openResult = () => {
+          if (!requestAuthority.isCurrent()) return;
+          const chat = activeChatsStore.getSnapshot()[resultChat];
+          if (chat)
+            navigate(navigationStore.getSnapshot().pathname, {
+              chat: activeChatDurableId(resultChat, chat),
+            });
+        };
+        const action = { label: 'Open chat', handler: openResult };
+        const notices =
+          activeChatsStore.getSnapshot()[firstChat]?.ephemeralMessages;
+        if (notices?.some(({ id }) => id === noteId)) {
+          updateChat(firstChat, {
+            ephemeralMessages: notices.map((message) =>
+              message.id === noteId
+                ? { ...message, content: note, action }
+                : message,
+            ),
+          });
+        }
+        upsertToast({
+          id: toastId || undefined,
+          sessionId: resultChat,
+          message: summary,
+          actions: [{ label: action.label, onClick: action.handler }],
+        });
       },
     });
   };

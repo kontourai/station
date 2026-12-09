@@ -1,4 +1,5 @@
 import { getAgentColor } from '../monitoring-utils';
+import { monitoringConversationCaption } from './conversationCaption';
 
 export function MonitoringActiveFilters({
   selectedAgents,
@@ -59,11 +60,7 @@ export function MonitoringActiveFilters({
           }}
         >
           conversation:
-          {selectedConversation
-            .replace(/(:\d{13}):\d+$/, '$1')
-            .split(':')
-            .pop()
-            ?.substring(0, 8)}
+          {monitoringConversationCaption(selectedConversation)}
           <button
             type="button"
             onClick={onClearConversation}

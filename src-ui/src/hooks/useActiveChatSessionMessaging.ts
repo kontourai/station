@@ -439,6 +439,8 @@ export function useSendMessage(
         onAccepted?: (receipt: ForegroundMessageReceipt) => void;
         /** A foreground request was explicitly refused by Station. */
         onStationRefusal?: () => void;
+        onAuthError?: () => void;
+        onForegroundRequest?: () => void;
         /**
          * Called once this send's text is durable in the outbox, before its
          * request is made: the composer's saved draft may be let go then.
@@ -1400,6 +1402,7 @@ export function useSendMessage(
           automaticBackground: Boolean(options?.dispatch),
           onRequest: () => {
             requestMade = true;
+            options?.onForegroundRequest?.();
           },
           signal: abortController.signal,
           skillExperience: sourceStart,
@@ -2146,7 +2149,13 @@ export function useSendMessage(
         // Error observers are diagnostic. Classification and user-visible
         // evidence above remain authoritative if one of them throws.
         try {
-          onError?.(err);
+          if (
+            options?.onAuthError &&
+            err.status === 401 &&
+            stationAnswered(err)
+          )
+            options.onAuthError();
+          else onError?.(err);
         } catch {
           // Intentional isolation: do not let an observer cause replay.
         }

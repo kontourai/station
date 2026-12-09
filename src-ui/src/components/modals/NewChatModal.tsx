@@ -108,6 +108,7 @@ import {
 import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
 import { StartStationControl } from '../chat-start/StartStationControl';
 import {
+  MAX_START_MODELS,
   readStartChatSelection,
   type SeveralModelStart,
   type StartChatArguments,
@@ -182,8 +183,6 @@ const StartPickerMenus = React.lazy(() =>
 export { ContextPickerOptions };
 
 const NO_PROJECT_ACCENTS: ReadonlyMap<string, string> = new Map();
-
-const MAX_START_MODELS = 4;
 
 function startModelKey(
   model: Pick<SelectableModel, 'id' | 'providerId' | 'executionAgentId'>,
@@ -880,6 +879,17 @@ export function NewChatModal({
     setSelectFeedback,
   ]);
 
+  const addedModelBlockReason = (model: SelectableModel, owner: AgentData) =>
+    approvalPick &&
+    !startApprovalControl(
+      model.executionAgentId
+        ? agents.find(({ slug }) => slug === model.executionAgentId)
+        : owner,
+      acpConnections,
+    ).supported
+      ? 'Cannot use these permissions'
+      : undefined;
+
   const handleSelect = (
     agent: AgentData,
     options: {
@@ -1059,6 +1069,10 @@ export function NewChatModal({
         );
         return;
       }
+      if (addedModelBlockReason(current, agent)) {
+        setSelectFeedback('Remove models that cannot use these permissions.');
+        return;
+      }
       selected.push(current);
     }
     if (
@@ -1086,6 +1100,10 @@ export function NewChatModal({
     // a throw there (a failed lazy chunk, a broken route) previously vanished,
     // which from the user's seat is identical to the silent fall-through.
     const dispatch = (projectSlug?: string, projectName?: string) => {
+      if (selected.length + 1 > MAX_START_MODELS) {
+        setSelectFeedback('Choose up to four models.');
+        return;
+      }
       if (
         experience &&
         (experienceInventory.error ||
@@ -1131,15 +1149,6 @@ export function NewChatModal({
                 inputs: experienceInputs,
               },
             }
-          : undefined;
-      const approvalFor = (executionAgentId?: string) =>
-        startApprovalControl(
-          executionAgentId
-            ? agents.find(({ slug }) => slug === executionAgentId)
-            : agent,
-          acpConnections,
-        ).supported
-          ? approvalPick
           : undefined;
       try {
         if (composer && submitInFlight.current) return;
@@ -1216,7 +1225,7 @@ export function NewChatModal({
                         startTailFor(modelChoice, {
                           send: true,
                           ambientContext,
-                          approval: approvalFor(model.executionAgentId),
+                          approval: approvalPick,
                         }),
                         engine
                           ? defaultEffectiveModelForAgent(engine)
@@ -1719,6 +1728,9 @@ export function NewChatModal({
       : [];
   const modelCount = 1 + addedModels.length;
   const startSeveral = modelCount > 1;
+  const addedModelBlocked =
+    draftAgent &&
+    addedModels.some((model) => addedModelBlockReason(model, draftAgent));
   const addModelMenuAvailable =
     severalModelsOffered && chipMenu?.agentSlug === draftAgent?.slug;
   useEffect(() => {
@@ -1774,6 +1786,7 @@ export function NewChatModal({
   const canStart =
     (Boolean(prompt.trim()) || Boolean(experience) || contextSelected) &&
     (!startSeveral || Boolean(prompt.trim())) &&
+    !addedModelBlocked &&
     Boolean(
       draftAgent &&
         (agentRunnability(draftAgent).runnable ||
@@ -2480,7 +2493,9 @@ export function NewChatModal({
             }}
             voice={startVoice}
             note={
-              startSeveral && !prompt.trim() ? (
+              addedModelBlocked ? (
+                'Remove models that cannot use these permissions.'
+              ) : startSeveral && !prompt.trim() ? (
                 'Write a message to start these chats.'
               ) : startSeveral && draftAgent ? (
                 <>
@@ -2697,13 +2712,25 @@ export function NewChatModal({
               addModel={
                 chipMenu.kind === 'add-model'
                   ? {
-                      isChosen: (model) =>
-                        startModelKey(model) === mainModelKey ||
-                        addedModels.some(
-                          (entry) =>
-                            startModelKey(entry) === startModelKey(model),
-                        ),
+                      unavailableReason: (model) => {
+                        if (
+                          startModelKey(model) === mainModelKey ||
+                          addedModels.some(
+                            (entry) =>
+                              startModelKey(entry) === startModelKey(model),
+                          )
+                        )
+                          return 'Already chosen';
+                        return (
+                          draftAgent && addedModelBlockReason(model, draftAgent)
+                        );
+                      },
                       onChoose: (model) => {
+                        if (
+                          !draftAgent ||
+                          addedModelBlockReason(model, draftAgent)
+                        )
+                          return;
                         setExtraModels((models) => {
                           const current = models.filter(
                             (entry) => startModelKey(entry) !== mainModelKey,

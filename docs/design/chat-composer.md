@@ -201,10 +201,12 @@ control beside Start inside the message box, and a Station/location line below
 it. The **Start on several models** preview adds **Add model** in worktree
 Projects so one request can start up to four chats in order. Each accepted
 start must return a worktree receipt before Station sends the next. Station
-waits up to 30 seconds for a start. An unanswered start, Stop, or closing
-the dock ends the sequence. The notice marks any unanswered request as
-still checking. A definite refusal after the first worktree leaves its draft
-open and lets the remaining starts continue. First-run Home uses
+waits up to 30 seconds for a start. An unanswered start, Stop, or unmounting
+the chat pane ends the sequence. Collapsing the dock keeps the sequence running.
+If an in-flight request later settles, Station updates the notice and links to
+its chat. A definite refusal after the first worktree leaves its draft open
+and lets the remaining starts continue. Added models must support any explicit
+permissions pick. First-run Home uses
 **Start your first conversation**. Station's one-sentence
 note on what it found on this computer sits under that heading, and the Project
 picker is in the message box's own bar, beside the Agent & model control and

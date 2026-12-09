@@ -619,7 +619,7 @@ export function useChatInput({
         /** The host holds a queued follow-up's files (`followUpAttachments`). */
         queueFilesOnBusy?: boolean;
         /** Called once the send has settled: whether Station admitted it. */
-        onSent?: (admitted: boolean) => void;
+        onSent?: (admitted: boolean, result: boolean | undefined) => void;
         /** What became of this send at the server: see `useSendMessage`. */
         onAdmission?: (
           status: 'accepted' | 'not-invoked' | 'indeterminate',
@@ -628,6 +628,7 @@ export function useChatInput({
           Parameters<typeof sendMessageAction>[7]
         >['onAccepted'];
         onStationRefusal?: () => void;
+        onForegroundRequest?: () => void;
         onPrepared?: (message: string, connection?: StationConnection) => void;
         startSignal?: AbortSignal;
       },
@@ -759,6 +760,9 @@ export function useChatInput({
           ...(options?.onStationRefusal
             ? { onStationRefusal: options.onStationRefusal }
             : {}),
+          ...(options?.onForegroundRequest
+            ? { onForegroundRequest: options.onForegroundRequest }
+            : {}),
         },
       );
       // Refused after the handoff: the composer has the text back, so its
@@ -776,6 +780,7 @@ export function useChatInput({
       // debounce-persisted draft behind meant every queued message ALSO
       // surfaced as a global "Unsent draft" row in the sidebar, forever.
       const postSendState = activeChatsStore.getSnapshot()[sessionId];
+      const sendResult = typeof sent === 'boolean' ? sent : undefined;
       if (
         sent === true ||
         postSendState?.status === 'queued' ||
@@ -788,7 +793,7 @@ export function useChatInput({
             .some((quote) => !submittedQuotes.includes(quote))
         ) {
           chatDraftsStore.consumeQuotes(sessionId, submittedQuotes);
-          options?.onSent?.(sent === true);
+          options?.onSent?.(sendResult === true, sendResult);
           return;
         }
         pendingDraftRef.current = null;
@@ -798,7 +803,7 @@ export function useChatInput({
       }
       // Whether Station admitted the send: one kept in the outbox for its
       // delivery lookup, or refused, was not.
-      options?.onSent?.(sent === true);
+      options?.onSent?.(sendResult === true, sendResult);
     },
     [
       sessionId,

@@ -627,7 +627,9 @@ With [**Start on several models**](settings.md#feature-previews) enabled, open
 **Agent & model** in the chat dock and choose **Add model** next to **Model**.
 In a worktree Project, you can pick up to four models for the same request.
 Station starts them in order. Each accepted chat must confirm its own
-worktree before Station starts another. Each chat bills separately.
+worktree before Station starts another. Each chat bills separately. If you
+pick permissions, Add model only offers engines that can use them. Reloading
+the page drops any starts Station has yet to send and shows no notice.
 
 The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;

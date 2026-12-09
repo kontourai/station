@@ -77,7 +77,7 @@ export function StartPickerMenus({
   interactionDisabled?: boolean;
   onChooseProject: (context: string) => void;
   addModel?: {
-    isChosen: (model: SelectableModel) => boolean;
+    unavailableReason: (model: SelectableModel) => string | undefined;
     onChoose: (model: SelectableModel) => void;
   };
   canCreateProject?: boolean;
@@ -246,15 +246,12 @@ export function StartPickerMenus({
     return (
       <StartModelPicker
         {...pickerProps}
-        models={pickerProps.models.map((model) =>
-          addModel.isChosen(model)
-            ? {
-                ...model,
-                available: false,
-                unavailableReason: 'Already chosen',
-              }
-            : model,
-        )}
+        models={pickerProps.models.map((model) => {
+          const unavailableReason = addModel.unavailableReason(model);
+          return unavailableReason
+            ? { ...model, available: false, unavailableReason }
+            : model;
+        })}
         onSelect={addModel.onChoose}
       />
     );

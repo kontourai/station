@@ -8,6 +8,7 @@ import type {
 } from '../../contexts/MonitoringContext';
 import { type ActivateEvent, activatable } from '../../utils/activatable';
 import { getAgentColor } from '../monitoring-utils';
+import { monitoringConversationCaption } from './conversationCaption';
 import {
   getHistoricalAgentSlugs,
   getMonitoringAgentCountLabel,
@@ -193,11 +194,7 @@ export function MonitoringSidebar({
                         })}
                       >
                         <span className="conversation-id">
-                          {conversation.id
-                            .replace(/(:\d{13}):\d+$/, '$1')
-                            .split(':')
-                            .pop()
-                            ?.substring(0, 8)}
+                          {monitoringConversationCaption(conversation.id)}
                           ...
                         </span>
                       </div>

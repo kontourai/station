@@ -3,6 +3,8 @@ import type { SkillExperienceDraft } from '../../lib/skill-experience-draft';
 import type { ApprovalMode } from '../../utils/approvalMode';
 import type { EffectiveModelSource } from '../../utils/execution';
 
+export const MAX_START_MODELS = 4;
+
 // Keep the positional callback for existing NewChatModal callers.
 export type StartChatArguments = [
   agent: AgentData,

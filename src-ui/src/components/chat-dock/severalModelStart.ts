@@ -2,15 +2,42 @@ import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/worksp
 import { DEFAULT_CLIENT_REQUEST_TIMEOUT_MS } from '@kontourai/station-sdk/client';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import type { useSendMessage } from '../../hooks/useActiveChatSessionMessaging';
-import type {
-  SeveralModelStart,
-  StartChatSelection,
+import {
+  MAX_START_MODELS,
+  type SeveralModelStart,
+  type StartChatSelection,
 } from '../chat-start/startChatSelection';
 
 type AdmissionObservers = Pick<
   NonNullable<Parameters<ReturnType<typeof useSendMessage>>[7]>,
   'onAdmission' | 'onAccepted' | 'onStationRefusal'
 > & { onSending: () => void };
+
+type StartAdmission = {
+  status?: 'accepted' | 'not-invoked' | 'indeterminate';
+  receipt?: boolean;
+  sending?: boolean;
+  stationRefused?: boolean;
+  workspaceMode?: WorkspaceIsolationMode;
+};
+
+function lateStartResult(
+  admission: StartAdmission,
+  admitted: boolean,
+  label: string,
+) {
+  if (admission.stationRefused || admission.status === 'not-invoked')
+    return { message: `${label} did not start.`, started: false };
+  if (admission.status !== 'accepted' || (!admitted && !admission.receipt))
+    return;
+  const message =
+    admission.workspaceMode === 'shared'
+      ? `${label} started in the shared folder.`
+      : admission.workspaceMode === 'worktree'
+        ? `${label} started in its own worktree.`
+        : `${label} started. Station could not confirm its folder.`;
+  return { message, started: true };
+}
 
 type OpenedStart = {
   sessionId: string;
@@ -57,6 +84,7 @@ export async function runSeveralModelStart(
     send,
     onStopped,
     onSummary,
+    onLateResult,
     lifetime,
   }: {
     canStart: () => boolean;
@@ -72,9 +100,17 @@ export async function runSeveralModelStart(
     ) => Promise<boolean>;
     onStopped: (firstChat: string, message: string) => void;
     onSummary: (message: string) => void;
+    onLateResult: (
+      firstChat: string,
+      note: string,
+      summary: string,
+      resultChat: string,
+    ) => void;
     lifetime: AbortSignal;
   },
 ) {
+  if (starts.length > MAX_START_MODELS)
+    throw new Error('Choose up to four models.');
   const pending = new AbortController();
   const close = () => pending.abort();
   lifetime.addEventListener('abort', close, { once: true });
@@ -89,12 +125,47 @@ export async function runSeveralModelStart(
   let checking: string | undefined;
   let skipped = '';
   const checkingNotice = () => (checking ? `Still checking ${checking}.` : '');
+  const summary = (lateResult?: string) =>
+    [
+      `Started ${started} of ${starts.length} chats.`,
+      refused.length &&
+        `${refused.join(', ')} did not start. The drafts keep your message.`,
+      checkingNotice(),
+      skipped,
+      lateResult,
+    ]
+      .filter(Boolean)
+      .join(' ');
+  const followLateReply = (
+    sent: Promise<boolean>,
+    admission: StartAdmission,
+    label: string,
+    sessionId: string,
+  ) => {
+    void sent
+      .then(
+        (admitted) => admitted,
+        () => false,
+      )
+      .then((admitted) => {
+        const result = lateStartResult(admission, admitted, label);
+        if (!result) return;
+        checking = undefined;
+        if (result.started) started += 1;
+        onLateResult(
+          opened[0],
+          [result.message, skipped].filter(Boolean).join(' '),
+          summary(result.message),
+          sessionId,
+        );
+      });
+  };
   const stop = (from: number, reason: string) => {
     const remaining = starts.slice(from);
     skipped = remaining.length
       ? `${remaining.map(({ label }) => label).join(', ')} did not start. ${reason}`
       : reason;
-    if (opened[0] && remaining.length)
+    if (opened[0] && (remaining.length || checking))
       onStopped(
         opened[0],
         [checkingNotice(), skipped].filter(Boolean).join(' '),
@@ -123,40 +194,33 @@ export async function runSeveralModelStart(
         break;
       }
       opened.push(chat.sessionId);
-      const admission: {
-        status?: 'accepted' | 'not-invoked' | 'indeterminate';
-        receipt?: boolean;
-        sending?: boolean;
-        stationRefused?: boolean;
-        workspaceMode?: WorkspaceIsolationMode;
-      } = {};
+      const admission: StartAdmission = {};
+      let sent: Promise<boolean> | undefined;
       let outcome: Awaited<ReturnType<typeof waitForStart>>;
       try {
-        outcome = await waitForStart(
-          send(
-            chat,
-            first,
-            {
-              onSending: () => {
-                admission.sending = true;
-              },
-              onStationRefusal: () => {
-                admission.stationRefused = true;
-              },
-              onAdmission: (status) => {
-                admission.status = status;
-              },
-              onAccepted: (receipt) => {
-                admission.receipt = true;
-                const workspace = receipt.resolution?.workspace;
-                if (workspace?.kind === 'project')
-                  admission.workspaceMode = workspace.workspaceIsolation?.mode;
-              },
+        sent = send(
+          chat,
+          first,
+          {
+            onSending: () => {
+              admission.sending = true;
             },
-            pending.signal,
-          ),
+            onStationRefusal: () => {
+              admission.stationRefused = true;
+            },
+            onAdmission: (status) => {
+              admission.status = status;
+            },
+            onAccepted: (receipt) => {
+              admission.receipt = true;
+              const workspace = receipt.resolution?.workspace;
+              if (workspace?.kind === 'project')
+                admission.workspaceMode = workspace.workspaceIsolation?.mode;
+            },
+          },
           pending.signal,
         );
+        outcome = await waitForStart(sent, pending.signal);
       } catch (error) {
         const foreground = await import('../../lib/outboundQueue')
           .then(({ readForeground }) => readForeground(error))
@@ -195,10 +259,14 @@ export async function runSeveralModelStart(
         }
         if (!accepted) {
           if (status === 'not-invoked') refused.push(start.label);
-          else checking = start.label;
+          else {
+            checking = start.label;
+            if (sent)
+              followLateReply(sent, admission, start.label, chat.sessionId);
+          }
         }
         const reason = lifetime.aborted
-          ? 'The chat dock closed.'
+          ? 'The chat pane closed.'
           : stopped
             ? 'A chat was stopped.'
             : accepted
@@ -241,12 +309,5 @@ export async function runSeveralModelStart(
     unsubscribe();
   }
 
-  const notices = [`Started ${started} of ${starts.length} chats.`];
-  if (refused.length)
-    notices.push(
-      `${refused.join(', ')} did not start. The drafts keep your message.`,
-    );
-  if (checking) notices.push(checkingNotice());
-  if (skipped) notices.push(skipped);
-  onSummary(notices.join(' '));
+  onSummary(summary());
 }

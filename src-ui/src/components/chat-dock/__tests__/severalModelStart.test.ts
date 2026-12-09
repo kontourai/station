@@ -46,7 +46,10 @@ function worktreeReceipt(sessionId: string): ForegroundMessageReceipt {
   };
 }
 
-function setup(send: Parameters<typeof runSeveralModelStart>[1]['send']) {
+function setup(
+  send: Parameters<typeof runSeveralModelStart>[1]['send'],
+  selection = starts,
+) {
   const lifetime = new AbortController();
   let opened = 0;
   const open = vi.fn(() => ({
@@ -55,13 +58,14 @@ function setup(send: Parameters<typeof runSeveralModelStart>[1]['send']) {
   }));
   const onStopped = vi.fn();
   const onSummary = vi.fn();
-  const finished = runSeveralModelStart(starts, {
+  const finished = runSeveralModelStart(selection, {
     open,
     send,
     canStart: () => true,
     lifetime: lifetime.signal,
     onStopped,
     onSummary,
+    onLateResult: vi.fn(),
   });
   return { finished, open, lifetime, onSummary, onStopped };
 }
@@ -103,4 +107,17 @@ test('a timed-out start with a worktree receipt counts as started', async () => 
   expect(onSummary).toHaveBeenCalledWith(
     'Started 2 of 3 chats. Model C did not start. Station did not finish the start in time.',
   );
+});
+
+test('the runner rejects more than four starts before opening a chat', async () => {
+  const send = vi.fn(async () => true);
+  const selection = [
+    ...starts,
+    { ...starts[0], label: 'Model D' },
+    { ...starts[0], label: 'Model E' },
+  ];
+  const { finished, open } = setup(send, selection);
+  await expect(finished).rejects.toThrow('Choose up to four models.');
+  expect(open).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
 });
