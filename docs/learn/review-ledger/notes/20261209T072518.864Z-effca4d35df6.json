@@ -1,0 +1,45 @@
+{
+  "revision": "078b006ddbed538cf1b895a7e951e42a05ed635b",
+
+  "notes": [
+    {"path":".changeset/README.md","note":"Checked the package publication boundary against the workspace diff. The peer exception removal leaves the packages list and private root exclusion intact.","inputs":[".changeset/README.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the development-guide delta for effects on the module map. The readiness range explanation changes and the wrapper keeps its existing entry point. No module ownership, interface, or index anchor cited by the map changes.","inputs":["docs/architecture/module-map.md","docs/guides/development.md"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Checked the workspace diff and managed install. pnpm 11.25.0 still enforces strict peers. Veritas now accepts the installed Survey 9.0.0 through its published range and the managed lifecycle and workspace layout remain as described.","inputs":["docs/design/pnpm-workspace-installation.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked the development-guide delta against the linked Linux service workload budgets. The change is in the readiness range instructions. The workload section and its anchor are the same.","inputs":["docs/design/process-supervisor.md","docs/guides/development.md"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Checked the installed Veritas package and the upstream release range. The hygiene plugin code did not change in the release. Station still configures its public Oxlint export and selects the same required evidence route. The guide now points to the manifest for the tooling pins.","inputs":["docs/guides/code-hygiene.md","package.json#/dependencies/@kontourai~1veritas"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the workspace delta for the delegation claims guide. The removal is specific to the Veritas-to-Survey peer exception. Workspace package membership and delegation claim inputs are unchanged.","inputs":["docs/guides/delegation-attempt-claims.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the exact lock diff and workspace settings for the Veritas update. The published integrity matches the new pin, Surface resolves to the existing 6.3.0 instance, and Survey remains 9.0.0. The managed install and lifecycle audit passed with the same allowlist. Existing remediation snapshots, scoped overrides and install procedures retain their documented meaning.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the committed-range guidance against the wrapper's ancestor check and the same deletion commit under installed Veritas 1.12.2 and 1.12.3. The newer version reports the content rule normally. Merge-base normalization still keeps changes from newer main out of the branch report. The scratch runs omit external evidence checks and establish the content-scan result.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the workspace delta against the home-transfer setup and controller entrypoints. The Veritas peer exception removal does not change workspace membership, scripts, controller dependencies, or the documented pairing and room-map prerequisites.","inputs":["docs/guides/home-transfer-controller.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the workspace delta against the runner labels, setup and scheduling instructions. The removed exception governs one optional Veritas peer. Workspace installation entrypoints and runner requirements did not change.","inputs":["docs/guides/private-runner-partition.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the workspace delta against the product-law setup and runner commands. The Veritas peer exception is unrelated to law registration and execution. The workspace membership, policy files and product-law scripts were preserved.","inputs":["docs/guides/product-law-authoring.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The workspace delta removes only the Veritas peer exception. The packages list, repository directory layout and development guide's package distribution section stay as described.","inputs":["docs/guides/repository-layout.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/testing.md","note":"Compared the development-guide delta with the testing guide's verification and workload references. Readiness still uses the same wrapper and evidence routes. The changed explanation concerns deleted paths in the selected range, and the Linux workload anchor is intact.","inputs":["docs/guides/testing.md","docs/guides/development.md"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the workspace change against Work Board package ownership and the guide's authority claims. The removal targets only Veritas's optional Survey peer. Board package membership and security implementation are unchanged.","inputs":["docs/guides/work-board-security.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked the workspace configuration diff against the copy and restore guide's package and command boundaries. The Veritas peer exception removal neither changes workspace membership nor the copy, restore and registration entrypoints.","inputs":["docs/guides/workspace-packages.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed the lockfile package and snapshot delta against the privacy inventory. The Veritas content scan fix and its resolution to the already installed Surface version do not add a telemetry producer, field, destination, consent path or dependency on the telemetry delivery path.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Checked the lockfile package and snapshot delta against the generated Play disclosure inputs. The Veritas and Surface resolution changes are on the readiness path. The inventory generators and their telemetry sources were outside the diff.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Checked the exact Veritas pin, published Survey peer metadata and the deletion reproduction. The documented range selection and report exit conventions remain accurate. Versioned historical observations are still historical. The evidence artifacts were produced on macOS.","inputs":["docs/strategy/kontour-integration-surface.md","package.json#/dependencies/@kontourai~1veritas"]},
+
+    {"path":"packages/shared/README.md","note":"Reviewed the development guide change against the shared package README's Linux service workload link. The cited anchor and workload guidance did not change. Shared package exports and setup are outside the diff.","inputs":["packages/shared/README.md","docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the changed paragraph against the development guide's lifecycle and security cross-reference. The patch clarifies the readiness range and deletion behavior. The lifecycle, security and server verification instructions still route to the same sections.","inputs":["src-server/AGENTS.md","docs/guides/development.md"]}
+  ]
+}
