@@ -908,7 +908,12 @@ describe('a chat link on a phone opens its pane over Chat (supersedes #2049 B5)'
 });
 
 const noop = () => {};
-const linkContext = { openPathInMain: noop };
+const linkContext = {
+  projectSlug: null,
+  projectId: null,
+  dockProjectSlug: null,
+  openPathInMain: null,
+};
 
 // Mount the dock's reader state with the provider's real surface intents
 // and history layer. The transcript body only needs to show their result.
