@@ -1,0 +1,7 @@
+{
+  "revision": "353a0f193277cf85837346e455866598c18f22c9",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the mobile composer and task-switching cases. The geometry check measures the rendered model and Engine details controls, the focus check exercises pointer and keyboard opening, and task switching keeps the current dock size and recovers the active draft. The matrix continues to cite the same journey and runner.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}
