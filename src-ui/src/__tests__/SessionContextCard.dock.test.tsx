@@ -1378,17 +1378,19 @@ describe('the chat’s own worktree', () => {
     const row = await worktreeRow();
     fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
     const dialog = await screen.findByRole('alertdialog');
-    const confirm = () =>
+    const discardButton = () =>
       within(dialog).getByRole('button', {
         name: 'Discard worktree and changes',
       });
     await within(dialog).findByText('Changes that are not committed');
-    fireEvent.click(confirm());
+    fireEvent.click(discardButton());
     await within(dialog).findByText(/not in use, read-only or locked in Git/);
     expect(dialog.textContent).not.toContain('Try again in a moment');
     expect(dialog.textContent).not.toContain('refused by the server');
-    await waitFor(() => expect(confirm()).toHaveProperty('disabled', false));
-    fireEvent.click(confirm());
+    await waitFor(() =>
+      expect(discardButton()).toHaveProperty('disabled', false),
+    );
+    fireEvent.click(discardButton());
     await waitFor(() => expect(fixture.discards).toHaveLength(2));
     const keys = (
       fixture.discards as { request: { requestKey: string } }[]
