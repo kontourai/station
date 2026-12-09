@@ -1,0 +1,45 @@
+{
+  "revision": "f4faa731ac97f51ed8b762814deb86a63366b190",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the deferred Chat Palette and its sidebar registration against the Inbox controller. Lazy mounting leaves chat inventory, status and scope with their existing owners.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked lazy palette mounting and the child breadcrumb. The header shows the open child and the way back, while the ordinary chat title opens the palette.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked the App shortcut registrations. The deferred chat layout does not affect the Developer shortcut or the command for cycling dock placement.","inputs":["docs/design/developer-surface.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the extracted width and folding rules and the merged child header. App publishes the measured preview geometry, and the palette anchors to the header while the child breadcrumb is present.","inputs":["docs/design/placement.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked that the sidebar still owns the project rows, channels and pinned items. The preview chat controls mount in the project rows through the shell-scoped registry.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/__tests__/ProjectSidebar.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the shell provider order and push registration. Loading desktop chat geometry is independent of push delivery and notification navigation.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Compared the sidebar focus paths with the source delta. The preview portal registration does not change the existing drawer and rail focus handlers. The packet retains its original browser evidence.","inputs":["docs/reviews/sidebar-focus-20261107/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked the sidebar contribution to app focus during manager entry and exit. The preview slot change does not alter that focus handling. The addendum retains its pinned run.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Checked project row rendering, current layout navigation and channel placement. The preview adds chat portals to the expanded sidebar. The packet describes its pinned October build.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the sidebar pinned and personal Board entry points and the chat draft handoff. The new registration supplies chat controls and leaves the Board entry and draft destination in their existing owners.","inputs":["docs/user/personal-boards.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Checked sidebar branding inputs, including browser app name and native identity. The chat workspace slot changes leave those existing inputs and theme tokens intact.","inputs":["examples/custom-branding/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the sidebar and palette side-chat rows and the child transcript breadcrumb. The existing browser assertions still cover the child title and its way back after updating the header fixture props.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/child-transcript-navigation.test.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked chat selection and dock placement against the merged header. The child breadcrumb shares the persistent palette anchor, and Ctrl+Enter still goes through the dock controller.","inputs":["docs/design/pane-relationships.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the merged responsive action inventory and header sources. The breadcrumb occupies the title zone while a child is open, and the palette and phone filter use the existing responsive surface controls.","inputs":["docs/guides/responsive-ui.md"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the merged responsive action inventory. The preview palette entries continue to use shared theme tokens and the same touch target sizing.","inputs":["docs/guides/theming.md"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the merged responsive action inventory against the chat activation path. The client controls still reach the existing request and stream contracts.","inputs":["docs/patterns/backend.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the combined action inventory and shared palette shell. Sidebar registration and deferred rendering keep row and popover behavior with the existing UI owners.","inputs":["docs/patterns/frontend.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked that side-chat grouping still reads the existing fork provenance and activation contracts after the child header merge.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the attachment recovery entry against the merged changes. The chat palette anchor change leaves the composer attachment recovery path with its existing owner.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the direct chat, Project and Task relationships against the merged chat selection path. The palette still opens the stored chat under its existing identity.","inputs":["docs/user/concepts.md"]}
+  ]
+}

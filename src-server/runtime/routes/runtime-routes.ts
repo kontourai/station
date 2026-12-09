@@ -1,4 +1,4 @@
-import { hostname } from 'node:os';
+import { hostname, networkInterfaces } from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
 import {
   type EngineConnectionId,
@@ -836,7 +836,10 @@ import {
 } from '../../services/checkpoints/turn-checkpoint-capture.js';
 import { appHomeActive } from '../../services/connections/connection-env.js';
 import type { ConnectionService } from '../../services/connections/connection-service.js';
+import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import type { ProviderService } from '../../services/connections/provider-service.js';
+import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
+import { createTailscaleRunner } from '../../services/connections/tailscale-serve-exposure.js';
 import type { ConsentChannelService } from '../../services/consent/consent-channel.js';
 import type { DiscordGatewayService } from '../../services/discord/discord-gateway-service.js';
 import { engineHostAuth } from '../../services/engine-host-auth/service.js';
@@ -1321,6 +1324,10 @@ import {
   readExecutionTargetAgent,
 } from './runtime-route-support.js';
 import { createSetupBundleRoutes } from './setup-bundle-routes.js';
+import {
+  configureStationReachabilityRoutes,
+  type StationReachabilityRouteOptions,
+} from './station-reachability-routes.js';
 import { composeSteppedEngine } from './stepped-engine-composition.js';
 import { createTaskBasisMcpInitialRead } from './task-basis-mcp-initial-read.js';
 import {
@@ -1335,6 +1342,50 @@ import {
 } from './workspace-pane-host-actions.js';
 
 type HonoApp = Parameters<NonNullable<HonoServerConfig['configureApp']>>[0];
+
+/**
+ * #6048: what the reachability routes read about this Station. The routes
+ * answer is composed the same way as `GET /api/system/routes`
+ * (`runtime-route-support.ts`), whether or not that read is mounted here.
+ */
+function hostReachabilityRouteOptions(
+  context: ConfigureRuntimeRoutesContext,
+  preview: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector,
+  localClientsOnly: boolean,
+): StationReachabilityRouteOptions {
+  const ingress = publicIngressOriginResolver(context.port);
+  const environmentId = async () =>
+    (await context.environmentSecurityService.getPublicHandshake())
+      .environmentId;
+  const boundAddress = () =>
+    lanDiscoveryFor(context.configLoader).boundAddress();
+  const resolveRoutes = createStationRoutesResolver({
+    publication: () => context.consentChannel?.publication,
+    boundAddress,
+    networkInterfaces,
+    servedOrigins: () =>
+      context.consentChannel?.publication
+        ? Promise.resolve(context.consentChannel.publication.appOrigins)
+        : ingress.resolve(),
+    magicDnsHost: () => ingress.magicDnsHost(),
+    environmentId,
+  });
+  return {
+    preview,
+    localClientsOnly: () => localClientsOnly,
+    apiPort: context.port,
+    routes: async () => (await resolveRoutes()).routes,
+    loopbackOnly: () => {
+      const address = boundAddress()?.address;
+      return (
+        address === undefined || address === '::1' || address.startsWith('127.')
+      );
+    },
+    environmentId,
+    runner: createTailscaleRunner(),
+    invalidate: () => ingress.invalidate(),
+  };
+}
 
 /**
  * The display name of the Station owner acting in person, for routes whose
@@ -1421,6 +1472,8 @@ export interface ConfigureRuntimeRoutesContext {
   accountSharing?: () => import('../../routes/system/account-sharing-routes.js').AccountSharingRuntimeState;
   /** #4305: the Feature Preview that offers that route. */
   accountSharingPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  /** #6048: the Feature Preview behind Connect a device's reachability fix. */
+  hostReachabilityPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   applicationSessions?: ApplicationSessionService;
   nativeRelayEnrollment?: NativeRelayEnrollmentService;
   nativeSurfaceRegistry?: NativeSurfaceRegistry;
@@ -3927,6 +3980,15 @@ export function configureRuntimeRoutes(
         operatorCliCommand(context.buildProvenanceSnapshot?.channel),
       resolvePublicIngressOrigin: publicIngressOriginResolver(context.port)
         .resolve,
+      ...(context.hostReachabilityPreview
+        ? {
+            reachability: hostReachabilityRouteOptions(
+              context,
+              context.hostReachabilityPreview,
+              localClientsOnly,
+            ),
+          }
+        : {}),
       groups: {
         groupOf: (principalId) =>
           context.environmentSecurityService.groupOf(principalId),
@@ -4757,6 +4819,19 @@ export function configureRuntimeRoutes(
   // routes below, so both read the same selections.
   const packageMcpJournal =
     context.orchestrationEventStore?.createPackageMcpAdmissionJournal();
+  // #5995, #6085: one engine choice for the direct install, the registry
+  // install and update.
+  const pluginAgentEngineChoice = context.describePluginAgentEngineChoice
+    ? {
+        preview: context.featurePreviews.bind({
+          id: 'plugin-agent-engine-choice',
+          label: 'Plugin Agent engine choice',
+          description:
+            "Installing a plugin puts each of its Agents that names no engine on the engine your Station's Agent uses, and lets you pick another first.",
+        }),
+        describe: context.describePluginAgentEngineChoice,
+      }
+    : undefined;
   context.app.route(
     '/api/plugins',
     createPluginRoutes(
@@ -4770,18 +4845,8 @@ export function configureRuntimeRoutes(
           description:
             'List retained plugin recovery material and manual recovery guidance.',
         }),
-        ...(context.describePluginAgentEngineChoice
-          ? {
-              agentEngineChoice: {
-                preview: context.featurePreviews.bind({
-                  id: 'plugin-agent-engine-choice',
-                  label: 'Plugin Agent engine choice',
-                  description:
-                    "Installing a plugin puts each of its Agents that names no engine on the engine your Station's Agent uses, and lets you pick another first.",
-                }),
-                describe: context.describePluginAgentEngineChoice,
-              },
-            }
+        ...(pluginAgentEngineChoice
+          ? { agentEngineChoice: pluginAgentEngineChoice }
           : {}),
         onTelemetryRemoval: async (publisher, reason) => {
           return context
@@ -4954,6 +5019,9 @@ export function configureRuntimeRoutes(
             throw new ProjectMembershipRefusal('forbidden');
         },
         visibility: { resolvePrincipal: resolveOrchestrationRequestPrincipal },
+        ...(pluginAgentEngineChoice
+          ? { agentEngineChoice: pluginAgentEngineChoice }
+          : {}),
         // #2067: the layout catalog faces are PROJECTED rather than refused.
         canSeePlugin: (c, pluginId) => canSeePluginForRequest(c, pluginId),
         packageMcpJournal:
@@ -17269,6 +17337,12 @@ export function configureDevicePairingHostRoutes(
      */
     /** Daemon-validated HTTPS Serve origins for this Station, never client headers. */
     resolvePublicIngressOrigin?: () => Promise<readonly string[] | undefined>;
+    /**
+     * #6048: why a phone cannot reach this Station, and making it reachable
+     * on the operator's tailnet. Omitted (a hosted runtime, a harness), the
+     * reachability routes answer 404.
+     */
+    reachability?: StationReachabilityRouteOptions;
     groups?: {
       groupOf(principalId: string): StationGroup;
       assignments(): StationGroupAssignment[];
@@ -17950,6 +18024,40 @@ export function configureDevicePairingHostRoutes(
       endpoints: endpoints?.slice(0, 8) ?? [],
       source: 'tailscale-serve',
     });
+  });
+  configureStationReachabilityRoutes(app, {
+    reachability: options.reachability,
+    isPrincipalCurrent: (request) => {
+      try {
+        return isRequestPrincipalCurrent(request) === true;
+      } catch {
+        return false;
+      }
+    },
+    // The operator on this computer: the host's operator credential, or a
+    // Device minted here by home possession (the desktop app's own grant, or
+    // a browser opened from a `station open` link on this machine) holding
+    // device-access management. A paired phone or another computer, even an
+    // owner device, is refused: this changes the host's own Tailscale
+    // configuration. Agents never may.
+    mayChangeReachability: (c) => {
+      const request = c.req.raw;
+      if (options.isApprovalCurrent?.(request) !== true) return false;
+      if (isAgentOriginatedRequest(request)) return false;
+      if (currentOperator(c, request)) return true;
+      const principal = getRuntimeAuthenticatedRequestPrincipal(request);
+      if (principal?.authority !== 'device-credential') return false;
+      try {
+        // `access:manage` is already required at ingress for every
+        // `/api/pairing` leaf and rechecked by `isApprovalCurrent` above.
+        return (
+          pairing.credentialLocality(principal.credential) === 'home-possession'
+        );
+      } catch {
+        return false;
+      }
+    },
+    approvalRequiresOperator,
   });
   app.post('/api/pairing/offers', async (c) => {
     const body = await readPairingOfferJson(c.req.raw);

@@ -1076,6 +1076,9 @@ describe('EnvironmentSecurityService', () => {
     for (const denied of [
       { method: 'POST', path: '/api/pairing/offers' },
       { method: 'DELETE', path: '/api/pairing/offers/abc' },
+      // #6048: a promoted approver neither reads reachability nor changes it.
+      { method: 'GET', path: '/api/pairing/reachability' },
+      { method: 'POST', path: '/api/pairing/reachability/tailnet' },
       { method: 'GET', path: '/api/pairing/devices' },
       { method: 'DELETE', path: `/api/pairing/devices/${exchanged.device.id}` },
       // Wrong verb on an allowed path.

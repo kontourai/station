@@ -1313,6 +1313,11 @@ export interface StationCapabilityFlags {
    */
   pluginAgentEngines?: boolean;
   /**
+   * #6085: `POST /api/registry/plugins/install` accepts the same
+   * `agentEngines`, so a registry install (Apps › Discover) applies the pick.
+   */
+  pluginRegistryAgentEngines?: boolean;
+  /**
    * #6000: `POST /api/me/layouts/from-plugin-pane` adds an installed
    * plugin's pane that needs no project as the caller's own app.
    */

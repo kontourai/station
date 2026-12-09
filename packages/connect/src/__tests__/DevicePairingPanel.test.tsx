@@ -3142,7 +3142,7 @@ describe('device pairing panels', () => {
       endpoint: 'https://station.public.test',
       // Standard is the default preset (station#1098 R3).
       scope: pairingScopePresetString('standard'),
-      approval: 'on-create',
+      approval: 'on-request',
     });
     expect(
       (screen.getByLabelText('Pairing client channel') as HTMLSelectElement)
@@ -3249,7 +3249,7 @@ describe('device pairing panels', () => {
       expect(JSON.parse(String(offerCall?.[1]?.body))).toEqual({
         endpoint: 'https://station.public.test',
         scope,
-        approval: 'on-create',
+        approval: 'on-request',
       });
     },
   );
@@ -4332,7 +4332,7 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
     expect(await screen.findByTestId('pairing-qr')).toBeTruthy();
     // The first HTTPS route opens; cleartext LAN and loopback are not offered.
     expect(created).toEqual([
-      { endpoint: 'https://kontour.example.ts.net', approval: 'on-create' },
+      { endpoint: 'https://kontour.example.ts.net', approval: 'on-request' },
     ]);
     expect(screen.getByText('CODE1')).toBeTruthy();
     expect(
@@ -4361,9 +4361,12 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
     await screen.findByText('CODE1');
     fireEvent.click(screen.getByRole('radio', { name: /:8443/ }));
     expect(await screen.findByText('CODE2')).toBeTruthy();
-    expect(created.map((offer) => offer.endpoint)).toEqual([
-      'https://kontour.example.ts.net',
-      'https://kontour.example.ts.net:8443',
+    expect(created).toEqual([
+      { endpoint: 'https://kontour.example.ts.net', approval: 'on-request' },
+      {
+        endpoint: 'https://kontour.example.ts.net:8443',
+        approval: 'on-request',
+      },
     ]);
     await waitFor(() => expect(deleted).toEqual(['offer-1']));
   });

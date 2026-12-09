@@ -4163,6 +4163,11 @@ const { mutate } = usePluginRegistryInstallMutation();
 mutate({ id: 'my-plugin', action: 'install', consent: reviewedConsent, skip: reviewedSkips });
 ```
 
+Optional `agentEngines` works as on `usePluginInstallMutation()`. Send it only
+when `usePluginRegistryAgentEnginesCapability()` returns `true` (`false`: a
+host whose registry install drops it; `null`: an unreadable handshake). See
+[registry install](api.md#install-plugin-from-registry).
+
 ### `useReloadPluginsMutation()`
 
 Triggers `/api/plugins/reload` and invalidates plugin, layout, agent, and project caches.

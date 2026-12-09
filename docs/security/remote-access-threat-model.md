@@ -1103,9 +1103,11 @@ a preapproved bearer invitation bypasses the later decision where protected
 promotion would be reviewed. `coding:exec` and `approval:full-access` remain
 available as explicit Device-use grants. A leaked invitation can be redeemed by
 its first holder; use request-time approval when the operator needs to identify the recipient
-before granting access. Default API offers and unsolicited access requests
-retain request-time confirmation. Host CLI invitations and the pairing panel
-explicitly select approval at creation.
+before granting access. Default API offers, unsolicited access requests, and
+**Connect a device** use request-time confirmation. Publishing the Station on
+the tailnet or entering another address in that panel still requires the
+approver to type the device's matching number. The host CLI can explicitly
+approve at creation.
 
 Two other paths do not go through the preset selector at all, and both
 default to the historical four-token grant rather than Standard:
@@ -1392,7 +1394,11 @@ on the host (`ui-bootstrap`):
   the host browser's limits: device grants only, never a delegation, never a
   protected administration or consent scope
   (`isProtectedPairingPromotionScope`, and the existing `access:devices` and
-  `home:control` refusals);
+  `home:control` refusals). Its ingress admits the reachability leaves
+  (`/api/pairing/reachability` and `/tailnet`, `/tailnet/remove`), but the
+  route refuses it: changing this computer's Tailscale Serve needs the
+  operator credential or a credential held on this computer
+  ([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device));
 - the [Paired Station chat bridge](../design/chat-composer.md#paired-station-foreground-chats)'s
   enumerated mutations under `/api/environments/peers/:id/chat-api`, matched by
   the shared [method/path/body policy](../../src-server/routes/environments/peer-chat-policy.ts) in
