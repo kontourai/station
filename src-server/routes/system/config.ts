@@ -38,6 +38,7 @@ import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { readProjectOverrides } from '@kontourai/station-contracts/project-settings-overrides';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { routeWrittenKeyRefusal } from '@kontourai/station-contracts/settings-registry';
+import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import { type Context, Hono } from 'hono';
 import type { ConfigLoader } from '../../domain/config-loader.js';
 import { mergeAppConfigUpdate } from '../../domain/config-loader-app.js';
@@ -403,6 +404,13 @@ export function createConfigRoutes(
     ) => Promise<T>,
   ) => Promise<T>,
   readDelegationGrants?: (request: Request) => readonly unknown[] | undefined,
+  modelFailover?: {
+    enabled: () => boolean;
+    listConnections: () => readonly Pick<
+      ProviderConnectionConfig,
+      'id' | 'capabilities'
+    >[];
+  },
 ) {
   const app = new Hono();
   const logLevelEdits = new LogLevelEditService(configLoader);
@@ -1278,6 +1286,45 @@ export function createConfigRoutes(
               if (problem) throw new Error(problem);
             }
           }
+          if (Object.hasOwn(accepted, 'modelConnectionFallbacks')) {
+            const fallbacks = accepted.modelConnectionFallbacks;
+            if (
+              isDeepStrictEqual(
+                fallbacks,
+                current.modelConnectionFallbacks ?? {},
+              )
+            ) {
+              delete accepted.modelConnectionFallbacks;
+            } else {
+              if (!isOperatorInPersonNotAgent(c.req.raw))
+                throw new Error('MODEL_FAILOVER_OPERATOR_REQUIRED');
+              if (!modelFailover?.enabled())
+                throw new FeaturePreviewDisabledError(
+                  'provider-failover',
+                  'Provider failover',
+                );
+              const problem = appConfigSemanticError({
+                modelConnectionFallbacks: fallbacks,
+              });
+              if (problem) throw new Error(problem);
+              const ids = new Set(
+                modelFailover
+                  .listConnections()
+                  .filter(({ capabilities }) => capabilities.includes('llm'))
+                  .map(({ id }) => id),
+              );
+              if (
+                Object.entries(fallbacks ?? {}).some(
+                  ([primary, alternatives]) =>
+                    !ids.has(primary) ||
+                    alternatives.some((id) => !ids.has(id)),
+                )
+              )
+                throw new Error(
+                  'Choose existing Model Connections for provider failover.',
+                );
+            }
+          }
           if (
             ['publicTelemetryRegistries', 'telemetryPublisherPolicy'].some(
               (key) =>
@@ -1725,6 +1772,19 @@ export function createConfigRoutes(
           403,
         );
       }
+      if (
+        error instanceof Error &&
+        error.message === 'MODEL_FAILOVER_OPERATOR_REQUIRED'
+      )
+        return c.json(
+          {
+            success: false,
+            code: COMMAND_NOT_GRANTED_CODE,
+            error:
+              'Only this Station’s operator can configure Model Connection fallbacks.',
+          },
+          403,
+        );
       if (error instanceof FeaturePreviewDisabledError)
         return c.json(error.refusal, 404);
       // An engine pointed at a proxy that cannot carry it, or that does not

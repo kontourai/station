@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-08T22:37:38Z | nightly-desktop | 0.2.0-nightly.20261208.1 | `d7a1d3b` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/48158708937) |
+| 2026-12-08T22:37:38Z | nightly-android | 0.2.0-nightly.20261208.1 | `d7a1d3b` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/48158708937) |
+| 2026-12-08T21:09:37Z | nightly-npm | 0.13.0-nightly.20261208.48158708937 | `d7a1d3b` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/48158708937) |
 | 2026-12-08T09:50:36Z | nightly-desktop | 0.2.0-nightly.20261208 | `e459d27` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/48021128450) |
 | 2026-12-08T09:50:36Z | nightly-android | 0.2.0-nightly.20261208 | `e459d27` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/48021128450) |
 | 2026-12-08T08:44:31Z | nightly-npm | 0.13.0-nightly.20261208.48021128450 | `e459d27` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/48021128450) |
@@ -628,6 +631,105 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-08T22:37:38Z · nightly-desktop · 0.2.0-nightly.20261208.1
+
+- Ship SHA: `d7a1d3b38e319f7b99a6cddfe81ea1cdb46d4d0b`
+- Artifact built at: `2026-12-08T21:06:57.346Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 48158708937)
+
+### Changelog
+
+Commits since `e459d27` ([full sha](https://github.com/kontourai/station/commit/e459d27c6c14a63674a4ae6248903bb927f5c153)):
+
+**Features**
+
+- [#5988](https://github.com/kontourai/station/pull/5988) feat(architecture): split module maps and pin guardrails
+- [#5948](https://github.com/kontourai/station/pull/5948) feat(first-release): Phase 2 part 2: Station access, providers and engines, Knowledge and palette, model routing
+- [#5986](https://github.com/kontourai/station/pull/5986) feat(station-agent): stabilize prompt caching and preview context diagnostics
+- [#5985](https://github.com/kontourai/station/pull/5985) feat(automation): a rule can run in steps and wait for the operator between them, on engines that answer in text, behind a preview (#5869)
+- [#5979](https://github.com/kontourai/station/pull/5979) feat(chat): open a side chat from a chat's menu, nested under its parent in History, behind a preview (#5865)
+
+**Fixes**
+
+- [#6003](https://github.com/kontourai/station/pull/6003) fix(plugins): skip Station's storage folders when scanning plugin prompt files
+- [#5991](https://github.com/kontourai/station/pull/5991) fix(worktrees): a conversation's worktree and branch are kept when its Session exits (#5957)
+- [#5992](https://github.com/kontourai/station/pull/5992) fix(ui): a jump behind a dialog closes it, and Back and Forward pass a closed dialog's entry (#5965, #5976)
+
+**CI / workflow**
+
+- [#5987](https://github.com/kontourai/station/pull/5987) ci(secret-scan): pin the side chat test value at the commit that merged it
+
+**Docs**
+
+- [#6001](https://github.com/kontourai/station/pull/6001) docs(plugins): name a plugin's own MCP server, its error text, and a full example
+
+## 2026-12-08T22:37:38Z · nightly-android · 0.2.0-nightly.20261208.1
+
+- Ship SHA: `d7a1d3b38e319f7b99a6cddfe81ea1cdb46d4d0b`
+- Artifact built at: `2026-12-08T21:07:29.457Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 48158708937)
+
+### Changelog
+
+Commits since `e459d27` ([full sha](https://github.com/kontourai/station/commit/e459d27c6c14a63674a4ae6248903bb927f5c153)):
+
+**Features**
+
+- [#5988](https://github.com/kontourai/station/pull/5988) feat(architecture): split module maps and pin guardrails
+- [#5948](https://github.com/kontourai/station/pull/5948) feat(first-release): Phase 2 part 2: Station access, providers and engines, Knowledge and palette, model routing
+- [#5986](https://github.com/kontourai/station/pull/5986) feat(station-agent): stabilize prompt caching and preview context diagnostics
+- [#5985](https://github.com/kontourai/station/pull/5985) feat(automation): a rule can run in steps and wait for the operator between them, on engines that answer in text, behind a preview (#5869)
+- [#5979](https://github.com/kontourai/station/pull/5979) feat(chat): open a side chat from a chat's menu, nested under its parent in History, behind a preview (#5865)
+
+**Fixes**
+
+- [#6003](https://github.com/kontourai/station/pull/6003) fix(plugins): skip Station's storage folders when scanning plugin prompt files
+- [#5991](https://github.com/kontourai/station/pull/5991) fix(worktrees): a conversation's worktree and branch are kept when its Session exits (#5957)
+- [#5992](https://github.com/kontourai/station/pull/5992) fix(ui): a jump behind a dialog closes it, and Back and Forward pass a closed dialog's entry (#5965, #5976)
+
+**CI / workflow**
+
+- [#5987](https://github.com/kontourai/station/pull/5987) ci(secret-scan): pin the side chat test value at the commit that merged it
+
+**Docs**
+
+- [#6001](https://github.com/kontourai/station/pull/6001) docs(plugins): name a plugin's own MCP server, its error text, and a full example
+
+## 2026-12-08T21:09:37Z · nightly-npm · 0.13.0-nightly.20261208.48158708937
+
+- Ship SHA: `d7a1d3b38e319f7b99a6cddfe81ea1cdb46d4d0b`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261208.48158708937 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `e459d27` ([full sha](https://github.com/kontourai/station/commit/e459d27c6c14a63674a4ae6248903bb927f5c153)):
+
+**Features**
+
+- [#5988](https://github.com/kontourai/station/pull/5988) feat(architecture): split module maps and pin guardrails
+- [#5948](https://github.com/kontourai/station/pull/5948) feat(first-release): Phase 2 part 2: Station access, providers and engines, Knowledge and palette, model routing
+- [#5986](https://github.com/kontourai/station/pull/5986) feat(station-agent): stabilize prompt caching and preview context diagnostics
+- [#5985](https://github.com/kontourai/station/pull/5985) feat(automation): a rule can run in steps and wait for the operator between them, on engines that answer in text, behind a preview (#5869)
+- [#5979](https://github.com/kontourai/station/pull/5979) feat(chat): open a side chat from a chat's menu, nested under its parent in History, behind a preview (#5865)
+
+**Fixes**
+
+- [#6003](https://github.com/kontourai/station/pull/6003) fix(plugins): skip Station's storage folders when scanning plugin prompt files
+- [#5991](https://github.com/kontourai/station/pull/5991) fix(worktrees): a conversation's worktree and branch are kept when its Session exits (#5957)
+- [#5992](https://github.com/kontourai/station/pull/5992) fix(ui): a jump behind a dialog closes it, and Back and Forward pass a closed dialog's entry (#5965, #5976)
+
+**CI / workflow**
+
+- [#5987](https://github.com/kontourai/station/pull/5987) ci(secret-scan): pin the side chat test value at the commit that merged it
+
+**Docs**
+
+- [#6001](https://github.com/kontourai/station/pull/6001) docs(plugins): name a plugin's own MCP server, its error text, and a full example
 
 ## 2026-12-08T09:50:36Z · nightly-desktop · 0.2.0-nightly.20261208
 

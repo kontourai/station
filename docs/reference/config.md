@@ -83,6 +83,7 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 | field | type | description |
 |---|---|---|
 | `defaultModel` | string | Fallback model ID on the selected provider when no closer choice supplies one. New homes seed an empty string; the model must exist on that connection. |
+| `modelConnectionFallbacks` | object | Maps a primary Model Connection ID to up to eight distinct fallback IDs in attempt order. The Station operator configures this with the Provider failover preview enabled. Each eligible fallback uses its configured default model. |
 | `defaultLLMProvider` | string | ID of an existing provider used when no closer choice names one. This does not create a connection. |
 | `newChatDefault` | `{ agent, reason }` | The Agent new chats start with when nothing closer names one; `reason` is `first-signed-in` or `chosen`. Written only through [`POST /config/new-chat-default`](api.md#default-for-new-chats): `PUT /config/app` and `station config set`, online or `--offline`, refuse it (as they refuse `firstRun`), and settings export skips it. |
 | `invokeModel` | string | Preferred model for the global `/invoke` tool-calling pass; falls back to `defaultModel`. |

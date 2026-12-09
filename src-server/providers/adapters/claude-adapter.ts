@@ -1868,6 +1868,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     connectionId: engineConnectionId('claude'),
     builtin: true,
     engineId: engineId('claude'),
+    privateMemoryFirstTurn: true as const,
     abortSettlement: 'await',
     workloadScope: 'engine-process' as const,
     // #2540: with `earlyParkRefusal`, see there for what this rests on.

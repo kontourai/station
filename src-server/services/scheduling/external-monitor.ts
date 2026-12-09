@@ -675,8 +675,8 @@ export type GitHubWorkflowRunListing =
  * Lists the newest completed workflow runs of one repository, or of one
  * workflow file in it, through the same GitHub REST transport and
  * credential path as the pull-request monitor. One bounded page, no
- * pagination: the caller's cursor decides which runs are new. The runs are
- * returned raw for the Automation normalizer, which validates every field.
+ * pagination. The runs are returned raw for the Automation normalizer,
+ * and the caller's ledger decides which runs are new.
  */
 export async function listGitHubWorkflowRuns(
   input: Readonly<{

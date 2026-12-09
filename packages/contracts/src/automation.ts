@@ -63,7 +63,7 @@ type AutomationSourceBase = Readonly<{
   /** Server-issued, opaque; a recreated source is a new identity. */
   id: string;
   name: string;
-  /** `owner/repo`, compared exactly with the event's repository. */
+  /** `owner/repo`, compared with the event's repository ignoring ASCII case. */
   repository: string;
   /** Created `false`; only an operator surface may enable a source. */
   enabled: boolean;
@@ -144,6 +144,8 @@ export const AUTOMATION_EVENT_FIELDS = {
     'run.conclusion',
     'run.head_branch',
     'run.head_repository',
+    'run.head_repository_id',
+    'run.cross_repository',
     'run.head_sha',
     'run.html_url',
   ],
@@ -172,8 +174,8 @@ export type AutomationEvent = Readonly<{
 }>;
 
 /**
- * Exact-equality matcher. Every `where` entry must hold; an array value
- * matches when the field equals any member. Values are strings because
+ * Every `where` entry must hold; an array value matches when the field equals
+ * any member. Only `repository` ignores ASCII case. Values are strings because
  * event fields are (numbers arrive as canonical decimal strings). There is
  * no regex, glob, negation or expression form. `where` must name at least
  * one field: an empty `where` is refused rather than matching every event
