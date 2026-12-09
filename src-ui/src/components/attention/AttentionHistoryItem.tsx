@@ -23,6 +23,7 @@ import {
 import { NoticeAction } from '../notifications/NoticeAction';
 import { NotificationHistoryRow } from '../notifications/NotificationHistoryRow';
 import type { RowMenuItem } from '../notifications/RowMenu';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { ExactRequestInline } from './ExactRequestInline';
 import {
   ACKNOWLEDGE_ATTENTION_ACTION,
@@ -119,16 +120,17 @@ export function AttentionHistoryItem({
   ) : (
     item.title
   );
-  const recoveryAction = failure?.action;
-  const recovery = recoveryAction && (
-    <a
-      className="notification-history__action"
-      href={recoveryAction.href}
-      onClick={(event) => follow(event, recoveryAction.href)}
-    >
-      {recoveryAction.label}
-    </a>
-  );
+  const recovery =
+    failure?.recovery === 'providers' ? (
+      <ProviderAmbiguityRecovery
+        target="active-station"
+        className="notification-history__action"
+        onOpen={(target) => {
+          navigateToAttentionTarget(target);
+          onClose();
+        }}
+      />
+    ) : undefined;
   // A failed row's one footer action is its next step: the cause's own
   // recovery when the failure names one, otherwise the session itself.
   const failedNextStep =

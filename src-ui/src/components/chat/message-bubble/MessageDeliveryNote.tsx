@@ -244,7 +244,12 @@ export function MessageDeliveryNote({
               <span
                 className="message-delivery__label"
                 data-tone={line}
-                title={LABELS[line].title}
+                title={
+                  line === 'not-sent' &&
+                  !(port.retry && port.canRetry !== false)
+                    ? undefined
+                    : LABELS[line].title
+                }
                 // The status region above already speaks this line.
                 aria-hidden="true"
               >

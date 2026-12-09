@@ -11,7 +11,13 @@ import {
 } from '@playwright/test';
 import { build } from 'esbuild';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
+import { foregroundProviderAmbiguityRefusal } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import {
+  captureProviderEvidence,
+  expectProviderSentenceSpacing,
+  expectProviderTouchArea,
+} from './helpers/lane-q-capture';
 import {
   DEFAULT_CONVERSATION_LOOKUPS,
   DEFAULT_CONVERSATIONS,
@@ -960,4 +966,213 @@ test('replay working chat selection focuses its transcript', async ({
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),
   ).toBeFocused();
+});
+
+async function seedProviderRefusalChat(page: Page) {
+  await seedChat(page);
+  await page.route(`**/api/conversations/${CONVERSATION_ID}/open`, (request) =>
+    request.request().method() !== 'GET'
+      ? rejectUnexpectedFixtureRequest(request)
+      : request.fulfill({
+          json: {
+            success: true,
+            data: {
+              status: 'resolved',
+              currentSessionId: SESSION_ID,
+              conversation: {
+                id: CONVERSATION_ID,
+                source: 'runtime',
+                title: 'Working chat 1',
+                agentSlug: agentId('dev-agent'),
+                projectSlug: 'dev',
+                mutable: false,
+                answerability: { answerable: true },
+                createdAt: '2026-10-14T08:00:00.000Z',
+                updatedAt: '2026-10-14T08:00:01.000Z',
+                messageCount: 2,
+              },
+              execution: {
+                sessionId: SESSION_ID,
+                agentId: agentId('dev-agent'),
+                provider: 'codex',
+              },
+              transcript: {
+                available: true,
+                owner: 'runtime',
+                messageCount: 2,
+              },
+              canContinue: true,
+              callerAccess: {
+                continue: true,
+                startChat: true,
+              },
+              answerability: { answerable: true },
+              recoveryActions: [],
+            } satisfies ConversationOpenResolution,
+          },
+        }),
+  );
+}
+
+for (const viewport of [PHONE, DESKTOP]) {
+  test(`a proven provider refusal fits the message bubble at ${viewport.width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await seedProviderRefusalChat(page);
+    const route = '**/api/orchestration/chat/**/continue';
+    const requests: string[] = [];
+    const mockRefusal = (request: import('@playwright/test').Route) => {
+      requests.push(new URL(request.request().url()).pathname);
+      return request.fulfill(
+        foregroundProviderAmbiguityRefusal(
+          'Recorded internal diagnostic for this fixture',
+        ),
+      );
+    };
+    await page.route('**/api/orchestration/chat', mockRefusal);
+    await page.route(route, mockRefusal);
+    await openChat(page, viewport);
+    const transcript = page.getByRole('log', {
+      name: 'Conversation transcript',
+    });
+    await page
+      .locator('.chat-input textarea')
+      .fill('Send the prepared summary');
+    await page.getByRole('button', { name: /^Send(?: to .+)?$/ }).click();
+    const note = transcript.locator('[data-delivery-state="not-sent"]');
+    const reason = transcript.locator('.message-delivery-notice');
+    await expect(note.getByRole('status').first()).toHaveText('Not sent');
+    await expect(reason).toContainText(
+      'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+    );
+    const recovery = reason
+      .locator('p')
+      .getByRole('link', { name: 'Open providers' });
+    await expect(recovery).toHaveAttribute('href', '/customize/providers');
+    if (viewport.width === PHONE.width) {
+      await expectProviderTouchArea(recovery);
+      await expectProviderSentenceSpacing(reason.locator('p'));
+    }
+    await expect(
+      transcript.getByRole('button', { name: 'Retry', exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      transcript.getByText('May have reached the agent'),
+    ).toHaveCount(0);
+    expect(requests).toEqual(['/api/orchestration/chat']);
+    await expect(
+      transcript.getByText('Send the prepared summary'),
+    ).toBeVisible();
+    const bounds = await reason.boundingBox();
+    expect(bounds).not.toBeNull();
+    if (!bounds) throw new Error('The refusal was not laid out');
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
+    expect(
+      await reason.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    ).toBe(true);
+    const bubble = transcript.locator('.message.user').filter({
+      has: page.locator('[data-delivery-state="not-sent"]'),
+    });
+    await captureProviderEvidence(
+      bubble,
+      testInfo,
+      `approved-bubble-${viewport.width}`,
+    );
+  });
+}
+
+for (const viewport of [PHONE, DESKTOP]) {
+  test(`coded unavailable conversation banner at ${viewport.width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await seedProviderRefusalChat(page);
+    await page.route('**/api/agents', (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: [
+            {
+              slug: 'dev-agent',
+              name: 'Release Helper',
+              source: 'local',
+              available: false,
+              unavailableReason: 'Private fixture diagnostic',
+              unavailableFix: {
+                kind: 'model-connection',
+                code: 'model_provider_ambiguous',
+              },
+            },
+          ],
+        },
+      }),
+    );
+    await openChat(page, viewport);
+    const banner = page
+      .locator('div')
+      .filter({
+        has: page.getByText('This agent can’t start:', { exact: true }),
+      })
+      .filter({ has: page.getByRole('link', { name: 'Open providers' }) })
+      .last();
+    const recovery = banner.getByRole('link', { name: 'Open providers' });
+    await expect(recovery).toBeVisible();
+    if (viewport.width === PHONE.width) {
+      await expectProviderTouchArea(recovery);
+      await expectProviderSentenceSpacing(banner);
+    }
+    await expect(banner).not.toContainText('Private fixture diagnostic');
+    await captureProviderEvidence(
+      banner,
+      testInfo,
+      `conversation-banner-${viewport.width}`,
+    );
+  });
+}
+
+test.describe('first provider refusal on a cold page', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('the first refused bubble includes the complete cause and recovery link', async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await seedProviderRefusalChat(page);
+    const refusal = (route: import('@playwright/test').Route) =>
+      route.fulfill(
+        foregroundProviderAmbiguityRefusal('Private fixture diagnostic'),
+      );
+    await page.route('**/api/orchestration/chat', refusal);
+    await page.route('**/api/orchestration/chat/**/continue', refusal);
+    await openChat(page, PHONE);
+    const firstAppearance = await page.evaluateHandle(() => ({
+      snapshot: new Promise((resolve) => {
+        const observer = new MutationObserver(() => {
+          const reason = document.querySelector('.message-delivery-notice p');
+          if (!reason) return;
+          observer.disconnect();
+          resolve({
+            text: reason.textContent,
+            recovery: reason.querySelector('a')?.getAttribute('href'),
+          });
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+      }),
+    }));
+    await page
+      .locator('.chat-input textarea')
+      .fill('Send the prepared summary');
+    await page.getByRole('button', { name: /^Send(?: to .+)?$/ }).click();
+
+    const note = page.locator('[data-delivery-state="not-sent"]');
+    await expect(note.getByRole('status').first()).toHaveText('Not sent');
+    const first = await firstAppearance.evaluate(({ snapshot }) => snapshot);
+    await firstAppearance.dispose();
+    expect(first).toEqual({
+      text: 'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use. Open providers',
+      recovery: '/customize/providers',
+    });
+  });
 });

@@ -1159,6 +1159,11 @@ third-party plugins can predate these additive fields; missing means unknown.
 requires a mapped code. Their inherited getters compute eligibility from the
 same constants; subclasses cannot omit the required constructor input.
 
+`@kontourai/station-contracts/model-provider-ambiguous` owns the
+`model_provider_ambiguous` diagnosis and the local relay's closed pre-effect
+allowlist. The diagnosis maps to non-retryable `model_unavailable`. A
+diagnosis without an acknowledged refusal does not settle turn delivery.
+
 `failurePhase: refused` promises no provider-visible effect. `failed` means
 work may already have run and spent resources. `indeterminate` means invocation
 may have happened and its outcome is unknown. A new send blocked by custody of a
@@ -1689,9 +1694,9 @@ code `provider_session_starting`, and the client queues the message and
 re-sends it. A retry of the same submitted input whose idempotency key an earlier attempt still holds
 waits for that attempt's turn (up to five minutes). If none arrives, or the
 attempt released the key without sending, the retry is refused with the
-retryable code `client_turn_in_flight` and re-sent with the same key; that
-holds however long the attempt has held the key, because its turn may still
-be delivered. A retry whose earlier attempt may already have reached the
+retryable code `client_turn_in_flight`. Its earlier turn may still deliver.
+A foreground sender receiving this Station-marked 409 preserves the key and
+uses delivery inspection before another send. A retry whose earlier attempt may already have reached the
 engine and will never resolve is refused with the non-retryable
 `foreground_message_indeterminate` instead, and nothing is sent again. That
 happens at once when the attempt's owner died after it began invoking. When

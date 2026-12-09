@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
 import {
   AMBIGUOUS_AGENT_MODEL_CONNECTION_MESSAGE,
   AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
@@ -22,6 +23,7 @@ import { evaluateFlowGate } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 
 const action = vi.fn();
@@ -173,10 +175,27 @@ function baseFailure(
   };
 }
 
-function renderCard(item: AttentionItem) {
+function renderCard(item: AttentionItem, mayManageProviders = false) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <AttentionCard item={item} />
+      {mayManageProviders ? (
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: 'verified',
+            namespace: 'fixture-authority',
+            observation: {
+              schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+              environmentId: 'fixture-station',
+              principal: { kind: 'human', id: 'fixture-reader' },
+              grant: { kind: 'operator' },
+            },
+          }}
+        >
+          <AttentionCard item={item} />
+        </AuthorityPersistenceContext.Provider>
+      ) : (
+        <AttentionCard item={item} />
+      )}
     </QueryClientProvider>,
   );
 }
@@ -1157,10 +1176,12 @@ describe.each(AMBIGUITY_CASES)(
       expect(outside.textContent).not.toContain(message);
     });
 
-    test('offers "Open providers", which opens that list and acknowledges the row', () => {
-      renderCard(baseFailure({ body: RAW }));
+    test('offers "Open providers", which opens that list and acknowledges the row', async () => {
+      renderCard(baseFailure({ body: RAW }), true);
 
-      fireEvent.click(screen.getByRole('link', { name: 'Open providers' }));
+      fireEvent.click(
+        await screen.findByRole('link', { name: 'Open providers' }),
+      );
 
       expect(navigate).toHaveBeenCalledWith('/customize/providers');
       expect(acknowledgeAsync).toHaveBeenCalledWith(

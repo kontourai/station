@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { TerminalAttribution } from '@kontourai/station-contracts/orchestration';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import {
@@ -502,7 +503,14 @@ function projectTerminalAttribution(options: {
       options.terminalEvent.message,
       'The engine reported an error: ',
     );
-    if (detail) return { kind: 'runtime_error', detail };
+    const { code, turnId } = options.terminalEvent;
+    if (detail || code === MODEL_PROVIDER_AMBIGUOUS_CODE)
+      return {
+        kind: 'runtime_error',
+        ...(detail ? { detail } : {}),
+        ...(code === MODEL_PROVIDER_AMBIGUOUS_CODE ? { code } : {}),
+        ...(turnId ? { turnId } : {}),
+      };
 
     if (isTimeoutEvidence(options.terminalEvent.code)) {
       return {
@@ -749,10 +757,22 @@ function nextActiveTurnId(
 export function acceptsTurnTerminalEvent(
   event: Pick<CanonicalRuntimeEvent, 'turnId' | 'invocationId'> & {
     method?: string;
+    provider?: string;
+    code?: string;
+    failurePhase?: string;
     recoveryTerminal?: unknown;
   },
   activeTurnId?: TurnIdentityAnchor,
 ): boolean {
+  // A refused relay has its own diagnostic turn ID and no `turn.started`.
+  if (
+    event.method === 'runtime.error' &&
+    event.provider === 'station-agent' &&
+    event.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
+    event.failurePhase === 'refused'
+  ) {
+    return Boolean(event.turnId);
+  }
   if (typeof activeTurnId === 'object')
     return (
       event.turnId === activeTurnId.turnId &&

@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
 import {
   AMBIGUOUS_AGENT_MODEL_CONNECTION_MESSAGE,
   AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
@@ -17,6 +18,7 @@ import type {
 } from '@kontourai/station-sdk';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
 
 const acknowledge = vi.fn();
 const acknowledgeAsync = vi.fn(() => Promise.resolve());
@@ -124,8 +126,9 @@ function baseFailure(
 function renderRow(
   item: Parameters<typeof AttentionHistoryItem>[0]['item'],
   props: Partial<Parameters<typeof AttentionHistoryItem>[0]> = {},
+  mayManageProviders = false,
 ) {
-  return render(
+  const row = (
     <AttentionHistoryItem
       onMarkDone={vi.fn()}
       item={item}
@@ -135,7 +138,27 @@ function renderRow(
       onClose={vi.fn()}
       onDismiss={vi.fn()}
       {...props}
-    />,
+    />
+  );
+  return render(
+    mayManageProviders ? (
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'fixture-authority',
+          observation: {
+            schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+            environmentId: 'fixture-station',
+            principal: { kind: 'human', id: 'fixture-reader' },
+            grant: { kind: 'operator' },
+          },
+        }}
+      >
+        {row}
+      </AuthorityPersistenceContext.Provider>
+    ) : (
+      row
+    ),
   );
 }
 
@@ -509,8 +532,8 @@ describe.each(AMBIGUITY_CASES)(
   (_source, message) => {
     const RAW = `Station agent did not accept the task turn: ${message}`;
 
-    test('the bell row says it in plain words, raw text only under Details, with one fixing step', () => {
-      renderRow(baseFailure({ body: RAW }));
+    test('the bell row says it in plain words, raw text only under Details, with one fixing step', async () => {
+      renderRow(baseFailure({ body: RAW }), {}, true);
 
       expect(screen.getByTestId('attention-cause').textContent).toBe(
         'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
@@ -525,7 +548,9 @@ describe.each(AMBIGUITY_CASES)(
 
       // The recovery is the row's one next step, in place of Open session.
       expect(screen.queryByRole('link', { name: 'Open session' })).toBeNull();
-      fireEvent.click(screen.getByRole('link', { name: 'Open providers' }));
+      fireEvent.click(
+        await screen.findByRole('link', { name: 'Open providers' }),
+      );
       expect(navigate).toHaveBeenCalledWith('/customize/providers');
       expect(acknowledgeAsync).not.toHaveBeenCalled();
     });

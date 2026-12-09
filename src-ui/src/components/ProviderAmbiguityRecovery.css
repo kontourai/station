@@ -1,0 +1,21 @@
+:where(.provider-ambiguity-link) {
+  color: var(--k-action);
+}
+
+.provider-ambiguity-link {
+  position: relative;
+  white-space: nowrap;
+  padding-block: max(0px, calc((var(--touch-target-min, 0px) - 1lh) / 2));
+}
+
+.provider-ambiguity-link::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  block-size: var(--touch-target-min, 0px);
+  translate: 0 -50%;
+}
+
+.provider-ambiguity-guidance {
+  color: var(--k-text-muted);
+}

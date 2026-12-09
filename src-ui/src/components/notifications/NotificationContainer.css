@@ -173,6 +173,10 @@
   line-height: var(--st-leading);
 }
 
+.toast-card .provider-ambiguity-link {
+  font-size: var(--k-text-sm);
+}
+
 .toast-card__detail {
   margin-top: var(--k-space-1);
   color: var(--st-text-muted);
@@ -519,7 +523,7 @@
     display: none;
   }
 
-  .toast-card--turn .toast-card__message,
+  .toast-card--turn:not(.toast-card--provider-refusal) .toast-card__message,
   .toast-card--turn .toast-card__conversation span {
     overflow: hidden;
     text-overflow: ellipsis;

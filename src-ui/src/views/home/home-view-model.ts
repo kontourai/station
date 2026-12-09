@@ -34,6 +34,7 @@ import {
   moreImportantLifecycle,
 } from '../../utils/lifecycle-priority';
 import { modelIdentityLabel } from '../../utils/modelCapabilities';
+import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 import {
   activeTurnProgress,
   orchestrationLifecycleLabel,
@@ -131,7 +132,7 @@ export interface HomeWorkItem {
    * carry only the server-derived terminal attribution detail. Raw
    * `blockedReason` remains excluded because it can contain adapter output.
    */
-  failureNotice?: string;
+  failureNotice?: string | { body: string; recovery: 'providers' };
   chatSessionId?: string;
   orchestrationThreadId?: string;
   /**
@@ -441,9 +442,13 @@ function buildSessionWorkItem(
   // `terminalAttribution.detail` is already a bounded first-line projection
   // from the server. Home does not read `blockedReason` or infer a cause from
   // lifecycle/transport state, because either can be raw or misleading.
+  const attribution = session.terminalAttribution;
   const failureNotice =
-    lifecycleLabel === 'Failed' || lifecycleLabel === 'Stopped'
-      ? session.terminalAttribution?.detail
+    (lifecycleLabel === 'Failed' || lifecycleLabel === 'Stopped') && attribution
+      ? (describeProviderDefaultFailure(
+          attribution.detail ?? '',
+          attribution.code,
+        ) ?? attribution.detail)
       : undefined;
   const item: HomeWorkItem = {
     id,
@@ -668,7 +673,9 @@ function mergeHomeWorkItems(
     // whichever side recorded one.
     const mergedFailureNotice =
       mergedLifecycleLabel === 'Failed' || mergedLifecycleLabel === 'Stopped'
-        ? (chat?.failureNotice ?? orchestration?.failureNotice)
+        ? typeof orchestration?.failureNotice === 'object'
+          ? orchestration.failureNotice
+          : (chat?.failureNotice ?? orchestration?.failureNotice)
         : undefined;
     const lineage = mergedExecutionLineage(existing, item);
     const display = orchestration ?? chat ?? newest;

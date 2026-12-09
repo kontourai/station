@@ -1,0 +1,17 @@
+export const MODEL_PROVIDER_AMBIGUOUS_CODE = 'model_provider_ambiguous';
+
+export const MODEL_PROVIDER_AMBIGUOUS_CLAUSE =
+  'more than one provider is turned on and Station can’t tell which one to use.';
+export const MODEL_PROVIDER_AMBIGUOUS_SENTENCE =
+  'More than one provider is turned on and Station can’t tell which one to use.';
+export const MODEL_PROVIDER_AMBIGUOUS_ACTION = {
+  label: 'Open providers',
+  href: '/customize/providers',
+} as const;
+export const MODEL_PROVIDER_AMBIGUOUS_OWNER_GUIDANCE =
+  'Ask the Station owner to turn one off.';
+export const MODEL_PROVIDER_AMBIGUOUS_SUMMARY = `Couldn’t start: ${MODEL_PROVIDER_AMBIGUOUS_CLAUSE}`;
+
+export const RELAY_PRE_EFFECT_REFUSAL_CODES = [
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+] as const;

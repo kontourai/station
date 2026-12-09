@@ -594,7 +594,7 @@ export async function initializeRuntime(
   const durableOwner = stationAgentRuntimeOwner(
     configLoader.getProjectHomeDir(),
   );
-  const stationAgentAdapter = new StationAgentAdapter({
+  const stationAgentAdapter = StationAgentAdapter.forLocalRuntime(port, {
     durable: {
       enabled: durableOwner.enabled,
       owns: durableOwner.owns,
@@ -625,7 +625,6 @@ export async function initializeRuntime(
           .list()
           .some((value) => value.spec.key.conversationId === threadId),
     },
-    apiBase: `http://127.0.0.1:${port}`,
     // archive#1049: the active set alone under-recognizes agents the real
     // chat route can still report on (a persisted agent whose model failed
     // to resolve at registration is "known" to /chat, which returns a

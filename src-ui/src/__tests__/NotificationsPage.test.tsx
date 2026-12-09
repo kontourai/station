@@ -179,6 +179,7 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 const navigate = vi.fn();
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate }),
+  useNavigationOptional: () => ({ navigate }),
 }));
 
 import userEvent from '@testing-library/user-event';
@@ -1400,6 +1401,46 @@ describe('NotificationsPage', () => {
         turnFailed('pair', 'thread-boom'),
         turnFailed('other', 'thread-other'),
       ];
+    });
+
+    test('folds the coded failing turn once without dismissing an older uncoded failure in the same thread', async () => {
+      const source = failedSession();
+      attention = {
+        pendingCount: 1,
+        items: [
+          {
+            ...source,
+            turnId: 'current-turn',
+            code: 'model_provider_ambiguous',
+            body: 'Private diagnostic for the current turn',
+          },
+        ],
+      };
+      const current = turnFailed('current', 'thread-boom');
+      notifications = [
+        {
+          ...current,
+          title: 'Your agent couldn’t start',
+          metadata: {
+            ...current.metadata,
+            failureCode: 'model_provider_ambiguous',
+          },
+        },
+        {
+          ...turnFailed('earlier', 'thread-boom'),
+          title: 'An earlier turn failed',
+        },
+      ];
+      renderPage();
+      expect(screen.queryByText('Your agent couldn’t start')).toBeNull();
+      expect(screen.getByText('An earlier turn failed')).toBeTruthy();
+      expect(
+        screen.getByText(/Couldn’t start: more than one provider is turned on/),
+      ).toBeTruthy();
+      chooseRowAction('Mark done');
+      await commitMarkDone();
+      expect(dismiss).toHaveBeenCalledWith('current');
+      expect(dismiss).not.toHaveBeenCalledWith('earlier');
     });
 
     test('lists the pair once, and Mark done marks its notification done too', async () => {

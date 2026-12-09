@@ -727,6 +727,33 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
     );
   });
 
+  test('a provider ambiguity notification names the cause and keeps the exact session target', async () => {
+    await emit('orchestration:event', {
+      event: baseEvent({
+        method: 'runtime.error',
+        severity: 'error',
+        code: 'model_provider_ambiguous',
+        message: 'Unrelated diagnostic text',
+      }),
+    });
+
+    const notifications = await notificationService.list();
+    expect(notifications).toHaveLength(1);
+    expect(notifications[0]).toMatchObject({
+      category: 'turn-failed',
+      title: 'Your agent couldn’t start',
+      body: 'More than one provider is turned on and Station can’t tell which one to use.',
+      metadata: {
+        failureCode: 'model_provider_ambiguous',
+        turnId: 'turn-1',
+        envelope: {
+          audience: { kind: 'session-readers', sessionId: 'thread-1' },
+          target: { kind: 'session', sessionId: 'thread-1' },
+        },
+      },
+    });
+  });
+
   test('station#3442 round 2 (HIGH-1): a codex runtime.error with retriable=true schedules NO notification — the high-priority alarm this fix was blocking', async () => {
     await emit('orchestration:event', {
       event: baseEvent({

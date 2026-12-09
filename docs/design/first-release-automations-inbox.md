@@ -152,7 +152,7 @@ On a phone: The same page in one column.
 5. **A question is answered in the row.** _(layout; slice 4.14)_
 6. **The Updates group, with "Mark all done".** _(layout; slice 4.14)_
 7. **An automation failure says what failed and offers one step ("Sign in to Codex").** Today a failed-turn notification shows raw text about provider connections needing an application default. _(layout; slice 4.14)_
-8. **Raw server text is translated: "Couldn't start: more than one model connection is turned on and Station can't tell which one to use.", with "Open model connections".** Today the page shows raw server text. The refusal carries no failure code, so the mapping keys on the two sentences the server throws for this condition, which the server and the UI share. The words hold for three or more connections and for an agent bound to one of them. "Open model connections" goes to Connections › Models, where a connection can be turned off; it does not promise a choice of default. The recorded text stays behind a closed Details. _(copy; slice 0.17)_
+8. **When more than one provider is on and Station cannot choose one, the refusal reads “Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.”** Chat, Home, the dock, Inbox, the failed-turn notification, and the automation pause use the same diagnosis from `model_provider_ambiguous`. Before a send, the agent notice says “This agent can’t start”. New Chat shows “Needs: one provider turned on, or a default chosen”. An authorized viewer can use **Open providers** in Customize. Other viewers see “Ask the Station owner to turn one off.” Older records with the generic relay code or without a code can still translate the two recorded refusal sentences. The recorded detail remains under Details. _(copy; slices 0.17 and 4.16)_
 9. **Done, plus a flag, plus "Check".** It follows the Tasks board rule. The flag reads "Last message may not have arrived": the thing in doubt is the person's message, not the agent's reply. The flag takes its own line under the row's status line, not the end of it, because Check is a control of its own and the status line sits inside the row's open button. _(layout; slice 0.16)_
 10. **A row ⋯ menu.** It opens the menu specified on the row actions screen. _(layout; slice 4.13)_
 11. **The gear opens Settings › Notifications.** The separate "Notification settings" link and "Dismiss eligible items" button are removed. _(layout; slice 4.14)_
@@ -243,7 +243,7 @@ On a phone: The same sheet.
 | Agents adding, enabling and running jobs directly | backend check first | Confirm which chat agents get these tools. Only the proposal path was verified. |
 | Inbox rename, tabs, removing chips and dates | copy | Also layout. |
 | One row per item (merge the failed-session attention with the failed-turn notification) | new screen state | Dedupe by conversation. |
-| Failure reason in plain words plus one step | copy | A map per failure code. |
+| Failure reason in plain words plus one step | copy | The first mapped code is `model_provider_ambiguous` (4.16). |
 | "Last message may not have arrived" as a flag | new screen state | A change to the status lane. |
 | "Mark done" acts as Settle where that exists, and as Dismiss otherwise | new screen state | A third-party Session is hidden on the host, as Hide did. |
 | One snooze preset list | copy |  |

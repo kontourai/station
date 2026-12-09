@@ -1,3 +1,4 @@
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   captureReturnFocus,
   restoreReturnFocus,
@@ -31,6 +32,7 @@ import { relativeTime } from '../../utils/relativeTime';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { CheckGlyph, WarningGlyph } from '../icons/Glyph';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import {
   focusRenderedApprovalCard,
   getApprovalClaims,
@@ -273,8 +275,14 @@ function ToastCard({
     ) : null;
   const message = notification.message.trim();
   const firstLine = message.split(/\r?\n/, 1)[0] ?? message;
+  const providerRefusal =
+    notification.metadata?.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
+      ? notification.metadata
+      : undefined;
   const headline =
-    firstLine.length > 160 ? `${firstLine.slice(0, 157)}…` : firstLine;
+    !providerRefusal && firstLine.length > 160
+      ? `${firstLine.slice(0, 157)}…`
+      : firstLine;
   const attribution =
     typeof notification.metadata?.attribution === 'string'
       ? notification.metadata.attribution
@@ -317,6 +325,7 @@ function ToastCard({
         isApproval ? 'toast-card--approval' : '',
         isPairing ? 'toast-card--pairing' : '',
         isTurn ? 'toast-card--turn' : '',
+        providerRefusal ? 'toast-card--provider-refusal' : '',
         clickable ? 'toast-card--clickable' : '',
         swipeToDismiss ? 'toast-card--swipe' : '',
         swipe.dragging ? 'toast-card--dragging' : '',
@@ -387,6 +396,16 @@ function ToastCard({
           ) : null}
           {attribution && (
             <div className="toast-card__conversation">{attribution}</div>
+          )}
+          {providerRefusal && (
+            <ProviderAmbiguityRecovery
+              target={{
+                environmentId:
+                  typeof providerRefusal.environmentId === 'string'
+                    ? providerRefusal.environmentId
+                    : null,
+              }}
+            />
           )}
           {details ? (
             <details

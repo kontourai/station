@@ -256,6 +256,7 @@ import {
   ClientTurnInputConflictError,
   PersonAuthoredTurnRequiredError,
   ProviderTurnEndedError,
+  RelayedTurnRefusedError,
   SendTurnRefusedError,
   SessionStartRefusedError,
 } from '../../providers/adapter-shape.js';
@@ -12657,6 +12658,10 @@ export class OrchestrationService {
                             const settled = boundary.recordDefinitiveRefusal(
                               new Date().toISOString(),
                             );
+                            if (error instanceof RelayedTurnRefusedError)
+                              error.finishAfterSettlement(
+                                settled.kind === 'applied',
+                              );
                             if (settled.kind !== 'applied')
                               throw new SessionTurnStartIndeterminateError();
                             if (turnInput.invocationId)
@@ -12695,6 +12700,10 @@ export class OrchestrationService {
                               turnInput.clientTurnId ??
                               turnInput.threadId,
                           );
+                          if (error instanceof RelayedTurnRefusedError)
+                            error.finishAfterSettlement(
+                              retired.kind === 'applied',
+                            );
                           if (retired.kind !== 'applied') {
                             claimOutcome = 'retain';
                             boundary.indeterminate(new Date().toISOString());

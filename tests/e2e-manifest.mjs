@@ -371,6 +371,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
       'read-only Connections UI against the runner-owned temporary Station; trust refusal occurs before server enrollment, with only this browser context’s request observation and local page state',
     'tests/buffered-answer-delivery.spec.ts':
       'browser-local orchestration SSE and API fixtures installed before navigation; the only write is this browser context’s device-local Answer delivery preference',
+    'tests/lane-q-provider-refusal.spec.ts':
+      'Builds the fixture in memory. Browser actions and screenshots use only the page and the test-owned output directory.',
     'tests/task-first-home.spec.ts':
       'browser-local API fixtures installed before navigation; filesystem writes retain diagnostic JSON only at unique testInfo.outputPath locations owned by each test invocation',
   },
@@ -452,6 +454,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/orchestration-recovery.spec.ts',
     'tests/new-chat-provider-managed.spec.ts',
     'tests/new-chat-mobile-context-sheet.spec.ts',
+    'tests/lane-q-provider-refusal.spec.ts',
     'tests/chat-settings-and-task-notices.spec.ts',
     'tests/notification-deep-link-opening.spec.ts',
     'tests/cross-runtime-chat-switching.spec.ts',
@@ -1927,6 +1930,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'kontourai/station#689, then the one start composer — proves the start composer project chip opens its project list as a contained bottom sheet (not a clipped anchored dropdown) at 390x844, and covers open, list-owned scroll with 44px rows, filter, pick, outside-tap, and Escape dismissal of the sheet alone. At a keyboard-height 390x560 viewport it proves the start sheet scrolls only its body, never a squeezed header.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/lane-q-provider-refusal.spec.ts',
+    bucket: 'product',
+    surface: 'Chat / Orchestration',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Fixture-only phone and desktop checks for provider refusal copy, touch targets, historical Home and dock rows, session banners, Inbox, the turn toast, and automation recovery.',
     exceptions: [],
   },
   {

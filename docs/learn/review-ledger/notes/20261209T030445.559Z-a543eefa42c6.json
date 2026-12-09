@@ -1,0 +1,7 @@
+{
+  "revision": "ca8f8bf8b99a94d499b7c7cce94bd47ebcf2246e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the production Chromium refusal paths. The crop now includes the full sender message, its Not sent label, the fixed cause and recovery action at both viewports.","inputs":["tests/chat-settings-and-task-notices.spec.ts"]}
+  ]
+}

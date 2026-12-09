@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import { ModelProviderAmbiguousError } from '../../services/connections/model-provider-ambiguous-error.js';
 import { NativeMemoryContinuityUnavailableError } from '../../services/orchestration/native-memory-continuity.js';
 import { projectToolContext } from './project-tool-context.js';
 /**
@@ -46,10 +49,11 @@ import {
   runtimeConfigurationLeaseIsCurrent,
 } from '../../runtime/plugins/runtime-configuration-lease.js';
 import {
-  createStationEngineAvailabilityReader,
+  createStationEngineAvailabilityDiagnosisReader,
   ManagedModelUnavailableError,
   type StationEngineAvailabilitySource,
 } from '../../runtime/plugins/runtime-provider-resolution.js';
+import { INTERNAL_STATION_RELAY_TURN_HEADER } from '../../runtime/streaming/station-relay-invocation.js';
 import type { RuntimeContext } from '../../runtime/types.js';
 import {
   isManagedEngineRefusal,
@@ -150,6 +154,15 @@ export function externalEngineChatRedirectMessage(agentSlug: string): string {
   );
 }
 
+function providerAmbiguityBody(error: string, preEffectRelay: boolean) {
+  return {
+    success: false as const,
+    error,
+    code: MODEL_PROVIDER_AMBIGUOUS_CODE,
+    ...(preEffectRelay ? { failurePhase: 'refused' as const } : {}),
+  };
+}
+
 export function createChatRoutes(ctx: ChatRuntimeContext) {
   const app = new Hono();
 
@@ -237,6 +250,10 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
         projectSlug,
       } = getBody(c);
       const { clientTurnId: _key, ...digestOptions } = rawOptions;
+      const matchedRelay =
+        relayThread !== undefined &&
+        relayThread === rawOptions.conversationId &&
+        (!turnCorrelation || turnCorrelation.sessionId === relayThread);
       if (
         _key !== undefined &&
         (typeof _key !== 'string' || !_key.trim() || _key.length > 200)
@@ -313,14 +330,30 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
         () => runtimeConfigurationLeaseIsCurrent(ctx, configurationLease),
       );
 
-      const {
-        options,
-        resolvedProviderConn,
-        injectContext,
-        ragContext: preparedRagContext,
-        contextInjection,
-        memoryBriefDelivery: preparedBriefDelivery,
-      } = await prepareChatRequest({
+      // This availability read precedes preparation, which can invoke retrieval,
+      // and it never attempts to launch an agent with an override.
+      if (
+        matchedRelay &&
+        !nativeForeground &&
+        !optionsForPreparation.model &&
+        !optionsForPreparation.providerManagedFallback &&
+        !ctx.activeAgents.get(runtimeAgentKey(slug))
+      ) {
+        const spec = await chatAgentSpec(ctx, slug);
+        if (spec && !spec.execution?.agentConnectionId) {
+          const diagnosis = createStationEngineAvailabilityDiagnosisReader(
+            chatStationEngineAvailabilitySource(ctx),
+          )(spec);
+          requireCurrentRuntimeConfiguration(ctx, configurationLease);
+          if (diagnosis?.code === MODEL_PROVIDER_AMBIGUOUS_CODE) {
+            nativeWorkspace?.close();
+            return c.json(providerAmbiguityBody(diagnosis.reason, true), 409);
+          }
+        }
+      }
+
+      let selectionRefusal: ModelProviderAmbiguousError | undefined;
+      const prepared = await prepareChatRequest({
         ctx,
         slug,
         request: c.req.raw,
@@ -340,7 +373,31 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
         capturedProject: nativeForeground?.project,
         capturedWorkspaceRoot: nativeWorkspace?.workspaceRoot,
         agentModelConnectionId,
+        onAmbiguousSelection: (error) => {
+          selectionRefusal = error;
+        },
+      }).catch((error: unknown) => {
+        if (!selectionRefusal || error !== selectionRefusal) throw error;
+        requireCurrentRuntimeConfiguration(ctx, configurationLease);
+        nativeWorkspace?.close();
+        nativeForeground?.refuse();
+        return c.json(
+          providerAmbiguityBody(
+            AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
+            matchedRelay,
+          ),
+          409,
+        );
       });
+      if (prepared instanceof Response) return prepared;
+      const {
+        options,
+        resolvedProviderConn,
+        injectContext,
+        ragContext: preparedRagContext,
+        contextInjection,
+        memoryBriefDelivery: preparedBriefDelivery,
+      } = prepared;
       // Adopt the brief before any guard below can refuse the turn, so the `finally`
       // gives it back whatever refuses.
       memoryBriefDelivery = preparedBriefDelivery;
@@ -409,7 +466,9 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
               );
             }
             return c.json(
-              { success: false, error: unavailableReason.reason },
+              unavailableReason.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+                ? providerAmbiguityBody(unavailableReason.reason, false)
+                : { success: false, error: unavailableReason.reason },
               409,
             );
           }
@@ -446,6 +505,9 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
         ? runWithNativeExecutionWorkspace(nativeWorkspace, loadProjectToolView)
         : loadProjectToolView());
 
+      const relayTurnId = matchedRelay
+        ? c.req.header(INTERNAL_STATION_RELAY_TURN_HEADER)
+        : undefined;
       const streamed = streamPrimaryAgentChat({
         c,
         ctx,
@@ -485,6 +547,10 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
         dedupStore: new ChatTurnDedupStore(ctx.orchestrationEventStore),
         submissionDigest,
         turnCorrelation,
+        relayTurnId:
+          !turnCorrelation || relayTurnId === turnCorrelation.turnId
+            ? relayTurnId
+            : undefined,
         ...(mcpPromptOrigin ? { mcpPromptOrigin } : {}),
         // A relay thread that is not this request's own conversation is
         // ignored, never trusted for another conversation's approvals.
@@ -535,7 +601,14 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
           : isCredentialError
             ? 401
             : 500;
-      return c.json({ success: false, error: errMsg }, status);
+      return c.json(
+        (error instanceof ModelProviderAmbiguousError ||
+          error instanceof ManagedModelUnavailableError) &&
+          error.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+          ? providerAmbiguityBody(errMsg, false)
+          : { success: false, error: errMsg },
+        status,
+      );
     } finally {
       if (!briefHandedToStream) memoryBriefDelivery?.abandoned();
     }
@@ -730,7 +803,11 @@ async function resolveUnavailablePersistedAgent(
   slug: string,
 ): Promise<
   | { kind: 'redirect' }
-  | { kind: 'unavailable'; reason: string }
+  | {
+      kind: 'unavailable';
+      reason: string;
+      code?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE;
+    }
   | { kind: 'managed'; error: Error }
   | null
 > {
@@ -783,12 +860,14 @@ async function resolveUnavailablePersistedAgent(
   // Delta review DM1: the one reader every availability surface goes through,
   // on live inputs. This site was the sixth caller and the last one still
   // building the call itself.
-  const reason = createStationEngineAvailabilityReader(
+  const diagnosis = createStationEngineAvailabilityDiagnosisReader(
     chatStationEngineAvailabilitySource(ctx),
   )(spec);
   return {
     kind: 'unavailable',
-    reason: reason ?? `Agent '${slug}' is not currently launchable.`,
+    ...(diagnosis ?? {
+      reason: `Agent '${slug}' is not currently launchable.`,
+    }),
   };
 }
 

@@ -1843,6 +1843,12 @@ export function buildSessionFailedItem(
   return {
     id: `session-failed:${session.threadId}`,
     kind: 'session-failed',
+    ...(session.terminalAttribution?.code
+      ? { code: session.terminalAttribution.code }
+      : {}),
+    ...(session.terminalAttribution?.turnId
+      ? { turnId: session.terminalAttribution.turnId }
+      : {}),
     title: displayTitle
       ? truncate(displayTitle, MAX_SESSION_TITLE_LENGTH)
       : 'Untitled session',

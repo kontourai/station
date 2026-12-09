@@ -3,6 +3,10 @@
  */
 
 import {
+  AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+  type AuthorityObservation,
+} from '@kontourai/station-contracts/authority-observation';
+import {
   act,
   cleanup,
   fireEvent,
@@ -61,12 +65,14 @@ vi.mock('../contexts/NavigationContext', () => {
       selector?: (state: ReturnType<typeof navigation>) => unknown,
     ) => (selector ? selector(navigation()) : navigation()),
     useNavigationActions: navigation,
+    useNavigationOptional: navigation,
   };
 });
 
 import { NotificationContainer } from '../components/notifications/NotificationContainer';
 import { claimApprovalThreads } from '../components/status/approvalReveal';
 import { captureTroubleshootSeeds } from '../components/troubleshoot/__tests__/captureTroubleshootSeeds';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
 
 /**
@@ -188,6 +194,73 @@ describe('NotificationContainer', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  test('the coded refusal toast keeps its chat action and gates provider recovery across Station switches', async () => {
+    const onNavigate = vi.fn();
+    notifications = [
+      {
+        id: 'refused-turn',
+        type: 'turn-activity',
+        message:
+          'Your agent couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+        timestamp: Date.now(),
+        dismissed: false,
+        conversationTitle: 'Repo Chat',
+        sessionId: 'session-1',
+        metadata: {
+          failureCode: 'model_provider_ambiguous',
+          environmentId: 'first-station',
+        },
+        onNavigate,
+      },
+    ];
+    const observation = (
+      environmentId: string,
+      allowed: boolean,
+    ): AuthorityObservation => ({
+      schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+      environmentId,
+      principal: { kind: 'human', id: 'fixture-reader' },
+      grant: {
+        kind: 'device',
+        deviceId: 'fixture-device',
+        grantedScopes: [
+          allowed ? 'orchestration:operate' : 'orchestration:read',
+        ],
+      },
+    });
+    const tree = (current: AuthorityObservation | null) => (
+      <AuthorityPersistenceContext.Provider
+        value={{
+          observation: current,
+          namespace: current ? current.environmentId : null,
+          status: current ? 'verified' : 'unavailable',
+        }}
+      >
+        <NotificationContainer />
+      </AuthorityPersistenceContext.Provider>
+    );
+    const view = render(tree(observation('first-station', true)));
+    expect(screen.getAllByText(/Your agent couldn’t start/)).toHaveLength(1);
+    expect(
+      (
+        await screen.findByRole('link', { name: 'Open providers' })
+      ).getAttribute('href'),
+    ).toBe('/customize/providers');
+    for (const current of [
+      observation('first-station', false),
+      null,
+      observation('second-station', true),
+    ]) {
+      view.rerender(tree(current));
+      expect(
+        screen.getByText('Ask the Station owner to turn one off.'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Open providers' })).toBeNull();
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
+    expect(onNavigate).toHaveBeenCalledOnce();
   });
 
   test('keeps diagnostics behind Details and exposes the conversation action as a button', () => {

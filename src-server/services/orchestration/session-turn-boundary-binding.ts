@@ -14,6 +14,7 @@ import {
   type SessionStartBoundaryClaim,
   SHUTDOWN_RETAINED_BOUNDARIES,
 } from '@kontourai/monument/session-boundary';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   PROVIDER_FAILURE_RETRYABLE,
   type ProviderFailure,
@@ -52,6 +53,13 @@ function terminalFromEvent(
     event.method !== 'session.exited'
   )
     return undefined;
+  // Settlement owns this refusal. The diagnostic cannot retire an invocation.
+  if (
+    event.method === 'runtime.error' &&
+    event.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
+    event.failurePhase === 'refused'
+  )
+    return;
   const retire = !(
     (event.method === 'runtime.error' &&
       (event.code === SESSION_START_INDETERMINATE_CODE ||

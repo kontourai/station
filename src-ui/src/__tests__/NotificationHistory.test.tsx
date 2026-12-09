@@ -3,6 +3,7 @@
  */
 
 import type { AttentionProjection } from '@kontourai/station-contracts/attention';
+import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
 import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
@@ -17,6 +18,7 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { undoLatestAction } from '../components/undo/UndoableActionShortcut';
 import { resetUndoableActionsForTest } from '../components/undo/undoable-actions';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { navigationStore } from '../contexts/NavigationContext';
 import { toastStore } from '../contexts/ToastContext';
 
@@ -1489,15 +1491,30 @@ describe('a failed-session row leads with its next step', () => {
     expect(openRowAction('Mark done').getAttribute('role')).toBe('menuitem');
   });
 
-  test('a failure with its own recovery offers that recovery instead of Open session', () => {
+  test('a failure with its own recovery offers that recovery instead of Open session', async () => {
     attention = {
       pendingCount: 1,
       items: [failed({ body: AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE })],
     };
     render(
-      <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'fixture-authority',
+          observation: {
+            schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+            environmentId: 'fixture-station',
+            principal: { kind: 'human', id: 'fixture-reader' },
+            grant: { kind: 'operator' },
+          },
+        }}
+      >
+        <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />
+      </AuthorityPersistenceContext.Provider>,
     );
-    const recovery = screen.getByRole('link', { name: 'Open providers' });
+    const recovery = await screen.findByRole('link', {
+      name: 'Open providers',
+    });
     expect(recovery.getAttribute('href')).toBe('/customize/providers');
     expect(
       screen.getAllByRole('link', { name: 'Open providers' }),

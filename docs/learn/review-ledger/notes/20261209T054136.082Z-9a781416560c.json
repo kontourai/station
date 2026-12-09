@@ -1,0 +1,7 @@
+{
+  "revision": "c2d69597cc178818054ea9b6477daac303077490",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the 390 px conversation banner in the product Chromium run. The provider cause keeps its normal line steps and the recovery link remains on one line with a 44 px touch target. The design still describes the same responsive chat surface.","inputs":["tests/chat-settings-and-task-notices.spec.ts"]}
+  ]
+}

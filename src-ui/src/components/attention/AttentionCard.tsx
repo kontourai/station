@@ -84,6 +84,7 @@ import {
 } from '../notifications/inboxPresentation';
 import { NoticeAction } from '../notifications/NoticeAction';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { SkeletonList } from '../state';
 import { ExactRequestInline } from './ExactRequestInline';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
@@ -1179,7 +1180,7 @@ function OpenSessionAction({ item }: { item: ReviewPendingAttentionItem }) {
 function SessionFailedAction({ item }: { item: SessionFailedAttentionItem }) {
   const { apiBase } = useApiBase();
   const mutation = useAcknowledgeAttentionItemMutation(apiBase);
-  const { action } = explainSessionFailure(item);
+  const { recovery } = explainSessionFailure(item);
   return (
     <>
       {/*
@@ -1195,21 +1196,17 @@ function SessionFailedAction({ item }: { item: SessionFailedAttentionItem }) {
         href={item.openHref}
         onOpen={() => mutation.mutateAsync(item.id)}
       />
-      {action && (
-        <a
+      {recovery === 'providers' && (
+        <ProviderAmbiguityRecovery
+          target="active-station"
           className="attention-open-link"
-          href={action.href}
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return;
-            event.preventDefault();
+          onOpen={(href) =>
             void openThenAcknowledge({
               acknowledge: () => mutation.mutateAsync(item.id),
-              navigate: () => navigateToAttentionTarget(action.href),
-            });
-          }}
-        >
-          {action.label}
-        </a>
+              navigate: () => navigateToAttentionTarget(href),
+            })
+          }
+        />
       )}
     </>
   );

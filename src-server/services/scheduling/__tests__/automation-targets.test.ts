@@ -37,7 +37,9 @@ function harness(startedConversation?: string) {
   const root = makeTempDir('station-automation-');
   // `failed-silent` is a failed turn that recorded no reason.
   const outcomes: Array<
-    ScheduledConversationRunOutcome['kind'] | 'failed-silent'
+    | ScheduledConversationRunOutcome['kind']
+    | 'failed-silent'
+    | 'ambiguous-provider'
   > = [];
   const runs: ScheduledConversationRunInput[] = [];
   const schedule = vi.fn().mockResolvedValue(undefined);
@@ -50,6 +52,13 @@ function harness(startedConversation?: string) {
         if (startedConversation)
           input.onConversationStarted(startedConversation);
         const kind = outcomes.shift() ?? 'completed';
+        if (kind === 'ambiguous-provider')
+          return {
+            kind: 'failed',
+            error: `Private diagnosis ${runs.length}`,
+            failureCode: 'model_provider_ambiguous',
+            conversationId: 'chat-1',
+          };
         if (kind === 'failed-silent')
           return { kind: 'failed', error: '', conversationId: 'chat-1' };
         return kind === 'completed'
@@ -957,7 +966,7 @@ describe('the reason an automation paused itself', () => {
   async function pausedDigest(
     h: ReturnType<typeof harness>,
     failures: ReadonlyArray<
-      'failed' | 'indeterminate' | 'failed-silent'
+      'failed' | 'indeterminate' | 'failed-silent' | 'ambiguous-provider'
     > = Array(threshold).fill('failed'),
   ) {
     await h.scheduler.addJob({
@@ -990,6 +999,20 @@ describe('the reason an automation paused itself', () => {
     const resumed = await h.job();
     expect(resumed.enabled).toBe(true);
     expect(resumed.pausedItself).toBeUndefined();
+  });
+
+  test('the durable pause records the common provider ambiguity code even when diagnostics differ', async () => {
+    const h = harness();
+    await pausedDigest(h, Array(threshold).fill('ambiguous-provider'));
+    expect(await h.job()).toMatchObject({
+      enabled: false,
+      pausedItself: {
+        failures: threshold,
+        reasonCode: 'model_provider_ambiguous',
+        reasonsDiffered: false,
+      },
+    });
+    expect((await h.job()).pausedItself).not.toHaveProperty('reason');
   });
 
   test('a pause after the resume stores its own reason, not the earlier one', async () => {

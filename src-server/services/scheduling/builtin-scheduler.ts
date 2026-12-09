@@ -258,8 +258,16 @@ const OWED_ANNOUNCEMENT_RETRY_JITTER_MS = 500;
 export type ScheduledTurnOutcome =
   | { kind: 'completed'; output: string }
   /** The turn ran and ended in failure (targeted runs only). */
-  | { kind: 'failed'; error: string }
-  | { kind: 'definitely-not-invoked'; error: string }
+  | {
+      kind: 'failed';
+      error: string;
+      failureCode?: SchedulerLogEntry['failureCode'];
+    }
+  | {
+      kind: 'definitely-not-invoked';
+      error: string;
+      failureCode?: SchedulerLogEntry['failureCode'];
+    }
   | { kind: 'indeterminate'; error: string };
 
 export interface ScheduledTurnAdapter {

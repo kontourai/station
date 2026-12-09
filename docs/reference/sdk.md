@@ -5993,6 +5993,18 @@ The accessor does not prove dispatch, acceptance or completion. Queue, handoff,
 steer, delegation, answer, invoke and raw framework helpers do not yet register
 their errors with it.
 
+An authenticated foreground refusal with `model_provider_ambiguous` carries
+`ChatHttpError.kind: 'model_unavailable'`, `failurePhase: 'refused'`, and
+`retryable: false`. This diagnostic requires the current Station response
+marker for `stationEnvelope`. Without proof, delivery remains unconfirmed.
+A Station-marked HTTP 409 `client_turn_in_flight` preserves the earlier attempt’s
+custody. Inspect delivery with the original key. `client_turn_input_conflict`
+reports that the key already identifies different input.
+
+The foreground client loads its response decoder before sending. Decoding
+Station's refusal or the accepted provider turn ID requires no further asset
+request after dispatch.
+
 Retain the key and the original input when inspecting an uncertain outcome.
 The SDK does not retry automatically. A `SyntaxError` can come from parsing a
 response after dispatch; `isProvablyNotSent` therefore does not classify that

@@ -1,3 +1,4 @@
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type {
   Notification,
   NotificationSource,
@@ -17,6 +18,7 @@ import {
 } from '../../lib/notification-preferences-client';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { notificationSessionTitle } from '../../utils/notifications';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { NoticeAction } from './NoticeAction';
 
 /**
@@ -34,7 +36,7 @@ export function NotificationEnvelopeControls({
   actionsClassName,
   actionClassName,
 }: {
-  notification: Pick<Notification, 'id' | 'metadata'>;
+  notification: Pick<Notification, 'id' | 'metadata' | 'body'>;
   showAttribution?: boolean;
   detailClassName: string;
   actionsClassName: string;
@@ -42,6 +44,18 @@ export function NotificationEnvelopeControls({
 }) {
   const envelope = readNotificationEnvelope(notification);
   if (!envelope) return null;
+  if (
+    notification.body &&
+    envelope.audience.kind === 'session-readers' &&
+    notification.metadata?.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
+  ) {
+    return (
+      <ProviderAmbiguityRecovery
+        target="active-station"
+        className={actionClassName}
+      />
+    );
+  }
   if (envelope.source.kind !== 'agent') return null;
   return (
     <div data-testid="notification-envelope-controls">

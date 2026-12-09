@@ -1,5 +1,9 @@
 import type { EngineId } from '@kontourai/station-contracts/agent-identity';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import {
+  MODEL_PROVIDER_AMBIGUOUS_CLAUSE,
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import {
   type StationStateScope,
@@ -216,6 +220,7 @@ export type TurnTerminal = {
   text?: string;
   /** Why it failed or stopped. */
   reason?: string;
+  failureCode?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE;
 };
 
 function outcomeFor(
@@ -274,7 +279,21 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
   };
   toastStore.showTurnActivity({
     sessionId: terminal.threadId,
-    message: describeTurnOutcome(who, outcome, terminal.reason),
+    message:
+      terminal.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
+        ? `${who} couldn’t start: ${MODEL_PROVIDER_AMBIGUOUS_CLAUSE}`
+        : describeTurnOutcome(who, outcome, terminal.reason),
+    ...(terminal.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
+      ? {
+          metadata: {
+            failureCode: terminal.failureCode,
+            environmentId:
+              station?.binding.environmentId ??
+              chat?.stationBinding?.environmentId ??
+              null,
+          },
+        }
+      : {}),
     conversationTitle: chat?.title || 'New chat',
     detail: answered ? plainTextSnippet(terminal.text) : undefined,
     failed: !answered,
