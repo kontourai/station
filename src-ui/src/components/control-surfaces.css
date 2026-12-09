@@ -2664,7 +2664,7 @@ div.chat-input
 
 @container (max-width: 420px) {
   .composer-choices.chat-input__settings
-    > .choice-trigger.chat-input__model-btn--workspace {
+    > .choice-trigger.composer-choice.chat-input__model-btn--workspace {
     flex: 0 1 auto;
     min-width: var(--touch-target-min, 44px);
   }
