@@ -1225,15 +1225,18 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       ).toBeVisible({ timeout: 5_000 });
       await expectSettled(page);
 
-      // The bubble's right-click opens its own ⋯ menu.
-      await transcript
-        .getByText(
-          action === 'Regenerate' ? 'Second reply.' : 'Second prompt.',
-          {
-            exact: true,
-          },
-        )
-        .click({ button: 'right' });
+      const answerAction = action === 'Regenerate';
+      const turn = transcript.getByRole('article').filter({
+        has: page.getByText(answerAction ? 'Second reply.' : 'Second prompt.', {
+          exact: true,
+        }),
+      });
+      await turn.hover();
+      await turn
+        .getByRole('button', {
+          name: answerAction ? 'More answer actions' : 'More message actions',
+        })
+        .click();
       await page.getByRole('menuitem', { name: action }).click();
 
       await expect
