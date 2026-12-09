@@ -307,7 +307,7 @@ every other route. These rules make it a region rather than a special case
     rules apply. A traversal that lands below a layer's own entry (a jump of
     several entries) has left that layer and every layer stacked on it, whatever
     the landed entry carries; an entry that carries the top layer's marker is
-    still that layer's, wherever it sits. And the entry of a layer that has
+    still that layer's, wherever it sits. The same-URL entry of a layer that has
     closed is marked closed, on the entry itself, the first time a traversal
     lands on it: every later landing is carried on in the direction of travel,
     forward when it came from below and an entry follows, back otherwise, so
