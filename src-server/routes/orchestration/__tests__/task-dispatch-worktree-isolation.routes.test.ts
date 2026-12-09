@@ -453,6 +453,50 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
     expect(existsSync(subGitDir)).toBe(true);
   });
 
+  test('Task dispatch reports a locked previous checkout and never starts the agent', async () => {
+    installCurrentStation(workspace, 'worktree');
+    const { app, claude } = compose();
+    const taskId = await createTask(app, 'Task with a locked checkout');
+    const { metadata } =
+      await new WorktreeProvisioningService().provisionForTask({
+        repoPath: workspace,
+        taskId,
+        providerKind: 'claude',
+        isolation: {
+          mode: 'worktree',
+          policy: { worktreeBaseDir: makeTempDir('locked-task-worktrees-') },
+        },
+      });
+    const previousPath = realpathSync(metadata.path);
+    const gitDir = git(previousPath, 'rev-parse', '--absolute-git-dir').trim();
+    git(
+      workspace,
+      'worktree',
+      'lock',
+      '--reason',
+      'Drive disconnected',
+      previousPath,
+    );
+    rmSync(previousPath, { recursive: true });
+
+    const response = await app.request(`/${taskId}/dispatch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        agentId: 'task-lead',
+        sourceSurface: 'project-page',
+      }),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: 'task-worktree-locked',
+      error: expect.stringContaining('Reconnect its drive'),
+      details: { worktreePath: previousPath },
+    });
+    expect(claude.startSession).not.toHaveBeenCalled();
+    expect(existsSync(join(gitDir, 'locked'))).toBe(true);
+  });
+
   test('two concurrent dispatches of different Tasks get distinct checkouts', async () => {
     installCurrentStation(workspace, 'worktree');
     const { app, graph, claude } = compose();

@@ -33,6 +33,7 @@ export function useSessionWorktreeFacts(conversationId: string | undefined) {
       }),
     enabled,
     retry: false,
+    retryOnMount: false,
   });
 }
 

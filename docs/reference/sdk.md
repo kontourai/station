@@ -6847,9 +6847,14 @@ returns `{settlement, worktree}`; with `inspect: true` it also returns
 `blockedDetail` for display. When a folder is already missing, use the
 inspection's `head` if present and show that its uncommitted state is unknown.
 `discardSessionWorktree(apiBase, sessionId, {requestKey, expectedHead,
-acceptUncommittedLoss})` removes the folder and the branch; only a signed-in
-person may, a retry reuses its `requestKey`, and a host with submodule data
-refuses with `worktree-has-submodules`. Use `discardRefusalMessage(error)`
+acceptUncommittedLoss})` removes the folder and the branch. Only a signed-in
+person may discard. Reuse the same `requestKey` and input for a retry.
+A host with submodule data refuses with `worktree-has-submodules`.
+With `folder-not-worktree`, send `leaveFolder: true` and the branch head
+shown, if one exists. Station keeps the path and discards only the branch.
+With `canClearRecord: true`, send `expectedAbsent: true` without an
+`expectedHead` or `leaveFolder` to settle a fully absent worktree.
+Use `discardRefusalMessage(error)`
 to show the sentence only when a verified Station reply marked it for display.
 Any Session of the chat names
 the worktree. Pass the captured `requestScope` in the request options. See

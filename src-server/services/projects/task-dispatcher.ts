@@ -105,11 +105,16 @@ export type DispatchIntent = TaskDispatchInput & {
   };
 };
 
+interface TaskWorktreeRefusal {
+  code: 'task-worktree-has-submodules' | 'task-worktree-locked';
+  worktreePath: string;
+}
+
 /** A total outcome; legacy callers map non-dispatched outcomes at their boundary. */
 export type DispatchOutcome =
   | { kind: 'dispatched'; result: TaskDispatchResult }
   | { kind: 'not-found' | 'contended' | 'terminal'; reason: string }
-  | { kind: 'failed'; reason: string; worktreePath?: string }
+  | { kind: 'failed'; reason: string; worktreeRefusal?: TaskWorktreeRefusal }
   | {
       kind: 'forbidden';
       code: typeof APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE;
@@ -246,7 +251,7 @@ export interface TaskDispatchRemoteSessions {
     intent: DispatchIntent,
   ): Promise<
     | { kind: 'ready'; agentStart?: TaskDispatchAgentStart }
-    | { kind: 'refused'; reason: string; worktreePath?: string }
+    | { kind: 'refused'; reason: string; worktreeRefusal?: TaskWorktreeRefusal }
     | { kind: 'unavailable'; reason: string }
   >;
   startOrSeed(
@@ -535,8 +540,8 @@ class TaskDispatcherImplementation implements TaskDispatcher {
       return {
         kind: 'failed',
         reason: errorMessage(error),
-        ...(startRefused && error.worktreePath
-          ? { worktreePath: error.worktreePath }
+        ...(startRefused && error.worktreeRefusal
+          ? { worktreeRefusal: error.worktreeRefusal }
           : {}),
       };
     } finally {
@@ -608,7 +613,7 @@ export class TaskDispatchStartRefusedError extends Error {
   constructor(
     message: string,
     readonly code?: string,
-    readonly worktreePath?: string,
+    readonly worktreeRefusal?: TaskWorktreeRefusal,
   ) {
     super(message);
     this.name = 'TaskDispatchStartRefusedError';

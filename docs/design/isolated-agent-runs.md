@@ -219,20 +219,22 @@ is retried. For a populated submodule outside that record, a plain
 attempted. If a Task needs a new checkout after its old folder disappears,
 Station preserves the old Git record when it holds submodule repositories.
 Dispatch refuses before it would clear the record or use Git to replace
-the checkout at the same path. Before removing any missing Task checkout
-records, Station checks every candidate for retained submodule data. It
-uses plain Git removal for unlocked records. Git refuses that command
-for locked records, so Task reprovisioning clears only the exact
-locked record after rechecking that its folder is missing and it
-contains no submodule storage.
+the checkout at the same path. Station checks all stale records for locks
+and submodule data before clearing any of them. A locked record stays in
+Git even when its drive is offline. Station uses plain Git removal for an
+unlocked, missing checkout once the checks pass.
 
 **Cleanup policy.** Session-exit cleanup records
 `cleaned-up-without-decision` only when it removed the worktree and no
 settlement existed; a decision made first stands. Its `afterCleanup` evidence
 is what Station observed afterwards (`present`, `absent`, or `unknown` when
-git could not tell), not who removed it: cleanup's branch deletion may fail
-for a branch checked out elsewhere, and a folder deleted before the Session
-exited is observed absent too. Unlike a discard, it writes no intent first: a
+Git could not tell). This records what remains. A folder deleted before the
+Session exited is observed absent too. Cleanup tries plain Git removal first.
+When the recorded policy allows cleanup, it can force removal if Git refuses
+because of ordinary uncommitted changes. It keeps submodule repositories.
+The chat's branch is deleted only at the head Station read before removal.
+If another checkout starts during the deletion, Station restores the branch
+at that head when it is still absent. Unlike a discard, it writes no intent first: a
 crash between that removal and its record leaves no record. A cleanup policy
 that would remove the worktree does not run on a path that is a symlink or
 holds another repository; a preserve policy leaves it untouched. A worktree

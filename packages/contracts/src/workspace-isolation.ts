@@ -292,6 +292,12 @@ export type WorktreeDiscardInspection =
    * worktree. A discard is refused until a person deals with that folder.
    */
   | { state: 'left-behind'; blockedDetail?: string }
+  /** Git lists the folder, with another branch or a detached checkout. */
+  | {
+      state: 'different-checkout';
+      checkout: 'other-branch' | 'detached';
+      blockedDetail?: string;
+    }
   | {
       state: 'folder-not-worktree';
       head: string | null;
@@ -344,6 +350,9 @@ export type WorktreeOutputSettlementRefusal =
   | 'session-running'
   /** Another checkout has the Session's branch checked out. */
   | 'branch-checked-out-elsewhere'
+  /** The recorded path is used by a worktree on another branch or detached. */
+  | 'worktree-other-branch'
+  | 'worktree-detached'
   /** The worktree path is a symlink or not a directory. */
   | 'worktree-path-not-a-directory'
   /** The path now holds something other than this chat's worktree. */
@@ -376,8 +385,8 @@ export type WorktreeOutputSettlementRefusal =
    */
   | 'removal-failed'
   /**
-   * A discard was asked for a folder that is on disk but that Git does not
-   * list as this Session's worktree: what an interrupted removal leaves.
+   * A discard was asked for a folder that is on disk but has no Git record.
+   * An interrupted removal can leave this behind.
    * Station deletes no folder Git will not vouch for. A person deletes it,
    * and a later discard then finishes.
    */

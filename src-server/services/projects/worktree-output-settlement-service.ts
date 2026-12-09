@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { withinDeadline } from '../../utils/bounded-async.js';
 import {
   type OwnerIdentity,
   type OwnerLiveness,
@@ -18,6 +19,7 @@ import {
   probeExactProcessIdentity,
 } from '@kontourai/station-shared/process-identity';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
+import { createLogger } from '../../utils/logger.js';
 import type {
   StoredWorktreeOutputSettlement,
   WorktreeOutputSettlementStore,
@@ -93,6 +95,8 @@ type ReplacedFolderInspection = Extract<
 >;
 type DiscardInspection = PresentInspection | MissingFolderInspection | ReplacedFolderInspection;
 
+const logger = createLogger({ name: 'worktree-output-settlement' });
+
 /** The request key every cleanup-policy record carries; one per Session. */
 const CLEANUP_REQUEST_KEY = 'cleanup-policy';
 
@@ -129,6 +133,7 @@ const INSPECTION_REFUSAL: Record<
   'not-a-directory': 'worktree-path-not-a-directory',
   replaced: 'worktree-replaced',
   foreign: 'worktree-replaced',
+  'private-git-storage': 'unsafe-repository-config',
   'repository-missing': 'repository-missing',
 };
 
@@ -143,6 +148,8 @@ const DISCARD_REFUSAL: Record<
   'branch-checked-out-elsewhere': 'branch-checked-out-elsewhere',
   'folder-left': 'folder-left-behind',
   'folder-is-worktree': 'folder-is-worktree',
+  'worktree-other-branch': 'worktree-other-branch',
+  'worktree-detached': 'worktree-detached',
 };
 
 /**
@@ -198,7 +205,7 @@ export function sessionWorktreeForSettlement(
     )
       return { kind: 'task-owned' };
   }
-  const metadata = sessionExitWorktreeMetadata(events, sessionId);
+  const metadata = sessionExitWorktreeMetadata(events, sessionId, true);
   return metadata ? { kind: 'session', metadata } : { kind: 'none' };
 }
 
@@ -215,27 +222,6 @@ async function ownProcessBirth(): Promise<string | null> {
   const birth = await ownBirth;
   if (!birth) ownBirth = undefined;
   return birth;
-}
-
-/** `undefined` once `deadlineMs` passes; a late answer is dropped. */
-function withinDeadline<T>(
-  pending: Promise<T>,
-  deadlineMs: number,
-): Promise<T | undefined> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => resolve(undefined), deadlineMs);
-    timer.unref?.();
-    pending.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (error) => {
-        clearTimeout(timer);
-        reject(error);
-      },
-    );
-  });
 }
 
 /**
@@ -356,7 +342,7 @@ export class WorktreeOutputSettlementService {
             state: 'folder-not-worktree',
             ...branch,
             head: inspection.head ?? null,
-            leftByDiscard: pending?.state === 'pending',
+            leftByDiscard: inspection.possibleLeftover && pending?.state === 'pending',
             pathKind: inspection.pathKind,
           }
         : {
@@ -401,8 +387,15 @@ export class WorktreeOutputSettlementService {
             .catch(() => undefined);
       const result = await this.deps.worktrees.finalize({
         ...input,
-        onPreserved: (reason) =>
-          this.deps.store.recordCleanupPreservation(input.sessionId, reason),
+        onPreserved: (reason) => {
+          try {
+            this.deps.store.recordCleanupPreservation(input.sessionId, reason);
+          } catch {
+            logger.warn(
+              'Could not record why Session cleanup preserved the worktree.',
+            );
+          }
+        },
       });
       if (result === 'removed' && !decided)
         await this.recordCleanup(input, head);
@@ -449,7 +442,7 @@ export class WorktreeOutputSettlementService {
     const digest = requestDigest(input.request);
     const existing = this.deps.store.read(input.sessionId);
     if (existing?.record.state === 'settled')
-      return answerSettled(existing, input.request.requestKey, digest);
+      return answerSettled(existing, input.request, digest);
     if (this.deps.isWorkspaceBusy?.(input.metadata.path))
       return refused(
         'session-running',
@@ -571,7 +564,7 @@ export class WorktreeOutputSettlementService {
     if (inspection.kind === 'present' && request.leaveFolder)
       return refused('folder-is-worktree');
     if (inspection.kind === 'folder-not-worktree' && !request.leaveFolder)
-      return refused('worktree-replaced');
+      return refused(DISCARD_REFUSAL[inspection.refusal]);
     if (inspection.kind !== 'folder-not-worktree' && inspection.containsSubmodules)
       return refused('worktree-has-submodules');
     const head = inspection.head;
@@ -614,7 +607,7 @@ export class WorktreeOutputSettlementService {
       },
     });
     if (pending.kind === 'exists')
-      return answerExisting(pending.stored, request.requestKey, digest);
+      return answerExisting(pending.stored, request, digest);
     return this.completeDiscard(input.metadata, pending.stored, 'recorded');
   }
 
@@ -760,6 +753,7 @@ export class WorktreeOutputSettlementService {
         request.pullRequest,
       ),
       this.deps.forgeDeadlineMs ?? DEFAULT_FORGE_DEADLINE_MS,
+      () => undefined,
     );
     if (read?.kind !== 'current')
       return refused(
@@ -817,6 +811,8 @@ export class WorktreeOutputSettlementService {
     );
     if (inspection.kind === 'unregistered-folder')
       return { kind: 'refused', result: refused('folder-left-behind') };
+    if (inspection.kind === 'different-checkout')
+      return { kind: 'refused', result: refused(inspection.reason) };
     if (inspection.kind === 'missing')
       return {
         kind: 'refused',
@@ -860,7 +856,7 @@ export class WorktreeOutputSettlementService {
     });
     return inserted.kind === 'inserted'
       ? { kind: 'recorded', settlement: inserted.stored.record }
-      : answerExisting(inserted.stored, input.request.requestKey, digest);
+      : answerExisting(inserted.stored, input.request, digest);
   }
 
   private identity(sessionId: string, metadata: WorktreeSessionMetadata) {
@@ -877,15 +873,21 @@ export class WorktreeOutputSettlementService {
 
 function answerSettled(
   existing: StoredWorktreeOutputSettlement,
-  requestKey: string,
+  request: WorktreeOutputSettlementRequest,
   digest: string,
 ): WorktreeOutputSettlementResult {
-  if (existing.record.requestKey !== requestKey)
+  const { record } = existing;
+  if (record.requestKey !== request.requestKey) {
+    if (
+      request.outcome === 'discarded' && record.outcome === 'discarded' &&
+      (request.expectedHead === undefined || request.expectedHead === record.headCommit)
+    ) return { kind: 'existing', settlement: record };
     return refused(
       'already-settled',
-      `This Session's worktree output is already recorded as ${existing.record.outcome}.`,
-      existing.record,
+      `This Session's worktree output is already recorded as ${record.outcome}.`,
+      record,
     );
+  }
   return existing.requestDigest === digest
     ? { kind: 'existing', settlement: existing.record }
     : refused(
@@ -898,11 +900,11 @@ function answerSettled(
 /** A row another writer inserted first. */
 function answerExisting(
   existing: StoredWorktreeOutputSettlement,
-  requestKey: string,
+  request: WorktreeOutputSettlementRequest,
   digest: string,
 ): WorktreeOutputSettlementResult {
   return existing.record.state === 'settled'
-    ? answerSettled(existing, requestKey, digest)
+    ? answerSettled(existing, request, digest)
     : refused(
         'settlement-pending',
         'Another settlement of this worktree is in progress.',

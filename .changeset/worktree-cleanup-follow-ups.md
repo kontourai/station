@@ -2,4 +2,4 @@
 "@kontourai/station-contracts": minor
 ---
 
-A kept Project worktree can report that Session cleanup preserved it for its submodule repositories. Discard inspection distinguishes a folder left on disk and an unreadable branch from an absent worktree.
+A kept Project worktree can report that Session cleanup preserved it for its submodule repositories. Discard inspection distinguishes a leftover folder, a worktree on another branch, and a worktree with no branch checked out. A broken branch reports unreadable.

@@ -128,13 +128,14 @@ The transcript is never edited. See
 `GET /api/projects/:slug/worktrees` uses Project and Session read authority.
 A paired device needs `orchestration:read`. A signed-in Project member can
 read their chat worktrees on an account-bound device. Agents and Station
-Control callers receive a 404. The response is
-`{success: true, data: {kept, unrecorded, repositories, inventoryLimited, unrecordedLimited?}}`.
+Control callers receive a 404. The response contains `success` and `data`.
+The data fields are `kept`, `unrecorded`, `repositories`, `inventoryLimited`,
+and optional `unrecordedLimited`.
 
 - `kept` contains `conversationId`, `title`, `branch`, `path`,
   `lastActivityAt`, `turnRunning`, `folderState`, `discardPending`, and
-  `canDiscard`, with `cleanupPreservedReason: 'submodules'` when Session
-  cleanup kept the worktree for its Git-stored submodule repositories.
+  `canDiscard`. If cleanup kept the worktree for Git-stored submodule
+  repositories, it also contains `cleanupPreservedReason: 'submodules'`.
   `canDiscard` reflects the caller's Session mutation authority
   and operate scope. Account-bound devices have read access to this view.
   The folder state is `present`, `missing`, `unread`, or
@@ -162,28 +163,32 @@ Use the Session settlement route to inspect or discard a recorded worktree.
 
 ### Session worktree settlement
 
-`GET /api/orchestration/sessions/:threadId/worktree-settlement` returns
-`{success:true, data:{settlement, worktree}}`: the one
-[`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts),
-or `null`, and the worktree the conversation holds (`{path, branch, baseRef,
-createdAt}`), or `null` when it has none of its own. It uses Session read
-authority and the orchestration read scope. With `?inspect=1`, for a person
+`GET /api/orchestration/sessions/:threadId/worktree-settlement` uses Session
+read authority and the orchestration read scope. The response data contains
+a [`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts)
+or `null`. It also contains `worktree` with `path`, `branch`, `baseRef`, and
+`createdAt`, or `null` if the conversation has no worktree of its own. With `?inspect=1`, for a person
 and while no settlement is settled (none, or a discard that did not finish),
 `data.inspection` says what a discard would lose now
-(`WorktreeDiscardInspection`): `missing`, `left-behind` for a folder still on
-disk without its Git record, `unreadable` with a detail, or
-`present` with the branch `head`, `uncommittedChanges`, `ignoredFiles` (the
-ignored paths a removal deletes), `commitsNotOnBase` (`null` when the branch
-has commits and the base names no branch to compare with), `baseBranch`,
-`turnRunning` and `branchCheckedOutElsewhere`. That read runs Git, one at a
-time for a Session; the plain read does not. When Git holds submodule data for
+(`WorktreeDiscardInspection`). `folder-not-worktree` means something other than
+the chat's worktree occupies the recorded path. The response gives the branch
+head (or `null`), the kind of path, and whether an unfinished discard likely
+left it there. Older hosts can return `left-behind` or `different-checkout`.
+Other states are `missing`, `unreadable` with a detail, and `present`.
+
+A `present` inspection has `head`, `uncommittedChanges`, and `ignoredFiles`.
+It also has `commitsNotOnBase`, `baseBranch`, `turnRunning`, and
+`branchCheckedOutElsewhere`. A branch with new commits and no comparable base
+has `commitsNotOnBase: null`. The plain read uses only Station's records.
+Station runs Git for inspection, one read at a time for a Session. When Git holds submodule data for
 the worktree, inspection returns `containsSubmodules: true` and a
 server-authored `blockedDetail`. A running turn or a branch checked out
 elsewhere also has a `blockedDetail`. When the folder itself is gone,
 `missing` includes `folderMissing: true` and the branch `head` if available.
 Use that head as `expectedHead` when confirming or finishing a discard.
 `nothingLeftToDiscard: true` means the folder, its Git record, and the
-branch are absent and there is no pending discard to finish.
+branch are absent and there is no pending discard to finish. When
+`canClearRecord: true` is also present, the host supports `expectedAbsent`.
 
 A conversation's worktree belongs to its first Session, whose id is the
 conversation's. Any Session of the conversation names it in the path: a later
@@ -193,7 +198,7 @@ the caller needs authority over both.
 `POST` to the same path settles it once. It requires an authenticated person
 with Session mutation authority and the orchestration operate scope; agent
 callers are refused. The strict body is one of
-`{requestKey, outcome:'discarded', acceptUncommittedLoss?, expectedHead?}`,
+`{requestKey, outcome:'discarded', acceptUncommittedLoss?, expectedHead?, leaveFolder?, expectedAbsent?}`,
 `{requestKey, outcome:'kept'}` or
 `{requestKey, outcome:'released', pullRequest:{provider, host, repository:{owner, name}, ref}}`.
 `requestKey` is 1–128 characters of `A-Z a-z 0-9 . _ : -`. A body that names
@@ -211,7 +216,21 @@ submodule data is refused even when the folder is missing or
 `acceptUncommittedLoss` is true. A discard is refused while the branch has moved on
 or another checkout has it; only when it completes an earlier discard whose
 worktree is already gone does it keep the branch in those cases, and the
-record says so (`branchKept`). A `kept` base must name a local or
+record says so (`branchKept`). When a checkout starts during ref deletion,
+Station restores the ref at the recorded head if it is still absent.
+
+Send `leaveFolder: true` with `expectedHead` from a `folder-not-worktree`
+inspection. Omit `expectedHead` if that inspection has `head: null`.
+Station leaves the path and its Git record. A chat's original live worktree
+is refused with `folder-is-worktree`. The settlement records `leftFolder`,
+`leftFolderBy`, and `registrationLeft` when applicable.
+
+Send `expectedAbsent: true` without a head or a folder or loss choice to
+settle an empty record. Station rechecks the absence of the folder, Git's
+record, and the branch without changing Git. A pending discard or an item
+that reappeared is refused with `discard-not-empty`.
+
+A `kept` base must name a local or
 remote-tracking branch: a branch name is read as that branch even when a tag
 shares it, any spelling of `HEAD` is the branch it has checked out, and a
 detached checkout, a tag or a commit id is refused. The cleanup record's
@@ -220,7 +239,8 @@ detached checkout, a tag or a commit id is refused. The cleanup record's
 A new record answers 201 with `data:{status:'recorded', settlement}`; a replay
 of the same request key and request, a discard that completed an earlier
 half-done one, or a discard requested after another person already recorded
-it, answers 200 with `status:'existing'`. Session authority is
+it, answers 200 with `status:'existing'`. For a different request key, its
+`expectedHead` must be absent or match the recorded head. Session authority is
 checked again after Station's Git and forge reads, immediately before anything
 is recorded or removed. A refusal answers 409 (404 for a Session without its
 own worktree, or `authority-changed`) with a `code` such as
@@ -228,7 +248,8 @@ own worktree, or `authority-changed`) with a `code` such as
 `session-running`, `uncommitted-changes`, `worktree-has-submodules`,
 `branch-checked-out-elsewhere`,
 `branch-moved`, `branch-unreadable`, `removal-failed`, `folder-left-behind`,
-`worktree-path-not-a-directory`, `worktree-replaced`,
+`worktree-path-not-a-directory`, `worktree-replaced`, `folder-is-worktree`,
+`discard-not-empty`,
 `repository-missing`, `base-detached`, `base-is-session-branch`,
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or
 `task-owned-worktree`, and the record in the way when there is one. A refusal

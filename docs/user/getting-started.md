@@ -1765,16 +1765,26 @@ settings. Discarding removes the folder and the branch, and the chat cannot
 continue afterwards. If you already deleted the folder, **Discard** can clear
 Git's record of it and remove the branch. Station cannot tell whether the
 missing folder held uncommitted changes. If you already removed the folder,
-Git's record, and the branch, Discard says there is nothing left to remove.
+Git's record, and the branch, choose **Clear record** in **Discard**. Station
+checks again that all three are gone and closes the record without changing Git.
+
 Once Station records a discard, the Workspace row shows **Worktree discarded**
 and the composer says the chat cannot continue. The removed folder's path is
 no longer available to copy. Station does not discard while a turn is running in the
 worktree or while another folder has its branch checked out. If a discard
 cannot finish, for example because a file in the folder is open in another
 program, Station says what to check and the row reads **Discard did not
-finish**. If part of the folder is left behind, Station shows you its path:
-delete that folder yourself, then discard again. Station does not delete a
-folder it can no longer check with Git.
+finish**. If part of a folder is left after an unfinished discard, Station
+shows you its path. You can remove the leftover yourself, then discard again.
+
+If something else is at that path, choose **Leave folder, discard branch**.
+Use it for a folder you want to keep, a link or file, or another checkout.
+Station keeps the path and Git's worktree record. It removes the chat's branch
+only at the commit shown and only while no other folder has it checked out.
+If the branch is already gone, choose **Leave folder and finish**. If a checkout
+of the chat's branch starts during the discard, Station restores the branch
+when it is still absent. The Workspace row says when the folder or branch
+was kept.
 
 Git can keep submodule repositories for a worktree even after you
 deinitialize the submodules or delete the worktree folder. Station keeps
@@ -1790,12 +1800,16 @@ git -C "/path/to/repository" worktree remove --force "/path/to/worktree"
 
 Open **Discard** again to remove the chat's branch and record the discard.
 
-If a Session's cleanup keeps a worktree for its submodule repositories,
-**Kept worktrees** labels it **Kept for submodules**. A Task can also refuse
-dispatch when its previous worktree folder is gone but Git still has
-submodule repositories for it. The dispatch message shows the previous
-worktree path. Save that submodule work, use the Git command above with
-the shown path, and then dispatch the Task again.
+While the folder is present, **Kept worktrees** labels a worktree
+**Kept for submodules** if cleanup preserved its submodule repositories.
+
+Task dispatch can refuse when the previous folder is gone but Git still has
+its submodule repositories or the worktree is locked. **Project Tasks → List
+→ Details** shows the previous worktree path after a refused dispatch. If Git
+holds submodule data, save it before using the removal command above. If the
+worktree is locked, reconnect its drive. Otherwise, if you are ready to remove
+its Git record, unlock it with `git worktree unlock` using the shown path.
+Then dispatch the Task again.
 
 You can also open **Project settings → Chat workspace → Kept worktrees** to
 open a chat or discard its worktree. Other linked checkouts leave out Project

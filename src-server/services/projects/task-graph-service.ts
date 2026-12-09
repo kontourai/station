@@ -148,7 +148,7 @@ import {
 } from './task-worktree-store.js';
 import {
   defaultTaskWorktreePath,
-  TaskWorktreeSubmodulesError,
+  TaskPreviousWorktreeError,
   WorktreeProvisioningService,
   type WorktreeTerminalState,
 } from './worktree-provisioning-service.js';
@@ -4909,15 +4909,18 @@ export class TaskGraphService {
           try {
             worktree = await this.provisionTaskWorktree(task.id, agentStart);
           } catch (error) {
+            if (error instanceof TaskPreviousWorktreeError)
+              return {
+                kind: 'refused' as const,
+                reason: error.message,
+                worktreeRefusal: {
+                  code: error.code,
+                  worktreePath: error.worktreePath,
+                },
+              };
             return {
               kind: 'refused' as const,
-              reason:
-                error instanceof TaskWorktreeSubmodulesError
-                  ? error.message
-                  : `The Task's worktree could not be prepared: ${errorMessage(error)}`,
-              ...(error instanceof TaskWorktreeSubmodulesError
-                ? { worktreePath: error.worktreePath }
-                : {}),
+              reason: `The Task's worktree could not be prepared: ${errorMessage(error)}`,
             };
           }
           agentStart = {
@@ -4959,8 +4962,8 @@ export class TaskGraphService {
               throw new TaskDispatchStartRefusedError(
                 errorMessage(error),
                 undefined,
-                error instanceof TaskWorktreeSubmodulesError
-                  ? error.worktreePath
+                error instanceof TaskPreviousWorktreeError
+                  ? { code: error.code, worktreePath: error.worktreePath }
                   : undefined,
               );
             }

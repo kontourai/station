@@ -1,4 +1,5 @@
 import type { WorktreeDiscardInspection } from '@kontourai/station-contracts/workspace-isolation';
+import { ChatHttpError } from '@kontourai/station-sdk/client';
 import { discardRefusalMessage } from '@kontourai/station-sdk/worktree-settlement';
 import { useState } from 'react';
 import { userFacingErrorMessage } from '../../utils/errorText';
@@ -19,7 +20,11 @@ function discardLosses(
   blocked: boolean;
 } {
   if (!inspection) return { lines: [], blocked: true };
-  if (inspection.state === 'left-behind') return { lines: [], blocked: true };
+  if (
+    inspection.state === 'left-behind' ||
+    inspection.state === 'different-checkout'
+  )
+    return { lines: [], blocked: true };
   if (inspection.state === 'unreadable')
     return { lines: [inspection.detail], blocked: true };
   if (
@@ -91,13 +96,17 @@ export function WorktreeDiscardControl({
     read?.state === 'missing' && (read.folderMissing || missingHead);
   const blockedDetail =
     read && 'blockedDetail' in read ? read.blockedDetail : undefined;
-  const genericBlocked =
-    read &&
-    read.state !== 'unreadable' &&
-    losses.blocked &&
-    losses.lines.length === 0
-      ? 'Station cannot discard this worktree right now.'
-      : undefined;
+  const refusalMessage = discardRefusalMessage(discard.error);
+  const mustReopen =
+    refusalMessage !== undefined && discard.error instanceof ChatHttpError &&
+    (discard.error.code === 'branch-moved' ||
+      discard.error.code === 'folder-is-worktree' ||
+      discard.error.code === 'discard-not-empty');
+  const genericBlocked = losses.blocked
+    ? inspection.isPending
+      ? 'Station is checking what this discard would remove.'
+      : 'Station cannot discard this worktree right now.'
+    : undefined;
   const close = () => {
     setDeciding(false);
     forget();
@@ -129,7 +138,9 @@ export function WorktreeDiscardControl({
             ? 'The folder and its branch are already gone. There is nothing left to discard.'
             : (genericBlocked ??
               (otherFolder
-                ? "Station removes only this chat's branch and leaves the folder. The chat cannot continue afterwards."
+                ? otherFolder.head
+                  ? "Station removes only this chat's branch and leaves the folder. The chat cannot continue afterwards."
+                  : "Station leaves what is at this worktree's path. The chat cannot continue afterwards."
                 : missing
                   ? 'Discarding can remove commits that exist only on this branch. The chat cannot continue afterwards.'
                   : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.')))
@@ -168,11 +179,11 @@ export function WorktreeDiscardControl({
                 ? 'Discard worktree and changes'
                 : 'Discard worktree'
         }
-        confirmDisabled={losses.blocked}
+        confirmDisabled={losses.blocked || mustReopen}
         pending={discard.isPending}
         error={
           discard.error
-            ? (discardRefusalMessage(discard.error) ??
+            ? (refusalMessage ??
               userFacingErrorMessage(discard.error))
             : null
         }

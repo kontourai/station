@@ -44,6 +44,7 @@ import {
   describeReadFailure,
   Empty,
   ErrorState,
+  READ_FAILURE_FALLBACK,
   SkeletonBlock,
   SkeletonList,
 } from '../../components/state';
@@ -160,6 +161,20 @@ function externalProviderItems(
         // GitHub refs compare case-insensitively (#4003 review F5).
         !localWorkItemRefs.has(workItemRefKey(item.workItemRef)),
     );
+}
+
+function previousTaskWorktreeFailure(error: unknown) {
+  if (
+    !(error instanceof StationHttpError) ||
+    (error.code !== 'task-worktree-has-submodules' &&
+      error.code !== 'task-worktree-locked') ||
+    !error.details ||
+    typeof error.details !== 'object' ||
+    !('worktreePath' in error.details) ||
+    typeof error.details.worktreePath !== 'string'
+  )
+    return undefined;
+  return { path: error.details.worktreePath, message: error.message };
 }
 
 export function ProjectTasksSection({
@@ -492,17 +507,11 @@ export function ProjectTasksSection({
     dispatchTaskMutation.variables?.taskId === selectedTask?.id
       ? dispatchTaskMutation.error
       : undefined;
-  const previousWorktree =
-    selectedDispatchError instanceof StationHttpError &&
-    selectedDispatchError.code === 'task-worktree-has-submodules' &&
-    selectedDispatchError.details &&
-    typeof selectedDispatchError.details === 'object' &&
-    'worktreePath' in selectedDispatchError.details &&
-    typeof selectedDispatchError.details.worktreePath === 'string'
-      ? {
-          path: selectedDispatchError.details.worktreePath,
-          message: selectedDispatchError.message,
-        }
+  const previousWorktree = previousTaskWorktreeFailure(selectedDispatchError);
+  const visibleTaskDetails = useRef<string | undefined>(undefined);
+  visibleTaskDetails.current =
+    presentation === 'list' && showRecordDetails && !selectedProviderItem
+      ? selectedTask?.id
       : undefined;
 
   async function dispatchSelectedTask() {
@@ -568,9 +577,21 @@ export function ProjectTasksSection({
             );
           await invalidateTasks(taskId);
         } catch (error) {
-          toastStore.show(
-            `${action.kind === 'mark-done' ? 'Couldn’t mark the Task done.' : 'Couldn’t start the Task.'} ${describeReadFailure(error)}`,
-          );
+          if (action.kind === 'dispatch') {
+            if (visibleTaskDetails.current === taskId) return;
+            const detail = describeReadFailure(error);
+            toastStore.show(
+              previousTaskWorktreeFailure(error)
+                ? 'Couldn’t start the Task. Open Details for the previous worktree path.'
+                : detail === READ_FAILURE_FALLBACK
+                  ? `Couldn’t start the Task. ${detail}`
+                  : detail,
+            );
+          } else {
+            toastStore.show(
+              `Couldn’t mark the Task done. ${describeReadFailure(error)}`,
+            );
+          }
         } finally {
           setPendingTaskIds((ids) => {
             const next = new Set(ids);

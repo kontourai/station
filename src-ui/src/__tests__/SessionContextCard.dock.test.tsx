@@ -1233,12 +1233,12 @@ describe('the chat’s own worktree', () => {
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Discard this chat’s worktree?',
     });
+    await within(dialog).findByText('Changes that are not committed');
     // The branch is the Branch row's to show; the dialog says what happens.
     expect(dialog.textContent).toContain(
       'The chat cannot continue afterwards.',
     );
     expect(dialog.textContent).not.toContain('station/session/thread-1');
-    await within(dialog).findByText('Changes that are not committed');
     within(dialog).getByText('Commits that are not on main');
     fireEvent.click(
       within(dialog).getByRole('button', {
@@ -1406,6 +1406,23 @@ describe('the chat’s own worktree', () => {
       expect(fixture.discards).toHaveLength(0);
     },
   );
+
+  test('an unreadable worktree shows the reason without promising a removal', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.worktree = kept;
+    fixture.worktreeInspection = {
+      state: 'unreadable',
+      detail: 'Git could not read this worktree’s branch.',
+    };
+    const row = await worktreeRow();
+    fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    await dialog.findByText('Git could not read this worktree’s branch.');
+    expect(dialog.queryByText(/Station removes/)).toBeNull();
+    expect(
+      dialog.getByRole('button', { name: 'Discard worktree' }),
+    ).toHaveProperty('disabled', true);
+  });
 
   test('a worktree that is already gone, with no discard started, cannot be discarded', async () => {
     fixture.authority = AUTHORITY;
