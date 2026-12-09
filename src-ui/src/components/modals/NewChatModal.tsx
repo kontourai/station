@@ -558,10 +558,8 @@ export function NewChatModal({
   );
   const bindProject = useBindStartProject();
   // #3350: the dock names a project the list has not loaded yet. Until it
-  // has, nothing can say which context (and so which Agent and Model) a
-  // start would use: the chips wait and Start is unavailable.
-  // It also covers the one render after the list arrives and before the
-  // context effect below moves the selection onto the dock's project.
+  // has, the chips wait and Start is unavailable. The same applies while
+  // an untouched selection catches up with a restored dock Project.
   const resolvedStartContext = resolveStartContextFromProjectSlug(
     activeProjectSlug,
     projects,
@@ -570,9 +568,7 @@ export function NewChatModal({
   const contextPending =
     !contextChosen &&
     !contextSelectionTouchedRef.current &&
-    (resolvedStartContext === undefined ||
-      (selectedContext === GLOBAL_CONTEXT &&
-        resolvedStartContext !== GLOBAL_CONTEXT));
+    resolvedStartContext !== selectedContext;
   const setupReturn = useNewChatSetupReturn({
     authority: requestAuthority,
     collapseDockForSetup: true,
@@ -789,18 +785,9 @@ export function NewChatModal({
       setSelectedAgentIndex(0);
       return;
     }
-    if (
-      selectedContext === GLOBAL_CONTEXT &&
-      !contextSelectionTouchedRef.current
-    ) {
-      const preferredContext = resolveNewChatInitialContext(
-        activeProjectSlug,
-        projects,
-      );
-      if (preferredContext !== GLOBAL_CONTEXT) {
-        setSelectedContext(preferredContext);
-        setSelectedAgentIndex(0);
-      }
+    if (contextPending && resolvedStartContext !== undefined) {
+      setSelectedContext(resolvedStartContext);
+      setSelectedAgentIndex(0);
     }
   }, [
     activeProjectSlug,
@@ -809,6 +796,8 @@ export function NewChatModal({
     returnedFromSetup,
     projectCatalogResolved,
     projectsLoaded,
+    contextPending,
+    resolvedStartContext,
     startSelection,
     setSelectFeedback,
   ]);
