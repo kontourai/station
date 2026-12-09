@@ -1473,7 +1473,8 @@ terminal belongs under the conversation that is driving it), Files stays on
 the left (`coding:file-browser`), and everything else that is not Home
 defaults to the right: Activity, Agents, Device, Diff, and the
 instance-keyed families (`pr:`, `file-preview:`, `browser-preview:`, `board:`,
-`layout:` and, since #3964, `plugin-pane:`). A plugin-opened terminal
+`layout:`, `plugin-pane:`, and `visual-reply:`). The visual reply tab starts
+on the right when the transcript offers **Open beside**. A plugin-opened terminal
 (`terminal-pane:`) defaults to the bottom, with the Coding terminal. Home's only placement is
 `main`. The table is pinned in `region-model.test.ts`, so a later change to
 any entry is an argued edit rather than a drift.

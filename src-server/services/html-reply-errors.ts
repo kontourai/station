@@ -20,6 +20,7 @@ type HtmlReplyRefusalReason =
   | 'HTML preview screenshot exceeds 8 MiB'
   | 'HTML preview console exceeds its limit'
   | 'HTML reply session no longer exists'
+  | 'Invalid HTML reply choices'
   | 'Invalid HTML reply page'
   | 'HTML reply conversation exceeds 32 pages or 32 MiB';
 

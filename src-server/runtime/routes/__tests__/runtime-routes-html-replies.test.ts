@@ -125,6 +125,7 @@ test('runtime visual reply actions follow the current preview, Session and Task 
     taskGraphService: {
       listTasks: () => [task],
       readTask: (id: string) => (id === task.id ? task : null),
+      readTaskView: (id: string) => (id === task.id ? task : null),
       readSessionRelations: () => ({
         links: [
           {

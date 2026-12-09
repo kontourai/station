@@ -1197,7 +1197,7 @@ export const INSTANCE_SURFACE_PREFIXES: readonly InstanceSurfacePrefix[] = [
     descriptorId: 'pane:builtin:workspace-visual-reply',
     title: 'Visual reply',
     icon: 'files',
-    regions: ['right'],
+    regions: DOCK_REGION_IDS,
     defaultRegion: 'right',
   },
   {
