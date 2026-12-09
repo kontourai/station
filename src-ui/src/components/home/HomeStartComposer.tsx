@@ -25,7 +25,6 @@ import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCatalog';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
-import { useProjectIcons } from '../../hooks/useProjectIcons';
 import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
 import {
   useHomeStartProject,
@@ -63,6 +62,7 @@ import {
   appendDictation,
   useStartDictation,
 } from '../chat-start/useStartDictation';
+import { displayableProjectIcon } from '../icons/ProjectIcon';
 import {
   GLOBAL_CONTEXT,
   NO_PROJECT_LABEL,
@@ -609,7 +609,7 @@ export function HomeStartComposer({
       };
   // The sidebar's colours, from the one project list it shows.
   const accents = useProjectAccents();
-  const icons = useProjectIcons();
+  const selectedProject = viewModel.selectedProject;
   // #4389: where a No project chat runs on this Station.
   const noProjectChatFolder = useConfig()?.noProjectChatFolder ?? 'private';
   const option = viewModel.currentContextOption;
@@ -629,7 +629,14 @@ export function HomeStartComposer({
         label: option?.label ?? (isGlobal ? NO_PROJECT_LABEL : context),
         isGlobal,
         accent: isGlobal ? undefined : accents.get(context),
-        icon: isGlobal ? undefined : icons.get(context),
+        icon: selectedProject
+          ? displayableProjectIcon(
+              selectedProject.icon ??
+                (selectedProject.iconDisabled
+                  ? undefined
+                  : selectedProject.derivedIcon),
+            )
+          : undefined,
         folder: workspaceHintText(workspaceHint),
         folderIsHelp: workspaceHint.kind === 'managed',
         folderTitle:
