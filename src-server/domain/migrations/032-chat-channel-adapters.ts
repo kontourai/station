@@ -16,13 +16,13 @@ export function widenChatChannelAdapterTables(db: DatabaseSync): void {
   db.exec(`
     CREATE TABLE chat_identity_links_next (
       sequence INTEGER PRIMARY KEY AUTOINCREMENT,
-      app TEXT NOT NULL,
+      app TEXT NOT NULL CHECK (length(app) BETWEEN 1 AND 129),
       external_user_id TEXT NOT NULL,
       record TEXT NOT NULL CHECK (json_valid(record))
     ) STRICT;
     CREATE TABLE chat_channel_bindings_next (
       sequence INTEGER PRIMARY KEY AUTOINCREMENT,
-      app TEXT NOT NULL,
+      app TEXT NOT NULL CHECK (length(app) BETWEEN 1 AND 129),
       workspace_id TEXT NOT NULL,
       channel_id TEXT NOT NULL,
       thread_id TEXT NOT NULL,
@@ -30,7 +30,7 @@ export function widenChatChannelAdapterTables(db: DatabaseSync): void {
     ) STRICT;
     CREATE TABLE chat_app_kill_switches_next (
       sequence INTEGER PRIMARY KEY AUTOINCREMENT,
-      app TEXT NOT NULL,
+      app TEXT NOT NULL CHECK (length(app) BETWEEN 1 AND 129),
       record TEXT NOT NULL CHECK (json_valid(record))
     ) STRICT;
 

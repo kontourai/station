@@ -481,12 +481,20 @@ export class ChatAppCore {
       });
       return false;
     }
-    if (sender && !this.resolveBinding(context)) {
-      this.settleDelivery(entry.id, {
-        state: 'refused',
-        reason: 'channel-unbound',
-      });
-      return false;
+    if (sender) {
+      const target = this.resolveBinding(context)?.target;
+      const matchesTarget =
+        target?.kind === 'project'
+          ? target.projectId === context.projectId
+          : target?.kind === 'conversation' &&
+            target.conversationId === context.conversationId;
+      if (!matchesTarget) {
+        this.settleDelivery(entry.id, {
+          state: 'refused',
+          reason: 'channel-unbound',
+        });
+        return false;
+      }
     }
     let outcome:
       | Extract<ChatDeliveryOutcome, { state: 'delivered' }>

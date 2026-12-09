@@ -114,7 +114,7 @@ describe('kernel-registered chat channel adapters', () => {
     updatedByPrincipalId: 'operator',
   };
 
-  test('uses a registered adapter with a persisted binding, identity, kill switch, and provider receipt', async () => {
+  test('persists adapter policy and records delivery and refusal receipts', async () => {
     const homeDir = makeTempDir('station-chat-channel-');
     const send = vi
       .fn<ChatChannelAdapter['send']>()
@@ -150,6 +150,46 @@ describe('kernel-registered chat channel adapters', () => {
     expect(receipts[1]).toMatchObject(context);
   });
 
+  const conversationTarget = {
+    kind: 'conversation' as const,
+    conversationId: 'conversation-1',
+  };
+  test.each([
+    {
+      target: binding.target,
+      matchingContext: context,
+      mismatch: { projectId: 'project-2' },
+    },
+    {
+      target: conversationTarget,
+      matchingContext: {
+        ...context,
+        conversationId: conversationTarget.conversationId,
+      },
+      mismatch: { conversationId: 'conversation-2' },
+    },
+  ])(
+    'refuses delivery to a different $target.kind than the channel binding',
+    async ({ target, matchingContext, mismatch }) => {
+      const homeDir = makeTempDir('station-chat-channel-');
+      const send = vi.fn(async () => ({ externalMessageId: '$delivered' }));
+      const core = new ChatAppCore(homeDir, [{ id: app, version: 1, send }]);
+      core.bind({ ...binding, target }, () => true);
+
+      const wrongContext = { ...matchingContext, ...mismatch };
+      await expect(core.deliver(wrongContext, 'Wrong target')).resolves.toBe(
+        false,
+      );
+      expect(send).not.toHaveBeenCalled();
+      expect(core.deliveryLog()[0]).toMatchObject({
+        ...wrongContext,
+        outcome: { state: 'refused', reason: 'channel-unbound' },
+      });
+      await expect(core.deliver(matchingContext, 'Update')).resolves.toBe(true);
+      expect(send).toHaveBeenCalledExactlyOnceWith(destination, 'Update');
+    },
+  );
+
   test('persisted rows cannot authorize an unregistered adapter and invalid ids cannot deliver', async () => {
     const homeDir = makeTempDir('station-chat-channel-');
     const send = vi
@@ -164,6 +204,13 @@ describe('kernel-registered chat channel adapters', () => {
       state: 'unlinked',
     });
     expect(withoutAdapter.resolveBinding(context)).toBeUndefined();
+    expect(() => withoutAdapter.bind(binding, () => true)).toThrow(
+      'Invalid channel binding',
+    );
+    expect(() => withoutAdapter.links.link(link, () => true)).toThrow(
+      'Chat app is unavailable',
+    );
+    expect(withoutAdapter.isDisabled(app)).toBe(true);
     expect(() => withoutAdapter.setKillSwitch(killSwitch, () => true)).toThrow(
       'Invalid chat app kill switch',
     );
@@ -258,9 +305,39 @@ describe('kernel-registered chat channel adapters', () => {
 
     const upgraded = new DatabaseSync(path);
     try {
-      expect(() => upgraded.exec('DELETE FROM chat_app_kill_switches')).toThrow(
-        'chat app records are append-only',
+      const indexes = upgraded
+        .prepare("SELECT name FROM sqlite_schema WHERE type = 'index'")
+        .all();
+      expect(indexes.map(({ name }) => name)).toEqual(
+        expect.arrayContaining([
+          'chat_identity_link_head',
+          'chat_channel_binding_head',
+          'chat_app_kill_switch_head',
+        ]),
       );
+      for (const [table, columns] of [
+        ['chat_identity_links', 'external_user_id, record'],
+        [
+          'chat_channel_bindings',
+          'workspace_id, channel_id, thread_id, record',
+        ],
+        ['chat_app_kill_switches', 'record'],
+      ]) {
+        expect(() =>
+          upgraded.exec(`UPDATE ${table} SET record = record`),
+        ).toThrow('chat app records are append-only');
+        expect(() => upgraded.exec(`DELETE FROM ${table}`)).toThrow(
+          'chat app records are append-only',
+        );
+        const insert = upgraded.prepare(
+          `INSERT INTO ${table} (app, ${columns}) SELECT ?, ${columns} FROM ${table} LIMIT 1`,
+        );
+        for (const invalidApp of ['', 'a'.repeat(130)]) {
+          expect(() => insert.run(invalidApp)).toThrow(
+            'CHECK constraint failed: length(app) BETWEEN 1 AND 129',
+          );
+        }
+      }
     } finally {
       upgraded.close();
     }
