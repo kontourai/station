@@ -19,14 +19,21 @@
  *   mapping again.
  * - Removal ({@link unpublishStationFromTailnet}) touches only a listener
  *   that serves this Station alone.
+ * - A failure never hides a live mapping: when Station cannot confirm or
+ *   remove what it made, the refusal carries the address and the command that
+ *   removes it by hand.
  *
  * `station environment offer --tailscale`
  * (`packages/cli/src/commands/tailscale-serve.ts`) carries an older
- * implementation of the same provisioning for the CLI; the two should be
- * consolidated onto this module.
+ * implementation of the same provisioning for the CLI. Both should move onto
+ * the shared Tailscale binary lookup and Serve-status readers in
+ * `@kontourai/station-shared/tailscale` (#6059) once that lands.
  */
 
 import { execFile } from 'node:child_process';
+import { request as httpsRequest } from 'node:https';
+import type { LookupFunction } from 'node:net';
+import { isIP, isIPv4 } from 'node:net';
 import type {
   StationReachability,
   StationReachabilityDetail,
@@ -133,7 +140,12 @@ export function createTailscaleRunner(
 
 /** This node's Tailscale state, as far as reaching it over HTTPS goes. */
 type TailscaleNodeState =
-  | { readonly state: 'ready'; readonly host: string }
+  | {
+      readonly state: 'ready';
+      readonly host: string;
+      /** This node's own Tailscale addresses (`Self.TailscaleIPs`). */
+      readonly addresses: readonly string[];
+    }
   | { readonly state: StationReachabilityDetail; readonly host?: string };
 
 /**
@@ -177,7 +189,13 @@ export function parseTailscaleNodeState(
     )
   )
     return { state: 'https-off', host };
-  return { state: 'ready', host };
+  const addresses = Array.isArray(self.TailscaleIPs)
+    ? self.TailscaleIPs.filter(
+        (address): address is string =>
+          typeof address === 'string' && isIP(address) !== 0,
+      )
+    : [];
+  return { state: 'ready', host, addresses };
 }
 
 async function readNodeState(
@@ -339,30 +357,119 @@ export async function diagnoseStationReachability(input: {
   };
 }
 
+/**
+ * Asks the public Station handshake at `origin` which Station answers.
+ * `addresses` are this node's own Tailscale IPs: the probe connects to one of
+ * them and keeps the MagicDNS name for TLS (SNI and certificate check) and
+ * `Host`, so it works on a computer that cannot resolve its own MagicDNS name
+ * (`--accept-dns=false`, or another DNS client in charge) while phones can.
+ */
 export type StationEndpointProbe = (
   origin: string,
   environmentId: string,
+  addresses: readonly string[],
 ) => Promise<'same-station' | 'different-station' | 'unreachable'>;
 
-/** Asks the public Station handshake at `origin` which Station answers. */
-const probeStationEndpoint: StationEndpointProbe = async (
-  origin,
-  environmentId,
-) => {
-  try {
-    const response = await fetch(`${origin}/.well-known/station/v1`, {
-      redirect: 'error',
-      signal: AbortSignal.timeout(5_000),
+/** A DNS lookup that answers every name with `address`. */
+function pinnedLookup(address: string): LookupFunction {
+  const family = isIPv4(address) ? 4 : 6;
+  return (_hostname, options, callback) => {
+    // Node asks for every address when it races IPv4 and IPv6.
+    if (typeof options === 'object' && options?.all === true)
+      (
+        callback as unknown as (
+          error: null,
+          addresses: { address: string; family: number }[],
+        ) => void
+      )(null, [{ address, family }]);
+    else callback(null, address, family);
+  };
+}
+
+/** The handshake answer is a small JSON document; refuse anything larger. */
+const PROBE_MAX_BYTES = 64 * 1024;
+
+export function createStationEndpointProbe(
+  input: {
+    /** Extra trust anchors; tests use their own CA. Production uses the system's. */
+    readonly ca?: string | Buffer;
+    readonly timeoutMs?: number;
+  } = {},
+): StationEndpointProbe {
+  return (origin, environmentId, addresses) =>
+    new Promise((resolveProbe) => {
+      let url: URL;
+      try {
+        url = new URL('/.well-known/station/v1', origin);
+      } catch {
+        resolveProbe('unreachable');
+        return;
+      }
+      if (url.protocol !== 'https:') {
+        resolveProbe('unreachable');
+        return;
+      }
+      // IPv4 first: every tailnet node has one, IPv6 may be filtered.
+      const pinned =
+        addresses.find((address) => isIPv4(address)) ?? addresses[0];
+      let settled = false;
+      const settle = (
+        answer: 'same-station' | 'different-station' | 'unreachable',
+      ) => {
+        if (settled) return;
+        settled = true;
+        resolveProbe(answer);
+      };
+      const request = httpsRequest(
+        url,
+        {
+          method: 'GET',
+          headers: { accept: 'application/json' },
+          // A fresh connection each time: a pooled socket would answer for
+          // an address that no longer routes.
+          agent: false,
+          timeout: input.timeoutMs ?? 5_000,
+          ...(pinned ? { lookup: pinnedLookup(pinned) } : {}),
+          ...(input.ca ? { ca: input.ca } : {}),
+        },
+        (response) => {
+          const status = response.statusCode ?? 0;
+          if (status < 200 || status >= 300) {
+            response.resume();
+            settle('unreachable');
+            return;
+          }
+          let body = '';
+          response.setEncoding('utf8');
+          response.on('data', (chunk: string) => {
+            body += chunk;
+            if (body.length > PROBE_MAX_BYTES) {
+              settle('unreachable');
+              request.destroy();
+            }
+          });
+          response.on('end', () => {
+            try {
+              const value = JSON.parse(body) as unknown;
+              settle(
+                isRecord(value) && value.environmentId === environmentId
+                  ? 'same-station'
+                  : 'different-station',
+              );
+            } catch {
+              settle('unreachable');
+            }
+          });
+          response.on('error', () => settle('unreachable'));
+        },
+      );
+      request.on('timeout', () => request.destroy());
+      request.on('error', () => settle('unreachable'));
+      request.end();
     });
-    if (!response.ok) return 'unreachable';
-    const value = (await response.json()) as { environmentId?: unknown };
-    return value.environmentId === environmentId
-      ? 'same-station'
-      : 'different-station';
-  } catch {
-    return 'unreachable';
-  }
-};
+}
+
+const probeStationEndpoint = createStationEndpointProbe();
 
 /** HTTPS ports tried in order: the default, then Tailscale's usual second. */
 const TAILNET_PUBLISH_PORTS: readonly number[] = [
@@ -371,13 +478,69 @@ const TAILNET_PUBLISH_PORTS: readonly number[] = [
   ...Array.from({ length: 20 }, (_, index) => 8444 + index),
 ];
 
+type TailnetExposureFailure = {
+  readonly ok: false;
+  readonly error: StationTailnetPublishError;
+  readonly detail?: StationReachabilityDetail;
+  /** Set when the address may still be shared: what to remove, and how. */
+  readonly origin?: string;
+  readonly teardown?: string;
+};
+
 type TailnetPublishOutcome =
   | { readonly ok: true; readonly origin: string; readonly configured: boolean }
-  | {
-      readonly ok: false;
-      readonly error: StationTailnetPublishError;
-      readonly detail?: StationReachabilityDetail;
-    };
+  | TailnetExposureFailure;
+
+/** The command that removes the Serve listener on `port` by hand. */
+function teardownCommand(port: number): string {
+  return `tailscale serve --https=${port} off`;
+}
+
+/** A failure that leaves `origin` shared; the operator is told how to undo it. */
+function stillShared(
+  error: 'serve_unverified' | 'remove_failed',
+  origin: string,
+): TailnetExposureFailure {
+  return {
+    ok: false,
+    error,
+    origin,
+    teardown: teardownCommand(portOf(origin)),
+  };
+}
+
+/** Serve status reads after a change: one, then retries this far apart. */
+const STATUS_CONFIRM_ATTEMPTS = 3;
+const STATUS_CONFIRM_DELAY_MS = 500;
+
+/** Whether any handler on `host:port` forwards to this Station's API port. */
+function proxiesTo(
+  serveJson: string,
+  host: string,
+  port: number,
+  apiPort: number,
+): boolean {
+  try {
+    const serve = JSON.parse(serveJson) as unknown;
+    if (!isRecord(serve) || !isRecord(serve.Web)) return false;
+    const listener = serve.Web[`${host}:${port}`];
+    if (!isRecord(listener) || !isRecord(listener.Handlers)) return false;
+    return Object.values(listener.Handlers).some((handler) => {
+      if (!isRecord(handler) || typeof handler.Proxy !== 'string') return false;
+      try {
+        const target = new URL(handler.Proxy);
+        return (
+          ['127.0.0.1', 'localhost'].includes(target.hostname) &&
+          Number(target.port) === apiPort
+        );
+      } catch {
+        return false;
+      }
+    });
+  } catch {
+    return false;
+  }
+}
 
 function originFor(host: string, port: number): string {
   return port === 443 ? `https://${host}` : `https://${host}:${port}`;
@@ -432,7 +595,10 @@ export async function publishStationOnTailnet(input: {
     node.host,
     input.apiPort,
   )) {
-    if ((await probe(origin, input.environmentId)) === 'same-station')
+    if (
+      (await probe(origin, input.environmentId, node.addresses)) ===
+      'same-station'
+    )
       return { ok: true, origin, configured: false };
   }
 
@@ -443,6 +609,16 @@ export async function publishStationOnTailnet(input: {
   );
   if (port === undefined) return { ok: false, error: 'no_free_port' };
   const origin = originFor(node.host, port);
+
+  // The reuse probes above can take seconds, and another Station on this
+  // computer may have published meanwhile: read Serve again right before
+  // writing, and refuse rather than overwrite a port that is no longer free.
+  const latest = await input.runner(['serve', 'status', '--json']);
+  if (latest.exitCode !== 0) return { ok: false, error: 'serve_failed' };
+  const stillFree = serveListenerPorts(latest.stdout);
+  if (!stillFree) return { ok: false, error: 'serve_failed' };
+  if (stillFree.has(port)) return { ok: false, error: 'port_taken' };
+
   const configured = await input.runner([
     'serve',
     '--bg',
@@ -452,24 +628,42 @@ export async function publishStationOnTailnet(input: {
   if (configured.exitCode !== 0) return { ok: false, error: 'serve_failed' };
 
   // Confirm the listener now on that port is the one just made, so a
-  // concurrent change by someone else is never adopted or later removed.
-  const after = await input.runner(['serve', 'status', '--json']);
+  // concurrent change by someone else is never adopted or later removed. A
+  // status read can fail transiently right after a change; retry it before
+  // giving up, and never report "nothing happened" while the mapping may be
+  // live.
+  const interval = input.probeIntervalMs ?? 1_500;
+  let after: TailscaleRunResult | undefined;
+  for (let attempt = 0; attempt < STATUS_CONFIRM_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) await sleep(STATUS_CONFIRM_DELAY_MS);
+    const read = await input.runner(['serve', 'status', '--json']);
+    if (read.exitCode === 0) {
+      after = read;
+      break;
+    }
+  }
+  if (!after) return stillShared('serve_unverified', origin);
   if (
-    after.exitCode !== 0 ||
     !ownedStationServeOrigins(after.stdout, node.host, input.apiPort).includes(
       origin,
     )
-  )
-    return { ok: false, error: 'serve_failed' };
+  ) {
+    // Something other than exactly this mapping is on the port now. If it
+    // still forwards to this Station (someone added a handler or Funnel), the
+    // address may be shared: say so rather than remove what is not ours.
+    return proxiesTo(after.stdout, node.host, port, input.apiPort)
+      ? stillShared('serve_unverified', origin)
+      : { ok: false, error: 'serve_failed' };
+  }
 
   const deadline = now() + (input.probeDeadlineMs ?? 45_000);
-  const interval = input.probeIntervalMs ?? 1_500;
   for (;;) {
-    const answer = await probe(origin, input.environmentId);
+    const answer = await probe(origin, input.environmentId, node.addresses);
     if (answer === 'same-station')
       return { ok: true, origin, configured: true };
     if (answer === 'different-station' || now() + interval > deadline) {
-      await input.runner(['serve', `--https=${port}`, 'off']);
+      const removed = await input.runner(['serve', `--https=${port}`, 'off']);
+      if (removed.exitCode !== 0) return stillShared('remove_failed', origin);
       return {
         ok: false,
         error:
@@ -490,10 +684,7 @@ export async function unpublishStationFromTailnet(input: {
   readonly runner: TailscaleRunner;
   readonly apiPort: number;
   readonly origin: string;
-}): Promise<
-  | { readonly ok: true }
-  | { readonly ok: false; readonly error: StationTailnetPublishError }
-> {
+}): Promise<{ readonly ok: true } | TailnetExposureFailure> {
   const node = await readNodeState(input.runner);
   if (node.state !== 'ready')
     return { ok: false, error: 'tailscale_unavailable' };
@@ -512,7 +703,7 @@ export async function unpublishStationFromTailnet(input: {
   ]);
   return removed.exitCode === 0
     ? { ok: true }
-    : { ok: false, error: 'serve_failed' };
+    : stillShared('remove_failed', input.origin);
 }
 
 /**

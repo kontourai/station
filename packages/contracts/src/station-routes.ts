@@ -298,6 +298,15 @@ export interface StationTailnetPublication {
  * - `probe_unreachable`: the address did not answer in time; the new mapping
  *   was removed again.
  * - `not_owned`: the origin is not served by this Station alone.
+ * - `port_taken`: the free port was taken between choosing it and using it;
+ *   nothing changed.
+ * - `serve_unverified`: Serve accepted the mapping, but Station could not
+ *   read Serve back to confirm it; the address may still be shared.
+ * - `remove_failed`: Station could not remove a mapping it made; the address
+ *   is still shared.
+ *
+ * The last two carry the address and the command that removes it by hand
+ * ({@link StationTailnetPublishFailure}).
  */
 export type StationTailnetPublishError =
   | 'managed_policy'
@@ -307,7 +316,59 @@ export type StationTailnetPublishError =
   | 'serve_failed'
   | 'probe_mismatch'
   | 'probe_unreachable'
-  | 'not_owned';
+  | 'not_owned'
+  | 'port_taken'
+  | 'serve_unverified'
+  | 'remove_failed';
+
+/** A refused publish or removal; `origin` is set when it may still be shared. */
+export interface StationTailnetPublishFailure {
+  error: StationTailnetPublishError;
+  /** The address Station may have left shared. */
+  origin?: string;
+  /** The command that removes it by hand, e.g. `tailscale serve --https=8444 off`. */
+  teardown?: string;
+}
+
+const TAILNET_PUBLISH_ERRORS: ReadonlySet<string> =
+  new Set<StationTailnetPublishError>([
+    'managed_policy',
+    'tailscale_unavailable',
+    'magicdns_off',
+    'no_free_port',
+    'serve_failed',
+    'probe_mismatch',
+    'probe_unreachable',
+    'not_owned',
+    'port_taken',
+    'serve_unverified',
+    'remove_failed',
+  ]);
+
+const TEARDOWN_COMMAND = /^tailscale serve --https=\d{1,5} off$/;
+
+/**
+ * Reads the stranded address from a refusal body. Only a trusted origin and
+ * the exact teardown command shape are kept, so a refusal cannot put
+ * arbitrary text in front of the operator as a command to run.
+ */
+export function parseStationTailnetPublishFailure(
+  value: unknown,
+): StationTailnetPublishFailure | null {
+  if (!value || typeof value !== 'object') return null;
+  const { error, origin, teardown } = value as Record<string, unknown>;
+  if (typeof error !== 'string' || !TAILNET_PUBLISH_ERRORS.has(error))
+    return null;
+  return {
+    error: error as StationTailnetPublishError,
+    ...(typeof origin === 'string' && isTrustedConsentOrigin(origin)
+      ? { origin }
+      : {}),
+    ...(typeof teardown === 'string' && TEARDOWN_COMMAND.test(teardown)
+      ? { teardown }
+      : {}),
+  };
+}
 
 export function parseStationTailnetPublication(
   value: unknown,

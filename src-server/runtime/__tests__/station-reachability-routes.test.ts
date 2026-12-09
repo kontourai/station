@@ -83,7 +83,7 @@ function preview(enabled: () => boolean): FeaturePreviewSelector {
   } as FeaturePreviewSelector;
 }
 
-function fakeTailscale() {
+function fakeTailscale(options: { offFails?: boolean } = {}) {
   let serveJson = SERVE_JSON;
   const calls: string[][] = [];
   const runner = vi.fn(
@@ -103,6 +103,8 @@ function fakeTailscale() {
         return ok();
       }
       if (args[0] === 'serve' && args[2] === 'off') {
+        if (options.offFails)
+          return { stdout: '', stderr: 'busy', exitCode: 1 };
         const port = args[1]!.replace('--https=', '');
         const parsed = JSON.parse(serveJson);
         delete parsed.TCP[port];
@@ -120,6 +122,7 @@ function createHarness(
   options: {
     previewEnabled?: () => boolean;
     localClientsOnly?: boolean;
+    offFails?: boolean;
     probe?: (
       origin: string,
       environmentId: string,
@@ -175,7 +178,7 @@ function createHarness(
       allowedOrigins: ['https://station.example.test'],
     },
   });
-  const tailscale = fakeTailscale();
+  const tailscale = fakeTailscale({ offFails: options.offFails });
   const invalidate = vi.fn();
   const security = {
     authorizeCredential: (credential: string) =>
@@ -375,7 +378,7 @@ describe('reachability routes', () => {
     expect(h.tailscale.calls).toEqual([]);
   });
 
-  test('with the preview off every route answers the typed refusal and runs nothing', async () => {
+  test('with the preview off, reading and publishing answer the typed refusal and run nothing', async () => {
     let enabled = false;
     const h = createHarness({ previewEnabled: () => enabled });
     for (const reply of [
@@ -383,9 +386,6 @@ describe('reachability routes', () => {
         headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` },
       }),
       await h.post(STATION_TAILNET_PUBLISH_PATH, MASTER_CREDENTIAL),
-      await h.post(STATION_TAILNET_UNPUBLISH_PATH, MASTER_CREDENTIAL, {
-        origin: `https://${HOST}:8444`,
-      }),
     ]) {
       expect(reply.status).toBe(404);
       expect(await reply.json()).toMatchObject({
@@ -400,6 +400,47 @@ describe('reachability routes', () => {
     expect(
       (await h.post(STATION_TAILNET_PUBLISH_PATH, MASTER_CREDENTIAL)).status,
     ).toBe(201);
+  });
+
+  test('turning the preview off still lets the operator undo a mapping, and no one else', async () => {
+    let enabled = true;
+    const h = createHarness({ previewEnabled: () => enabled });
+    const phone = await pairRemoteManager(h);
+    expect(
+      (await h.post(STATION_TAILNET_PUBLISH_PATH, MASTER_CREDENTIAL)).status,
+    ).toBe(201);
+    enabled = false;
+    const origin = `https://${HOST}:8444`;
+
+    h.tailscale.calls.length = 0;
+    const refused = await h.post(STATION_TAILNET_UNPUBLISH_PATH, phone, {
+      origin,
+    });
+    expect([401, 403]).toContain(refused.status);
+    expect(h.tailscale.calls).toEqual([]);
+
+    const removed = await h.post(
+      STATION_TAILNET_UNPUBLISH_PATH,
+      MASTER_CREDENTIAL,
+      { origin },
+    );
+    expect(removed.status).toBe(200);
+    expect(await removed.json()).toEqual({ status: 'removed', origin });
+    expect(JSON.parse(h.tailscale.serveJson())).toEqual(JSON.parse(SERVE_JSON));
+  });
+
+  test('a mapping Tailscale will not remove is reported with the address and the command', async () => {
+    const h = createHarness({
+      offFails: true,
+      probe: async () => 'different-station',
+    });
+    const reply = await h.post(STATION_TAILNET_PUBLISH_PATH, MASTER_CREDENTIAL);
+    expect(reply.status).toBe(502);
+    expect(await reply.json()).toEqual({
+      error: 'remove_failed',
+      origin: `https://${HOST}:8444`,
+      teardown: 'tailscale serve --https=8444 off',
+    });
   });
 
   test('a managed policy without remote clients refuses publishing and reports itself', async () => {

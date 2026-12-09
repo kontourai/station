@@ -1,6 +1,7 @@
 import {
   parseStationReachability,
   parseStationTailnetPublication,
+  parseStationTailnetPublishFailure,
   STATION_REACHABILITY_PATH,
   STATION_TAILNET_PUBLISH_PATH,
   STATION_TAILNET_UNPUBLISH_PATH,
@@ -14,7 +15,10 @@ import {
   useRef,
   useState,
 } from 'react';
-import { primaryBtnStyle } from './connection-manager-modal/styles';
+import {
+  primaryBtnStyle,
+  secondaryBtnStyle,
+} from './connection-manager-modal/styles';
 
 const primaryLinkStyle: CSSProperties = {
   ...primaryBtnStyle,
@@ -83,30 +87,67 @@ const PUBLISH_ERRORS: Record<string, string> = {
   probe_unreachable:
     "The new address didn't answer in time, so Station removed it. Try again.",
   not_owned: 'That address serves something else, so Station left it alone.',
+  port_taken: 'Another app took that port just now. Try again.',
+  serve_unverified:
+    "Tailscale took the change but didn't confirm it, so this Station may be shared.",
+  remove_failed: "Station couldn't stop sharing this address.",
 };
 
-async function readError(response: Response): Promise<string> {
-  try {
-    const body = (await response.json()) as { error?: unknown };
-    if (typeof body.error === 'string' && PUBLISH_ERRORS[body.error])
-      return PUBLISH_ERRORS[body.error]!;
-  } catch {
-    // Fall through to the generic message.
-  }
-  return `Station couldn't change Tailscale Serve (HTTP ${response.status}).`;
+/** An address a failed change may have left shared, and how to undo it. */
+export interface StrandedAddress {
+  origin: string;
+  teardown?: string;
 }
 
-/** Runs the publish route; the verified origin, or the message to show. */
+/** What went wrong, and what may still be shared. */
+export interface TailnetFailure {
+  error: string;
+  stranded?: StrandedAddress;
+}
+
+async function readError(response: Response): Promise<TailnetFailure> {
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    body = undefined;
+  }
+  const failure = parseStationTailnetPublishFailure(body);
+  if (failure)
+    return {
+      error: PUBLISH_ERRORS[failure.error] ?? PUBLISH_ERRORS.serve_failed!,
+      ...(failure.origin
+        ? {
+            stranded: {
+              origin: failure.origin,
+              ...(failure.teardown ? { teardown: failure.teardown } : {}),
+            },
+          }
+        : {}),
+    };
+  // Refusals from outside this feature (authority) carry only a code.
+  const code =
+    body && typeof body === 'object'
+      ? (body as { error?: unknown }).error
+      : undefined;
+  if (typeof code === 'string' && PUBLISH_ERRORS[code])
+    return { error: PUBLISH_ERRORS[code]! };
+  return {
+    error: `Station couldn't change Tailscale Serve (HTTP ${response.status}).`,
+  };
+}
+
+/** Runs the publish route; the verified origin, or what went wrong. */
 export async function publishOnTailnet(
   fetcher: Fetcher,
-): Promise<StationTailnetPublication | { error: string }> {
+): Promise<StationTailnetPublication | TailnetFailure> {
   try {
     const response = await fetcher(STATION_TAILNET_PUBLISH_PATH, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{}',
     });
-    if (!response.ok) return { error: await readError(response) };
+    if (!response.ok) return await readError(response);
     const publication = parseStationTailnetPublication(await response.json());
     return publication ?? { error: PUBLISH_ERRORS.serve_failed! };
   } catch {
@@ -116,11 +157,11 @@ export async function publishOnTailnet(
   }
 }
 
-/** Runs the removal route; `null` on success, else the message to show. */
+/** Runs the removal route; `null` on success, else what went wrong. */
 export async function unpublishFromTailnet(
   fetcher: Fetcher,
   origin: string,
-): Promise<string | null> {
+): Promise<TailnetFailure | null> {
   try {
     const response = await fetcher(STATION_TAILNET_UNPUBLISH_PATH, {
       method: 'POST',
@@ -129,7 +170,10 @@ export async function unpublishFromTailnet(
     });
     return response.ok ? null : await readError(response);
   } catch {
-    return "Couldn't reach this Station. Check the connection and try again.";
+    return {
+      error: "Couldn't reach this Station. Check the connection and try again.",
+      stranded: { origin },
+    };
   }
 }
 
@@ -154,7 +198,7 @@ function diagnosisCopy(reachability: StationReachability): {
     case 'serve-elsewhere':
       return {
         reason:
-          'Tailscale Serve on this computer shares other apps, not this Station.',
+          'Tailscale is sharing other apps on this computer, but not Station.',
         fix: 'publish',
       };
     case 'magicdns-off':
@@ -199,14 +243,19 @@ export function StationReachabilityFix({
   reachability,
   publishing,
   error,
+  stranded = null,
   onPublish,
   onRecheck,
+  onStopSharing,
 }: {
   reachability: StationReachability;
   publishing: boolean;
   error: string | null;
+  /** An address a failed change may have left shared. */
+  stranded?: StrandedAddress | null;
   onPublish: () => void;
   onRecheck: () => void;
+  onStopSharing?: (origin: string) => void;
 }) {
   const { reason, fix } = diagnosisCopy(reachability);
   return (
@@ -214,7 +263,7 @@ export function StationReachabilityFix({
       aria-label="Make this Station reachable"
       className="pairing-reachability"
     >
-      <p className="pairing-quick__notice">{reason}</p>
+      {reason && <p className="pairing-quick__notice">{reason}</p>}
       {reachability.listener === 'loopback' && !reachability.managedPolicy && (
         <p className="pairing-quick__hint">
           This Station listens only on this computer, so it has no local network
@@ -301,6 +350,28 @@ export function StationReachabilityFix({
         <p role="alert" className="pairing-reachability__error">
           {error}
         </p>
+      )}
+      {stranded && (
+        <div className="pairing-reachability__stranded">
+          <p className="pairing-quick__hint">
+            Shared at <code>{stranded.origin}</code>
+          </p>
+          {onStopSharing && (
+            <button
+              type="button"
+              style={secondaryBtnStyle}
+              disabled={publishing}
+              onClick={() => onStopSharing(stranded.origin)}
+            >
+              Stop sharing
+            </button>
+          )}
+          {stranded.teardown && (
+            <p className="pairing-quick__hint">
+              Or run <code>{stranded.teardown}</code> on this computer.
+            </p>
+          )}
+        </div>
       )}
     </section>
   );

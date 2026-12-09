@@ -407,7 +407,11 @@ export function createPublicIngressOriginResolver(input: {
   let admissionInFlight: Promise<IngressLookup> | undefined;
   const ownedForAdmission = async (): Promise<IngressLookup> => {
     if (within(admittedAt, admissionTtlMs)) return admitted;
-    admissionInFlight ??= (async () => {
+    if (admissionInFlight) return admissionInFlight;
+    // A lookup that `invalidate` overtook describes the configuration Station
+    // just changed: it answers its own callers but writes neither cache.
+    const started = generation;
+    const created = (async () => {
       // Trust is bounded from when the evidence was asked for, not when it
       // arrived: a slow daemon reply describes the configuration as it was
       // at the start, so it can only shorten the window, never extend it.
@@ -419,29 +423,33 @@ export function createPublicIngressOriginResolver(input: {
       });
       let owned: IngressLookup = {};
       try {
-        const fresh = await Promise.race([lookup(), deadline]);
-        // A fresh read also refreshes endpoint suggestions.
-        cached = fresh;
-        cachedAt = now();
-        owned = fresh;
+        owned = await Promise.race([lookup(), deadline]);
       } finally {
         clearTimeout(timer);
       }
-      admittedAt = startedAt;
       // Evidence already older than the bound admits nothing (fail closed);
       // the next admission reads the daemon again.
-      admitted = within(startedAt, admissionTtlMs) ? owned : {};
-      return admitted;
+      const answer = within(startedAt, admissionTtlMs) ? owned : {};
+      if (started === generation) {
+        // A fresh read also refreshes endpoint suggestions.
+        cached = owned;
+        cachedAt = now();
+        admitted = answer;
+        admittedAt = startedAt;
+      }
+      return answer;
     })().finally(() => {
-      admissionInFlight = undefined;
+      if (admissionInFlight === created) admissionInFlight = undefined;
     });
-    return admissionInFlight;
+    admissionInFlight = created;
+    return created;
   };
 
   return {
     invalidate() {
       generation += 1;
       inFlight = undefined;
+      admissionInFlight = undefined;
       cachedAt = Number.NEGATIVE_INFINITY;
       admittedAt = Number.NEGATIVE_INFINITY;
     },

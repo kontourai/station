@@ -3134,7 +3134,7 @@ it, instead of a blank address field:
 | --- | --- |
 | `no-tailscale` | Tailscale is missing (**Install Tailscale**), signed out or stopped (**Check again**). |
 | `magicdns-off` | MagicDNS or HTTPS certificates are off for the tailnet (**Open Tailscale DNS settings**). |
-| `serve-elsewhere` | Tailscale Serve on this computer shares other apps (**Make reachable on my tailnet**). |
+| `serve-elsewhere` | Tailscale is sharing other apps on this computer, but not Station (**Make reachable on my tailnet**). |
 | `not-published` | Tailscale is ready and nothing serves this Station (**Make reachable on my tailnet**). |
 | `lan-http-only` | Only plain HTTP local-network addresses exist; a code needs HTTPS. |
 
@@ -3153,13 +3153,25 @@ The Station:
    Station's API port, if it answers as this Station.
 3. Otherwise picks the first HTTPS port no Serve listener, TCP forward,
    Funnel entry or foreground session on this node uses (443, then 8443,
-   8444, …) and runs `tailscale serve --bg --https=<port>
-   http://127.0.0.1:<api-port>`.
-4. Asks `https://<magicdns-name>:<port>/.well-known/station/v1` and requires
-   this Station's environment id. A different Station, or no answer within 45
-   seconds, removes the new listener again and reports why.
-5. Clears its cached Serve lookups, so `/api/system/routes` lists the new
-   address at once. The panel then creates the code and shows the QR.
+   8444, …). It reads Serve once more right before writing and refuses
+   (`port_taken`) if another Station or app took that port meanwhile, then
+   runs `tailscale serve --bg --https=<port> http://127.0.0.1:<api-port>`.
+4. Reads Serve back (retrying a failed read) to confirm the listener on that
+   port is exactly the one it made.
+5. Asks `https://<magicdns-name>:<port>/.well-known/station/v1` and requires
+   this Station's environment id. It connects to this node's own Tailscale
+   address and keeps the MagicDNS name for TLS and `Host`, so it works when
+   this computer does not resolve its own MagicDNS name (for example
+   `--accept-dns=false`). A different Station, or no answer within 45 seconds,
+   removes the new listener again and reports why.
+6. Clears its cached Serve lookups, including a lookup still running, so
+   `/api/system/routes` and admission see the new address at once. The panel
+   then creates the code and shows the QR.
+
+A failure never hides a live mapping. When Station cannot confirm the new
+listener (`serve_unverified`) or cannot remove one it made (`remove_failed`),
+the panel names the address, offers **Stop sharing**, and shows the command
+that removes it by hand, such as `tailscale serve --https=8444 off`.
 
 It never turns on Funnel and never changes a listener another app uses. Only
 the operator on this computer may run it: the host's operator credential, or a
@@ -3173,7 +3185,9 @@ To undo it, choose **More options → Stop sharing on my tailnet** while the cod
 shows that address. That calls `POST /api/pairing/reachability/tailnet/remove`
 with the origin, which runs `tailscale serve --https=<port> off` only when the
 listener at that origin serves this Station alone. From a shell, the same
-command removes it. Pairing still decides who may use the Station; Serve makes
+command removes it. Removal stays available after the preview is turned off,
+with the same authority, so a mapping made while it was on can still be
+undone. Pairing still decides who may use the Station; Serve makes
 its API reachable from every device on the tailnet.
 
 `station environment offer --tailscale` configures Serve through its own

@@ -2,6 +2,7 @@ import { restoreHeldPairingExchanges } from '../core/pendingPairingExchangeJourn
 import {
   publishOnTailnet,
   StationReachabilityFix,
+  type StrandedAddress,
   unpublishFromTailnet,
   useStationReachability,
 } from './StationReachabilityFix';
@@ -2757,6 +2758,9 @@ export function HostDevicePairingPanel({
   );
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
+  // A failed change that may have left this Station shared: it stays on
+  // screen with Stop sharing until it is undone.
+  const [stranded, setStranded] = useState<StrandedAddress | null>(null);
   const publishTailnet = async () => {
     if (publishing) return;
     setPublishing(true);
@@ -2765,9 +2769,11 @@ export function HostDevicePairingPanel({
       const outcome = await publishOnTailnet(authenticatedFetch);
       if ('error' in outcome) {
         setPublishError(outcome.error);
+        setStranded(outcome.stranded ?? null);
         void reloadReachability();
         return;
       }
+      setStranded(null);
       const published = pairingRoutesFrom(
         [{ kind: 'tailscale-https', url: outcome.origin }],
         undefined,
@@ -2793,9 +2799,17 @@ export function HostDevicePairingPanel({
     try {
       const failure = await unpublishFromTailnet(authenticatedFetch, origin);
       if (failure) {
-        setError(failure);
+        // Never claim it stopped: keep the address and the manual command.
+        const message = failure.stranded?.teardown
+          ? `${failure.error} To stop it by hand, run ${failure.stranded.teardown} on this computer.`
+          : failure.error;
+        // Without a code on screen the fix panel shows the command itself.
+        if (offer) setError(message);
+        else setPublishError(failure.error);
+        setStranded(failure.stranded ?? { origin });
         return;
       }
+      setStranded(null);
       const previous = offer;
       if (previous?.endpoint === origin) {
         setOffer(null);
@@ -3426,16 +3440,18 @@ export function HostDevicePairingPanel({
       )}
       {quickPair && (offer || !showOtherOptions) ? (
         <div className="pairing-quick">
-          <div className="pairing-quick__routes">
-            {routes !== null && routes.length > 0 && (
+          {/* A choice only when there is one to make; a single route is
+              shown as its address under the code instead. */}
+          {routes !== null && routes.length > 1 && (
+            <div className="pairing-quick__routes">
               <PairingRouteChooser
                 routes={routes}
                 selected={offer?.endpoint ?? (creating ? endpoint : undefined)}
                 disabled={creating}
                 onSelect={(route) => void selectRoute(route)}
               />
-            )}
-          </div>
+            </div>
+          )}
           <div className="pairing-quick__code">
             {offer && offer.expiresAt > now ? (
               <>
@@ -3443,6 +3459,14 @@ export function HostDevicePairingPanel({
                   url={qrTarget === 'app' ? (pairingLink ?? payload) : payload}
                   size={208}
                 />
+                {routes?.length === 1 && routes[0]!.url === offer.endpoint && (
+                  <div className="pairing-quick__address">
+                    <code>{offer.endpoint}</code>
+                    <span className="pairing-quick__hint">
+                      {routes[0]!.hint}
+                    </span>
+                  </div>
+                )}
                 <p className="pairing-quick__hint">
                   {qrTarget === 'app'
                     ? 'Scan with your phone’s camera to open Station.'
@@ -3624,14 +3648,18 @@ export function HostDevicePairingPanel({
           )}
         </div>
       ) : !offer ? (
-        noHttpsRoute && reachability && reachability.code !== 'reachable' ? (
+        noHttpsRoute &&
+        reachability &&
+        (reachability.code !== 'reachable' || stranded) ? (
           <>
             <StationReachabilityFix
               reachability={reachability}
               publishing={publishing}
               error={publishError}
+              stranded={stranded}
               onPublish={() => void publishTailnet()}
               onRecheck={() => void reloadReachability()}
+              onStopSharing={(origin) => void unpublishTailnet(origin)}
             />
             <details className="pairing-reachability__manual">
               <summary>Use another address</summary>

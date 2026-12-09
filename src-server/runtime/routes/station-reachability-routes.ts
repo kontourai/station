@@ -4,10 +4,14 @@
  * `configureDevicePairingHostRoutes`, which supplies the caller checks; the
  * Tailscale work lives in `services/connections/tailscale-serve-exposure.ts`.
  *
- * Every route is behind the `host-reachability` Feature Preview and answers
- * the typed 404 refusal while it is off. Publishing and removal are refused
- * under a managed policy that keeps Station on this computer, and to anyone
- * but the operator on this computer.
+ * The read and publish routes are behind the `host-reachability` Feature
+ * Preview and answer the typed 404 refusal while it is off. Removal stays
+ * available after the preview is turned off, so a mapping made while it was
+ * on can still be undone (the retained-disable exception in
+ * docs/guides/feature-previews.md); it keeps the same authority and only
+ * ever turns a mapping off. Publishing and removal are refused under a
+ * managed policy that keeps Station on this computer, and to anyone but the
+ * operator on this computer.
  */
 import {
   isTrustedConsentOrigin,
@@ -68,7 +72,25 @@ const ERROR_STATUS: Record<StationTailnetPublishError, 403 | 409 | 502 | 504> =
     probe_mismatch: 409,
     probe_unreachable: 504,
     not_owned: 409,
+    port_taken: 409,
+    serve_unverified: 502,
+    remove_failed: 502,
   };
+
+/** The refusal body: the code, and what may still be shared. */
+function failureBody(outcome: {
+  readonly error: StationTailnetPublishError;
+  readonly detail?: string;
+  readonly origin?: string;
+  readonly teardown?: string;
+}) {
+  return {
+    error: outcome.error,
+    ...(outcome.detail ? { detail: outcome.detail } : {}),
+    ...(outcome.origin ? { origin: outcome.origin } : {}),
+    ...(outcome.teardown ? { teardown: outcome.teardown } : {}),
+  };
+}
 
 type HonoApp = Parameters<NonNullable<HonoServerConfig['configureApp']>>[0];
 
@@ -164,13 +186,7 @@ export function configureStationReachabilityRoutes(
     );
     reachability.invalidate();
     if (!outcome.ok)
-      return c.json(
-        {
-          error: outcome.error,
-          ...(outcome.detail ? { detail: outcome.detail } : {}),
-        },
-        ERROR_STATUS[outcome.error],
-      );
+      return c.json(failureBody(outcome), ERROR_STATUS[outcome.error]);
     return c.json(
       { origin: outcome.origin, configured: outcome.configured },
       outcome.configured ? 201 : 200,
@@ -178,7 +194,10 @@ export function configureStationReachabilityRoutes(
   });
 
   app.post(STATION_TAILNET_UNPUBLISH_PATH, async (c) => {
-    const refusal = unavailable(c) ?? refuseChange(c);
+    // Not preview-gated: see the module comment.
+    const refusal = options
+      ? refuseChange(c)
+      : c.json({ error: 'not_found' }, 404);
     if (refusal) return refusal;
     const reachability = options!;
     let origin: unknown;
@@ -199,7 +218,7 @@ export function configureStationReachabilityRoutes(
     );
     reachability.invalidate();
     if (!outcome.ok)
-      return c.json({ error: outcome.error }, ERROR_STATUS[outcome.error]);
+      return c.json(failureBody(outcome), ERROR_STATUS[outcome.error]);
     return c.json({ status: 'removed', origin: target });
   });
 }

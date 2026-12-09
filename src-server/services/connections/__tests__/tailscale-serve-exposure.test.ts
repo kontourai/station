@@ -1,6 +1,10 @@
-import { describe, expect, test, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:https';
+import type { AddressInfo } from 'node:net';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { TAILSCALE_MACOS_APP_CLI } from '../../tailscale/public-ingress-origin.js';
 import {
+  createStationEndpointProbe,
   createTailscaleRunner,
   diagnoseStationReachability,
   parseTailscaleNodeState,
@@ -16,13 +20,14 @@ const API_PORT = 3481;
 
 /**
  * Recorded from the operator's machine on 2026-12-08 (`tailscale status
- * --json`, fields this code does not read trimmed; `tailscale serve status
- * --json` verbatim): 443 serves another app on 3773, 8443 serves their
- * Station Nightly on 38141.
+ * --json`, fields this code does not read trimmed and the node's addresses
+ * replaced with examples; `tailscale serve status --json` verbatim): 443
+ * serves another app on 3773, 8443 serves their Station Nightly on 38141.
  */
+const TAILSCALE_IPS = ['100.101.102.103', 'fd7a:115c:a1e0::1'];
 const STATUS = {
   BackendState: 'Running',
-  Self: { DNSName: `${HOST}.`, Online: true },
+  Self: { DNSName: `${HOST}.`, Online: true, TailscaleIPs: TAILSCALE_IPS },
   CurrentTailnet: {
     Name: 'operator@example.test',
     MagicDNSSuffix: 'python-smelt.ts.net',
@@ -47,25 +52,51 @@ const ok = (stdout = ''): TailscaleRunResult => ({
   exitCode: 0,
 });
 
+type ServeConfig = {
+  TCP?: Record<string, unknown>;
+  Web?: Record<string, unknown>;
+  AllowFunnel?: Record<string, unknown>;
+};
+
 function daemon(
-  options: { status?: unknown; serve?: unknown; absent?: boolean } = {},
+  options: {
+    status?: unknown;
+    serve?: unknown;
+    absent?: boolean;
+    /** Serve status reads that fail right after a `serve --bg` write. */
+    statusFailuresAfterWrite?: number;
+    /** `serve --https=<port> off` exits non-zero and changes nothing. */
+    offFails?: boolean;
+    /** Someone else changes Serve before the n-th (1-based) status read. */
+    before?: { read: number; change: (serve: ServeConfig) => ServeConfig };
+  } = {},
 ) {
-  let serve = structuredClone(options.serve ?? SERVE) as {
-    TCP?: Record<string, unknown>;
-    Web?: Record<string, unknown>;
-  };
+  let serve = structuredClone(options.serve ?? SERVE) as ServeConfig;
   const calls: string[][] = [];
+  let statusReads = 0;
+  let failingReads = 0;
+  const failed = { stdout: '', stderr: 'daemon busy', exitCode: 1 };
   const runner = vi.fn(async (args: readonly string[]) => {
     calls.push([...args]);
     if (options.absent)
       return { stdout: '', stderr: '', exitCode: null, unavailable: true };
     if (args[0] === 'status')
       return ok(JSON.stringify(options.status ?? STATUS));
-    if (args[0] === 'serve' && args[1] === 'status')
+    if (args[0] === 'serve' && args[1] === 'status') {
+      statusReads += 1;
+      if (options.before?.read === statusReads)
+        serve = options.before.change(serve);
+      if (failingReads > 0) {
+        failingReads -= 1;
+        return failed;
+      }
       return ok(JSON.stringify(serve));
+    }
     if (args[0] === 'serve' && args[1] === '--bg') {
+      failingReads = options.statusFailuresAfterWrite ?? 0;
       const port = args[2]!.replace('--https=', '');
       serve = {
+        ...serve,
         TCP: { ...serve.TCP, [port]: { HTTPS: true } },
         Web: {
           ...serve.Web,
@@ -75,10 +106,11 @@ function daemon(
       return ok();
     }
     if (args[0] === 'serve' && args[2] === 'off') {
+      if (options.offFails) return failed;
       const port = args[1]!.replace('--https=', '');
       const { [port]: _tcp, ...tcp } = serve.TCP ?? {};
       const { [`${HOST}:${port}`]: _web, ...web } = serve.Web ?? {};
-      serve = { TCP: tcp, Web: web };
+      serve = { ...serve, TCP: tcp, Web: web };
       return ok();
     }
     return { stdout: '', stderr: 'unexpected', exitCode: 1 };
@@ -94,6 +126,7 @@ describe('parseTailscaleNodeState', () => {
     expect(parseTailscaleNodeState(JSON.stringify(STATUS))).toEqual({
       state: 'ready',
       host: HOST,
+      addresses: TAILSCALE_IPS,
     });
   });
   test.each([
@@ -217,7 +250,13 @@ describe('publishStationOnTailnet', () => {
     expect(writes(tailscale.calls)).toEqual([
       ['serve', '--bg', '--https=8444', `http://127.0.0.1:${API_PORT}`],
     ]);
-    expect(probe).toHaveBeenCalledWith(`https://${HOST}:8444`, 'env-this');
+    // The probe dials this node's own Tailscale address, not its MagicDNS
+    // name, which the host itself may not resolve.
+    expect(probe).toHaveBeenCalledWith(
+      `https://${HOST}:8444`,
+      'env-this',
+      TAILSCALE_IPS,
+    );
     expect(tailscale.serve().Web?.[`${HOST}:443`]).toEqual(
       SERVE.Web[`${HOST}:443`],
     );
@@ -313,6 +352,101 @@ describe('publishStationOnTailnet', () => {
     });
     expect(writes(off.calls)).toEqual([]);
   });
+
+  // Serve status reads during a publish: 1 chooses the port, 2 re-checks it
+  // right before writing, 3+ confirm the write.
+  const anotherStation = (port: string) => (serve: ServeConfig) => ({
+    ...serve,
+    TCP: { ...serve.TCP, [port]: { HTTPS: true } },
+    Web: {
+      ...serve.Web,
+      [`${HOST}:${port}`]: {
+        Handlers: { '/': { Proxy: 'http://127.0.0.1:3999' } },
+      },
+    },
+  });
+
+  test('refuses a port another Station took between choosing and writing it', async () => {
+    const tailscale = daemon({
+      before: { read: 2, change: anotherStation('8444') },
+    });
+    expect(await publish(tailscale)).toEqual({
+      ok: false,
+      error: 'port_taken',
+    });
+    expect(writes(tailscale.calls)).toEqual([]);
+  });
+
+  test('retries a status read that fails right after the write', async () => {
+    const tailscale = daemon({ statusFailuresAfterWrite: 2 });
+    const sleep = vi.fn(async () => undefined);
+    expect(await publish(tailscale, undefined, { sleep })).toEqual({
+      ok: true,
+      origin: `https://${HOST}:8444`,
+      configured: true,
+    });
+    expect(sleep).toHaveBeenCalledTimes(2);
+  });
+
+  test('a write it cannot read back is reported as possibly shared, with the command that undoes it', async () => {
+    const tailscale = daemon({ statusFailuresAfterWrite: 3 });
+    const probe = vi.fn(async () => 'same-station' as const);
+    expect(await publish(tailscale, probe)).toEqual({
+      ok: false,
+      error: 'serve_unverified',
+      origin: `https://${HOST}:8444`,
+      teardown: 'tailscale serve --https=8444 off',
+    });
+    // Not removed blind, and never advertised unverified.
+    expect(writes(tailscale.calls)).toEqual([
+      ['serve', '--bg', '--https=8444', `http://127.0.0.1:${API_PORT}`],
+    ]);
+    expect(probe).not.toHaveBeenCalled();
+  });
+
+  test('leaves a listener someone else put on the port, and says when it may still be this Station', async () => {
+    const replaced = daemon({
+      before: { read: 3, change: anotherStation('8444') },
+    });
+    expect(await publish(replaced)).toEqual({
+      ok: false,
+      error: 'serve_failed',
+    });
+    expect(writes(replaced.calls).at(-1)?.[2]).not.toBe('off');
+
+    const funnelled = daemon({
+      before: {
+        read: 3,
+        change: (serve) => ({
+          ...serve,
+          AllowFunnel: { [`${HOST}:8444`]: true },
+        }),
+      },
+    });
+    expect(await publish(funnelled)).toEqual({
+      ok: false,
+      error: 'serve_unverified',
+      origin: `https://${HOST}:8444`,
+      teardown: 'tailscale serve --https=8444 off',
+    });
+    expect(writes(funnelled.calls)).toHaveLength(1);
+  });
+
+  test('a removal that fails after a failed probe is reported, not claimed', async () => {
+    const tailscale = daemon({ offFails: true });
+    expect(
+      await publish(
+        tailscale,
+        vi.fn(async () => 'different-station' as const),
+      ),
+    ).toEqual({
+      ok: false,
+      error: 'remove_failed',
+      origin: `https://${HOST}:8444`,
+      teardown: 'tailscale serve --https=8444 off',
+    });
+    expect(tailscale.serve().Web?.[`${HOST}:8444`]).toBeDefined();
+  });
 });
 
 describe('unpublishStationFromTailnet', () => {
@@ -341,6 +475,32 @@ describe('unpublishStationFromTailnet', () => {
       }),
     ).toEqual({ ok: true });
     expect(tailscale.serve()).toEqual(SERVE);
+  });
+
+  test('a removal Tailscale refuses names the address and the command', async () => {
+    const tailscale = daemon({
+      offFails: true,
+      serve: {
+        TCP: { '8444': { HTTPS: true } },
+        Web: {
+          [`${HOST}:8444`]: {
+            Handlers: { '/': { Proxy: `http://127.0.0.1:${API_PORT}` } },
+          },
+        },
+      },
+    });
+    expect(
+      await unpublishStationFromTailnet({
+        runner: tailscale.runner,
+        apiPort: API_PORT,
+        origin: `https://${HOST}:8444`,
+      }),
+    ).toEqual({
+      ok: false,
+      error: 'remove_failed',
+      origin: `https://${HOST}:8444`,
+      teardown: 'tailscale serve --https=8444 off',
+    });
   });
 });
 
@@ -382,5 +542,85 @@ describe('createTailscaleRunner', () => {
       stderr: 'denied',
       exitCode: 1,
     });
+  });
+});
+
+describe('createStationEndpointProbe', () => {
+  // A real TLS server for `logical.test`, a name no resolver answers (RFC
+  // 6761): the probe reaches it only by dialling the address it is given
+  // while keeping the name for SNI, the certificate check and Host, which is
+  // how it reaches this node when the host cannot resolve its own MagicDNS
+  // name.
+  const fixture = (name: string) =>
+    readFileSync(
+      new URL(
+        `../../../../packages/cli/src/__tests__/fixtures/${name}`,
+        import.meta.url,
+      ),
+    );
+  const cert = fixture('logical.test-cert.pem');
+  let server: Server;
+  let origin: string;
+  const hosts: (string | undefined)[] = [];
+  let body = JSON.stringify({ schemaVersion: 1, environmentId: 'env-this' });
+
+  beforeAll(async () => {
+    server = createServer(
+      { cert, key: fixture('logical.test-key.pem') },
+      (request, response) => {
+        hosts.push(request.headers.host);
+        if (request.url !== '/.well-known/station/v1') {
+          response.writeHead(404).end();
+          return;
+        }
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end(body);
+      },
+    );
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    origin = `https://logical.test:${(server.address() as AddressInfo).port}`;
+  });
+  afterAll(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  const probe = createStationEndpointProbe({ ca: cert, timeoutMs: 3_000 });
+
+  test('dials the given Tailscale address and verifies the name', async () => {
+    body = JSON.stringify({ schemaVersion: 1, environmentId: 'env-this' });
+    await expect(probe(origin, 'env-this', ['127.0.0.1'])).resolves.toBe(
+      'same-station',
+    );
+    expect(hosts.at(-1)).toBe(new URL(origin).host);
+    await expect(probe(origin, 'env-other', ['127.0.0.1'])).resolves.toBe(
+      'different-station',
+    );
+  });
+
+  test('prefers the IPv4 address', async () => {
+    await expect(probe(origin, 'env-this', ['::1', '127.0.0.1'])).resolves.toBe(
+      'same-station',
+    );
+  });
+
+  test('without an address it falls back to DNS, which cannot find this name', async () => {
+    await expect(probe(origin, 'env-this', [])).resolves.toBe('unreachable');
+  });
+
+  test('refuses a certificate for another name', async () => {
+    const wrongName = origin.replace('logical.test', 'other.test');
+    await expect(probe(wrongName, 'env-this', ['127.0.0.1'])).resolves.toBe(
+      'unreachable',
+    );
+  });
+
+  test('a non-JSON answer is unreachable, not a match', async () => {
+    body = 'not json';
+    await expect(probe(origin, 'env-this', ['127.0.0.1'])).resolves.toBe(
+      'unreachable',
+    );
+    body = JSON.stringify({ schemaVersion: 1, environmentId: 'env-this' });
   });
 });
