@@ -78,6 +78,7 @@ export type AttentionRequestInspection =
       answerability: RequestAnswerability;
       canRespond: boolean;
       requiresAnswers?: boolean;
+      approvalOnceUnavailable?: true;
     }
   | {
       state: 'changed' | 'resolved' | 'unavailable';
@@ -256,6 +257,7 @@ export interface AttentionPeerRequestReference {
    * means it did not say (an older Station).
    */
   callerCanRespond?: boolean;
+  approvalOnceUnavailable?: true;
 }
 
 /** See `NeedsInputAttentionItem` — same request-evidence projection, review_pending kind. */

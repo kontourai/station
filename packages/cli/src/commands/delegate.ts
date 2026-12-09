@@ -1,4 +1,5 @@
 import type { StagedAttachmentReference } from '@kontourai/station-contracts/attachment-staging';
+import type { ToolApprovalChoiceLimits } from '@kontourai/station-shared/tool-request-preview';
 /**
  * `station delegate` — hand Station a Task (create) and headlessly supervise
  * it (status, events, continue, respond, interrupt), or discover ready
@@ -152,11 +153,11 @@ const VALID_DECISIONS: ApprovalDecision[] = [
 function buildDelegateRespondCommand(
   taskId: string,
   requestId: string,
-  singleCallApproval?: true,
+  limits?: ToolApprovalChoiceLimits,
 ): string {
   return `station delegate respond ${shellQuote(taskId)} ${shellQuote(
     requestId,
-  )} ${approvalDecisionPlaceholder(singleCallApproval)}`;
+  )} ${approvalDecisionPlaceholder(limits)}`;
 }
 
 /**
@@ -539,7 +540,7 @@ function formatStatusSummary(snapshot: DelegatedTaskSnapshot): string {
       }`,
     );
     lines.push(
-      `Respond: ${buildDelegateRespondCommand(snapshot.taskId, snapshot.pendingRequest.id, snapshot.pendingRequest.singleCallApproval)}`,
+      `Respond: ${buildDelegateRespondCommand(snapshot.taskId, snapshot.pendingRequest.id, snapshot.pendingRequest)}`,
     );
   }
   lines.push(`Can interrupt: ${snapshot.canInterrupt}`);
@@ -698,7 +699,7 @@ async function checkOnRequestFail({
   const respondCommand = buildDelegateRespondCommand(
     taskId,
     snapshot.pendingRequest.id,
-    snapshot.pendingRequest.singleCallApproval,
+    snapshot.pendingRequest,
   );
   if (jsonMode) {
     console.log(
@@ -1147,7 +1148,7 @@ async function runConversationContinuation(
             requestId: observed.pendingRequest.id,
             requestType: observed.pendingRequest.type ?? 'unknown',
             title: observed.pendingRequest.title ?? '',
-            respondCommand: `${buildDelegateRespondCommand(observed.taskId, observed.pendingRequest.id, observed.pendingRequest.singleCallApproval)} --on=${shellQuote(input.environment.id)}`,
+            respondCommand: `${buildDelegateRespondCommand(observed.taskId, observed.pendingRequest.id, observed.pendingRequest)} --on=${shellQuote(input.environment.id)}`,
           };
       } else {
         const observed = (
@@ -1161,7 +1162,7 @@ async function runConversationContinuation(
             respondCommand: buildApprovalsRespondCommand(
               receipt.sessionId,
               observed.requestId,
-              observed.singleCallApproval,
+              observed,
             ),
           };
       }

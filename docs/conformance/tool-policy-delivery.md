@@ -78,12 +78,10 @@ guardian allow) answers a request addressed to a person
 question, `AskUserQuestion`,
 `SandboxNetworkAccess`). ACP reports no
 other escalation signal, so there a guardian allow still answers every other
-call. A session answer to an ACP plan exit is
-an `accept` and mints no Station session grant. Its response mapper prefers
-`allow_once` but falls back to `allow_always` when that is the only allow option,
-so Station cannot guarantee one-call behavior in that agent;
-the request payload carries `toolKind`, so a `switch_mode` request offers no
-session option. In a delegated child that cannot grant approvals
+call. ACP records per-tool consent in the Station session and sends
+`allow_once` to the engine. A plan exit or explicit Kiro request carries a
+one-call marker and creates no session grant. When the engine offers only
+`allow_always`, Station offers denial without an allow choice. In a delegated child that cannot grant approvals
 (`delegation.denyApprovals`), a request either adapter would otherwise open is
 denied at once with the staged evaluator's `delegation_deny_approvals` denial,
 since nobody could answer it. That includes a question from such a child.
@@ -452,15 +450,20 @@ A directory suggestion is an allow rule for a file tool (Read, Edit, Write,
 MultiEdit, NotebookEdit) or `addDirectories`. A Bash or PowerShell command
 rule is never one, even when it names a path.
 
-The adapter and Station use `toolRequestSessionGrant` to determine what a
-session answer grants. The shared `approvalDecisions` function supplies the
-choices to the terminal, inline card, toast, request sheet, and notifications.
-The phone's bulk menu offers a tool grant only when every listed approval
-offers a tool grant for the session. Individual approval choices include:
+Each adapter declares the one-call, session and persistent decisions it can
+honour through Station. The shared approval policy combines the declaration
+with the recorded request before the terminal, inline card, toast, request
+sheet and notifications render their choices. A legacy request from an
+undeclared engine can still be answered once. These prompts offer no persistent
+approval. The phone's bulk menu offers a tool grant only when every listed
+approval supports that scope. Individual approval choices include:
 
 - A plain call to a tool grants every later call to that tool ("Allow all
   Bash commands for this session", "Allow all WebFetch calls for this
   session"). Only this case mints a Station tool grant.
+- Copilot offers a session grant for matching calls where it has a grant key.
+  A shell grant matches the command text, and a read grant covers the file's
+  directory. A managed Copilot approval is for the current call.
 - A plain Claude Bash call whose suggestions carry one or two command-prefix
   allow rules (`npm ls *`, or `npm ls:*`) also offers the narrower choice
   "Allow "npm ls *" for this session", computed by `toolRequestRuleGrant`

@@ -1,10 +1,17 @@
 // @vitest-environment jsdom
+
 import type { Notification } from '@kontourai/station-contracts/notification';
+import { ENGINE_APPROVAL_DECISIONS } from '@kontourai/station-contracts/provider';
 import {
   approvalDecisions,
   approvalNotificationActions,
 } from '@kontourai/station-shared/input-request';
-import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
+import {
+  toolApprovalChoiceLimits,
+  toolApprovalPolicy,
+  toolRequestGrantLabel,
+  toolRequestSessionGrantFromPayload,
+} from '@kontourai/station-shared/tool-request-preview';
 import {
   cleanup,
   fireEvent,
@@ -25,6 +32,7 @@ import { toastStore } from '../../../contexts/ToastContext';
 import { raiseRequestOpenedToast } from '../../../hooks/orchestration/approvalHandlers';
 import { forgetSettledRequests } from '../../../hooks/orchestration/heldDuringCatchUp';
 import type { PendingApprovalRequest } from '../../../hooks/orchestration/pendingRequestRows';
+import { unansweredApprovalRequests } from '../../../hooks/orchestration/pendingRequestRows';
 import { AttentionCard } from '../../attention/AttentionCard';
 import { NotificationHistoryItem } from '../../notifications/NotificationHistoryItem';
 import { REVEAL_APPROVAL_EVENT } from '../../status/approvalReveal';
@@ -412,6 +420,59 @@ describe('the conversation approval sheet', () => {
       expect(approve).toHaveBeenCalledWith(listed, 'once');
   });
 
+  test('the phone bulk menu offers only one-time approval for a mixed Kiro and Claude queue', async () => {
+    const requests = unansweredApprovalRequests(
+      [],
+      [
+        {
+          method: 'request.opened',
+          provider: 'acp',
+          requestType: 'approval',
+          threadId: 'mixed-kiro',
+          requestId: 'kiro-explicit',
+          eventId: 'kiro-opened',
+          createdAt: '2026-12-09T00:00:00.000Z',
+          title: 'Kiro wants to write a file',
+          payload: {
+            toolName: 'fs_write',
+            toolKind: 'edit',
+            rawInput: { path: 'fixture.txt' },
+            requiresUserInteraction: true,
+            singleCallApproval: true,
+          },
+        },
+        {
+          method: 'request.opened',
+          provider: 'claude',
+          requestType: 'approval',
+          threadId: 'mixed-claude',
+          requestId: 'claude-tool',
+          eventId: 'claude-opened',
+          createdAt: '2026-12-09T00:00:00.000Z',
+          title: 'Claude wants to run Bash',
+          payload: { toolName: 'Bash', toolInput: { command: 'echo fixture' } },
+        },
+      ],
+    );
+    const approve = vi.fn(async () => 'answered' as const);
+    render(
+      <ApprovalSheetProvider requests={requests} onApprove={approve}>
+        <span>Conversation</span>
+      </ApprovalSheetProvider>,
+    );
+    const sheet = within(
+      await screen.findByRole('dialog', { name: 'Needs approval (2)' }),
+    );
+    expect(
+      sheet.queryByRole('button', { name: 'More ways to allow every request' }),
+    ).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Allow all (2)' }));
+    await waitFor(() => expect(approve).toHaveBeenCalledTimes(2));
+    expect(approve.mock.calls).toEqual(
+      requests.map((request) => [request, 'once']),
+    );
+  });
+
   test('one refused answer does not stop Allow all', async () => {
     const requests = [request('bulk-refused'), request('bulk-after')];
     const approve = vi.fn(async (answered: PendingApprovalRequest) => {
@@ -688,21 +749,67 @@ const approvalSurfaces = [
   'bell',
 ] as const;
 
+// Expected response behavior, independent of the declaration lookup.
+const engineCases = [
+  ['acp', true, 'tool'],
+  ['kiro', true, 'tool'],
+  ['bedrock', true, false],
+  ['claude', true, 'tool'],
+  ['codex', true, 'tool'],
+  ['copilot-sdk', true, 'matching'],
+  ['muse', true, 'tool'],
+  ['ollama', false, false],
+  ['opencode', true, 'tool'],
+  ['remote-task', false, false],
+  ['station-agent', true, 'tool'],
+] as const;
+
+test('every engine adapter has a declaration and a surface-matrix row', () => {
+  const adapters = Object.keys(
+    import.meta.glob(
+      '../../../../../src-server/providers/adapters/*-adapter.ts',
+    ),
+  ).map((file) =>
+    file
+      .split('/')
+      .pop()
+      ?.replace(/-adapter\.ts$/, ''),
+  );
+  const engines = engineCases.map(([provider]) => provider);
+  expect(engines.toSorted()).toEqual([...adapters, 'kiro'].sort());
+  expect(Object.keys(ENGINE_APPROVAL_DECISIONS).sort()).toEqual(
+    engines.toSorted(),
+  );
+  for (const [provider, once, session] of engineCases)
+    expect(ENGINE_APPROVAL_DECISIONS[provider]).toEqual({
+      once,
+      session,
+      always: false,
+    });
+});
+
 test.each(
   approvalSurfaces.flatMap((surface) =>
-    (['one-call', 'session-capable'] as const).map((kind) => ({
-      surface,
-      kind,
-    })),
+    engineCases.flatMap(([provider, once, session]) =>
+      (['one-call', 'session-eligible', 'without-once'] as const).map(
+        (kind) => ({
+          surface,
+          provider,
+          once,
+          session,
+          kind,
+        }),
+      ),
+    ),
   ),
 )(
-  '$surface offers the shared choices for a $kind approval',
-  async ({ surface, kind }) => {
-    const singleCallApproval = kind === 'one-call' ? true : undefined;
+  '$surface offers the shared choices for a $kind $provider approval',
+  async ({ surface, provider, once, session, kind }) => {
     const payload = {
       toolName: 'Bash',
       toolInput: { command: 'echo fixture' },
-      singleCallApproval,
+      ...(kind === 'one-call' ? { singleCallApproval: true } : {}),
+      ...(kind === 'without-once' ? { approvalOnceUnavailable: true } : {}),
     };
     const event = {
       method: 'request.opened',
@@ -710,7 +817,7 @@ test.each(
       threadId: 'matrix-thread',
       requestId: 'matrix-request',
       requestType: 'approval',
-      provider: 'claude',
+      provider,
       title: 'Allow Bash',
       createdAt: '2026-12-09T00:00:00.000Z',
       payload,
@@ -718,10 +825,14 @@ test.each(
     const terminal =
       surface === 'terminal prompt' || surface === 'station operate';
     const bulk = surface === 'phone bulk menu';
-    const sessionGrantLabel = 'Allow all Bash commands for this session';
+    const policy = toolApprovalPolicy(payload, provider);
+    const grant = toolRequestSessionGrantFromPayload(payload, provider);
+    const sessionGrantLabel = toolRequestGrantLabel(payload.toolName, grant);
     const expected = approvalDecisions({
-      sessionGrantLabel,
-      singleCallApproval,
+      sessionGrantLabel:
+        bulk && grant !== 'tool' ? undefined : sessionGrantLabel,
+      singleCallApproval: !policy.session,
+      canAllow: policy.once,
       includeCancel: terminal,
     })
       .map((choice) => choice.decision)
@@ -742,11 +853,14 @@ test.each(
       case 'app prompt':
       case 'phone bulk menu': {
         const count = bulk ? 2 : 1;
-        const requests = Array.from({ length: count }, (_, index) => ({
-          ...request(`matrix-${kind}-${index}`),
-          approvalToolName: payload.toolName,
-          approvalSessionGrant: toolRequestSessionGrantFromPayload(payload),
-        }));
+        const requests = unansweredApprovalRequests(
+          [],
+          Array.from({ length: count }, (_, index) => ({
+            ...event,
+            requestId: `matrix-${kind}-${index}`,
+            eventId: `matrix-opened-${index}`,
+          })),
+        );
         render(
           <ApprovalSheetProvider
             requests={requests}
@@ -762,7 +876,7 @@ test.each(
             : 'Allow for this session',
         });
         if (menu) fireEvent.click(menu);
-        const choices = sheet.getAllByRole('button', {
+        const choices = sheet.queryAllByRole('button', {
           name: bulk ? /^Allow all/ : /^(Allow once|Deny)$/,
         });
         offered = [...choices, ...screen.queryAllByRole('menuitem')].map(
@@ -791,7 +905,7 @@ test.each(
         const hint = buildApprovalsRespondCommand(
           event.threadId,
           event.requestId,
-          singleCallApproval,
+          toolApprovalChoiceLimits(payload, provider),
         );
         offered = (hint.match(/<([^>]+)>$/)?.[1] ?? '').split('|');
         break;
@@ -824,7 +938,8 @@ test.each(
           updatedAt: event.createdAt,
           actions: approvalNotificationActions({
             sessionGrantLabel,
-            singleCallApproval,
+            canAllow: policy.once,
+            singleCallApproval: !policy.session,
           }),
         };
         render(
@@ -862,8 +977,12 @@ test.each(
     }
     expect(offered.sort()).toEqual(expected.sort());
     expect(offered).toEqual([
-      'accept',
-      ...(kind === 'session-capable' ? ['acceptForSession'] : []),
+      ...(once && kind !== 'without-once' ? ['accept'] : []),
+      ...(session &&
+      kind === 'session-eligible' &&
+      (!bulk || session === 'tool')
+        ? ['acceptForSession']
+        : []),
       ...(terminal ? ['cancel'] : []),
       ...(bulk ? [] : ['decline']),
     ]);

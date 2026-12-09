@@ -9,7 +9,7 @@
 import { normalizeRequestAnswerability } from '@kontourai/station-contracts/orchestration';
 import { isUnevaluatedFlowGateObservation } from '@kontourai/station-contracts/runtime-events';
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
-import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
+import { toolApprovalChoiceLimits } from '@kontourai/station-shared/tool-request-preview';
 import type {
   FlowRunSnapshotInput,
   OperateApproval,
@@ -92,9 +92,7 @@ export function derivePendingApprovalsForSession(
         ? { isQuestion: true }
         : {}),
       title: typeof event.title === 'string' ? event.title : '',
-      ...(toolRequestSessionGrantFromPayload(payload) === 'none'
-        ? { singleCallApproval: true }
-        : {}),
+      ...toolApprovalChoiceLimits(payload, event.provider),
       toolName:
         typeof payload?.toolName === 'string' ? payload.toolName : undefined,
       toolInput: payload?.toolInput,

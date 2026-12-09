@@ -44,6 +44,7 @@ import {
   inputRequestUrlFromRequestEvent,
 } from './input-request.js';
 import {
+  toolApprovalPolicy,
   toolRequestAllGrantFromPayload,
   toolRequestDisplayName,
   toolRequestFromPayload,
@@ -533,14 +534,21 @@ function createRuntimeMessageProjection(
     if (typeof toolName === 'string' && toolName.trim())
       target.approvalToolName = toolName;
     else delete target.approvalToolName;
+    if (!toolApprovalPolicy(ev.payload, ev.provider).once)
+      target.approvalOnceUnavailable = true;
+    else delete target.approvalOnceUnavailable;
     target.approvalSessionGrant = toolRequestSessionGrantFromPayload(
       ev.payload,
+      ev.provider,
     );
-    target.approvalServerGrant = toolRequestServerGrantFromPayload(ev.payload);
-    const ruleGrant = toolRequestRuleGrantFromPayload(ev.payload);
+    target.approvalServerGrant = toolRequestServerGrantFromPayload(
+      ev.payload,
+      ev.provider,
+    );
+    const ruleGrant = toolRequestRuleGrantFromPayload(ev.payload, ev.provider);
     if (ruleGrant) target.approvalRuleGrant = ruleGrant;
     else delete target.approvalRuleGrant;
-    if (toolRequestAllGrantFromPayload(ev.payload))
+    if (toolRequestAllGrantFromPayload(ev.payload, ev.provider))
       target.approvalAllGrant = true;
     else delete target.approvalAllGrant;
     // docs/design/event-content-spill.md: what a surface must load whole

@@ -16,6 +16,7 @@ import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-
 import {
   SESSION_ALL_GRANT_LABEL,
   STATION_BROWSER_SERVER_GRANT_LABEL,
+  toolApprovalPolicy,
   toolRequestAllGrantFromPayload,
   toolRequestDisplayName,
   toolRequestFromPayload,
@@ -212,7 +213,7 @@ export function raiseRequestOpenedToast(
   // undefined where none is offered (a plan exit, an ask rule).
   const grantLabel = toolRequestGrantLabel(
     payloadToolName,
-    toolRequestSessionGrantFromPayload(event.payload),
+    toolRequestSessionGrantFromPayload(event.payload, event.provider),
   );
   if (
     isReplayThread(event.threadId) ||
@@ -229,11 +230,12 @@ export function raiseRequestOpenedToast(
       agentName,
       conversationTitle: chat.title,
       grantLabel,
-      ...(toolRequestServerGrantFromPayload(event.payload) === 'server'
+      ...(toolRequestServerGrantFromPayload(event.payload, event.provider) ===
+      'server'
         ? { serverGrantLabel: STATION_BROWSER_SERVER_GRANT_LABEL }
         : {}),
-      ...ruleGrantLabelView(event.payload),
-      ...(toolRequestAllGrantFromPayload(event.payload)
+      ...ruleGrantLabelView(event.payload, event.provider),
+      ...(toolRequestAllGrantFromPayload(event.payload, event.provider)
         ? { allGrantLabel: SESSION_ALL_GRANT_LABEL }
         : {}),
     },
@@ -255,10 +257,13 @@ type ApprovalToastView = {
   allGrantLabel?: string;
 };
 
-function ruleGrantLabelView(payload: Record<string, unknown> | undefined): {
+function ruleGrantLabelView(
+  payload: Record<string, unknown> | undefined,
+  provider: string,
+): {
   ruleGrantLabel?: string;
 } {
-  const ruleGrant = toolRequestRuleGrantFromPayload(payload);
+  const ruleGrant = toolRequestRuleGrantFromPayload(payload, provider);
   return ruleGrant ? { ruleGrantLabel: ruleGrant.label } : {};
 }
 
@@ -314,6 +319,7 @@ function showApprovalToast(
       view.serverGrantLabel,
       view.ruleGrantLabel,
       view.allGrantLabel,
+      toolApprovalPolicy(event.payload, event.provider).once,
     ),
   );
   const toastId = toastStore.showToolApproval({

@@ -17,6 +17,7 @@ import type {
 } from '@kontourai/station-contracts/input-request';
 import type { ModelInventoryExecutionIdentity } from '@kontourai/station-contracts/model-inventory';
 import type {
+  EngineApprovalDecisions,
   EngineId,
   ModelLaunchCapabilities,
   ProviderContinuityCapabilities,
@@ -373,6 +374,8 @@ export interface ProviderAdapterMetadata {
    * narrower.
    */
   sessionGrantScopes?: readonly ('rule' | 'all')[];
+  /** Approval actions the adapter can offer on its runtime requests. */
+  approvalDecisions?: EngineApprovalDecisions;
   /**
    * #5869: declared only by an adapter whose engine may run an automation
    * rule in steps, with the ground it qualifies on (`stepped-automation.ts`).
@@ -520,6 +523,12 @@ export function isProviderInterruptTurnResult(
     default:
       return false;
   }
+}
+
+export interface BuiltinApprovalAdapter extends ProviderAdapterShape {
+  readonly metadata: ProviderAdapterMetadata & {
+    approvalDecisions: EngineApprovalDecisions;
+  };
 }
 
 export interface ProviderAdapterShape {

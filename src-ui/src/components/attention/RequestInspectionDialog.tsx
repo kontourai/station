@@ -368,7 +368,10 @@ export function RequestInspectionDialog({
               </p>
             ) : (
               <ResponsiveSurfaceActions className="request-inspection-actions">
-                {approvalDecisions()
+                {approvalDecisions({
+                  canAllow:
+                    result?.state !== 'open' || !result.approvalOnceUnavailable,
+                })
                   .reverse()
                   .map((choice) => {
                     const kind = choice.decision;

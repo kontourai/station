@@ -5,6 +5,7 @@ import {
 } from '@kontourai/station-contracts/attention';
 import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
 import { inputRequestFromRequestEvent } from '@kontourai/station-shared/input-request';
+import { toolApprovalPolicy } from '@kontourai/station-shared/tool-request-preview';
 import type { EventStore } from './event-store.js';
 import { presentOpenRequest } from './request-presentation.js';
 
@@ -129,6 +130,9 @@ export function inspectRequestEvent(
     ...presentOpenRequest(event),
     ...(event.guardianReason ? { guardianReason: event.guardianReason } : {}),
     openedAt: event.createdAt,
+    ...(!toolApprovalPolicy(event.payload, event.provider).once
+      ? { approvalOnceUnavailable: true as const }
+      : {}),
     ...(inputRequestFromRequestEvent(event) ? { requiresAnswers: true } : {}),
   };
 }

@@ -1,3 +1,4 @@
+import { engineApprovalDecisions } from '@kontourai/station-contracts/provider';
 import {
   boundedJoinedLines,
   compactDisplaySource,
@@ -273,6 +274,7 @@ const MCP_TOOL_NAME = /^mcp__(.+?)__(.+)$/;
  *   (`bypassPermissions`).
  */
 export type ToolRequestSessionGrant =
+  | 'matching'
   | 'tool'
   | 'edit-mode'
   | 'read-folder'
@@ -551,6 +553,7 @@ export function sessionGrantPermissionUpdates<T>(
       return suggestions.filter(
         (update) => directoryPermissionUpdateKind(update) !== undefined,
       );
+    case 'matching':
     case 'none':
       return [];
   }
@@ -900,10 +903,65 @@ export function toolRequestServerGrant(
     : 'none';
 }
 
+/** Resolve what can be offered for this recorded request. */
+export function toolApprovalPolicy(
+  payload: Record<string, unknown> | undefined,
+  provider: string,
+) {
+  const engine =
+    provider === 'acp' && payload?.approvalDecisionEngine === 'kiro'
+      ? 'kiro'
+      : provider;
+  const declared = engineApprovalDecisions(engine);
+  const once = declared.once && payload?.approvalOnceUnavailable !== true;
+  return {
+    once,
+    session:
+      once &&
+      payload?.singleCallApproval !== true &&
+      !(
+        (provider === 'acp' || provider === 'kiro') &&
+        payload?.requiresUserInteraction === true
+      )
+        ? declared.session
+        : false,
+    always: declared.always,
+  };
+}
+
+export interface ToolApprovalChoiceLimits {
+  singleCallApproval?: true;
+  approvalOnceUnavailable?: true;
+}
+
+/** The compact approval scope carried by terminal request summaries. */
+export function toolApprovalChoiceLimits(
+  payload: unknown,
+  provider: unknown,
+): ToolApprovalChoiceLimits {
+  const data =
+    isRecord(payload) && !Array.isArray(payload) ? payload : undefined;
+  const engine = typeof provider === 'string' ? provider : '';
+  return {
+    ...(!toolApprovalPolicy(data, engine).once
+      ? { approvalOnceUnavailable: true }
+      : {}),
+    ...(toolRequestSessionGrantFromPayload(data, engine) === 'none'
+      ? { singleCallApproval: true }
+      : {}),
+  };
+}
+
 /** `toolRequestServerGrant` over a whole `request.opened` payload. */
 export function toolRequestServerGrantFromPayload(
   payload: Record<string, unknown> | undefined,
+  provider?: string,
 ): ToolRequestServerGrant {
+  if (
+    provider !== undefined &&
+    (provider !== 'claude' || !toolApprovalPolicy(payload, provider).session)
+  )
+    return 'none';
   const { toolName, toolInput } = toolRequestFromPayload(payload);
   return toolRequestServerGrant({
     toolName,
@@ -935,19 +993,32 @@ export function toolRequestServerGrantFromPayload(
  */
 export function toolRequestAllGrantFromPayload(
   payload: Record<string, unknown> | undefined,
+  provider?: string,
 ): boolean {
   return (
     payload?.sessionGrantAll === true &&
-    toolRequestSessionGrantFromPayload(payload) !== 'none'
+    toolRequestSessionGrantFromPayload(payload) !== 'none' &&
+    (provider === undefined ||
+      Boolean(toolApprovalPolicy(payload, provider).session))
   );
 }
 
 /** `toolRequestSessionGrant` over a whole `request.opened` payload. */
 export function toolRequestSessionGrantFromPayload(
   payload: Record<string, unknown> | undefined,
+  provider?: string,
 ): ToolRequestSessionGrant {
+  const session =
+    provider === undefined
+      ? 'tool'
+      : toolApprovalPolicy(payload, provider).session;
+  if (
+    !session ||
+    (provider !== undefined && payload?.toolSessionGrantUnavailable === true)
+  )
+    return 'none';
   const { toolName, toolInput } = toolRequestFromPayload(payload);
-  return toolRequestSessionGrant({
+  const grant = toolRequestSessionGrant({
     toolName,
     toolInput,
     singleCallApproval: payload?.singleCallApproval,
@@ -962,6 +1033,7 @@ export function toolRequestSessionGrantFromPayload(
     permissionMode: payload?.permissionMode,
     toolKind: payload?.toolKind,
   });
+  return grant !== 'none' && session === 'matching' ? 'matching' : grant;
 }
 
 /**
@@ -1084,7 +1156,13 @@ export function toolRequestRuleGrant(
 /** `toolRequestRuleGrant` over a whole `request.opened` payload. */
 export function toolRequestRuleGrantFromPayload(
   payload: Record<string, unknown> | undefined,
+  provider?: string,
 ): ToolRequestRuleGrant | undefined {
+  if (
+    provider !== undefined &&
+    (provider !== 'claude' || !toolApprovalPolicy(payload, provider).session)
+  )
+    return undefined;
   const { toolName, toolInput } = toolRequestFromPayload(payload);
   return toolRequestRuleGrant({
     toolName,
@@ -1127,6 +1205,8 @@ export function toolRequestGrantLabel(
   grant: ToolRequestSessionGrant,
 ): string | undefined {
   switch (grant) {
+    case 'matching':
+      return 'Allow matching calls for this session';
     case 'none':
       return undefined;
     case 'edit-mode':

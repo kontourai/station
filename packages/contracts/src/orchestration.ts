@@ -920,6 +920,7 @@ export interface OrchestrationPeerPendingRequest {
    * older Station).
    */
   callerCanRespond?: boolean;
+  approvalOnceUnavailable?: true;
   /** When this Station observed it on the paired Station's status read. */
   observedAt: string;
 }

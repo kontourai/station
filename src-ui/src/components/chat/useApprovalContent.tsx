@@ -7,6 +7,7 @@ import {
   type ToolRequestRuleGrant,
   type ToolRequestServerGrant,
   type ToolRequestSessionGrant,
+  toolApprovalPolicy,
   toolRequestAllGrantFromPayload,
   toolRequestFromPayload,
   toolRequestRuleGrantFromPayload,
@@ -41,6 +42,7 @@ export interface ApprovalContentGate {
   /** Resolved arguments to show in place of the stored ones. */
   args?: unknown;
   sessionGrant?: ToolRequestSessionGrant;
+  canAllowOnce?: boolean;
   serverGrant?: ToolRequestServerGrant;
   /** `null`: the resolved request offers no command-prefix grant. */
   ruleGrant?: ToolRequestRuleGrant | null;
@@ -190,10 +192,18 @@ function ApprovalContentLoader({
         data.args ??
         toolRequestFromPayload(payload).toolInput ??
         toolCall.args,
-      sessionGrant: toolRequestSessionGrantFromPayload(payload),
-      serverGrant: toolRequestServerGrantFromPayload(payload),
-      ruleGrant: toolRequestRuleGrantFromPayload(payload) ?? null,
-      allGrant: toolRequestAllGrantFromPayload(payload),
+      canAllowOnce: toolApprovalPolicy(payload, data.request.provider).once,
+      sessionGrant: toolRequestSessionGrantFromPayload(
+        payload,
+        data.request.provider,
+      ),
+      serverGrant: toolRequestServerGrantFromPayload(
+        payload,
+        data.request.provider,
+      ),
+      ruleGrant:
+        toolRequestRuleGrantFromPayload(payload, data.request.provider) ?? null,
+      allGrant: toolRequestAllGrantFromPayload(payload, data.request.provider),
       retry,
     });
   }, [data, isError, refetch, threadId, requestEventId, target]);

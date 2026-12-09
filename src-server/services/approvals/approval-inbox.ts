@@ -21,6 +21,7 @@ import { redactSecrets } from '@kontourai/station-shared/redaction';
 import {
   SESSION_ALL_GRANT_LABEL,
   STATION_BROWSER_SERVER_GRANT_LABEL,
+  toolApprovalPolicy,
   toolRequestAllGrantFromPayload,
   toolRequestFromPayload,
   toolRequestGrantLabel,
@@ -619,9 +620,15 @@ export function wireApprovalInboxNotifications(
     // the orchestration command route (the `setApprovalMode` authority)
     // may do. An answer from this card is sent as a one-call accept, so
     // the card does not offer "Auto-accept file edits for this session".
-    const grant = toolRequestSessionGrantFromPayload(event.payload);
+    const grant = toolRequestSessionGrantFromPayload(
+      event.payload,
+      event.provider,
+    );
     // The narrower command-prefix choice sits before the whole-tool one.
-    const ruleGrant = toolRequestRuleGrantFromPayload(event.payload);
+    const ruleGrant = toolRequestRuleGrantFromPayload(
+      event.payload,
+      event.provider,
+    );
     const grantLabel =
       grant === 'edit-mode'
         ? undefined
@@ -657,14 +664,22 @@ export function wireApprovalInboxNotifications(
         actions: isCardAnsweredRequestEvent(event)
           ? []
           : approvalNotificationActions({
-              canAllow: !needsLoad,
+              canAllow:
+                !needsLoad &&
+                toolApprovalPolicy(event.payload, event.provider).once,
               sessionGrantLabel: grantLabel,
               ruleGrantLabel: ruleGrant?.label,
               serverGrantLabel:
-                toolRequestServerGrantFromPayload(event.payload) === 'server'
+                toolRequestServerGrantFromPayload(
+                  event.payload,
+                  event.provider,
+                ) === 'server'
                   ? STATION_BROWSER_SERVER_GRANT_LABEL
                   : undefined,
-              allGrantLabel: toolRequestAllGrantFromPayload(event.payload)
+              allGrantLabel: toolRequestAllGrantFromPayload(
+                event.payload,
+                event.provider,
+              )
                 ? SESSION_ALL_GRANT_LABEL
                 : undefined,
               singleCallApproval: event.payload?.singleCallApproval === true,

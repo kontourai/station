@@ -3,6 +3,7 @@ import { engineId } from '@kontourai/station-contracts/agent-identity';
 import { STATION_ENGINE_DURABILITY } from '@kontourai/station-contracts/engine-capability-matrix';
 import {
   acceptModelLaunchPlan,
+  ENGINE_APPROVAL_DECISIONS,
   type EngineId,
   MODEL_LAUNCH_PLAN_METADATA_KEY,
   MODEL_SELECTION_RECEIPT_METADATA_KEY,
@@ -17,7 +18,7 @@ import type {
 import type { Prerequisite } from '@kontourai/station-contracts/tool';
 import { errorMessage } from '../../utils/error-message.js';
 import type {
-  ProviderAdapterShape,
+  BuiltinApprovalAdapter,
   ProviderSendTurnInput,
   ProviderSession,
   ProviderSessionStartInput,
@@ -67,9 +68,10 @@ interface BedrockSession extends ProviderSession {
 
 type TurnOrigin = Readonly<Pick<ProviderSendTurnInput, 'invocationId'>>;
 
-export class BedrockAdapter implements ProviderAdapterShape {
+export class BedrockAdapter implements BuiltinApprovalAdapter {
   readonly provider: EngineId = 'bedrock';
   readonly metadata = {
+    approvalDecisions: ENGINE_APPROVAL_DECISIONS.bedrock,
     // #5869: a turn is one model call made with a model, the messages and
     // an abort signal (`sendTurn` below). No tool, tool server or skill is
     // read from a start or a turn. The one other way a turn can be answered

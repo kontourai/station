@@ -1025,6 +1025,9 @@ export class AttentionProjectionService {
             ...(typeof peerRequest.callerCanRespond === 'boolean'
               ? { callerCanRespond: peerRequest.callerCanRespond }
               : {}),
+            ...(peerRequest.approvalOnceUnavailable === true
+              ? { approvalOnceUnavailable: true as const }
+              : {}),
           }
         : undefined;
     const viewerCanRespond =

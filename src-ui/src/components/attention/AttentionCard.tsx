@@ -1021,7 +1021,9 @@ function PeerRequestDecisionActions({
   return (
     <>
       <div className="notice-actions">
-        {approvalDecisions().map((choice) => {
+        {approvalDecisions({
+          canAllow: !reference.approvalOnceUnavailable,
+        }).map((choice) => {
           const decision = choice.decision;
           if (decision !== 'accept' && decision !== 'decline') return null;
           return (

@@ -9,7 +9,10 @@ import type {
   InputRequestContent,
   InputRequestResponse,
 } from '@kontourai/station-contracts/input-request';
-import { stripReservedOrchestrationMetadata } from '@kontourai/station-contracts/provider';
+import {
+  ENGINE_APPROVAL_DECISIONS,
+  stripReservedOrchestrationMetadata,
+} from '@kontourai/station-contracts/provider';
 import type { ProviderRuntimeErrorEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   type ApprovalStatus,
@@ -91,8 +94,8 @@ import {
   INTERNAL_TENANT_HEADER,
 } from '../../utils/internal-api-token.js';
 import { outwardTransportError } from '../../utils/outward-error.js';
+import type { BuiltinApprovalAdapter } from '../adapter-shape.js';
 import {
-  type ProviderAdapterShape,
   type ProviderSendTurnInput,
   type ProviderSession,
   type ProviderSessionStartInput,
@@ -902,9 +905,10 @@ export function mapStationAgentStreamEvent(options: {
   return {};
 }
 
-export class StationAgentAdapter implements ProviderAdapterShape {
+export class StationAgentAdapter implements BuiltinApprovalAdapter {
   readonly provider = PROVIDER;
   readonly metadata = {
+    approvalDecisions: ENGINE_APPROVAL_DECISIONS['station-agent'],
     // #2880: Station's own engine consumes the decision in-process.
     approvalAcknowledgement: 'in-process' as const,
     displayName: 'Station',

@@ -65,6 +65,7 @@ export function conversationPartToContentParts(
       ? { approvalToolName: part.approvalToolName }
       : {}),
     approvalSessionGrant: part.approvalSessionGrant,
+    approvalOnceUnavailable: part.approvalOnceUnavailable,
     approvalServerGrant: part.approvalServerGrant,
     approvalRuleGrant: part.approvalRuleGrant,
     ...(part.approvalAllGrant ? { approvalAllGrant: true as const } : {}),

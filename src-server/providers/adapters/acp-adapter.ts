@@ -1,3 +1,4 @@
+import { ENGINE_APPROVAL_DECISIONS } from '@kontourai/station-contracts/provider';
 import { ACP_RESUME_CONFIGURATION_CHANGED_CODE } from '@kontourai/station-contracts/provider-failure';
 import {
   interpretAcpTurnStop,
@@ -199,6 +200,7 @@ import { raceWithSignal } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { isRecord } from '../../utils/is-record.js';
 import { expandTilde } from '../../utils/paths.js';
+import type { BuiltinApprovalAdapter } from '../adapter-shape.js';
 import {
   ApprovalGovernanceRefusedError,
   AttachmentInputUnsupportedError,
@@ -1527,9 +1529,10 @@ function assertReattachedSession(
   }
 }
 
-export class AcpAdapter implements ProviderAdapterShape {
+export class AcpAdapter implements BuiltinApprovalAdapter {
   readonly provider: EngineId;
   readonly metadata = {
+    approvalDecisions: ENGINE_APPROVAL_DECISIONS.acp,
     // #2880: the protocol has no acknowledgement of a decision; delivery is
     // not reported.
     approvalAcknowledgement: 'none' as const,
@@ -3803,12 +3806,10 @@ export class AcpAdapter implements ProviderAdapterShape {
       decision === 'acceptForSession' && context?.sessionGrantScope === 'all';
     const allGrant = allScoped && pending.allOffered === true;
     if (
-      allScoped &&
-      !allGrant &&
+      !pending.inputRequest &&
+      (decision === 'accept' || decision === 'acceptForSession') &&
       !pending.options.some(({ kind }) => kind === 'allow_once')
     ) {
-      // The usual accept mapping falls back to allow-always. Leave this
-      // request open so the person can choose an option the engine offered.
       throw new Error('This ACP request does not offer Allow once.');
     }
     record.pendingRequests.delete(requestId);
@@ -5177,10 +5178,9 @@ export class AcpAdapter implements ProviderAdapterShape {
       // `cancelled` — fall through to the prompt rather than auto-cancel.
       // #2933: never for a plan exit, which a session grant cannot answer.
       if (toolName && !needsPerson && record.approvedTools.has(toolName)) {
-        const grantedOutcome = mapAcpDecisionToOutcome('accept', answerOptions);
-        if (grantedOutcome.outcome !== 'cancelled') {
-          return { outcome: grantedOutcome };
-        }
+        const once = answerOptions.find(({ kind }) => kind === 'allow_once');
+        if (once)
+          return { outcome: { outcome: 'selected', optionId: once.optionId } };
       }
 
       // The session-wide grant ("Allow everything for this session"): every
@@ -5219,15 +5219,14 @@ export class AcpAdapter implements ProviderAdapterShape {
       const requestId = crypto.randomUUID();
       const origin = this.requestOrigin(record);
       // A session answer to it is a one-call accept that grants nothing.
-      const answeredOnce =
-        needsPerson ||
-        (kas && !answerOptions.some(({ kind }) => kind === 'allow_once'));
+      const onceOffered = answerOptions.some(
+        ({ kind }) => kind === 'allow_once',
+      );
+      const answeredOnce = needsPerson || !onceOffered;
       // `all` is answered with allow-once, so a request without that option
       // (allow-always alone) is not offered it: the only allow it could send
       // is one the engine may cache past Station.
-      const allOffered =
-        !answeredOnce &&
-        answerOptions.some(({ kind }) => kind === 'allow_once');
+      const allOffered = !answeredOnce && onceOffered;
       this.publish({
         eventId: crypto.randomUUID(),
         provider: this.provider,
@@ -5241,11 +5240,17 @@ export class AcpAdapter implements ProviderAdapterShape {
         ...(guardianReason ? { guardianReason } : {}),
         payload: {
           toolCallId: params.toolCall?.toolCallId,
+          ...(kas ? { approvalDecisionEngine: 'kiro' } : {}),
           // The programmatic name, when the engine reports one: it is what
           // `respondToRequest` records a session grant under, so the grant
           // button must be able to name it.
           ...(toolName ? { toolName } : {}),
           ...(kas && needsPerson ? { requiresUserInteraction: true } : {}),
+          ...(answeredOnce ? { singleCallApproval: true } : {}),
+          ...(!onceOffered ? { approvalOnceUnavailable: true } : {}),
+          ...(!toolName && !governedEdit
+            ? { toolSessionGrantUnavailable: true }
+            : {}),
           rawInput,
           // The engine's ACP kind, so a card with no bound transcript row
           // still says whether it gates a command, an edit or a read.
@@ -5279,8 +5284,8 @@ export class AcpAdapter implements ProviderAdapterShape {
 
       return {
         outcome: mapAcpDecisionToOutcome(
-          kas && decision === 'acceptForSession' ? 'accept' : decision,
-          answerOptions,
+          decision === 'acceptForSession' ? 'accept' : decision,
+          answerOptions.filter(({ kind }) => kind !== 'allow_always'),
         ),
       };
     };

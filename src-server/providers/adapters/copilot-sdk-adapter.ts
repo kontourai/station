@@ -30,6 +30,7 @@
  * it off stops new sessions and new turns at once. Stop, interrupt and
  * answering an open request stay available so nothing is stranded.
  */
+
 import crypto from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -48,6 +49,7 @@ import type { EngineCommandOutcome } from '@kontourai/station-contracts/engine-c
 import {
   ACP_SESSION_REWOUND_CODE,
   type ApprovalMode,
+  ENGINE_APPROVAL_DECISIONS,
   type ModelLaunchCapabilities,
   NATIVE_RESUME_BINDING_METADATA_KEY,
   PROVIDER_COPILOT_SDK,
@@ -81,10 +83,9 @@ import {
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
+import type { BuiltinApprovalAdapter } from '../adapter-shape.js';
 import {
   AttachmentInputUnsupportedError,
-  type ProviderAdapterMetadata,
-  type ProviderAdapterShape,
   type ProviderInterruptTurnResult,
   type ProviderSendTurnInput,
   type ProviderSession,
@@ -296,9 +297,10 @@ function copilotHome(env: NodeJS.ProcessEnv): string {
   return env.COPILOT_HOME || join(homedir(), '.copilot');
 }
 
-export class CopilotSdkAdapter implements ProviderAdapterShape {
+export class CopilotSdkAdapter implements BuiltinApprovalAdapter {
   readonly provider = PROVIDER_COPILOT_SDK;
-  readonly metadata: ProviderAdapterMetadata = {
+  readonly metadata: BuiltinApprovalAdapter['metadata'] = {
+    approvalDecisions: ENGINE_APPROVAL_DECISIONS['copilot-sdk'],
     displayName: COPILOT_SDK_DISPLAY_NAME,
     description:
       'GitHub Copilot through the Copilot SDK, over your installed Copilot CLI (Feature Preview).',
@@ -1047,6 +1049,9 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
           toolInput: view.toolInput,
           ...(request.toolCallId ? { toolCallId: request.toolCallId } : {}),
           ...(managed ? { managedApprovalRequired: true } : {}),
+          ...(!copilotSessionGrantKey(request, record.realCwd, managed)
+            ? { singleCallApproval: true }
+            : {}),
         },
       });
     });

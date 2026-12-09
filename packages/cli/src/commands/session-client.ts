@@ -22,7 +22,10 @@ import {
   inspectAttentionRequest,
   sendExecutionMessage,
 } from '@kontourai/station-sdk/client';
-import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
+import {
+  type ToolApprovalChoiceLimits,
+  toolApprovalChoiceLimits,
+} from '@kontourai/station-shared/tool-request-preview';
 import { describeApiError, printJson, requestJson } from './core-api.js';
 import { EXIT_ON_REQUEST_FAIL, type OnRequestMode } from './model-options.js';
 import { terminalApprovalDecisions } from './operate/keys.js';
@@ -58,25 +61,17 @@ export interface CliSessionClient {
  * request` (managed) event is normalized into for CLI surfacing, regardless
  * of which dispatch path produced it.
  */
-export interface PendingRequestNotice {
+export interface PendingRequestNotice extends ToolApprovalChoiceLimits {
   requestId: string;
   requestType: string;
   title: string;
-  singleCallApproval?: true;
 }
 
-function isSingleCallApproval(payload: unknown): boolean {
-  return (
-    toolRequestSessionGrantFromPayload(
-      payload && typeof payload === 'object' && !Array.isArray(payload)
-        ? (payload as Record<string, unknown>)
-        : undefined,
-    ) === 'none'
-  );
-}
-
-export function approvalDecisionPlaceholder(singleCallApproval?: true): string {
-  return `<${terminalApprovalDecisions(singleCallApproval)
+/** Wire decisions supported by this request and its adapter. */
+export function approvalDecisionPlaceholder(
+  limits?: ToolApprovalChoiceLimits,
+): string {
+  return `<${terminalApprovalDecisions(limits)
     .map(({ decision }) => decision)
     .join('|')}>`;
 }
@@ -88,11 +83,11 @@ export function approvalDecisionPlaceholder(singleCallApproval?: true): string {
 export function buildApprovalsRespondCommand(
   threadId: string,
   requestId: string,
-  singleCallApproval?: true,
+  limits?: ToolApprovalChoiceLimits,
 ): string {
   return `station approvals respond ${shellQuote(threadId)} ${shellQuote(
     requestId,
-  )} ${approvalDecisionPlaceholder(singleCallApproval)}`;
+  )} ${approvalDecisionPlaceholder(limits)}`;
 }
 
 /**
@@ -109,13 +104,13 @@ function printPendingRequestNotice({
   requestType,
   title,
   threadId,
-  singleCallApproval,
+  ...limits
 }: PendingRequestNotice & { threadId: string }): void {
   process.stderr.write(
     `Pending ${requestType} request${
       title ? `: ${title}` : ''
     } (id: ${requestId}) on thread ${threadId} — the turn is waiting for a response.\n` +
-      `Respond: ${buildApprovalsRespondCommand(threadId, requestId, singleCallApproval)}\n`,
+      `Respond: ${buildApprovalsRespondCommand(threadId, requestId, limits)}\n`,
   );
 }
 
@@ -562,18 +557,19 @@ async function confirmPendingRequest(
       inspected.canRespond &&
       !inspected.requiresAnswers
     ) {
-      const singleCallApproval = isSingleCallApproval(candidate.payload)
-        ? true
-        : undefined;
+      const limits = toolApprovalChoiceLimits(
+        candidate.payload,
+        candidate.provider,
+      );
       return {
         requestId: candidate.requestId,
         requestType: inspected.requestType,
         title: inspected.title,
-        ...(singleCallApproval ? { singleCallApproval } : {}),
+        ...limits,
         respondCommand: buildApprovalsRespondCommand(
           sessionId,
           candidate.requestId,
-          singleCallApproval,
+          limits,
         ),
       };
     }
@@ -1187,9 +1183,7 @@ function consumeOrchestrationEvents({
                 ? event.requestType
                 : 'unknown',
             title: typeof event.title === 'string' ? event.title : '',
-            ...(isSingleCallApproval(event.payload)
-              ? { singleCallApproval: true }
-              : {}),
+            ...toolApprovalChoiceLimits(event.payload, event.provider),
           },
           typeof event.eventId === 'string' ? event.eventId : undefined,
         ) === true
@@ -1225,6 +1219,7 @@ function consumeOrchestrationEvents({
         'requestType',
         'title',
         'finishReason',
+        'provider',
       ]) {
         if (typeof raw[key] === 'string') {
           event[key] = raw[key];
@@ -1243,11 +1238,8 @@ function consumeOrchestrationEvents({
         ].includes(String(event.method))
       )
         return;
-      if (
-        event.method === 'request.opened' &&
-        isSingleCallApproval(raw.payload)
-      )
-        event.payload = { singleCallApproval: true };
+      if (event.method === 'request.opened')
+        event.payload = toolApprovalChoiceLimits(raw.payload, raw.provider);
       if (early.length >= 512 || bufferedBytes + bytes > 1024 * 1024) {
         throw new Error(
           'Chat observation exceeded its early-event buffer before acceptance. Inspect the conversation; do not retry automatically.',

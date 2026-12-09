@@ -1437,6 +1437,9 @@ export function extractPeerPendingRequestObservation(
       ...(typeof record.callerCanRespond === 'boolean'
         ? { callerCanRespond: record.callerCanRespond }
         : {}),
+      ...(record.approvalOnceUnavailable === true
+        ? { approvalOnceUnavailable: true as const }
+        : {}),
       observedAt,
     };
   }

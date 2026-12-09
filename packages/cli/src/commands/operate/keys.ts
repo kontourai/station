@@ -13,6 +13,7 @@ import {
   APPROVAL_SESSION_GRANTS_MENU_LABEL,
   approvalDecisions,
 } from '@kontourai/station-shared/input-request';
+import type { ToolApprovalChoiceLimits } from '@kontourai/station-shared/tool-request-preview';
 import type { ApprovalDecision, KeyInfo } from './types.js';
 
 export type OperateKeyBinding =
@@ -36,10 +37,14 @@ export const APPROVAL_DECISION_BY_BINDING: Partial<
   cancel: 'cancel',
 };
 
-export function terminalApprovalDecisions(singleCallApproval?: true) {
+export function terminalApprovalDecisions({
+  singleCallApproval,
+  approvalOnceUnavailable,
+}: ToolApprovalChoiceLimits = {}) {
   return approvalDecisions({
     sessionGrantLabel: APPROVAL_SESSION_GRANTS_MENU_LABEL,
     singleCallApproval,
+    canAllow: !approvalOnceUnavailable,
     includeCancel: true,
   });
 }

@@ -40,7 +40,7 @@ import {
   respondToRequest,
 } from '@kontourai/station-sdk/client';
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
-import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
+import { toolApprovalChoiceLimits } from '@kontourai/station-shared/tool-request-preview';
 import {
   optionalValueFlag,
   type ParsedCoreArgs,
@@ -71,6 +71,7 @@ interface PendingApproval {
    */
   requestEventId?: string;
   singleCallApproval?: true;
+  approvalOnceUnavailable?: true;
   title: string;
   toolName?: string;
   ageMs?: number;
@@ -217,9 +218,7 @@ function derivePendingApprovals(
         ? { requestEventId: event.eventId }
         : {}),
       title: typeof event.title === 'string' ? event.title : '',
-      ...(toolRequestSessionGrantFromPayload(payload) === 'none'
-        ? { singleCallApproval: true }
-        : {}),
+      ...toolApprovalChoiceLimits(payload, event.provider),
       toolName:
         typeof payload?.toolName === 'string' ? payload.toolName : undefined,
       ageMs: createdAt ? Date.now() - Date.parse(createdAt) : undefined,

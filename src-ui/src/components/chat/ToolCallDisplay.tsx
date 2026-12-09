@@ -18,7 +18,6 @@ import {
   type ToolRequestServerGrant,
   type ToolRequestSessionGrant,
   toolRequestGrantLabel,
-  toolRequestSessionGrant,
 } from '@kontourai/station-shared/tool-request-preview';
 import {
   memo,
@@ -157,6 +156,7 @@ export interface ToolCallData {
   approvalToolName?: string;
   /** #2915/#2916: what a session answer grants; see `MessagePart`. */
   approvalSessionGrant?: ToolRequestSessionGrant;
+  approvalOnceUnavailable?: true;
   approvalServerGrant?: ToolRequestServerGrant;
   approvalRuleGrant?: ToolRequestRuleGrant;
   approvalAllGrant?: true;
@@ -523,6 +523,9 @@ function ToolCallRow({
             }}
             onApprove={onApprove}
             contentGate={contentGate}
+            canAllowOnce={
+              contentGate.canAllowOnce ?? !toolCall.approvalOnceUnavailable
+            }
             grantToolName={grantToolName}
             serverGrant={
               contentGate.serverGrant ?? toolCall.approvalServerGrant ?? 'none'
@@ -536,17 +539,10 @@ function ToolCallRow({
               contentGate.allGrant ?? toolCall.approvalAllGrant === true
             }
             sessionGrant={
-              // Grants derive from the resolved request once it is loaded.
-              // A registry-route part (no request binding) is judged by its
-              // tool name alone. An orchestration request without the
-              // projected grant offers none: the adapter judges it from
-              // fields the name does not carry, so the name could offer a
-              // grant the adapter refuses.
+              // The request owner projects the grant, including after a content load.
               contentGate.sessionGrant ??
               toolCall.approvalSessionGrant ??
-              (toolCall.approvalThreadId
-                ? 'none'
-                : toolRequestSessionGrant({ toolName: grantToolName }))
+              'none'
             }
             summary={label}
             details={
@@ -599,19 +595,16 @@ function gatedDecisionBody(
   serverGrant: ToolRequestServerGrant,
   ruleGrant: ToolRequestRuleGrant | undefined,
   allGrant: boolean,
+  canAllowOnce: boolean,
 ) {
   const body = approvalDecisionBody(
     grantLabel,
     serverGrant === 'server' ? STATION_BROWSER_SERVER_GRANT_LABEL : undefined,
     ruleGrant?.label,
     allGrant ? SESSION_ALL_GRANT_LABEL : undefined,
+    canAllowOnce && (!gate || gate.allowable),
   );
-  return !gate || gate.allowable
-    ? body
-    : {
-        ...body,
-        options: body.options.filter((option) => option.effect === 'deny'),
-      };
+  return body;
 }
 
 /** Loading and failure of an approval's out-of-line content. */
@@ -869,6 +862,7 @@ interface ToolApprovalControlProps {
   onApprove: ToolApprovalHandler;
   /** Allow is offered only once `contentGate.allowable` (see useApprovalContent). */
   contentGate?: ApprovalContentGate;
+  canAllowOnce: boolean;
   serverGrant: ToolRequestServerGrant;
   /** The command-prefix choice, where the request offers one. */
   ruleGrant?: ToolRequestRuleGrant;
@@ -942,6 +936,7 @@ function ToolApprovalSheet({
   serverGrant,
   ruleGrant,
   allGrant = false,
+  canAllowOnce,
   contentGate,
   reference,
   onApprove,
@@ -990,6 +985,7 @@ function ToolApprovalSheet({
         serverGrant,
         ruleGrant,
         allGrant,
+        canAllowOnce,
       )}
       busy={busy}
       inFlight={inFlight}
@@ -1041,6 +1037,7 @@ function ToolApprovalButtons({
   serverGrant,
   ruleGrant,
   allGrant = false,
+  canAllowOnce,
   sessionGrant,
 }: ToolApprovalControlProps) {
   const {
@@ -1069,6 +1066,7 @@ function ToolApprovalButtons({
           serverGrant,
           ruleGrant,
           allGrant,
+          canAllowOnce,
         )}
         busy={busy}
         inFlight={phase === 'sending' || phase === 'sent'}

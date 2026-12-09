@@ -1652,7 +1652,8 @@ function samePeerPendingRequest(
     a.eventId === b.eventId &&
     a.threadId === b.threadId &&
     a.body === b.body &&
-    a.callerCanRespond === b.callerCanRespond
+    a.callerCanRespond === b.callerCanRespond &&
+    a.approvalOnceUnavailable === b.approvalOnceUnavailable
   );
 }
 
@@ -1665,6 +1666,7 @@ export interface PeerReportedPendingRequest {
   threadId?: string;
   body?: string;
   callerCanRespond?: boolean;
+  approvalOnceUnavailable?: true;
 }
 
 /** Every peer delegation Activity record's thread id starts with this. */
@@ -6099,6 +6101,9 @@ export class OrchestrationService {
             : {}),
           ...(typeof reported?.callerCanRespond === 'boolean'
             ? { callerCanRespond: reported.callerCanRespond }
+            : {}),
+          ...(reported?.approvalOnceUnavailable === true
+            ? { approvalOnceUnavailable: true as const }
             : {}),
           observedAt: new Date().toISOString(),
         }
@@ -15959,7 +15964,7 @@ export class OrchestrationService {
             );
             continue;
           }
-          event = withoutUndeclaredAllGrant(
+          event = withDeclaredApprovalLimits(
             adapter,
             event,
             this.options.logger,
@@ -17086,7 +17091,8 @@ export class OrchestrationService {
       : current.event.payload;
     return (
       opened.method === 'request.opened' &&
-      toolRequestSessionGrantFromPayload(opened.payload) === 'edit-mode'
+      toolRequestSessionGrantFromPayload(opened.payload, opened.provider) ===
+        'edit-mode'
     );
   }
 
@@ -21197,24 +21203,31 @@ function adoptionConfinement(grant: unknown): AdoptionConfinement {
  * before the event is stored, so no surface offers a grant the adapter would
  * narrow to the per-tool one.
  */
-function withoutUndeclaredAllGrant(
+function withDeclaredApprovalLimits(
   adapter: ProviderAdapterShape,
   event: CanonicalRuntimeEvent,
   logger: { warn(message: string, meta?: Record<string, unknown>): void },
 ): CanonicalRuntimeEvent {
   if (event.method !== 'request.opened') return event;
+  const declared = adapter.metadata.approvalDecisions;
   const offered = event.payload;
-  if (
-    !offered ||
-    !Object.hasOwn(offered, 'sessionGrantAll') ||
-    adapter.metadata.sessionGrantScopes?.includes('all')
-  )
+  const stripAll =
+    offered?.sessionGrantAll === true &&
+    !adapter.metadata.sessionGrantScopes?.includes('all');
+  if (!stripAll && (!declared || (declared.once && declared.session)))
     return event;
   const payload = { ...offered };
-  delete payload.sessionGrantAll;
-  logger.warn('Ignored a session-wide grant offer from an adapter without it', {
-    provider: adapter.provider,
-    threadId: event.threadId,
-  });
+  if (declared && !declared.once) payload.approvalOnceUnavailable = true;
+  if (declared && !declared.session) payload.singleCallApproval = true;
+  if (stripAll) {
+    delete payload.sessionGrantAll;
+    logger.warn(
+      'Ignored a session-wide grant offer from an adapter without it',
+      {
+        provider: adapter.provider,
+        threadId: event.threadId,
+      },
+    );
+  }
   return { ...event, payload };
 }

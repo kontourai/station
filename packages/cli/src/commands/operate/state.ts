@@ -331,7 +331,7 @@ function applyKeypress(
       focusedSession.approvals[focusedSession.selectedApprovalIndex];
     if (
       !selected ||
-      !terminalApprovalDecisions(selected.singleCallApproval).some(
+      !terminalApprovalDecisions(selected).some(
         (choice) => choice.decision === decision,
       )
     ) {

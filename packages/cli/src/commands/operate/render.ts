@@ -537,7 +537,7 @@ function renderFooter(state: OperateState): string[] {
     ? state.sessions[state.focusedThreadId]
     : undefined;
   const selected = session?.approvals[session.selectedApprovalIndex];
-  const decisions = terminalApprovalDecisions(selected?.singleCallApproval);
+  const decisions = terminalApprovalDecisions(selected);
   const legend = OPERATE_KEYBINDINGS.filter(({ binding }) => {
     const decision = APPROVAL_DECISION_BY_BINDING[binding];
     return (

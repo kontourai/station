@@ -239,6 +239,7 @@ export function ApprovalSheetProvider({
         !request.approvalContentEvent,
     );
   const bulkDecisions = approvalDecisions({
+    canAllow: approvals.every((request) => !request.approvalOnceUnavailable),
     sessionGrantLabel: 'Allow these tools for this session',
     singleCallApproval: !canTrust,
   });

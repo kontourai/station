@@ -35,6 +35,7 @@ import type {
 } from '@kontourai/station-contracts/provider';
 import {
   APPROVAL_ESCALATION_REQUIRES_RESTART_CODE,
+  ENGINE_APPROVAL_DECISIONS,
   ENGINE_MEMORY_EXHAUSTED_CODE,
   MODEL_SELECTION_RECEIPT_METADATA_KEY,
   modelSelectionReceipt,
@@ -165,6 +166,7 @@ import {
 import { errorMessage } from '../../utils/error-message.js';
 import { resolveHomeDir } from '../../utils/paths.js';
 import type {
+  BuiltinApprovalAdapter,
   ProviderAdapterShape,
   ProviderAdoptionHooks,
   ProviderDiscardSessionRecovery,
@@ -1813,7 +1815,7 @@ function claudeStationInstructionsAppended(
   );
 }
 
-export class ClaudeAdapter implements ProviderAdapterShape {
+export class ClaudeAdapter implements BuiltinApprovalAdapter {
   readonly coordinatorToolsRefresh = true as const;
   coordinatorToolsNeedSuccessor(threadId: string): boolean {
     const record = this.sessions.get(threadId);
@@ -1836,6 +1838,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     resumeIdentity: 'require-match',
   };
   readonly metadata = {
+    approvalDecisions: ENGINE_APPROVAL_DECISIONS.claude,
     // #2880: the protocol has no acknowledgement of a decision; delivery is
     // not reported.
     approvalAcknowledgement: 'none' as const,

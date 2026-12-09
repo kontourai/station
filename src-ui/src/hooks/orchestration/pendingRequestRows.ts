@@ -16,6 +16,7 @@ import {
   isSubagentApprovalRequest,
 } from '@kontourai/station-shared/runtime-event-projection';
 import {
+  toolApprovalPolicy,
   toolRequestAllGrantFromPayload,
   toolRequestFromPayload,
   toolRequestRuleGrantFromPayload,
@@ -201,10 +202,22 @@ export function unansweredApprovalRequests(
       ...(request.spilledContent || hasRuntimeEventContentRefs(args)
         ? { approvalContentEvent: request }
         : {}),
-      approvalSessionGrant: toolRequestSessionGrantFromPayload(request.payload),
-      approvalServerGrant: toolRequestServerGrantFromPayload(request.payload),
-      approvalRuleGrant: toolRequestRuleGrantFromPayload(request.payload),
-      ...(toolRequestAllGrantFromPayload(request.payload)
+      ...(!toolApprovalPolicy(request.payload, request.provider).once
+        ? { approvalOnceUnavailable: true as const }
+        : {}),
+      approvalSessionGrant: toolRequestSessionGrantFromPayload(
+        request.payload,
+        request.provider,
+      ),
+      approvalServerGrant: toolRequestServerGrantFromPayload(
+        request.payload,
+        request.provider,
+      ),
+      approvalRuleGrant: toolRequestRuleGrantFromPayload(
+        request.payload,
+        request.provider,
+      ),
+      ...(toolRequestAllGrantFromPayload(request.payload, request.provider)
         ? { approvalAllGrant: true as const }
         : {}),
     };

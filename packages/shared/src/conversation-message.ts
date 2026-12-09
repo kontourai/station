@@ -159,6 +159,7 @@ export interface MessagePart {
    * session option and label. Set only next to `approvalEventId`.
    */
   approvalSessionGrant?: ToolRequestSessionGrant;
+  approvalOnceUnavailable?: true;
   /**
    * Whether that request also offers the server-wide Station browser grant
    * (`toolRequestServerGrantFromPayload`); `'none'` or absent offers nothing.

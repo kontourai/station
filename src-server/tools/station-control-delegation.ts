@@ -99,7 +99,10 @@ import {
   StationRequestTimeoutError,
 } from '@kontourai/station-sdk/client';
 import { DelegationFileRefusal } from '@kontourai/station-shared/delegation-files';
-import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
+import {
+  type ToolApprovalChoiceLimits,
+  toolApprovalChoiceLimits,
+} from '@kontourai/station-shared/tool-request-preview';
 import { codexDelegatedGitPlan } from '../providers/adapters/codex-confinement.js';
 import {
   ACP_UNKNOWN_FAILURE_GUIDANCE,
@@ -1745,6 +1748,7 @@ export interface DelegatedTaskSnapshot {
   pendingRequest?: {
     id: string;
     singleCallApproval?: true;
+    approvalOnceUnavailable?: true;
     title?: string;
     type?: string;
     /**
@@ -4174,18 +4178,17 @@ export function snapshotFor(options: {
 /**
  * The open request's shared presentation and adapter-supplied approval scope.
  */
-function pendingRequestPresentation(event: Record<string, unknown>): {
+function pendingRequestPresentation(
+  event: Record<string, unknown>,
+): ToolApprovalChoiceLimits & {
   body?: string;
-  singleCallApproval?: true;
 } {
   const request = presentableOpenRequest(event);
   if (!request) return {};
   const body = presentOpenRequest(request).body;
   return {
     ...(body ? { body } : {}),
-    ...(toolRequestSessionGrantFromPayload(request.payload) === 'none'
-      ? { singleCallApproval: true }
-      : {}),
+    ...toolApprovalChoiceLimits(request.payload, event.provider),
   };
 }
 
@@ -5179,6 +5182,9 @@ function peerPendingRequestOf(
     ...(typeof request.body === 'string' ? { body: request.body } : {}),
     ...(typeof request.callerCanRespond === 'boolean'
       ? { callerCanRespond: request.callerCanRespond }
+      : {}),
+    ...(request.approvalOnceUnavailable === true
+      ? { approvalOnceUnavailable: true as const }
       : {}),
   };
 }

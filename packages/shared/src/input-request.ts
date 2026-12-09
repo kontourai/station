@@ -1124,6 +1124,7 @@ export function approvalDecisionBody(
   serverGrantLabel?: string,
   ruleGrantLabel?: string,
   allGrantLabel?: string,
+  canAllow?: boolean,
 ): InputRequestDecisionBody {
   return {
     kind: 'decision',
@@ -1132,6 +1133,7 @@ export function approvalDecisionBody(
       serverGrantLabel,
       ruleGrantLabel,
       allGrantLabel,
+      canAllow,
     })
       .filter((option) => option.decision !== 'cancel')
       .map(({ decision: _decision, ...option }) => option),

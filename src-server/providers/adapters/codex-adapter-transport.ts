@@ -1086,7 +1086,8 @@ export class CodexAdapterTransport {
       !record.denyApprovals &&
       codexApprovalOffersSessionWideGrant(request.method, payload) &&
       !toolRequestNeedsPerson(toolName, event.payload?.toolKind) &&
-      toolRequestSessionGrantFromPayload(event.payload) !== 'none' &&
+      toolRequestSessionGrantFromPayload(event.payload, event.provider) !==
+        'none' &&
       allowOnce !== null;
     const grantedAutoApproval =
       (allOffered && record.allGranted) ||

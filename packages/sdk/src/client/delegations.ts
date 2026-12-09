@@ -394,6 +394,7 @@ export interface DelegatedTaskPendingRequest {
   id: string;
   /** The serving Station offers approval for this call only. */
   singleCallApproval?: true;
+  approvalOnceUnavailable?: true;
   title?: string;
   type?: string;
   /** `delegatedInputAnswers`: the request's `request.opened` event id. */
