@@ -30,6 +30,52 @@ beforeEach(() => {
   }));
 });
 const request = { version: UNIFIED_SEARCH_V1, query: 'cobalt' };
+test.each([
+  { status: 400, code: 'project_not_found', kind: 'project-not-found' },
+  { status: 400, code: undefined, kind: 'unavailable' },
+  { status: 404, code: 'project_not_found', kind: 'unsupported' },
+  { status: 405, code: undefined, kind: 'unsupported' },
+])(
+  'search maps HTTP $status and $code to $kind',
+  async ({ status, code, kind }) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json(
+          { success: false, error: 'Transport detail', code },
+          { status },
+        ),
+      ),
+    );
+    await expect(
+      searchStation(scopeA.apiBase, request, options),
+    ).rejects.toMatchObject({ kind, status });
+  },
+);
+
+test('search refuses an over-limit streamed error before interpreting its code', async () => {
+  const cancel = vi.fn();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          new ReadableStream({
+            pull(controller) {
+              controller.enqueue(new Uint8Array(128 * 1024));
+            },
+            cancel,
+          }),
+          { status: 400 },
+        ),
+    ),
+  );
+  await expect(
+    searchStation(scopeA.apiBase, request, options),
+  ).rejects.toMatchObject({ kind: 'unavailable', status: 400 });
+  expect(cancel).toHaveBeenCalledOnce();
+});
+
 test('exact message page uses mandatory captured scope and rejects substituted identities or malformed pages', async () => {
   const input = { sessionId: 'historical', matchedEventId: 'exact' };
   const validPage = {

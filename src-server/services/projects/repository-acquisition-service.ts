@@ -1,7 +1,8 @@
+import type { ChildProcess } from 'node:child_process';
 import { type Dir, mkdirSync } from 'node:fs';
 import { lstat, mkdtemp, opendir, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { isAbsolute, join, resolve } from 'node:path';
+import { basename, isAbsolute, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { normalizeGitOrigin } from '@kontourai/station-contracts/git-remote-identity';
 import type {
@@ -12,15 +13,32 @@ import type {
 import { NO_GLOBAL_GIT_CONFIG_ENV } from '@kontourai/station-shared/git-no-global-config';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { z } from 'zod/v3';
-import { execGit, isLocalGitSource } from '../../utils/git-exec.js';
+import {
+  execGit,
+  isLocalGitSource,
+  spawnCancellableGit,
+} from '../../utils/git-exec.js';
+import { createLogger } from '../../utils/logger.js';
+import { isCanonicalPathWithin } from '../../utils/path-containment.js';
+import { expandTilde } from '../../utils/paths.js';
 import { JsonFileStore } from '../infra/json-store.js';
 import { readCheckoutRemotes } from './checkout-remote-reader.js';
 import { requireProjectRepository } from './git-read-repository.js';
 import { checkRepositoryConfig } from './git-repository-config.js';
 
+const logger = createLogger({ name: 'repository-acquisitions' });
+const requestIdSchema = z.string().uuid();
+const MAX_RETAINED_ACQUISITIONS = 1000;
+const SWEEP_LOCK_WAIT_MS = 25;
+const CANCEL_LOCK_WAIT_MS = 5000;
+
+function missingPath(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT';
+}
+
 export const repositoryAcquisitionRequestSchema = z
   .object({
-    requestId: z.string().uuid(),
+    requestId: requestIdSchema,
     sourceUrl: z.string().trim().min(1).max(2048),
     sourceRef: z.string().min(1).max(256).optional(),
     subdirectory: z.string().min(1).max(1024).optional(),
@@ -41,6 +59,8 @@ const recordSchema = z
       .optional(),
     canonicalRemote: z.string().min(1).optional(),
     error: z.string().max(256).optional(),
+    interrupted: z.literal(true).optional(),
+    cleanup: z.literal('pending').optional(),
     updatedAt: z.string().datetime(),
   })
   .strict();
@@ -173,8 +193,17 @@ async function workingDirectory(
 /** Domain receipt owns clone outcome; Activity may project it but cannot replace it. */
 export class RepositoryAcquisitionService {
   private readonly root: string;
+  private readonly clones = new Map<
+    string,
+    { controller: AbortController; child: ChildProcess }
+  >();
 
-  constructor(homeDir: string) {
+  constructor(
+    homeDir: string,
+    private readonly projects: () => readonly {
+      workingDirectory?: string;
+    }[] = () => [],
+  ) {
     this.root = join(homeDir, 'repository-acquisitions');
   }
 
@@ -213,7 +242,7 @@ export class RepositoryAcquisitionService {
     let inspected = 0;
     for await (const entry of directory) {
       assertCurrent();
-      if (++inspected > 1000)
+      if (++inspected > MAX_RETAINED_ACQUISITIONS)
         throw new RepositoryAcquisitionConflict(
           'Too many retained acquisitions to search. Use a retained operation ID or choose an existing folder.',
         );
@@ -266,35 +295,221 @@ export class RepositoryAcquisitionService {
     assertCurrent: () => void = () => {},
   ): Promise<RepositoryAcquisition | null> {
     assertCurrent();
-    z.string().uuid().parse(id);
+    requestIdSchema.parse(id);
     if (!this.get(id)) return null;
+    const directory = join(this.root, id);
     const release = await acquireFileMutationLockAsync(
-      join(this.root, id, 'publication.mutation'),
+      join(directory, 'publication.mutation'),
     );
     try {
       assertCurrent();
       const current = this.get(id);
-      if (!current) return null;
+      if (!current || current.phase === 'cancelled') return current;
       if (current.phase === 'ready')
         throw new RepositoryAcquisitionConflict(
           'A verified checkout is already available. Choose another source to set it aside; existing files are preserved.',
         );
-      assertCurrent();
-      if (current.phase !== 'cancelled')
-        this.cancellation(id).write({ cancelledAt: new Date().toISOString() });
-      return this.get(id);
+      const cancelledAt = new Date().toISOString();
+      this.cancellation(id).write({ cancelledAt });
+      const clone = this.clones.get(id);
+      if (
+        clone &&
+        clone.child.exitCode === null &&
+        clone.child.signalCode === null
+      )
+        clone.controller.abort();
+      this.store(id).write({
+        ...current,
+        phase: 'cancelled',
+        updatedAt: cancelledAt,
+        cleanup: 'pending',
+      });
     } finally {
       await release();
+    }
+
+    // The operation lock outlasts the tracked child and the offline verification
+    // steps. It also fences a clone started by another process on this home.
+    const finish = await acquireFileMutationLockAsync(
+      join(directory, 'operation.mutation'),
+      { timeoutMs: CANCEL_LOCK_WAIT_MS },
+    ).catch(() => undefined);
+    if (!finish) return this.get(id);
+    try {
+      assertCurrent();
+      const cancelled = this.get(id);
+      if (cancelled) await this.cleanCheckout(cancelled, assertCurrent);
+      return this.get(id);
+    } finally {
+      await finish();
+    }
+  }
+
+  /** Both callers hold operation.mutation for the checkout's whole attempt. */
+  private async removeOwnedCheckout(
+    id: string,
+    attempt: number,
+    assertCurrent: () => void,
+  ): Promise<boolean> {
+    requestIdSchema.parse(id);
+    if (!Number.isSafeInteger(attempt) || attempt < 1) return false;
+    const directory = join(this.root, id);
+    const checkout = join(directory, `checkout-${attempt}`);
+    const rootReal = await realpath(this.root);
+    const requestDir = await lstat(directory);
+    if (
+      requestDir.isSymbolicLink() ||
+      !requestDir.isDirectory() ||
+      (await realpath(directory)) !== join(rootReal, id)
+    )
+      return false;
+
+    const checkoutDir = await lstat(checkout).catch((error: unknown) => {
+      if (missingPath(error)) return null;
+      throw error;
+    });
+    if (!checkoutDir) return true;
+    if (
+      checkoutDir.isSymbolicLink() ||
+      !checkoutDir.isDirectory() ||
+      !/^checkout-\d+$/.test(basename(checkout))
+    )
+      return false;
+
+    const release = await acquireFileMutationLockAsync(
+      join(directory, 'publication.mutation'),
+      { timeoutMs: SWEEP_LOCK_WAIT_MS },
+    );
+    try {
+      const current = this.get(id);
+      if (!current || current.phase === 'ready' || current.attempt !== attempt)
+        return false;
+      const checkoutReal = await realpath(checkout);
+      for (const project of this.projects()) {
+        if (!project.workingDirectory) continue;
+        const projectReal = await realpath(
+          expandTilde(project.workingDirectory),
+        ).catch((error: unknown) => {
+          if (missingPath(error)) return null;
+          throw error;
+        });
+        if (projectReal && isCanonicalPathWithin(checkoutReal, projectReal))
+          return false;
+      }
+      assertCurrent();
+      await rm(checkout, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 200,
+      });
+      return true;
+    } finally {
+      await release();
+    }
+  }
+
+  private async cleanCheckout(
+    record: RepositoryAcquisition,
+    assertCurrent: () => void,
+  ): Promise<void> {
+    const id = record.request.requestId;
+    const removed = await this.removeOwnedCheckout(
+      id,
+      record.attempt,
+      assertCurrent,
+    ).catch(() => false);
+    assertCurrent();
+    if (!removed)
+      logger.warn('Repository acquisition checkout cleanup is pending', {
+        requestId: id,
+      });
+    const cleanup = removed ? undefined : 'pending';
+    if (cleanup === record.cleanup) return;
+
+    const release = await acquireFileMutationLockAsync(
+      join(this.root, id, 'publication.mutation'),
+      { timeoutMs: SWEEP_LOCK_WAIT_MS },
+    );
+    try {
+      assertCurrent();
+      const current = this.get(id);
+      if (
+        !current ||
+        current.phase === 'ready' ||
+        current.attempt !== record.attempt
+      )
+        return;
+      const { cleanup: _cleanup, ...receipt } = current;
+      this.store(id).write(cleanup ? { ...receipt, cleanup } : receipt);
+    } finally {
+      await release();
+    }
+  }
+
+  async reconcileInterrupted(): Promise<void> {
+    try {
+      const directory = await opendir(this.root);
+      let inspected = 0;
+      for await (const entry of directory) {
+        if (++inspected > MAX_RETAINED_ACQUISITIONS) break;
+        if (
+          !entry.isDirectory() ||
+          !requestIdSchema.safeParse(entry.name).success
+        )
+          continue;
+        const id = entry.name;
+        const release = await acquireFileMutationLockAsync(
+          join(this.root, id, 'operation.mutation'),
+          { timeoutMs: SWEEP_LOCK_WAIT_MS },
+        ).catch(() => undefined);
+        if (!release) continue;
+        try {
+          let record = this.get(id);
+          if (record?.phase === 'acquiring') {
+            record = await this.publish(
+              {
+                ...record,
+                phase: 'failed',
+                interrupted: true,
+                error: 'The clone stopped when Station restarted.',
+                updatedAt: new Date().toISOString(),
+                cleanup: 'pending',
+              },
+              () => {},
+              SWEEP_LOCK_WAIT_MS,
+            );
+          }
+          if (
+            record &&
+            record.phase !== 'ready' &&
+            (record.cleanup === 'pending' || record.phase === 'cancelled')
+          ) {
+            await this.cleanCheckout(record, () => {});
+          }
+        } catch {
+          logger.warn('Repository acquisition could not be reconciled', {
+            requestId: id,
+          });
+        } finally {
+          await release();
+        }
+      }
+    } catch (error) {
+      if (!missingPath(error))
+        logger.warn('Repository acquisitions could not be scanned');
     }
   }
 
   private async publish(
     record: RepositoryAcquisition,
     assertCurrent: () => void,
+    timeoutMs?: number,
   ): Promise<RepositoryAcquisition> {
     const id = record.request.requestId;
     const release = await acquireFileMutationLockAsync(
       join(this.root, id, 'publication.mutation'),
+      { timeoutMs },
     );
     try {
       assertCurrent();
@@ -513,13 +728,25 @@ export class RepositoryAcquisitionService {
         ];
         if (request.sourceRef) args.push('--branch', request.sourceRef);
         args.push('--', request.sourceUrl, checkoutPath);
-        assertCurrent();
-        await execGit(args, {
-          assertCurrent,
-          cwd: directory,
-          timeout: 120000,
-          hardening: { allowFileProtocol: isLocalGitSource(request.sourceUrl) },
-        });
+        const controller = new AbortController();
+        const { child, completed } = spawnCancellableGit(
+          args,
+          {
+            assertCurrent,
+            cwd: directory,
+            timeout: 120000,
+            hardening: {
+              allowFileProtocol: isLocalGitSource(request.sourceUrl),
+            },
+          },
+          controller.signal,
+        );
+        this.clones.set(request.requestId, { controller, child });
+        try {
+          await completed;
+        } finally {
+          this.clones.delete(request.requestId);
+        }
         assertCurrent();
         const afterClone = this.get(request.requestId);
         if (afterClone?.phase === 'cancelled') return afterClone;

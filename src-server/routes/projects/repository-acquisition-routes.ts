@@ -1,11 +1,14 @@
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
-import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
+import {
+  isOperatorAtHostNotAgent,
+  isOperatorInPersonNotAgent,
+} from '../../security/coding-authority.js';
 import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
 import {
   RepositoryAcquisitionConflict,
   RepositoryAcquisitionInputError,
-  RepositoryAcquisitionService,
+  type RepositoryAcquisitionService,
   repositoryAcquisitionRequestSchema,
 } from '../../services/projects/repository-acquisition-service.js';
 import {
@@ -16,12 +19,12 @@ import { getBody, param, validate } from '../schemas/schemas.js';
 
 /** Acquisition uses this host's Git credentials; only its operator may invoke it. */
 export function createRepositoryAcquisitionRoutes(
-  homeDir: string,
+  service: RepositoryAcquisitionService,
   mayDiscover: (request: Request) => boolean = isOperatorInPersonNotAgent,
   catalog = new RepositoryProviderCatalog(),
+  mayCancelOrRetry: (request: Request) => boolean = isOperatorAtHostNotAgent,
 ) {
   const app = new Hono();
-  const service = new RepositoryAcquisitionService(homeDir);
   app.get('/repository-providers/:provider', async (c) => {
     if (!mayDiscover(c.req.raw)) return denied(c);
     const provider = z
@@ -124,9 +127,12 @@ export function createRepositoryAcquisitionRoutes(
     validate(repositoryAcquisitionRequestSchema),
     async (c) => {
       const current = () => mayDiscover(c.req.raw) && !c.req.raw.signal.aborted;
+      if (!current()) return denied(c);
       try {
+        // The window may lose its response after asking Station to clone.
+        // Keep checking operator authority while settling the saved operation.
         const data = await service.acquire(getBody(c), false, () => {
-          if (!current())
+          if (!mayDiscover(c.req.raw))
             throw new Error('Repository acquisition authority ended.');
         });
         if (!current()) return denied(c);
@@ -160,7 +166,8 @@ export function createRepositoryAcquisitionRoutes(
   });
   app.post('/repository-acquisitions/:id/cancel', async (c) => {
     try {
-      const current = () => mayDiscover(c.req.raw) && !c.req.raw.signal.aborted;
+      const current = () =>
+        mayCancelOrRetry(c.req.raw) && !c.req.raw.signal.aborted;
       const data = await service.cancel(param(c, 'id'), () => {
         if (!current())
           throw new Error('Repository cancellation authority ended.');
@@ -169,19 +176,22 @@ export function createRepositoryAcquisitionRoutes(
       return data
         ? guardProjectResponse(
             c.json({ success: true, data }),
-            async () => mayDiscover(c.req.raw) && !c.req.raw.signal.aborted,
+            async () =>
+              mayCancelOrRetry(c.req.raw) && !c.req.raw.signal.aborted,
           )
         : c.json(
             { success: false, error: 'Repository acquisition was not found.' },
             404,
           );
     } catch (error) {
-      if (!mayDiscover(c.req.raw) || c.req.raw.signal.aborted) return denied(c);
+      if (!mayCancelOrRetry(c.req.raw) || c.req.raw.signal.aborted)
+        return denied(c);
       return failure(c, error);
     }
   });
   app.post('/repository-acquisitions/:id/retry', async (c) => {
-    const current = () => mayDiscover(c.req.raw) && !c.req.raw.signal.aborted;
+    const current = () =>
+      mayCancelOrRetry(c.req.raw) && !c.req.raw.signal.aborted;
     if (!current()) return denied(c);
     try {
       const saved = service.get(param(c, 'id'));
@@ -191,7 +201,7 @@ export function createRepositoryAcquisitionRoutes(
           404,
         );
       const data = await service.acquire(saved.request, true, () => {
-        if (!current())
+        if (!mayCancelOrRetry(c.req.raw))
           throw new Error('Repository acquisition authority ended.');
       });
       if (!current()) return denied(c);
@@ -199,7 +209,8 @@ export function createRepositoryAcquisitionRoutes(
         current(),
       );
     } catch (error) {
-      if (!mayDiscover(c.req.raw) || c.req.raw.signal.aborted) return denied(c);
+      if (!mayCancelOrRetry(c.req.raw) || c.req.raw.signal.aborted)
+        return denied(c);
       return failure(c, error);
     }
   });

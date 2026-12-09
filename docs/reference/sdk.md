@@ -2117,10 +2117,13 @@ read-only. Both require a host-captured scope matching `apiBase`, rejecting abse
 or mismatched scopes before transport. Older servers return `UnifiedSearchRequestError.kind: 'unsupported'`
 on 404/405, never fabricated empty results.
 
-`filters.projectId` names a Project by its id or its slug. The server resolves
-it to the slug that Tasks and messages are scoped by, and answers `400` for one
-that names no Project rather than an empty result. A Project whose slug starts
-with another's is a different Project.
+`filters.projectId` accepts the id or slug of a Project the caller can read.
+Tasks match either stored form. Messages use the Project's slug and retain
+their conversation read scope. A missing or unreadable Project answers
+`400 project_not_found`, exposed as
+`UnifiedSearchRequestError.kind: 'project-not-found'`. A 400 without this code,
+including on older Stations, still reads as `'unavailable'`. Unfiltered Task
+search and Task open also respect the caller's readable Projects.
 
 Import `searchStation`, `resolveSearchOpen`, and `UnifiedSearchRequestError`
 from `@kontourai/station-sdk/client`. The root `@kontourai/station-sdk` entry

@@ -93,6 +93,7 @@ export function GlobalFind({
   onFilter,
   ready,
   search,
+  searchFailure,
   rows,
   scope,
   opening,
@@ -111,6 +112,7 @@ export function GlobalFind({
   onFilter: (filter: FindFilter) => void;
   ready: boolean;
   search: ReturnType<typeof useUnifiedSearchQuery>;
+  searchFailure: ReactNode;
   rows: UnifiedSearchResult[];
   scope: ReturnType<typeof useHostRequestAuthorityScope>;
   opening: boolean;
@@ -511,14 +513,7 @@ export function GlobalFind({
           description="Sign in to search Tasks and messages."
         />
       )}
-      {ready && (search.isError || search.data?.state === 'unavailable') && (
-        <ErrorState
-          title="Work search unavailable"
-          action={
-            <Button onClick={() => void search.refetch()}>Retry search</Button>
-          }
-        />
-      )}
+      {searchFailure}
       {wantChats && inventory.isFetching && (
         <SkeletonBlock count={1} label="Loading chats" />
       )}

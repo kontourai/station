@@ -4,12 +4,11 @@ import {
   type ProjectStartIntent,
 } from '@kontourai/station-contracts/project';
 import {
-  applyProjectLayout,
   StationHttpError,
   useCreateProjectMutation,
   useFileSystemBrowseQuery,
 } from '@kontourai/station-sdk';
-import { type FormEvent, useEffect } from 'react';
+import { type FormEvent, useEffect, useRef } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
   bindProjectContinuation,
@@ -71,14 +70,11 @@ interface CreatedProject {
   startIntent?: ProjectStartIntent;
   recoveryKey?: string;
   slug: string;
-  layoutId: string | null;
-  layoutSlug?: string;
   creationRequestId?: string;
 }
 
 interface UseNewProjectSubmitOptions {
   startIntent?: ProjectStartIntent;
-  apiBase: string;
   isOpen: boolean;
   continuationId?: string | null;
   /** The slug the draft currently derives; a refusal older than it is stale. */
@@ -95,7 +91,6 @@ interface UseNewProjectSubmitOptions {
   }) => Promise<ProjectNameConflict | null>;
   onComplete: (
     slug: string,
-    layoutSlug?: string,
     startIntent?: ProjectStartIntent,
   ) => void | Promise<void>;
 }
@@ -117,12 +112,8 @@ function isTakenNameRefusal(error: unknown, name: string): boolean {
   );
 }
 
-/**
- * Creates once, then retains the returned identity until its optional starter
- * layout is applied. A retry never repeats the creation POST.
- */
+/** Creates once and retains the exact request until the Project can be opened. */
 export function useNewProjectSubmit({
-  apiBase,
   isOpen,
   continuationId,
   derivedSlug,
@@ -147,18 +138,12 @@ export function useNewProjectSubmit({
   );
   const [createdProject, setCreatedProject] =
     useProjectDraftState<CreatedProject | null>(null, recoveryKey);
-  const [applyingStarter, setApplyingStarter] = useProjectDraftState(
+  const [submitting, setSubmitting] = useProjectDraftState(
     false,
     livePartition,
   );
-  const [checkingDirectory, setCheckingDirectory] = useProjectDraftState(
-    false,
-    livePartition,
-  );
-  const [finishing, setFinishing] = useProjectDraftState(false, livePartition);
-  const [checkingSlug, setCheckingSlug] = useProjectDraftState(
-    false,
-    livePartition,
+  const activeSubmission = useRef<{ partition: string | undefined } | null>(
+    null,
   );
   const [error, setError] = useProjectDraftState<string | null>(
     null,
@@ -168,34 +153,28 @@ export function useNewProjectSubmit({
     useProjectDraftState<RejectedDirectory | null>(null, livePartition);
   const [rejectedSlug, setRejectedSlug] =
     useProjectDraftState<RejectedSlug | null>(null, livePartition);
-  const recovery = useProjectCreationRecovery(
-    isOpen,
-    createProjectMutation.isPending || applyingStarter || finishing,
-  );
+  const sending = submitting || createProjectMutation.isPending;
+  const recovery = useProjectCreationRecovery(isOpen, sending);
   const outcome = recovery.outcome;
-  const recoveredProject: CreatedProject | null =
-    outcome?.phase === 'created' && outcome.project && recovery.pending
-      ? {
-          id: outcome.project.id,
-          slug: outcome.project.slug,
-          continuationId: recovery.pending.continuationId,
-          layoutId: recovery.pending.starterLayoutId,
-          startIntent: recovery.pending.startIntent ?? 'workspace',
-          ...(outcome.starter?.phase === 'applied'
-            ? { layoutSlug: outcome.starter.layoutSlug }
-            : {}),
-          recoveryKey,
-          creationRequestId: recovery.pending.requestId,
-        }
-      : null;
+  function fromRecovery(result = outcome): CreatedProject | null {
+    const pending = recovery.pending;
+    if (result?.phase !== 'created' || !result.project || !pending) return null;
+    return {
+      id: result.project.id,
+      slug: result.project.slug,
+      continuationId: pending.continuationId,
+      startIntent: pending.startIntent ?? 'workspace',
+      recoveryKey,
+      creationRequestId: pending.requestId,
+    };
+  }
+  const recoveredProject = fromRecovery();
   const resumable = recoveredProject ?? createdProject;
 
   useEffect(() => {
     if (!isOpen) {
       setCreatedProject(null);
-      setApplyingStarter(false);
-      setCheckingDirectory(false);
-      setCheckingSlug(false);
+      setSubmitting(false);
       setError(null);
       setRejectedDirectory(null);
       setRejectedSlug(null);
@@ -203,9 +182,7 @@ export function useNewProjectSubmit({
   }, [
     isOpen,
     setCreatedProject,
-    setApplyingStarter,
-    setCheckingDirectory,
-    setCheckingSlug,
+    setSubmitting,
     setError,
     setRejectedDirectory,
     setRejectedSlug,
@@ -254,6 +231,14 @@ export function useNewProjectSubmit({
     draft: ProjectDraft,
   ) {
     event.preventDefault();
+    if (
+      activeSubmission.current &&
+      activeSubmission.current.partition === livePartition
+    )
+      return;
+    const run = { partition: livePartition };
+    activeSubmission.current = run;
+    setSubmitting(true);
     setError(null);
     // True only while the creation POST itself is in flight: a 409 from there
     // is a possible name collision, a 409 from a later step is not.
@@ -263,7 +248,7 @@ export function useNewProjectSubmit({
     try {
       if (createdProject && createdProject.recoveryKey !== recoveryKey)
         throw new Error(
-          'Station access changed. Return to the Station account that created this Project to finish its starter.',
+          'Station access changed. Return to the Station account that created this Project.',
         );
       let project = resumable;
       const retained = recovery.pending;
@@ -278,12 +263,21 @@ export function useNewProjectSubmit({
         readProjectContinuationDraft(authority, continuationId)
           ? continuationId
           : undefined;
+      let confirmedOutcome = outcome;
+      if (
+        !project &&
+        retained &&
+        (outcome?.phase === 'uncertain' || !outcome)
+      ) {
+        const inspected = await recovery.operation.refetch();
+        confirmedOutcome = inspected.data;
+        if (inspected.isError || !confirmedOutcome)
+          throw new Error("Couldn't read the saved setup.");
+        project = fromRecovery(confirmedOutcome);
+      }
       if (!project) {
         if (!retained && normalizedDirectory) {
-          setCheckingDirectory(true);
-          const directoryProblem = await checkDirectory().finally(() =>
-            setCheckingDirectory(false),
-          );
+          const directoryProblem = await checkDirectory();
           if (directoryProblem) {
             setRejectedDirectory({
               path: normalizedDirectory,
@@ -295,10 +289,7 @@ export function useNewProjectSubmit({
         }
 
         if (!retained && verifySlugAvailability) {
-          setCheckingSlug(true);
-          const nameConflict = await verifySlugAvailability(draft).finally(() =>
-            setCheckingSlug(false),
-          );
+          const nameConflict = await verifySlugAvailability(draft);
           if (nameConflict) {
             setRejectedSlug({ slug: draft.slug, conflict: nameConflict });
             return;
@@ -310,13 +301,12 @@ export function useNewProjectSubmit({
           throw new Error(
             'Station access changed. Retry this Project on the selected Station.',
           );
-        if (outcome?.phase === 'uncertain' || outcome?.phase === 'unavailable')
-          throw new Error(
-            'The saved Project creation is unresolved or unavailable. Inspect its result or set this setup aside before starting another.',
-          );
+        if (confirmedOutcome?.phase === 'uncertain')
+          throw new Error("Station couldn't confirm the project was created.");
+        if (confirmedOutcome?.phase === 'unavailable')
+          throw new Error('The original Project is no longer available.');
         const pending = await recovery.prepare(
           selectedDraft,
-          null,
           startIntent,
           formContinuationId,
         );
@@ -327,18 +317,14 @@ export function useNewProjectSubmit({
             ? {
                 ...pending.draft,
                 creationRequestId: pending.requestId,
-                starterLayoutId: pending.starterLayoutId,
               }
             : selectedDraft,
         );
         creating = false;
-        // Retained with the created identity so a retry applies the SAME
-        // starter this attempt chose, even if the picker moves underneath.
         project = {
           id: created.id,
           slug: created.slug,
           continuationId: pending ? pending.continuationId : formContinuationId,
-          layoutId: pending ? pending.starterLayoutId : null,
           startIntent: pending?.startIntent ?? startIntent,
           recoveryKey,
           ...(pending ? { creationRequestId: pending.requestId } : {}),
@@ -351,58 +337,18 @@ export function useNewProjectSubmit({
         (authority && !authority.isCurrent())
       ) {
         throw new Error(
-          'Station access changed. Return to the Station account that created this Project to finish its starter.',
+          'Station access changed. Return to the Station account that created this Project.',
         );
       }
       if (authority && project.continuationId && project.id)
         bindProjectContinuation(authority, project.continuationId, project.id);
 
-      if (project.layoutId && !project.layoutSlug) {
-        const layoutId = project.layoutId;
-        setApplyingStarter(true);
-        try {
-          const layout = await applyProjectLayout(
-            apiBase,
-            project.slug,
-            layoutId,
-            {
-              ...(authority ? { requestScope: authority } : {}),
-              ...(project.creationRequestId
-                ? {
-                    creationRequestId: project.creationRequestId,
-                    retryUncertain: Boolean(
-                      outcome?.phase === 'created' &&
-                        outcome.starter?.phase === 'uncertain',
-                    ),
-                  }
-                : {}),
-            },
-          );
-          project = { ...project, layoutSlug: layout.slug };
-          setCreatedProject(project);
-        } finally {
-          setApplyingStarter(false);
-        }
-      }
-
-      if (authority && !authority.isCurrent())
-        throw new Error(
-          'Station access changed after setup. Return to the Station account that created this Project.',
-        );
-      setFinishing(true);
-      try {
-        if (project.startIntent && project.startIntent !== 'workspace')
-          await onComplete(
-            project.slug,
-            project.layoutSlug,
-            project.startIntent,
-          );
-        else await onComplete(project.slug, project.layoutSlug);
-        if (project.creationRequestId)
-          recovery.clear(project.creationRequestId);
-      } finally {
-        setFinishing(false);
-      }
+      if (project.startIntent && project.startIntent !== 'workspace')
+        await onComplete(project.slug, project.startIntent);
+      else await onComplete(project.slug);
+      if (project.creationRequestId) recovery.clear(project.creationRequestId);
+      setCreatedProject(null);
+      return true;
     } catch (err: unknown) {
       // The creation POST is the authority on a taken name. When it refuses
       // with a 409, ask the server's list again and show the same Name taken
@@ -434,15 +380,32 @@ export function useNewProjectSubmit({
           return;
         }
       }
+      if (
+        creating &&
+        attemptedRequestId &&
+        !recovery.pending &&
+        err instanceof StationHttpError &&
+        [400, 403, 413, 422].includes(err.status)
+      ) {
+        try {
+          recovery.clear(attemptedRequestId);
+        } catch (error) {
+          setError(userFacingErrorMessage(error));
+          return;
+        }
+      }
       setError(userFacingErrorMessage(err));
+    } finally {
+      if (activeSubmission.current === run) {
+        activeSubmission.current = null;
+        setSubmitting(false);
+      }
     }
   }
 
   return {
     hasCreatedProject: resumable !== null,
-    canOpenCreatedProject: Boolean(
-      resumable && (!resumable.layoutId || resumable.layoutSlug),
-    ),
+    canOpenCreatedProject: resumable !== null,
     hasRecoveryIntent: Boolean(recovery.pending) || recovery.corrupt,
     recovery,
     recoveryBusy: Boolean(recovery.pending && recovery.operation.isFetching),
@@ -489,11 +452,6 @@ export function useNewProjectSubmit({
         ? rejectedSlug.conflict
         : null,
     submit,
-    submitting:
-      createProjectMutation.isPending ||
-      applyingStarter ||
-      checkingDirectory ||
-      checkingSlug ||
-      finishing,
+    submitting: sending,
   };
 }

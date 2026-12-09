@@ -23,6 +23,9 @@ let active: { apiBase: string; authorityKey: string; isCurrent: () => boolean };
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => active,
 }));
+vi.mock('../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => 'Fixture Station',
+}));
 const clients: QueryClient[] = [];
 const reply = (data: unknown, status = 200) =>
   new Response(JSON.stringify({ success: status === 200, data }), {
@@ -152,6 +155,57 @@ function mount(
     </QueryClientProvider>,
   );
 }
+test('an unknown Project names the scope problem without a Retry', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json(
+        {
+          success: false,
+          error: 'Unknown project',
+          code: 'project_not_found',
+        },
+        { status: 400 },
+      ),
+    ),
+  );
+  mount(undefined, 'missing');
+  expect(
+    await screen.findByText("Can't find that project on this Station."),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+});
+
+test('search rows use the labeled field and show Partial for the source that returned them', async () => {
+  const page = search();
+  page.sources[1]!.state = 'partial';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => reply(page)),
+  );
+  mount(undefined, 'alpha');
+  expect(
+    screen.getByRole('combobox', { name: "Search this Project's work" }),
+  ).toBeTruthy();
+  const result = await screen.findByRole('option');
+  expect(result.classList.contains('menu-row')).toBe(true);
+  expect(within(result).getByText('Partial')).toBeTruthy();
+});
+
+test('an unavailable search retries on the same Station', async () => {
+  const transport = vi
+    .fn()
+    .mockImplementationOnce(async () => reply({}, 503))
+    .mockImplementationOnce(async () => reply(search()));
+  vi.stubGlobal('fetch', transport);
+  mount();
+  expect(
+    await screen.findByText("Couldn't search Fixture Station"),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('option')).toBeTruthy();
+});
+
 test('server-ranked message survives local text mismatch, names partial source, resolves exact event and pages canonical text', async () => {
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input)).pathname;
@@ -355,12 +409,10 @@ test('a new query never inherits completed source or empty verdicts during debou
   vi.stubGlobal('fetch', fetch);
   mount();
   await screen.findByRole('option');
-  expect(screen.getByText('Tasks: available')).toBeTruthy();
   fireEvent.change(screen.getByRole('combobox'), {
     target: { value: 'new query' },
   });
   expect(screen.queryByRole('option')).toBeNull();
-  expect(screen.queryByText('Tasks: available')).toBeNull();
   expect(screen.queryByText('No matching work on this Station')).toBeNull();
   await waitFor(() => expect(finish).toBeTypeOf('function'));
   expect(screen.queryByText('No matching work on this Station')).toBeNull();
@@ -568,9 +620,7 @@ test('a Station-wide work search outage reports unavailable with a retry while c
     }),
   );
   mount(undefined, undefined, findShell);
-  expect(
-    await screen.findByRole('button', { name: 'Retry search' }),
-  ).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy();
   expect(screen.queryByText('No matches')).toBeNull();
   fireEvent.click(screen.getByRole('option', { name: /Cobalt action/i }));
   expect(findShell.runCommand).toHaveBeenCalledWith(

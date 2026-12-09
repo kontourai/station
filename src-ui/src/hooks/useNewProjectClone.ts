@@ -1,5 +1,5 @@
 import type { RepositoryAcquisitionRequest } from '@kontourai/station-contracts/project';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   looksLikeGitUrl,
   normalizeWorkingDirectory,
@@ -50,7 +50,7 @@ export function useNewProjectClone({
   state: NewProjectModalState;
   scope: HostScope;
   /** Makes the project once its folder is ready. */
-  createProject: () => void;
+  createProject: () => Promise<boolean | undefined> | undefined;
 }) {
   const { draft } = state;
   const { setCloneRef, setCloneSubdirectory, setCloneUrl } = draft;
@@ -67,8 +67,58 @@ export function useNewProjectClone({
   const acquisition = useRepositoryAcquisition({
     scope,
     onRestoreSource: restoreSource,
+    newProject: true,
   });
-  const { clear, record } = acquisition;
+  const { clear, record, restored, cancel: cancelMutation } = acquisition;
+  const [stopRequested, setStopRequested] = useState(false);
+  const [notice, setNotice] = useState('');
+  const restoredRequest = useRef('');
+  const restoreId = restored.setup?.requestId;
+  const {
+    setName,
+    setNameTouched,
+    setDescription,
+    setIcon,
+    setIconDisabled,
+    setDefaultEnvironment,
+    setSource,
+    setStartIntent,
+  } = draft;
+
+  useEffect(() => {
+    const setup = restored.setup;
+    if (
+      !setup ||
+      restoredRequest.current === setup.requestId ||
+      state.submission.hasRecoveryIntent
+    )
+      return;
+    restoredRequest.current = setup.requestId;
+    setName(setup.name);
+    setNameTouched(true);
+    setDescription(setup.description);
+    setIcon(setup.icon);
+    setIconDisabled(setup.iconDisabled);
+    setDefaultEnvironment(setup.defaultEnvironment);
+    setSource('clone');
+    setStartIntent('workspace');
+  }, [
+    restored.setup,
+    setName,
+    setNameTouched,
+    setDescription,
+    setIcon,
+    setIconDisabled,
+    setDefaultEnvironment,
+    setSource,
+    setStartIntent,
+    state.submission.hasRecoveryIntent,
+  ]);
+
+  useEffect(() => {
+    if (record && (!draft.cloneUrl || restoreId === record.request.requestId))
+      restoreSource(record.request);
+  }, [record, draft.cloneUrl, restoreId, restoreSource]);
   const [malformed, setMalformed] = useState(false);
   // The clone Create started. It is the attempt only while that operation is
   // the retained one: a failure or a change of source forgets the operation,
@@ -132,8 +182,10 @@ export function useNewProjectClone({
   const operationAbsent = operationStatus === 404;
   const failure: CloneFailure | null = (() => {
     if (!active) return null;
-    const failedRecord = acquisition.failedRecord;
-    if (failedRecord)
+    const failedRecord =
+      acquisition.failedRecord ??
+      (record?.phase === 'failed' ? record : undefined);
+    if (failedRecord && !failedRecord.interrupted)
       return {
         title: COULDNT_CLONE,
         details: [
@@ -170,23 +222,101 @@ export function useNewProjectClone({
     return null;
   })();
 
-  // A finished clone continues the attempt Create started.
+  async function submitCheckout() {
+    if (await createProject()) clear();
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each admitted checkout starts at most one creation.
   useEffect(() => {
-    if (!creating || !adopted) return;
+    if (
+      !creating ||
+      !adopted ||
+      stopRequested ||
+      state.submission.hasRecoveryIntent
+    )
+      return;
     setCreatingId('');
-    createProject();
-  }, [adopted, creating, createProject]);
+    void submitCheckout();
+  }, [adopted, creating, stopRequested, state.submission.hasRecoveryIntent]);
+
+  // Keep the pending intent through the admission read. An acquisition may
+  // finish before the cancel reaches the host. Its checkout remains usable.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the guards consume each stop intent once.
+  useEffect(() => {
+    if (record?.phase === 'cancelled') {
+      if (stopRequested && cancelMutation.isPending) return;
+      setStopRequested(false);
+      setCreatingId('');
+      if (active) setNotice('Clone stopped. Nothing was created.');
+      clear();
+      return;
+    }
+    if (!stopRequested) return;
+    if (record?.phase === 'ready' || cancelMutation.isError) {
+      setStopRequested(false);
+      setNotice(
+        record?.phase === 'ready'
+          ? 'The clone finished before it could be stopped. No project was created.'
+          : "Station couldn't confirm the clone stopped.",
+      );
+      return;
+    }
+    if (record && cancelMutation.isIdle) {
+      cancelMutation.mutate();
+    } else if (!record && acquisition.acquire.isError) {
+      setStopRequested(false);
+      setNotice("Station couldn't confirm the clone stopped.");
+    }
+  }, [
+    active,
+    record,
+    stopRequested,
+    cancelMutation.status,
+    acquisition.acquire.isError,
+  ]);
 
   const cloning =
     active &&
     (acquisition.acquire.isPending ||
-      record?.phase === 'acquiring' ||
-      (creating && !failure));
+      stopRequested ||
+      (creating &&
+        !failure &&
+        !record?.interrupted &&
+        record?.phase !== 'cancelled'));
+  const cloneStep: 'check' | 'clone' =
+    record?.phase === 'acquiring' ? 'clone' : 'check';
+  const interrupted =
+    active &&
+    !acquisition.acquire.isPending &&
+    record?.phase === 'failed' &&
+    record.interrupted === true;
+  const recovering =
+    (Boolean(restored.setup) || Boolean(restored.corrupt)) &&
+    !state.submission.hasRecoveryIntent;
+
+  function cancel() {
+    cancelMutation.reset();
+    setCreatingId('');
+    setStopRequested(true);
+  }
 
   /** Create, for a clone: starts it, or goes on to the project if it is done. */
   function create() {
+    setNotice('');
     if (adopted) {
-      createProject();
+      void submitCheckout();
+      return;
+    }
+    if (
+      interrupted ||
+      (recovering && record?.phase === 'failed') ||
+      (acquisition.requestId &&
+        acquisition.acquire.isError &&
+        failure &&
+        !failure.startFresh)
+    ) {
+      setCreatingId(acquisition.requestId);
+      acquisition.retry();
       return;
     }
     if (!looksLikeGitUrl(draft.cloneUrl)) {
@@ -194,25 +324,23 @@ export function useNewProjectClone({
       return;
     }
     setMalformed(false);
-    if (
-      acquisition.requestId &&
-      acquisition.acquire.isError &&
-      failure &&
-      !failure.startFresh
-    ) {
-      setCreatingId(acquisition.requestId);
-      acquisition.retry();
-    } else {
-      // A clone the Station has no record of is forgotten, not asked after.
-      if (acquisition.requestId) clear();
-      setCreatingId(
-        acquisition.begin({
+    if (acquisition.requestId) clear();
+    setCreatingId(
+      acquisition.begin(
+        {
           sourceUrl: draft.cloneUrl,
           sourceRef: draft.cloneRef,
           subdirectory: draft.cloneSubdirectory,
-        }),
-      );
-    }
+        },
+        {
+          name: draft.resolvedName,
+          description: draft.description,
+          icon: draft.icon,
+          iconDisabled: draft.iconDisabled,
+          defaultEnvironment: draft.defaultEnvironment,
+        },
+      ),
+    );
   }
 
   /** An address that is there and is not a Git URL: said before any request. */
@@ -235,6 +363,7 @@ export function useNewProjectClone({
     if (next.subdirectory !== undefined)
       setCloneSubdirectory(next.subdirectory);
     setMalformed(false);
+    setNotice('');
     setCreatingId('');
     clear();
     if (draft.repositoryAcquisition) {
@@ -245,11 +374,17 @@ export function useNewProjectClone({
 
   return {
     acquisition,
+    cancel,
     changeSource,
     checkUrl,
+    cloneStep,
     cloning,
     create,
     failure,
+    interrupted,
+    notice,
+    recovering,
+    stopRequested,
     malformed,
     malformedUrl,
     /** True once a clone has produced the folder the project will use. */

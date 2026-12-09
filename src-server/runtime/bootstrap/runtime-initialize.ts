@@ -189,6 +189,10 @@ import { installManagedVoltAgentObservability } from './voltagent-observability.
 type RuntimeFramework = VoltAgentFramework | StrandsFramework;
 
 export interface InitializeRuntimeDeps {
+  repositoryAcquisitions?: Pick<
+    import('../../services/projects/repository-acquisition-service.js').RepositoryAcquisitionService,
+    'reconcileInterrupted'
+  >;
   getReviewedTariffConfiguration?: () =>
     | ReviewedTariffConfigurationService
     | undefined;
@@ -1159,6 +1163,7 @@ export async function initializeRuntime(
     createUsageAggregator: usageAggregator ? () => usageAggregator : undefined,
     orchestrationUsageRef,
     runStartupMigrations,
+    repositoryAcquisitions: deps.repositoryAcquisitions,
     checkBedrockCredentials:
       process.env.STATION_E2E_FIRST_RUN === '1'
         ? async () => false

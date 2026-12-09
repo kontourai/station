@@ -79,8 +79,8 @@ On a phone: The same sheet, with the source choices compacted to icon tiles and 
 On a phone: No separate phone layout is specified. It is the same sheet as New project.
 
 1. **The header names the project and the source.** _(copy; slice 3.2)_
-2. **Four steps: Check the repository, Clone (spinner and elapsed time), Create the project, Set up Chats and Tasks.** This turns two hidden requests into visible progress. Today the button renders empty. _(new screen state; slice 3.2)_
-3. **"Cancel clone" uses the existing cancel action. There is no Close button while setup runs.** Today a bad Git URL replaces the form with an operation id and polls forever, with no way out. _(layout; slice 3.2)_
+2. **Three steps for Clone from Git: Check the repository, Clone (spinner and elapsed time), Create the project.** Amended while building [#5431](https://github.com/kontourai/station/issues/5431). Built-in views need no per-project apply (slice 3.3), so the fourth step had no work. _(new screen state; slice 3.2)_
+3. **"Cancel clone" ends the clone and removes the partial copy.** The Close button is hidden while setup runs (see [#4027](https://github.com/kontourai/station/issues/4027)). _(layout; slice 3.2)_
 4. **The hint says "Keep this window open until setup finishes. If it closes early, New project offers to finish the setup next time."** Creation is driven by the browser today, and the saved recovery reopens the dialog. _(copy; slice 3.2)_
 5. **Not specified for the first release: "Close this window, Station keeps going."** It needs the server to run the whole sequence (acquire, create, views) as one tracked operation, with the project appearing in the sidebar when done. _(server work, new screen state; slice 3.2)_
 
@@ -88,7 +88,7 @@ On a phone: No separate phone layout is specified. It is the same sheet as New p
 
 1. **The same step list, with what succeeded ticked and the one unfinished step explained.** Keeps the recovery panel, which works, but replaces "Saved setup… Starter: Tasks / Check setup / Retry layout" with plain steps. _(copy, layout; slice 3.2)_
 2. **Primary "Finish setup", plus "Open project anyway". "Set this aside" stays as a link.** The same actions as today, named for what they do. _(copy; slice 3.2)_
-3. **If built-in views need no per-project apply, this screen is reached only by an interrupted clone.** This depends on the backend check on the New project screen. _(backend check first; slice 3.2)_
+3. **Recovery covers an interrupted clone or a project creation that Station could not confirm.** An interrupted clone leaves no reusable checkout. Reuse for earlier verified checkouts stays in Project settings. _(backend check first; slice 3.2)_
 
 ### `projects-06` Brand new project
 
@@ -272,6 +272,6 @@ On a phone: This screen is phone only.
 - The Review layout is removed for v1 because it renders broken.
 - "You can close this window, Station keeps going" was removed from the creating screen because creation is driven by the browser today. Keeping it going after the window closes is listed as new work.
 - The phone and emulator pane is hidden for v1. "Device" now means something that signs in to Station, and the pane needs hardware most first users will not have.
-- Considered: keeping "Find existing checkouts" in New Project's clone path. Chosen: leaving it in Project settings, because it adds a manual decision to the 3-decision clone path and A folder already reaches a checkout on disk. Slice 3.2 decides whether recovery offers reuse for an interrupted clone. Amended while building: the old form offered it and the agreed design did not mention it.
+- Considered: keeping "Find existing checkouts" in New Project's clone path. Chosen: leaving it in Project settings, because it adds a manual decision to the 3-decision clone path and A folder already reaches a checkout on disk. Slice 3.2 decided recovery does not offer reuse because an interrupted clone leaves nothing reusable.
 - The Boards screens were removed. Today's boards are one built-in kind of app, made with chat.
 - Project settings › Views has its own screen in this record.

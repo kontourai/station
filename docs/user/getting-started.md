@@ -102,13 +102,13 @@ without adding a model API key:
    many changes are uncommitted. Choose **Clone from Git** to clone a repository:
    pick **URL** to paste an HTTPS or SSH URL, or **GitHub** or **GitLab** to
    browse with a signed-in account on the Station host. Station suggests a name
-   until you edit it. Choose **Create project**: a clone runs first, and if it
-   fails the form stays open with the reason and **Try again**. Creation
-   rechecks the clone and retains its source and exact commit. Then add
-   documents or connected tools in **Files & connections**.
-   Operator setup is saved across reloads. Reopen **New Project** to continue
-   the same creation. See [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
-   and [document import](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#import-documents-from-your-computer).
+   until you edit it. Choose **Create project** and watch the clone progress.
+   **Cancel clone** stops the clone and cleans up the partial checkout. If setup
+   is interrupted, reopen **New project** and choose **Finish setup**. Station
+   rechecks the clone before creation and retains its source and exact commit.
+   Then add documents or connected tools in **Files & connections**. See
+   [repository setup and recovery](../guides/connections.md#start-a-project-from-a-repository)
+   and [document import](../guides/knowledge.md#import-documents-from-your-computer).
    From a chat draft, open its Project picker and choose **Create project**.
    Enter a name for a blank Project or choose what to start with. Station
    selects the created Project and keeps the draft ready to send.

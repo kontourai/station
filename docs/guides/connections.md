@@ -2241,32 +2241,29 @@ cloning, fetching a moved branch or overwriting edits. Drift is refused; acquire
 a fresh copy or deliberately choose an existing folder instead. The displayed
 commit is the version being reused, not a new remote-branch observation.
 
-The browser retains the operation ID in session storage, partitioned by Station
-and account. Reopening the form checks that operation; a lost response does not
-automatically clone again. **Check operation** reads the recorded result.
-**Retry acquisition** explicitly starts a new attempt in a different owned
-directory, preserving earlier attempts and their edits. An interrupted operation
-can remain acquiring until inspected, cancelled or explicitly retried.
-**Cancel acquisition** durably prevents that operation from producing a usable
-checkout; retries of its ID remain cancelled. Files are preserved. An in-flight
-Git command may finish within its existing deadline; cancellation does not claim
-that the remote command was terminated. A completed verified checkout cannot be
-cancelled. **Choose another source** clears the browser selection; it does not
-delete a working copy.
+In New Project, a clone shows **Check the repository**, **Clone** with the
+elapsed time, and **Create the project**. **Cancel clone** stops the running
+clone and clears its partial checkout. A verified checkout remains available.
+If the window closes before setup finishes, reopen **New project** to check the
+saved operation. If Station restarted during the clone, **Finish setup** starts
+another attempt of the same acquisition. While a clone from a previous window is
+still running, Station checks its progress until it settles.
 
-For the Station operator, **Create** also saves the immutable Project draft and
-selected starter before sending. Reopening New Project, including after a page
-reload, checks the same server request. **Continue creation** resumes an
-unrecorded request; **Retry layout** retains the saved starter and checks for an
-already-applied layout before an explicit retry. **Check setup** only inspects.
-An unknown creation outcome stays held. An unavailable/deleted result is not
-silently replaced. **Set aside this setup** clears only the browser selection;
-it keeps Projects, checkouts and server receipts. The chosen start intent is
-retained with this browser setup, so a knowledge start still opens Sources after
-reload rather than switching to repository setup. Recovery is partitioned by
-Station/account and requires current request authority at every action.
-Other callers keep the existing creation path; this durable flow currently
-requires the operator. Unreadable browser storage prevents dispatch.
+In Project settings, **Check operation** reads the recorded result and
+**Retry acquisition** explicitly starts a new attempt of a failed operation in a
+different owned directory. **Cancel acquisition** stops the Station's tracked
+clone and removes its partial copy after the operation has settled. If a Project
+uses the folder or cleanup needs to wait, Station keeps the folder and checks
+again on startup. The acquisition remains cancelled. **Choose another source**
+clears the browser selection and keeps the working copy.
+
+For the Station operator, **Create project** saves the immutable Project draft
+before sending. **Finish setup** checks the same request if Station could not
+confirm the result. **Open project anyway** is available when the Project exists.
+**Set this aside** clears the browser selection and keeps confirmed Projects and
+checkouts. The saved start intent still determines where the Project opens.
+Recovery is partitioned by Station and account and uses current request
+authority for every action.
 
 Acquisition rechecks current operator and request authority after lock waits and
 asynchronous preparation, immediately before Git launch after credential configuration,

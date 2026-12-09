@@ -7,6 +7,10 @@ import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../src-server/services/identity/pri
 import { EventStore } from '../src-server/services/orchestration/event-store';
 import { expect, test } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
+import {
+  test as fixtureTest,
+  rejectUnexpectedFixtureRequest,
+} from './helpers/fixture-audit';
 
 function runnerOwnedHome(): string {
   const home = process.env.STATION_E2E_HOME;
@@ -246,3 +250,113 @@ test('global search opens a historical message from the header and restores its 
     }
   }
 });
+
+for (const width of [1440, 390]) {
+  for (const theme of ['light', 'dark'] as const) {
+    fixtureTest(
+      `Project search fits ${width} in ${theme} and reports a removed scope`,
+      async ({ page, baseURL }, testInfo) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.emulateMedia({
+          colorScheme: theme,
+          reducedMotion: 'reduce',
+        });
+        const slug = `search-fixture-${randomUUID().slice(0, 8)}`;
+        const project = await page.request.post('/api/projects', {
+          data: { name: 'Search fixture', slug },
+          headers: { Origin: baseURL! },
+        });
+        expect(project.ok(), await project.text()).toBe(true);
+        await page.route('**/api/search', async (route) => {
+          if (route.request().method() !== 'POST')
+            return rejectUnexpectedFixtureRequest(route);
+          const request = route.request().postDataJSON();
+          expect(request.filters.projectId).toBe(slug);
+          if (request.query === 'removed scope') {
+            await route.fulfill({
+              status: 400,
+              json: {
+                success: false,
+                error: 'Unknown project',
+                code: 'project_not_found',
+              },
+            });
+            return;
+          }
+          const version = 'station.unified-search/v1';
+          const providerId = 'station.tasks';
+          const owner = { kind: 'station', stationId: 'fixture-station' };
+          await route.fulfill({
+            json: {
+              success: true,
+              data: {
+                version,
+                state: 'partial',
+                sources: [{ providerId, owner, state: 'partial' }],
+                results: Array.from({ length: 12 }, (_, index) => ({
+                  version,
+                  owner,
+                  providerId,
+                  id: `fixture-task-${index}`,
+                  key: `fixture-key-${index}`,
+                  kind: 'task',
+                  title: `Release checklist ${index + 1}`,
+                  snippet: 'Review the deployment checklist before shipping.',
+                  scope: {
+                    projectId: 'sample',
+                    taskId: `fixture-task-${index}`,
+                  },
+                  matchedFields: ['title'],
+                  currentness: {
+                    state: 'current',
+                    observedAt: '2026-01-01T00:00:00.000Z',
+                  },
+                  relevance: 1,
+                  openIntent: {
+                    kind: 'task',
+                    projectId: 'sample',
+                    taskId: `fixture-task-${index}`,
+                  },
+                })),
+              },
+            },
+          });
+        });
+
+        await page.goto(`/projects/${slug}`);
+        await page.getByRole('button', { name: 'Search', exact: true }).click();
+        const palette = page.getByRole('dialog', { name: 'Search Project' });
+        const input = palette.getByRole('combobox');
+        await input.fill('release');
+        await expect(palette.getByRole('option')).toHaveCount(12);
+        await expect(
+          palette.getByRole('option').first().getByText('Partial'),
+        ).toBeVisible();
+        const bounds = await palette.boundingBox();
+        expect(bounds!.width).toBeLessThanOrEqual(width);
+        if (width === 390) {
+          const field = palette.locator('.workspace-search__field');
+          const top = (await field.boundingBox())!.y;
+          await palette.getByRole('option').last().scrollIntoViewIfNeeded();
+          expect((await field.boundingBox())!.y).toBeCloseTo(top, 0);
+          await input.scrollIntoViewIfNeeded();
+        }
+        const saveShot = () =>
+          process.env.STATION_LANE_K_SHOTS
+            ? join(
+                process.env.STATION_LANE_K_SHOTS,
+                `project-search-${width}-${theme}.png`,
+              )
+            : testInfo.outputPath(`project-search-${width}-${theme}.png`);
+        await palette.screenshot({ path: saveShot(), animations: 'disabled' });
+        await input.fill('removed scope');
+        await expect(
+          palette.getByText("Can't find that project on this Station."),
+        ).toBeVisible();
+        await expect(
+          palette.getByRole('button', { name: 'Retry' }),
+        ).toHaveCount(0);
+      },
+    );
+  }
+}

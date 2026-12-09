@@ -4,14 +4,18 @@ import {
   type UnifiedSearchResult,
 } from '@kontourai/station-contracts/unified-search';
 import { useUnifiedSearchQuery } from '@kontourai/station-sdk';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Field } from '@kontourai/ui/react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { openChatsStore } from '../../contexts/open-chats-store';
+import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
+import { StatusChip } from '../StatusChip';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
+import './WorkspaceSearchPalette.css';
 import { ExactMessageInspector } from './ExactMessageInspector';
 
 import {
@@ -46,6 +50,8 @@ export default function WorkspaceSearchPalette({
   find?: GlobalFindShell;
 }) {
   const [projectId, setProjectId] = useState(initialProject);
+  const stationName = useActiveStationName() ?? 'this Station';
+  const searchInputId = useId();
   const [filter, setFilter] = useState<FindFilter>('All');
   const shellOnly =
     !!find &&
@@ -111,6 +117,33 @@ export default function WorkspaceSearchPalette({
     query.trim() === debounced &&
     debounced.length >= 2;
   const rows = ready ? (search.data?.results ?? []) : [];
+  const projectMissing =
+    search.error &&
+    'kind' in search.error &&
+    search.error.kind === 'project-not-found';
+  const failure =
+    ready &&
+    (projectMissing ? (
+      <ErrorState
+        variant="compact"
+        title="Can't find that project on this Station."
+      />
+    ) : search.isError || search.data?.state === 'unavailable' ? (
+      <ErrorState
+        variant="compact"
+        title={`Couldn't search ${stationName}`}
+        action={
+          <Button variant="ghost" onClick={() => void search.refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    ) : null);
+  const partialSources = new Set(
+    search.data?.sources
+      .filter(({ state }) => state === 'partial')
+      .map(({ providerId }) => providerId),
+  );
   const current = (
     captured: NonNullable<typeof scope>,
     controller: AbortController,
@@ -272,6 +305,7 @@ export default function WorkspaceSearchPalette({
         }}
         ready={!!ready}
         search={search}
+        searchFailure={failure}
         rows={rows}
         scope={scope}
         opening={opening}
@@ -305,66 +339,91 @@ export default function WorkspaceSearchPalette({
         )
       }
     >
-      <input
-        ref={inputRef}
-        type="text"
-        aria-label={
-          projectId
-            ? "Search this Project's work"
-            : "Search this Station's work"
-        }
-        placeholder="Search Tasks and messages…"
-        value={query}
-        role="combobox"
-        aria-expanded="true"
-        aria-controls="workspace-search-results"
-        aria-activedescendant={
-          rows.length
-            ? `workspace-result-${Math.min(active, rows.length - 1)}`
-            : undefined
-        }
-        onChange={(event) => changeQuery(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            event.preventDefault();
-            setActive((value) =>
+      <div className="workspace-search__field">
+        <Field
+          label={
+            projectId
+              ? "Search this Project's work"
+              : "Search this Station's work"
+          }
+          htmlFor={searchInputId}
+        >
+          <input
+            className="control control--input"
+            id={searchInputId}
+            ref={inputRef}
+            type="text"
+            placeholder="Search Tasks and messages…"
+            value={query}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="workspace-search-results"
+            aria-activedescendant={
               rows.length
-                ? (value + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) %
+                ? `workspace-result-${Math.min(active, rows.length - 1)}`
+                : undefined
+            }
+            onChange={(event) => changeQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                setActive((value) =>
                   rows.length
-                : 0,
-            );
-          }
-          if (event.key === 'Enter' && !isComposingKeyEvent(event)) {
-            event.preventDefault();
-            const row = rows[Math.min(active, rows.length - 1)];
-            if (row) void activate(row.openIntent);
-          }
-        }}
-      />
+                    ? (value +
+                        (event.key === 'ArrowDown' ? 1 : rows.length - 1)) %
+                      rows.length
+                    : 0,
+                );
+              }
+              if (event.key === 'Enter' && !isComposingKeyEvent(event)) {
+                event.preventDefault();
+                const row = rows[Math.min(active, rows.length - 1)];
+                if (row) void activate(row.openIntent);
+              }
+            }}
+          />
+        </Field>
+      </div>
       {notice && <p role="status">{notice}</p>}
       {!scope?.isCurrent() ? (
         <ErrorState
           title="Search unavailable"
           description="Sign in to this Station to search its work."
         />
-      ) : search.isError ? (
-        <ErrorState
-          title="Search unavailable"
-          description="Couldn't search this Station. Update Station or reconnect, then try again."
-        />
-      ) : search.isFetching || opening ? (
-        <SkeletonBlock
-          count={1}
-          label={opening ? 'Opening result' : 'Searching this Station'}
-        />
-      ) : null}
+      ) : (
+        failure ||
+        (search.isFetching || opening ? (
+          <SkeletonBlock
+            count={1}
+            label={opening ? 'Opening result' : 'Searching this Station'}
+          />
+        ) : null)
+      )}
       {ready &&
-        search.data?.sources.map((source) => (
-          <p role="status" key={source.providerId}>
-            {sourceLabel(source.providerId)}: {source.state}
-            {source.state === 'partial' ? ' (first results only)' : ''}
-          </p>
-        ))}
+        search.data?.sources.map((source) => {
+          if (source.state === 'available') return null;
+          if (
+            source.state === 'partial' &&
+            rows.some((row) => row.providerId === source.providerId)
+          )
+            return null;
+          return (
+            <div
+              className="workspace-search__source"
+              role="status"
+              key={source.providerId}
+            >
+              {source.state === 'partial' ? (
+                <>
+                  {sourceLabel(source.providerId)}{' '}
+                  <StatusChip tone="caution">Partial</StatusChip>
+                </>
+              ) : (
+                `${sourceLabel(source.providerId)}: ${source.state}`
+              )}
+            </div>
+          );
+        })}
       {ready &&
         !search.isFetching &&
         rows.length === 0 &&
@@ -381,13 +440,15 @@ export default function WorkspaceSearchPalette({
           />
         )}
       <div
+        className="workspace-search__results"
         id="workspace-search-results"
         role="listbox"
         aria-label="Workspace search results"
       >
         {rows.map((row, index) => (
-          <Button
-            variant="secondary"
+          <button
+            type="button"
+            className={`menu-row${index === Math.min(active, rows.length - 1) ? ' menu-row--active' : ''}`}
             tabIndex={-1}
             role="option"
             aria-selected={index === Math.min(active, rows.length - 1)}
@@ -396,13 +457,26 @@ export default function WorkspaceSearchPalette({
             disabled={opening}
             onClick={() => void activate(row.openIntent)}
           >
-            {row.title} · {sourceLabel(row.providerId)}
-            {row.scope?.projectId ? ` · Project ${row.scope.projectId}` : ''}
-            {row.snippet && <span>{row.snippet}</span>}
-            {row.currentness.state !== 'current' && (
-              <span>{row.currentness.state}</span>
+            <span className="workspace-search__result">
+              <span>{row.title}</span>
+              <span className="workspace-search__metadata">
+                {sourceLabel(row.providerId)}
+                {row.scope?.projectId
+                  ? ` · Project ${row.scope.projectId}`
+                  : ''}
+                {row.currentness.state !== 'current' &&
+                  ` · ${row.currentness.state}`}
+              </span>
+              {row.snippet && (
+                <span className="workspace-search__metadata">
+                  {row.snippet}
+                </span>
+              )}
+            </span>
+            {partialSources.has(row.providerId) && (
+              <StatusChip tone="caution">Partial</StatusChip>
             )}
-          </Button>
+          </button>
         ))}
       </div>
     </Dialog>

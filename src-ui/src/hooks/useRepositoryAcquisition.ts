@@ -12,6 +12,12 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import {
+  type NewProjectCloneDraft,
+  readNewProjectClone,
+  removeNewProjectClone,
+  writeNewProjectClone,
+} from '../lib/project-onboarding-recovery';
 import { userFacingErrorMessage } from '../utils/errorText';
 
 type HostScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
@@ -50,8 +56,10 @@ function refusalBeforeRecording(error: unknown) {
 export function useRepositoryAcquisition({
   scope,
   onRestoreSource,
+  newProject = false,
 }: {
   scope: HostScope;
+  newProject?: boolean;
   /** A recorded failed clone returns the person to the form with its source. */
   onRestoreSource: (request: RepositoryAcquisitionRequest) => void;
 }) {
@@ -60,7 +68,19 @@ export function useRepositoryAcquisition({
     scope.apiBase,
     scope.draftRecoveryKey,
   ]);
-  const [requestId, setRequestId] = useState(() => retainedId(storageKey));
+  const [restored, setRestored] = useState(() => {
+    if (!newProject) return {};
+    try {
+      return { setup: readNewProjectClone(scope) };
+    } catch {
+      return { corrupt: true };
+    }
+  });
+  const [requestId, setRequestId] = useState(
+    () =>
+      restored.setup?.requestId ??
+      (restored.corrupt ? '' : retainedId(storageKey)),
+  );
   const [storageError, setStorageError] = useState(false);
   const [sourceFailure, setSourceFailure] = useState('');
   // The recorded clone that failed, kept after its operation is forgotten so
@@ -75,14 +95,22 @@ export function useRepositoryAcquisition({
     scope.authorityKey,
     requestId,
   ];
-  const forgetOperation = useCallback(() => {
-    try {
-      sessionStorage.removeItem(storageKey);
-    } catch {
-      setStorageError(true);
-    }
-    setRequestId('');
-  }, [storageKey]);
+  const forgetOperation = useCallback(
+    (id = requestId) => {
+      if (!scope.isCurrent()) return;
+      try {
+        if (newProject)
+          removeNewProjectClone(scope, restored.corrupt ? undefined : id);
+        if (retainedId(storageKey) === id)
+          sessionStorage.removeItem(storageKey);
+      } catch {
+        setStorageError(true);
+      }
+      setRestored({});
+      setRequestId('');
+    },
+    [scope, newProject, requestId, restored.corrupt, storageKey],
+  );
   const acquire = useMutation({
     retry: false,
     mutationFn: async (input: {
@@ -95,42 +123,49 @@ export function useRepositoryAcquisition({
       const response = await mutateJson(
         `${scope.apiBase}${path}`,
         'POST',
-        { requestScope: scope, timeoutMs: 180000 },
+        { requestScope: scope, timeoutMs: 180000, maxResponseBytes: 32 * 1024 },
         input.retry ? {} : input.request,
       );
       const data = await readEnvelopeOrThrow<RepositoryAcquisition>(response);
       if (!data) throw new Error('Repository operation was not returned.');
       return data;
     },
-    onSuccess: (data) =>
-      client.setQueryData(
-        [
-          'repository-acquisition',
-          scope.apiBase,
-          scope.authorityKey,
-          data.request.requestId,
-        ],
-        data,
-      ),
-    onError: (error) => {
+    onSuccess: async (data) => {
+      const acquiredKey = [...key.slice(0, -1), data.request.requestId];
+      await client.cancelQueries({ queryKey: acquiredKey, exact: true });
+      if (scope.isCurrent())
+        client.setQueryData<RepositoryAcquisition>(acquiredKey, (current) =>
+          current?.phase === 'cancelled' ? current : data,
+        );
+    },
+    onError: (error, input) => {
+      if (!scope.isCurrent()) return;
       const refusal = refusalBeforeRecording(error);
       if (!refusal) return;
       setSourceFailure(refusal);
-      forgetOperation();
+      forgetOperation(input.request.requestId);
     },
   });
   const cancel = useMutation({
     retry: false,
     mutationFn: async () => {
+      const id = requestId;
       const response = await mutateJson(
-        `${scope.apiBase}/api/projects/repository-acquisitions/${encodeURIComponent(requestId)}/cancel`,
+        `${scope.apiBase}/api/projects/repository-acquisitions/${encodeURIComponent(id)}/cancel`,
         'POST',
-        { requestScope: scope },
+        { requestScope: scope, maxResponseBytes: 32 * 1024 },
         {},
       );
-      return readEnvelopeOrThrow<RepositoryAcquisition>(response);
+      const data = await readEnvelopeOrThrow<RepositoryAcquisition>(response);
+      if (!data || data.request.requestId !== id || data.phase !== 'cancelled')
+        throw new Error('Cancellation was not confirmed.');
+      return data;
     },
-    onSuccess: (data) => client.setQueryData(key, data),
+    onSuccess: async (data) => {
+      const confirmedKey = [...key.slice(0, -1), data.request.requestId];
+      await client.cancelQueries({ queryKey: confirmedKey, exact: true });
+      if (scope.isCurrent()) client.setQueryData(confirmedKey, data);
+    },
   });
   const [reuseSearch, setReuseSearch] = useState<URLSearchParams | null>(null);
   const reusable = useQuery({
@@ -188,28 +223,40 @@ export function useRepositoryAcquisition({
       setRequestId(data.request.requestId);
     },
   });
-  const operation = useQuery({
+  const operation = useQuery<RepositoryAcquisition>({
     queryKey: key,
-    enabled: Boolean(requestId) && !acquire.isPending,
+    enabled: Boolean(requestId) && (newProject || !acquire.isPending),
     retry: false,
     staleTime: 0,
     refetchInterval: (query) =>
-      query.state.data?.phase === 'acquiring' ? 2000 : false,
-    queryFn: async () => {
+      query.state.data?.phase === 'acquiring' ||
+      (newProject &&
+        acquire.isPending &&
+        query.state.data?.phase !== 'ready' &&
+        query.state.data?.phase !== 'cancelled')
+        ? 2000
+        : false,
+    queryFn: async ({ signal }) => {
       const response = await getJson(
         `${scope.apiBase}/api/projects/repository-acquisitions/${encodeURIComponent(requestId)}`,
-        { requestScope: scope },
+        { requestScope: scope, signal, maxResponseBytes: 32 * 1024 },
       );
       const data = await readEnvelopeOrThrow<RepositoryAcquisition>(response);
-      if (!data) throw new Error('Repository operation was not returned.');
+      if (!data || data.request.requestId !== requestId)
+        throw new Error('Repository operation was not returned.');
       return data;
     },
   });
-  const record = operation.data;
+  const record: RepositoryAcquisition | undefined = operation.data;
   // A recorded failed clone returns to the form with the same source filled
   // in, so the person can correct it; a new attempt is a new operation.
   useEffect(() => {
-    if (record?.phase !== 'failed' || acquire.isPending) return;
+    if (
+      record?.phase !== 'failed' ||
+      acquire.isPending ||
+      (newProject && (record.interrupted || restored.setup))
+    )
+      return;
     onRestoreSource(record.request);
     setFailedRecord(record);
     setSourceFailure(
@@ -217,20 +264,31 @@ export function useRepositoryAcquisition({
         'The repository could not be cloned. Check the URL and access.',
     );
     forgetOperation();
-  }, [record, acquire.isPending, forgetOperation, onRestoreSource]);
+  }, [
+    record,
+    acquire.isPending,
+    forgetOperation,
+    onRestoreSource,
+    newProject,
+    restored.setup,
+  ]);
 
-  function begin(source: {
-    sourceUrl: string;
-    sourceRef?: string;
-    subdirectory?: string;
-  }): string {
+  function begin(
+    source: {
+      sourceUrl: string;
+      sourceRef?: string;
+      subdirectory?: string;
+    },
+    draft?: NewProjectCloneDraft,
+  ): string {
     cancel.reset();
     setSourceFailure('');
     setFailedRecord(null);
     const id = randomCorrelationId();
     // Retain identity before dispatch so a lost response can be inspected.
     try {
-      sessionStorage.setItem(storageKey, id);
+      if (draft) writeNewProjectClone(scope, { ...draft, requestId: id });
+      else sessionStorage.setItem(storageKey, id);
       setStorageError(false);
     } catch {
       setStorageError(true);
@@ -275,6 +333,7 @@ export function useRepositoryAcquisition({
     operation,
     record,
     requestId,
+    restored,
     retry,
     reusable,
     reuse,

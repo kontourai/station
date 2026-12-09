@@ -308,6 +308,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/projects/__tests__/operator-setup-service.test.ts',
   // Repository acquisition drives real hardened Git clone and checkout processes.
   'src-server/services/projects/__tests__/repository-acquisition-service.test.ts',
+  'src-server/services/projects/__tests__/repository-acquisition-service.cancel.test.ts',
+  'src-server/utils/__tests__/git-exec.cancellable.test.ts',
   'src-server/routes/projects/__tests__/project-working-directory-authority.test.ts',
   'packages/agent-runtime/src/__tests__/body-process.test.ts',
   // Four bounded SIGKILL owner probes; private SQLite per child, no speed assertion.

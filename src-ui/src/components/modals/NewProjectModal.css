@@ -79,7 +79,7 @@
 }
 
 .new-project-modal {
-  width: min(38rem, 100%);
+  width: min(35rem, 100%);
   max-height: 100%;
   box-sizing: border-box;
   /* #765 F7: the panel used to scroll as one block, so on short viewports the
@@ -164,12 +164,6 @@
   gap: var(--k-space-3);
 }
 
-.new-project-modal__recovery {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--k-text-md);
-}
-
 .new-project-modal__identity-row {
   display: flex;
   align-items: center;
@@ -242,7 +236,7 @@
     /* The shared mobile surface supplies only max-height. A max constraint
        does not give this nested flex column a definite main size, so the form
        and its `__draft-scroll` child can keep their max-content height and
-       paint the Starter-layout card through the footer. Bind the panel to the
+       paint form fields through the footer. Bind the panel to the
        overlay's definite content height; min-height:0 then lets the form's
        plain wrapper become the one bounded scrollport. */
     height: auto;
@@ -369,7 +363,7 @@
   flex: none;
   inline-size: 1rem;
   block-size: 1rem;
-  color: var(--k-positive);
+  color: var(--st-success-ink);
 }
 .new-project-modal__detected code {
   font-family: var(--k-font-mono);
@@ -431,7 +425,7 @@
 /* A failed clone is a block of its own beside the URL: left-aligned, with its
    icon beside the title, in the error tokens. */
 .new-project-modal__clone-failure {
-  border: 1px solid var(--k-negative);
+  border: 1px solid var(--st-danger-ink);
   border-radius: var(--k-radius-md);
   background: var(--k-negative-soft);
 }
@@ -460,6 +454,81 @@
   justify-self: stretch;
 }
 .new-project-modal .editor-input[aria-invalid="true"] {
-  border-color: var(--k-negative);
-  box-shadow: inset 0 0 0 1px var(--k-negative);
+  border-color: var(--st-danger-ink);
+  box-shadow: inset 0 0 0 1px var(--st-danger-ink);
+}
+
+.new-project-steps {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.new-project-steps__row {
+  display: grid;
+  min-block-size: calc(var(--k-space-6) + var(--k-space-2));
+  grid-template-columns: var(--k-space-5) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--k-space-2);
+  border-block-end: 1px solid var(--k-line);
+}
+
+[data-sheet] .new-project-steps__row {
+  min-block-size: 44px;
+}
+
+.new-project-steps__step[data-state="done"] [role="img"] {
+  color: var(--st-success-ink);
+}
+
+.new-project-steps__step[data-state="failed"] [role="img"] {
+  color: var(--st-danger-ink);
+}
+
+.new-project-steps__detail,
+.new-project-steps__elapsed,
+.new-project-modal__set-aside {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.new-project-steps__detail {
+  margin: var(--k-space-1) 0 var(--k-space-2)
+    calc(var(--k-space-5) + var(--k-space-2));
+}
+
+.new-project-steps__elapsed {
+  font-variant-numeric: tabular-nums;
+}
+
+.new-project-modal__progress-actions {
+  flex-wrap: wrap;
+}
+
+.new-project-modal__progress-actions .new-project-modal__hint {
+  flex-basis: 100%;
+}
+
+.new-project-modal__set-aside {
+  margin-inline-end: auto;
+}
+
+.new-project-modal__set-aside p {
+  margin: 0;
+}
+
+[data-sheet] .new-project-modal__progress-actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+[data-sheet] .new-project-modal__set-aside {
+  order: 2;
+  margin-inline-end: 0;
+  text-align: center;
+}
+
+[data-sheet] .new-project-modal__progress-actions > .button--primary {
+  order: -1;
 }
