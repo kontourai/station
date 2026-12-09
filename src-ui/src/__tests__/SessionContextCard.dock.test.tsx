@@ -57,6 +57,8 @@ const fixture = vi.hoisted(() => ({
   worktree: { settlement: null, worktree: null } as Record<string, unknown>,
   worktreeInspection: undefined as unknown,
   discards: [] as unknown[],
+  // What Station answers the next discard with, when it refuses it.
+  discardRefusal: undefined as { status: number; code: string } | undefined,
   // The card chunk's state: `ready` renders the real card; `loading`
   // suspends forever (a chunk still in flight); `failed` throws (a chunk
   // that did not load).
@@ -124,6 +126,13 @@ vi.mock('@kontourai/station-sdk/worktree-settlement', () => ({
     request: unknown,
   ) => {
     fixture.discards.push({ sessionId, request });
+    if (fixture.discardRefusal) {
+      const refusal = fixture.discardRefusal;
+      fixture.discardRefusal = undefined;
+      // As the SDK raises a refusal: the status, the code, and server words
+      // the dialog must not need.
+      throw Object.assign(new Error('refused by the server'), refusal);
+    }
     const settlement = {
       state: 'settled',
       outcome: 'discarded',
@@ -1191,6 +1200,7 @@ describe('the chat’s own worktree', () => {
     fixture.worktree = { settlement: null, worktree: null };
     fixture.worktreeInspection = undefined;
     fixture.discards = [];
+    fixture.discardRefusal = undefined;
   });
   const worktreeRow = async () => {
     renderDock();
@@ -1286,7 +1296,10 @@ describe('the chat’s own worktree', () => {
   // A discard whose removal failed (a file open elsewhere) leaves a pending
   // record. It is not a decision: the row says so and the person can finish
   // it, even when the folder is already gone.
-  test('a discard that did not finish is shown as unfinished and can be completed', async () => {
+  // A discard whose removal did not finish leaves a pending record. It is not
+  // a decision: the row says so. When the folder is in fact gone, discarding
+  // again finishes it as it was first asked for.
+  test('a discard that did not finish is shown as unfinished and can be completed once its folder is gone', async () => {
     fixture.authority = AUTHORITY;
     fixture.worktree = {
       ...kept,
@@ -1299,18 +1312,41 @@ describe('the chat’s own worktree', () => {
     fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
     const dialog = await screen.findByRole('alertdialog');
     await within(dialog).findByText(
-      'Part of the folder may still be there. Discarding removes what is left.',
+      'The folder is already gone. Discarding finishes the removal.',
     );
     fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Discard what is left' }),
+      within(dialog).getByRole('button', { name: 'Discard worktree' }),
     );
     await waitFor(() => expect(fixture.discards).toHaveLength(1));
-    // Git no longer lists the folder, so there is no head to send; what is
-    // left is removed only because the person accepts losing it.
+    // Nothing new is accepted on the person's behalf.
     const { request } = fixture.discards[0] as { request: object };
     expect(request).not.toHaveProperty('expectedHead');
-    expect(request).toMatchObject({ acceptUncommittedLoss: true });
+    expect(request).not.toHaveProperty('acceptUncommittedLoss');
     await waitFor(() => expect(card()!.textContent).toContain('Discarded'));
+  });
+
+  // Station never deletes a folder Git will not vouch for. The dialog names
+  // the folder and leaves the deleting to the person.
+  test('a folder left behind by a removal is named for the person to delete, and nothing is sent', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.worktree = {
+      ...kept,
+      settlement: { state: 'pending', outcome: 'discarded' },
+    };
+    fixture.worktreeInspection = { state: 'left-behind' };
+    const row = await worktreeRow();
+    fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await within(dialog).findByText(
+      'Delete the folder yourself, then discard again.',
+    );
+    within(dialog).getByText('/work/demo-worktrees/thread-1');
+    const confirm = within(dialog).getByRole('button', {
+      name: 'Discard worktree',
+    }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(confirm);
+    expect(fixture.discards).toHaveLength(0);
   });
 
   test('a worktree that is already gone, with no discard started, cannot be discarded', async () => {
@@ -1330,6 +1366,36 @@ describe('the chat’s own worktree', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
+  });
+
+  // "Try again in a moment" hid the one thing a person could do. The words
+  // come from the refusal's code, and the next try is a new request.
+  test('a removal Git could not finish says what to check, and the next try is a new request', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.worktree = kept;
+    fixture.worktreeInspection = present;
+    fixture.discardRefusal = { status: 409, code: 'removal-failed' };
+    const row = await worktreeRow();
+    fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+    const dialog = await screen.findByRole('alertdialog');
+    const discardButton = () =>
+      within(dialog).getByRole('button', {
+        name: 'Discard worktree and changes',
+      });
+    await within(dialog).findByText('Changes that are not committed');
+    fireEvent.click(discardButton());
+    await within(dialog).findByText(/not in use, read-only or locked in Git/);
+    expect(dialog.textContent).not.toContain('Try again in a moment');
+    expect(dialog.textContent).not.toContain('refused by the server');
+    await waitFor(() =>
+      expect(discardButton()).toHaveProperty('disabled', false),
+    );
+    fireEvent.click(discardButton());
+    await waitFor(() => expect(fixture.discards).toHaveLength(2));
+    const keys = (
+      fixture.discards as { request: { requestKey: string } }[]
+    ).map(({ request }) => request.requestKey);
+    expect(keys[1]).not.toBe(keys[0]);
   });
 
   test('a running turn blocks the discard and says why', async () => {

@@ -453,10 +453,7 @@ describe('Project worktrees through the chat route', () => {
       outcome: 'discarded',
       expectedHead: git(firstPath, 'rev-parse', 'HEAD'),
     };
-    vi.spyOn(
-      station.runtime['worktreeProvisioning'],
-      'discardSessionWorktree',
-    ).mockRejectedValueOnce(new Error('Folder is busy'));
+    git(project.repo, 'worktree', 'lock', firstPath);
     const unfinished = await station.settlement(first, request);
     expect(unfinished.status, await unfinished.clone().text()).toBe(409);
     expect(await unfinished.json()).toMatchObject({ code: 'removal-failed' });
@@ -467,6 +464,7 @@ describe('Project worktrees through the chat route', () => {
       }),
     );
 
+    git(project.repo, 'worktree', 'unlock', firstPath);
     const discarded = await station.settlement(first, request);
     expect(discarded.status, await discarded.clone().text()).toBe(201);
     expect((await list()).kept).toEqual([secondRow]);

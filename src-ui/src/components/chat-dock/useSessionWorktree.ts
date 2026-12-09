@@ -59,7 +59,7 @@ export function useSessionWorktree(
   // discard it started and does not ask for a second one.
   const requestKey = useRef<string | null>(null);
   const discard = useMutation({
-    // No head and no acceptance completes a discard that did not finish.
+    // A missing folder can finish a discard without accepting a new loss.
     mutationFn: (request: {
       expectedHead?: string;
       acceptUncommittedLoss?: boolean;
@@ -79,6 +79,12 @@ export function useSessionWorktree(
         },
         { requestScope: scope! },
       );
+    },
+    // A refusal can require a different decision. Keep the key only when
+    // Station sent no answer and the same request needs to be retried.
+    onError: (error) => {
+      if (typeof (error as { status?: unknown } | null)?.status === 'number')
+        requestKey.current = null;
     },
     // Whatever the answer, the row reads what Station has now. The folder is
     // gone after a discard, so what was read from it is stale too.

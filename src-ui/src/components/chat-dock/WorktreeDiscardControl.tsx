@@ -8,6 +8,33 @@ import { useSessionWorktree } from './useSessionWorktree';
 import './WorktreeDiscardControl.css';
 
 /**
+ * Why Station refused a discard, by the refusal's code. The generic words
+ * for a failed request ("Try again in a moment") hide the one thing the
+ * person can do about each of these.
+ */
+const DISCARD_REFUSAL_COPY: Readonly<Record<string, string>> = {
+  'removal-failed':
+    'Station could not remove the folder. Check that it is not in use, read-only or locked in Git, then discard again.',
+  'folder-left-behind':
+    'Part of the folder is still on disk. Delete it yourself, then discard again.',
+  'session-running': 'A turn is running here. Wait for it to finish.',
+  'uncommitted-changes':
+    'The folder has changes that were not here a moment ago. Close this and open Discard again to see them.',
+  'branch-moved':
+    'The branch gained a commit a moment ago. Close this and open Discard again to see it.',
+  'branch-checked-out-elsewhere':
+    'Its branch is checked out in another folder. Switch that folder to another branch first.',
+};
+
+function discardFailure(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  return (
+    (typeof code === 'string' ? DISCARD_REFUSAL_COPY[code] : undefined) ??
+    userFacingErrorMessage(error)
+  );
+}
+
+/**
  * What a discard loses, and whether it can go ahead. `unfinished` is an
  * earlier discard that did not complete: its folder may already be gone, and
  * confirming again completes it.
@@ -17,11 +44,24 @@ function discardLosses(
   unfinished: boolean,
 ): { lines: string[]; blocked: boolean } {
   if (!inspection) return { lines: [], blocked: true };
-  if (inspection.state === 'missing')
+  // Station deletes no folder Git will not vouch for: the person does.
+  if (inspection.state === 'left-behind')
     return {
-      lines: ['The folder or its branch is already gone.'],
-      blocked: !unfinished,
+      lines: [
+        'Part of the folder is still on disk, and Git no longer lists it as this chat’s worktree.',
+        'Delete the folder yourself, then discard again.',
+      ],
+      blocked: true,
     };
+  if (inspection.state === 'missing')
+    return unfinished
+      ? {
+          lines: [
+            'The folder is already gone. Discarding finishes the removal.',
+          ],
+          blocked: false,
+        }
+      : { lines: ['The folder or its branch is already gone.'], blocked: true };
   if (inspection.state === 'unreadable')
     return { lines: [inspection.detail], blocked: true };
   if (inspection.turnRunning)
@@ -64,9 +104,11 @@ function discardLosses(
 
 export function WorktreeDiscardControl({
   conversationId,
+  path,
   unfinished,
 }: {
   conversationId: string;
+  path: string;
   unfinished: boolean;
 }) {
   const [deciding, setDeciding] = useState(false);
@@ -104,11 +146,18 @@ export function WorktreeDiscardControl({
               {userFacingErrorMessage(inspection.error)}
             </p>
           ) : (
-            <ul className="worktree-discard__losses">
-              {losses.lines.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
+            <>
+              <ul className="worktree-discard__losses">
+                {losses.lines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              {read?.state === 'left-behind' ? (
+                <p className="worktree-discard__left-behind">
+                  <bdi dir="ltr">{path}</bdi>
+                </p>
+              ) : null}
+            </>
           )
         }
         confirmLabel={
@@ -118,7 +167,7 @@ export function WorktreeDiscardControl({
         }
         confirmDisabled={losses.blocked}
         pending={discard.isPending}
-        error={discard.error ? userFacingErrorMessage(discard.error) : null}
+        error={discard.error ? discardFailure(discard.error) : null}
         onCancel={close}
         onConfirm={() =>
           discard.mutate(

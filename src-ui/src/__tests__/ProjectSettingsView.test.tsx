@@ -2132,6 +2132,8 @@ describe('Kept worktrees in Chat workspace', () => {
       discardPending: false,
     };
     let kept = [row];
+    let folderRemovedByPerson = false;
+    const discards: Array<{ requestKey: string }> = [];
     const worktree = { ...row, baseRef: 'main', createdAt: row.lastActivityAt };
     vi.stubGlobal(
       'fetch',
@@ -2152,6 +2154,25 @@ describe('Kept worktrees in Chat workspace', () => {
           path === '/api/orchestration/sessions/kept-chat/worktree-settlement'
         ) {
           if (init?.method === 'POST') {
+            discards.push(JSON.parse(String(init.body)));
+            if (discards.length === 1) {
+              kept = [
+                {
+                  ...row,
+                  turnRunning: false,
+                  folderPresent: false,
+                  discardPending: true,
+                },
+              ];
+              return Response.json(
+                {
+                  success: false,
+                  code: 'removal-failed',
+                  error: 'Could not remove the worktree.',
+                },
+                { status: 409 },
+              );
+            }
             kept = [];
             return Response.json({
               success: true,
@@ -2162,17 +2183,19 @@ describe('Kept worktrees in Chat workspace', () => {
             success: true,
             data: {
               worktree,
-              settlement: null,
-              inspection: {
-                state: 'present',
-                head: 'a'.repeat(40),
-                uncommittedChanges: false,
-                ignoredFiles: 0,
-                commitsNotOnBase: false,
-                baseBranch: 'main',
-                turnRunning: false,
-                branchCheckedOutElsewhere: false,
-              },
+              settlement: discards.length ? { state: 'pending' } : null,
+              inspection: discards.length
+                ? { state: folderRemovedByPerson ? 'missing' : 'left-behind' }
+                : {
+                    state: 'present',
+                    head: 'a'.repeat(40),
+                    uncommittedChanges: false,
+                    ignoredFiles: 0,
+                    commitsNotOnBase: false,
+                    baseBranch: 'main',
+                    turnRunning: false,
+                    branchCheckedOutElsewhere: false,
+                  },
             },
           });
         }
@@ -2212,9 +2235,33 @@ describe('Kept worktrees in Chat workspace', () => {
     await waitFor(() => expect(confirm).toHaveProperty('disabled', false));
     fireEvent.click(confirm);
 
+    expect(await screen.findByText('Discard did not finish')).toBeTruthy();
+    await within(dialog).findByText(
+      'Delete the folder yourself, then discard again.',
+    );
+    expect(within(dialog).getByText(row.path)).toBeTruthy();
+    expect(confirm).toHaveProperty('disabled', true);
+    fireEvent.click(confirm);
+    expect(discards).toHaveLength(1);
+
+    folderRemovedByPerson = true;
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard worktree' }));
+    const retryDialog = await screen.findByRole('alertdialog');
+    await within(retryDialog).findByText(
+      'The folder is already gone. Discarding finishes the removal.',
+    );
+    fireEvent.click(
+      within(retryDialog).getByRole('button', { name: 'Discard worktree' }),
+    );
+
     expect(
       await screen.findByRole('heading', { name: 'Kept worktrees 0' }),
     ).toBeTruthy();
+    expect(discards).toHaveLength(2);
+    expect(discards[1]).not.toHaveProperty('expectedHead');
+    expect(discards[1]).not.toHaveProperty('acceptUncommittedLoss');
+    expect(discards[1]?.requestKey).not.toBe(discards[0]?.requestKey);
     expect(screen.queryByText('Plan the release')).toBeNull();
     expect(
       screen.getByText('This Project has no kept worktrees.'),

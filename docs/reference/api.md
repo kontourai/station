@@ -191,15 +191,22 @@ is recorded or removed. A refusal answers 409 (404 for a Session without its
 own worktree, or `authority-changed`) with a `code` such as
 `already-settled`, `request-key-mismatch`, `settlement-pending`,
 `session-running`, `uncommitted-changes`, `branch-checked-out-elsewhere`,
-`branch-moved`, `removal-failed`, `worktree-path-not-a-directory`, `worktree-replaced`,
+`branch-moved`, `removal-failed`, `folder-left-behind`,
+`worktree-path-not-a-directory`, `worktree-replaced`,
 `repository-missing`, `base-detached`, `base-is-session-branch`,
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or
 `task-owned-worktree`, and the record in the way when there is one. A refusal
 records and removes nothing, with one exception: `removal-failed` means Git
-could not remove the worktree folder (a file in it is open in another program,
-or a folder in it is read-only) and may have removed part of it. The discard
-stays recorded as pending, and a later discard that sends
-`acceptUncommittedLoss` removes what is left. Outcomes, evidence and crash behavior are described in
+refused or could not finish removing the worktree (it is locked in Git, a file
+in it is open in another program, or a folder in it is read-only) and may have
+removed part of it. The discard stays recorded as pending. Git drops a
+worktree's registration even when it could not delete every file, so the next
+discard may find a folder Git no longer lists: it answers
+`folder-left-behind`, names the folder, and removes nothing. Station deletes
+no folder Git does not list as the worktree; once a person has deleted it, a
+discard finishes. While a discard is pending, the inspection reports that
+folder as `left-behind`. Any other failure is a 500, not one of these codes.
+Outcomes, evidence and crash behavior are described in
 [worktree output settlement](../design/isolated-agent-runs.md#worktree-output-settlement).
 No SDK or CLI command calls this route yet.
 

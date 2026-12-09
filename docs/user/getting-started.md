@@ -1738,7 +1738,10 @@ settings. Discarding removes the folder and the branch, and the chat cannot
 continue afterwards. Station does not discard while a turn is running in the
 worktree or while another folder has its branch checked out. If a discard
 cannot finish, for example because a file in the folder is open in another
-program, the row says so and you can discard again.
+program, Station says what to check and the row reads **Discard did not
+finish**. If part of the folder is left behind, Station shows you its path:
+delete that folder yourself, then discard again. Station does not delete a
+folder it can no longer check with Git.
 
 You can also open **Project settings → Chat workspace → Kept worktrees** to
 open a chat or discard its worktree. Checkouts with no Station chat record

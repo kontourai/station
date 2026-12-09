@@ -25,6 +25,7 @@ import type {
 import { readPullRequestByIdentity } from '../pull-requests/pull-request-identity-read.js';
 import {
   cleanupPolicyForTerminalState,
+  folderLeftDetail,
   type SessionWorktreeDiscard,
   type SessionWorktreeInspection,
   sessionExitWorktreeMetadata,
@@ -121,6 +122,7 @@ const DISCARD_REFUSAL: Record<
   'uncommitted-changes': 'uncommitted-changes',
   'branch-moved': 'branch-moved',
   'branch-checked-out-elsewhere': 'branch-checked-out-elsewhere',
+  'folder-left': 'folder-left-behind',
 };
 
 /**
@@ -275,10 +277,12 @@ export class WorktreeOutputSettlementService {
       const inspection = await this.inspect(input);
       if (inspection.kind === 'refused') {
         const refusal = inspection.result;
-        return refusal.kind === 'refused' &&
-          refusal.reason !== 'worktree-missing'
-          ? { state: 'unreadable', detail: refusal.detail }
-          : { state: 'missing' };
+        if (refusal.kind !== 'refused') return { state: 'missing' };
+        if (await this.leftBehind(input, refusal.reason))
+          return { state: 'left-behind' };
+        return refusal.reason === 'worktree-missing'
+          ? { state: 'missing' }
+          : { state: 'unreadable', detail: refusal.detail };
       }
       // A branch with no commit of its own has none to lose, whatever its
       // base names.
@@ -309,6 +313,26 @@ export class WorktreeOutputSettlementService {
         branchCheckedOutElsewhere: inspection.checkedOutElsewhere,
       };
     });
+  }
+
+  /**
+   * Whether a discard that began left its folder on disk: Git no longer
+   * lists the folder as this Session's worktree, or it has lost the `.git`
+   * file that made it one, and it is still there. Only asked while a discard
+   * is pending; before one begins, such a folder is simply not a worktree.
+   */
+  private async leftBehind(
+    input: InspectInput,
+    reason: WorktreeOutputSettlementRefusal,
+  ): Promise<boolean> {
+    if (this.deps.store.read(input.sessionId)?.record.state !== 'pending')
+      return false;
+    if (reason === 'worktree-replaced') return true;
+    if (reason !== 'worktree-missing') return false;
+    const observed = await this.deps.worktrees
+      .observeSessionWorktree(input.metadata)
+      .catch(() => undefined);
+    return observed?.worktree === 'present';
   }
 
   /**
@@ -450,9 +474,6 @@ export class WorktreeOutputSettlementService {
       input.metadata,
       existing,
       sameKey ? 'recorded' : 'existing',
-      // What is left of a removal that did not finish is removed only on
-      // acceptance, which this request may give where the first did not.
-      input.request.acceptUncommittedLoss === true,
     );
   }
 
@@ -524,18 +545,15 @@ export class WorktreeOutputSettlementService {
     metadata: WorktreeSessionMetadata,
     stored: StoredWorktreeOutputSettlement,
     kind: 'recorded' | 'existing',
-    acceptedNow = false,
   ): Promise<WorktreeOutputSettlementResult> {
     const { record } = stored;
     if (!record.headCommit)
       throw new Error('A pending discard has no recorded head commit.');
-    const accepted =
-      record.evidence.acceptedUncommittedLoss === true || acceptedNow;
     const result = await this.deps.worktrees.discardSessionWorktree({
       metadata,
       sessionId: record.sessionId,
       expectedHead: record.headCommit,
-      acceptUncommittedLoss: accepted,
+      acceptUncommittedLoss: record.evidence.acceptedUncommittedLoss === true,
     });
     if (result.kind === 'refused') {
       // A refusal removed nothing. The intent goes only while its worktree
@@ -549,6 +567,11 @@ export class WorktreeOutputSettlementService {
         ))
       )
         this.deps.store.abandonPending(record.sessionId, record.requestKey);
+      // A discard already began here. A folder that is no longer a checkout
+      // is then what its own removal left, not "something else": say what
+      // the person can do about it.
+      if (result.reason === 'replaced')
+        return refused('folder-left-behind', folderLeftDetail(metadata.path));
       return refused(DISCARD_REFUSAL[result.reason], result.detail);
     }
     const settled = this.deps.store.settlePending({
@@ -556,7 +579,6 @@ export class WorktreeOutputSettlementService {
       requestKey: record.requestKey,
       evidence: {
         ...record.evidence,
-        ...(accepted ? { acceptedUncommittedLoss: true } : {}),
         hadUncommittedChanges:
           record.evidence.hadUncommittedChanges === true ||
           result.hadUncommittedChanges,

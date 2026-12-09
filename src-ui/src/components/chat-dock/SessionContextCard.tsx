@@ -240,6 +240,7 @@ function WorktreeRow({ conversationId }: { conversationId: string }) {
           </span>
           <WorktreeDiscardControl
             conversationId={conversationId}
+            path={worktree.path}
             unfinished={unfinished}
           />
         </span>

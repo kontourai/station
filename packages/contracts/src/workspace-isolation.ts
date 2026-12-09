@@ -247,6 +247,12 @@ export interface ProjectWorktreesRead {
  */
 export type WorktreeDiscardInspection =
   | { state: 'missing' }
+  /**
+   * A discard began and its folder is still on disk, no longer listed by Git
+   * as this Session's worktree. A discard is refused
+   * (`folder-left-behind`) until a person deletes the folder.
+   */
+  | { state: 'left-behind' }
   | { state: 'unreadable'; detail: string }
   | {
       state: 'present';
@@ -304,11 +310,19 @@ export type WorktreeOutputSettlementRefusal =
   | 'uncommitted-changes'
   | 'branch-moved'
   /**
-   * Git could not remove the worktree (a file in it is open in another
-   * program, or a folder in it cannot be written). Part of the folder may be
-   * gone. The discard's intent stays recorded and a later discard finishes it.
+   * Git refused or could not finish removing the worktree: it is locked in
+   * Git, a file in it is open in another program, or a folder in it cannot
+   * be written. Unlike every other refusal, part of the folder may already
+   * be gone. The discard stays pending.
    */
   | 'removal-failed'
+  /**
+   * A discard was asked for a folder that is on disk but that Git does not
+   * list as this Session's worktree: what an interrupted removal leaves.
+   * Station deletes no folder Git will not vouch for. A person deletes it,
+   * and a later discard then finishes.
+   */
+  | 'folder-left-behind'
   | 'no-new-commits'
   | 'base-unresolvable'
   | 'base-does-not-contain-head'
