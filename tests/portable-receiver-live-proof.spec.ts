@@ -330,7 +330,8 @@ interface ProofFixture {
 }
 
 async function buildFixture(): Promise<ProofFixture> {
-  const root = mkdtempSync(join(tmpdir(), 'portable-receiver-proof-'));
+  // The nested fixture's tsx IPC socket must fit Darwin's Unix socket path.
+  const root = mkdtempSync(join(tmpdir(), 'peer-'));
   // Register the root the moment it exists, before anything can fail.
   ownedRoots.push(root);
 
