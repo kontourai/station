@@ -484,6 +484,13 @@ export async function requestPluginRegistryInstallAction(
     consent?: PluginInstallConsent;
     /** Preview conflict components to skip, as `type:id` keys. */
     skip?: string[];
+    /**
+     * #6085: the engine connection each contributed Agent runs on, by slug
+     * (`null`: Station's own engine). Send only when the host has
+     * `pluginRegistryAgentEngines`
+     * (`usePluginRegistryAgentEnginesCapability`).
+     */
+    agentEngines?: Record<string, string | null>;
   },
 ): Promise<PluginInstallResult> {
   const apiBase = await _getApiBase();
@@ -496,6 +503,10 @@ export async function requestPluginRegistryInstallAction(
             id,
             ...(options?.consent ? { consent: options.consent } : {}),
             ...(options?.skip ? { skip: options.skip } : {}),
+            ...(options?.agentEngines &&
+            Object.keys(options.agentEngines).length > 0
+              ? { agentEngines: options.agentEngines }
+              : {}),
           }),
         })
       : await authenticatedFetch(
@@ -527,10 +538,16 @@ export function usePluginRegistryInstallMutation() {
       action: 'install' | 'uninstall';
       consent?: PluginInstallConsent;
       skip?: string[];
+      /** #6085: see `requestPluginRegistryInstallAction`. */
+      agentEngines?: Record<string, string | null>;
     }
   >({
-    mutationFn: async ({ id, action, consent, skip }) =>
-      requestPluginRegistryInstallAction(id, action, { consent, skip }),
+    mutationFn: async ({ id, action, consent, skip, agentEngines }) =>
+      requestPluginRegistryInstallAction(id, action, {
+        consent,
+        skip,
+        agentEngines,
+      }),
     // Settled, not succeeded: an install whose answer never came may have
     // landed, and the Library must read the installed list either way.
     onSettled: () => {

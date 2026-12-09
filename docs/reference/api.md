@@ -6376,6 +6376,12 @@ and 503 `plugin-trust-records-unavailable`. A registry update answers registry
 refusals as install does too, such as 409 `agent-catalog-ambiguous` or 503
 `agent-catalog-unavailable`.
 
+The update takes no engine choice. With the `plugin-agent-engine-choice`
+Feature Preview on, it gives an Agent that the new version adds, and whose
+definition names no engine, the engine Station's default Agent uses, recorded
+as at [install](#install-plugin). Agents the previous version declared are left
+as they were, and a recorded engine choice is never replaced.
+
 The legacy path can still use git/registry update with a backup and restoration
 on failure. Before either path it runs the install trust migration (#2998); when
 that cannot read or update the trust records it returns 503 with
@@ -6739,6 +6745,15 @@ Install trust refusals keep the direct install's status and `code` (409
 `plugin-install-trust-refused` or `plugin-trust-record-newer`, 503
 `plugin-trust-records-unavailable`); this route's text is in `message`. The same
 holds when `POST /api/registry/agents/install` resolves a plugin.
+
+Optional `agentEngines` works as on [install](#install-plugin): with the
+`plugin-agent-engine-choice` Feature Preview on, it picks the engine for each
+contributed Agent the preview (`POST /api/plugins/preview` with `registryId`)
+marked with `engine`, and an Agent without an entry gets `defaultConnectionId`.
+An unknown connection id returns 400 with the reason in `message` before
+anything is installed. Clients send it only when the host advertises
+`pluginRegistryAgentEngines`; a host with only `pluginAgentEngines` drops it
+here.
 
 ### Uninstall Plugin from Registry
 
