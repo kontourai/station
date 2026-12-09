@@ -368,6 +368,15 @@ pane again opens the Board it already made. A pane whose every mode needs a
 project is refused, and a plugin the person cannot see answers as not
 installed. The person can rename or delete the Board like any other.
 
+With the preview on, an app's row in the sidebar has the app's menu: **Open**,
+**Open beside chat**, **Add to a project as a view…** for a plugin that brings
+a layout, **Move up** and **Move down**, **Rename**, **About** (the plugin in
+**Apps › Library**) and **Remove…**, which removes the person's Board and
+leaves the plugin installed. The app's screen names the app before its tabs,
+and a chat its code opens with `useSendToChat` or `useLaunchChat` is labelled
+**Sent from** the app. That screen has no project, so it shows no layout
+prompt actions.
+
 ### Legacy root manifest
 
 Station still loads a manifest without `$schema`, with its fields at the root.
