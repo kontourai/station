@@ -45,6 +45,7 @@ const confirmPairing = vi.fn();
 const denyPairing = vi.fn();
 const genericAction = vi.fn();
 const wake = vi.fn();
+const sendFeedback = vi.fn();
 
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../contexts/ProjectsContext', () => ({
@@ -103,6 +104,13 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
 }));
 vi.mock('@kontourai/station-sdk/engine-sign-in', () => ({
   useEngineSignInQuery: () => ({ data: undefined }),
+}));
+
+vi.mock('@kontourai/station-sdk/pull-request-feedback', async (original) => ({
+  ...(await original<
+    typeof import('@kontourai/station-sdk/pull-request-feedback')
+  >()),
+  sendPullRequestFeedbackAgain: (...args: unknown[]) => sendFeedback(...args),
 }));
 
 function approval(id: string, projectSlug?: string): AttentionItem {
@@ -571,6 +579,40 @@ test('a changed hidden notification does not reduce the number of displayed upda
   );
   expect(toastStore.getSnapshot().map((toast) => toast.message)).not.toContain(
     "Couldn't mark all updates done.",
+  );
+});
+
+test('Send again uses the Inbox viewer scope and the paused feedback’s owning chat', async () => {
+  const identity = {
+    provider: 'github' as const,
+    host: 'github.com',
+    repository: { owner: 'example', name: 'reports' },
+    ref: '42',
+  };
+  attention.items = [
+    {
+      kind: 'pull-request-feedback',
+      id: 'feedback',
+      title: 'Report checks paused',
+      createdAt: time,
+      updatedAt: time,
+      sessionId: 'feedback-chat',
+      source: { conversationId: 'feedback-chat', identity },
+      reason: 'round-limit',
+      openHref: '/?chat=feedback-chat',
+      viewerMayChange: true,
+    },
+  ];
+  mount();
+  const updates = screen.getByRole('region', { name: 'Updates · 1' });
+  fireEvent.click(within(updates).getByRole('button', { name: 'Send again' }));
+  await waitFor(() =>
+    expect(sendFeedback).toHaveBeenCalledExactlyOnceWith(
+      base,
+      'feedback-chat',
+      identity,
+      { requestScope: expect.objectContaining({ authorityKey: 'operator' }) },
+    ),
   );
 });
 

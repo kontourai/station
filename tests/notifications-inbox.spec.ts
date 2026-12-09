@@ -308,6 +308,22 @@ function registryRequest(title: string, index: number): AttentionItem {
 
 async function seedUnconfirmedDelivery(page: Page) {
   const observation = shellAuthorityObservation(SHELL_FIXTURE_ENVIRONMENT_ID);
+  await page.route(
+    '**/api/orchestration/conversations/report-outline/turn-deliveries/outline-send',
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: {
+              success: true,
+              data: {
+                outcome: 'indeterminate',
+                conversationId: 'report-outline',
+                clientTurnId: 'outline-send',
+              },
+            },
+          })
+        : rejectUnexpectedFixtureRequest(route),
+  );
   await page.route('**/api/auth/authority', (route) =>
     route.fulfill({ json: observation }),
   );
@@ -593,16 +609,16 @@ for (const width of [1440, 390]) {
           updates.getByText('Last message may not have arrived'),
         ).toBeVisible();
         const check = updates.getByRole('button', {
-          name: 'Check',
-          exact: true,
+          name: 'Check delivery in Report outline',
         });
         await check.scrollIntoViewIfNeeded();
         await expect(check).toBeInViewport();
         await capture(page, testInfo, `inbox-updates-${width}-${theme}`);
 
         await updates.getByRole('button', { name: 'Mark all done' }).click();
-        await expect(page.getByText('2 updates marked done')).toBeVisible();
-        const undo = page.getByRole('button', { name: 'Undo', exact: true });
+        const notices = page.getByTestId('toast-stack');
+        await expect(notices.getByText('2 updates marked done')).toBeVisible();
+        const undo = notices.getByRole('button', { name: 'Undo', exact: true });
         await capture(page, testInfo, `inbox-undo-${width}-${theme}`);
         await undo.click();
         await expect(
