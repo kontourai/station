@@ -192,7 +192,8 @@ discard finishes. While a discard is pending, the inspection reports that
 folder as `left-behind`. Any other failure is a 500, not one of these codes.
 Outcomes, evidence and crash behavior are described in
 [worktree output settlement](../design/isolated-agent-runs.md#worktree-output-settlement).
-No SDK or CLI command calls this route yet.
+The SDK's `worktree-settlement` client reads this route and sends a discard;
+no CLI command calls it.
 
 This reference explains selected HTTP route families and their current owners.
 It is not a complete endpoint inventory. Request examples use illustrative IDs;

@@ -1676,8 +1676,12 @@ export class WorktreeProvisioningService {
         ignoredEntries: status.ignoredEntries,
       };
     // Without `--force`, git itself refuses a worktree that gained a change
-    // after the check above; the change is kept.
-    if (/modified or untracked files/.test(removed.stderr))
+    // after the check above; the change is kept. Only a refusal (128) is
+    // read for it: another exit's text names paths, which may hold the words.
+    if (
+      removed.code === 128 &&
+      /modified or untracked files/.test(removed.stderr)
+    )
       return UNCOMMITTED_REFUSAL;
     throw new WorktreeRemovalError(
       `git worktree remove failed with code ${removed.code}: ${removed.stderr.trim() || removed.stdout.trim()}`,

@@ -58,7 +58,9 @@ const fixture = vi.hoisted(() => ({
   worktreeInspection: undefined as unknown,
   discards: [] as unknown[],
   // What Station answers the next discard with, when it refuses it.
-  discardRefusal: undefined as { status: number; code: string } | undefined,
+  discardRefusal: undefined as
+    | { status: number; code: string; message?: string }
+    | undefined,
   // The card chunk's state: `ready` renders the real card; `loading`
   // suspends forever (a chunk still in flight); `failed` throws (a chunk
   // that did not load).
@@ -129,9 +131,10 @@ vi.mock('@kontourai/station-sdk/worktree-settlement', () => ({
     if (fixture.discardRefusal) {
       const refusal = fixture.discardRefusal;
       fixture.discardRefusal = undefined;
-      // As the SDK raises a refusal: the status, the code, and server words
-      // the dialog must not need.
-      throw Object.assign(new Error('refused by the server'), refusal);
+      // As the SDK raises a refusal: the status, the code, and the server's
+      // sentence as the message.
+      const { message, ...rest } = refusal;
+      throw Object.assign(new Error(message ?? 'refused by the server'), rest);
     }
     const settlement = {
       state: 'settled',
@@ -1368,13 +1371,19 @@ describe('the chat’s own worktree', () => {
     ).toBe(true);
   });
 
-  // "Try again in a moment" hid the one thing a person could do. The words
-  // come from the refusal's code, and the next try is a new request.
+  // "Try again in a moment" hid the one thing a person could do. Git fails
+  // a removal in three ways, so the server's own sentence is shown, and the
+  // next try is a new request.
   test('a removal Git could not finish says what to check, and the next try is a new request', async () => {
     fixture.authority = AUTHORITY;
     fixture.worktree = kept;
     fixture.worktreeInspection = present;
-    fixture.discardRefusal = { status: 409, code: 'removal-failed' };
+    fixture.discardRefusal = {
+      status: 409,
+      code: 'removal-failed',
+      message:
+        'Git removed part of this worktree and stopped, because a file is in use or a folder is read-only. Delete what is left of the folder, then discard again.',
+    };
     const row = await worktreeRow();
     fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
     const dialog = await screen.findByRole('alertdialog');
@@ -1384,7 +1393,9 @@ describe('the chat’s own worktree', () => {
       });
     await within(dialog).findByText('Changes that are not committed');
     fireEvent.click(discardButton());
-    await within(dialog).findByText(/not in use, read-only or locked in Git/);
+    await within(dialog).findByText(/Delete what is left of the folder/);
+    // One instruction, not two: the fixed words stay out when the server spoke.
+    expect(dialog.textContent).not.toContain('read-only or locked in Git');
     expect(dialog.textContent).not.toContain('Try again in a moment');
     expect(dialog.textContent).not.toContain('refused by the server');
     await waitFor(() =>

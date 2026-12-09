@@ -295,9 +295,10 @@ export type WorktreeOutputSettlementRefusal =
   | 'uncommitted-changes'
   | 'branch-moved'
   /**
-   * Git refused or could not finish removing the worktree: it is locked in
-   * Git, a file in it is open in another program, or a folder in it cannot
-   * be written. Unlike every other refusal, part of the folder may already
+   * Git did not remove the worktree, and the answer's sentence says which
+   * way: it is locked in Git, Git refused for another reason, or Git stopped
+   * partway because a file is in use or a folder cannot be written. In the
+   * last case, unlike every other refusal, part of the folder may already
    * be gone. The discard stays pending.
    */
   | 'removal-failed'

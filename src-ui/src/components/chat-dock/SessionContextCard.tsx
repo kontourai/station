@@ -231,7 +231,14 @@ const DISCARD_REFUSAL_COPY: Readonly<Record<string, string>> = {
 };
 
 function discardFailure(error: unknown): string {
-  const code = (error as { code?: unknown } | null)?.code;
+  const { code, message } = (error ?? {}) as {
+    code?: unknown;
+    message?: unknown;
+  };
+  // Git fails a removal in three ways with three remedies, and only the
+  // server knows which: its sentence is the one to show.
+  if (code === 'removal-failed' && typeof message === 'string' && message)
+    return message;
   return (
     (typeof code === 'string' ? DISCARD_REFUSAL_COPY[code] : undefined) ??
     userFacingErrorMessage(error)
