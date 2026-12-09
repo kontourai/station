@@ -1,0 +1,7 @@
+{
+  "revision": "2b09b11954a0acd750362b5b3dc46bda42d12c36",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Added a ChatWorkspaceHeader child-breadcrumb test to this file; getting-started's claims about child transcripts are unchanged.","inputs":["src-ui/src/__tests__/child-transcript-navigation.test.tsx"]}
+  ]
+}

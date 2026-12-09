@@ -242,7 +242,9 @@
 
     "src-ui/src/platform/native/DesktopWindowShortcuts.tsx",
 
-    "src-ui/src/platform/native/WindowsCaption.css"
+    "src-ui/src/platform/native/WindowsCaption.css",
+
+    "src-ui/src/components/updates/DesktopAppUpdateRow.tsx"
   ],
 
   "checks": [

@@ -1,0 +1,7 @@
+{
+  "revision": "6f5e10c487959c222c1cc067f0ca5f241462d15e",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"ConversationBody change only moves the autopilot control into the composer slot; UI instructions unchanged.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

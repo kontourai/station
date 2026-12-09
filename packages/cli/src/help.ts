@@ -90,6 +90,7 @@ const VERBS: Record<string, VerbSpec> = {
       '  --allow-default-home-clean',
       '                        Explicitly allow deleting the selected channel default home',
       '  --build               Force rebuild before starting',
+      '  --safe-mode           Start the shell with plugin browser code disabled',
       '  --watch               Development mode: server restarts on source edits, UI is the Vite',
       '                        dev server (hot reload) proxying to it. Loopback only; use a',
       '                        distinct home and ports (see docs/guides/development.md)',
@@ -1300,6 +1301,20 @@ const VERBS: Record<string, VerbSpec> = {
     detail: [
       'A bare `events` follows the live stream and runs until interrupted;',
       'pass --start/--end/--user-id for a bounded query instead.',
+    ],
+  },
+  'setup-bundle': {
+    group: 'Core Workspace',
+    summary: 'Export, preview, and import portable Station setup',
+    targets: true,
+    actions: ['export', 'preview', 'import'],
+    detail: [
+      'station setup-bundle export <file.station-setup.json> --name=<name>',
+      '  Select records with --projects, --agents, --skills, and --schedules (comma-separated).',
+      'station setup-bundle preview <file.station-setup.json> [--conflict-policy=skip|overwrite]',
+      'station setup-bundle import <file.station-setup.json> [--conflict-policy=skip|overwrite]',
+      '  Use --expected-plan-digest=<digest> to require the plan returned by preview.',
+      'Enable Portable setup bundles in Settings → Advanced → Feature previews.',
     ],
   },
   schedule: {

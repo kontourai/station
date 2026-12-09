@@ -73,6 +73,7 @@ export function usePluginInstallMutation() {
       dataPolicy,
       expectedInstallation,
       proposalId,
+      agentEngines,
     }: {
       source: string;
       skip?: string[];
@@ -81,6 +82,12 @@ export function usePluginInstallMutation() {
       expectedInstallation?: PluginInstallationRevision | null;
       /** #2323 S5: the proposal this install completes, if any. */
       proposalId?: string;
+      /**
+       * #5995: the engine connection each contributed Agent runs on, by slug
+       * (`null`: Station's own engine). Send only when the host has
+       * `pluginAgentEngines` (`usePluginAgentEnginesCapability`).
+       */
+      agentEngines?: Record<string, string | null>;
     }): Promise<PluginInstallResult> => {
       const apiBase = await _getApiBase();
       const response = await authenticatedFetch(
@@ -95,6 +102,9 @@ export function usePluginInstallMutation() {
             dataPolicy,
             expectedInstallation,
             ...(proposalId ? { proposalId } : {}),
+            ...(agentEngines && Object.keys(agentEngines).length > 0
+              ? { agentEngines }
+              : {}),
           }),
         },
       );

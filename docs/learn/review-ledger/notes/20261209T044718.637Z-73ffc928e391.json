@@ -1,0 +1,15 @@
+{
+  "revision": "2ce80684775812f9dff1fce9f4f504d03551af17",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the worktree output settlement section against the provisioning service and the route after the removal-exit change: a removal Git does not finish is answered removal-failed and leaves the pending record, a leftover folder is refused folder-left-behind and never deleted by Station, and a discard finishes once the folder is gone.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/routes/orchestration/worktree-output-settlement.ts","src-server/services/projects/__tests__/worktree-output-settlement.test.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the settlement route's removal-failed paragraph against the route's three sentences and the provisioning service: Git refusing before deleting anything (locked, or another refusal) and Git stopping partway are both removal-failed, the sentence says which, and the discard stays pending.","inputs":["docs/reference/api.md","src-server/routes/orchestration/worktree-output-settlement.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the workspace isolation entry against the contract file after the provisioning change: the refusal codes and inspection states it names are unchanged and exported as described.","inputs":["docs/reference/contracts.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the claims that cite the API reference: the terminal routes they describe are unchanged; this change edits only the worktree settlement paragraph of that reference.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the claims that cite the API reference: the integration routes they describe are unchanged; this change edits only the worktree settlement paragraph of that reference.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

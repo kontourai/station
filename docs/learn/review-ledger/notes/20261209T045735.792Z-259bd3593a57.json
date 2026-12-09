@@ -1,0 +1,7 @@
+{
+  "revision": "6f5e10c487959c222c1cc067f0ca5f241462d15e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Edited: §3.5 meta row now names the Autopilot chip (AutopilotPostureControl) that ConversationBody passes to ChatInputArea's autopilot slot, replacing the strip above the input; off/on labels, duration menu, Stop and managed-block hiding checked against AutopilotGrantSettings.tsx and its test.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

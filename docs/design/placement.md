@@ -122,6 +122,16 @@ height below the app toolbar. Resize controls keep their saved sizes within
 the space available. A vertical separator uses 16px arrow steps, and
 double-click restores its default. The app toolbar stays above the workspace.
 
+The preview adds **Chats** to the sidebar. The `/chats` route gives the shared
+conversation pane the full height below the app toolbar. Opening a conversation
+from the list selects `/chats/<id>` and creates a browser history entry. Starting
+the first chat from the empty route, closing the selected chat, and resolving its
+canonical address replace the current entry. A link that cannot open offers Retry.
+The chat header's **Details** and **Changes** controls activate the inspector.
+**Files** and **Terminal** use the chat's working folder. Switching chats detaches
+the terminal view and the shell keeps running. On narrow screens
+the same panel opens on demand.
+
 **Layer 1: shell regions.** The shell owns four fixed slots: `main`, `left`,
 `right`, `bottom` (`REGION_IDS`, `src-ui/src/regions/region-model.ts`). Each
 holds registered **surfaces** — `RegionState.panes`, in tab order, with
@@ -2244,6 +2254,12 @@ see the workspace, branch, model, approvals, work and usage. The summary
 shows the chat's age with the absolute start time in a tooltip. The Changes
 button shows the visible conversation's changed-file count and opens its
 file list.
+
+While a subagent is open on desktop, a breadcrumb replaces the title:
+Back, the parent chat, then the subagent. The parent's status and Changes
+step aside because they describe the chat underneath. Back, the parent crumb,
+Escape, or choosing any chat from Chats returns to it. Phones use the dock's
+phone header for a subagent, with its "Subagent of …" line.
 
 The title area keeps at least 40% of the header. As the header narrows, the
 file count gets shorter, Maximize moves into More, the status text becomes
