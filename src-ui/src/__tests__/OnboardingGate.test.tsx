@@ -993,12 +993,17 @@ describe('OnboardingGate', () => {
           { status: 500 },
         );
       });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
     const view = render(
-      <ConnectionsProvider defaultUrl={activeConnectionUrl}>
-        <OnboardingGate>
-          <div>App</div>
-        </OnboardingGate>
-      </ConnectionsProvider>,
+      <QueryClientProvider client={client}>
+        <ConnectionsProvider defaultUrl={activeConnectionUrl}>
+          <OnboardingGate>
+            <div>App</div>
+          </OnboardingGate>
+        </ConnectionsProvider>
+      </QueryClientProvider>,
     );
     try {
       act(() =>

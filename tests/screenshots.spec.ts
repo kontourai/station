@@ -7910,6 +7910,7 @@ function shareAnswerPairingScreens(): Screen[] {
         path: `/?dock=open&chat=${sessionId}`,
         viewport,
         captureTheme: theme,
+        connectionAccessibleName: `${GALLERY_CONNECTION_NAME}, Waiting for approval. Your number is 4 8 2, 9 1 3., Station menu`,
         beforeGoto: async (page) => {
           await page.addInitScript((id) => {
             if (new URLSearchParams(location.search).get('chat') !== id) return;
