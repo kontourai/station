@@ -213,17 +213,17 @@ function fulfillGalleryStationHandshake(
   extraCapabilities: PublicStationHandshake['capabilities'] = {},
   environmentId = GALLERY_ENVIRONMENT_ID,
 ): Promise<void> {
-  const capabilities = {
-    ...(boundedHistory ? { sessionEventWindow: true } : {}),
-    ...extraCapabilities,
-  };
   return route.fulfill({
     json: {
       schemaVersion: 1,
       environmentId,
       authentication: { scheme: 'bearer', protocolVersion: 1 },
       transports: { http: 1, sse: 1, websocket: 1 },
-      ...(Object.keys(capabilities).length > 0 ? { capabilities } : {}),
+      capabilities: {
+        accessRequestMatchNumberV1: true,
+        ...(boundedHistory ? { sessionEventWindow: true } : {}),
+        ...extraCapabilities,
+      },
       compatibility: {
         serverVersion: '0.0.0-screenshot-gallery',
         protocolVersion: 1,
@@ -406,18 +406,21 @@ function fulfillGalleryConnectionsFixture(route: Route): Promise<void> {
  * accessible status before capturing so broken connection chrome cannot
  * become a baseline.
  */
-async function assertGalleryConnectionChrome(page: Page): Promise<void> {
+async function assertGalleryConnectionChrome(
+  page: Page,
+  accessibleName = `${GALLERY_CONNECTION_NAME}, Station menu`,
+): Promise<void> {
   const chip = page.getByTestId('app-toolbar-connection');
   await expect(chip).toHaveClass(/app-toolbar__conn--connected/, {
     timeout: 10_000,
   });
   await expect(chip).toHaveClass(/app-toolbar__conn--compact/);
   // The accessible name contains the visible saved name (WCAG 2.5.3).
-  const visible = GALLERY_CONNECTION_NAME;
-  const named = `${visible}, Station menu`;
-  await expect(chip).toHaveAttribute('aria-label', named);
-  await expect(chip).toHaveAttribute('title', named);
-  await expect(chip.locator('.app-toolbar__conn-label')).toHaveText(visible);
+  await expect(chip).toHaveAttribute('aria-label', accessibleName);
+  await expect(chip).toHaveAttribute('title', accessibleName);
+  await expect(chip.locator('.app-toolbar__conn-label')).toHaveText(
+    GALLERY_CONNECTION_NAME,
+  );
   // A connected Station shows no state word: the dot, the name, a chevron.
   await expect(chip.locator('.app-toolbar__conn-state')).toHaveCount(0);
   // The gallery is a browser E2E instance, never a supervised desktop
@@ -2079,6 +2082,8 @@ interface Screen {
   viewport: { width: number; height: number };
   /** Capture with the operating-system reduced-motion preference enabled. */
   reducedMotion?: boolean;
+  /** The connection button's accessible name when a screen changes its status. */
+  connectionAccessibleName?: string;
   /** Apply after interactions, which may reapply the saved appearance. */
   captureTheme?: 'dark' | 'light';
   /** Optional selector to await before shooting (beyond the splash gate). */
@@ -7186,6 +7191,9 @@ function pairingRequesterScreens(): Screen[] {
           path: '/',
           viewport,
           captureTheme: theme,
+          connectionAccessibleName: mismatch
+            ? undefined
+            : `${GALLERY_CONNECTION_NAME}, Waiting for approval. Your number is 4 8 2, 9 1 3., Station menu`,
           beforeGoto: async (page) => {
             const requested = (route: Route) =>
               route.fulfill({
@@ -7255,6 +7263,7 @@ function pairingRequesterScreens(): Screen[] {
                   .getByRole('dialog')
                   .getByRole('button', { name: 'Stop waiting' })
                   .click();
+                await assertGalleryConnectionChrome(page);
               },
           cleanup: async () => cleanup?.(),
         };
@@ -7284,12 +7293,7 @@ function peerRequestScreens(): Screen[] {
             captureTheme: theme,
             beforeGoto: async (page) => {
               const handshake = (route: Route) =>
-                fulfillGalleryStationHandshake(
-                  route,
-                  false,
-                  { accessRequestMatchNumberV1: true },
-                  destinationId,
-                );
+                fulfillGalleryStationHandshake(route, false, {}, destinationId);
               const request = (route: Route) => {
                 if (route.request().method() === 'POST') {
                   const { id } = route.request().postDataJSON() as {
@@ -10121,7 +10125,11 @@ test('build gallery — capture key screens', async ({ page }) => {
               assertConnectionChrome:
                 screen.name === 'overlay-connection-banner'
                   ? null
-                  : () => assertGalleryConnectionChrome(page),
+                  : () =>
+                      assertGalleryConnectionChrome(
+                        page,
+                        screen.connectionAccessibleName,
+                      ),
               hideVolatileChrome: () => hideVolatileChrome(page),
               screenshot: async () => {
                 if (screenFault(screen, 'fail-step', attempt))
