@@ -18,7 +18,11 @@ const OTHER_GROUP_SHA = 'd'.repeat(40);
 type Call = {
   method: string;
   path: string;
-  body?: { body?: string; query?: string; variables?: { id?: string } };
+  body?: {
+    body?: string;
+    query?: string;
+    variables?: { id?: string; head?: string };
+  };
 };
 type Comment = {
   id: number;
@@ -33,7 +37,12 @@ type Comment = {
  * the pull request and its issue comments. Every request is recorded.
  */
 async function fakeGitHub(state: {
-  removals: Array<{ createdAt: string; reason: string }>;
+  removals: Array<{
+    createdAt: string;
+    reason: string;
+    id?: string;
+    beforeCommit?: { oid: string };
+  }>;
   head?: { oid: string; committedDate: string };
   pr?: Record<string, unknown>;
   comments?: Comment[];
@@ -44,6 +53,7 @@ async function fakeGitHub(state: {
     acquisitionAnnotation: boolean;
     earlierCancellations?: number;
   };
+  respond?: (call: Call) => { body: unknown; status?: number } | undefined;
 }) {
   const calls: Call[] = [];
   const cancelledCheck = (id: number, name: string) => ({
@@ -58,13 +68,19 @@ async function fakeGitHub(state: {
     let bytes = '';
     for await (const chunk of req) bytes += chunk;
     const path = (req.url ?? '').replace('/repos/owner/repo/', '/');
-    calls.push({
+    const call = {
       method: req.method ?? 'GET',
       path,
       ...(bytes ? { body: JSON.parse(bytes) } : {}),
-    });
+    };
+    calls.push(call);
     res.setHeader('content-type', 'application/json');
     const send = (value: unknown) => res.end(JSON.stringify(value));
+    const overridden = state.respond?.(call);
+    if (overridden) {
+      res.statusCode = overridden.status ?? 200;
+      return send(overridden.body);
+    }
     if (path === '/graphql' && bytes.includes('minimizeComment'))
       return send({
         data: { minimizeComment: { minimizedComment: { isMinimized: true } } },
@@ -275,12 +291,24 @@ async function run(
     reason,
     bin,
     policyScript = script,
-  }: { cwd: string; reason?: string; bin?: string; policyScript?: string },
+    payload,
+  }: {
+    cwd: string;
+    reason?: string;
+    bin?: string;
+    policyScript?: string;
+    payload?: Record<string, unknown>;
+  },
 ) {
   const event = join(cwd, '..', `event-${Math.random()}.json`);
   writeFileSync(
     event,
-    JSON.stringify({ action: 'dequeued', pull_request: { number: 7 }, reason }),
+    JSON.stringify({
+      action: 'dequeued',
+      pull_request: { number: 7 },
+      reason,
+      ...payload,
+    }),
   );
   return exec(process.execPath, [policyScript], {
     cwd,
@@ -311,6 +339,357 @@ function fakeGh(root: string) {
 }
 
 const recent = () => new Date(Date.now() - 60_000).toISOString();
+
+const QUEUED_HEAD = 'e'.repeat(40);
+const retryMutation = ({ body }: Call) =>
+  body?.query?.includes('enqueuePullRequest');
+
+async function retryFixture({
+  head = QUEUED_HEAD,
+  prState = 'OPEN',
+  iosConclusion = 'cancelled',
+  otherConclusion = 'success',
+  acquisition = true,
+  busy = false,
+  ruleError = false,
+  humanProof = true,
+  attempts = 0,
+  moveAfterReservation = false,
+} = {}) {
+  const addedAt = new Date(Date.now() - 20 * 60_000).toISOString();
+  const removedAt = recent();
+  const removal = {
+    id: 'RFMQE_current',
+    createdAt: removedAt,
+    reason: 'failed_checks',
+    beforeCommit: { oid: GROUP_SHA },
+  };
+  const repository = 'owner/repo';
+  const app = { slug: 'github-actions', id: 15368 };
+  const ios = {
+    id: 13,
+    name: 'build-ios-verification',
+    status: 'completed',
+    conclusion: iosConclusion,
+    head_sha: GROUP_SHA,
+    app,
+    details_url: 'https://github.com/owner/repo/actions/runs/501/job/13',
+  };
+  const comments: Comment[] = Array.from({ length: attempts }, (_, index) => ({
+    id: index + 1,
+    node_id: `comment_${index + 1}`,
+    user: { login: AUTHOR },
+    body: `<!-- station-merge-queue-dequeue failure:old-${index} -->\n<!-- station-ios-requeue ${QUEUED_HEAD} RFMQE_previous_${index} ${addedAt} -->`,
+  }));
+  const responder = (call: Call) => {
+    const { method, body } = call;
+    const url = new URL(call.path, 'https://api.github.test');
+    const path = url.pathname;
+    if (path === '/graphql' && retryMutation(call))
+      return {
+        body: {
+          data: {
+            enqueuePullRequest: {
+              mergeQueueEntry: {
+                id: 'entry',
+                enqueuedAt: new Date().toISOString(),
+              },
+            },
+          },
+        },
+      };
+    if (path === '/graphql' && body?.query?.includes('mergeQueue { entries')) {
+      return {
+        body: {
+          data: {
+            repository: {
+              mergeQueue: { entries: { totalCount: 0 } },
+              pullRequest: {
+                id: 'PR_fixture',
+                state: prState,
+                isDraft: false,
+                headRefOid:
+                  moveAfterReservation && comments.length > attempts
+                    ? OTHER_GROUP_SHA
+                    : head,
+                baseRefName: 'main',
+                headRepository: { nameWithOwner: repository },
+                mergeQueueEntry: null,
+                autoMergeRequest: null,
+                timelineItems: {
+                  nodes: [
+                    ...(attempts
+                      ? [
+                          {
+                            __typename: 'RemovedFromMergeQueueEvent',
+                            id: `RFMQE_previous_${attempts - 1}`,
+                          },
+                        ]
+                      : []),
+                    {
+                      __typename: 'AddedToMergeQueueEvent',
+                      createdAt: addedAt,
+                      actor: attempts
+                        ? { __typename: 'Bot', login: 'station-automation' }
+                        : { __typename: 'User', login: 'maintainer' },
+                      enqueuer: { login: attempts ? AUTHOR : 'maintainer' },
+                    },
+                    {
+                      __typename: 'RemovedFromMergeQueueEvent',
+                      id: removal.id,
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      };
+    }
+    if (path === '/actions/runs')
+      return {
+        body: {
+          workflow_runs: [
+            {
+              id: 501,
+              head_branch: `gh-readonly-queue/main/pr-7-${'a'.repeat(40)}`,
+              head_sha: GROUP_SHA,
+              created_at: addedAt,
+            },
+          ],
+        },
+      };
+    if (path === '/actions/runs/501')
+      return {
+        body: {
+          id: 501,
+          head_branch: `gh-readonly-queue/main/pr-7-${'a'.repeat(40)}`,
+          head_sha: GROUP_SHA,
+          created_at: addedAt,
+          path: '.github/workflows/build-ios.yml',
+          status: 'completed',
+          conclusion: 'failure',
+          event: 'merge_group',
+          repository: { full_name: repository },
+          head_repository: { full_name: repository },
+          run_attempt: 1,
+        },
+      };
+    if (path === '/actions/workflows/landing-automation.yml/runs')
+      return {
+        body: {
+          total_count: 1,
+          workflow_runs: [
+            {
+              display_title: `Enqueued PR 7 at ${humanProof ? QUEUED_HEAD : OTHER_GROUP_SHA}`,
+              head_sha: humanProof ? QUEUED_HEAD : OTHER_GROUP_SHA,
+              path: '.github/workflows/landing-automation.yml',
+              event: 'pull_request_target',
+              status: 'completed',
+              conclusion: 'success',
+              created_at: addedAt,
+              actor: { type: 'User', login: 'maintainer' },
+              repository: { full_name: repository },
+              head_repository: { full_name: repository },
+              run_attempt: 1,
+            },
+          ],
+        },
+      };
+    if (path === '/actions/workflows/build-ios.yml/runs') {
+      const active = busy && url.searchParams.get('status') === 'in_progress';
+      return {
+        body: {
+          total_count: active ? 1 : 0,
+          workflow_runs: active ? [{ id: 999 }] : [],
+        },
+      };
+    }
+    if (path === `/commits/${GROUP_SHA}/check-runs`)
+      return {
+        body: {
+          check_runs: [
+            ios,
+            {
+              id: 11,
+              name: 'Merge-queue regression',
+              status: 'completed',
+              conclusion: otherConclusion,
+              head_sha: GROUP_SHA,
+              app,
+            },
+          ],
+        },
+      };
+    if (path === '/actions/jobs/13')
+      return {
+        body: {
+          id: 13,
+          name: ios.name,
+          conclusion: ios.conclusion,
+          run_id: 501,
+          run_attempt: 1,
+          head_sha: GROUP_SHA,
+          labels: ['macos-26'],
+          runner_id: 0,
+          runner_name: '',
+          steps: [],
+        },
+      };
+    if (path === '/check-runs/13/annotations')
+      return {
+        body: [
+          {
+            annotation_level: 'failure',
+            path: '.github',
+            message: acquisition
+              ? 'The job was not acquired by Runner of type hosted even after multiple attempts'
+              : 'The run was canceled by @github-actions[bot].',
+          },
+        ],
+      };
+    if (path === '/branches/main')
+      return { body: { protection: { enabled: false } } };
+    if (path === '/rules/branches/main')
+      return ruleError
+        ? { status: 403, body: {} }
+        : {
+            body: [
+              {
+                type: 'required_status_checks',
+                parameters: {
+                  required_status_checks: [
+                    { context: 'build-ios-verification' },
+                    {
+                      context: 'Merge-queue regression',
+                      integration_id: 15368,
+                    },
+                    { context: 'Source verification policy' },
+                  ],
+                },
+              },
+            ],
+          };
+    if (path === `/commits/${GROUP_SHA}/status`)
+      return {
+        body: {
+          sha: GROUP_SHA,
+          total_count: 1,
+          statuses: [
+            { context: 'Source verification policy', state: 'success' },
+          ],
+        },
+      };
+    if (path === '/issues/7/comments') {
+      if (method === 'GET') return { body: comments };
+      const id = comments.length + 1;
+      const comment = {
+        id,
+        node_id: `comment_${id}`,
+        body: body?.body ?? '',
+        user: { login: AUTHOR },
+      };
+      comments.push(comment);
+      return { body: comment };
+    }
+    if (path.startsWith('/issues/comments/') && method === 'PATCH') {
+      const comment = comments.find(
+        ({ id }) => path === `/issues/comments/${id}`,
+      );
+      if (!comment) return { status: 404, body: {} };
+      comment.body = body?.body ?? '';
+      return { body: comment };
+    }
+  };
+  const api = await fakeGitHub({ removals: [removal], respond: responder });
+  const payload = {
+    number: 7,
+    reason: removal.reason,
+    repository: { full_name: repository },
+    sender: { login: 'github-merge-queue[bot]', type: 'Bot' },
+    pull_request: {
+      number: 7,
+      base: { ref: 'main' },
+      head: { sha: QUEUED_HEAD, repo: { full_name: repository } },
+    },
+  };
+  return { ...api, payload, comments };
+}
+
+it.each([0, 1])(
+  'requeues the unchanged human-enqueued head once for attempt %i',
+  async (attempts) => {
+    const api = await retryFixture({ attempts });
+    const cwd = makeTempDir('station-ios-requeue-');
+    try {
+      await run(api, { cwd, payload: api.payload });
+      await run(api, { cwd, payload: api.payload });
+      expect(api.calls.filter(retryMutation)).toEqual([
+        expect.objectContaining({
+          body: expect.objectContaining({
+            variables: { id: 'PR_fixture', head: QUEUED_HEAD },
+          }),
+        }),
+      ]);
+      const attemptWrites = writes(api.calls);
+      expect(attemptWrites.map(({ method }) => method)).toEqual([
+        'POST',
+        'PATCH',
+      ]);
+      expect(api.calls.indexOf(attemptWrites[0])).toBeLessThan(
+        api.calls.findIndex(retryMutation),
+      );
+      expect(api.comments.at(-1)?.body).toContain(
+        `Attempt ${attempts + 1} of 2`,
+      );
+      expect(api.comments.at(-1)?.body).toContain(
+        'Automatically re-queued after GitHub could not acquire a hosted macOS runner',
+      );
+    } finally {
+      await api.close();
+    }
+  },
+);
+
+it.each([
+  { name: 'a real iOS failure', iosConclusion: 'failure' },
+  { name: 'a concurrent required failure', otherConclusion: 'failure' },
+  { name: 'an unfinished required check', otherConclusion: 'cancelled' },
+  { name: 'a generic cancellation', acquisition: false },
+  { name: 'a moved head', head: OTHER_GROUP_SHA },
+  { name: 'a closed PR', prState: 'CLOSED' },
+  { name: 'a mismatched human enqueue receipt', humanProof: false },
+  {
+    name: 'the attempt limit',
+    attempts: 2,
+    notice: 'limit reached for this head',
+  },
+  {
+    name: 'another iOS run in progress',
+    busy: true,
+    notice: 'Automatic requeue skipped',
+  },
+  { name: 'an evidence API error', ruleError: true },
+])(
+  'reports $name without reserving or requeuing',
+  async ({ notice, ...options }) => {
+    const api = await retryFixture(options);
+    try {
+      await run(api, {
+        cwd: makeTempDir('station-ios-requeue-'),
+        payload: api.payload,
+      });
+      expect(api.calls.filter(retryMutation)).toHaveLength(0);
+      expect(writes(api.calls).map(({ method }) => method)).toEqual(['POST']);
+      const report = api.comments.at(-1)?.body;
+      expect(report).toContain('Removed from the merge queue');
+      expect(report).not.toContain('station-ios-requeue');
+      if (notice) expect(report).toContain(notice);
+    } finally {
+      await api.close();
+    }
+  },
+);
 
 it.each([
   {
@@ -371,6 +750,25 @@ it.each([
     }
   },
 );
+
+it('does not enqueue a head that changes after the attempt was reserved', async () => {
+  const api = await retryFixture({ moveAfterReservation: true });
+  try {
+    await run(api, {
+      cwd: makeTempDir('station-ios-requeue-'),
+      payload: api.payload,
+    });
+    expect(api.calls.filter(retryMutation)).toHaveLength(0);
+    expect(writes(api.calls).map(({ method }) => method)).toEqual([
+      'POST',
+      'PATCH',
+    ]);
+    expect(api.comments.at(-1)?.body).toContain('could not be confirmed');
+    expect(api.comments.at(-1)?.body).not.toContain('Automatically re-queued');
+  } finally {
+    await api.close();
+  }
+});
 
 describe.runIf(process.platform !== 'win32')(
   'merge-queue dequeue report',
@@ -514,7 +912,7 @@ describe.runIf(process.platform !== 'win32')(
       }
     });
 
-    it('keeps the arm job off dequeue events and runs the dequeue job only for them', () => {
+    it('routes dequeue and human enqueue events without arming the PR', () => {
       const workflow = load(
         readFileSync(
           resolve(
@@ -524,16 +922,27 @@ describe.runIf(process.platform !== 'win32')(
           'utf8',
         ),
       ) as { jobs: Record<string, { if: string }> };
-      const sameRepo = (action: string, label?: string) => ({
+      const sameRepo = (action: string, label?: string, sender = 'User') => ({
         event_name: 'pull_request_target',
         repository: 'owner/repo',
         event: {
           action,
+          sender: { type: sender },
           ...(label ? { label: { name: label } } : {}),
           pull_request: { head: { repo: { full_name: 'owner/repo' } } },
         },
       });
       expect(evaluate(workflow.jobs.arm.if, sameRepo('dequeued'))).toBe(false);
+      expect(evaluate(workflow.jobs.arm.if, sameRepo('enqueued'))).toBe(false);
+      expect(
+        evaluate(workflow.jobs['record-enqueue'].if, sameRepo('enqueued')),
+      ).toBe(true);
+      expect(
+        evaluate(
+          workflow.jobs['record-enqueue'].if,
+          sameRepo('enqueued', undefined, 'Bot'),
+        ),
+      ).toBe(false);
       expect(evaluate(workflow.jobs.arm.if, sameRepo('reopened'))).toBe(true);
       expect(
         evaluate(workflow.jobs.arm.if, sameRepo('labeled', 'station-autoland')),

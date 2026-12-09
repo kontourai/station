@@ -520,15 +520,23 @@ and the final merge.
 
 When the queue removes a PR, the same workflow's `dequeue` job explains it on
 the PR. Each reported removal gets a new comment, so the owner is notified, and the
-app's earlier reports are minimized as outdated; a removal already reported is
-not reported again. Reports for one PR run one at a time, and each run reports
-the PR's latest removal on its timeline rather than the one that triggered it.
-GitHub also keeps only the newest waiting run. So a quick burst of removals can
-skip a middle one, and a latest removal that needs no report (a manual dequeue,
-for example) leaves the earlier report as the newest comment. A failing-checks removal names the merge group's failing checks, their
-error annotations (each failing `fast-checks` shard annotates its failed tests)
-and the run's artifacts, including the shard's redacted Vitest JSON report. A
-conflict removal runs `git merge-tree` against current main without checking out
+app's earlier reports are minimized as outdated. Each run reports the PR's
+latest removal on its timeline. The repository-wide dequeue job serializes
+reports and retry decisions and permits up to 100 pending jobs. A removal
+that needs no report, such as a manual dequeue, leaves the earlier comment
+as the newest report. A failing-checks removal names the merge group's
+failing checks, useful annotations, and available artifacts, including the
+redacted Vitest JSON report from a failing `fast-checks` shard.
+
+On a confirmed iOS runner-acquisition failure, the same job can enqueue the
+human-enqueued head again through the existing Station Automation GitHub App.
+A credential-free workflow run records the head from the human enqueue event.
+The dequeue job matches that evidence, the exact failed candidate, and its
+required verdicts. It reserves each of the two attempts in the app's report
+before calling GitHub. A busy queue, missing evidence, or the attempt limit
+leaves the PR with its report for manual handling.
+
+A conflict removal runs `git merge-tree` against current main without checking out
 the candidate: real conflicts are listed for the owner. A PR that merges cleanly
 with main conflicted only with an entry ahead of it, so an opted-in PR is
 re-armed once per head, pinned to the head that was checked, and other PRs get

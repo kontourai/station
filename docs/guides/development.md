@@ -1106,27 +1106,22 @@ gh api repos/kontourai/station/rules/branches/main
   the ready run's checks appear on the PR before arming auto-merge: until they
   do, the newest check on that head is the draft's `skipped`, which GitHub
   counts as passing, so arming at once can enqueue without the PR-level run.
-  The merge queue runs the Windows floor and verifies iOS when native inputs
-  change. Gallery capture runs on ready PRs. A PR confined to bundled UI or
-  shared inputs gets its iOS build from the main push. A failure opens a
-  `Main pipeline red: PR: iOS build` tracker.
-- **Reuse an iOS build only when the candidate's inputs match.** If the
-  candidate changes native inputs, the [iOS workflow](../../.github/workflows/build-ios.yml)
-  looks for one successful macOS build of any queue member's current head or
-  a verified queue commit. The run must have been created within the last 72 hours.
-  An Ubuntu job runs policy checked out from `main`. It checks queue membership
-  against Git ancestry and reads GitHub's run and job metadata using a read-only
-  workflow token. The macOS checkout step records the source and workflow SHAs
-  in its step name. The verifier compares the built tree directly with the
-  whole candidate using the [shared iOS classifier](../../scripts/classify-ci-change.mjs).
-  Unknown paths count as build inputs. Only known non-inputs such as docs and
-  unrelated workflows or tests can differ. The workflow bytes, including the
-  Xcode pin, must also match. Fork-headed candidates build fresh because GitHub
-  omits PR associations for fork runs. If no matching proof exists or a lookup
-  fails, `build-ios-verification` runs on macOS. On reuse, the same check runs
-  on Ubuntu and records the prior run, its built tree and the candidate SHA.
-  A dequeue report identifies a runner-acquisition failure when a cancelled
-  job has no runner or steps and GitHub's annotation confirms it.
+  The merge queue is the gate either way; the post-ready run is early
+  feedback. The
+  merge queue runs the Windows floor, and the iOS build when native inputs
+  changed, for every candidate either way; the Gallery capture runs on ready
+  PRs only. Pre-landing iOS builds
+  cover native inputs only; a change confined to the rest of `src-ui/` or
+  the bundled packages gets its iOS build from the main push, and a red one
+  opens a `Main pipeline red: PR: iOS build` tracker.
+- **Retry an iOS runner-acquisition failure.** When GitHub removes a PR
+  because the required `build-ios-verification` job could not acquire a hosted
+  macOS runner, landing automation can return the same human-enqueued head to
+  the queue. It checks the job record and GitHub's acquisition annotation, and
+  requires passing verdicts for the other required checks. It skips the retry
+  while another merge-group iOS run or queue entry is active. The dequeue
+  report records each automatic attempt, up to two per head. Every retry runs
+  the required iOS build on the new candidate.
 - **Push once per fix round.** Every push restarts the PR's checks and
   cancels the run in progress. On 2026-11-16 one branch pushed 8 heads a
   median of about 9 minutes apart: a newer push cancelled all eight of its

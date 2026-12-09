@@ -1,9 +1,10 @@
 name: "Repo: Landing automation"
+run-name: ${{ github.event_name == 'pull_request_target' && github.event.action == 'enqueued' && format('Enqueued PR {0} at {1}', github.event.pull_request.number, github.event.pull_request.head.sha) || github.workflow }}
 
 on:
   pull_request_target:
     branches: [main]
-    types: [labeled, ready_for_review, reopened, dequeued]
+    types: [labeled, ready_for_review, reopened, enqueued, dequeued]
   workflow_run:
     workflows: ["PR: CI"]
     types: [completed]
@@ -31,6 +32,7 @@ jobs:
     if: >-
       ${{ (github.event_name == 'pull_request_target' &&
            github.event.pull_request.head.repo.full_name == github.repository &&
+           github.event.action != 'enqueued' &&
            github.event.action != 'dequeued' &&
            (github.event.action != 'labeled' || github.event.label.name == 'station-autoland')) ||
           (github.event_name == 'workflow_run' &&
@@ -60,17 +62,23 @@ jobs:
           ACTIONS_TOKEN: ${{ github.token }}
         run: node scripts/landing-automation.mjs
 
-  # #3101 C/E: explain a merge-queue removal on the PR and re-arm an opted-in
-  # PR once when it merges cleanly with main. Trusted base policy only: the
-  # candidate head is fetched as Git objects for `git merge-tree`, never
-  # checked out or executed. The checkout matches this trusted workflow revision.
+  # A successful run records the PR head carried by the human enqueue event.
+  record-enqueue:
+    if: ${{ github.event_name == 'pull_request_target' && github.event.action == 'enqueued' && github.event.sender.type == 'User' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - run: 'true'
+
+  # Trusted base policy. This job fetches Git objects for conflict diagnosis.
   dequeue:
     if: ${{ github.event_name == 'pull_request_target' && github.event.action == 'dequeued' }}
-    # One report at a time per PR. GitHub keeps only the newest pending run
-    # in a group, so a burst can drop a middle run. Each run reports the
-    # PR's latest timeline removal, not its own event's.
+    # Serialize retry decisions across the repository, including their durable
+    # attempt reservations. Keep pending reports for other PRs in the group.
     concurrency:
-      group: landing-dequeue-${{ github.event.pull_request.number }}
+      group: landing-dequeue
+      queue: max
       cancel-in-progress: false
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -78,6 +86,7 @@ jobs:
       contents: read
       actions: read
       checks: read
+      statuses: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

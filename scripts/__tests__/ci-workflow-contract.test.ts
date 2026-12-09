@@ -12,7 +12,6 @@ import {
   ANDROID_NDK_VERSION,
   CHECKOUT_ACTION,
   FAST_CHECKS_JOB_TIMEOUT_MINUTES,
-  IOS_VERIFICATION_RUNNER,
   PNPM_SETUP_ACTION,
   REVIEWED_PHYSICAL_HOST_CAPACITY_ACTION_SHA,
   REVIEWED_SECRET_SCAN_REUSABLE_WORKFLOW_SHA,
@@ -3687,7 +3686,7 @@ describe('iOS verification proves packaged runtime readiness', () => {
     expect(ios).toContain('relevant=true|relevant=false)');
     expect(ios).toContain('fail_closed "classifier execution failed"');
     expect(ios).toContain('fail_closed "classifier returned malformed output"');
-    expect(ios).toContain('needs: [classify, ios-reuse]');
+    expect(ios).toContain('needs: classify');
     expect(
       (load(ios) as { jobs: Record<string, { if?: string }> }).jobs[
         'build-ios-verification'
@@ -3695,7 +3694,7 @@ describe('iOS verification proves packaged runtime readiness', () => {
     ).toBe(
       `!cancelled() && (needs.classify.result != 'success' || needs.classify.outputs.relevant == 'true') && (${HEAVY_PR_LANE_GUARD})`,
     );
-    expect(ios).toContain(`runs-on: ${IOS_VERIFICATION_RUNNER}`);
+    expect(ios).toContain('runs-on: macos-26');
     expect(ios).toContain('/Applications/Xcode_26.6.app/Contents/Developer');
     expect(ios).not.toContain('self-hosted');
     expect(ios).toContain('persist-credentials: false');
@@ -3819,9 +3818,8 @@ describe('the iOS Rust cache is written by main and only restored by PRs', () =>
       'main',
     ]);
     expect(warmer.permissions).toEqual({ contents: 'read' });
-    expect(warmer.jobs.warm['runs-on']).toBe('macos-26');
-    expect(ios.jobs['build-ios-verification']['runs-on']).toBe(
-      IOS_VERIFICATION_RUNNER,
+    expect(warmer.jobs.warm['runs-on']).toBe(
+      ios.jobs['build-ios-verification']['runs-on'],
     );
     const saves = byUses(warmSteps, 'actions/cache/save@');
     expect(saves).toHaveLength(1);

@@ -698,8 +698,6 @@ const EXACT_TARGET_SKIP_GUARDS = Object.freeze({
   'full-regression': `\${{ always() && !cancelled() && github.event_name != 'pull_request_target' && github.event_name == 'workflow_dispatch' }}`,
   'manual-completion-diagnostics': `\${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && (needs['full-regression'].result == 'success' || needs['full-regression'].result == 'failure') }}`,
 });
-const IOS_BUILD_WORKFLOW = '.github/workflows/build-ios.yml';
-export const IOS_VERIFICATION_RUNNER = `\${{ github.event_name == 'merge_group' && needs.ios-reuse.result == 'success' && needs.ios-reuse.outputs.decision == 'reuse' && needs.ios-reuse.outputs.evidence != '' && 'ubuntu-22.04' || 'macos-26' }}`;
 const BASE_CONTROLLED_PR_WORKFLOWS = new Set([
   AGENT_CONTEXT_BUDGET_WORKFLOW,
   '.github/workflows/build-ios.yml',
@@ -844,14 +842,8 @@ const UNTRUSTED_ACTION_CACHE_POLICY = Object.freeze({
       ? []
       : [SETUP_NODE_AUTO_CACHE_MESSAGE]),
   ],
-  'kontourai/station/.github/actions/setup-verified-pnpm': (
-    step,
-    file,
-    jobId,
-  ) =>
-    isPinnedVerifiedPnpmSetup(step, file, jobId)
-      ? []
-      : [UNREVIEWED_CACHE_ACTION_MESSAGE],
+  'kontourai/station/.github/actions/setup-verified-pnpm': (step) =>
+    isPinnedVerifiedPnpmSetup(step) ? [] : [UNREVIEWED_CACHE_ACTION_MESSAGE],
   'pnpm/setup': (step) =>
     String(step?.uses).toLowerCase() !== PNPM_SETUP_ACTION.toLowerCase()
       ? [UNREVIEWED_CACHE_ACTION_MESSAGE]
@@ -1430,20 +1422,8 @@ function persistentStepPolicyFindings(file, jobId, steps) {
   return findings;
 }
 
-function classifyWorkflowJobRunner(file, jobId, document, job) {
-  if (
-    file === IOS_BUILD_WORKFLOW &&
-    jobId === 'build-ios-verification' &&
-    job['runs-on'] === IOS_VERIFICATION_RUNNER &&
-    isExactIosReuseJob(file, 'ios-reuse', document.jobs['ios-reuse'])
-  ) {
-    return classifyRunner({ 'runs-on': ['ubuntu-22.04', 'macos-26'] });
-  }
-  return classifyRunner(job);
-}
-
 function persistentJobPolicyFindings(file, jobId, document, job) {
-  const runner = classifyWorkflowJobRunner(file, jobId, document, job);
+  const runner = classifyRunner(job);
   const hasCapacityStep = hasPhysicalHostCapacityStep(job);
   const terminalCapacityRecovery = isTerminalCapacityRecoveryJob(
     file,
@@ -1980,68 +1960,6 @@ function hasExactSourceCheckout(job, repository, ref) {
   );
 }
 
-function isExactIosReuseJob(file, jobId, job) {
-  const [checkout, setupNode, proof] = job?.steps ?? [];
-  return (
-    file === IOS_BUILD_WORKFLOW &&
-    jobId === 'ios-reuse' &&
-    hasExactKeys(job, [
-      'needs',
-      'if',
-      'runs-on',
-      'timeout-minutes',
-      'permissions',
-      'outputs',
-      'steps',
-    ]) &&
-    job.needs === 'classify' &&
-    job.if ===
-      "github.event_name == 'merge_group' && needs.classify.outputs.classified == 'true' && needs.classify.outputs.relevant == 'true'" &&
-    job['runs-on'] === 'ubuntu-22.04' &&
-    job['timeout-minutes'] === 5 &&
-    hasExactKeys(job.permissions, ['actions', 'contents', 'pull-requests']) &&
-    Object.values(job.permissions).every(
-      (permission) => permission === 'read',
-    ) &&
-    hasExactKeys(job.outputs, ['decision', 'evidence']) &&
-    job.outputs.decision === `\${{ steps.proof.outputs.decision }}` &&
-    job.outputs.evidence === `\${{ steps.proof.outputs.evidence }}` &&
-    job.steps.length === 3 &&
-    hasExactSourceCheckout(
-      job,
-      `\${{ github.repository }}`,
-      'refs/heads/main',
-    ) &&
-    hasExactKeys(checkout, ['uses', 'with']) &&
-    hasExactKeys(checkout.with, [
-      'repository',
-      'ref',
-      'persist-credentials',
-      'fetch-depth',
-    ]) &&
-    hasExactKeys(setupNode, ['uses', 'with']) &&
-    setupNode.uses === SETUP_NODE_ACTION &&
-    hasExactKeys(setupNode.with, [
-      'node-version-file',
-      'package-manager-cache',
-    ]) &&
-    setupNode.with['node-version-file'] === '.nvmrc' &&
-    setupNode.with['package-manager-cache'] === false &&
-    hasExactKeys(proof, ['id', 'name', 'env', 'run']) &&
-    proof.id === 'proof' &&
-    proof.run ===
-      [
-        'if [[ -f scripts/ios-merge-queue-reuse.mjs ]]; then',
-        '  node scripts/ios-merge-queue-reuse.mjs',
-        'fi',
-        '',
-      ].join('\n') &&
-    hasExactKeys(proof.env, ['GH_TOKEN', 'MERGE_GROUP_BASE']) &&
-    proof.env.GH_TOKEN === `\${{ github.token }}` &&
-    proof.env.MERGE_GROUP_BASE === `\${{ github.event.merge_group.base_sha }}`
-  );
-}
-
 function hasExactKeys(value, expected) {
   return (
     value &&
@@ -2292,21 +2210,18 @@ function securityAnalysisTopologyFindings(file, jobs) {
 // This bootstrap installs only the package manager pinned by package.json.
 // Keep install explicitly disabled: the action otherwise installs candidate dependencies
 // before the reviewed lifecycle entrypoint gets to apply its policy.
-function isPinnedVerifiedPnpmSetup(step, file, jobId) {
+function isPinnedVerifiedPnpmSetup(step) {
   return (
     step?.uses === VERIFIED_PNPM_SETUP_ACTION &&
     step?.name === 'Setup pinned pnpm' &&
     (Object.keys(step).sort().join(',') === 'name,uses' ||
       (Object.keys(step).sort().join(',') === 'if,name,uses' &&
-        (step.if === PNPM_SETUP_NATIVE_GUARD ||
-          (file === IOS_BUILD_WORKFLOW &&
-            jobId === 'build-ios-verification' &&
-            step.if === "runner.os == 'macOS'"))))
+        step.if === PNPM_SETUP_NATIVE_GUARD))
   );
 }
 
-function isPinnedPnpmSetup(step, file, jobId) {
-  if (isPinnedVerifiedPnpmSetup(step, file, jobId)) return true;
+function isPinnedPnpmSetup(step) {
+  if (isPinnedVerifiedPnpmSetup(step)) return true;
   return (
     step?.uses === PNPM_SETUP_ACTION &&
     step?.name === 'Setup pinned pnpm' &&
@@ -2428,7 +2343,7 @@ function unapprovedActionFindings(file, jobId, job, allowedPrefixes) {
     .filter(
       (step) =>
         typeof step?.uses === 'string' &&
-        !isPinnedPnpmSetup(step, file, jobId) &&
+        !isPinnedPnpmSetup(step) &&
         !isReviewedCacheRestore(file, jobId, step) &&
         !isReviewedActionlintArtifactDownload(file, jobId, step) &&
         !allowedPrefixes.some((prefix) => step.uses.startsWith(prefix)),
@@ -3455,7 +3370,7 @@ function primaryCiRouterFindings(file, document) {
 // (the dequeue job fetches the candidate head as Git objects for merge-tree).
 // Any topology/authority change requires review and a new policy digest.
 const LANDING_POLICY_SHA256 =
-  'fb659ff2499b70d55523ff70841f07aaa076e06b052b98a847bdea05d904b824';
+  '740a963a8da1090764aefac82e6e747f0b6f21c6c6ac327833fbb22fa77cb068';
 function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
   if (file === '.github/workflows/pr-ci-supersession.yml') {
     const digest = createHash('sha256')
@@ -3559,14 +3474,6 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
   if (file === SECURITY_ANALYSIS_WORKFLOW)
     findings.push(...securityAnalysisTopologyFindings(file, jobs));
   for (const [jobId, job] of Object.entries(jobs)) {
-    if (isExactIosReuseJob(file, jobId, job)) continue;
-    if (file === IOS_BUILD_WORKFLOW && jobId === 'ios-reuse')
-      findings.push({
-        file,
-        jobId,
-        message:
-          'iOS build reuse must run only trusted main policy with read-only GitHub access on a merge group',
-      });
     if (
       job?.permissions !== undefined &&
       !hasOnlyReadContentsPermission(job.permissions)
@@ -3579,7 +3486,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       });
     const exactDocsGateCall = isExactDocsGateCall(file, jobId, job);
     const exactDeliveryCall = isReviewedDeliveryCall(file, jobId, job);
-    const runner = classifyWorkflowJobRunner(file, jobId, document, job);
+    const runner = classifyRunner(job);
     // The exact calls have no runner of their own. This rule does not follow
     // them into the reviewed remote docs-gate.yml, which runs on ubuntu-latest.
     if (!runner.hosted && !exactDocsGateCall && !exactDeliveryCall)
@@ -3647,7 +3554,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
         });
       if (
         typeof step?.uses === 'string' &&
-        !isPinnedPnpmSetup(step, file, jobId) &&
+        !isPinnedPnpmSetup(step) &&
         ![
           'actions/checkout@',
           'actions/setup-node@',
@@ -3825,7 +3732,7 @@ function untrustedStepCacheMessages(file, jobId, step) {
   const policy = Object.hasOwn(UNTRUSTED_ACTION_CACHE_POLICY, action)
     ? UNTRUSTED_ACTION_CACHE_POLICY[action]
     : undefined;
-  return policy ? policy(step, file, jobId) : [UNREVIEWED_CACHE_ACTION_MESSAGE];
+  return policy ? policy(step) : [UNREVIEWED_CACHE_ACTION_MESSAGE];
 }
 
 function localReusableWorkflowFile(uses) {
@@ -4004,10 +3911,15 @@ export function legacyActionlintSources(workflows) {
         job?.concurrency &&
         typeof job.concurrency === 'object' &&
         Object.hasOwn(job.concurrency, 'queue');
-      if (
+      const group =
         file === '.github/workflows/ci.yml' &&
         Object.hasOwn(PR_SOURCE_FIFO_GROUPS, jobId)
-      ) {
+          ? PR_SOURCE_FIFO_GROUPS[jobId]
+          : file === '.github/workflows/landing-automation.yml' &&
+              jobId === 'dequeue'
+            ? 'landing-dequeue'
+            : undefined;
+      if (group) {
         const concurrency = job?.concurrency;
         if (
           !concurrency ||
@@ -4016,11 +3928,15 @@ export function legacyActionlintSources(workflows) {
             'queue',
             'cancel-in-progress',
           ]) ||
-          concurrency.group !== PR_SOURCE_FIFO_GROUPS[jobId] ||
+          concurrency.group !== group ||
           concurrency.queue !== 'max' ||
           concurrency['cancel-in-progress'] !== false
         )
-          throw new Error(`Unreviewed PR source FIFO job ${jobId}`);
+          throw new Error(
+            file === '.github/workflows/ci.yml'
+              ? `Unreviewed PR source FIFO job ${jobId}`
+              : `Unreviewed FIFO job ${jobId} in ${file}`,
+          );
       } else if (queued) throw new Error(`Unreviewed FIFO job in ${file}`);
     }
     for (const job of Object.values(copy?.jobs ?? {}))

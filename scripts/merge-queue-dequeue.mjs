@@ -39,6 +39,12 @@ const FAILED_CONCLUSIONS = new Set([
   'startup_failure',
 ]);
 const GROUP_BRANCH = /^gh-readonly-queue\/main\/pr-([1-9][0-9]*)-[0-9a-f]{40}$/;
+const IOS_JOB = 'build-ios-verification';
+const IOS_RUNS = 'actions/workflows/build-ios.yml/runs';
+const RETRY_LIMIT = 2;
+const RETRY_MARKER =
+  /^<!-- station-ios-requeue ([0-9a-f]{40}) ([\w-]+)(?: ([\dTZ:.-]+))? -->$/;
+const PASSING_CONCLUSIONS = new Set(['success', 'neutral', 'skipped']);
 const GENERIC_ANNOTATION = /^Process completed with exit code \d+\.?$/;
 const SHA = /^[0-9a-f]{40}$/;
 const LIMITS = Object.freeze({
@@ -139,9 +145,18 @@ function marker(key) {
   return `${REPORT_MARKER} ${key} -->`;
 }
 
-function renderFailureReport({ removedAt, group, checks, server, repository }) {
+function renderFailureReport({
+  removedAt,
+  group,
+  checks,
+  server,
+  repository,
+  retryMarker,
+  retryNotice,
+}) {
   const lines = [
     marker(`failure:${removedAt}`),
+    ...(retryMarker ? [retryMarker] : []),
     '### Removed from the merge queue: failing checks',
     '',
   ];
@@ -171,10 +186,11 @@ function renderFailureReport({ removedAt, group, checks, server, repository }) {
     );
   lines.push(
     '',
-    checks.length > 0 &&
+    retryNotice ??
+      (checks.length > 0 &&
       checks.every((check) => check.runnerAcquisitionCancelled)
-      ? 'Requeue the pull request to retry verification.'
-      : 'Fix the failure and push; the merge queue verifies the next candidate.',
+        ? 'Requeue the pull request to retry verification.'
+        : 'Fix the failure and push; the merge queue verifies the next candidate.'),
   );
   return lines.join('\n');
 }
@@ -315,7 +331,7 @@ const TIMELINE_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
     pullRequest(number: $number) {
       commits(last: 1) { nodes { commit { oid committedDate } } }
       timelineItems(last: 50, itemTypes: [REMOVED_FROM_MERGE_QUEUE_EVENT]) {
-        nodes { ... on RemovedFromMergeQueueEvent { createdAt reason } }
+        nodes { ... on RemovedFromMergeQueueEvent { id createdAt reason beforeCommit { oid } } }
       }
     }
   }
@@ -356,7 +372,7 @@ function conflictingFiles(cwd, headSha) {
   return { mainSha, files };
 }
 
-async function runnerAcquisitionAnnotations(check, groupSha, actions) {
+async function runnerAcquisitionFailure(check, groupSha, actions) {
   if (check.conclusion !== 'cancelled' || check.app?.slug !== 'github-actions')
     return;
   const jobLink = /\/actions\/runs\/([0-9]+)\/job\/([0-9]+)$/.exec(
@@ -384,10 +400,10 @@ async function runnerAcquisitionAnnotations(check, groupSha, actions) {
     );
     if (
       annotations.some(({ message }) =>
-        /not acquired by Runner of type hosted\b/.test(message),
+        /^The job was not acquired by Runner of type hosted\b/.test(message),
       )
     )
-      return annotations;
+      return { annotations, job };
   } catch (error) {
     console.warn(
       `Unable to inspect cancelled Actions job ${check.id}: ${error.message}`,
@@ -409,13 +425,9 @@ async function failureChecks(groupSha, env) {
   const failures = failingCheckRuns(checkRuns);
   const cancellations = await Promise.all(
     checkRuns.map(async (check) => {
-      const annotations = await runnerAcquisitionAnnotations(
-        check,
-        groupSha,
-        actions,
-      );
-      if (annotations)
-        return { ...check, annotations, runnerAcquisitionCancelled: true };
+      const failure = await runnerAcquisitionFailure(check, groupSha, actions);
+      if (failure)
+        return { ...check, ...failure, runnerAcquisitionCancelled: true };
     }),
   );
   const reportable = [...cancellations.filter(Boolean), ...failures];
@@ -443,11 +455,14 @@ async function failureChecks(groupSha, env) {
       artifacts: runId ? artifactsByRun.get(runId) : [],
     });
   }
-  return checks.concat(
-    reportable
-      .slice(LIMITS.checks)
-      .map((check) => ({ ...check, annotations: [], artifacts: [] })),
-  );
+  return {
+    checkRuns,
+    checks: checks.concat(
+      reportable
+        .slice(LIMITS.checks)
+        .map((check) => ({ ...check, annotations: [], artifacts: [] })),
+    ),
+  };
 }
 
 const MINIMIZE_MUTATION = `mutation($id: ID!) {
@@ -477,7 +492,7 @@ async function postReport(number, report, env) {
     console.log(`#${number}: this removal is already reported`);
     return;
   }
-  await github(`issues/${number}/comments`, {
+  const posted = await github(`issues/${number}/comments`, {
     method: 'POST',
     body: { body },
     env,
@@ -492,6 +507,348 @@ async function postReport(number, report, env) {
         `::warning::#${number}: could not minimize report ${comment.id}: ${error.message}`,
       );
     }
+  return posted;
+}
+
+const RETRY_STATE_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    mergeQueue { entries(first: 1) { totalCount } }
+    pullRequest(number: $number) {
+      id state isDraft headRefOid baseRefName headRepository { nameWithOwner }
+      mergeQueueEntry { id }
+      autoMergeRequest { enabledAt }
+      timelineItems(last: 3, itemTypes: [ADDED_TO_MERGE_QUEUE_EVENT, REMOVED_FROM_MERGE_QUEUE_EVENT, AUTO_MERGE_DISABLED_EVENT, AUTO_MERGE_ENABLED_EVENT]) {
+        nodes {
+          __typename
+          ... on AddedToMergeQueueEvent { createdAt actor { __typename login } enqueuer { login } }
+          ... on RemovedFromMergeQueueEvent { id }
+        }
+      }
+    }
+  }
+}`;
+
+const ENQUEUE_MUTATION = `mutation($id: ID!, $head: GitObjectID!) {
+  enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head }) {
+    mergeQueueEntry { id enqueuedAt }
+  }
+}`;
+
+function checkedRetryState(repo, { head, removal, repository, group }) {
+  const pr = repo?.pullRequest;
+  const queueSize = repo?.mergeQueue?.entries?.totalCount;
+  const events = pr?.timelineItems?.nodes;
+  const added = events?.at(-2);
+  if (
+    !pr?.id ||
+    !Number.isSafeInteger(queueSize) ||
+    queueSize < 0 ||
+    pr.state !== 'OPEN' ||
+    pr.isDraft !== false ||
+    pr.headRefOid !== head ||
+    pr.baseRefName !== 'main' ||
+    pr.headRepository?.nameWithOwner !== repository ||
+    pr.mergeQueueEntry !== null ||
+    pr.autoMergeRequest !== null ||
+    events?.at(-1)?.id !== removal.id ||
+    added?.__typename !== 'AddedToMergeQueueEvent' ||
+    !(Date.parse(added.createdAt) <= Date.parse(group.created_at))
+  )
+    return;
+  return {
+    pr,
+    added,
+    previousRemoval: events.at(-3),
+    queueSize,
+  };
+}
+
+async function hasEnqueueIntent(
+  { added, previousRemoval },
+  attempts,
+  head,
+  number,
+  removal,
+  actions,
+  env,
+) {
+  if (added.actor?.__typename === 'Bot') {
+    return (
+      added.enqueuer?.login === env.COMMENT_AUTHOR &&
+      previousRemoval?.__typename === 'RemovedFromMergeQueueEvent' &&
+      attempts.some(
+        ([, , id, enqueuedAt]) =>
+          id === previousRemoval.id && enqueuedAt === added.createdAt,
+      )
+    );
+  }
+  const login = added.actor?.login;
+  if (
+    added.actor?.__typename !== 'User' ||
+    !login ||
+    added.enqueuer?.login !== login
+  )
+    return false;
+  const since = encodeURIComponent(added.createdAt);
+  const listing = await github(
+    `actions/workflows/landing-automation.yml/runs?event=pull_request_target&created=%3E%3D${since}&per_page=100`,
+    actions,
+  );
+  const start = Date.parse(added.createdAt);
+  const end = Date.parse(removal.createdAt);
+  if (
+    !Array.isArray(listing.workflow_runs) ||
+    listing.total_count !== listing.workflow_runs.length
+  )
+    return false;
+  const prefix = `Enqueued PR ${number} at `;
+  const receipts = listing.workflow_runs.filter(
+    (run) =>
+      run.path === '.github/workflows/landing-automation.yml' &&
+      run.event === 'pull_request_target' &&
+      run.repository?.full_name === env.GITHUB_REPOSITORY &&
+      run.head_repository?.full_name === env.GITHUB_REPOSITORY &&
+      run.actor?.type === 'User' &&
+      run.actor.login === login &&
+      run.display_title?.startsWith(prefix) &&
+      Date.parse(run.created_at) >= start &&
+      Date.parse(run.created_at) <= end,
+  );
+  return (
+    receipts.length === 1 &&
+    receipts[0].head_sha === head &&
+    receipts[0].display_title === `${prefix}${head}` &&
+    receipts[0].run_attempt === 1 &&
+    receipts[0].status === 'completed' &&
+    receipts[0].conclusion === 'success'
+  );
+}
+
+async function onlyIosRequiredCheckFailed(groupSha, ios, checkRuns, actions) {
+  const [rules, branch, statuses] = await Promise.all([
+    github('rules/branches/main', actions),
+    github('branches/main', actions),
+    github(`commits/${groupSha}/status?per_page=100`, actions),
+  ]);
+  if (
+    !Array.isArray(rules) ||
+    rules.some(({ type }) => type === 'workflows') ||
+    branch.protection?.enabled !== false ||
+    statuses.sha !== groupSha ||
+    !Array.isArray(statuses.statuses) ||
+    statuses.total_count !== statuses.statuses.length ||
+    statuses.statuses.some(
+      ({ state }) => state === 'error' || state === 'failure',
+    )
+  )
+    return false;
+  const blockers = rules.filter(
+    ({ type }) => type === 'required_status_checks',
+  );
+  if (
+    !blockers.length ||
+    blockers.some(
+      ({ parameters }) => !Array.isArray(parameters?.required_status_checks),
+    )
+  )
+    return false;
+  const required = blockers.flatMap(
+    ({ parameters }) => parameters.required_status_checks,
+  );
+  return (
+    required.some(({ context }) => context === IOS_JOB) &&
+    required.every(({ context, integration_id: appId }) => {
+      const checks = checkRuns.filter(
+        (check) =>
+          check.name === context && (!appId || check.app?.id === appId),
+      );
+      const statusesForContext = statuses.statuses.filter(
+        (status) => status.context === context,
+      );
+      if (context === IOS_JOB)
+        return (
+          statusesForContext.length === 0 &&
+          checks.length === 1 &&
+          checks[0].id === ios.id
+        );
+      if (checks.length + statusesForContext.length !== 1) return false;
+      const [check] = checks;
+      return check
+        ? check.head_sha === groupSha &&
+            check.status === 'completed' &&
+            PASSING_CONCLUSIONS.has(check.conclusion)
+        : !appId && statusesForContext[0].state === 'success';
+    })
+  );
+}
+
+async function iosQueueIdle(actions) {
+  const states = ['queued', 'pending', 'in_progress', 'requested', 'waiting'];
+  const runs = await Promise.all(
+    states.map((status) =>
+      github(
+        `${IOS_RUNS}?event=merge_group&status=${status}&per_page=1`,
+        actions,
+      ),
+    ),
+  );
+  return runs.every(
+    ({ total_count, workflow_runs }) =>
+      total_count === 0 &&
+      Array.isArray(workflow_runs) &&
+      workflow_runs.length === 0,
+  );
+}
+
+async function requeueIosFailure({
+  event,
+  number,
+  removal,
+  group,
+  checkRuns,
+  checks,
+  env,
+  report,
+}) {
+  const head = event.pull_request.head?.sha;
+  const repository = env.GITHUB_REPOSITORY;
+  if (
+    !env.GH_TOKEN ||
+    !env.ACTIONS_TOKEN ||
+    env.GH_TOKEN === env.ACTIONS_TOKEN ||
+    event.reason !== 'failed_checks' ||
+    event.sender?.login !== 'github-merge-queue[bot]' ||
+    event.sender.type !== 'Bot' ||
+    event.number !== number ||
+    event.repository?.full_name !== repository ||
+    event.pull_request.base?.ref !== 'main' ||
+    event.pull_request.head?.repo?.full_name !== repository ||
+    !SHA.test(head ?? '') ||
+    !group ||
+    group.head_sha !== removal.beforeCommit?.oid ||
+    !/^[\w-]+$/.test(removal.id ?? '')
+  )
+    return;
+
+  const ios = checks.find(({ name }) => name === IOS_JOB);
+  if (
+    !ios?.runnerAcquisitionCancelled ||
+    ios.status !== 'completed' ||
+    ios.job.labels?.length !== 1 ||
+    ios.job.labels[0] !== 'macos-26' ||
+    checkRuns.some((check) => FAILED_CONCLUSIONS.has(check.conclusion))
+  )
+    return;
+
+  const actions = { env: { ...env, GH_TOKEN: env.ACTIONS_TOKEN } };
+  const [owner, name] = repository.split('/');
+  const stateOptions = { head, removal, repository, group };
+  const readState = async () =>
+    checkedRetryState(
+      (await graphql(RETRY_STATE_QUERY, { owner, name, number }, env))
+        .repository,
+      stateOptions,
+    );
+  const state = await readState();
+  if (!state) return;
+
+  const earlier = ownReports(
+    await listGithub(`issues/${number}/comments`, null, { env }),
+    env.COMMENT_AUTHOR,
+  );
+  const attempts = earlier
+    .map(({ body }) => RETRY_MARKER.exec(body.split('\n', 2)[1] ?? ''))
+    .filter((match) => match?.[1] === head);
+  if (attempts.length >= RETRY_LIMIT)
+    return 'Automatic iOS requeue limit reached for this head (2 attempts). Requeue manually to retry verification.';
+
+  const run = await github(`actions/runs/${ios.job.run_id}`, actions);
+  if (
+    run.id !== ios.job.run_id ||
+    run.path !== '.github/workflows/build-ios.yml' ||
+    run.event !== 'merge_group' ||
+    run.head_sha !== group.head_sha ||
+    run.repository?.full_name !== repository ||
+    run.head_repository?.full_name !== repository ||
+    Number(GROUP_BRANCH.exec(run.head_branch ?? '')?.[1]) !== number ||
+    run.status !== 'completed' ||
+    !['failure', 'cancelled'].includes(run.conclusion) ||
+    run.run_attempt !== ios.job.run_attempt ||
+    !(
+      Date.parse(state.added.createdAt) <= Date.parse(run.created_at) &&
+      Date.parse(run.created_at) <= Date.parse(removal.createdAt)
+    )
+  )
+    return;
+
+  if (
+    !(await hasEnqueueIntent(
+      state,
+      attempts,
+      head,
+      number,
+      removal,
+      actions,
+      env,
+    )) ||
+    !(await onlyIosRequiredCheckFailed(group.head_sha, ios, checkRuns, actions))
+  )
+    return;
+  if (state.queueSize !== 0 || !(await iosQueueIdle(actions)))
+    return 'Automatic requeue skipped while the merge queue has other work. Requeue manually to retry verification.';
+
+  const attempt = attempts.length + 1;
+  const retryMarker = `<!-- station-ios-requeue ${head} ${removal.id} -->`;
+  const format = (retryNotice, marker = retryMarker) =>
+    renderFailureReport({ ...report, retryMarker: marker, retryNotice });
+  // Reserve the attempt before calling GitHub. A lost mutation response still
+  // consumes the attempt, and a rerun sees the same removal's report marker.
+  const comment = await postReport(
+    number,
+    format(
+      `Automatic iOS requeue attempt ${attempt} of ${RETRY_LIMIT} reserved.`,
+    ),
+    env,
+  );
+  if (!comment) return true;
+  if (
+    !Number.isSafeInteger(comment.id) ||
+    comment.id <= 0 ||
+    comment.user?.login !== env.COMMENT_AUTHOR
+  )
+    return true;
+
+  let notice = `Automatic iOS requeue attempt ${attempt} of ${RETRY_LIMIT} could not be confirmed. Check the queue before retrying manually.`;
+  let completedMarker = retryMarker;
+  try {
+    const latest = await readState();
+    if (
+      latest?.pr.id === state.pr.id &&
+      latest.queueSize === 0 &&
+      (await iosQueueIdle(actions))
+    ) {
+      const result = await graphql(
+        ENQUEUE_MUTATION,
+        { id: state.pr.id, head },
+        env,
+      );
+      const entry = result?.enqueuePullRequest?.mergeQueueEntry;
+      if (entry?.id && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(entry.enqueuedAt)) {
+        completedMarker = `<!-- station-ios-requeue ${head} ${removal.id} ${entry.enqueuedAt} -->`;
+        notice = `Automatically re-queued after GitHub could not acquire a hosted macOS runner. Attempt ${attempt} of ${RETRY_LIMIT} for this PR head.`;
+      }
+    }
+  } catch (error) {
+    console.warn(
+      `#${number}: automatic iOS requeue was not confirmed: ${error.message}`,
+    );
+  }
+  await github(`issues/comments/${comment.id}`, {
+    method: 'PATCH',
+    body: { body: format(notice, completedMarker) },
+    env,
+  });
+  return true;
 }
 
 async function explainDequeue({
@@ -523,23 +880,60 @@ async function explainDequeue({
   const removedAt = Date.parse(removal.createdAt);
   if (kind === 'failure') {
     const since = new Date(removedAt - 6 * 60 * 60_000).toISOString();
+    const sha = removal.beforeCommit?.oid;
+    const exact = SHA.test(sha ?? '') ? `&head_sha=${sha}` : '';
     const { workflow_runs: runs } = await github(
-      `actions/runs?event=merge_group&per_page=100&created=%3E%3D${since}`,
+      `actions/runs?event=merge_group&per_page=100&created=%3E%3D${since}${exact}`,
       { env: { ...env, GH_TOKEN: env.ACTIONS_TOKEN } },
-    );
-    const group = groupRunFor(runs ?? [], number, removedAt);
-    const checks = group ? await failureChecks(group.head_sha, env) : [];
-    await postReport(
+    ).catch((error) => {
+      console.warn(
+        `#${number}: could not read merge-group runs: ${error.message}`,
+      );
+      return {};
+    });
+    const group = groupRunFor(
+      (runs ?? []).filter((run) => !exact || run.head_sha === sha),
       number,
-      renderFailureReport({
-        removedAt: removal.createdAt,
-        group,
-        checks,
-        server,
-        repository,
-      }),
-      env,
+      removedAt,
     );
+    const { checks, checkRuns } = group
+      ? await failureChecks(group.head_sha, env).catch((error) => {
+          console.warn(
+            `#${number}: could not read merge-group checks: ${error.message}`,
+          );
+          return { checks: [], checkRuns: [] };
+        })
+      : { checks: [], checkRuns: [] };
+    const report = {
+      removedAt: removal.createdAt,
+      group,
+      checks,
+      server,
+      repository,
+    };
+    let retryNotice;
+    try {
+      retryNotice = await requeueIosFailure({
+        event,
+        number,
+        removal,
+        group,
+        checkRuns,
+        checks,
+        env,
+        report,
+      });
+    } catch (error) {
+      console.warn(
+        `#${number}: automatic iOS requeue evidence incomplete: ${error.message}`,
+      );
+    }
+    if (retryNotice !== true)
+      await postReport(
+        number,
+        renderFailureReport({ ...report, retryNotice }),
+        env,
+      );
     return 'reported-failure';
   }
   const pr = await github(`pulls/${number}`, { env });

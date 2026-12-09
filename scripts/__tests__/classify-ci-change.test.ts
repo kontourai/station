@@ -31,7 +31,6 @@ import {
   renderGithubOutputs,
 } from '../classify-ci-change.mjs';
 import { execFileSyncBounded } from '../lib/bounded-capture.mjs';
-import { toPosixPath } from '../lib/posix-path.mjs';
 import { runWorkflowShell } from './fixtures/workflow-shell.js';
 
 function withFixtureCleanup(root: string, run: () => void): void {
@@ -131,7 +130,7 @@ function runIosRelevanceShell(
       { cause: result.error },
     );
   }
-  return readFileSync(githubOutput, 'utf8').split('\n')[0];
+  return readFileSync(githubOutput, 'utf8').trim();
 }
 
 // Removed in an after-hook whether the test passed or not (#2421).
@@ -1229,8 +1228,7 @@ function iosJobExecutionClosure() {
         }
       ).scripts?.[match[2]];
       if (!script) throw new Error(`npm script ${match[2]} missing in ${dir}`);
-      if (dir !== repoRoot)
-        packageDirs.add(toPosixPath(relative(repoRoot, dir)));
+      if (dir !== repoRoot) packageDirs.add(relative(repoRoot, dir));
       expand(script, dir);
     }
     for (const match of command.matchAll(/\bnode (\S+\.(?:mjs|js|ts))\b/g))

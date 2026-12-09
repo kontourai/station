@@ -180,19 +180,7 @@
 
     "packages/cli/src/commands/lifecycle.ts",
 
-    "packages/cli/src/__tests__/supervised-lifecycle.real.test.ts",
-
-    ".github/workflows/build-ios.yml",
-
-    "scripts/ios-merge-queue-reuse.mjs",
-
-    "scripts/classify-ci-change.mjs",
-
-    "scripts/merge-queue-dequeue.mjs",
-
-    "scripts/__tests__/ios-merge-queue-reuse.test.ts",
-
-    "scripts/__tests__/classify-ci-change.test.ts"
+    "packages/cli/src/__tests__/supervised-lifecycle.real.test.ts"
   ],
 
   "checks": [

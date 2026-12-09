@@ -154,9 +154,9 @@ Android also runs on affected `main` pushes and `workflow_dispatch`. iOS runs
 through the reviewed base-controlled `pull_request_target` topology, through
 `merge_group`, through `main` pushes, and through `workflow_dispatch`.
 Every pull request and queued merge candidate emits the stable
-`build-ios-verification` check so the main ruleset can require it. Before
-landing, the hosted Linux classifier selects candidates with native inputs
-such as `src-desktop/`, Rust
+`build-ios-verification` check so the main ruleset can require it. A reviewed
+hosted-Linux classifier runs the `macos-26` job before landing only when the
+pull-request or merge-group diff changes native inputs: `src-desktop/`, Rust
 and Cargo files, dependency manifests, the runtime smoke, the workflow,
 `vite.config.ts` and every executed file named for iOS or the native client,
 and the native-shell slice of `src-ui/` (`src/platform/`, `public/`, and the
@@ -169,22 +169,25 @@ build only after landing: `scripts/vite-ui-assets.ts` (its native
 (imported by the native manifest writers). `scripts/classify-ci-change.mjs` owns both lists, and
 its test derives them from the job's commands and the UI's imports; files
 read only at run time are not derived. A `main` push builds when its range
-has a post-merge change and no native input. When native inputs change, the
-queue requires either a fresh `macos-26` build or a verified run with
-equivalent build inputs. The rules for [reusing a verified build](development.md#landing-a-pull-request)
-require one recent macOS proof that matches the whole candidate, including
-changes from earlier queue entries. Fork-headed candidates build fresh.
-Post-merge builds coalesce to one running and one
+has a post-merge change and no native input, since the merge queue
+fast-forwards `main` to the candidate it already built whenever a native
+input was present. Post-merge builds coalesce to one running and one
 pending, and a red one opens a `main-health.yml` tracker. A commit pushed to
 `main` without the merge queue is the gap: if it has a native input, no
 build covers it until someone dispatches the workflow on `main`.
 Test-only `__tests__/`, `*.test.*` and `*.spec.*` TypeScript files under
 `src-ui/` and `src-shared/`, and a package's top-level `src/__tests__/`,
-never count: the app's builds never compile them. On PR events, unrelated
-changes, drafts and the automation release PR receive a skipped job without
-consuming macOS capacity. The merge group verifies a relevant candidate.
-The cancellation group
+never count: the app's builds never compile them. Unrelated candidates, drafts and the automation
+release PR receive a successful skipped job without consuming macOS capacity;
+the merge group still builds a relevant candidate. The cancellation group
 supersedes stale runs for the same candidate.
+
+When GitHub drops a candidate because it could not acquire a macOS runner,
+[landing automation](development.md#landing-a-pull-request) can requeue the
+unchanged, human-enqueued PR head up to twice. The new merge group still needs
+a passing `build-ios-verification` check. A build or test failure leaves the
+PR dequeued with its diagnostic report.
+
 The macOS job builds an unsigned iOS 26.5 simulator app, installs it on an
 iPhone 17 Pro simulator, and uses native XCUITest against the packaged
 WKWebView accessibility tree. A clean install must leave the startup surface

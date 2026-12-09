@@ -7,6 +7,7 @@ import {
   expressionReadsCredential,
   FAST_CHECKS_JOB_TIMEOUT_MINUTES,
   findingKey,
+  legacyActionlintSources,
   PNPM_JS_SETUP_STEP,
   PNPM_SETUP_ACTION,
   PNPM_SETUP_NATIVE_GUARD,
@@ -4769,55 +4770,6 @@ describe('pull-request and merge-queue workflows restore shared caches only', ()
     ).toEqual([]);
   });
 
-  test.each([
-    'write permission',
-    'candidate checkout',
-    'changed proof command',
-  ])(
-    'refuses iOS reuse with %s and rejects the dynamic build runner',
-    (change) => {
-      const document = doc(IOS);
-      const job = document.jobs['ios-reuse'];
-      switch (change) {
-        case 'write permission':
-          job.permissions = {
-            actions: 'read',
-            contents: 'write',
-            'pull-requests': 'read',
-          };
-          break;
-        case 'candidate checkout': {
-          const checkout = job.steps[0].with;
-          if (!checkout || typeof checkout !== 'object')
-            throw new Error('Expected checkout inputs.');
-          job.steps[0].with = { ...checkout, ref: `\${{ github.sha }}` };
-          break;
-        }
-        case 'changed proof command': {
-          const proof = job.steps.find((step) => step.id === 'proof');
-          if (!proof) throw new Error('Expected the iOS reuse proof step.');
-          proof.run = 'echo decision=reuse >> "$GITHUB_OUTPUT"';
-          break;
-        }
-      }
-      const findings = persistentRunnerPolicyFindings([
-        { file: IOS, document },
-      ]);
-      expect(findings).toContainEqual({
-        file: IOS,
-        jobId: 'ios-reuse',
-        message:
-          'iOS build reuse must run only trusted main policy with read-only GitHub access on a merge group',
-      });
-      expect(findings).toContainEqual({
-        file: IOS,
-        jobId: IOS_JOB,
-        message:
-          'runner routing is unresolved; classify it as a hosted image or an explicit self-hosted/group target',
-      });
-    },
-  );
-
   test.each(['fast-checks-plan', 'fast-checks-shard', 'fast-checks-statics'])(
     'refuses changed Chromium cache authority in %s',
     (jobId) => {
@@ -5055,41 +5007,13 @@ describe('untrusted-workflow cache policy follows callees and allowlists actions
     on: unknown,
     step: Step,
     file = 'synthetic.yml',
-    jobId = 'build',
   ) => ({
     file: `.github/workflows/${file}`,
     document: {
       on,
-      jobs: { [jobId]: { 'runs-on': 'ubuntu-22.04', steps: [step] } },
+      jobs: { build: { 'runs-on': 'ubuntu-22.04', steps: [step] } },
     } as Doc,
   });
-
-  test.each([
-    ['synthetic.yml', 'build-ios-verification'],
-    ['build-ios.yml', 'another-job'],
-  ])(
-    'rejects the macOS-only verified pnpm bootstrap in %s job %s',
-    (file, jobId) => {
-      const step = {
-        name: 'Setup pinned pnpm',
-        uses: VERIFIED_PNPM_SETUP_ACTION,
-      };
-      expect(
-        cacheFindings([oneStepWorkflow('merge_group', step, file, jobId)]),
-      ).toEqual([]);
-      const workflow = oneStepWorkflow(
-        'merge_group',
-        { ...step, if: "runner.os == 'macOS'" },
-        file,
-        jobId,
-      );
-      expect(cacheFindings([workflow])).toContainEqual({
-        file: workflow.file,
-        jobId,
-        message: UNREVIEWED,
-      });
-    },
-  );
 
   test('the real workflows produce no cache findings (false-positive control)', () => {
     const workflows = real();
@@ -5857,13 +5781,46 @@ describe('landing policy revision and credential binding', () => {
     return {
       file: entry.file,
       document: structuredClone(entry.document) as {
-        jobs: Record<string, { steps: ParsedWorkflowStep[] }>;
+        jobs: Record<
+          string,
+          {
+            steps: ParsedWorkflowStep[];
+            permissions?: Record<string, string>;
+            concurrency?: Record<string, string | boolean>;
+          }
+        >;
       },
     };
   }
 
   test('admits the reviewed workflow-revision checkout topology', () => {
     expect(persistentRunnerPolicyFindings([fixture()])).toEqual([]);
+  });
+
+  test('rejects write permissions on the human enqueue receipt job', () => {
+    const entry = fixture();
+    entry.document.jobs['record-enqueue'].permissions = {
+      'pull-requests': 'write',
+    };
+    expect(persistentRunnerPolicyFindings([entry])).toContainEqual({
+      file: entry.file,
+      jobId: 'arm',
+      message:
+        'landing automation must retain its exact reviewed trusted-base credential topology',
+    });
+  });
+
+  test('refuses a dequeue concurrency change before adapting the workflow for older actionlint', () => {
+    const entry = fixture();
+    expect(legacyActionlintSources([entry])[0].source).not.toContain(
+      'queue: max',
+    );
+    const concurrency = entry.document.jobs.dequeue.concurrency;
+    if (!concurrency) throw new Error('Expected serialized dequeue workflow');
+    concurrency.group = 'separate-retry-group';
+    expect(() => legacyActionlintSources([entry])).toThrow(
+      /Unreviewed FIFO job dequeue/,
+    );
   });
 
   test.each([
