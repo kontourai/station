@@ -2,6 +2,7 @@ import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/mode
 import {
   type Notification,
   notificationSessionHref,
+  TURN_COMPLETION_NOTIFICATION_SOURCE,
 } from '@kontourai/station-contracts/notification';
 import { useNotificationActionMutation } from '@kontourai/station-sdk';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
@@ -103,7 +104,7 @@ export function NotificationHistoryItem({
   const body = sessionTitle ? undefined : notificationBody(notification);
   const detail = notificationDetail(notification);
   const providerRefusal =
-    notification.source === 'turn-completion' &&
+    notification.source === TURN_COMPLETION_NOTIFICATION_SOURCE &&
     notification.metadata?.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE;
   const showProviderRecovery =
     providerRefusal && !!body && envelope?.audience.kind === 'session-readers';

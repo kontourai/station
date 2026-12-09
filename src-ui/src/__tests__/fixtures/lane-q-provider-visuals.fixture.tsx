@@ -6,9 +6,10 @@ import {
   MODEL_PROVIDER_AMBIGUOUS_SENTENCE,
   MODEL_PROVIDER_AMBIGUOUS_SUMMARY,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
-import type {
-  Notification,
-  NotificationEnvelopeV1,
+import {
+  type Notification,
+  type NotificationEnvelopeV1,
+  TURN_COMPLETION_NOTIFICATION_SOURCE,
 } from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -82,7 +83,7 @@ const envelope: NotificationEnvelopeV1 = {
 };
 const notification: Notification = {
   id: 'visual-notification',
-  source: 'station.turn-completion',
+  source: TURN_COMPLETION_NOTIFICATION_SOURCE,
   category: 'turn-failed',
   title: 'Your agent couldn’t start',
   body: MODEL_PROVIDER_AMBIGUOUS_SENTENCE,

@@ -215,6 +215,14 @@ async function fulfillConversationRead(route: Route): Promise<boolean> {
     await json(route, []);
     return true;
   }
+  if (
+    /^\/api\/orchestration\/sessions\/conv-[12]\/worktree-settlement$/.test(
+      path,
+    )
+  ) {
+    await json(route, { settlement: null, worktree: null });
+    return true;
+  }
   // orchestration.ts GET /conversations/:id/inbox; thread-inbox.ts currentHead.
   if (
     (match = path.match(

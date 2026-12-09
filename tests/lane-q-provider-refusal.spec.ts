@@ -12,6 +12,7 @@ import {
   expectProviderSentenceSpacing,
   expectProviderTouchArea,
 } from './helpers/lane-q-capture';
+import { STATUS_READY } from './helpers/orchestration';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -197,6 +198,14 @@ async function mount(page: Page, fixture: string, width: number) {
     'http://station.test/api/**',
     rejectUnexpectedFixtureRequest,
   );
+  await page.route('http://station.test/api/system/status', (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill({
+      contentType: 'application/json',
+      body: STATUS_READY,
+    });
+  });
   await page.route(/^http:\/\/station\.test\/(?:\?.*)?$/, (route) =>
     route.fulfill({
       contentType: 'text/html',
