@@ -1278,8 +1278,9 @@ under the programmatic tool name and sends `allow_once` to ACP. Later calls
 that match the grant also receive `allow_once` after Station's policy checks.
 An unnamed tool can qualify for the session-wide choice when ACP offers
 allow-once. A request that offers only allow-always can be denied in Station.
-For governed OpenCode edits, Station keeps the edit grant and continues to
-send each answer once. See [what Ask and Auto cannot govern on OpenCode](#what-ask-and-auto-cannot-govern-on-opencode).
+OpenCode over ACP offers approval for the current call. Older unmarked ACP
+edit requests use the same one-call limit. See
+[what Ask and Auto cannot govern on OpenCode](#what-ask-and-auto-cannot-govern-on-opencode).
 
 **Allow everything for this session** uses `sessionGrantScope: 'all'`. The
 adapter marks eligible requests with `sessionGrantAll: true`. Station holds
@@ -1373,8 +1374,8 @@ Station reads the binary's `--version` to tell the two apart
   chats on an OpenCode connection run on the `opencode` engine. It drives 2.x
   over its own `opencode serve`, where Station verified the served API, and
   governs it through the session's permission rules. An edit of OpenCode's
-  own configuration asks you there under Ask and Auto, even after an
-  "allow for this session". Under Ask and Auto, OpenCode's own tool for moving
+  own configuration asks you there under Ask and Auto. OpenCode approval
+  prompts offer a decision for the current call. OpenCode's own tool for moving
   the chat to another folder is turned off, because OpenCode loads the new
   folder's plugins as it moves; a chat moved there anyway, into a folder whose
   OpenCode configuration runs code, is stopped with a warning. A chat started

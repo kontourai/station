@@ -461,9 +461,10 @@ approval supports that scope. Individual approval choices include:
 - A plain call to a tool grants every later call to that tool ("Allow all
   Bash commands for this session", "Allow all WebFetch calls for this
   session"). Only this case mints a Station tool grant.
-- Copilot offers a session grant for matching calls where it has a grant key.
-  A shell grant matches the command text, and a read grant covers the file's
-  directory. A managed Copilot approval is for the current call.
+- Copilot, OpenCode and the Station engine offer one-call approval. A
+  data-required Codex MCP request offers Deny, with Cancel also available
+  in the terminal. A restored notification drops choices the current
+  request policy no longer offers.
 - A plain Claude Bash call whose suggestions carry one or two command-prefix
   allow rules (`npm ls *`, or `npm ls:*`) also offers the narrower choice
   "Allow "npm ls *" for this session", computed by `toolRequestRuleGrant`
@@ -482,9 +483,9 @@ approval supports that scope. Individual approval choices include:
   session and no authored server using the id. It is offered beside the
   per-tool grant, never instead of it, and changes nothing in the #90 N2
   auto-approval rule.
-- Claude, Codex, ACP, and native OpenCode mark eligible approvals with
-  `sessionGrantAll: true`. The marker offers "Allow everything for this
-  session", read by
+- Claude, Codex and eligible ACP requests can offer "Allow everything for
+  this session" through the `sessionGrantAll: true` marker and the engine
+  declaration, read together by
   `toolRequestAllGrantFromPayload` and answered with `acceptForSession` plus
   the typed `sessionGrantScope: 'all'`. The adapter keeps one session-wide
   grant and nothing else (the answered request is sent allow-once and mints

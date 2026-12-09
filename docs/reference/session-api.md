@@ -1225,11 +1225,11 @@ this command, and that Station applies the same rule. Where nothing can be
 forwarded, for a file edit in plan mode or under full access, and for
 `ExitPlanMode`, `acceptForSession` counts as `accept` (#2915, #2916). In an
 ACP Session it also counts as `accept` for a plan exit (a `switch_mode` tool
-call or `ExitPlanMode`), which mints no Station session grant (#2933). On an
-OpenCode Session Station governs, `acceptForSession` on a file edit is sent to
-the engine as `accept`, and Station keeps the grant itself, because OpenCode's
-"always" for an edit covers every later edit. Station's grant never covers an
-edit of OpenCode configuration or outside the project (#3924). A
+call or `ExitPlanMode`), which mints no Station session grant (#2933).
+OpenCode approval prompts offer a decision for the current call. The adapter
+still accepts the legacy session decision for a governed edit. OpenCode
+configuration and outside-project edits stay subject to the person-approval
+rules (#3924). A
 `cursor/create_plan` plan review is a form, so `acceptForSession` is refused
 for it like any form.
 For interactive ACP tool approvals, Station sends the engine's `allow_once`
@@ -1278,9 +1278,9 @@ not offered. The inbox offers it as the
 `acceptForSession` answer to every later request in that Session that a
 grant may answer. It is for a Session that cannot run at full access, such
 as a confined, automation-dispatched one, and changes neither its
-confinement nor its approval mode. Claude, Codex, native OpenCode, and ACP
-Sessions offer it when the `request.opened` payload carries
-`sessionGrantAll: true`. Requests addressed to a person (a plan exit,
+confinement nor its approval mode. Claude, Codex and eligible ACP Sessions
+offer it when their adapter supports it for the request and the
+`request.opened` payload carries `sessionGrantAll: true`. Requests addressed to a person (a plan exit,
 a question, a Station authority change) are excluded. ACP requires an
 allow-once option and rejects an `all` answer without one, leaving the request
 open. Orchestration keeps `sessionGrantAll` only for adapters that declare the
