@@ -42,7 +42,9 @@
 
     "src-server/utils/worktree-fs-budget.ts",
 
-    "src-server/services/projects/__tests__/project-worktree-sizes.test.ts"
+    "src-server/services/projects/__tests__/project-worktree-sizes.test.ts",
+
+    "src-server/utils/__tests__/worktree-fs-budget.test.ts"
   ],
 
   "checks": [
