@@ -408,12 +408,11 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
         method: 'turn.started',
         extra: { prompt: 'Do the long thing.' },
       });
-      // Negative control for every assertion below: while the turn really IS
-      // open, the live-work row renders. A resume that renders nothing at all
-      // would otherwise satisfy "no flash" by rendering nothing.
-      await expect(page.locator('.streaming-message')).toHaveCount(1, {
-        timeout: 10_000,
+      const stop = page.getByRole('button', {
+        name: 'Stop the current turn',
+        exact: true,
       });
+      await expect(stop).toBeVisible({ timeout: 10_000 });
       // The archive#3300 precondition, built exactly: `orchestrationStatus`
       // reaches sessionStorage as 'running' while the turn is open, and the
       // turn then settles while this app cannot see it — so the reload
@@ -531,6 +530,7 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
         liveRowsAfterResume,
         `liveness-settlement (${path.profile}): a settled turn must not reconstruct a live-work row after a resume; ${liveRowsAfterResume} live row(s) rendered under the settled answer`,
       ).toBe(0);
+      await expect(stop).toHaveCount(0, { timeout: 10_000 });
       await expectSettled(page, 10_000);
 
       // ── archive#3299: one failure, one surface, in product words ──
