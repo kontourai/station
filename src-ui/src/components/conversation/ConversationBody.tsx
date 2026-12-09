@@ -165,10 +165,10 @@ import {
 import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
-import { LazyProviderAmbiguityRecovery } from '../LazyProviderAmbiguityRecovery';
 import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { StatusChip } from '../StatusChip';
-import { LazySessionFailureAlert } from '../session-failure/LazySessionFailureAlert';
+import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
 import { ErrorState, SkeletonList } from '../state';
 import { ConversationComposer } from './ConversationComposer';
 import { useConversationConnection } from './ConversationConnectionContext';
@@ -2848,7 +2848,7 @@ function LiveConversationBody({
         unproven the banner does not render at all, so it cannot contradict
         the recovery notice's "Sending is paused".
       */}
-      <LazySessionFailureAlert
+      <SessionFailureAlert
         failureText={recoveryOpen || resolvingOpen ? null : bannerFailureText}
         failureCode={
           recoveryOpen || resolvingOpen
@@ -2934,7 +2934,7 @@ function LiveConversationBody({
               <>
                 <strong>This agent can’t start:</strong>{' '}
                 {MODEL_PROVIDER_AMBIGUOUS_CLAUSE}{' '}
-                <LazyProviderAmbiguityRecovery
+                <ProviderAmbiguityRecovery
                   target={
                     station
                       ? { environmentId: station.environmentId }

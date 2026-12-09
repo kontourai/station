@@ -2,11 +2,133 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { build } from 'esbuild';
+import {
+  foregroundMessageReceiptEnvelope,
+  foregroundProviderAmbiguityRefusal,
+} from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
-import { captureProviderEvidence } from './helpers/lane-q-capture';
-import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
+import {
+  captureProviderEvidence,
+  expectProviderSentenceSpacing,
+  expectProviderTouchArea,
+} from './helpers/lane-q-capture';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+test.describe('foreground delivery with unavailable assets after dispatch', () => {
+  let assets: Map<string, string>;
+
+  test.beforeAll(async () => {
+    const output = await build({
+      stdin: {
+        contents:
+          "export { ChatHttpError, continueExecutionMessage, sentTurnKey } from '@kontourai/station-sdk/client';",
+        resolveDir: root,
+      },
+      entryNames: 'entry',
+      platform: 'browser',
+      format: 'esm',
+      bundle: true,
+      splitting: true,
+      write: false,
+      outdir: 'delivery-fixture',
+      logLevel: 'silent',
+    });
+    assets = new Map(
+      output.outputFiles.map((file) => [
+        file.path.split('/').pop()!,
+        file.text,
+      ]),
+    );
+  });
+
+  for (const outcome of ['accepted', 'refused'] as const) {
+    test(`the SDK keeps ${outcome} delivery evidence when assets fail after dispatch`, async ({
+      page,
+    }) => {
+      const requests: unknown[] = [];
+      await page.route('http://station.test/', (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
+      );
+      await page.route('http://station.test/sdk/**', (route) => {
+        const path = new URL(route.request().url()).pathname;
+        const asset = assets.get(path.slice('/sdk/'.length));
+        return !asset || requests.length
+          ? route.abort()
+          : route.fulfill({ contentType: 'text/javascript', body: asset });
+      });
+      await page.route(
+        'http://station.test/api/**',
+        rejectUnexpectedFixtureRequest,
+      );
+      await page.route(
+        'http://station.test/api/orchestration/chat/refusal-fixture/continue',
+        (route) => {
+          if (route.request().method() !== 'POST')
+            return rejectUnexpectedFixtureRequest(route);
+          requests.push(route.request().postDataJSON());
+          return route.fulfill(
+            outcome === 'accepted'
+              ? {
+                  json: foregroundMessageReceiptEnvelope({
+                    conversationId: 'refusal-fixture',
+                    providerTurnId: 'exact-provider-turn',
+                  }),
+                }
+              : foregroundProviderAmbiguityRefusal('Fixture refusal'),
+          );
+        },
+      );
+
+      await page.goto('http://station.test/');
+      const result = await page.evaluate(async (entry) => {
+        const sdk: typeof import('@kontourai/station-sdk/client') =
+          await import(entry);
+        try {
+          const receipt = await sdk.continueExecutionMessage(
+            location.origin,
+            'refusal-fixture',
+            { message: 'Prepare the summary', clientTurnId: 'fixture-key' },
+          );
+          return {
+            outcome: 'accepted',
+            providerTurnId: receipt.providerTurnId,
+            clientTurnId: receipt.clientTurnId,
+          };
+        } catch (error) {
+          if (!(error instanceof sdk.ChatHttpError)) throw error;
+          return {
+            outcome: 'refused',
+            code: error.code,
+            phase: error.failurePhase,
+            stationEnvelope: error.stationEnvelope,
+            clientTurnId: sdk.sentTurnKey(error),
+          };
+        }
+      }, '/sdk/entry.js');
+
+      expect(requests).toEqual([
+        { message: 'Prepare the summary', clientTurnId: 'fixture-key' },
+      ]);
+      expect(result).toEqual(
+        outcome === 'accepted'
+          ? {
+              outcome,
+              providerTurnId: 'exact-provider-turn',
+              clientTurnId: 'fixture-key',
+            }
+          : {
+              outcome,
+              code: 'model_provider_ambiguous',
+              phase: 'refused',
+              stationEnvelope: true,
+              clientTurnId: 'fixture-key',
+            },
+      );
+    });
+  }
+});
+
 let javascript = '';
 let css = '';
 
@@ -89,10 +211,7 @@ async function mount(page: Page, fixture: string, width: number) {
 async function expectRecovery(target: Locator, width: number) {
   const link = target.getByRole('link', { name: 'Open providers' });
   await expect(link).toHaveAttribute('href', '/customize/providers');
-  if (width === 390) {
-    const bounds = await link.boundingBox();
-    expect(bounds?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-  }
+  if (width === 390) await expectProviderTouchArea(link);
 }
 
 test('provider refusal evidence for a reader and a queued message at phone width', async ({
@@ -191,6 +310,9 @@ test('historical provider failure in the dock long-press sheet', async ({
       name: 'Details for Prepare the release summary',
     });
     await expectRecovery(sheet, 390);
+    await expectProviderSentenceSpacing(
+      sheet.locator('.chat-dock-inbox-hover-card__notice'),
+    );
     await captureProviderEvidence(sheet, info, 'dock-long-press-390');
   } finally {
     await touch.send('Input.dispatchTouchEvent', {
@@ -210,7 +332,9 @@ test('the paired session failure banners keep an inline touch action and closed 
     ['session-failure', 'session-detail-banner'],
   ]) {
     const banner = page.getByTestId(id);
-    await expectRecovery(banner.locator('.session-failure__cause'), 390);
+    const cause = banner.locator('.session-failure__cause');
+    await expectRecovery(cause, 390);
+    await expectProviderSentenceSpacing(cause);
     await expect(banner.locator('details')).toHaveJSProperty('open', false);
     await captureProviderEvidence(banner, info, `${name}-390`);
   }

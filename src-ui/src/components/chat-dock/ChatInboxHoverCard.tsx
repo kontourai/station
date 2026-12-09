@@ -26,8 +26,8 @@ import {
   WorkStatusLineText,
 } from '../inbox-row/InboxRowStatus';
 import { inboxRowCopyTargets } from '../inbox-row/inbox-row-actions';
-import { LazyProviderAmbiguityRecovery } from '../LazyProviderAmbiguityRecovery';
 import { hostLayerOf, OverlayLayerContext } from '../overlay-layer';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -680,7 +680,7 @@ function ChatInboxCardBody({
             item.failureNotice.recovery === 'providers' && (
               <>
                 {' '}
-                <LazyProviderAmbiguityRecovery
+                <ProviderAmbiguityRecovery
                   target={
                     !item.environmentId &&
                     item.orchestrationThreadId &&

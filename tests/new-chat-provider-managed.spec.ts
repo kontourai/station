@@ -2,7 +2,10 @@ import { expect, type Page, test } from '@playwright/test';
 import { contrastRatio } from './helpers/color-contrast';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
-import { captureProviderEvidence } from './helpers/lane-q-capture';
+import {
+  captureProviderEvidence,
+  expectProviderTouchArea,
+} from './helpers/lane-q-capture';
 import { MODEL_PICKER_NAME } from './helpers/model-picker';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
@@ -1355,10 +1358,7 @@ for (const width of [390, 1280]) {
     const recovery = modal.getByRole('link', { name: 'Open providers' });
     await expect(recovery).toHaveAttribute('href', '/customize/providers');
     await recovery.click({ trial: true });
-    if (width === 390)
-      expect((await recovery.boundingBox())?.height).toBeGreaterThanOrEqual(
-        MIN_TOUCH_TARGET_PX,
-      );
+    if (width === 390) await expectProviderTouchArea(recovery);
     await expect(
       modal.getByText('Private catalog provider diagnostic'),
     ).toHaveCount(0);

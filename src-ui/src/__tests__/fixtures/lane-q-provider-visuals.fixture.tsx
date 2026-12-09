@@ -23,7 +23,7 @@ import { renderHomeWorkRow } from '../../components/home/HomeWorkRow';
 import { NotificationContainer } from '../../components/notifications/NotificationContainer';
 import { NotificationHistoryItem } from '../../components/notifications/NotificationHistoryItem';
 import { SessionDetailErrors } from '../../components/session-detail/SessionDetailErrors';
-import { LazySessionFailureAlert } from '../../components/session-failure/LazySessionFailureAlert';
+import { SessionFailureAlert } from '../../components/session-failure/SessionFailureAlert';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { AuthorityPersistenceContext } from '../../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../../contexts/active-chats-store';
@@ -234,7 +234,7 @@ function Fixture() {
     case 'session':
       return (
         <>
-          <LazySessionFailureAlert
+          <SessionFailureAlert
             target={{ environmentId: station }}
             failureText={raw}
             failureCode={code}

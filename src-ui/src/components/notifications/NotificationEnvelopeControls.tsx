@@ -18,7 +18,7 @@ import {
 } from '../../lib/notification-preferences-client';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { notificationSessionTitle } from '../../utils/notifications';
-import { LazyProviderAmbiguityRecovery } from '../LazyProviderAmbiguityRecovery';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { NoticeAction } from './NoticeAction';
 
 /**
@@ -50,7 +50,7 @@ export function NotificationEnvelopeControls({
     notification.metadata?.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
   ) {
     return (
-      <LazyProviderAmbiguityRecovery
+      <ProviderAmbiguityRecovery
         target="active-station"
         className={actionClassName}
       />

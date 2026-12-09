@@ -1,6 +1,6 @@
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { ConversationDeliveryNotice as Notice } from '../../utils/messageDeliveryState';
-import { LazyProviderAmbiguityRecovery } from '../LazyProviderAmbiguityRecovery';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import './ConversationDeliveryNotice.css';
 
 export function ConversationDeliveryNotice({
@@ -18,7 +18,7 @@ export function ConversationDeliveryNotice({
         {providerRefusal && (
           <>
             {' '}
-            <LazyProviderAmbiguityRecovery target={{ environmentId }} />
+            <ProviderAmbiguityRecovery target={{ environmentId }} />
           </>
         )}
       </p>

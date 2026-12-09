@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { describeInternalStreamFailure } from '../../utils/chatErrorTranslation';
 import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
-import { LazyProviderAmbiguityRecovery } from '../LazyProviderAmbiguityRecovery';
-import type { ProviderRecoveryTarget } from '../ProviderAmbiguityRecovery';
+import {
+  ProviderAmbiguityRecovery,
+  type ProviderRecoveryTarget,
+} from '../ProviderAmbiguityRecovery';
 import './SessionFailureAlert.css';
 
 /**
@@ -84,7 +86,7 @@ export function SessionFailureAlert({
         <>
           <p className="session-failure__cause">
             {providerDefault.body}{' '}
-            <LazyProviderAmbiguityRecovery target={target ?? {}} />
+            <ProviderAmbiguityRecovery target={target ?? {}} />
           </p>
           {failureText && (
             <details className="session-failure__raw">

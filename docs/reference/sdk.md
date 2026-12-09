@@ -5920,6 +5920,10 @@ A Station-marked HTTP 409 `client_turn_in_flight` preserves the earlier attemptâ
 custody. Inspect delivery with the original key. `client_turn_input_conflict`
 reports that the key already identifies different input.
 
+The foreground client loads its response decoder before sending. Decoding
+Station's refusal or the accepted provider turn ID requires no further asset
+request after dispatch.
+
 Retain the key and the original input when inspecting an uncertain outcome.
 The SDK does not retry automatically. A `SyntaxError` can come from parsing a
 response after dispatch; `isProvablyNotSent` therefore does not classify that

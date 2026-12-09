@@ -12,7 +12,6 @@ import {
   isPlainLeftClick,
   navigateToAttentionTarget,
 } from '../../utils/attentionOpen';
-import { LazyProviderAmbiguityRecovery } from '../LazyProviderAmbiguityRecovery';
 import {
   InboxContextLine,
   type InboxContextPart,
@@ -24,6 +23,7 @@ import {
 import { NoticeAction } from '../notifications/NoticeAction';
 import { NotificationHistoryRow } from '../notifications/NotificationHistoryRow';
 import type { RowMenuItem } from '../notifications/RowMenu';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { ExactRequestInline } from './ExactRequestInline';
 import {
   ACKNOWLEDGE_ATTENTION_ACTION,
@@ -122,7 +122,7 @@ export function AttentionHistoryItem({
   );
   const recovery =
     failure?.recovery === 'providers' ? (
-      <LazyProviderAmbiguityRecovery
+      <ProviderAmbiguityRecovery
         target="active-station"
         className="notification-history__action"
         onOpen={(target) => {

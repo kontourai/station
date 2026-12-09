@@ -12,7 +12,11 @@ import {
 import { build } from 'esbuild';
 import { foregroundProviderAmbiguityRefusal } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
-import { captureProviderEvidence } from './helpers/lane-q-capture';
+import {
+  captureProviderEvidence,
+  expectProviderSentenceSpacing,
+  expectProviderTouchArea,
+} from './helpers/lane-q-capture';
 import {
   DEFAULT_CONVERSATION_LOOKUPS,
   DEFAULT_CONVERSATIONS,
@@ -25,7 +29,6 @@ import {
   seedOrchestrationRoutes,
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
-import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 /**
  * The phone chat's Chat Settings dialog keeps Done reachable, and a
@@ -1015,9 +1018,8 @@ for (const viewport of [PHONE, DESKTOP]) {
       .getByRole('link', { name: 'Open providers' });
     await expect(recovery).toHaveAttribute('href', '/customize/providers');
     if (viewport.width === PHONE.width) {
-      expect((await recovery.boundingBox())?.height).toBeGreaterThanOrEqual(
-        MIN_TOUCH_TARGET_PX,
-      );
+      await expectProviderTouchArea(recovery);
+      await expectProviderSentenceSpacing(reason.locator('p'));
     }
     await expect(
       transcript.getByRole('button', { name: 'Retry', exact: true }),
@@ -1084,10 +1086,7 @@ for (const viewport of [PHONE, DESKTOP]) {
       .last();
     const recovery = banner.getByRole('link', { name: 'Open providers' });
     await expect(recovery).toBeVisible();
-    if (viewport.width === PHONE.width)
-      expect((await recovery.boundingBox())?.height).toBeGreaterThanOrEqual(
-        MIN_TOUCH_TARGET_PX,
-      );
+    if (viewport.width === PHONE.width) await expectProviderTouchArea(recovery);
     await expect(banner).not.toContainText('Private fixture diagnostic');
     await captureProviderEvidence(
       banner,
@@ -1097,20 +1096,14 @@ for (const viewport of [PHONE, DESKTOP]) {
   });
 }
 
-test.describe('provider recovery asset failure', () => {
+test.describe('first provider refusal on a cold page', () => {
   test.use({ serviceWorkers: 'block' });
 
-  test('a failed provider recovery chunk leaves the refusal visible with a reload action', async ({
+  test('the first refused bubble includes the complete cause and recovery link', async ({
     page,
   }) => {
     await page.setViewportSize(PHONE);
     await seedProviderRefusalChat(page);
-    const recoveryChunk = /\/assets\/ProviderAmbiguityRecovery-[^/]+\.js$/;
-    let failedChunkRequests = 0;
-    await page.route(recoveryChunk, (route) => {
-      failedChunkRequests += 1;
-      return route.abort();
-    });
     const refusal = (route: import('@playwright/test').Route) =>
       route.fulfill(
         foregroundProviderAmbiguityRefusal('Private fixture diagnostic'),
@@ -1118,6 +1111,20 @@ test.describe('provider recovery asset failure', () => {
     await page.route('**/api/orchestration/chat', refusal);
     await page.route('**/api/orchestration/chat/**/continue', refusal);
     await openChat(page, PHONE);
+    const firstAppearance = await page.evaluateHandle(() => ({
+      snapshot: new Promise((resolve) => {
+        const observer = new MutationObserver(() => {
+          const reason = document.querySelector('.message-delivery-notice p');
+          if (!reason) return;
+          observer.disconnect();
+          resolve({
+            text: reason.textContent,
+            recovery: reason.querySelector('a')?.getAttribute('href'),
+          });
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+      }),
+    }));
     await page
       .locator('.chat-input textarea')
       .fill('Send the prepared summary');
@@ -1125,22 +1132,11 @@ test.describe('provider recovery asset failure', () => {
 
     const note = page.locator('[data-delivery-state="not-sent"]');
     await expect(note.getByRole('status').first()).toHaveText('Not sent');
-    const reason = page.locator('.message-delivery-notice');
-    await expect(reason).toContainText(
-      'Couldn’t start: more than one provider',
-    );
-    await expect(
-      reason.getByText('Couldn’t load provider help.'),
-    ).toBeVisible();
-    expect(failedChunkRequests).toBeGreaterThan(0);
-
-    await page.unroute(recoveryChunk);
-    await Promise.all([
-      page.waitForEvent('domcontentloaded'),
-      reason.getByRole('button', { name: 'Reload' }).click(),
-    ]);
-    await expect(
-      page.getByRole('log', { name: 'Conversation transcript' }),
-    ).toBeVisible();
+    const first = await firstAppearance.evaluate(({ snapshot }) => snapshot);
+    await firstAppearance.dispose();
+    expect(first).toEqual({
+      text: 'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use. Open providers',
+      recovery: '/customize/providers',
+    });
   });
 });

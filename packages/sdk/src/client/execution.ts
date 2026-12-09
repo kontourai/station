@@ -15,18 +15,23 @@ import type {
   ExecutionResolutionReceipt,
   ExecutionTarget,
 } from '@kontourai/station-contracts/execution-target';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   type ConversationHandoffStatusProjection,
   type ConversationInboxEntry,
   type ConversationInboxQueuedReceipt,
+  FOREGROUND_MESSAGE_INDETERMINATE_CODE,
+  type ForegroundMessageIndeterminate,
   type StagedConversationHandoff,
   type TurnDeliveryInspection,
 } from '@kontourai/station-contracts/orchestration';
 import {
   type PeerConversationHandoffReceiptV1,
   type PeerConversationHandoffRequestV1,
+  parsePeerChatTargetRefusal,
   parsePeerConversationHandoffReceipt,
 } from '@kontourai/station-contracts/peer-chat';
+import { CLIENT_TURN_IN_FLIGHT_CODE } from '@kontourai/station-contracts/provider';
 import type {
   SkillExperienceInventoryV1,
   SkillExperienceStartInputV1,
@@ -36,16 +41,16 @@ import {
   sameSkillExperienceIdentity,
   skillExperiencesCanExecute,
 } from '@kontourai/station-shared/skill-experience-values';
-import { providerTurnIdentityUnavailable } from './execution-errors';
-
-export {
-  ForegroundMessageIndeterminateError,
-  ForegroundMessageQueuedError,
-} from './execution-errors';
-
+import {
+  envelopeError,
+  readEnvelopeFailure,
+  StationHttpError,
+} from './api-error-message';
+import { ChatHttpError } from './chatHttpError';
 import { type ClientRequestOptions, getJson, mutateJson } from './http';
 import { rethrowDeadline } from './request-deadline';
 import { chooseSentTurnKey, rememberSentTurnKey } from './sent-turn-key';
+import { hasStationEnvelopeMarker, isStationAnswer } from './station-envelope';
 /**
  * #2436: an approval-posture decision a send carries (a pick made before the
  * chat had a session, or while offline), and its compare-and-set basis: the
@@ -136,6 +141,57 @@ export interface ConversationHandoffReceipt {
   reset: readonly string[];
 }
 
+/** Typed foreground refusal: inspect the returned session; do not retry start. */
+export class ForegroundMessageIndeterminateError extends ChatHttpError {
+  override readonly code = FOREGROUND_MESSAGE_INDETERMINATE_CODE;
+  readonly outcome = 'indeterminate' as const;
+  readonly detail: ForegroundMessageIndeterminate;
+
+  /**
+   * The client builds it from the envelope helper's error (#2708), keeping
+   * status, `details` and `Retry-After`; Station's server code keeps the
+   * positional form.
+   */
+  constructor(
+    failure: StationHttpError,
+    detail: ForegroundMessageIndeterminate,
+  );
+  constructor(
+    status: number,
+    message: string,
+    detail: ForegroundMessageIndeterminate,
+  );
+  constructor(
+    first: number | StationHttpError,
+    second: string | ForegroundMessageIndeterminate,
+    third?: ForegroundMessageIndeterminate,
+  ) {
+    super(
+      typeof first === 'number'
+        ? new StationHttpError(first, second as string, {
+            code: FOREGROUND_MESSAGE_INDETERMINATE_CODE,
+          })
+        : first,
+      // Only Station's own answer names this outcome with its detail.
+      true,
+    );
+    this.detail = (
+      typeof first === 'number' ? third : second
+    ) as ForegroundMessageIndeterminate;
+    this.name = 'ForegroundMessageIndeterminateError';
+  }
+}
+
+/** Station retained this message in its FIFO inbox; no provider turn is accepted yet. */
+export class ForegroundMessageQueuedError extends Error {
+  readonly status = 202;
+  readonly outcome = 'queued';
+  constructor(readonly receipt: ConversationInboxQueuedReceipt) {
+    super('This message is already waiting in the conversation inbox.');
+    this.name = 'ForegroundMessageQueuedError';
+  }
+}
+
 type ExecutionErrorResponse = {
   success: boolean;
   data?: ForegroundMessageReceipt | ConversationInboxQueuedReceipt;
@@ -161,11 +217,48 @@ function snapshotExecutionOptions(
     : undefined;
 }
 
-async function rejectExecution(
-  ...args: Parameters<typeof import('./execution-response').executionRefusal>
-): Promise<never> {
-  const { executionRefusal } = await import('./execution-response');
-  throw executionRefusal(...args);
+/** A refused execution request, marked with whether Station answered it. */
+function chatRefusal(
+  response: Response,
+  body: unknown,
+  fallback: string,
+  binding?: {
+    apiBase: string;
+    mutationKey?: string;
+    opts?: ClientRequestOptions;
+  },
+): ChatHttpError {
+  const relay =
+    binding &&
+    /\/api\/environments\/peers\/([^/]+)\/chat-api$/.exec(binding.apiBase);
+  const observation =
+    relay &&
+    binding?.opts?.requestScope &&
+    response.status === 424 &&
+    hasStationEnvelopeMarker(response)
+      ? parsePeerChatTargetRefusal(body, {
+          environmentId: decodeURIComponent(relay[1]!),
+          mutationKey: binding.mutationKey,
+        })
+      : null;
+  const failure = envelopeError(response, body, fallback);
+  const needsMarker =
+    failure.code === MODEL_PROVIDER_AMBIGUOUS_CODE ||
+    failure.code === CLIENT_TURN_IN_FLIGHT_CODE;
+  const stationEnvelope = relay
+    ? !!observation ||
+      (hasStationEnvelopeMarker(response) &&
+        [401, 403].includes(response.status))
+    : isStationAnswer(response, body) &&
+      (!needsMarker ||
+        (!response.redirected &&
+          hasStationEnvelopeMarker(response) &&
+          typeof body === 'object' &&
+          body !== null &&
+          'success' in body &&
+          body.success === false &&
+          !('outcome' in body)));
+  return new ChatHttpError(failure, stationEnvelope);
 }
 
 /**
@@ -180,19 +273,106 @@ async function readExecutionBody(response: Response): Promise<unknown> {
     rethrowDeadline(error);
     if (!response.ok) {
       const failed = `Execution API error: ${response.status}`;
-      return rejectExecution(response, undefined, failed);
+      throw chatRefusal(response, undefined, failed);
     }
     throw error;
   }
 }
 
-async function readExecutionReceipt(
-  ...args: Parameters<
-    typeof import('./execution-response').readExecutionReceipt
-  >
-): Promise<ForegroundMessageReceipt> {
-  const response = await import('./execution-response');
-  return response.readExecutionReceipt(...args);
+function providerTurnIdentityUnavailable(message: string): ChatHttpError & {
+  outcome: 'indeterminate';
+} {
+  const error = new ChatHttpError(
+    409,
+    message,
+    FOREGROUND_MESSAGE_INDETERMINATE_CODE,
+  ) as ChatHttpError & { outcome: 'indeterminate' };
+  error.outcome = 'indeterminate';
+  return error;
+}
+
+function indeterminateDetail(
+  result: ExecutionErrorResponse,
+): ForegroundMessageIndeterminate | null {
+  if (
+    result.code !== FOREGROUND_MESSAGE_INDETERMINATE_CODE ||
+    result.outcome !== 'indeterminate' ||
+    result.receiptStatus !== 'unavailable' ||
+    typeof result.receipt !== 'object' ||
+    result.receipt === null ||
+    typeof result.session !== 'object' ||
+    result.session === null
+  ) {
+    return null;
+  }
+  return {
+    code: FOREGROUND_MESSAGE_INDETERMINATE_CODE,
+    outcome: 'indeterminate',
+    receipt: result.receipt as ForegroundMessageIndeterminate['receipt'],
+    receiptStatus: 'unavailable',
+    session: result.session as ForegroundMessageIndeterminate['session'],
+  };
+}
+
+function readExecutionReceipt(
+  response: Response,
+  result: ExecutionErrorResponse,
+  binding?: {
+    apiBase: string;
+    mutationKey?: string;
+    opts?: ClientRequestOptions;
+  },
+): ForegroundMessageReceipt {
+  if (!response.ok || !result.success || !result.data) {
+    const detail = indeterminateDetail(result);
+    if (detail) {
+      throw new ForegroundMessageIndeterminateError(
+        envelopeError(
+          response,
+          result,
+          'Foreground session start is indeterminate.',
+        ),
+        detail,
+      );
+    }
+    if (
+      result.code === FOREGROUND_MESSAGE_INDETERMINATE_CODE &&
+      result.outcome === 'indeterminate'
+    ) {
+      const failure = readEnvelopeFailure(
+        response,
+        result,
+        'Foreground message may have started.',
+      );
+      throw providerTurnIdentityUnavailable(failure.message);
+    }
+    const failed = `Execution API error: ${response.status}`;
+    throw chatRefusal(response, result, failed, binding);
+  }
+  if (
+    response.status === 202 &&
+    'outcome' in result.data &&
+    result.data.outcome === 'queued' &&
+    typeof result.data.conversationId === 'string' &&
+    typeof result.data.clientTurnId === 'string' &&
+    result.data.entry?.conversationId === result.data.conversationId &&
+    result.data.entry.clientTurnId === result.data.clientTurnId
+  )
+    throw new ForegroundMessageQueuedError(result.data);
+  if (
+    !('providerTurnId' in result.data) ||
+    typeof result.data.providerTurnId !== 'string' ||
+    !result.data.providerTurnId
+  ) {
+    // A response can only be an accepted foreground receipt when it carries
+    // the exact provider turn terminal correlation. Treat an older/broken
+    // peer response as possible-effect rather than allowing a queue Adapter
+    // to settle it by session identity.
+    throw providerTurnIdentityUnavailable(
+      'Foreground message may have started but the provider turn id is unavailable.',
+    );
+  }
+  return result.data;
 }
 
 /** Reads installed visual skill inventory for a source-bound start. */
@@ -251,11 +431,11 @@ export async function sendExecutionMessageWithInventory(
       response,
     )) as ExecutionErrorResponse;
     return {
-      ...(await readExecutionReceipt(response, result, {
+      ...readExecutionReceipt(response, result, {
         apiBase,
         mutationKey: clientTurnId,
         opts,
-      })),
+      }),
       clientTurnId,
     };
   } catch (error) {
@@ -323,7 +503,7 @@ export async function queueExecutionMessage(
     return queued as ConversationInboxQueuedReceipt;
   return {
     outcome: 'started',
-    receipt: await readExecutionReceipt(response, result, {
+    receipt: readExecutionReceipt(response, result, {
       apiBase,
       mutationKey: input.clientTurnId,
       opts,
@@ -362,7 +542,7 @@ export async function listConversationInbox(
     code?: string;
   };
   if (!response.ok || !result.success || !Array.isArray(result.data?.entries))
-    return rejectExecution(
+    throw chatRefusal(
       response,
       result,
       'The conversation inbox is unavailable.',
@@ -415,7 +595,7 @@ export async function readConversationInboxHead(
     !head ||
     head.length > 4096
   )
-    return rejectExecution(
+    throw chatRefusal(
       read,
       snapshot,
       'This Station cannot safely queue steering.',
@@ -450,7 +630,7 @@ export async function updateConversationQueue(
     code?: string;
   };
   if (!response.ok || !result.success)
-    return rejectExecution(response, result, 'Could not update the queue.', {
+    throw chatRefusal(response, result, 'Could not update the queue.', {
       apiBase,
       opts,
     });
@@ -498,7 +678,7 @@ export async function submitConversationSteer(
       'cancelled',
     ].includes(result.data.state)
   )
-    return rejectExecution(
+    throw chatRefusal(
       response,
       result,
       'Station could not accept this steer.',
@@ -531,7 +711,7 @@ export async function cancelConversationInboxEntry(
     code?: string;
   };
   if (!response.ok || !result.success || !result.data?.entry)
-    return rejectExecution(
+    throw chatRefusal(
       response,
       result,
       'The queued message could not be removed.',
@@ -569,11 +749,11 @@ export async function continueExecutionMessage(
       response,
     )) as ExecutionErrorResponse;
     return {
-      ...(await readExecutionReceipt(response, result, {
+      ...readExecutionReceipt(response, result, {
         apiBase,
         mutationKey: clientTurnId,
         opts,
-      })),
+      }),
       clientTurnId,
     };
   } catch (error) {
@@ -605,7 +785,7 @@ export async function handoffExecutionMessage(
     input,
   );
   const result = (await readExecutionBody(response)) as ExecutionErrorResponse;
-  const receipt = await readExecutionReceipt(response, result);
+  const receipt = readExecutionReceipt(response, result);
   if (!receipt.handoff) {
     throw providerTurnIdentityUnavailable(
       'Agent/engine handoff may have started but did not return its durable marker.',
@@ -640,7 +820,7 @@ export async function handoffConversationToStation(
     data?: unknown;
   };
   if (!response.ok || result?.success !== true)
-    return rejectExecution(
+    throw chatRefusal(
       response,
       result,
       'The paired Station did not take this chat.',
@@ -675,7 +855,7 @@ export async function getConversationHandoffStatus(
     code?: string;
   };
   if (!response.ok || !result.success || !result.data) {
-    return rejectExecution(
+    throw chatRefusal(
       response,
       result,
       'Conversation handoff status is unavailable.',
@@ -703,15 +883,10 @@ export async function withdrawUnreservedConversationHandoff(
     error?: string;
   };
   if (!response.ok || !result.success || result.data?.outcome !== 'withdrawn')
-    return rejectExecution(
-      response,
-      result,
-      'Station did not confirm withdrawal.',
-      {
-        apiBase,
-        opts,
-      },
-    );
+    throw chatRefusal(response, result, 'Station did not confirm withdrawal.', {
+      apiBase,
+      opts,
+    });
 }
 
 /**
@@ -747,15 +922,10 @@ export async function getTurnDelivery(
     code?: string;
   };
   if (!response.ok || !result.success || !result.data) {
-    return rejectExecution(
-      response,
-      result,
-      'Message delivery is unavailable.',
-      {
-        apiBase,
-        opts,
-      },
-    );
+    throw chatRefusal(response, result, 'Message delivery is unavailable.', {
+      apiBase,
+      opts,
+    });
   }
   return result.data;
 }
@@ -780,7 +950,7 @@ export async function reserveConversationContextBoundary(
     code?: string;
   };
   if (!response.ok || !result.success || !result.data)
-    return rejectExecution(
+    throw chatRefusal(
       response,
       result,
       'Conversation context boundary is unavailable.',
@@ -806,7 +976,7 @@ export async function getConversationContextBoundaryStatus(
     code?: string;
   };
   if (!response.ok || !result.success || !result.data)
-    return rejectExecution(
+    throw chatRefusal(
       response,
       result,
       'Conversation context boundary is unavailable.',
@@ -833,7 +1003,7 @@ export async function cancelConversationContextBoundary(
     code?: string;
   };
   if (!response.ok || !result.success || !result.data)
-    return rejectExecution(
+    throw chatRefusal(
       response,
       result,
       'Conversation context boundary cannot be cancelled.',

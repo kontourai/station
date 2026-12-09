@@ -30,7 +30,7 @@ import { relativeTime } from '../../utils/relativeTime';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { WarningGlyph } from '../icons/Glyph';
-import { LazyProviderAmbiguityRecovery } from '../LazyProviderAmbiguityRecovery';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import {
   focusRenderedApprovalCard,
   getApprovalClaims,
@@ -318,7 +318,7 @@ function ToastCard({
             <div className="toast-card__conversation">{attribution}</div>
           )}
           {providerRefusal && (
-            <LazyProviderAmbiguityRecovery
+            <ProviderAmbiguityRecovery
               target={{
                 environmentId:
                   typeof providerRefusal.environmentId === 'string'
