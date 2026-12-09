@@ -7914,7 +7914,13 @@ function shareAnswerPairingScreens(): Screen[] {
       const device = viewport === MOBILE ? 'mobile' : 'desktop';
       const caseId = `${theme}-${device}`;
       const sessionId = `${id}-${caseId}`;
-      let cleanups: (() => Promise<void>)[] = [];
+      const request = {
+        offerId: `gallery-share-offer-${caseId}`,
+        requestId: `gallery-share-request-${caseId}`,
+        proof: `gallery-share-proof-${caseId}`,
+      };
+      let cleanup: (() => Promise<void>) | undefined;
+      let exchanges = 0;
       return {
         name: `share-answer-pairing-${caseId}`,
         title: `Share Answer, pairing requested (${theme}, ${device})`,
@@ -7923,6 +7929,48 @@ function shareAnswerPairingScreens(): Screen[] {
         captureTheme: theme,
         connectionAccessibleName: `${GALLERY_CONNECTION_NAME}, Waiting for approval. Your number is 4 8 2, 9 1 3., Station menu`,
         beforeGoto: async (page) => {
+          const base =
+            process.env.PW_BASE_URL ?? test.info().project.use.baseURL;
+          const resetUrl = new URL(
+            `/__gallery__/reset-pairing/${caseId}`,
+            base,
+          );
+          const routes: (() => Promise<void>)[] = [];
+          const register = async (
+            url: string,
+            handler: (route: Route) => Promise<void>,
+          ) => {
+            routes.push(await withRoute(page, url, handler));
+          };
+          // Stop the old document's pairing reconciler before deleting its
+          // pending state. A live exchange can write a journal hold during reset.
+          const reset = async () => {
+            await page.goto(resetUrl.href);
+            await clearGalleryPairingRequest(page);
+            await page.evaluate(() => sessionStorage.removeItem('activeChats'));
+          };
+          await register(resetUrl.href, (route) =>
+            route.fulfill({
+              contentType: 'text/html',
+              body: '<!doctype html>',
+            }),
+          );
+          cleanup = async () => {
+            try {
+              try {
+                if (!page.isClosed()) await reset();
+              } finally {
+                for (const unroute of routes.reverse()) {
+                  if (page.isClosed()) break;
+                  await unroute();
+                }
+              }
+            } catch (error) {
+              if (!page.isClosed()) throw error;
+            }
+          };
+          exchanges = 0;
+          await reset();
           await page.addInitScript((id) => {
             if (new URLSearchParams(location.search).get('chat') !== id) return;
             const fetchPage = window.fetch.bind(window);
@@ -7969,70 +8017,61 @@ function shareAnswerPairingScreens(): Screen[] {
                 replyText: () => reply,
               }),
           });
-          cleanups = [
-            () => clearGalleryPairingRequest(page),
-            () => page.evaluate(() => sessionStorage.removeItem('activeChats')),
-            await withRoute(page, '**/.well-known/station/v1', (route) =>
-              fulfillGalleryStationHandshake(route, true),
-            ),
-            await withRoute(
-              page,
-              '**/api/orchestration/sessions/read-model',
-              orchestrationSessionFixture({ threadId: sessionId }),
-            ),
-            await withRoute(page, '**/api/shares', (route) => {
+          await register(
+            new URL(PUBLIC_STATION_HANDSHAKE_PATH, resetUrl).href,
+            (route) => fulfillGalleryStationHandshake(route, true),
+          );
+          await register(
+            '**/api/orchestration/sessions/read-model',
+            orchestrationSessionFixture({ threadId: sessionId }),
+          );
+          await register('**/api/shares', (route) => {
+            if (route.request().method() !== 'POST')
+              return rejectUnexpectedFixtureRequest(route);
+            expect(route.request().postDataJSON()).toMatchObject({
+              sessionId,
+              turnId: 'turn-0',
+            });
+            return route.fulfill({
+              status: 401,
+              headers: { [ACCOUNT_AUTHENTICATION_FAILURE_HEADER]: 'account' },
+              json: { error: { code: 'auth_required' } },
+            });
+          });
+          await register(
+            new URL(PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH, resetUrl).href,
+            (route) => {
               if (route.request().method() !== 'POST')
                 return rejectUnexpectedFixtureRequest(route);
               expect(route.request().postDataJSON()).toMatchObject({
-                sessionId,
-                turnId: 'turn-0',
+                deviceName: 'This browser',
+                showsMatchNumber: true,
               });
               return route.fulfill({
-                status: 401,
-                headers: { [ACCOUNT_AUTHENTICATION_FAILURE_HEADER]: 'account' },
-                json: { error: { code: 'auth_required' } },
-              });
-            }),
-            await withRoute(
-              page,
-              `**${PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH}`,
-              (route) => {
-                if (route.request().method() !== 'POST')
-                  return rejectUnexpectedFixtureRequest(route);
-                expect(route.request().postDataJSON()).toMatchObject({
+                status: 202,
+                json: {
+                  ...request,
+                  environmentId: GALLERY_ENVIRONMENT_ID,
+                  matchNumber: '482913',
+                  expiresAt: Date.now() + 300_000,
                   deviceName: 'This browser',
-                  showsMatchNumber: true,
-                });
-                return route.fulfill({
-                  status: 202,
-                  json: {
-                    environmentId: GALLERY_ENVIRONMENT_ID,
-                    offerId: 'gallery-share-offer',
-                    requestId: `gallery-share-request-${caseId}`,
-                    proof: 'gallery-share-proof',
-                    matchNumber: '482913',
-                    expiresAt: Date.now() + 300_000,
-                    deviceName: 'This browser',
-                  } satisfies DevicePairingAccessRequestResponse,
-                });
-              },
-            ),
-            await withRoute(
-              page,
-              `**${PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH}`,
-              (route) => {
-                if (route.request().method() !== 'POST')
-                  return rejectUnexpectedFixtureRequest(route);
-                expect(route.request().postDataJSON()).toMatchObject({
-                  requestId: `gallery-share-request-${caseId}`,
-                });
-                return route.fulfill({
-                  status: 409,
-                  json: { error: 'request_not_confirmed' },
-                });
-              },
-            ),
-          ];
+                } satisfies DevicePairingAccessRequestResponse,
+              });
+            },
+          );
+          await register(
+            new URL(PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH, resetUrl).href,
+            (route) => {
+              if (route.request().method() !== 'POST')
+                return rejectUnexpectedFixtureRequest(route);
+              expect(route.request().postDataJSON()).toMatchObject(request);
+              exchanges += 1;
+              return route.fulfill({
+                status: 409,
+                json: { error: 'request_not_confirmed' },
+              });
+            },
+          );
         },
         afterGoto: async (page) => {
           await expect(page.getByText(reply, { exact: true })).toBeVisible();
@@ -8062,6 +8101,7 @@ function shareAnswerPairingScreens(): Screen[] {
           await expect(status).toHaveText(
             'Requested. Approve this browser in Devices with access, then share again.',
           );
+          await expect.poll(() => exchanges).toBeGreaterThan(0);
           const number = dialog.getByText('482 913', { exact: true });
           await expect(number).toBeVisible();
           await expect(
@@ -8088,8 +8128,9 @@ function shareAnswerPairingScreens(): Screen[] {
           await expect(status).toBeInViewport({ ratio: 1 });
         },
         cleanup: async () => {
-          for (const cleanup of cleanups) await cleanup();
-          cleanups = [];
+          const release = cleanup;
+          cleanup = undefined;
+          await release?.();
         },
       };
     }),
