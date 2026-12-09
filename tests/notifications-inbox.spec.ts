@@ -562,6 +562,14 @@ for (const width of [1440, 390]) {
         await expect(
           bell.getByRole('button', { name: 'Allow once' }),
         ).toHaveCount(0);
+        const pageUpdates = inbox.getByRole('region', {
+          name: /^Updates/,
+          includeHidden: true,
+        });
+        await expect(pageUpdates.getByText('Weekly summary')).toHaveCount(1);
+        await expect(
+          pageUpdates.getByText('Check the report changes', { exact: true }),
+        ).toHaveCount(0);
         await capture(page, testInfo, `bell-confirmed-${width}-${theme}`);
         expect(decisions).toEqual([
           expect.objectContaining({
@@ -581,6 +589,14 @@ for (const width of [1440, 390]) {
           }),
         ]);
         await expect(page).toHaveURL(/\/inbox$/);
+        await bell.getByRole('button', { name: 'Close inbox' }).click();
+        await expect(bell).toHaveCount(0);
+        await page.getByRole('button', { name: 'Inbox, 1 needs you' }).click();
+        await expect(bell.getByText('Weekly summary')).toHaveCount(1);
+        await expect(bell.getByText('Allowed once.')).toHaveCount(0);
+        await expect(
+          bell.getByText('Check the report changes', { exact: true }),
+        ).toHaveCount(0);
         await bell.getByRole('button', { name: 'Close inbox' }).click();
         await page
           .getByRole('button', { name: 'Notification settings' })

@@ -4,7 +4,10 @@ import {
   isNeedsYouAttentionItem,
   isPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
-import type { Notification } from '@kontourai/station-contracts/notification';
+import {
+  BLOCKING_NOTIFICATION_CATEGORIES,
+  type Notification,
+} from '@kontourai/station-contracts/notification';
 import { completeInboxUpdate } from '@kontourai/station-sdk';
 import { toastStore } from '../../contexts/ToastContext';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
@@ -17,6 +20,15 @@ import { failedTurnPairs } from './failed-turn-pairs';
 
 export const INBOX_EMPTY_DESCRIPTION =
   'Approvals, questions, and finished or failed work land here.';
+
+const REQUEST_NOTIFICATION_CATEGORIES = new Set([
+  'approval',
+  BLOCKING_NOTIFICATION_CATEGORIES.approvalRequest,
+  'device-pairing',
+  BLOCKING_NOTIFICATION_CATEGORIES.devicePairing,
+  'tool-request',
+  'needs_input',
+]);
 
 export type InboxUpdate =
   | { kind: 'attention'; id: string; item: AttentionItem }
@@ -39,6 +51,10 @@ export function inboxUpdates(
       .filter(
         (item) =>
           !pairedIds.has(item.id) &&
+          !(
+            item.status === 'actioned' &&
+            REQUEST_NOTIFICATION_CATEGORIES.has(item.category)
+          ) &&
           (item.status !== 'dismissed' || item.id === focusedNotificationId),
       )
       .map((item) => ({ kind: 'notification' as const, id: item.id, item })),

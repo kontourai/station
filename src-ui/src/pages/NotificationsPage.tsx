@@ -109,7 +109,8 @@ export function NotificationsPage() {
           (item) =>
             item.id === approval &&
             item.source === 'approval-inbox' &&
-            item.category === 'approval-request',
+            item.category === 'approval-request' &&
+            item.status !== 'actioned',
         )
       : undefined;
   const activeTab =

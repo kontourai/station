@@ -334,7 +334,7 @@ test.each([
   },
 );
 
-test('a confirmed approval represents its actioned notification after both reads refresh', async () => {
+test('a confirmed approval appears once until the bell closes and stays out of Updates on reopen', async () => {
   attention = { items: [approval()], pendingCount: 1, needsYouCount: 1 };
   notifications = [
     {
@@ -368,6 +368,12 @@ test('a confirmed approval represents its actioned notification after both reads
     1,
   );
   expect(screen.getByText('Report 0 done')).toBeTruthy();
+
+  view.setOpen(false);
+  view.setOpen(true);
+  expect(screen.getByText('Report 0 done')).toBeTruthy();
+  expect(screen.queryByText('Allowed once.')).toBeNull();
+  expect(screen.queryByText('Review the build', { exact: true })).toBeNull();
 });
 
 test.each([

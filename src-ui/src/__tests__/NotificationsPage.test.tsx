@@ -621,6 +621,68 @@ test('Send again uses the Inbox viewer scope and the paused feedback’s owning 
   expect(alert.classList.contains('attention-error')).toBe(true);
 });
 
+test('Updates omit actioned requests and keep unresolved requests and actioned scheduler links', () => {
+  const categories = [
+    'approval',
+    'approval-request',
+    'device-pairing',
+    'pairing-request',
+    'tool-request',
+    'needs_input',
+  ];
+  notifications = [
+    ...categories.map((category) =>
+      stored({
+        id: category,
+        category,
+        title: `Settled ${category}`,
+        status: 'actioned',
+      }),
+    ),
+    stored({
+      id: 'pending-approval',
+      source: 'approval-inbox',
+      category: 'approval-request',
+      title: 'Review the pending change',
+    }),
+    stored({
+      source: 'scheduler',
+      category: 'job-failure',
+      title: 'Nightly checks failed',
+      status: 'actioned',
+      actions: [{ id: 'view-scheduler', label: 'View Automations' }],
+    }),
+  ];
+  mount();
+  const updates = within(screen.getByRole('region', { name: /^Updates/ }));
+  expect(updates.getByText('Review the pending change')).toBeTruthy();
+  expect(updates.getByText('Nightly checks failed')).toBeTruthy();
+  expect(
+    updates
+      .getByRole('link', { name: 'Open Automations' })
+      .getAttribute('href'),
+  ).toBe('/automations');
+  expect(updates.queryAllByText(/^Settled /)).toHaveLength(0);
+});
+
+test('an explicit link to an actioned approval says the request is no longer available', () => {
+  window.history.replaceState({}, '', '/inbox?approval=settled');
+  notifications = [
+    stored({
+      id: 'settled',
+      source: 'approval-inbox',
+      category: 'approval-request',
+      status: 'actioned',
+      title: 'Review the completed change',
+    }),
+  ];
+  mount();
+  expect(screen.queryByText('Review the completed change')).toBeNull();
+  expect(
+    screen.getByText('That approval request is no longer available.'),
+  ).toBeTruthy();
+});
+
 test('the explained failure and the redacted scheduler notice offer their own steps', () => {
   allowedSignIn = true;
   attention.items = [
