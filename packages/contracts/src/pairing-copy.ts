@@ -1,3 +1,10 @@
+import {
+  formatMatchNumber,
+  pendingMatchNumberDescription,
+} from './match-number-display.js';
+
+export { formatMatchNumber } from './match-number-display.js';
+
 /**
  * The ONE map of pairing-state copy (station#3849).
  *
@@ -155,28 +162,17 @@ export function pairingStateCopy(
     options?.matchNumber &&
     (id === 'waiting-for-approval' || id === 'waiting-for-code-approval')
   ) {
-    const { visual, spoken } = formatMatchNumber(options.matchNumber);
+    const { visual } = formatMatchNumber(options.matchNumber);
     return {
       ...copy,
       message: `${copy.message.replace(/…$/, '.')} Your number is ${visual}.`,
-      matchNumberDescription: `Waiting for approval. Your number is ${spoken}.`,
+      matchNumberDescription: pendingMatchNumberDescription(
+        options.matchNumber,
+      ),
       shortMessage: `${copy.title} · ${visual}`,
     };
   }
   return copy;
-}
-
-/** Format the same six digits for display and digit-by-digit reading. */
-export function formatMatchNumber(value: string): {
-  visual: string;
-  spoken: string;
-} {
-  const first = value.slice(0, 3);
-  const last = value.slice(3);
-  return {
-    visual: `${first} ${last}`,
-    spoken: `${[...first].join(' ')}, ${[...last].join(' ')}`,
-  };
 }
 
 /** Preserve every digit so callers can refuse an overlong entry. */

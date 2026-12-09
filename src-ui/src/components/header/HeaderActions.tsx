@@ -7,7 +7,7 @@ import {
   useConnections,
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
-import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
+import { pendingMatchNumberDescription } from '@kontourai/station-contracts/match-number-display';
 import { useAttentionQuery } from '@kontourai/station-sdk';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -379,10 +379,8 @@ export function HeaderActions({
   const connAccessibleName = [
     connChipLabel,
     compactConn || isIdle ? undefined : connStateLabel,
-    pendingApproval
-      ? pairingStateCopy('waiting-for-approval', undefined, {
-          matchNumber: pendingApproval.matchNumber,
-        }).matchNumberDescription
+    pendingApproval?.matchNumber
+      ? pendingMatchNumberDescription(pendingApproval.matchNumber)
       : undefined,
     'Station menu',
   ]

@@ -140,6 +140,7 @@ const {
     reason: null as string | null,
     pendingApproval: null as null | {
       requestKind: 'direct' | 'code';
+      matchNumber?: string;
       expiresAt: number;
       remainingMs: number;
     },
@@ -1043,7 +1044,7 @@ describe('App home route resolution', () => {
     await act(async () => undefined);
 
     expect(
-      screen.getByText('This Station is unavailable right now'),
+      await screen.findByText('This Station is unavailable right now'),
     ).toBeTruthy();
     // The word the old state asserted must be gone: nothing here observed a
     // device network state.
@@ -1067,7 +1068,7 @@ describe('App home route resolution', () => {
     // the host and the refusal; the action names re-pairing. Assert the
     // distinctive fragments rather than the full sentence so copy edits in
     // the connect package don't false-fail this wiring test.
-    expect(screen.getByText(/isn't accepting this device/)).toBeTruthy();
+    expect(await screen.findByText(/isn't accepting this device/)).toBeTruthy();
     expect(screen.queryByText(/offline/i)).toBeNull();
   });
 
@@ -1079,6 +1080,7 @@ describe('App home route resolution', () => {
     connectionState.reason = 'authentication-failed';
     connectionState.pendingApproval = {
       requestKind: 'direct',
+      matchNumber: '482913',
       expiresAt: Date.now() + 120_000,
       remainingMs: 120_000,
     };
@@ -1087,7 +1089,11 @@ describe('App home route resolution', () => {
       render(<App />);
       await act(async () => undefined);
 
-      expect(screen.getByText(/^Waiting for approval on /)).toBeTruthy();
+      expect(
+        await screen.findByText(
+          /^Waiting for approval on .* Your number is 482 913\./,
+        ),
+      ).toBeTruthy();
       expect(screen.queryByText(/isn't accepting this device/)).toBeNull();
     } finally {
       connectionState.pendingApproval = null;
@@ -1367,7 +1373,7 @@ describe('App home route resolution', () => {
     render(<App />);
     await act(async () => undefined);
 
-    const unavailable = screen.getByText(
+    const unavailable = await screen.findByText(
       'This Station is unavailable right now',
     );
     expect(unavailable.closest('main#station-main > .content-view')).toBe(
