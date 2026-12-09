@@ -2,6 +2,22 @@ import { lazy } from 'react';
 import type { AppViewContentProps } from './AppViewContent';
 import { isCataloguePageTab } from './routing';
 
+const ProjectAdminRoute = lazy(() =>
+  import('./ProjectAdminRoute').then((module) => ({
+    default: module.ProjectAdminRoute,
+  })),
+);
+const ProjectFlowConsoleView = lazy(() =>
+  import('../views/ProjectFlowConsoleView').then((module) => ({
+    default: module.ProjectFlowConsoleView,
+  })),
+);
+const ConsoleBoardView = lazy(() =>
+  import('../views/ConsoleBoardView').then((module) => ({
+    default: module.ConsoleBoardView,
+  })),
+);
+
 const AgentsView = lazy(() =>
   import('../views/AgentsView').then((module) => ({
     default: module.AgentsView,
@@ -118,6 +134,28 @@ export function ManagementViewContent({
   onReturnToOutlet,
   onSettingsSaved,
 }: AppViewContentProps) {
+  if (
+    currentView.type === 'project-new' ||
+    currentView.type === 'project-edit'
+  ) {
+    return (
+      <ProjectAdminRoute
+        route={currentView}
+        onReturnToOutlet={onReturnToOutlet}
+      />
+    );
+  }
+  if (currentView.type === 'project-session-board') {
+    return <ConsoleBoardView projectSlug={currentView.slug} />;
+  }
+  if (currentView.type === 'project-flow-console') {
+    return (
+      <ProjectFlowConsoleView
+        projectSlug={currentView.slug}
+        runId={currentView.runId}
+      />
+    );
+  }
   if (
     currentView.type === 'agents' ||
     currentView.type === 'agent-new' ||

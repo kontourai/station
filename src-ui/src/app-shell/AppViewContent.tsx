@@ -22,12 +22,6 @@ import { RouteViewBoundary } from './RouteViewBoundary';
 const loadUnpinHeaderAction = () =>
   import('../views/customize/UnpinHeaderAction');
 
-const ProjectAdminRoute = lazy(() =>
-  import('./ProjectAdminRoute').then((module) => ({
-    default: module.ProjectAdminRoute,
-  })),
-);
-
 const HomeView = lazy(() =>
   import('../views/HomeView').then((module) => ({
     default: module.HomeView,
@@ -41,16 +35,6 @@ const ProjectPage = lazy(() =>
 const WorkspaceProjectRoute = lazy(() =>
   import('./WorkspaceProjectRoute').then((module) => ({
     default: module.WorkspaceProjectRoute,
-  })),
-);
-const ProjectFlowConsoleView = lazy(() =>
-  import('../views/ProjectFlowConsoleView').then((module) => ({
-    default: module.ProjectFlowConsoleView,
-  })),
-);
-const ConsoleBoardView = lazy(() =>
-  import('../views/ConsoleBoardView').then((module) => ({
-    default: module.ConsoleBoardView,
   })),
 );
 const TaskWorkspaceView = lazy(() =>
@@ -206,7 +190,6 @@ function AppViewContentBody(props: AppViewContentProps) {
     currentView,
     onNavigate,
     onShowHome,
-    onReturnToOutlet,
     projectsLoading,
     homeContinuation,
   } = props;
@@ -233,20 +216,6 @@ function AppViewContentBody(props: AppViewContentProps) {
     if (projectsLoading) {
       return <SkeletonList count={3} label="Loading your projects" />;
     }
-    return (
-      <ProjectAdminRoute
-        route={currentView}
-        onReturnToOutlet={onReturnToOutlet}
-      />
-    );
-  }
-  if (currentView.type === 'project-edit') {
-    return (
-      <ProjectAdminRoute
-        route={currentView}
-        onReturnToOutlet={onReturnToOutlet}
-      />
-    );
   }
   if (currentView.type === 'layout' || currentView.type === 'workspace-pane') {
     return <WorkspaceProjectRoute route={currentView} />;
@@ -264,17 +233,6 @@ function AppViewContentBody(props: AppViewContentProps) {
     // No `WorkspacePaneHostActionsFrame`: that frame is project-scoped and
     // takes a required `projectSlug`, which a Board has none of.
     return <PersonalBoardView boardSlug={currentView.boardSlug} />;
-  }
-  if (currentView.type === 'project-session-board') {
-    return <ConsoleBoardView projectSlug={currentView.slug} />;
-  }
-  if (currentView.type === 'project-flow-console') {
-    return (
-      <ProjectFlowConsoleView
-        projectSlug={currentView.slug}
-        runId={currentView.runId}
-      />
-    );
   }
   if (currentView.type === 'not-found') {
     return (
