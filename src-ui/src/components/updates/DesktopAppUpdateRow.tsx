@@ -46,7 +46,7 @@ type Phase = DesktopUpdateState['phase'];
  * The one action the row offers for each phase: check, then download, then
  * restart. `null` when the phase offers nothing (no update channel).
  */
-export function desktopUpdateActionLabel(
+function desktopUpdateActionLabel(
   phase: Phase,
   failedDownload: boolean,
 ): string | null {
