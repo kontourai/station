@@ -5,6 +5,7 @@ import { consumePendingConnectionsModal } from '../../../lib/connectionModalEven
 
 const state = vi.hoisted(() => ({
   requests: [] as unknown[],
+  apiBase: 'https://studio.example.test:3141',
   confirm: vi.fn(),
   confirmReset: vi.fn(),
   deny: vi.fn(),
@@ -62,7 +63,7 @@ vi.mock('../useStationData', () => ({
   usePendingDeviceRequests: () => state.requests,
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase: 'https://studio.example.test:3141' }),
+  useApiBase: () => ({ apiBase: state.apiBase }),
 }));
 vi.mock('../../../hooks/useActiveStationName', () => ({
   useThisStationName: () => 'Studio Mac',
@@ -96,6 +97,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   consumePendingConnectionsModal();
   state.requests = [request()];
+  state.apiBase = 'https://studio.example.test:3141';
   state.confirmState = { ...idle };
   state.denyState = { ...idle };
 });
@@ -148,6 +150,63 @@ describe('a device asking for access, at the top of the page', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('');
+  });
+
+  it('clears the typed entry when the request disappears or the Station changes', () => {
+    const { rerender } = render(<PendingAccessRequests />);
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '482913' },
+    });
+
+    state.requests = [];
+    rerender(<PendingAccessRequests />);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.getByRole('heading', { name: /already been decided/ })).toBe(
+      document.activeElement,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close', exact: true }));
+    state.requests = [request({ source: { requestId: 'req-2' } })];
+    rerender(<PendingAccessRequests />);
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('');
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '123456' },
+    });
+
+    state.apiBase = 'https://another.example.test:3141';
+    rerender(<PendingAccessRequests />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('');
+    expect(state.confirm).not.toHaveBeenCalled();
+  });
+
+  it('restages the exact request without the typed number when consent entry is required', () => {
+    render(<PendingAccessRequests />);
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '482913' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    act(() =>
+      state.confirm.mock.lastCall?.[1].onError(
+        new DevicePairingRequestActionError(
+          400,
+          'match_number_on_passkey_page',
+        ),
+      ),
+    );
+
+    expect(state.confirm).toHaveBeenCalledTimes(2);
+    expect(state.confirm).toHaveBeenLastCalledWith(
+      { requestId: 'req-1', scope: undefined, stage: true },
+      expect.anything(),
+    );
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
   });
 
   it('says a stale link was already decided', () => {

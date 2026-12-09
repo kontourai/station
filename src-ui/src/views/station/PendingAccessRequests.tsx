@@ -100,6 +100,10 @@ export function PendingAccessRequests({
     apiBase: string;
   } | null>(null);
   const openedFocus = useRef<string | null>(null);
+  const liveReview = requests.find(
+    (request) =>
+      request.source.requestId === reviewing?.request.source.requestId,
+  );
   const focusedRow = requests.find(
     (request) => request.source.requestId === focusRequest,
   );
@@ -228,8 +232,9 @@ export function PendingAccessRequests({
       {reviewing && reviewing.apiBase === apiBase ? (
         <AccessRequestReview
           key={apiBase + ':' + reviewing.request.source.requestId}
-          request={reviewing.request}
+          request={liveReview ?? reviewing.request}
           pendingCount={requests.length}
+          requestIsPending={liveReview !== undefined}
           onClose={() => setReviewing(null)}
         />
       ) : null}

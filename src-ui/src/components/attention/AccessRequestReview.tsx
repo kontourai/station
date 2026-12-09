@@ -28,11 +28,13 @@ import { PageCallout } from '../PageCallout';
 export function AccessRequestReview({
   request,
   pendingCount,
+  requestIsPending = true,
   onClose,
   operatorCli = operatorCliCommand(),
 }: {
   request: DevicePairingAttentionItem;
   pendingCount: number;
+  requestIsPending?: boolean;
   onClose: () => void;
   operatorCli?: string;
 }) {
@@ -51,6 +53,8 @@ export function AccessRequestReview({
   const input = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const formId = useId();
+  const pending = useRef(requestIsPending);
+  const viewResult = result ?? (requestIsPending ? null : 'stale');
   const canApprove = request.viewerCanApprove ?? request.viewerCanDecide;
   const canDeny = request.viewerCanDeny ?? request.viewerCanDecide;
   const busy = confirm.isPending || deny.isPending;
@@ -68,8 +72,16 @@ export function AccessRequestReview({
       : undefined;
 
   useEffect(() => {
-    if (result) heading.current?.focus();
-  }, [result]);
+    pending.current = requestIsPending;
+    if (!requestIsPending) setNumber('');
+    return () => {
+      pending.current = false;
+    };
+  }, [requestIsPending]);
+
+  useEffect(() => {
+    if (viewResult) heading.current?.focus();
+  }, [viewResult]);
 
   useEffect(() => {
     if (mode === 'here' && fieldError) input.current?.focus();
@@ -85,7 +97,11 @@ export function AccessRequestReview({
       return;
     }
     if (failure instanceof DevicePairingRequestActionError) {
-      if (failure.code === 'match_number_on_passkey_page' && !staged) {
+      if (
+        failure.code === 'match_number_on_passkey_page' &&
+        !staged &&
+        pending.current
+      ) {
         setNumber('');
         setMode('passkey-page');
         confirm.mutate(
@@ -146,7 +162,7 @@ export function AccessRequestReview({
   }
 
   function approve() {
-    if (!canApprove || busy || result) return;
+    if (!canApprove || busy || viewResult) return;
     if (mode === 'here' && !MATCH_NUMBER_PATTERN.test(number)) {
       setFieldError('Type all six digits.');
       input.current?.focus();
@@ -165,7 +181,7 @@ export function AccessRequestReview({
     );
   }
 
-  if (reviewUrl)
+  if (reviewUrl && !viewResult)
     return (
       <ConfirmWithPasskey
         stationName={stationName}
@@ -189,7 +205,7 @@ export function AccessRequestReview({
       hideClose={busy}
       initialFocusRef={mode === 'here' ? input : undefined}
       footer={
-        result ? (
+        viewResult ? (
           <Button onClick={onClose}>Close</Button>
         ) : (
           <>
@@ -222,7 +238,7 @@ export function AccessRequestReview({
         )
       }
     >
-      {result === 'mismatch' ? (
+      {viewResult === 'mismatch' ? (
         <PageCallout
           tone="warning"
           calloutId="access-request-mismatch"
@@ -231,15 +247,13 @@ export function AccessRequestReview({
           <h2 tabIndex={-1} ref={heading}>
             That number didn’t match
           </h2>
-          <p>
-            The request from {request.deviceName} was turned down.
-          </p>
+          <p>The request from {request.deviceName} was turned down.</p>
           <p>
             If it’s your device, ask for access again on it. It will show a new
             number.
           </p>
         </PageCallout>
-      ) : result === 'stale' ? (
+      ) : viewResult === 'stale' ? (
         <h2 tabIndex={-1} ref={heading}>
           That request has already been decided or has expired. Nothing was
           changed.
