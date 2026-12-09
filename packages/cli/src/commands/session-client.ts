@@ -22,8 +22,10 @@ import {
   inspectAttentionRequest,
   sendExecutionMessage,
 } from '@kontourai/station-sdk/client';
+import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import { describeApiError, printJson, requestJson } from './core-api.js';
 import { EXIT_ON_REQUEST_FAIL, type OnRequestMode } from './model-options.js';
+import { terminalApprovalDecisions } from './operate/keys.js';
 
 export interface CliSessionSummary {
   id: string;
@@ -65,17 +67,18 @@ export interface PendingRequestNotice {
 
 function isSingleCallApproval(payload: unknown): boolean {
   return (
-    payload !== null &&
-    typeof payload === 'object' &&
-    'singleCallApproval' in payload &&
-    payload.singleCallApproval === true
+    toolRequestSessionGrantFromPayload(
+      payload && typeof payload === 'object' && !Array.isArray(payload)
+        ? (payload as Record<string, unknown>)
+        : undefined,
+    ) === 'none'
   );
 }
 
 export function approvalDecisionPlaceholder(singleCallApproval?: true): string {
-  return singleCallApproval === true
-    ? '<accept|decline|cancel>'
-    : '<accept|acceptForSession|decline|cancel>';
+  return `<${terminalApprovalDecisions(singleCallApproval)
+    .map(({ decision }) => decision)
+    .join('|')}>`;
 }
 
 /**
@@ -559,8 +562,9 @@ async function confirmPendingRequest(
       inspected.canRespond &&
       !inspected.requiresAnswers
     ) {
-      const singleCallApproval =
-        candidate.payload?.singleCallApproval === true ? true : undefined;
+      const singleCallApproval = isSingleCallApproval(candidate.payload)
+        ? true
+        : undefined;
       return {
         requestId: candidate.requestId,
         requestType: inspected.requestType,

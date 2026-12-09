@@ -391,8 +391,8 @@ describe('Project Routes', () => {
     }
   });
 
-  function createTempProjectHome() {
-    const dir = mkdtempSync(join(tmpdir(), 'station-project-routes-'));
+  function createTempProjectHome(base = tmpdir()) {
+    const dir = mkdtempSync(join(base, 'station-project-routes-'));
     tempDirs.push(dir);
     return dir;
   }
@@ -1802,8 +1802,11 @@ describe('Project Routes', () => {
   });
 
   test('GET /:slug/panes derives Files and Diff context from the configured Project workspace', async () => {
-    const workspace = createTempProjectHome();
-    const gitWorkspace = createTempProjectHome();
+    // The runner may set TMPDIR inside the checkout. The non-Git workspace
+    // must live outside it, so the probe cannot find the worktree's .git.
+    const scratch = process.platform === 'win32' ? tmpdir() : '/tmp';
+    const workspace = createTempProjectHome(scratch);
+    const gitWorkspace = createTempProjectHome(scratch);
     mkdirSync(join(gitWorkspace, '.git'));
     const project = (workingDirectory?: string) => ({
       id: 'project-internal-id',

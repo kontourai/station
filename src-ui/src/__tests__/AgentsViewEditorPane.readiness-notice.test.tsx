@@ -31,6 +31,7 @@ vi.mock('../hooks/useIsMobile', async (importOriginal) => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useConfigQuery: () => ({ data: undefined, refetch: vi.fn() }),
   useEngineConnectionsQuery: () => ({ data: [] }),
   useModelConnectionsQuery: () => ({ data: [] }),
   useIntegrationsQuery: () => ({ data: [] }),

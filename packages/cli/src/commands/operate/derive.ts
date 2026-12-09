@@ -5,9 +5,11 @@
  * branch, not here) and returns a plain view model; nothing in this file
  * performs I/O or imports `readline`/`node:tty`/`node:http`/`fetch`.
  */
+
 import { normalizeRequestAnswerability } from '@kontourai/station-contracts/orchestration';
 import { isUnevaluatedFlowGateObservation } from '@kontourai/station-contracts/runtime-events';
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
+import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import type {
   FlowRunSnapshotInput,
   OperateApproval,
@@ -90,7 +92,7 @@ export function derivePendingApprovalsForSession(
         ? { isQuestion: true }
         : {}),
       title: typeof event.title === 'string' ? event.title : '',
-      ...(payload?.singleCallApproval === true
+      ...(toolRequestSessionGrantFromPayload(payload) === 'none'
         ? { singleCallApproval: true }
         : {}),
       toolName:

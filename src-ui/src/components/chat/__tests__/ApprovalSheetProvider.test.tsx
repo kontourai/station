@@ -1,4 +1,10 @@
 // @vitest-environment jsdom
+import type { Notification } from '@kontourai/station-contracts/notification';
+import {
+  approvalDecisions,
+  approvalNotificationActions,
+} from '@kontourai/station-shared/input-request';
+import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import {
   cleanup,
   fireEvent,
@@ -8,8 +14,19 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { render as renderOperate } from '../../../../../packages/cli/src/commands/operate/render';
+import {
+  initialState,
+  reduce,
+} from '../../../../../packages/cli/src/commands/operate/state';
+import { buildApprovalsRespondCommand } from '../../../../../packages/cli/src/commands/session-client';
+import { activeChatsStore } from '../../../contexts/active-chats-store';
+import { toastStore } from '../../../contexts/ToastContext';
+import { raiseRequestOpenedToast } from '../../../hooks/orchestration/approvalHandlers';
 import { forgetSettledRequests } from '../../../hooks/orchestration/heldDuringCatchUp';
 import type { PendingApprovalRequest } from '../../../hooks/orchestration/pendingRequestRows';
+import { AttentionCard } from '../../attention/AttentionCard';
+import { NotificationHistoryItem } from '../../notifications/NotificationHistoryItem';
 import { REVEAL_APPROVAL_EVENT } from '../../status/approvalReveal';
 import { ApprovalSheetProvider } from '../ApprovalSheetProvider';
 import { ToolCallDisplay } from '../ToolCallDisplay';
@@ -18,6 +35,15 @@ const transport = vi.hoisted(() => ({ resolve: vi.fn(), inspect: vi.fn() }));
 vi.mock('@kontourai/station-sdk', () => ({
   resolveOrchestrationRequest: transport.resolve,
   inspectAttentionRequest: transport.inspect,
+  useAcknowledgeAttentionItemMutation: () => ({ isPending: false }),
+  useDismissNotificationMutation: () => ({ isPending: false }),
+  useNotificationActionMutation: () => ({ isPending: false }),
+}));
+vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../../contexts/ApiBaseContext')
+  >()),
+  useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));
 vi.mock('../../../hooks/useIsMobile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../hooks/useIsMobile')>()),
@@ -327,7 +353,10 @@ describe('the conversation approval sheet', () => {
   });
 
   test('Allow all answers every listed approval once, and per session from its menu', async () => {
-    const requests = [request('bulk-a'), request('bulk-b'), request('bulk-c')];
+    const requests = ['bulk-a', 'bulk-b', 'bulk-c'].map((id) => ({
+      ...request(id),
+      approvalSessionGrant: 'tool' as const,
+    }));
     const approve = vi.fn(async () => 'answered' as const);
     render(
       <ApprovalSheetProvider requests={requests} onApprove={approve}>
@@ -358,6 +387,29 @@ describe('the conversation approval sheet', () => {
     await waitFor(() => expect(approve).toHaveBeenCalledTimes(3));
     for (const listed of requests)
       expect(approve).toHaveBeenCalledWith(listed, 'trust');
+  });
+
+  test('the phone bulk menu omits session approval if one listed request requires one call', async () => {
+    const requests = [
+      { ...request('mixed-session'), approvalSessionGrant: 'tool' as const },
+      { ...request('mixed-single'), approvalSessionGrant: 'none' as const },
+    ];
+    const approve = vi.fn(async () => 'answered' as const);
+    render(
+      <ApprovalSheetProvider requests={requests} onApprove={approve}>
+        <span>Conversation</span>
+      </ApprovalSheetProvider>,
+    );
+    const sheet = within(
+      await screen.findByRole('dialog', { name: 'Needs approval (2)' }),
+    );
+    expect(
+      sheet.queryByRole('button', { name: 'More ways to allow every request' }),
+    ).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Allow all (2)' }));
+    await waitFor(() => expect(approve).toHaveBeenCalledTimes(2));
+    for (const listed of requests)
+      expect(approve).toHaveBeenCalledWith(listed, 'once');
   });
 
   test('one refused answer does not stop Allow all', async () => {
@@ -625,3 +677,195 @@ describe('the conversation approval sheet', () => {
     ).toBe(false);
   });
 });
+
+const approvalSurfaces = [
+  'app prompt',
+  'phone bulk menu',
+  'app toast',
+  'terminal prompt',
+  'station operate',
+  'inbox',
+  'bell',
+] as const;
+
+test.each(
+  approvalSurfaces.flatMap((surface) =>
+    (['one-call', 'session-capable'] as const).map((kind) => ({
+      surface,
+      kind,
+    })),
+  ),
+)(
+  '$surface offers the shared choices for a $kind approval',
+  async ({ surface, kind }) => {
+    const singleCallApproval = kind === 'one-call' ? true : undefined;
+    const payload = {
+      toolName: 'Bash',
+      toolInput: { command: 'echo fixture' },
+      singleCallApproval,
+    };
+    const event = {
+      method: 'request.opened',
+      eventId: 'matrix-event',
+      threadId: 'matrix-thread',
+      requestId: 'matrix-request',
+      requestType: 'approval',
+      provider: 'claude',
+      title: 'Allow Bash',
+      createdAt: '2026-12-09T00:00:00.000Z',
+      payload,
+    } as const;
+    const terminal =
+      surface === 'terminal prompt' || surface === 'station operate';
+    const bulk = surface === 'phone bulk menu';
+    const sessionGrantLabel = 'Allow all Bash commands for this session';
+    const expected = approvalDecisions({
+      sessionGrantLabel,
+      singleCallApproval,
+      includeCancel: terminal,
+    })
+      .map((choice) => choice.decision)
+      .filter((decision) => !bulk || decision !== 'decline');
+    const wireDecision = (label: string) => {
+      if (label === 'Deny') return 'decline';
+      if (label === 'Allow once' || label === 'Allow all (2)') return 'accept';
+      if (
+        label === sessionGrantLabel ||
+        label === 'Allow these tools for this session'
+      )
+        return 'acceptForSession';
+      return label;
+    };
+
+    let offered: string[];
+    switch (surface) {
+      case 'app prompt':
+      case 'phone bulk menu': {
+        const count = bulk ? 2 : 1;
+        const requests = Array.from({ length: count }, (_, index) => ({
+          ...request(`matrix-${kind}-${index}`),
+          approvalToolName: payload.toolName,
+          approvalSessionGrant: toolRequestSessionGrantFromPayload(payload),
+        }));
+        render(
+          <ApprovalSheetProvider
+            requests={requests}
+            onApprove={async () => 'answered'}
+          >
+            <span>Conversation</span>
+          </ApprovalSheetProvider>,
+        );
+        const sheet = within(await screen.findByRole('dialog'));
+        const menu = sheet.queryByRole('button', {
+          name: bulk
+            ? 'More ways to allow every request'
+            : 'Allow for this session',
+        });
+        if (menu) fireEvent.click(menu);
+        const choices = sheet.getAllByRole('button', {
+          name: bulk ? /^Allow all/ : /^(Allow once|Deny)$/,
+        });
+        offered = [...choices, ...screen.queryAllByRole('menuitem')].map(
+          (button) => wireDecision(button.textContent ?? ''),
+        );
+        break;
+      }
+      case 'app toast': {
+        const shown = vi
+          .spyOn(toastStore, 'showToolApproval')
+          .mockReturnValue('matrix-toast');
+        activeChatsStore.initChat(event.threadId);
+        try {
+          raiseRequestOpenedToast('http://station.test', event);
+          expect(shown).toHaveBeenCalledTimes(1);
+          offered = shown.mock.calls[0][0].actions.map(({ label }) =>
+            wireDecision(label),
+          );
+        } finally {
+          activeChatsStore.removeChat(event.threadId);
+          shown.mockRestore();
+        }
+        break;
+      }
+      case 'terminal prompt': {
+        const hint = buildApprovalsRespondCommand(
+          event.threadId,
+          event.requestId,
+          singleCallApproval,
+        );
+        offered = (hint.match(/<([^>]+)>$/)?.[1] ?? '').split('|');
+        break;
+      }
+      case 'station operate': {
+        const state = initialState({ focusedThreadId: event.threadId });
+        const footer =
+          renderOperate(reduce(state, { type: 'event', event })).at(-1) ?? '';
+        const keys = {
+          a: 'accept',
+          s: 'acceptForSession',
+          d: 'decline',
+          x: 'cancel',
+        };
+        offered = Object.entries(keys).flatMap(([key, decision]) =>
+          footer.includes(`  ${key}:`) ? [decision] : [],
+        );
+        break;
+      }
+      case 'inbox':
+      case 'bell': {
+        const notification: Notification = {
+          id: 'matrix-notification',
+          source: 'approval-inbox',
+          category: 'approval',
+          title: event.title,
+          priority: 'high',
+          status: 'delivered',
+          createdAt: event.createdAt,
+          updatedAt: event.createdAt,
+          actions: approvalNotificationActions({
+            sessionGrantLabel,
+            singleCallApproval,
+          }),
+        };
+        render(
+          surface === 'inbox' ? (
+            <AttentionCard
+              item={{
+                id: 'matrix-approval',
+                kind: 'approval',
+                source: {
+                  notificationId: notification.id,
+                  notificationSource: notification.source,
+                },
+                title: notification.title,
+                createdAt: notification.createdAt,
+                updatedAt: notification.updatedAt,
+                actions: notification.actions ?? [],
+              }}
+            />
+          ) : (
+            <NotificationHistoryItem
+              notification={notification}
+              isActionPending={false}
+              isDismissPending={false}
+              onAction={vi.fn()}
+              onDismiss={vi.fn()}
+              onOpen={vi.fn()}
+            />
+          ),
+        );
+        offered = screen
+          .getAllByRole('button', { name: /^(Allow|Deny)/ })
+          .map((button) => wireDecision(button.textContent ?? ''));
+        break;
+      }
+    }
+    expect(offered.sort()).toEqual(expected.sort());
+    expect(offered).toEqual([
+      'accept',
+      ...(kind === 'session-capable' ? ['acceptForSession'] : []),
+      ...(terminal ? ['cancel'] : []),
+      ...(bulk ? [] : ['decline']),
+    ]);
+  },
+);

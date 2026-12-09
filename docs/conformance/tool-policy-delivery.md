@@ -452,9 +452,11 @@ A directory suggestion is an allow rule for a file tool (Read, Edit, Write,
 MultiEdit, NotebookEdit) or `addDirectories`. A Bash or PowerShell command
 rule is never one, even when it names a path.
 
-One shared computation, `toolRequestSessionGrant`, decides what a session
-answer grants. The adapter honours it and the toast, inline card (on a phone,
-its request sheet's overflow item, #3331) and inbox card label it:
+The adapter and Station use `toolRequestSessionGrant` to determine what a
+session answer grants. The shared `approvalDecisions` function supplies the
+choices to the terminal, inline card, toast, request sheet, and notifications.
+The phone's bulk menu offers a tool grant only when every listed approval
+offers a tool grant for the session. Individual approval choices include:
 
 - A plain call to a tool grants every later call to that tool ("Allow all
   Bash commands for this session", "Allow all WebFetch calls for this

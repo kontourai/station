@@ -40,6 +40,7 @@ import {
   respondToRequest,
 } from '@kontourai/station-sdk/client';
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
+import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import {
   optionalValueFlag,
   type ParsedCoreArgs,
@@ -216,7 +217,7 @@ function derivePendingApprovals(
         ? { requestEventId: event.eventId }
         : {}),
       title: typeof event.title === 'string' ? event.title : '',
-      ...(payload?.singleCallApproval === true
+      ...(toolRequestSessionGrantFromPayload(payload) === 'none'
         ? { singleCallApproval: true }
         : {}),
       toolName:

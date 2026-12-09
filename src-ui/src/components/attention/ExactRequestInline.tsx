@@ -1,5 +1,6 @@
 import type { AttentionRequestReference } from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
@@ -192,24 +193,24 @@ function ExactRequestDecisionRow({
   const actions = (
     <div className="exact-request__actions">
       {open}
-      <Button
-        size="sm"
-        variant="secondary"
-        disabled={!decision.canDecide}
-        aria-busy={loading || response.isPending}
-        onClick={() => decision.decide('decline')}
-      >
-        Deny
-      </Button>
-      <Button
-        size="sm"
-        variant="primary"
-        disabled={!decision.canDecide}
-        aria-busy={loading || response.isPending}
-        onClick={() => decision.decide('accept')}
-      >
-        Approve once
-      </Button>
+      {approvalDecisions()
+        .reverse()
+        .map((choice) => {
+          const kind = choice.decision;
+          if (kind !== 'accept' && kind !== 'decline') return null;
+          return (
+            <Button
+              key={kind}
+              size="sm"
+              aria-busy={loading || response.isPending}
+              variant={kind === 'accept' ? 'primary' : 'secondary'}
+              disabled={!decision.canDecide}
+              onClick={() => decision.decide(kind)}
+            >
+              {kind === 'accept' ? 'Approve once' : choice.label}
+            </Button>
+          );
+        })}
     </div>
   );
   if (conversationRow) {

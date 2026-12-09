@@ -41,6 +41,7 @@ import {
   sendPullRequestFeedbackAgain,
   turnOffPullRequestFeedback,
 } from '@kontourai/station-sdk/pull-request-feedback';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { operatorCliCommand } from '@kontourai/station-shared/ports';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -1020,26 +1021,27 @@ function PeerRequestDecisionActions({
   return (
     <>
       <div className="notice-actions">
-        <NoticeAction
-          type="button"
-          className="notice-action--primary"
-          disabled={
-            !scope?.isCurrent() || mutation.isPending || mutation.isSuccess
-          }
-          onClick={() => mutation.mutate('accept')}
-        >
-          Allow
-        </NoticeAction>
-        <NoticeAction
-          type="button"
-          className="notice-action--danger"
-          disabled={
-            !scope?.isCurrent() || mutation.isPending || mutation.isSuccess
-          }
-          onClick={() => mutation.mutate('decline')}
-        >
-          Deny
-        </NoticeAction>
+        {approvalDecisions().map((choice) => {
+          const decision = choice.decision;
+          if (decision !== 'accept' && decision !== 'decline') return null;
+          return (
+            <NoticeAction
+              key={decision}
+              type="button"
+              className={
+                decision === 'accept'
+                  ? 'notice-action--primary'
+                  : 'notice-action--danger'
+              }
+              disabled={
+                !scope?.isCurrent() || mutation.isPending || mutation.isSuccess
+              }
+              onClick={() => mutation.mutate(decision)}
+            >
+              {decision === 'accept' ? 'Allow' : choice.label}
+            </NoticeAction>
+          );
+        })}
       </div>
       <MutationError error={mutation.error} />
     </>

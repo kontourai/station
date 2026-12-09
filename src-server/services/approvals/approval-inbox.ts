@@ -11,6 +11,8 @@ import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import {
+  APPROVAL_NOTIFICATION_SCOPE_ACTIONS,
+  approvalNotificationActions,
   inputRequestFromRequestEvent,
   inputRequestUrlFromRequestEvent,
   isCardAnsweredRequestEvent,
@@ -654,49 +656,19 @@ export function wireApprovalInboxNotifications(
         // later, or a refused allow, rewrites the card (below).
         actions: isCardAnsweredRequestEvent(event)
           ? []
-          : needsLoad
-            ? [{ id: 'decline', label: 'Deny', variant: 'danger' }]
-            : [
-                { id: 'accept', label: 'Allow once', variant: 'primary' },
-                ...(ruleGrant
-                  ? [
-                      {
-                        id: ACCEPT_RULE_FOR_SESSION_ACTION,
-                        label: ruleGrant.label,
-                        variant: 'secondary' as const,
-                      },
-                    ]
-                  : []),
-                ...(grantLabel
-                  ? [
-                      {
-                        id: 'acceptForSession',
-                        label: grantLabel,
-                        variant: 'secondary' as const,
-                      },
-                    ]
-                  : []),
-                ...(toolRequestServerGrantFromPayload(event.payload) ===
-                'server'
-                  ? [
-                      {
-                        id: ACCEPT_SERVER_FOR_SESSION_ACTION,
-                        label: STATION_BROWSER_SERVER_GRANT_LABEL,
-                        variant: 'secondary' as const,
-                      },
-                    ]
-                  : []),
-                ...(toolRequestAllGrantFromPayload(event.payload)
-                  ? [
-                      {
-                        id: ACCEPT_ALL_FOR_SESSION_ACTION,
-                        label: SESSION_ALL_GRANT_LABEL,
-                        variant: 'secondary' as const,
-                      },
-                    ]
-                  : []),
-                { id: 'decline', label: 'Deny', variant: 'danger' },
-              ],
+          : approvalNotificationActions({
+              canAllow: !needsLoad,
+              sessionGrantLabel: grantLabel,
+              ruleGrantLabel: ruleGrant?.label,
+              serverGrantLabel:
+                toolRequestServerGrantFromPayload(event.payload) === 'server'
+                  ? STATION_BROWSER_SERVER_GRANT_LABEL
+                  : undefined,
+              allGrantLabel: toolRequestAllGrantFromPayload(event.payload)
+                ? SESSION_ALL_GRANT_LABEL
+                : undefined,
+              singleCallApproval: event.payload?.singleCallApproval === true,
+            }),
         dedupeTag: buildOrchestrationRequestKey(event),
         metadata: {
           detail: runtimeEventContentDisplayText(event.description),
@@ -765,10 +737,7 @@ export function wireApprovalInboxNotifications(
             title: 'Approval needed',
             body: formatRegistryApprovalBody(message.data),
             priority: 'high',
-            actions: [
-              { id: 'accept', label: 'Allow once', variant: 'primary' },
-              { id: 'decline', label: 'Deny', variant: 'danger' },
-            ],
+            actions: approvalNotificationActions(),
             dedupeTag:
               relayKey ?? `approval:${message.data?.approvalId ?? 'unknown'}`,
             metadata: {
@@ -1021,12 +990,11 @@ function parseInboxTarget(notification: Notification): InboxTarget | null {
   return null;
 }
 
-/** The inbox action of the server-wide Station browser session grant. */
-const ACCEPT_SERVER_FOR_SESSION_ACTION = 'acceptForSessionServer';
-/** The inbox action of the command-prefix session grant. */
-const ACCEPT_RULE_FOR_SESSION_ACTION = 'acceptForSessionRule';
-/** The inbox action of the session-wide grant. */
-const ACCEPT_ALL_FOR_SESSION_ACTION = 'acceptForSessionAll';
+const {
+  server: ACCEPT_SERVER_FOR_SESSION_ACTION,
+  rule: ACCEPT_RULE_FOR_SESSION_ACTION,
+  all: ACCEPT_ALL_FOR_SESSION_ACTION,
+} = APPROVAL_NOTIFICATION_SCOPE_ACTIONS;
 
 function mapOrchestrationDecision(
   actionId: string,

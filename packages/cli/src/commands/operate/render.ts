@@ -36,7 +36,11 @@ import {
   unknownAnswerabilityNotice,
 } from '@kontourai/station-contracts/orchestration';
 import { isUnevaluatedFlowGateObservation } from '@kontourai/station-contracts/runtime-events';
-import { OPERATE_KEYBINDINGS } from './keys.js';
+import {
+  APPROVAL_DECISION_BY_BINDING,
+  OPERATE_KEYBINDINGS,
+  terminalApprovalDecisions,
+} from './keys.js';
 import type {
   OperateApproval,
   OperateBuilderRun,
@@ -533,10 +537,13 @@ function renderFooter(state: OperateState): string[] {
     ? state.sessions[state.focusedThreadId]
     : undefined;
   const selected = session?.approvals[session.selectedApprovalIndex];
-  const legend = OPERATE_KEYBINDINGS.filter(
-    (entry) =>
-      entry.binding !== 'accept-for-session' || !selected?.singleCallApproval,
-  )
+  const decisions = terminalApprovalDecisions(selected?.singleCallApproval);
+  const legend = OPERATE_KEYBINDINGS.filter(({ binding }) => {
+    const decision = APPROVAL_DECISION_BY_BINDING[binding];
+    return (
+      !decision || decisions.some((choice) => choice.decision === decision)
+    );
+  })
     .map((entry) => `${entry.keys}:${entry.binding}`)
     .join('  ');
   return ['FOOTER', `  ${legend}`];

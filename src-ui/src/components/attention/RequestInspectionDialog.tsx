@@ -1,5 +1,6 @@
 import type { AttentionRequestReference } from '@kontourai/station-contracts/attention';
 import { useApiQuery, useQueryClient } from '@kontourai/station-sdk';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { useMutation, useMutationState } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -367,20 +368,22 @@ export function RequestInspectionDialog({
               </p>
             ) : (
               <ResponsiveSurfaceActions className="request-inspection-actions">
-                <Button
-                  variant="secondary"
-                  disabled={response.isPending || response.isError}
-                  onClick={() => decide('decline')}
-                >
-                  Deny
-                </Button>
-                <Button
-                  variant="primary"
-                  disabled={response.isPending || response.isError}
-                  onClick={() => decide('accept')}
-                >
-                  Approve once
-                </Button>
+                {approvalDecisions()
+                  .reverse()
+                  .map((choice) => {
+                    const kind = choice.decision;
+                    if (kind !== 'accept' && kind !== 'decline') return null;
+                    return (
+                      <Button
+                        key={kind}
+                        variant={kind === 'accept' ? 'primary' : 'secondary'}
+                        disabled={response.isPending || response.isError}
+                        onClick={() => decide(kind)}
+                      >
+                        {kind === 'accept' ? 'Approve once' : choice.label}
+                      </Button>
+                    );
+                  })}
               </ResponsiveSurfaceActions>
             )}
           </>

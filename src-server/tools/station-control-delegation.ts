@@ -99,6 +99,7 @@ import {
   StationRequestTimeoutError,
 } from '@kontourai/station-sdk/client';
 import { DelegationFileRefusal } from '@kontourai/station-shared/delegation-files';
+import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import { codexDelegatedGitPlan } from '../providers/adapters/codex-confinement.js';
 import {
   ACP_UNKNOWN_FAILURE_GUIDANCE,
@@ -4182,7 +4183,7 @@ function pendingRequestPresentation(event: Record<string, unknown>): {
   const body = presentOpenRequest(request).body;
   return {
     ...(body ? { body } : {}),
-    ...(request.payload?.singleCallApproval === true
+    ...(toolRequestSessionGrantFromPayload(request.payload) === 'none'
       ? { singleCallApproval: true }
       : {}),
   };
