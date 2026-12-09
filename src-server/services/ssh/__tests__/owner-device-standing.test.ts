@@ -5,6 +5,7 @@
  * service, so each case is a device minted the way production mints it.
  */
 import {
+  DEFAULT_GRANT_PAIRING_SCOPE,
   PAIRING_SCOPE_ACCESS_MANAGE,
   pairingScopeIncludes,
   pairingScopePresetString,
@@ -166,5 +167,42 @@ describe('owner-device standing', () => {
         approval: 'on-create',
       }),
     ).toThrow();
+  });
+});
+
+describe('reachability leaves (#6048)', () => {
+  const LEAVES = [
+    { method: 'GET', path: '/api/pairing/reachability' },
+    { method: 'POST', path: '/api/pairing/reachability/tailnet' },
+    { method: 'POST', path: '/api/pairing/reachability/tailnet/remove' },
+  ];
+
+  test('the host launcher browser reaches them; a read-only device does not', async () => {
+    const { security, pairing, pair } = await station();
+    const browser = pair(DEFAULT_GRANT_PAIRING_SCOPE, {
+      locality: 'home-possession',
+      mintKind: 'ui-bootstrap',
+    });
+    expect(pairing.isHostBrowserSessionCredential(browser.credential)).toBe(
+      true,
+    );
+    const readOnly = pair(pairingScopePresetString('read-only'));
+    for (const leaf of LEAVES) {
+      expect(
+        security.authorizeCredential(browser.credential, leaf),
+        leaf.path,
+      ).toBe(true);
+      expect(
+        security.authorizeCredential(readOnly.credential, leaf),
+        leaf.path,
+      ).toBe(false);
+    }
+    // A neighbouring path is not absorbed by the exact leaves.
+    expect(
+      security.authorizeCredential(browser.credential, {
+        method: 'POST',
+        path: '/api/pairing/reachability/tailnet/reset',
+      }),
+    ).toBe(false);
   });
 });

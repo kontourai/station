@@ -1056,8 +1056,6 @@ describe('ProjectSidebar resize edge', () => {
   });
 });
 
-import {
-  ChatWorkspacePreviewContext,
-  resolveChatWorkspaceGeometry,
-} from '../app-shell/chat-workspace-preview';
+import { resolveChatWorkspaceGeometry } from '../app-shell/ChatWorkspaceGeometrySource';
+import { ChatWorkspacePreviewContext } from '../app-shell/chat-workspace-preview';
 import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';
