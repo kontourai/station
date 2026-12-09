@@ -203,8 +203,14 @@ function AccessEditor({
         </p>
       ) : null}
       <div className="station-access-editor__actions">
-        <Button size="sm" variant="danger" disabled={busy} onClick={onRemove}>
-          Remove device
+        <Button
+          size="sm"
+          variant="danger"
+          disabled={busy}
+          onClick={onRemove}
+          aria-label={`${PAIRING_LABELS.removeDevice} ${device.name}`}
+        >
+          {PAIRING_LABELS.removeDevice}
         </Button>
         <Button
           size="sm"
@@ -649,7 +655,7 @@ export function StationDevices() {
               : `${confirmRemove.name} loses access to ${stationName} immediately. It can connect again later.`
             : ''
         }
-        confirmLabel="Remove"
+        confirmLabel={PAIRING_LABELS.removeDevice}
         variant="danger"
         // The same bottom sheet "Confirm it's you" uses on a phone.
         overlayClassName="responsive-sheet"

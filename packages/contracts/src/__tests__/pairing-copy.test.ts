@@ -91,8 +91,10 @@ describe('pairing labels (#6048)', () => {
     }
   });
 
-  it('uses the words the glossary gives the Connect a device flow', () => {
-    expect(PAIRING_LABELS).toMatchObject({
+  it('uses the words the glossary gives the Connect a device flow, and no others', () => {
+    // Exact: a label no surface renders is a second word for an action. The
+    // component tests for each surface render these values.
+    expect(PAIRING_LABELS).toEqual({
       connectDevice: 'Connect a device',
       scanQrCode: 'Scan a QR code',
       enterPairingCode: 'Enter a pairing code',

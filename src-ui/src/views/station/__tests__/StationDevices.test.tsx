@@ -97,6 +97,7 @@ import {
   DEFAULT_GRANT_PAIRING_SCOPE,
   PAIRING_SCOPE_PRESETS,
 } from '@kontourai/station-contracts/environment-security';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { StationDevices } from '../StationDevices';
 
 const READ_ONLY = PAIRING_SCOPE_PRESETS['read-only'].join(' ');
@@ -481,7 +482,12 @@ describe('Devices with access', () => {
           name: 'Change access for Windows · Chrome',
         }),
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Remove device' }));
+      const remove = screen.getByRole('button', {
+        name: 'Remove Windows · Chrome',
+      });
+      // The word the Stations manager's device list shows too.
+      expect(remove.textContent).toBe(PAIRING_LABELS.removeDevice);
+      fireEvent.click(remove);
       // Nothing is sent until the person confirms.
       expect(state.fetch).not.toHaveBeenCalled();
       const confirm = await screen.findByRole('alertdialog');
@@ -511,7 +517,9 @@ describe('Devices with access', () => {
           name: 'Change access for Windows · Chrome',
         }),
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Remove device' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Remove Windows · Chrome' }),
+      );
 
       const confirm = await screen.findByRole('alertdialog');
 
@@ -529,7 +537,9 @@ describe('Devices with access', () => {
           name: 'Change access for Windows · Chrome',
         }),
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Remove device' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Remove Windows · Chrome' }),
+      );
       const confirm = await screen.findByRole('alertdialog');
       expect(
         within(confirm).getByText(
