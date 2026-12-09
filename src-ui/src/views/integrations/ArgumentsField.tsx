@@ -49,7 +49,7 @@ export function HiddenArgumentRows({
   return (
     <div className="content-stack">
       {moves.map(({ index, name }) => (
-        <div className="editor-field" key={index}>
+        <div className="content-stack" key={index}>
           <span className="editor-label">Argument {index + 1}</span>
           <p className="editor-field-hint">
             Hidden: this argument holds a credential.
@@ -236,7 +236,7 @@ export function ArgumentsField({
             '.'}
       </div>
       {suggestions.map(({ index }) => (
-        <div className="editor-field" key={index}>
+        <div className="content-stack" key={index}>
           <span className="editor-label">Argument {index + 1}</span>
           <p className="editor-field-hint">
             This might be a secret. Move it to a secure field?

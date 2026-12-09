@@ -553,6 +553,9 @@ test.each([1440, 390])(
             'The server did not answer.',
           );
           await scene('base', detail);
+          await page
+            .getByRole('heading', { level: 1, name: /Reports/ })
+            .waitFor();
           const tools = page.getByRole('region', { name: 'Tools it provides' });
           const readSize = await tools
             .getByText('read_report', { exact: true })
