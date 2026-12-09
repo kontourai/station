@@ -14,6 +14,7 @@ import {
   appConfigSemanticError,
 } from '@kontourai/station-contracts/config';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
+import { validateToolServerLaunchShape } from '@kontourai/station-contracts/tool-server-arguments';
 import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv';
 import { agentAudienceRefusal } from '../services/agents/agent-audience.js';
 
@@ -96,6 +97,7 @@ class SchemaValidator {
    * Validate tool definition
    */
   validateToolDef(data: unknown): asserts data is ToolDef {
+    validateToolServerLaunchShape(data);
     this.validate('tool', data);
   }
 

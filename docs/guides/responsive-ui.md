@@ -512,7 +512,9 @@ labelled actions. A `PageRow` takes the same chip in its
 
 The menu is
 [`ActionOverflowMenu`](../../src-ui/src/components/ActionOverflowMenu.tsx),
-which the dock header's More menu also uses. It is placed from measured
+which the dock header's More menu also uses. A creation menu can use its
+primary caret trigger, as **New skill** does. The page header gives that
+trigger the full available width on a phone. The menu is placed from measured
 geometry: below its trigger when it fits, otherwise on the side with more
 room, capped to that room with internal scroll, kept inside the viewport
 gutters, and re-placed once per frame on scroll and resize; it closes when its

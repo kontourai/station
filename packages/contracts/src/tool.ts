@@ -8,6 +8,11 @@ import type {
 import type { ControlPlaneObservation } from './engine-capability-matrix';
 import type { ModelInventoryExecutionIdentity } from './model-inventory';
 import type { CanonicalModelIdentityReference } from './model-inventory.js';
+import {
+  classifyToolServerLaunch,
+  HIDDEN_ARGUMENT,
+  hideRefusedArguments,
+} from './tool-server-arguments.js';
 
 /**
  * Filesystem-safety-only guard for a tool-server/integration id (repo
@@ -58,6 +63,8 @@ export interface ToolDef {
   kind: 'mcp' | 'builtin';
   /** Missing on pre-lifecycle records means enabled for read compatibility. */
   enabled?: boolean;
+  /** Station requires a receipt for the saved launch definition. */
+  executionReviewRequired?: true;
   /** Tool names excluded from delivery; updated atomically by the Apply action. */
   disabledTools?: string[];
   probe?: ToolServerProbeResult;
@@ -471,6 +478,8 @@ export interface ToolServerProbeResult {
 export interface ToolMetadata {
   credentialOwnership?: ToolCredentialOwnership;
   id: string;
+  /** Opaque receipt for an action on this saved launch configuration. */
+  executionReview?: string;
   kind: 'mcp' | 'builtin';
   displayName?: string;
   description?: string;
@@ -479,6 +488,9 @@ export interface ToolMetadata {
   /** Same-origin, output-only URL for signature-validated local raster art. */
   iconUrl?: string;
   transport?: string;
+  command?: string;
+  args?: string[];
+  hiddenArgumentIndexes?: number[];
   source?: string;
   origin?: ToolOrigin;
   /**
@@ -566,6 +578,9 @@ export interface ToolAccountStatus {
   project?: { slug: string; connected: boolean };
   shared: { usable: boolean; connected: boolean };
   catalogAvailable?: boolean;
+  /** Renewal facts for the account named by connectedAs. Older hosts omit them. */
+  hasRefreshToken?: boolean;
+  accessTokenExpiresAt?: number;
   /**
    * The scopes this caller chose at their last completed sign-in for the
    * account they would sign in as (empty: the server's own). Absent when
@@ -1257,4 +1272,106 @@ export function isToolClientMetadataDocumentUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Secure field names only. Legacy inline environment values do not back argument references. */
+export function toolServerSecureEnvironmentNames(
+  definition: Pick<
+    ToolDef,
+    'storedEnvNames' | 'secretEnvRefs' | 'secretEnv' | 'removeSecretEnvKeys'
+  >,
+): string[] {
+  const names = new Set([
+    ...(definition.storedEnvNames ?? []),
+    ...Object.keys(definition.secretEnvRefs ?? {}),
+    ...Object.entries(definition.secretEnv ?? {})
+      .filter(([, value]) => value !== '')
+      .map(([name]) => name),
+  ]);
+  for (const name of definition.removeSecretEnvKeys ?? []) names.delete(name);
+  return [...names];
+}
+
+export function toolServerLaunchReadFields(def: ToolDef) {
+  const names = [
+    ...toolServerSecureEnvironmentNames(def),
+    ...(def.requiredEnvNames ?? []),
+  ];
+  const hidden = hideRefusedArguments(def.args ?? [], names, def.command);
+  return {
+    ...(def.command && !hidden.hideCommand ? { command: def.command } : {}),
+    ...(def.args ? { args: hidden.args } : {}),
+    ...(hidden.hiddenIndexes.length
+      ? { hiddenArgumentIndexes: hidden.hiddenIndexes }
+      : {}),
+  };
+}
+
+export type ToolServerConfigIssue =
+  | 'headers'
+  | 'arguments'
+  | 'address'
+  | 'definition';
+
+function addressContainsTokenMarker(value: string): boolean {
+  return /(?:^|[=:/])(?:ghp_|github_pat_|sk-|xox[baprs]-|AKIA)[a-z0-9_-]{8,}/i.test(
+    value,
+  );
+}
+
+/** Validate the portable, credential-free launch fields before they are stored. */
+export function toolServerConfigIssue(input: {
+  transport?: ToolDef['transport'];
+  command?: string;
+  args?: readonly unknown[];
+  endpoint?: string;
+  headers?: unknown;
+  secureEnvNames?: readonly string[];
+}): ToolServerConfigIssue | undefined {
+  if (input.headers !== undefined) return 'headers';
+  if (
+    input.args &&
+    (!Array.isArray(input.args) ||
+      input.args.some(
+        (arg) => typeof arg === 'string' && arg.includes(HIDDEN_ARGUMENT),
+      ))
+  )
+    return 'definition';
+  const { refusal } = classifyToolServerLaunch(input);
+  if (refusal)
+    return refusal.rule === 'definition' ? 'definition' : 'arguments';
+  if (input.transport === 'stdio' || (!input.transport && input.command)) {
+    if (
+      !input.command?.trim() ||
+      input.endpoint ||
+      input.command.includes('\0')
+    )
+      return 'definition';
+    return undefined;
+  }
+  if (!input.endpoint || input.command || input.args?.length)
+    return 'definition';
+  try {
+    const url = new URL(input.endpoint);
+    if (
+      !['https:', 'http:'].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.hash ||
+      url.search ||
+      /[?#%\\]/.test(input.endpoint) ||
+      addressContainsTokenMarker(url.hostname) ||
+      url.pathname
+        .split('/')
+        .some(
+          (segment) =>
+            segment !== '' && !/^[a-z][a-z0-9_-]{0,29}$/i.test(segment),
+        ) ||
+      addressContainsTokenMarker(url.pathname)
+    )
+      return 'address';
+  } catch {
+    return 'address';
+  }
+  return undefined;
 }

@@ -32,12 +32,16 @@ const LEGACY_PATH_CASES = [
   ['/agents/planner/workflows', '/agents/planner'],
   // Playbooks are Skills: the retired paths land on the surface that absorbed
   // them, not on a tab that no longer exists.
-  ['/prompts', '/guidance?tab=skills'],
-  ['/prompts/release-review', '/guidance/release-review?tab=skills'],
-  ['/playbooks', '/guidance?tab=skills'],
-  ['/playbooks/release-review', '/guidance/release-review?tab=skills'],
-  ['/skills', '/guidance?tab=skills'],
-  ['/skills/code-review', '/guidance/code-review?tab=skills'],
+  ['/prompts', '/skills'],
+  ['/prompts/release-review', '/skills/release-review'],
+  ['/playbooks', '/skills'],
+  ['/playbooks/release-review', '/skills/release-review'],
+  ['/guidance', '/skills'],
+  ['/guidance?tab=skills', '/skills'],
+  ['/guidance?tab=commands', '/skills?filter=command'],
+  ['/commands', '/skills?filter=command'],
+  ['/registry/skills', '/skills?tab=browse'],
+  ['/registry/integrations', '/customize/tools/new?from=list'],
   ['/integrations', '/customize/tools'],
   ['/integrations/example', '/customize/tools/example'],
   ['/monitoring', '/developer/telemetry'],
@@ -82,8 +86,8 @@ const LEGACY_PATH_CASES = [
   ['/review-queue?change=change-1', '/notifications'],
   ['/manage/agents', '/agents'],
   ['/manage/agents/planner', '/agents/planner'],
-  ['/manage/prompts', '/guidance?tab=skills'],
-  ['/manage/prompts/release-review', '/guidance/release-review?tab=skills'],
+  ['/manage/prompts', '/skills'],
+  ['/manage/prompts/release-review', '/skills/release-review'],
   ['/manage/plugins', '/apps/library'],
   ['/manage/plugins/example', '/apps/library/example'],
   // Plugins is Apps › Library and the Registry's Plugins catalogue is Apps ›
@@ -165,7 +169,7 @@ const CANONICAL_VIEWS = [
   { type: 'station', section: 'saved' },
   { type: 'apps', tab: 'discover' },
   { type: 'apps', tab: 'library' },
-  { type: 'registry', tab: 'skills' },
+  { type: 'registry', tab: 'layouts' },
   { type: 'developer', tab: 'telemetry' },
   { type: 'schedule' },
   { type: 'automation', name: 'daily digest/one' },
@@ -300,7 +304,7 @@ describe('app-shell routing', () => {
     ['/agents/planner/workflows?tab=history', '/agents/planner?tab=history'],
     [
       '/prompts/release-review?source=notification',
-      '/guidance/release-review?tab=skills&source=notification',
+      '/skills/release-review?source=notification',
     ],
     [
       '/connections/agents/claude?source=notification',
@@ -349,7 +353,6 @@ describe('app-shell routing', () => {
   test.each([
     ['agents'],
     ['customize'],
-    ['guidance'],
     ['apps'],
     ['developer'],
     ['schedule'],
@@ -382,13 +385,7 @@ describe('app-shell routing', () => {
       },
     );
     // Each catalogue page goes up to the place it is opened from.
-    expect(getParentView({ type: 'registry', tab: 'skills' })).toEqual({
-      type: 'guidance',
-      tab: 'skills',
-    });
-    expect(getParentView({ type: 'registry', tab: 'integrations' })).toEqual({
-      type: 'connections-tools',
-    });
+    expect(getParentView({ type: 'guidance' })).toEqual({ type: 'customize' });
     expect(getParentView({ type: 'registry', tab: 'layouts' })).toEqual({
       type: 'apps',
       tab: 'discover',
@@ -528,10 +525,6 @@ describe('app-shell routing', () => {
       type: 'apps',
       tab: 'discover',
     });
-    expect(resolveViewFromPath('/registry/integrations')).toEqual({
-      type: 'registry',
-      tab: 'integrations',
-    });
     expect(resolveViewFromPath('/registry/agents')).toEqual({ type: 'agents' });
     expect(resolveViewFromPath('/registry/not-a-real-tab')).toEqual({
       type: 'apps',
@@ -541,14 +534,12 @@ describe('app-shell routing', () => {
 
   // Skills, tool servers, layouts and kits keep their catalogue pages until
   // their own screens take them over.
-  test.each([
-    '/registry/skills',
-    '/registry/integrations',
-    '/registry/layouts',
-    '/registry/kits',
-  ])('keeps the catalogue page %s where it is', (path) => {
-    expect(getLegacyPathRedirect(path)).toBeNull();
-  });
+  test.each(['/registry/layouts', '/registry/kits'])(
+    'keeps the catalogue page %s where it is',
+    (path) => {
+      expect(getLegacyPathRedirect(path)).toBeNull();
+    },
+  );
 
   test('resolveViewFromPath maps the Apps tabs and a Library selection', () => {
     expect(resolveViewFromPath('/apps')).toEqual({
@@ -591,40 +582,31 @@ describe('app-shell routing', () => {
         lastProjectLayout: 'coding',
       }),
     ).toEqual({ type: 'home' });
-    expect(resolveViewFromPath('/guidance?tab=skills')).toEqual({
+    expect(resolveViewFromPath('/skills')).toEqual({
       type: 'guidance',
       tab: 'skills',
     });
-    expect(resolveViewFromPath('/guidance?tab=commands')).toEqual({
+    expect(resolveViewFromPath('/skills?tab=browse')).toEqual({
       type: 'guidance',
-      tab: 'commands',
+      tab: 'browse',
     });
-    expect(resolveViewFromPath('/guidance/skill%20one?tab=skills')).toEqual({
+    expect(resolveViewFromPath('/skills/skill%20one')).toEqual({
       type: 'guidance',
       tab: 'skills',
       selectedId: 'skill one',
     });
-    // A tab the UI no longer has is not a tab: it is dropped rather than
-    // carried into a view that cannot render it.
-    expect(resolveViewFromPath('/guidance?tab=playbooks')).toEqual({
+    expect(resolveViewFromPath('/skills?filter=command')).toEqual({
       type: 'guidance',
+      tab: 'skills',
+      filter: 'command',
     });
-    // `?filter=commands` narrows the Skills list, so it has to survive a URL
-    // round trip.
-    expect(resolveViewFromPath('/guidance?tab=skills&filter=commands')).toEqual(
-      {
-        type: 'guidance',
-        tab: 'skills',
-        filter: 'commands',
-      },
+    expect(getPathForView({ type: 'guidance', filter: 'command' })).toBe(
+      '/skills?filter=command',
     );
-    expect(
-      getPathForView({ type: 'guidance', tab: 'skills', filter: 'commands' }),
-    ).toBe('/guidance?tab=skills&filter=commands');
-    // A filter nothing defines is dropped rather than carried into the view.
-    expect(resolveViewFromPath('/guidance?tab=skills&filter=nonsense')).toEqual(
-      { type: 'guidance', tab: 'skills' },
-    );
+    expect(resolveViewFromPath('/skills?filter=nonsense')).toEqual({
+      type: 'guidance',
+      tab: 'skills',
+    });
   });
 
   test('resolveViewFromPath returns not-found for unmatched non-root paths', () => {

@@ -3,6 +3,7 @@ import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import type {
   OwnAccessView,
   ProjectAgentDraft,
+  ToolAttachmentResult,
   ToolLibrarySource,
   ToolLibraryView,
 } from '@kontourai/station-contracts/tool-library';
@@ -47,6 +48,12 @@ export interface ToolLibraryRouteDeps {
     project: { id: string; slug: string },
     authorize: () => Promise<void>,
   ): Promise<string>;
+  attachSource?(
+    agent: string,
+    source: { id: string; instanceId: string },
+    actor: ToolLibraryActor,
+    authorize: () => Promise<void>,
+  ): Promise<'attached' | 'already-attached'>;
   changed(): Promise<void>;
   account?(
     c: Context,
@@ -570,6 +577,80 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
         })),
     );
     return response(c, actor, agents, true);
+  });
+  app.post('/attachments', async (c) => {
+    const attach = deps.attachSource;
+    if (!attach)
+      return c.json(
+        { success: false, error: 'Attachments are unavailable.' },
+        404,
+      );
+    const data = z
+      .object({
+        expectedActor: id,
+        source: z.object({ id, instanceId: z.string().uuid() }).strict(),
+        agents: z
+          .array(
+            z
+              .object({
+                slug: id,
+                project: z.object({ id, slug: id }).strict().optional(),
+              })
+              .strict(),
+          )
+          .min(1)
+          .max(100),
+      })
+      .strict()
+      .parse(await body(c));
+    const caller = await deps.actor(c);
+    if (caller.access.principalId !== data.expectedActor)
+      throw new ToolLibraryRefusal(
+        'conflict',
+        'Your access changed. Reopen this view.',
+      );
+    const results: ToolAttachmentResult[] = [];
+    for (const target of data.agents) {
+      try {
+        const actor = await deps.actor(c, target.project?.slug);
+        const authorize = async () => {
+          const fresh = await current(c, actor);
+          if (
+            !fresh.canManageAgents ||
+            fresh.access.principalId !== data.expectedActor ||
+            fresh.project?.id !== target.project?.id ||
+            (fresh.project &&
+              !fresh.access.station.operator &&
+              deps.service.agentBinding(target.slug)?.projectId !==
+                fresh.project.id)
+          )
+            throw new ToolLibraryRefusal(
+              'forbidden',
+              'This agent is outside your writable projects.',
+            );
+          if (fresh.project)
+            deps.service.assertSources(fresh.project.id, [data.source.id]);
+        };
+        const apply = async () => {
+          await authorize();
+          return attach(target.slug, data.source, actor, authorize);
+        };
+        const outcome = actor.project
+          ? await deps.withinProject(c, actor, apply)
+          : await apply();
+        results.push({ agent: target.slug, outcome });
+      } catch (error) {
+        results.push({
+          agent: target.slug,
+          outcome: 'refused',
+          reason:
+            error instanceof ToolLibraryRefusal
+              ? error.message
+              : 'Could not attach this tool server.',
+        });
+      }
+    }
+    return response(c, caller, results);
   });
   app.post('/projects/:slug/agents', async (c) => save(c));
   app.put('/projects/:slug/agents/:agent', async (c) => save(c));

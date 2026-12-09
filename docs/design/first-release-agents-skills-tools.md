@@ -25,7 +25,7 @@ Agents, Skills and Tools become items in the Customize page. An agent is one obj
 - Customize › Skills has two tabs. Your skills is a list beside a detail view, with chips All, Written by you, Added from Browse, From apps, Has a command. Browse is the shared catalogue filtered to skills, shown in place. Apps › Discover is the full catalogue.
 - "New skill" offers Write one, Import a .md file, Import from Codex… and Browse published skills. The Commands tab goes away, and the command word is a field on the skill.
 - Customize › Tools shows a list with honest status and "Used by", a server page, and one "Add tool server" dialog with "From the list" (the same catalogue filtered to tool servers) and "Your own".
-- The relationship is shown once, on the agent's Overview ("What PR reviewer is made of"). The agent's Skills and Tools tabs are the only places a skill or tool is attached to an agent. The Skills and Tools pages link back through "Used by".
+- The relationship is shown once, on the agent's Overview ("What PR reviewer is made of"). Attach a skill from the agent’s Skills tab. Give a tool server to an agent from the agent’s Tools tab or from the server’s Used by section. The server’s picker starts a fresh attachment at Ask me first when the agent’s engine can enforce it. Change the approval posture from the agent’s Tools tab.
 - Chat can create and edit agents (with an approval card) and propose tool servers. It navigates to the setup and the person completes the secret step.
 
 ## Before and after
@@ -91,9 +91,9 @@ On a phone: A "‹ Customize" back link and the list only. A tap pushes the skil
 
 1. **Filter chips replace the Skills and Commands tabs and the "Commands only" button.** Today the same list exists twice. _(layout; slice 5.5)_
 2. **The "New skill ▾" menu: Write one, Import a .md file, Import from Codex…, Browse published skills.** It is the single entry point, replacing New skill, Import .md and Browse Registry Skills. Import from Codex opens the first-run dialog. _(layout; slice 5.5)_
-3. **A stats line shows runs, worked or did not, last run and size.** The data exists. Size is the length of the skill text. _(copy; slice 5.5)_
+3. **A stats line shows runs, worked or did not, last run and size.** The data exists. Size is the word count of the skill text. _(copy; slice 5.5)_
 4. **"Readable / Source" switch.** _(layout; slice 5.5)_
-5. **An About column: Command, You'll provide, Offered to, Used by, Created.** "Used by" is new and derived from agents' skills. _(new screen state; slice 5.5)_
+5. **An About column with Command, You’ll provide, Offered to, Used by and Added.** "Used by" comes from agents’ attachments. Station shows Added only when it recorded an install date. _(new screen state; slice 5.5)_
 
 ### `agents-skills-tools-06` Skill detail (phone)
 
@@ -103,21 +103,21 @@ On a phone: This screen is phone only.
 
 ### `agents-skills-tools-07` Browse skills
 
-On a phone: Your skills and Browse are a segmented control under the title. A tap pushes the preview.
+On a phone: Your skills and Browse are tabs under the title. A tap pushes the preview.
 
 1. **A Browse tab inside Skills: the shared catalogue filtered to skills, shown in place.** It is the only way to browse skills. _(layout; slice 5.5)_
 2. **A list beside a preview, with "Added" marks.** _(layout; slice 5.5)_
 3. **"Add to my skills" sits on the preview, after you have read it.** Today Install acts instantly. Remove now asks first. _(layout; slice 5.5)_
-4. **"Adding it doesn't give it to any agent yet."** Installing a skill does not attach it to an agent, and the screen says so. A line notes it is the same catalogue as Apps › Discover. _(copy; slice 5.5)_
+4. **"Adding it doesn't give it to any agent yet."** Installing a skill does not attach it to an agent, and the screen says so. A line notes that both places use the same sources. _(copy; slice 5.5)_
 
 ### `agents-skills-tools-08` Tool servers
 
 On a phone: A "‹ Customize" back link, grouped list rows and a full-width Add button.
 
-1. **A strip showing a tool server reaching the agents you add it to, and then their chats.** The claim "changes reach a chat on its next message, nothing restarts" needs a backend check. _(layout, backend check first; slice 5.7)_
-2. **Status uses the existing wording: Connected · N tools, Needs attention, Turned off, Not checked yet.** "Needs sign-in" needs the check error classified, which needs a backend check. _(copy, backend check first; slice 5.7)_
+1. **A strip showing a tool server reaching the agents you add it to, and then their chats.** Agents receive their configured servers when a new chat starts. Active sessions can retire when a change withdraws access. _(layout, backend check first; slice 5.7)_
+2. **Status uses the existing wording: Connected · N tools, Needs attention, Off, Not checked yet.** The last check records whether the server needs sign-in or setup. _(copy, backend check first; slice 5.7)_
 3. **"Used by" lists the agents that use each server.** It is derived from every agent's tool servers. UI only. Nothing says this today. _(new screen state; slice 5.7)_
-4. **One row action per state: Sign in, Check now, Turn on.** This replaces the global Apply and Restart. _(layout; slice 5.7)_
+4. **One row action per state: Sign in, Set up, Check now, Turn on.** A deferred activation reports that Station needs to restart. _(layout; slice 5.7)_
 5. **A "Built into Station" group that can be turned off but not removed.** This is the existing behaviour. _(copy; slice 5.7)_
 
 ### `agents-skills-tools-09` Tool server detail
@@ -134,9 +134,9 @@ On a phone: "Used by" moves above "Tools it provides". Actions go full width.
 
 On a phone: The chosen entry is pushed as a full-screen step list.
 
-1. **The catalogue, filtered to tool servers, shows honest qualification labels.** The labels are "Checked by Station" (qualified), "Needs your own sign-in app" (setup required) and "Not checked by Station" (unqualified). _(copy; slice 5.8)_
+1. **The catalogue, filtered to tool servers, shows honest qualification labels.** The labels are "Checked by Station" (qualified), "Needs your own sign-in app" (setup required), "Not checked by Station" (unqualified) and "Not available yet" (blocked). _(copy; slice 5.8)_
 2. **GitHub's real constraint in plain words: no dynamic registration, and a token cannot be stored for a remote server yet.** _(copy; slice 5.8)_
-3. **Secure fields with a Keychain note.** The OAuth client section exists today. _(layout; slice 5.8)_
+3. **Secure fields name their storage.** Local environment values go to Station’s secret store. An OAuth client secret uses a configured secret binding. _(layout; slice 5.8)_
 4. **"Give it to agents" step.** _(new screen state; slice 5.8)_
 
 ### `agents-skills-tools-11` Add tool server: your own
@@ -144,7 +144,7 @@ On a phone: The chosen entry is pushed as a full-screen step list.
 On a phone: The same pieces stacked, with "Add and check" pinned.
 
 1. **"Paste a config / Fill in a form".** _(layout; slice 5.8)_
-2. **A pasted secret is pulled out of the text and moved to a secure field.** Secrets never land in config text. UI only parsing. _(new screen state; slice 5.8)_
+2. **A pasted secret is pulled out of the text and moved to a secure field.** The draft shows a name placeholder. The server separately validates launch configuration and accepts environment values through an authorized secret write. _(new screen state; slice 5.8)_
 3. **A trust notice for programs that run locally.** A local tool server is a program that runs on your computer with your access. _(copy; slice 5.8)_
 4. **"Starts turned off. Station checks it, then you choose agents."** Today's "Disabled until you explicitly enable it" gains feedback. _(copy; slice 5.8)_
 
@@ -209,7 +209,7 @@ On a phone: The same, with the waiting line wrapping.
 | "Used by" for tools and skills | new screen state | Derived from existing data. |
 | Agent "X needs sign-in" | new screen state | Derived from existing data. |
 | "Give it to agents" step | new screen state |  |
-| Secret extraction on paste | new screen state | UI-only parsing. |
+| Secret extraction on paste | new screen state | The client extracts values, and the server validates the credential-free launch settings before saving. |
 | Prefilled "Edit first" | new screen state | Also needs the navigate action to carry a prefill. |
 | Empty instructions on create | backend check first | Confirm creating an agent accepts them. |
 | Automations that reference an agent | backend check first | Needs a lookup from automation to agent. |

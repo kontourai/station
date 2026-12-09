@@ -44,9 +44,9 @@ const guidanceChunk = vi.hoisted(() => {
   return { arrived, release: () => release() };
 });
 
-vi.mock('../../views/GuidanceView', async () => {
+vi.mock('../../views/SkillsPage', async () => {
   await guidanceChunk.arrived;
-  return { GuidanceView: () => <div>Slash commands list</div> };
+  return { SkillsPage: () => <div>Published skills list</div> };
 });
 
 /**
@@ -100,7 +100,6 @@ import { join } from 'node:path';
 import { splitPaneStorageKey } from '../../components/split-pane-metrics';
 import { DEGRADED_QUERY_TIMEOUT_MS } from '../../hooks/useDegradedQueryState';
 import type { NavigationView } from '../../types';
-import { GUIDANCE_TAB_MEMORY_KEY } from '../../views/guidance-tab';
 import { AppViewContent } from '../AppViewContent';
 import { resolvePageFrame } from '../page-frame-registry';
 import { RoutePendingSkeleton } from '../RoutePendingSkeleton';
@@ -192,32 +191,9 @@ describe('routePendingShape — read off the destination’s own frame', () => {
     expect(shapeOf({ type: 'home' })).toBe('unshaped');
   });
 
-  describe('Guidance — one frame, three tabs, two layouts', () => {
-    test('the Commands tab is a region, from the URL', () => {
-      // `guidance` always carries the shared SPLIT_PANE spec, and Skills is a
-      // split pane — but Commands renders a single-column PageRow list, so the
-      // spec alone classifies part of the route wrongly.
-      expect(shapeOf({ type: 'guidance', tab: 'commands' })).toBe('region');
-      expect(shapeOf({ type: 'guidance', tab: 'skills' })).toBe('split-pane');
-    });
-
-    test('and from the session memory when the URL does not say', () => {
-      // The same memory `GuidanceView` opens on. A placeholder that ignored it
-      // would draw a rail for a user whose remembered tab is Commands.
-      sessionStorage.setItem(GUIDANCE_TAB_MEMORY_KEY, 'commands');
-      expect(shapeOf({ type: 'guidance' })).toBe('region');
-      // A retired tab an older build could have left behind reads as the
-      // default, which is a split pane.
-      sessionStorage.setItem(GUIDANCE_TAB_MEMORY_KEY, 'playbooks');
-      expect(shapeOf({ type: 'guidance' })).toBe('split-pane');
-      sessionStorage.clear();
-      expect(shapeOf({ type: 'guidance' })).toBe('split-pane');
-    });
-
-    test('the URL wins over the memory, as it does in the view', () => {
-      sessionStorage.setItem(GUIDANCE_TAB_MEMORY_KEY, 'commands');
-      expect(shapeOf({ type: 'guidance', tab: 'skills' })).toBe('split-pane');
-    });
+  test('Your skills and Browse reserve the same split-pane shape', () => {
+    expect(shapeOf({ type: 'guidance', tab: 'skills' })).toBe('split-pane');
+    expect(shapeOf({ type: 'guidance', tab: 'browse' })).toBe('split-pane');
   });
 
   describe('below the mobile breakpoint a split pane shows one side', () => {
@@ -428,15 +404,6 @@ describe('RoutePendingSkeleton renders the shape it resolved', () => {
   });
 
   test('a region inside a flush frame keeps the frame’s x-origin', () => {
-    // Guidance's Commands tab is the one route that is both `flush` (declared
-    // for a rail that runs to the frame edge) and railless, so without this the
-    // placeholder sat 24px left of the list that replaced it.
-    const commands = renderFor({ type: 'guidance', tab: 'commands' });
-    expect(
-      commands.container.querySelector('.route-pending--inset'),
-    ).not.toBeNull();
-    commands.unmount();
-
     // A region in an ordinary frame is already inside the frame's padding, and
     // a second inset would indent it twice.
     const settings = renderFor({ type: 'settings' });
@@ -583,10 +550,7 @@ describe('the body while a route chunk is in flight (#3660)', () => {
     expect(published.filter(Boolean)).toHaveLength(0);
   });
 
-  test('cold: Guidance’s Commands tab holds a region, not a rail (#3660 review M1)', async () => {
-    // `guidance` carries the shared SPLIT_PANE spec whatever the tab, so the
-    // frame alone would have drawn a rail here and then jumped to a
-    // single-column list. The tab is in the URL before the chunk exists.
+  test('cold: Browse reserves its split pane while Skills loads', async () => {
     const { container, rerender } = render(
       <AppViewContent
         {...baseProps}
@@ -598,19 +562,20 @@ describe('the body while a route chunk is in flight (#3660)', () => {
     rerender(
       <AppViewContent
         {...baseProps}
-        currentView={{ type: 'guidance', tab: 'commands' }}
+        currentView={{ type: 'guidance', tab: 'browse' }}
       />,
     );
 
-    expect(container.querySelector('.route-pending--split-pane')).toBeNull();
-    expect(container.querySelector('.skeleton-block')).not.toBeNull();
+    expect(
+      container.querySelector('.route-pending--split-pane'),
+    ).not.toBeNull();
     expect(visibleText(container)).not.toContain('Installed apps list');
 
     await act(async () => {
       guidanceChunk.release();
       await guidanceChunk.arrived;
     });
-    expect(await screen.findByText('Slash commands list')).toBeTruthy();
+    expect(await screen.findByText('Published skills list')).toBeTruthy();
   });
 
   // The Customize shell wraps every route, so crossing into or out of

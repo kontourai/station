@@ -236,8 +236,8 @@ Each connection shows status, prerequisites, capabilities. Shared detail shell w
 **Superseded (Playbooks→Skills merge, ADR-0016; slice 4, 2026-08-23):** there is
 no Playbooks entity and no Playbooks page. There is ONE authored concept, a
 **Skill**, and a skill may declare itself runnable as a `/command`. Skills live
-under Guidance (`/guidance?tab=skills`); the retired `/playbooks` and `/prompts`
-paths redirect there. Everything the rest of this section and §4 below describe
+on the Skills page (`/skills`). The retired `/playbooks` and `/prompts` paths
+redirect to the command filter. Everything the rest of this section and §4 below describe
 — the `Playbook` type, the `/api/playbooks` routes, the `usePlaybooksQuery`
 hooks, the prompt→playbook compat aliases — has been DELETED with no alias.
 

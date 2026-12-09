@@ -7,7 +7,6 @@ import {
   shouldShowMobileDetailSheet,
 } from '../components/split-pane-metrics';
 import type { NavigationView } from '../types';
-import { resolveGuidanceTab } from '../views/guidance-tab';
 
 /**
  * Which shape the body holds while a route's chunk is in flight.
@@ -31,23 +30,10 @@ type RoutePendingShape = 'split-pane' | 'detail-sheet' | 'region' | 'unshaped';
  * `SPLIT_PANE` constant, because dropping the body inset is what a list rail
  * that runs to the frame edge needs; `fill` alongside it means that rail owns
  * its own height. A route declared that way IS a split pane.
- *
- * Guidance is the one route whose frame cannot answer this. It is a single
- * route with three tabs and one `SPLIT_PANE` spec, but its Commands tab renders
- * a single-column list (`CommandsView`), so the spec alone classifies a third
- * of the route wrongly. The tab is knowable before the chunk loads — it is in
- * the URL, or in the session memory `GuidanceView` itself reads — so this asks
- * `resolveGuidanceTab`, the same resolver the view will ask.
  */
 function baseShape(
-  view: NavigationView,
   spec: PageFrameSpec,
 ): Exclude<RoutePendingShape, 'unshaped'> {
-  if (view.type === 'guidance') {
-    return resolveGuidanceTab(view.tab) === 'commands'
-      ? 'region'
-      : 'split-pane';
-  }
   return spec.flush && spec.body === 'fill' ? 'split-pane' : 'region';
 }
 
@@ -80,7 +66,7 @@ function routeOpensDetailPane(view: NavigationView): boolean {
     case 'agent-edit':
     case 'connections-tool-edit':
       return true;
-    // `/guidance/new` selects `__new__` in the tab's own pane, so any selected
+    // `/skills/new` selects `__new__` in the tab's own pane, so any selected
     // id — including the literal `new` — opens the detail.
     case 'guidance':
       return view.selectedId !== undefined;
@@ -125,7 +111,7 @@ export function routePendingShape(
   isMobile: boolean,
 ): RoutePendingShape {
   if (!spec) return 'unshaped';
-  const base = baseShape(view, spec);
+  const base = baseShape(spec);
   if (base !== 'split-pane') return base;
 
   if (isMobile) {

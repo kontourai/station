@@ -8,6 +8,10 @@ import type {
   ToolLibrarySource,
 } from '@kontourai/station-contracts/tool-library';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
+import {
+  mcpToolApprovalKey,
+  normalizeToolName,
+} from '@kontourai/station-shared/mcp-tool-selection';
 import { z } from 'zod/v3';
 import { JsonFileStore } from '../infra/json-store.js';
 import { ProjectMembershipRefusal } from '../projects/project-membership-store.js';
@@ -56,6 +60,44 @@ const stateSchema = z
   })
   .strict();
 type State = z.infer<typeof stateSchema>;
+
+export function attachAskFirstToolSource(
+  agent: AgentSpec,
+  source: { id: string; instanceId: string },
+): AgentSpec | null {
+  const tools = agent.tools;
+  const attached = tools?.mcpServers.includes(source.id) === true;
+  const bound = tools?.mcpServerInstances?.[source.id];
+  if (attached && (bound === undefined || bound === source.instanceId))
+    return null;
+
+  const sourceRule = mcpToolApprovalKey(source.id);
+  const canonicalPrefix = sourceRule.slice(0, -1);
+  const legacyPrefix = `${source.id}_`;
+  const normalizedPrefix = normalizeToolName(legacyPrefix);
+  const outsideSource = (rule: string) =>
+    !rule.startsWith(canonicalPrefix) &&
+    !rule.startsWith(legacyPrefix) &&
+    !rule.startsWith(normalizedPrefix);
+  return {
+    ...agent,
+    tools: {
+      ...tools,
+      mcpServers: [...new Set([...(tools?.mcpServers ?? []), source.id])],
+      mcpServerInstances: {
+        ...tools?.mcpServerInstances,
+        [source.id]: source.instanceId,
+      },
+      autoApprove: tools?.autoApprove?.filter(outsideSource),
+      unattendedAutoApprove:
+        tools?.unattendedAutoApprove?.filter(outsideSource),
+      askBeforeUse: [
+        ...(tools?.askBeforeUse ?? []).filter(outsideSource),
+        sourceRule,
+      ],
+    },
+  };
+}
 
 export class ToolLibraryRefusal extends ProjectMembershipRefusal {
   constructor(

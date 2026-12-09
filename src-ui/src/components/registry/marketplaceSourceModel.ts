@@ -1,6 +1,7 @@
 import type {
   RegistrySource,
   RegistrySourceDetectedKind,
+  RegistrySourceKind,
 } from '@kontourai/station-contracts/catalog';
 import type { SemanticTone } from '@kontourai/ui/react';
 
@@ -25,16 +26,15 @@ function usable(
  */
 export function suppliesAny(
   source: RegistrySource,
-  kinds?: readonly CatalogKind[],
+  kinds?: readonly RegistrySourceKind[],
 ): boolean {
   if (!kinds) return true;
   return (
     kinds.includes(source.kind) ||
     (source.detection?.kinds ?? []).some(
       (detected) =>
-        detected.installable &&
-        detected.kind !== 'integrations' &&
-        kinds.includes(detected.kind),
+        kinds.includes(detected.kind) &&
+        (detected.installable || detected.kind === 'integrations'),
     )
   );
 }

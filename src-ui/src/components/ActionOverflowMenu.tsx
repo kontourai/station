@@ -13,7 +13,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useMenuFocus } from '../hooks/useMenuFocus';
-import { CheckGlyph } from './icons/Glyph';
+import { ArrowDownGlyph, CheckGlyph } from './icons/Glyph';
 import { hostLayerOf, OverlayLayerContext } from './overlay-layer';
 import {
   ResponsiveDialogHeader,
@@ -182,9 +182,10 @@ export function ActionOverflowMenu({
   label,
   inlineSingle = false,
   disabled = false,
-  triggerClassName = 'action-overflow__trigger',
+  triggerClassName,
   triggerText,
   triggerGlyph,
+  triggerVariant = 'secondary',
   reserveGlyphColumn = false,
   closeWhen,
   onOpenChange,
@@ -244,6 +245,7 @@ export function ActionOverflowMenu({
    */
   triggerText?: string;
   triggerGlyph?: React.ReactNode;
+  triggerVariant?: 'primary' | 'secondary';
   /**
    * Keep the 16px glyph slot on every row even when no row has a glyph. The
    * dock passes this: its menu sits beside the header's menus, and the slot
@@ -679,7 +681,7 @@ export function ActionOverflowMenu({
       <button
         ref={setTrigger}
         type="button"
-        className={`${triggerClassName} ${triggerText ? 'button button--secondary button--small action-overflow__trigger--labelled' : ''}${open ? ' is-active' : ''}`}
+        className={`${triggerClassName ?? (triggerText && triggerVariant === 'primary' ? '' : 'action-overflow__trigger')} ${triggerText ? `button button--${triggerVariant} button--small action-overflow__trigger--labelled action-overflow__trigger--${triggerVariant}` : ''}${open ? ' is-active' : ''}`}
         // The count is part of the NAME, not only a painted badge: the badge is
         // `aria-hidden` (it is a glyph for the same fact), so without this a
         // screen reader would hear no difference between an idle dock and one
@@ -696,7 +698,10 @@ export function ActionOverflowMenu({
         }}
       >
         {triggerText}
-        <span aria-hidden="true">{triggerGlyph ?? '⋯'}</span>
+        <span aria-hidden="true">
+          {triggerGlyph ??
+            (triggerVariant === 'primary' ? <ArrowDownGlyph /> : '⋯')}
+        </span>
         {badgeCount > 0 ? (
           <span className="chat-dock__more-badge" aria-hidden="true">
             {badgeCount}

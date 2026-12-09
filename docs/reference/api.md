@@ -966,6 +966,12 @@ is sent with the verified project folder; if that Station answers
 `working-directory-not-granted`, the caller gets a fixed message naming a Project
 or the grant.
 
+A stored-environment migration accepts the current `executionReview` with the
+binding selections. Confirm the local launch settings before submitting it.
+Station turns the server off and checks the bound environment before deleting
+the previous credential entries. The server stays off until a separate enable
+action.
+
 ## Flow gate evaluation
 
 `POST /api/projects/:slug/flow/runs/:runId/evaluate` returns Flow's committed
@@ -6484,6 +6490,68 @@ MCP subregistry carry `mcpServer` (auth mode, derived qualification and the
 reasons Add is refused); `mcpSources` lists each subregistry source's freshness,
 last error and refused entries ([design](../design/mcp-subregistry-curation.md)).
 
+### Review and Add a Tool Server
+
+`POST /api/integrations/reviewed` accepts a credential-free transport definition
+and creates the local installation off. A duplicate ID is a conflict. Local
+program choice needs command authority. Literal headers, credential-like
+arguments, and credential-bearing addresses are refused. The response includes
+the local installation identity and an opaque execution receipt.
+
+`POST /api/integrations/reviewed` may declare `secureArgumentNames` for
+references already in `args`. The server stays off. Send their values through
+`POST /api/integrations/:id/environment` before checking the saved launch.
+That route accepts `executionReview` and `values`. When Advanced Save also
+changes the program, include `launch: {command, args}` in the same request.
+An optional `removeKeys` array names stored variables to remove. The
+execution receipt must match the saved program before the change.
+
+Station expands secure `${NAME}` references once in the child's arguments at
+spawn. References can appear inside a value. Unbacked references pass through
+as typed where the argument contains no refused credential syntax. Stored
+arguments, receipts, reads and ordinary export hold the original reference.
+Expanded values appear on the program's command line while it runs. If a
+referenced secure field has no resolved value, the launch fails before the
+program starts. Station reads expansion values from the resolved tool server
+environment only.
+
+List and detail reads return `hiddenArgumentIndexes` when they replace an
+older literal credential or a non-string argument with the fixed marker.
+Other string arguments keep their original positions and values. Saved launch
+arguments must be strings. An unexpected classification error hides every
+argument, refuses writes that change the launch, and stops a local program
+before it starts. A portable export without secrets withholds the argument
+list when any entry is hidden. An unexpected classification error withholds arguments
+in either export mode.
+
+Installing or updating a Station plugin that bundles
+`integrations/<id>/integration.json` runs the same launch checks before
+publishing a new or changed command or argument list. Bundles can reference a
+secure field already on the server or declare the name in `requiredEnvNames`.
+An invalid launch refuses the publication and preserves the previous
+integration definitions.
+
+The server can still run a stored definition with an older literal credential.
+With command-choice authorization, send
+`moveArguments: [{index, name}]` and the current receipt to the environment
+route. Indexes are zero-based. Each named secure field receives the original
+argument under the definition lock and the argument is replaced with its
+reference. The definition turns off and returns a new execution receipt.
+Ordinary `PUT` with `removeSecretEnvKeys` also turns the server off.
+A launch-changing `PUT` confirms the change with `data: {enabled: false}`.
+
+Use the current receipt for `POST /api/integrations/:id/reconnect` or an
+explicit enable request. The receipt identifies the exact execution settings
+and installation. An explicit check may start a local program with Station's
+effective permissions while the server stays off. The response describes the
+probe outcome.
+
+`GET /api/registry/integrations/review?id=…&source=…` returns reviewed launch
+metadata and a revision receipt. `POST /api/registry/integrations/install-reviewed`
+checks `id`, `source` and `revision` against current catalogue metadata and
+publishes the definition off. It uses the provider’s metadata read. Checking,
+turning on and attaching to an Agent are separate actions.
+
 ### List Installed Integrations (Registry)
 
 `GET /api/registry/integrations/installed` is operator-only and returns the
@@ -6599,6 +6667,14 @@ with `code: "unsupported-skill-name"` before SkillService or staged filesystem
 effects. `__proto__` is rejected by the route's directory-name schema with its
 ordinary validation 400 envelope before the custom reserved-name code runs. The
 provider and SkillService retain their independent storage-name guards.
+
+Browse reads `GET /api/registry/skills/:id/content?review=1` with the
+source-qualified ID. This returns the original Markdown and its `digest`.
+Include that value as `reviewedMarkdownDigest` in the install request. The
+staged file must match it, and the exact catalogue and package revision must
+still resolve before publication. Station strips publisher-authored global
+offer and legacy Agent scope from staged packages. A later local edit can
+offer an enabled command to every Agent.
 
 An unsupported-format package raises a typed refusal at the GitHub acquisition
 owner before package bytes are written. Existing SkillService cleanup removes its

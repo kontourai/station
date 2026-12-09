@@ -142,9 +142,6 @@ test.describe('Skills (via Registry + API)', () => {
     await page.goto('/skills');
     await page.waitForSelector('.split-pane', { timeout: 15_000 });
 
-    // /skills redirects to /guidance?tab=skills. archive#4463 pins the page
-    // title as a CONSTANT that does not change per tab; #2144 slice 4 renamed
-    // that constant to 'Skills' (label only — the route is still /guidance).
     await expect(
       page.getByRole('heading', { name: 'Skills', level: 1, exact: true }),
     ).toBeVisible();
@@ -158,10 +155,9 @@ test.describe('Skills (via Registry + API)', () => {
     await page.goto('/skills');
     await page.waitForSelector('.split-pane', { timeout: 15_000 });
 
-    await expect(
-      page.locator('.page__tab--active', { hasText: 'Skills' }),
-    ).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Your skills' })).toBeVisible();
     await page.getByRole('button', { name: 'New skill' }).click();
+    await page.getByRole('menuitem', { name: 'Write one' }).click();
     await page.locator('.skill-detail input').nth(0).fill('Planning Skill');
     await page.locator('.skill-detail input').nth(1).fill('Plan a task');
     await page.locator('.skill-detail textarea').fill('Plan {{task}}');
@@ -175,7 +171,8 @@ test.describe('Skills (via Registry + API)', () => {
     await expect(
       page.locator('.skill-detail').getByText('This machine', { exact: true }),
     ).toBeVisible();
-    await expect(page.locator('.skill-detail textarea')).toHaveValue(
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await expect(page.getByLabel('Body', { exact: true })).toHaveValue(
       'Review {{diff}}',
     );
     await page
@@ -200,7 +197,9 @@ test.describe('Skills (via Registry + API)', () => {
       page.locator('.skill-detail').getByText('From a source', { exact: true }),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save' })).not.toBeVisible();
-    await expect(page.locator('.skill-detail textarea')).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: 'Edit', exact: true }),
+    ).toHaveCount(0);
   });
 });
 
@@ -320,16 +319,18 @@ test.describe('Command skills', () => {
     // The retired path resolves to the surface that absorbed it.
     await page.goto('/playbooks');
     await page.waitForSelector('.split-pane', { timeout: 15_000 });
-    await expect(page).toHaveURL(/tab=skills/);
+    await expect(page).toHaveURL(/\/skills$/);
     await expect(page.getByRole('tab', { name: 'Playbooks' })).toHaveCount(0);
-    await expect(page.getByRole('tab', { name: 'Skills' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Commands' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Your skills' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Has a command' }),
+    ).toBeVisible();
 
-    await page.goto('/guidance?tab=skills&filter=commands');
+    await page.goto('/skills?filter=command');
     await page.waitForSelector('.split-pane', { timeout: 15_000 });
     // Nothing is a command yet, and the empty state says exactly that rather
     // than claiming the workspace has no skills.
-    await expect(page.getByText('No skills are commands yet')).toBeVisible();
+    await expect(page.getByText('No skills match this filter')).toBeVisible();
   });
 
   // CAT-R09: the pre-merge editor printed "Slash command: /x" whether or not
@@ -339,9 +340,15 @@ test.describe('Command skills', () => {
   }) => {
     const seeded = await seedCommandSkillRoutes(page);
 
-    await page.goto('/guidance/release-check?tab=skills');
+    await page.goto('/skills/release-check');
     await page.waitForSelector('.skill-detail', { timeout: 15_000 });
 
+    await expect(
+      page
+        .getByRole('region', { name: 'About' })
+        .getByText('ticket', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
     // The body's variable is derived and shown; its declaration is attached.
     // `exact` picks the derived-variable chip
     // (`views/skills/SkillCommandSection.tsx:139`) out of the three places the
@@ -351,8 +358,9 @@ test.describe('Command skills', () => {
     await expect(
       page.getByRole('textbox', { name: 'Description for ticket' }),
     ).toHaveValue('Jira key');
-    // Counters that were read are reported as read.
-    await expect(page.getByText('2 runs · 100% success').first()).toBeVisible();
+    await expect(
+      page.getByText(/2 runs · 2 worked · 0 didn’t/).first(),
+    ).toBeVisible();
 
     await page
       .getByRole('switch', { name: 'Runnable as a slash command' })
@@ -366,15 +374,10 @@ test.describe('Command skills', () => {
       global: true,
     });
 
-    // It is now in the Commands catalogue, labelled as the Skill it is.
-    await page.getByRole('tab', { name: 'Commands' }).click();
-    await expect(
-      page.locator('code', { hasText: '/release-check' }).first(),
-    ).toBeVisible();
-    await expect(page.getByText('Skill').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Has a command' }).click();
 
     // ...and in the filtered Skills list, which a plain skill stays out of.
-    await page.goto('/guidance?tab=skills&filter=commands');
+    await page.goto('/skills?filter=command');
     await page.waitForSelector('.split-pane', { timeout: 15_000 });
     await expect(
       page.getByRole('button', { name: /release-check/ }),
@@ -406,11 +409,11 @@ test.describe('Command skills', () => {
       });
     });
 
-    await page.goto('/guidance/release-check?tab=skills');
+    await page.goto('/skills/release-check');
     await page.waitForSelector('.skill-detail', { timeout: 15_000 });
 
-    await page.getByRole('button', { name: '▶ Test' }).click();
-    const runDialog = page.getByRole('dialog', { name: 'Test: release-check' });
+    await page.getByRole('button', { name: 'Use', exact: true }).click();
+    const runDialog = page.getByRole('dialog', { name: 'Use: release-check' });
     await expect(runDialog).toBeVisible();
     // The dialog clears every typed value when the agents list lands: its reset
     // effect depends on `defaultAgentSlug` = `agents[0]?.slug`
@@ -418,10 +421,10 @@ test.describe('Command skills', () => {
     // the LIVE `useAgents()` this spec does not mock. Wait for that read before
     // typing, or the fill is discarded a frame later.
     await expect(runDialog.getByLabel('Agent')).not.toHaveValue('');
-    await runDialog.getByLabel('{{ticket}}').fill('ABC-1');
+    await runDialog.getByPlaceholder('ticket').fill('ABC-1');
     // The preview substitutes what was typed, so what is sent is visible first.
     await expect(page.locator('.skill-run__preview')).toHaveText('Ship ABC-1');
-    await page.getByRole('button', { name: '▶ Send to Agent' }).click();
+    await page.getByRole('button', { name: 'Start chat' }).click();
 
     // The resolved body — not the template — is what the turn carries.
     await expect
@@ -452,7 +455,7 @@ test.describe('Command skills', () => {
     }) => {
       await page.setViewportSize(viewport);
       await seedCommandSkillRoutes(page);
-      await page.goto('/guidance/release-check?tab=skills');
+      await page.goto('/skills/release-check');
       await page.waitForSelector('.skill-detail', { timeout: 15_000 });
 
       // The WHOLE header is one row: a button added beside the ActionRow is
@@ -461,7 +464,15 @@ test.describe('Command skills', () => {
       const [header] = await visibleLabelledActions(page, selector);
       // The premise: the row is on screen with its labelled actions, so an
       // empty "over cap" list below is not an empty page.
-      expect(header?.labels).toContain('▶ Test');
+      if (viewport.width === 390) {
+        await expect(
+          page
+            .locator('.detail-header__mobile-footer')
+            .getByRole('button', { name: 'Use', exact: true }),
+        ).toBeVisible();
+      } else {
+        expect(header?.labels).toContain('Use');
+      }
       expect(await actionRowsOverCap(page, { selector })).toEqual([]);
 
       await page.getByRole('button', { name: 'More skill actions' }).click();
@@ -496,11 +507,11 @@ test.describe('Command skills', () => {
     // mobile-detail slot once a skill is selected on a phone, so this dialog
     // opens with the ancestor already `inert`.
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/guidance/release-check?tab=skills');
+    await page.goto('/skills/release-check');
     await page.waitForSelector('.skill-detail', { timeout: 15_000 });
 
-    await page.getByRole('button', { name: '▶ Test' }).click();
-    const runDialog = page.getByRole('dialog', { name: 'Test: release-check' });
+    await page.getByRole('button', { name: 'Use', exact: true }).click();
+    const runDialog = page.getByRole('dialog', { name: 'Use: release-check' });
     await expect(runDialog).toBeVisible();
     await expect(runDialog).toBeFocused();
     await runDialog.getByRole('button', { name: 'Cancel' }).click();
@@ -518,9 +529,10 @@ test.describe('Command skills', () => {
     // all flip `useIsMobile()` the same way. The dialog's own state survives
     // that; `PageFrame` marking the frame `inert` is what used to trap it.
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/guidance/release-check?tab=skills');
+    await page.goto('/skills/release-check');
     await page.waitForSelector('.skill-detail', { timeout: 15_000 });
-    await page.getByRole('button', { name: 'Import .md' }).click();
+    await page.getByRole('button', { name: 'New skill' }).click();
+    await page.getByRole('menuitem', { name: 'Import a .md file' }).click();
     const importDialog = page.getByRole('dialog', { name: 'Import skills' });
     await expect(importDialog).toBeVisible();
     await expect(importDialog).toBeFocused();
@@ -548,14 +560,73 @@ test.describe('Command skills', () => {
       installed: true,
     });
 
-    await page.goto('/guidance/packaged-skill?tab=skills');
+    await page.goto('/skills/packaged-skill');
     await page.waitForSelector('.skill-detail', { timeout: 15_000 });
 
-    await expect(
-      page.getByText('Install to workspace to make this a command'),
-    ).toBeVisible();
+    await expect(page.getByText(/This skill is read-only here/)).toBeVisible();
     await expect(
       page.getByRole('switch', { name: 'Runnable as a slash command' }),
     ).toHaveCount(0);
   });
+});
+
+test('on a phone Browse pushes a preview and Your skills pins Edit and Use', async ({
+  page,
+}) => {
+  await installVisualViewportFixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedSkillRoutes(page);
+  await page.route('**/api/registry/skills**', async (route) => {
+    const url = new URL(route.request().url());
+    const data = url.pathname.endsWith('/content')
+      ? {
+          markdown: '# Published instructions\n\nReview the report.',
+          digest: 'e'.repeat(64),
+        }
+      : [
+          {
+            id: 'catalog.mobile',
+            displayName: 'Published review',
+            catalogSourceName: 'Fixture source',
+            installed: false,
+            catalog: {
+              kind: 'skills',
+              sourceId: 'fixture',
+              itemId: 'published-review',
+              revision: '1',
+            },
+          },
+        ];
+    await route.fulfill({ json: { success: true, data } });
+  });
+  await page.goto('/skills');
+  await expect(
+    page.getByRole('heading', { name: 'Skills', level: 1 }),
+  ).toBeVisible();
+  await page.getByRole('tab', { name: 'Browse', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Published review', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Published instructions' }),
+  ).toBeVisible();
+  const browseFooter = page.locator('.detail-header__mobile-footer');
+  await expect(
+    browseFooter.getByRole('button', { name: 'Add to my skills' }),
+  ).toBeVisible();
+  const browseBounds = await browseFooter.boundingBox();
+  expect(browseBounds!.y + browseBounds!.height).toBeGreaterThan(770);
+  await page.getByRole('button', { name: /Back to list/ }).click();
+  await page.getByRole('tab', { name: 'Your skills', exact: true }).click();
+  await page.getByRole('button', { name: 'Review Skill', exact: true }).click();
+  const footer = page.locator('.detail-header__mobile-footer');
+  await expect(
+    footer.getByRole('button', { name: 'Edit', exact: true }),
+  ).toBeVisible();
+  await expect(
+    footer.getByRole('button', { name: 'Use', exact: true }),
+  ).toBeVisible();
+  const bounds = await footer.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.y + bounds!.height).toBeGreaterThan(770);
 });

@@ -36,7 +36,7 @@ export function routeIdentity(view: NavigationView): string {
     case 'agent-edit':
       return `agent-edit:${view.slug}`;
     case 'guidance':
-      return `guidance:${view.tab ?? 'remembered'}`;
+      return `guidance:${view.tab ?? 'skills'}`;
     case 'registry':
       return `registry:${view.tab ?? 'default'}`;
     case 'apps':

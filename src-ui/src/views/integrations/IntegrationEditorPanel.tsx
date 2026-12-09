@@ -1,16 +1,20 @@
+import {
+  classifyToolServerLaunch,
+  type MoveToolServerArgument,
+} from '@kontourai/station-contracts/tool-server-arguments';
 import type { IntegrationViewModel } from '@kontourai/station-sdk';
-import { ActionRow } from '../../components/ActionRow';
-import { Button } from '../../components/Button';
-import { DetailHeader } from '../../components/DetailHeader';
+import type { ReactNode } from 'react';
 import { LockGlyph } from '../../components/icons/Glyph';
-import { IntegrationGlyph } from '../../components/icons/IntegrationGlyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
+import { ArgumentsField, HiddenArgumentRows } from './ArgumentsField';
 import { IntegrationAccountSection } from './IntegrationAccountSection';
+import { IntegrationEnvironment } from './IntegrationEnvironment';
 import { IntegrationEventsSection } from './IntegrationEventsSection';
 import { IntegrationTrustReview } from './IntegrationTrustReview';
 import { IntegrationTrustSection } from './IntegrationTrustSection';
 import { OAuthClientSection } from './OAuthClientSection';
+import { ToolServerPage } from './ToolServerPage';
 
 const transportLabels = {
   stdio: 'Local command',
@@ -23,36 +27,22 @@ const loadSecretBindingPicker = () =>
     default: module.SecretBindingPicker,
   }));
 
+const loadSecretBindingsSection = () =>
+  import('./SecretBindingsSection').then((module) => ({
+    default: module.SecretBindingsSection,
+  }));
+
 type Message = {
   type: 'success' | 'warning' | 'error';
   text: string;
 } | null;
-
-/**
- * Renames a variable where it sits. The rows are the entries of the merged
- * `env`/`secretEnv` records and are keyed by position, so a rename that moved
- * the entry to the end handed the focused input to a different variable.
- */
-function renameVariable(
-  record: Record<string, string> | undefined,
-  from: string,
-  to: string,
-): Record<string, string> | undefined {
-  if (!record || !Object.hasOwn(record, from)) return record;
-  const renamed: Record<string, string> = {};
-  for (const [name, value] of Object.entries(record)) {
-    if (name === from) renamed[to] = value;
-    // A variable already called `to` gives way to the one being renamed.
-    else if (name !== to) renamed[name] = value;
-  }
-  return renamed;
-}
 
 export function IntegrationEditorPanel({
   editForm,
   isNew,
   locked,
   message,
+  actionOutcome,
   viewMode,
   rawJson,
   rawError,
@@ -64,7 +54,9 @@ export function IntegrationEditorPanel({
   pendingDisabledTools,
   onToggleEnabled,
   onToggleTool,
-  onApplyTools,
+  dirtyCount = 0,
+  onDiscard,
+  restartRequired,
   renderAllowed = true,
   renderPermPending = false,
   onToggleRender,
@@ -74,7 +66,11 @@ export function IntegrationEditorPanel({
   onSwitchToForm,
   onSwitchToRaw,
   onRawJsonChange,
+  onRawPaste,
   onUpdate,
+  argumentSecureNames = [],
+  onMoveHidden,
+  onReplaceArguments,
   onUnlock,
   trustControlsEnabled = false,
 }: {
@@ -82,6 +78,7 @@ export function IntegrationEditorPanel({
   isNew: boolean;
   locked: boolean;
   message: Message;
+  actionOutcome?: ReactNode;
   viewMode: 'form' | 'raw';
   rawJson: string;
   rawError: string | null;
@@ -94,7 +91,9 @@ export function IntegrationEditorPanel({
   pendingDisabledTools?: string[];
   onToggleEnabled?: () => void;
   onToggleTool?: (name: string) => void;
-  onApplyTools?: () => void;
+  dirtyCount?: number;
+  onDiscard?: () => void;
+  restartRequired?: boolean;
   renderAllowed?: boolean;
   renderPermPending?: boolean;
   onToggleRender?: (allow: boolean) => void;
@@ -104,143 +103,21 @@ export function IntegrationEditorPanel({
   onSwitchToForm: () => void;
   onSwitchToRaw: () => void;
   onRawJsonChange: (value: string) => void;
+  onRawPaste?: (value: string) => void;
   onUpdate: (
     updater: (form: IntegrationViewModel) => IntegrationViewModel,
   ) => void;
+  argumentSecureNames?: string[];
+  onMoveHidden?: (moves: MoveToolServerArgument[]) => void;
+  onReplaceArguments?: () => void;
   onUnlock: () => void;
   trustControlsEnabled?: boolean;
 }) {
   useDecisionSurface('integration-editor');
   const isBuiltin = editForm.kind === 'builtin';
-  /**
-   * CI-R7: server-derived (`GET /integrations`), not inferred from `kind` —
-   * Station's own tool servers persist as `kind: 'mcp'`, so the `isBuiltin`
-   * test above (which means "Strands vended tool") was false for them and
-   * this panel offered a Delete the runtime silently undid on next start.
-   */
   const isRuntimeManaged = editForm.builtin === true;
-  /**
-   * CI-R15: the live catalogue only carries names once an agent session has
-   * opened a client, so fall back to the names the last probe recorded. Never
-   * a count without a way to see what it counted.
-   */
-  const probedToolNames = editForm.probe?.toolNames ?? [];
-
-  return (
-    <div className="detail-panel integration-editor-panel">
-      <DetailHeader
-        title={editForm.displayName || editForm.id || 'New tool server'}
-        icon={
-          !isNew ? (
-            <IntegrationGlyph
-              id={editForm.id}
-              displayName={editForm.displayName}
-              icon={editForm.icon}
-              iconUrl={editForm.iconUrl}
-              size={32}
-              className="editor-icon-preview"
-            />
-          ) : undefined
-        }
-        badge={
-          isBuiltin || isRuntimeManaged
-            ? { label: 'Built in', variant: 'muted' as const }
-            : editForm.transport
-              ? {
-                  label: transportLabels[editForm.transport],
-                  variant: 'muted' as const,
-                }
-              : undefined
-        }
-        statusDot={
-          !isNew
-            ? editForm.enabled === false
-              ? 'disconnected'
-              : editForm.probe?.ok
-                ? 'connected'
-                : 'disconnected'
-            : undefined
-        }
-      >
-        <ActionRow
-          overflowLabel="More tool server actions"
-          secondary={
-            !isNew ? (
-              <Button onClick={onReconnect} disabled={reconnectPending}>
-                {reconnectPending ? 'Reconnecting…' : 'Reconnect'}
-              </Button>
-            ) : undefined
-          }
-          primary={
-            <Button
-              variant="primary"
-              onClick={onSave}
-              disabled={savePending || !editForm.id || locked}
-            >
-              {savePending ? 'Saving…' : isNew ? 'Create' : 'Save'}
-            </Button>
-          }
-          overflow={[
-            ...(!isNew && onToggleEnabled
-              ? [
-                  {
-                    key: 'toggle-enabled',
-                    label: editForm.enabled === false ? 'Enable' : 'Disable',
-                    disabled: lifecyclePending,
-                    onSelect: () => onToggleEnabled(),
-                  },
-                ]
-              : []),
-            ...(!isNew && !isRuntimeManaged
-              ? [
-                  {
-                    key: 'delete',
-                    label: 'Delete',
-                    tone: 'danger' as const,
-                    onSelect: () => onDelete(),
-                  },
-                ]
-              : []),
-          ]}
-        />
-      </DetailHeader>
-
-      <div
-        className="agent-editor__section integration-health"
-        role="status"
-        aria-label="Tool server health"
-      >
-        <strong>
-          {isNew
-            ? 'Disabled until you explicitly enable it'
-            : editForm.enabled === false
-              ? 'Disabled'
-              : editForm.probe?.ok
-                ? 'Connected'
-                : editForm.probe
-                  ? 'Needs attention'
-                  : 'Not checked yet'}
-        </strong>
-        {editForm.probe && (
-          <span>
-            {editForm.probe.toolCount}{' '}
-            {editForm.probe.toolCount === 1 ? 'tool' : 'tools'} · observed{' '}
-            {new Date(editForm.probe.checkedAt).toLocaleString()}
-          </span>
-        )}
-        {editForm.probe && !editForm.probe.ok && editForm.probe.error && (
-          <pre className="integration-health__error">
-            {editForm.probe.error}
-          </pre>
-        )}
-        {isRuntimeManaged && (
-          <span>
-            Built into Station and re-created every time it starts, so it cannot
-            be removed. Disable it to stop delivering its tools.
-          </span>
-        )}
-      </div>
-
+  const advanced = (
+    <>
       <div className="agent-editor__section">
         <div className="agent-editor__section-header">
           <h3 className="agent-editor__section-title">Editor mode</h3>
@@ -250,11 +127,6 @@ export function IntegrationEditorPanel({
               : 'Switch between guided fields and raw mcp.json editing.'}
           </p>
         </div>
-        {message && (
-          <div className={`plugins__message plugins__message--${message.type}`}>
-            {message.text}
-          </div>
-        )}
         {!isBuiltin && (
           <div className="integration__mode-tabs">
             <button
@@ -274,21 +146,6 @@ export function IntegrationEditorPanel({
           </div>
         )}
       </div>
-      {!isNew &&
-        (editForm.credentialOwnership?.owner === 'principal' ||
-          editForm.transport === 'sse' ||
-          editForm.transport === 'streamable-http') && (
-          <IntegrationAccountSection
-            key={JSON.stringify([
-              editForm.id,
-              editForm.endpoint,
-              editForm.transport,
-            ])}
-            integrationId={editForm.id}
-            requireSave={secretBindingRequireSave}
-            defaultScopes={editForm.oauthClient?.scopes}
-          />
-        )}
       {!isNew &&
         !isRuntimeManaged &&
         !secretBindingRequireSave &&
@@ -313,21 +170,6 @@ export function IntegrationEditorPanel({
             onUpdate={onUpdate}
           />
         )}
-      {!isNew && !isRuntimeManaged && (
-        <LazyBoundary
-          load={loadSecretBindingPicker}
-          componentProps={{
-            integrationId: editForm.id,
-            envNames: editForm.secretEnvKeys ?? Object.keys(editForm.env ?? {}),
-            requireSave:
-              secretBindingRequireSave ||
-              (editForm.transport ??
-                (editForm.command ? 'stdio' : undefined)) !== 'stdio',
-          }}
-          pending={null}
-        />
-      )}
-
       {!isBuiltin && viewMode === 'raw' ? (
         <div className="agent-editor__section">
           <div className="agent-editor__section-header">
@@ -340,6 +182,15 @@ export function IntegrationEditorPanel({
           <div className="integration__raw-section">
             <textarea
               className="integration__raw-editor"
+              aria-label="Raw MCP configuration"
+              autoComplete="off"
+              onPaste={
+                onRawPaste &&
+                ((event) => {
+                  event.preventDefault();
+                  onRawPaste(event.clipboardData.getData('text/plain'));
+                })
+              }
               value={rawJson}
               onChange={(event) => onRawJsonChange(event.target.value)}
               placeholder={
@@ -347,6 +198,13 @@ export function IntegrationEditorPanel({
               }
               spellCheck={false}
               disabled={locked}
+            />
+            <HiddenArgumentRows
+              indexes={editForm.hiddenArgumentIndexes ?? []}
+              secureNames={argumentSecureNames}
+              disabled={locked || savePending}
+              onMove={onMoveHidden}
+              onReplace={onReplaceArguments}
             />
             {rawError && (
               <div className="integration__raw-error">{rawError}</div>
@@ -462,79 +320,6 @@ export function IntegrationEditorPanel({
             </div>
           )}
 
-          {!isNew &&
-            !(editForm.tools && editForm.tools.length > 0) &&
-            probedToolNames.length > 0 && (
-              <div className="agent-editor__section">
-                <div className="agent-editor__section-header">
-                  <h3 className="agent-editor__section-title">Tools</h3>
-                  <p className="agent-editor__section-desc">
-                    Seen when this server was last probed. Per-tool controls
-                    appear once a session has opened a connection to it.
-                  </p>
-                </div>
-                <div className="integration-tools">
-                  {probedToolNames.map((name) => (
-                    <span className="integration-tool-name" key={name}>
-                      {name}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-          {!isNew &&
-            editForm.tools &&
-            editForm.tools.length > 0 &&
-            onToggleTool &&
-            onApplyTools && (
-              <div className="agent-editor__section">
-                <div className="agent-editor__section-header">
-                  <h3 className="agent-editor__section-title">
-                    Delivered Tools
-                  </h3>
-                  <p className="agent-editor__section-desc">
-                    Stage any number of changes, then apply them atomically.
-                  </p>
-                </div>
-                <div className="integration-tools">
-                  {editForm.tools.map((tool) => {
-                    const pendingDisabled =
-                      pendingDisabledTools?.includes(tool.name) ?? false;
-                    const savedDisabled =
-                      editForm.disabledTools?.includes(tool.name) ?? false;
-                    return (
-                      <button
-                        type="button"
-                        key={tool.name}
-                        className={`integration-tool-toggle ${pendingDisabled !== savedDisabled ? 'integration-tool-toggle--pending' : ''}`}
-                        onClick={() => onToggleTool(tool.name)}
-                        aria-pressed={!pendingDisabled}
-                      >
-                        {tool.name}
-                        <span>
-                          {pendingDisabled ? 'Disabled' : 'Enabled'}
-                          {pendingDisabled !== savedDisabled
-                            ? ' · pending'
-                            : ''}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <Button
-                  disabled={
-                    toolsApplyPending ||
-                    JSON.stringify(pendingDisabledTools ?? []) ===
-                      JSON.stringify(editForm.disabledTools ?? [])
-                  }
-                  onClick={onApplyTools}
-                >
-                  Apply tool changes
-                </Button>
-              </div>
-            )}
-
           {isBuiltin ? (
             <div className="agent-editor__section">
               <div className="agent-editor__section-header">
@@ -557,226 +342,203 @@ export function IntegrationEditorPanel({
               </div>
             </div>
           ) : (
-            <>
-              <div className="agent-editor__section">
-                <div className="agent-editor__section-header">
-                  <h3 className="agent-editor__section-title">Connection</h3>
-                </div>
+            <div className="agent-editor__section">
+              <div className="agent-editor__section-header">
+                <h3 className="agent-editor__section-title">Address</h3>
+              </div>
+              <div className="editor-field">
+                <label className="editor-label" htmlFor="int-transport">
+                  Type
+                </label>
+                <select
+                  id="int-transport"
+                  className="editor-select"
+                  aria-label="Connection type"
+                  value={editForm.transport || 'stdio'}
+                  disabled={locked}
+                  onChange={(event) => {
+                    const transport = event.target
+                      .value as IntegrationViewModel['transport'];
+                    onUpdate((form) =>
+                      transport === 'stdio'
+                        ? { ...form, transport, endpoint: undefined }
+                        : {
+                            ...form,
+                            transport,
+                            command: undefined,
+                            args: undefined,
+                            env: undefined,
+                            secretEnv: undefined,
+                          },
+                    );
+                  }}
+                >
+                  {Object.entries(transportLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {(!editForm.transport || editForm.transport === 'stdio') && (
+                <>
+                  <div className="editor-field">
+                    <label className="editor-label" htmlFor="int-cmd">
+                      Command
+                    </label>
+                    <input
+                      id="int-cmd"
+                      className="editor-input"
+                      value={editForm.command || ''}
+                      onChange={(event) =>
+                        onUpdate((form) => ({
+                          ...form,
+                          command: event.target.value,
+                        }))
+                      }
+                      placeholder="npx, uvx, node, etc."
+                      disabled={locked}
+                    />
+                  </div>
+                  <ArgumentsField
+                    args={editForm.args}
+                    secureNames={argumentSecureNames}
+                    hiddenIndexes={editForm.hiddenArgumentIndexes}
+                    refusal={
+                      editForm.hiddenArgumentIndexes?.length
+                        ? undefined
+                        : classifyToolServerLaunch({
+                            args: editForm.args,
+                            secureEnvNames: argumentSecureNames,
+                          }).refusal
+                    }
+                    disabled={locked || savePending}
+                    onChange={(args) => onUpdate((form) => ({ ...form, args }))}
+                    onMove={(args, name, value) =>
+                      onUpdate((form) => ({
+                        ...form,
+                        args,
+                        secretEnv: { ...form.secretEnv, [name]: value },
+                      }))
+                    }
+                    onMoveHidden={onMoveHidden}
+                    onReplace={onReplaceArguments}
+                  />
+                </>
+              )}
+
+              {editForm.transport && editForm.transport !== 'stdio' && (
                 <div className="editor-field">
-                  <label className="editor-label" htmlFor="int-transport">
-                    Type
+                  <label className="editor-label" htmlFor="int-endpoint">
+                    Endpoint URL
                   </label>
-                  <select
-                    id="int-transport"
-                    className="editor-select"
-                    aria-label="Connection type"
-                    value={editForm.transport || 'stdio'}
-                    disabled={locked}
+                  <input
+                    id="int-endpoint"
+                    className="editor-input"
+                    value={editForm.endpoint || ''}
                     onChange={(event) =>
                       onUpdate((form) => ({
                         ...form,
-                        transport: event.target
-                          .value as IntegrationViewModel['transport'],
+                        endpoint: event.target.value,
                       }))
                     }
-                  >
-                    {Object.entries(transportLabels).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="http://localhost:3001/mcp"
+                    disabled={locked}
+                  />
                 </div>
-
-                {(!editForm.transport || editForm.transport === 'stdio') && (
-                  <>
-                    <div className="editor-field">
-                      <label className="editor-label" htmlFor="int-cmd">
-                        Command
-                      </label>
-                      <input
-                        id="int-cmd"
-                        className="editor-input"
-                        value={editForm.command || ''}
-                        onChange={(event) =>
-                          onUpdate((form) => ({
-                            ...form,
-                            command: event.target.value,
-                          }))
-                        }
-                        placeholder="npx, uvx, node, etc."
-                        disabled={locked}
-                      />
-                    </div>
-                    <div className="editor-field">
-                      <label className="editor-label" htmlFor="int-args">
-                        Arguments
-                      </label>
-                      <input
-                        id="int-args"
-                        className="editor-input"
-                        value={(editForm.args || []).join(' ')}
-                        onChange={(event) =>
-                          onUpdate((form) => ({
-                            ...form,
-                            args: event.target.value
-                              .split(/\s+/)
-                              .filter(Boolean),
-                          }))
-                        }
-                        placeholder="Space-separated arguments"
-                        disabled={locked}
-                      />
-                    </div>
-                  </>
-                )}
-
-                {editForm.transport && editForm.transport !== 'stdio' && (
-                  <div className="editor-field">
-                    <label className="editor-label" htmlFor="int-endpoint">
-                      Endpoint URL
-                    </label>
-                    <input
-                      id="int-endpoint"
-                      className="editor-input"
-                      value={editForm.endpoint || ''}
-                      onChange={(event) =>
-                        onUpdate((form) => ({
-                          ...form,
-                          endpoint: event.target.value,
-                        }))
-                      }
-                      placeholder="http://localhost:3001/mcp"
-                      disabled={locked}
-                    />
-                  </div>
-                )}
-              </div>
-
-              {(editForm.transport === 'sse' ||
-                editForm.transport === 'streamable-http') && (
-                <OAuthClientSection
-                  editForm={editForm}
-                  isNew={isNew}
-                  locked={locked}
-                  requireSave={secretBindingRequireSave}
-                  onUpdate={onUpdate}
-                />
               )}
-
-              <div className="agent-editor__section">
-                <div className="agent-editor__section-header">
-                  <h3 className="agent-editor__section-title">
-                    Environment Variables
-                  </h3>
-                  <p className="agent-editor__section-desc">
-                    Define secrets and configuration passed to the server
-                    process at startup.
-                  </p>
-                </div>
-                {Object.entries({
-                  ...Object.fromEntries(
-                    (editForm.secretEnvKeys || []).map((key) => [key, '']),
-                  ),
-                  ...(editForm.env || {}),
-                  ...(editForm.secretEnv || {}),
-                }).map(([key, value], index) => (
-                  <div key={index} className="editor-kv-row">
-                    <input
-                      className="editor-input editor-input--half"
-                      value={key}
-                      placeholder="KEY"
-                      disabled={
-                        locked || Boolean(editForm.secretEnvKeys?.includes(key))
-                      }
-                      onChange={(event) => {
-                        const nextKey = event.target.value;
-                        // Rename in whichever record holds the variable (both,
-                        // for an `env` value replaced here), so the old `env`
-                        // name goes with it and the row keeps its position.
-                        onUpdate((form) => ({
-                          ...form,
-                          env: renameVariable(form.env, key, nextKey),
-                          secretEnv: renameVariable(
-                            form.secretEnv,
-                            key,
-                            nextKey,
-                          ),
-                        }));
-                      }}
-                    />
-                    <input
-                      className="editor-input editor-input--half"
-                      type="password"
-                      autoComplete="new-password"
-                      value={value}
-                      placeholder={
-                        editForm.secretEnvKeys?.includes(key)
-                          ? 'Set — enter to replace'
-                          : 'Secret value'
-                      }
-                      aria-label={`${key || 'New variable'} secret value`}
-                      disabled={locked}
-                      onChange={(event) =>
-                        onUpdate((form) => ({
-                          ...form,
-                          secretEnv: {
-                            ...(form.secretEnv || {}),
-                            [key]: event.target.value,
-                          },
-                        }))
-                      }
-                    />
-                    <button
-                      type="button"
-                      className="editor-btn--icon"
-                      aria-label={`Remove ${key || 'new variable'}`}
-                      disabled={locked}
-                      onClick={() =>
-                        onUpdate((form) => {
-                          const { [key]: _, ...rest } = form.secretEnv || {};
-                          const { [key]: _env, ...env } = form.env || {};
-                          return {
-                            ...form,
-                            env,
-                            secretEnv: rest,
-                            removeSecretEnvKeys: [
-                              ...new Set([
-                                ...(form.removeSecretEnvKeys || []),
-                                ...(form.secretEnvKeys?.includes(key)
-                                  ? [key]
-                                  : []),
-                              ]),
-                            ],
-                            secretEnvKeys: (form.secretEnvKeys || []).filter(
-                              (name) => name !== key,
-                            ),
-                          };
-                        })
-                      }
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  className="editor-btn--ghost"
-                  disabled={locked}
-                  onClick={() =>
-                    onUpdate((form) => ({
-                      ...form,
-                      secretEnv: { ...(form.secretEnv || {}), '': '' },
-                    }))
-                  }
-                >
-                  + Add Variable
-                </button>
-              </div>
-            </>
+            </div>
           )}
         </>
       )}
-    </div>
+    </>
+  );
+  const secrets = (
+    <>
+      {(editForm.transport === 'sse' ||
+        editForm.transport === 'streamable-http') && (
+        <OAuthClientSection
+          editForm={editForm}
+          isNew={isNew}
+          locked={locked}
+          requireSave={secretBindingRequireSave}
+          onUpdate={onUpdate}
+        />
+      )}
+
+      {!isNew &&
+        (editForm.credentialOwnership?.owner === 'principal' ||
+          editForm.transport === 'sse' ||
+          editForm.transport === 'streamable-http') && (
+          <IntegrationAccountSection
+            key={JSON.stringify([
+              editForm.id,
+              editForm.endpoint,
+              editForm.transport,
+            ])}
+            integrationId={editForm.id}
+            requireSave={secretBindingRequireSave}
+            renewalFailed={
+              editForm.probe?.authorization?.state ===
+              'token-expired-refresh-failed'
+            }
+            defaultScopes={editForm.oauthClient?.scopes}
+          />
+        )}
+
+      {(!editForm.transport || editForm.transport === 'stdio') &&
+        !isBuiltin && (
+          <IntegrationEnvironment
+            form={editForm}
+            locked={locked}
+            onUpdate={onUpdate}
+          />
+        )}
+      {!isNew && !isRuntimeManaged && (
+        <LazyBoundary
+          load={loadSecretBindingPicker}
+          componentProps={{
+            integrationId: editForm.id,
+            envNames: editForm.secretEnvKeys ?? Object.keys(editForm.env ?? {}),
+            requireSave:
+              secretBindingRequireSave ||
+              (editForm.transport ??
+                (editForm.command ? 'stdio' : undefined)) !== 'stdio',
+          }}
+          pending={null}
+        />
+      )}
+
+      {!isNew && (
+        <LazyBoundary
+          load={loadSecretBindingsSection}
+          componentProps={{}}
+          pending={null}
+        />
+      )}
+    </>
+  );
+  return (
+    <ToolServerPage
+      form={editForm}
+      isNew={isNew}
+      locked={locked}
+      dirtyCount={dirtyCount}
+      message={message}
+      actionOutcome={actionOutcome}
+      advanced={advanced}
+      secrets={secrets}
+      savePending={savePending || toolsApplyPending === true}
+      actionPending={reconnectPending || lifecyclePending}
+      pendingDisabledTools={pendingDisabledTools}
+      onToggleEnabled={onToggleEnabled}
+      onToggleTool={onToggleTool}
+      onCheck={onReconnect}
+      onRemove={onDelete}
+      onSave={onSave}
+      onDiscard={onDiscard}
+      restartRequired={restartRequired}
+    />
   );
 }

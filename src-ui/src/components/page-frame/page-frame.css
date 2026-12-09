@@ -115,6 +115,11 @@
   .page__title {
     font-size: var(--st-title);
   }
+
+  .page__actions:has(> .action-overflow__trigger--primary),
+  .page__actions > .action-overflow__trigger--primary {
+    width: 100%;
+  }
 }
 
 .page-frame__body {

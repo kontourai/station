@@ -12,6 +12,7 @@ import {
   type MCPLocalConnectionCustody,
   MCPLocalCustodyError,
   type MCPToolInfo,
+  withMCPChildEnvironment,
 } from '@kontourai/station-shared/mcp';
 import {
   mcpToolDisabled,
@@ -21,6 +22,7 @@ import { DEFAULT_SERVER_PORT } from '@kontourai/station-shared/ports';
 import type { FetchLike } from '@modelcontextprotocol/client';
 import type { Tool } from '@voltagent/core';
 import type { ConfigLoader } from '../../domain/config-loader.js';
+import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import { wrapPlatformMutationGatedTools } from '../../services/evidence/platform-mutation-gate.js';
 import { connectedAccountOwnerIdForTurnAccount } from '../../services/identity/connected-account-owner.js';
 import type { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
@@ -99,17 +101,15 @@ function withResolvedMCPEnvironment(
     resolvedEnv ?? toolDef.env,
   );
 
-  const child = {
-    ...toolDef,
-    args: (toolDef.args || []).map((arg) =>
-      arg === './' ? process.cwd() : arg,
-    ),
+  return withMCPChildEnvironment(
+    {
+      ...toolDef,
+      args: (toolDef.args || []).map((arg) =>
+        arg === './' ? process.cwd() : arg,
+      ),
+    },
     env,
-  };
-  // This clone is child-only. Do not let the shared portability normalizer
-  // mistake an already-resolved env for exportable binding metadata.
-  delete child.secretEnvRefs;
-  return child;
+  );
 }
 
 /**
@@ -511,6 +511,13 @@ export async function loadAgentTools(
       const toolId = entry;
       claim = custody.acquire(toolId, 'managed');
       const toolDef = await loadListedIntegration(configLoader, entry);
+      const boundInstance = spec.tools.mcpServerInstances?.[entry];
+      if (
+        boundInstance &&
+        readIntegrationInstanceId(configLoader.getProjectHomeDir(), entry) !==
+          boundInstance
+      )
+        continue;
       if (!claim.isCurrent()) throw new MCPLocalCustodyError('stale');
       if (toolDef === undefined) {
         // No status at all, not a stale failure from an earlier load: health

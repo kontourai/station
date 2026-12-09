@@ -622,6 +622,8 @@ export type StationSection =
   | 'stations'
   | 'saved';
 
+export type SkillFilter = 'written' | 'added' | 'apps' | 'command';
+
 export type NavigationView =
   | { type: 'home' }
   | { type: 'chats'; chatId?: string }
@@ -634,11 +636,9 @@ export type NavigationView =
     }
   | {
       type: 'guidance';
-      tab?: 'skills' | 'commands';
-      /** Narrows the Skills list; see `views/guidance-tab.ts`. */
-      filter?: 'commands';
+      tab?: 'skills' | 'browse';
+      filter?: SkillFilter;
       selectedId?: string;
-      redirectFromAlias?: boolean;
     }
   /** The Customize page's landing. Its items keep their own view types. */
   | { type: 'customize' }

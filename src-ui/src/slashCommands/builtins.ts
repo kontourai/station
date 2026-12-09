@@ -147,10 +147,12 @@ registerCommand(
 
     addEphemeralMessage(sessionId, {
       role: 'system',
-      content:
+      content: [
         sections.length > 0
           ? sections.join('\n\n---\n\n')
           : 'No commands defined.',
+        '[Manage command skills](/skills?filter=command)',
+      ].join('\n\n'),
     });
   },
 );

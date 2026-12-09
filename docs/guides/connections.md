@@ -2393,24 +2393,50 @@ and account. Portable preparation and reproducible recipes remain owned by
 
 ## Integrations from MCP subregistries
 
-**Browse tool servers** (from Customize › Tools) lists Station's curated MCP servers under
-**Station curated**. Each card shows what Station checked:
+Open **Customize › Tools › Add tool server › From the list** to see Station's
+curated MCP servers and other configured sources. Each listing explains what
+Station checked.
 
-- **Station qualified**: Station checked the endpoint and sign-in, and
-  **Add** works today.
-- **Checked, needs your OAuth client**: addable, but you enter an OAuth
-  client you registered with the provider before signing in. Shown only once
-  Station supports such clients.
-- **Checked, not available yet**: the card lists why, for example sign-in
-  that needs an OAuth client you register with the provider.
-- **Unqualified**: from a source Station has not checked.
+| Label | What it means |
+| --- | --- |
+| **Checked by Station** | Station checked the endpoint and sign-in. |
+| **Needs your own sign-in app** | Register an app with the provider and enter its authorization server and client ID. Once the server is saved, you can link a client secret from your selected secret store. |
+| **Not checked by Station** | The listing comes from a source Station has not checked. |
+| **Not available yet** | The listing explains why it cannot be added. |
 
-The detail shows the sign-in mode, any vendor launch stage, and under
-**Details** the server name, version, endpoint and check date. **Add** stores
-the server turned off. Turn it on and choose **Connect your account** under
-**Customize → Tools**; each person signs in with their own account. The
-[design note](../design/mcp-subregistry-curation.md) lists the curated
-servers, the bounds and the evidence.
+Open an available listing to see its sign-in mode and any vendor launch stage.
+**Details** shows the server name, version, endpoint and check date. **Add and
+check** saves the server turned off and reports its check outcome. To give
+agents access, **Turn on** the server and choose **Give it to agents**. If the
+server needs sign-in, open its saved settings and choose **Connect your
+account**. The [curation design](../design/mcp-subregistry-curation.md) describes
+the original qualification evidence.
+
+For a server that runs on this computer, **Add and run a check** runs the
+program with Station's access. Enter one argument per line. Station keeps
+spaces within a line as part of that argument. Put secrets in the secure
+Environment fields. Reference them as `${NAME}`, either on their
+own or inside an argument such as `Authorization: Bearer ${TOKEN}`. Station
+substitutes the stored value just before it starts the program. Saved settings,
+ordinary exports and the launch review show the reference. Other programs on
+this computer can see the filled-in value on the command line while the
+server runs. Prefer supplying the secret through the environment when the
+program supports it. If the referenced secure field has no value, Station stops
+before starting the program. Open the tool server and fill in the missing secure
+field under **Environment**.
+
+Station refuses known token prefixes and common credential syntax in headers,
+flags, environment assignments, JSON arguments and URLs. Ordinary flags,
+paths, headers and JSON stay visible. A **Move** suggestion lets you put a
+possible secret in a secure field or **Keep as setting**. If an older launch
+has a hidden argument, open **Advanced** and choose **Move to secure fields**
+or **Replace arguments**. Moving keeps the same argument for the next launch.
+Replace the arguments if any stored entry is invalid or Station cannot
+classify the launch. Use **Raw JSON** to edit an argument with a line break.
+
+Changing a local launch or adding, replacing, or removing a saved environment
+variable turns the server off. Review the saved settings and choose **Check
+now** before turning it on.
 
 An operator can add one more subregistry with `STATION_MCP_SUBREGISTRY_URL`.
 Its entries are unqualified. When it cannot be reached, its last saved copy
@@ -2868,13 +2894,10 @@ refresh and conditional publication, mid-session expiry/401, scope refusals,
 launch refusal and confined Claude configuration delivery. These are local checks;
 live provider acceptance of the proxy design is **NOT_VERIFIED**.
 The [account sign-in capture](../learn/media/oauth-mcp-sign-in-comparison.png)
-is from an isolated Station with a local fake authorization server; the
-[tool assignment capture](../learn/media/oauth-mcp-picker-comparison.png) shows
-mounted browser components with synthetic API responses. Neither shows a live
-remote-server sign-in or tool call. Both were taken before the visual refresh,
-so buttons, status words and corners look different now. The sign-in capture
-also predates the tool server's single action row: its Reconnect and Save show,
-and Disable and Delete sit in a **More tool server actions** menu.
+shows the shared Station account and editable scopes in the tool server editor.
+The [tool assignment capture](../learn/media/oauth-mcp-picker-comparison.png)
+shows an earlier version of the Agent picker. Both use mounted browser
+components with sample API responses and end before a remote sign-in or tool call.
 
 ## Developer services and computers
 
@@ -2988,7 +3011,7 @@ does not define today's navigation or establish live provider compatibility.
 
 ## Route aliases
 
-The Customize, Guidance and Tool-server URLs have a single canonical route per concept; the previously-shipped URLs listed below still work because navigation-store ingestion rewrites them to the canonical route via `getLegacyPathRedirect` (see `src-ui/src/app-shell/routing.ts`) before view resolution. Aliasing covers the paths in this table, not every historical URL (e.g. the pre-rename `/connections/runtimes` is not resolved).
+Customize, Skills and Tools each have a canonical route; the previously-shipped URLs listed below still work because navigation-store ingestion rewrites them to the canonical route via `getLegacyPathRedirect` (see `src-ui/src/app-shell/routing.ts`) before view resolution. Aliasing covers the paths in this table, not every historical URL (e.g. the pre-rename `/connections/runtimes` is not resolved).
 
 | Concept | Canonical route | Aliases (still work) |
 |---|---|---|
@@ -2997,10 +3020,10 @@ The Customize, Guidance and Tool-server URLs have a single canonical route per c
 | Engines, including custom local commands | `/customize/engines` | `/connections/engines`, `/connections/acp`, `/connections/agent-apps`, `/connections/agents` |
 | Knowledge | `/customize/knowledge` | `/connections/knowledge`, `/developer/storage` |
 | Computers (not a Customize item) | `/connections/computers` | `/connections/environments` |
-| Skills | `/guidance?tab=skills` | `/skills`, and the retired `/playbooks`, `/prompts`, `/manage/prompts` |
-| Tool servers | `/customize/tools` | `/connections/tools`, `/integrations`, `/tools`, `/manage/integrations` |
+| Skills | `/skills` and `/skills?tab=browse` | `/guidance`, `/commands`, `/playbooks`, `/prompts`, `/manage/prompts`, `/registry/skills` |
+| Tool servers | `/customize/tools` and `/customize/tools/new?from=list` | `/connections/tools`, `/integrations`, `/tools`, `/manage/integrations`, `/registry/integrations` |
 | Apps | `/apps/discover`, `/apps/library` | `/registry`, `/registry/plugins` and any other `/registry/<segment>…` that is not a catalogue page (Discover), `/plugins`, `/manage/plugins` (Library), each in one step |
-| Catalogue pages | `/registry/:tab` for `skills`\|`integrations`\|`layouts`\|`kits`: Browse skills (from Skills), Browse tool servers (from Tools), Browse layouts (from a project's Add layout), Browse kits (no entry) | `/registry/agents` (Agents) |
+| Catalogue pages | `/registry/layouts` and `/registry/kits` | `/registry/agents` (Agents) |
 
 The connection section registry and `getPathForView` emit canonical routes.
 Navigation ingestion also normalizes the listed aliases, including old deep

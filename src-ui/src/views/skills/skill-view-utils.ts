@@ -8,6 +8,8 @@ import {
   skillCommandSlug,
 } from '@kontourai/station-contracts/skill-command';
 import { mergeSkillVariables } from '@kontourai/station-contracts/skill-variables';
+import type { SkillFilter } from '../../types';
+import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
 
 /** The Skills editor's form. */
 export interface SkillForm {
@@ -118,12 +120,23 @@ export function buildSkillPayload(form: SkillForm) {
   };
 }
 
-/**
- * How this skill's usage reads, or `null` when there is nothing to say.
- *
- * An unreadable counter store is NOT an unused skill: `statsUnavailable` is
- * rendered as itself, never as "0 runs" — a number nobody computed.
- */
+export function formatSkillDetailStats(skill: Skill, body: string): string {
+  const count =
+    body.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
+  const size = `${count} ${count === 1 ? 'word' : 'words'}`;
+  if (skill.statsUnavailable) return size;
+  const {
+    runs = 0,
+    successes = 0,
+    failures = 0,
+    lastRunAt,
+  } = skill.stats ?? {};
+  const latest = lastRunAt
+    ? relativeTimeAgoFromIso(lastRunAt, Date.now())
+    : 'never';
+  return `${runs} ${runs === 1 ? 'run' : 'runs'} · ${successes} worked · ${failures} didn’t · last run ${latest} · ${size}`;
+}
+
 export function formatSkillStatsSummary(skill: Skill): string | null {
   if (skill.statsUnavailable) return 'run count unavailable';
   const stats = skill.stats;
@@ -134,20 +147,46 @@ export function formatSkillStatsSummary(skill: Skill): string | null {
   return parts.join(' · ');
 }
 
+export function skillAddedAt(skill: Skill | undefined, installedAt?: string) {
+  return (
+    skill?.provenance?.catalog?.installedAt ??
+    (skill?.origin === 'migrated-playbook' ? installedAt : undefined)
+  );
+}
+
+const WRITTEN_ORIGINS: readonly SkillOrigin[] = [
+  'user',
+  'project',
+  'migrated-playbook',
+];
+
 export function filterSkills(
   skills: readonly Skill[],
   search: string,
-  commandsOnly: boolean,
+  filter?: SkillFilter,
 ): Skill[] {
-  const query = search.toLowerCase();
-  return skills.filter(
-    (skill) =>
-      (!commandsOnly || !!skill.command?.enabled) &&
-      (!query ||
-        skill.name.toLowerCase().includes(query) ||
-        skill.description?.toLowerCase().includes(query) ||
-        skill.tags?.some((tag) => tag.toLowerCase().includes(query))),
-  );
+  const query = search.trim().toLowerCase();
+  return skills.filter((skill) => {
+    if (
+      filter === 'written' &&
+      (!skill.origin || !WRITTEN_ORIGINS.includes(skill.origin))
+    )
+      return false;
+    if (filter === 'added' && skill.origin !== 'registry') return false;
+    if (
+      filter === 'apps' &&
+      skill.origin !== 'plugin' &&
+      skill.origin !== 'package'
+    )
+      return false;
+    if (filter === 'command' && !skill.command?.enabled) return false;
+    return (
+      !query ||
+      skill.name.toLowerCase().includes(query) ||
+      skill.description?.toLowerCase().includes(query) ||
+      skill.tags?.some((tag) => tag.toLowerCase().includes(query))
+    );
+  });
 }
 
 /**

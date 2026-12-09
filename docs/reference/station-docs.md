@@ -310,13 +310,34 @@ When an engine has no channel for an authored skill, Station records that as und
 Explicit conversation engine overrides refuse undeliverable required skills
 rather than starting without them. Saved Agent defaults remain unchanged.
 
-Skills are installed and browsed from the registry, like agents and tool servers.
+Open **Customize › Skills** to write, import, browse or use a skill. **Browse**
+shows published skills from the same sources as **Apps › Discover**.
+Adding a published skill keeps it in Your skills. You can attach it to an agent
+or, for a command you own, edit it to offer it to every agent.
 
 A skill can also declare itself runnable as a slash command, which is how a reusable instruction sequence is invoked directly in a chat or assigned to a task. There is one authored concept here, not two.
 
 ## MCP tool servers, integrations, and tools
 
+Open **Customize › Tools** to see the tool servers Station manages. **Add tool
+server** opens a reviewed catalogue or your own configuration. A new server
+starts turned off. Checking a local server runs its program with the access
+Station has on this computer. **Turn on** lets attached agents receive its
+tools. Choose **Add to agent** to attach it with an Ask rule.
+
 Station speaks the Model Context Protocol for tools. An integration is an MCP server that exposes tools; a tool is one callable function from that server.
+
+Customize › Tools groups added and built-in servers. A server’s last check
+determines its connection status. Open it to choose tools, review its address,
+or manage sign-in and secrets. Save delivers tool selection changes through
+Station’s activation step, which can report that a restart is required.
+
+Used by shows agents that name the server and the built-in relationships
+provided by Station. A new attachment made from the server page asks for
+approval in ordinary interactive use on supported engines. A separate
+Autopilot grant can apply during an Autopilot run. New chats receive the
+configured server set, and withdrawal can retire a running session’s tools.
+
 
 The built-in Station Agent receives visual replies through its default
 station-control attachment. For an authored Claude/Codex Agent, attach

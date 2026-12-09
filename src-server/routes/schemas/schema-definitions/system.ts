@@ -438,6 +438,10 @@ const skillDirectoryName = z
   });
 
 export const skillInstallSchema = z.object({
+  reviewedMarkdownDigest: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   id: z.union([
     skillDirectoryName,
     z

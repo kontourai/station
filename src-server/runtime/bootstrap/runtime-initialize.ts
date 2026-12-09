@@ -22,6 +22,7 @@ import {
   reconcilePluginEngineConnections,
 } from '../../domain/agent-registry.js';
 import { DEFAULT_SYSTEM_PROMPT } from '../../domain/config-loader.js';
+import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import type { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import type { MonitoringEmitter } from '../../monitoring/emitter.js';
 import type { ProviderSessionStartInput } from '../../providers/adapter-shape.js';
@@ -691,6 +692,8 @@ export async function initializeRuntime(
     codexBoundToolsEnabled: deps.codexBoundToolsEnabled,
     codexToolFamiliesAdmitted: deps.codexToolFamiliesAdmitted,
     loadAgentSpec: loadSessionAgentSpec,
+    toolServerInstanceId: (id) =>
+      readIntegrationInstanceId(configLoader.getProjectHomeDir(), id),
     resolveToolServer: (id) =>
       configLoader.loadIntegration(id).catch(() => null),
     resolveSkillDir: async (id) => {

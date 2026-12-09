@@ -253,10 +253,7 @@
     ],
     "home": ["src-ui/src/views/HomeView.tsx"],
     "agents": ["src-ui/src/views/AgentsView.tsx"],
-    "skills": [
-      "src-ui/src/views/GuidanceView.tsx",
-      "src-ui/src/views/SkillsView.tsx"
-    ],
+    "skills": ["src-ui/src/views/SkillsPage.tsx"],
     "registry": [
       "src-ui/src/views/apps/AppsView.tsx",
       "src-ui/src/views/apps/DiscoverView.tsx",
