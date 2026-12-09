@@ -17,6 +17,7 @@
  * Station's services: it speaks REST (`api`).
  */
 import {
+  AUTOMATION_EVENT_FIELDS,
   AUTOMATION_EXECUTION_LIMITS,
   AUTOMATION_PROPOSAL_LIMITS,
 } from '@kontourai/station-contracts/automation';
@@ -43,7 +44,7 @@ const matcherSchema = z.object({
   where: z
     .record(z.string(), z.union([z.string(), z.array(z.string())]))
     .describe(
-      'Exact-match conditions on event fields, e.g. {"workflow.path": ".github/workflows/ci.yml", "run.conclusion": ["failure", "timed_out"]}. Fields: repository, workflow.path, run.id, run.run_attempt, run.event, run.conclusion, run.head_branch, run.head_repository, run.head_sha, run.html_url.',
+      `Exact-match conditions, except repository ignores ASCII case. For example, {"workflow.path": ".github/workflows/ci.yml", "run.conclusion": ["failure", "timed_out"]}. Only same-repository runs can have run.head_branch. Available fields are ${AUTOMATION_EVENT_FIELDS['github.workflow_run.completed'].join(', ')}.`,
     ),
 });
 
