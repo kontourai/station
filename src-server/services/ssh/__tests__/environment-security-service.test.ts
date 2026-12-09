@@ -559,6 +559,7 @@ describe('EnvironmentSecurityService', () => {
       offerId: offer.offerId,
       proof: offer.challenge,
       deviceName: 'Casey phone',
+      requesterPosition: 'unproven',
     });
     service.devicePairing.confirmRequest(
       request.requestId,
@@ -621,6 +622,7 @@ describe('EnvironmentSecurityService', () => {
       offerId: offer.offerId,
       proof: offer.challenge,
       deviceName: 'Default paired device',
+      requesterPosition: 'unproven',
     });
     service.devicePairing.confirmRequest(
       request.requestId,
@@ -686,6 +688,7 @@ describe('EnvironmentSecurityService', () => {
         offerId: offer.offerId,
         proof: offer.challenge,
         deviceName: 'Phone',
+        requesterPosition: 'unproven',
       });
       service.devicePairing.confirmRequest(
         request.requestId,
@@ -1011,6 +1014,7 @@ describe('EnvironmentSecurityService', () => {
       offerId: offer.offerId,
       proof: offer.challenge,
       deviceName: 'Casey phone',
+      requesterPosition: 'unproven',
     });
     service.devicePairing.confirmRequest(
       request.requestId,
@@ -1100,6 +1104,7 @@ describe('EnvironmentSecurityService', () => {
       offerId: second.offerId,
       proof: second.challenge,
       deviceName: 'Laptop',
+      requesterPosition: 'unproven',
     });
     service.devicePairing.confirmRequest(
       secondRequest.requestId,

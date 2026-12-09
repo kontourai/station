@@ -18,6 +18,7 @@ const NOTIFICATION_LABELS: Readonly<Record<string, string>> = {
   // The attention kind and the notification category for the same fact
   // (#765 D5) — one map so the two surfaces cannot drift.
   'device-pairing': 'Device pairing',
+  'pairing-request': 'Device pairing',
   // #1536 D8: Station's own Agent cannot run yet.
   'setup-incomplete': 'Setup incomplete',
   // #2064 D4: the two kinds Review used to own alone. Verdict vocabulary
