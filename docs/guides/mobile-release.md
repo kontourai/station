@@ -187,8 +187,9 @@ When GitHub drops a candidate because it could not acquire a macOS runner,
 unchanged, human-enqueued PR head up to twice. The new merge group still needs
 a passing `build-ios-verification` check. A build or test failure leaves the
 PR dequeued with its diagnostic report. App-armed (`station-autoland`) PRs
-receive no automatic iOS retries. Convert the PR to draft to opt out. If the
-report says another merge-group iOS run was busy, read the report and requeue
+receive no automatic iOS retries. Convert the PR to draft to opt out. Another
+candidate's classifier can delay the retry by 90 seconds. If its iOS build
+is active or classification stays unresolved, read the report and requeue
 manually when ready.
 
 The macOS job builds an unsigned iOS 26.5 simulator app, installs it on an

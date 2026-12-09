@@ -1122,9 +1122,11 @@ gh api repos/kontourai/station/rules/branches/main
   check or one cancelled at or after the removal can run on the next candidate.
   App-armed (`station-autoland`) PRs receive no automatic iOS retries.
   The dequeue report records each automatic attempt, up to two per head.
-  Convert the PR to draft to opt out. If another merge-group iOS run is busy,
-  automation skips the retry for that removal. Read the report before
-  requeuing manually.
+  Convert the PR to draft to opt out. Automation can wait once for up to
+  90 seconds for another candidate's iOS classification. It skips the retry
+  for that removal if the other iOS build is active, its classification is
+  still unresolved, or the app already has a queue entry. Read the report
+  before requeuing manually.
 - **Push once per fix round.** Every push restarts the PR's checks and
   cancels the run in progress. On 2026-11-16 one branch pushed 8 heads a
   median of about 9 minutes apart: a newer push cancelled all eight of its

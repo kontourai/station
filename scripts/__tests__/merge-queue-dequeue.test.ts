@@ -2,6 +2,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { load } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
@@ -292,12 +293,16 @@ async function run(
     bin,
     policyScript = script,
     payload,
+    actionsToken = 'actions-token',
+    preload,
   }: {
     cwd: string;
     reason?: string;
     bin?: string;
     policyScript?: string;
     payload?: Record<string, unknown>;
+    actionsToken?: string;
+    preload?: string;
   },
 ) {
   const event = join(cwd, '..', `event-${Math.random()}.json`);
@@ -310,7 +315,8 @@ async function run(
       ...payload,
     }),
   );
-  return exec(process.execPath, [policyScript], {
+  const args = preload ? ['--import', pathToFileURL(preload).href] : [];
+  return exec(process.execPath, [...args, policyScript], {
     cwd,
     env: {
       ...process.env,
@@ -321,7 +327,7 @@ async function run(
       GITHUB_API_URL: api.url,
       GITHUB_GRAPHQL_URL: `${api.url}/graphql`,
       GH_TOKEN: 'app-token',
-      ACTIONS_TOKEN: 'actions-token',
+      ACTIONS_TOKEN: actionsToken,
       COMMENT_AUTHOR: AUTHOR,
     },
     windowsHide: true,
@@ -372,6 +378,17 @@ type RetryFixtureOptions = {
   dequeueRun?: Record<string, unknown>;
   labels?: string[];
   competingRemoval?: boolean;
+  removalSha?: string;
+  otherIos?:
+    | 'skipped'
+    | 'classifying'
+    | 'classifying-then-skipped'
+    | 'classifying-then-building';
+  failAfterClassification?: boolean;
+  appEntry?: 'before-reservation' | 'after-reservation';
+  humanRequeuesAfterReservation?: boolean;
+  unverifiedReservation?: boolean;
+  enqueueResult?: 'error' | 'unconfirmed';
 };
 
 async function retryFixture({
@@ -401,6 +418,13 @@ async function retryFixture({
   dequeueRun = {},
   labels = ['macos-26'],
   competingRemoval = false,
+  removalSha = GROUP_SHA,
+  otherIos,
+  failAfterClassification = false,
+  appEntry,
+  humanRequeuesAfterReservation = false,
+  unverifiedReservation = false,
+  enqueueResult,
 }: RetryFixtureOptions = {}) {
   const addedAt = new Date(Date.now() - 20 * 60_000).toISOString();
   const removedAt = recent();
@@ -408,7 +432,7 @@ async function retryFixture({
     id: 'RFMQE_current',
     createdAt: removedAt,
     reason: 'failed_checks',
-    beforeCommit: { oid: GROUP_SHA },
+    beforeCommit: { oid: removalSha },
   };
   const repository = 'owner/repo';
   const app = { slug: 'github-actions', id: 15368 };
@@ -427,11 +451,17 @@ async function retryFixture({
     user: { login: AUTHOR },
     body: `<!-- station-merge-queue-dequeue failure:old-${index} -->\n<!-- station-ios-requeue ${QUEUED_HEAD} RFMQE_previous_${index} ${new Date(Date.parse(addedAt) + enqueueOffset).toISOString()} -->`,
   }));
+  let otherJobReads = 0;
   const responder = (call: Call) => {
     const { method, body } = call;
     const url = new URL(call.path, 'https://api.github.test');
     const path = url.pathname;
-    if (path === '/graphql' && retryMutation(call))
+    if (path === '/graphql' && retryMutation(call)) {
+      if (enqueueResult === 'error') return { status: 503, body: {} };
+      if (enqueueResult === 'unconfirmed')
+        return {
+          body: { data: { enqueuePullRequest: { mergeQueueEntry: null } } },
+        };
       return {
         body: {
           data: {
@@ -444,11 +474,32 @@ async function retryFixture({
           },
         },
       };
+    }
     if (path === '/graphql' && body?.query?.includes('headRefOid')) {
+      const reserved = comments.length > attempts;
+      const queued =
+        appEntry === 'before-reservation' ||
+        (reserved && appEntry === 'after-reservation');
       return {
         body: {
           data: {
             repository: {
+              mergeQueue: {
+                entries: {
+                  totalCount: queued ? 1 : 0,
+                  pageInfo: { hasNextPage: false },
+                  nodes: queued
+                    ? [
+                        {
+                          enqueuer: {
+                            __typename: 'Bot',
+                            login: 'station-automation',
+                          },
+                        },
+                      ]
+                    : [],
+                },
+              },
               pullRequest: {
                 id: 'PR_fixture',
                 state: prState,
@@ -459,7 +510,10 @@ async function retryFixture({
                     : head,
                 baseRefName: 'main',
                 headRepository: { nameWithOwner: repository },
-                mergeQueueEntry: null,
+                mergeQueueEntry:
+                  reserved && humanRequeuesAfterReservation
+                    ? { id: 'human-entry' }
+                    : null,
                 autoMergeRequest: null,
                 timelineItems: {
                   nodes: [
@@ -546,12 +600,51 @@ async function retryFixture({
       };
     if (path === '/actions/workflows/build-ios.yml/runs') {
       const active =
-        (busy || (busyAfterReservation && comments.length > attempts)) &&
+        (otherIos ||
+          busy ||
+          (busyAfterReservation && comments.length > attempts)) &&
         url.searchParams.get('status') === 'in_progress';
       return {
         body: {
           total_count: active ? 1 : 0,
           workflow_runs: active ? [{ id: 999 }] : [],
+        },
+      };
+    }
+    if (path === '/actions/runs/999/jobs') {
+      otherJobReads++;
+      const pending =
+        otherIos === 'classifying' ||
+        (otherIos?.startsWith('classifying-then-') && otherJobReads === 1);
+      const skip =
+        otherIos === 'skipped' || otherIos === 'classifying-then-skipped';
+      return {
+        body: {
+          total_count: 2,
+          jobs: [
+            {
+              name: 'classify',
+              status: pending ? 'in_progress' : 'completed',
+              conclusion: pending ? null : 'success',
+            },
+            pending
+              ? {
+                  name: 'build-ios-verification',
+                  status: 'queued',
+                  conclusion: null,
+                }
+              : skip
+                ? {
+                    name: 'build-ios-verification',
+                    status: 'completed',
+                    conclusion: 'skipped',
+                  }
+                : {
+                    name: 'build-ios-verification',
+                    status: 'in_progress',
+                    conclusion: null,
+                  },
+          ],
         },
       };
     }
@@ -564,7 +657,12 @@ async function retryFixture({
               id: 11,
               name: 'Merge-queue regression',
               status: otherStatus,
-              conclusion: otherStatus === 'completed' ? otherConclusion : null,
+              conclusion:
+                failAfterClassification && otherJobReads > 1
+                  ? 'failure'
+                  : otherStatus === 'completed'
+                    ? otherConclusion
+                    : null,
               completed_at:
                 otherStatus === 'completed'
                   ? new Date(
@@ -646,7 +744,9 @@ async function retryFixture({
         user: { login: AUTHOR },
       };
       comments.push(comment);
-      return { body: comment };
+      return {
+        body: unverifiedReservation ? { ...comment, id: 'invalid' } : comment,
+      };
     }
     if (path.startsWith('/issues/comments/') && method === 'PATCH') {
       if (patchError) return { status: 503, body: {} };
@@ -724,6 +824,7 @@ it.each([
     name: 'a real iOS failure',
     iosConclusion: 'failure',
     reason: 'starvation-unproven',
+    logOnly: true,
   },
   {
     name: 'a concurrent required failure',
@@ -739,6 +840,7 @@ it.each([
     name: 'a generic cancellation',
     acquisition: false,
     reason: 'starvation-unproven',
+    logOnly: true,
   },
   { name: 'a moved head', head: OTHER_GROUP_SHA, reason: 'head-moved' },
   { name: 'a closed PR', prState: 'CLOSED', reason: 'pr-closed' },
@@ -762,21 +864,37 @@ it.each([
     name: 'a different webhook sender',
     event: { sender: { login: 'owner', type: 'User' } },
     reason: 'event-sender',
+    logOnly: true,
   },
   {
-    name: 'a manually initiated removal',
-    event: { reason: 'manual' },
-    reason: 'removal-reason',
+    name: 'unavailable separate evidence credentials',
+    actionsToken: 'app-token',
+    reason: 'token-unavailable',
+    logOnly: true,
+  },
+  {
+    name: 'a missing exact removed candidate',
+    removalSha: OTHER_GROUP_SHA,
+    reason: 'candidate-mismatch',
+    logOnly: true,
+  },
+  {
+    name: 'a webhook missing the queued head',
+    event: { pull_request: { number: 7, base: { ref: 'main' } } },
+    reason: 'event-head',
+    logOnly: true,
   },
   {
     name: 'a webhook for another PR',
     event: { number: 8 },
     reason: 'event-pr-number',
+    logOnly: true,
   },
   {
     name: 'a webhook for another repo',
     event: { repository: { full_name: 'owner/other' } },
     reason: 'event-repository',
+    logOnly: true,
   },
   {
     name: 'a missing human actor',
@@ -821,6 +939,11 @@ it.each([
   },
   { name: 'the attempt limit', attempts: 2, reason: 'attempt-limit' },
   { name: 'another iOS run in progress', busy: true, reason: 'ios-busy' },
+  {
+    name: 'another App entry ahead of the retry',
+    appEntry: 'before-reservation' as const,
+    reason: 'app-retry-queued',
+  },
   {
     name: 'an evidence API error',
     ruleError: true,
@@ -894,19 +1017,21 @@ it.each([
   },
 ])(
   'reports $name without reserving or requeuing',
-  async ({ reason, ...options }) => {
+  async ({ reason, logOnly, actionsToken, ...options }) => {
     const api = await retryFixture(options);
     try {
       const { stdout } = await run(api, {
         cwd: makeTempDir('station-ios-requeue-'),
         payload: api.payload,
+        actionsToken,
       });
       expect(api.calls.filter(retryMutation)).toHaveLength(0);
       expect(writes(api.calls).map(({ method }) => method)).toEqual(['POST']);
       expect(stdout).toContain(`requeue declined: ${reason}`);
       const report = api.comments.at(-1)?.body;
       expect(report).toContain('Removed from the merge queue');
-      expect(report).toContain(`Automatic iOS retry skipped (${reason})`);
+      if (logOnly) expect(report).not.toContain('Automatic iOS retry');
+      else expect(report).toContain(`Automatic iOS retry skipped (${reason})`);
       expect(report).not.toContain('station-ios-requeue');
     } finally {
       await api.close();
@@ -927,7 +1052,15 @@ it.each([
     cancelledOffset: 1000,
   },
   { name: 'a pending commit status', commitState: 'pending' },
-  { name: 'an uppercase webhook reason', event: { reason: 'FAILED_CHECKS' } },
+  {
+    name: 'an undocumented webhook reason',
+    event: { reason: 'vendor_reason' },
+  },
+  { name: 'no webhook reason', event: { reason: undefined } },
+  {
+    name: 'an active workflow with a skipped iOS job',
+    otherIos: 'skipped' as const,
+  },
 ])('requeues with $name', async (options) => {
   const api = await retryFixture(options);
   try {
@@ -937,6 +1070,133 @@ it.each([
     });
     expect(api.calls.filter(retryMutation)).toHaveLength(1);
     expect(api.comments.at(-1)?.body).toContain('Automatically re-queued');
+  } finally {
+    await api.close();
+  }
+});
+
+it.each([
+  { otherIos: 'classifying-then-skipped', result: 'enqueued' },
+  { otherIos: 'classifying-then-building', result: 'ios-busy' },
+  { otherIos: 'classifying', result: 'ios-classification-pending' },
+  {
+    otherIos: 'classifying-then-skipped',
+    failAfterClassification: true,
+    result: 'other-check-failed',
+  },
+] as const)(
+  'waits once for $otherIos and reports $result',
+  async ({ result, ...options }) => {
+    const api = await retryFixture(options);
+    const cwd = makeTempDir('station-ios-classifier-');
+    const preload = join(cwd, 'classification-timer.mjs');
+    writeFileSync(
+      preload,
+      `
+import timers from 'node:timers/promises';
+import { syncBuiltinESMExports } from 'node:module';
+const original = timers.setTimeout;
+timers.setTimeout = (delay, ...rest) => {
+  if (delay !== 90000) return original(delay, ...rest);
+  console.log('Fixture released the 90s classifier wait');
+  return Promise.resolve();
+};
+syncBuiltinESMExports();
+`,
+    );
+    try {
+      const { stdout } = await run(api, { cwd, preload, payload: api.payload });
+      expect(
+        stdout.match(/Fixture released the 90s classifier wait/g),
+      ).toHaveLength(1);
+      const jobReads = api.calls.filter(({ path }) =>
+        path.startsWith('/actions/runs/999/jobs?'),
+      );
+      expect(jobReads).toHaveLength(result === 'enqueued' ? 3 : 2);
+      expect(api.calls.filter(retryMutation)).toHaveLength(
+        result === 'enqueued' ? 1 : 0,
+      );
+      const report = api.comments.at(-1)?.body;
+      if (result === 'enqueued')
+        expect(report).toContain('Automatically re-queued');
+      else expect(report).toContain(`Automatic iOS retry skipped (${result})`);
+    } finally {
+      await api.close();
+    }
+  },
+);
+
+it.each([
+  {
+    name: 'a human queues the PR',
+    humanRequeuesAfterReservation: true,
+    reason: 'already-queued',
+  },
+  {
+    name: 'the app queues another PR',
+    appEntry: 'after-reservation' as const,
+    reason: 'app-retry-queued',
+  },
+])('declines after reserving when $name', async ({ reason, ...options }) => {
+  const api = await retryFixture(options);
+  try {
+    const { stdout } = await run(api, {
+      cwd: makeTempDir('station-ios-requeue-'),
+      payload: api.payload,
+    });
+    expect(api.calls.filter(retryMutation)).toHaveLength(0);
+    expect(writes(api.calls).map(({ method }) => method)).toEqual([
+      'POST',
+      'PATCH',
+    ]);
+    expect(stdout).toContain(`requeue declined: ${reason}`);
+    expect(api.comments.at(-1)?.body).toContain(
+      `Automatic iOS retry skipped (${reason})`,
+    );
+  } finally {
+    await api.close();
+  }
+});
+
+it.each([
+  { enqueueResult: 'error', reason: 'enqueue-api-error' },
+  { enqueueResult: 'unconfirmed', reason: 'enqueue-unconfirmed' },
+] as const)(
+  'consumes the reservation on $reason',
+  async ({ enqueueResult, reason }) => {
+    const api = await retryFixture({ enqueueResult });
+    const cwd = makeTempDir('station-ios-requeue-');
+    try {
+      const { stdout } = await run(api, { cwd, payload: api.payload });
+      await run(api, { cwd, payload: api.payload });
+      expect(api.calls.filter(retryMutation)).toHaveLength(1);
+      expect(writes(api.calls).map(({ method }) => method)).toEqual([
+        'POST',
+        'PATCH',
+      ]);
+      expect(stdout).toContain(`requeue declined: ${reason}`);
+      const report = api.comments.at(-1)?.body;
+      expect(report).toContain(
+        `<!-- station-ios-requeue ${QUEUED_HEAD} RFMQE_current -->`,
+      );
+      expect(report).toContain(`Automatic iOS retry skipped (${reason})`);
+      expect(report).not.toContain('Automatically re-queued');
+    } finally {
+      await api.close();
+    }
+  },
+);
+
+it('declines without a verified reservation response', async () => {
+  const api = await retryFixture({ unverifiedReservation: true });
+  try {
+    const { stdout } = await run(api, {
+      cwd: makeTempDir('station-ios-requeue-'),
+      payload: api.payload,
+    });
+    expect(api.calls.filter(retryMutation)).toHaveLength(0);
+    expect(writes(api.calls).map(({ method }) => method)).toEqual(['POST']);
+    expect(stdout).toContain('requeue declined: reservation-unverified');
   } finally {
     await api.close();
   }
@@ -1094,6 +1354,7 @@ describe.runIf(process.platform !== 'win32')(
           ),
         ).toBe(true);
         expect(body).toContain('fast-checks shard 2');
+        expect(body).not.toContain('Automatic iOS retry');
         expect(body).toContain('src-ui/Row.test.tsx :: row geometry @everyone');
         expect(body).toContain('AssertionError: actions wrapped under the row');
         // Untrusted names stay inside a literal block, so the mention is inert.

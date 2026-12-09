@@ -535,8 +535,10 @@ workflow run to the recorded removal and PR head. It reserves each of the
 two attempts in the app's report before calling GitHub. An app-origin enqueue
 can continue only when the app's report links it to the preceding automatic
 iOS retry. App-armed (`station-autoland`) PRs receive no automatic iOS retries.
-A busy merge-group iOS run skips this retry for good. The report gives the
-reason, so read it before requeuing manually. Convert the PR to draft to opt out.
+The job gives another merge group's iOS classifier one 90-second wait. A
+skipped iOS build leaves room for the retry. An active iOS build, unresolved
+classification, or existing app queue entry skips the retry for this removal.
+Read the report before requeuing manually. Convert the PR to draft to opt out.
 
 A conflict removal runs `git merge-tree` against current main without checking out
 the candidate: real conflicts are listed for the owner. A PR that merges cleanly
