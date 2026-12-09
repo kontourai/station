@@ -13,11 +13,11 @@
 }
 
 .standing-agent-list {
-  border-inline-end: 1px solid var(--k-border);
+  border-inline-end: 1px solid var(--k-line);
 }
 
 .standing-agent-inspector {
-  border-inline-start: 1px solid var(--k-border);
+  border-inline-start: 1px solid var(--k-line);
 }
 
 .standing-agent-conversation {
@@ -30,13 +30,13 @@
 
 .standing-agent-proposal {
   padding: var(--k-space-5);
-  border: 1px solid var(--k-border);
+  border: 1px solid var(--k-line);
   border-radius: var(--k-radius-md);
 }
 
 .standing-agent-routine {
   padding-block: var(--k-space-3);
-  border-block-start: 1px solid var(--k-border);
+  border-block-start: 1px solid var(--k-line);
 }
 
 .standing-agent-actions {
@@ -67,10 +67,10 @@
   .standing-agent-list,
   .standing-agent-inspector {
     border-inline: 0;
-    border-block-end: 1px solid var(--k-border);
+    border-block-end: 1px solid var(--k-line);
   }
 
   .standing-agent-conversation:has(.chat-workspace-pane) {
-    min-block-size: 75svh;
+    block-size: 75svh;
   }
 }
