@@ -113,6 +113,7 @@ async function installTransport(
         environmentId: ENVIRONMENT_ID,
         authentication: { scheme: 'bearer', protocolVersion: 1 },
         transports: { http: 1, sse: 1, websocket: 1 },
+        capabilities: { accessRequestMatchNumberV1: true },
         compatibility: E2E_STATION_COMPATIBILITY,
       }),
     }),

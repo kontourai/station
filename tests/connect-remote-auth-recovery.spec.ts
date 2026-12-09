@@ -117,6 +117,7 @@ for (const fixture of [
           expect(request.postDataJSON()).toMatchObject({
             offerId: '',
             proof: PAIRING_CODE,
+            showsMatchNumber: true,
           });
           return route.fulfill({
             status: 202,
@@ -127,6 +128,8 @@ for (const fixture of [
               offerId: 'offer-clean-remote',
               deviceName: 'Clean remote',
               source: 'pairing-code',
+              status: 'pending',
+              matchNumber: '482913',
               expiresAt: Date.now() + 60_000,
             },
           });
@@ -141,6 +144,7 @@ for (const fixture of [
               environmentId: ENVIRONMENT_ID,
               authentication: { scheme: 'bearer', protocolVersion: 1 },
               transports: { http: 1, sse: 1, websocket: 1 },
+              capabilities: { accessRequestMatchNumberV1: true },
               compatibility: {
                 serverVersion: '0.4.1',
                 protocolVersion: 1,

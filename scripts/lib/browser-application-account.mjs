@@ -163,6 +163,7 @@ export async function browserRequestBoundApplicationDevice(offer) {
     offerId: offer.offerId,
     proof: offer.proof,
     deviceName: 'Bound encrypted account lab browser',
+    showsMatchNumber: true,
   };
   const url = `${state.input.apiBase}/.well-known/station/v1/pairing/request`;
   const headers = await state.client.headers(state.continuation, {
@@ -534,15 +535,21 @@ export async function browserRequestCookieDevice(input) {
       offerId: input.offerId,
       proof: input.proof,
       deviceName: 'HTTPS cookie adoption browser',
+      showsMatchNumber: true,
     }),
     redirect: 'error',
   });
   const body = await response.json();
-  if (response.status !== 202 || typeof body.requestId !== 'string')
+  if (
+    response.status !== 202 ||
+    typeof body.requestId !== 'string' ||
+    typeof body.matchNumber !== 'string' ||
+    !/^[0-9]{6}$/.test(body.matchNumber)
+  )
     throw new Error(
       `Cookie browser pairing request failed: ${response.status}`,
     );
-  return { requestId: body.requestId };
+  return { requestId: body.requestId, matchNumber: body.matchNumber };
 }
 
 export async function browserExchangeCookieDevice(input) {

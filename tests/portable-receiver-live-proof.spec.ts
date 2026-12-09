@@ -582,6 +582,7 @@ async function buildFixture(): Promise<ProofFixture> {
     {
       body: {
         deviceName: 'Portable proof controller',
+        showsMatchNumber: true,
         offerId: offerData.offerId,
         proof: offerData.challenge,
       },
@@ -598,7 +599,10 @@ async function buildFixture(): Promise<ProofFixture> {
     `/api/pairing/requests/${encodeURIComponent(
       requestData.requestId as string,
     )}/confirm`,
-    { headers: operatorHeaders(receiverOperator) },
+    {
+      headers: operatorHeaders(receiverOperator),
+      body: { matchNumber: requestData.matchNumber },
+    },
   );
   expect(confirmed.status, JSON.stringify(confirmed.payload)).toBe(200);
   const exchanged = await api(
@@ -2014,6 +2018,7 @@ test.describe
         {
           body: {
             deviceName: 'Claim-proof second grant',
+            showsMatchNumber: true,
             offerId: offerData.offerId,
             proof: offerData.challenge,
           },
@@ -2029,7 +2034,10 @@ test.describe
         current.receiver.api,
         'POST',
         `/api/pairing/requests/${encodeURIComponent(requestData.requestId as string)}/confirm`,
-        { headers: operatorHeaders(current.receiverOperator) },
+        {
+          headers: operatorHeaders(current.receiverOperator),
+          body: { matchNumber: requestData.matchNumber },
+        },
       );
       expect(confirmed.status, JSON.stringify(confirmed.payload)).toBe(200);
       const exchanged = await api(

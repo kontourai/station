@@ -15,6 +15,11 @@ import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
+import {
+  type DevicePairingAccessRequestResponse,
+  MATCH_NUMBER_PATTERN,
+  PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+} from '@kontourai/station-contracts/environment-security';
 import { expect, type Page } from '@playwright/test';
 import {
   findFreePortBlock,
@@ -758,6 +763,25 @@ export async function createTaskFromProject(
     (url) => url.pathname === `/tasks/${encodeURIComponent(taskId)}`,
   );
   return taskId;
+}
+
+export async function requestGuestBrowserAccess(page: Page) {
+  const receipt = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname ===
+        PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+  );
+  await page
+    .getByRole('button', { name: 'Request access', exact: true })
+    .click();
+  const response = await receipt;
+  expect(response.status()).toBe(202);
+  const { requestId, matchNumber } =
+    (await response.json()) as DevicePairingAccessRequestResponse;
+  expect(requestId).toEqual(expect.any(String));
+  expect(matchNumber).toMatch(MATCH_NUMBER_PATTERN);
+  return { requestId, matchNumber };
 }
 
 export async function pairBrowserDevice(
