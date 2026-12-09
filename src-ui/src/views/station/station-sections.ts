@@ -9,6 +9,9 @@ import type { StationSection } from '../../types';
  * together.
  */
 export const STATION_PATH = '/station';
+export const STATION_FLEET_PATH = `${STATION_PATH}/fleet`;
+export const STATION_FLEET_PREVIEW = 'station-fleet-dashboard';
+export const STATION_FLEET_LABEL = 'Stations (Execution hosts)';
 
 export type StationScope = 'station' | 'device';
 
@@ -21,6 +24,12 @@ interface StationSectionDefinition {
 
 export const STATION_SECTIONS: readonly StationSectionDefinition[] = [
   { id: 'overview', path: STATION_PATH, label: 'Overview', scope: null },
+  {
+    id: 'fleet',
+    path: STATION_FLEET_PATH,
+    label: STATION_FLEET_LABEL,
+    scope: null,
+  },
   {
     id: 'devices',
     path: `${STATION_PATH}/devices`,
@@ -53,6 +62,15 @@ export function stationSectionPath(section: StationSection): string {
 
 export function stationSectionLabel(section: StationSection): string {
   return STATION_SECTIONS.find((entry) => entry.id === section)!.label;
+}
+
+export function visibleStationSection(
+  section: StationSection,
+  flags: ReadonlySet<string>,
+): StationSection {
+  return section === 'fleet' && !flags.has(STATION_FLEET_PREVIEW)
+    ? 'overview'
+    : section;
 }
 
 /** The section an address names, or null when it is not a Station page address. */

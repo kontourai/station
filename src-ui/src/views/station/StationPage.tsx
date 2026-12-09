@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import {
   PageEyebrowTrail,
   PageHeaderScope,
   usePageHeader,
 } from '../../components/page-frame';
+import { SkeletonBlock } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import type { StationSection } from '../../types';
 import { StationDevices } from './StationDevices';
 import { StationIdentityLine } from './StationIdentityLine';
@@ -14,12 +17,21 @@ import { StationOtherStations } from './StationOtherStations';
 import { StationOverview } from './StationOverview';
 import { StationPeople } from './StationPeople';
 import { StationSaved } from './StationSaved';
-import { STATION_PATH, stationSectionLabel } from './station-sections';
+import {
+  STATION_PATH,
+  stationSectionLabel,
+  visibleStationSection,
+} from './station-sections';
 import './station.css';
+
+const loadStationFleet = () => import('./StationFleet');
+const FLEET_SURFACE = { id: 'station-fleet', label: 'Station Fleet' };
 
 /** What each section says it is, under its title. */
 function sectionSubtitle(section: StationSection, name: string): string {
   switch (section) {
+    case 'fleet':
+      return 'See where work runs and how each Station is doing.';
     case 'devices':
       return `Phones, browsers and the station CLI that can use ${name}. Kept on ${name}, so every device sees the same list.`;
     case 'people':
@@ -39,8 +51,13 @@ function sectionSubtitle(section: StationSection, name: string): string {
  * the two scopes apart; on a phone the overview holds the section list and
  * each section is its own screen with a way back.
  */
-export function StationPage({ section }: { section: StationSection }) {
+export function StationPage({
+  section: requested,
+}: {
+  section: StationSection;
+}) {
   const { navigate } = useNavigation();
+  const section = visibleStationSection(requested, useSurfaceVisibilityFlags());
   const isMobile = useIsMobile();
   const name = useThisStationName() ?? 'This Station';
   const [renaming, setRenaming] = useState(false);
@@ -81,6 +98,14 @@ export function StationPage({ section }: { section: StationSection }) {
             phone={isMobile}
             renaming={renaming}
             onRenameDone={() => setRenaming(false)}
+          />
+        ) : section === 'fleet' ? (
+          <LazyBoundary
+            load={loadStationFleet}
+            componentProps={{}}
+            surface={FLEET_SURFACE}
+            pending={<SkeletonBlock label="Loading Station Fleet" />}
+            shareAcrossMounts
           />
         ) : section === 'devices' ? (
           <StationDevices />
