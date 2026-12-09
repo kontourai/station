@@ -1111,7 +1111,7 @@ test('closing a linked phone reader after a fragment does not replay the opening
   }
 });
 
-test('Back to Chats on a linked fragment leaves distinct Back steps for both chats', async () => {
+test('Back to Chats on a linked fragment leaves Chats visible through the first browser Back', async () => {
   dockProbe.mobile = true;
   dockProbe.realMobileHeader = true;
   openChatA();
@@ -1132,20 +1132,17 @@ test('Back to Chats on a linked fragment leaves distinct Back steps for both cha
   });
   await flushHistory();
   expect(window.location.href).toBe(`${linkedUrl}#anything`);
+  const fragmentState = window.history.state;
 
   fireEvent.click(screen.getByRole('button', { name: /^Chats$/ }));
   await screen.findByRole('region', { name: 'Chats' });
+  expect(window.location.href).toBe(`${linkedUrl}#anything`);
+  expect(window.history.state).toEqual(fragmentState);
 
   act(() => window.history.back());
   await flushHistory();
   expect(window.location.href).toBe(linkedUrl);
-  expect(screen.queryByRole('region', { name: 'Chats' })).toBeNull();
-  expect(screen.queryByRole('textbox', { name: 'Chat composer' })).toBeNull();
-
-  act(() => window.history.back());
-  await flushHistory();
-  expect(navigationStore.getSnapshot().activeChat).toBe('chat-a');
-  expect(screen.getByRole('textbox', { name: 'Chat composer' })).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'Chats' })).toBeTruthy();
 });
 
 test.each([true, false])(

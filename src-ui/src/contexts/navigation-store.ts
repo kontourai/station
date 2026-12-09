@@ -6,7 +6,6 @@ import { MAX_WORKSPACE_PANE_IDENTITY_SEGMENT_LENGTH } from '@kontourai/station-c
 import { getLegacyPathRedirect } from '../app-shell/routing';
 import {
   adoptDialogFragmentEntry,
-  DIALOG_FRAGMENT_SOURCE_INDEX_KEY,
   DIALOG_HISTORY_KEY,
   DIALOG_INDEXED_KEY,
   MOBILE_READER_HISTORY_PREFIX,
@@ -83,6 +82,8 @@ export const LAST_PROJECT_LAYOUT_KEY = 'lastProjectLayout';
 const LAYOUT_TAB_MEMORY_KEY = 'station-layout-tabs';
 const NAVIGATION_INDEX_KEY = '__stationNavigationIndex';
 const TRANSCRIPT_CHAT_LINK_KEY = '__stationTranscriptChatLink';
+export const TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY =
+  '__stationTranscriptChatFragmentSourceIndex';
 
 export function isTranscriptChatLinkEntry(): boolean {
   return (
@@ -109,7 +110,8 @@ export function navigationEntryIndex(value: unknown): number | undefined {
 /** A fragment has its own Back step but still shows the source reader. */
 export function readerNavigationEntryIndex(value: unknown): number | undefined {
   return (
-    historyIndex(value, DIALOG_FRAGMENT_SOURCE_INDEX_KEY) ?? historyIndex(value)
+    historyIndex(value, TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY) ??
+    historyIndex(value)
   );
 }
 
@@ -532,7 +534,7 @@ class NavigationStore {
             {
               ...state,
               [TRANSCRIPT_CHAT_LINK_KEY]: true,
-              [DIALOG_FRAGMENT_SOURCE_INDEX_KEY]:
+              [TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY]:
                 readerNavigationEntryIndex(linkedSource) ?? this.historyIndex,
             },
             true,
@@ -1074,6 +1076,7 @@ class NavigationStore {
     // out of the navigation (observed from New Chat's Connect repair).
     // A transcript link and its source share the mobile reader's Inbox boundary.
     const marker = nextHistoryState[DIALOG_HISTORY_KEY];
+    delete nextHistoryState[TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY];
     if (options?.transcriptChatLink) {
       nextHistoryState[TRANSCRIPT_CHAT_LINK_KEY] = true;
     } else {

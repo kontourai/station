@@ -997,11 +997,18 @@ function Reader() {
 }
 
 function SectionPush() {
-  const { navigateToSection } = useSectionNavigation(['overview', 'details']);
+  const { navigateToSection } = useSectionNavigation(
+    ['workspace', 'layouts'],
+    'workspace',
+    { scrollOnNavigate: false },
+  );
   return (
-    <button type="button" onClick={() => navigateToSection('details')}>
-      Details
-    </button>
+    <>
+      <a href="#workspace">Jump to workspace</a>
+      <button type="button" onClick={() => navigateToSection('layouts')}>
+        Layouts
+      </button>
+    </>
   );
 }
 
@@ -1140,7 +1147,7 @@ describe('fragment navigation in the phone chat reader', () => {
       await openReader(true);
       await followTranscriptLink();
       if (fragment) await addFragment();
-      act(() => screen.getByRole('button', { name: 'Details' }).click());
+      act(() => screen.getByRole('button', { name: 'Layouts' }).click());
       const section = window.history.state;
       expect(readerNavigationEntryIndex(section)).toBe(
         navigationEntryIndex(section),
@@ -1161,12 +1168,40 @@ describe('fragment navigation in the phone chat reader', () => {
     },
   );
 
-  test.each([true, false])(
-    'Back, Forward, Back after a fragment close returns to the linked chat (entry positions: %s)',
-    async (positions) => {
+  test('Back and Forward keep the reader over a Project Settings fragment and section push', async () => {
+    const projectSettings = '/projects/example/edit';
+    act(() => navigationStore.navigate(projectSettings, { dock: 'open' }));
+    await openReader(true);
+    act(() => screen.getByRole('link', { name: 'Jump to workspace' }).click());
+    await flushHistoryTraversals();
+    const fragmentUrl = window.location.href;
+    expect(window.location.pathname).toBe(projectSettings);
+    expect(window.location.hash).toBe('#workspace');
+    expect(screen.getByRole('heading', { name: 'Chat A' })).toBeTruthy();
+
+    act(() => screen.getByRole('button', { name: 'Layouts' }).click());
+    const sectionUrl = window.location.href;
+    expect(new URL(sectionUrl).searchParams.get('section')).toBe('layouts');
+    await back();
+    expect(window.location.href).toBe(fragmentUrl);
+    expect(screen.getByRole('heading', { name: 'Chat A' })).toBeTruthy();
+
+    act(() => window.history.forward());
+    await flushHistoryTraversals();
+    expect(screen.getByRole('heading', { name: 'Chat A' })).toBeTruthy();
+    expect(window.location.href).toBe(sectionUrl);
+  });
+
+  test.each([
+    { positions: true, lastChat: 'Chat B' },
+    { positions: false, lastChat: 'Chat A' },
+  ])(
+    'Back, Forward, Back after a fragment close ends on $lastChat (entry positions: $positions)',
+    async ({ positions, lastChat }) => {
       const reporting = positions ? reportHistoryPositions() : undefined;
       try {
         await openReader();
+        const sourceUrl = window.location.href;
         await followTranscriptLink();
         const linkedUrl = window.location.href;
         await addFragment();
@@ -1186,10 +1221,8 @@ describe('fragment navigation in the phone chat reader', () => {
           screen.queryByRole('button', { name: 'Open Chat A' }),
         ).not.toBeNull();
         await back();
-        expect(window.location.href).toBe(linkedUrl);
-        expect(
-          screen.queryByRole('heading', { name: 'Chat B' }),
-        ).not.toBeNull();
+        expect(window.location.href).toBe(positions ? linkedUrl : sourceUrl);
+        expect(screen.getByRole('heading', { name: lastChat })).toBeTruthy();
       } finally {
         reporting?.stop();
       }

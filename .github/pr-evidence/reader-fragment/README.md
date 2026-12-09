@@ -18,8 +18,6 @@ A second run on the fix opened A from the Agents page. B stayed visible with
 the fragment and after the first Back. The next Back returned to A on Agents,
 and the third returned to Chats.
 
-The later re-check used the same saved chats at 390 × 844. The dock control
-showed Chats after opening A, following the link to B, and adding `#anything`.
-On `faa06b324`, both subsequent Back presses left Chats on screen. With the
-follow-up fix, the first Back opened B without the fragment and the second
-opened A. Forward from B showed Chats again, and Back returned to B.
+The run at `faa06b324` also used the dock's **Back to Chats** control after
+following the link to B and adding `#anything`. The first browser Back
+removed the fragment while Chats stayed visible. The PR retains that behavior.

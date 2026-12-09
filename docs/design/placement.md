@@ -288,26 +288,28 @@ every other route. These rules make it a region rather than a special case
     uses the linked chat's index to choose the slide direction, so a fragment
     change alone does not leave a slide pending.
 
-    The phone reader's **Back to Chats** control on a linked fragment makes
-    that entry show Chats. Back reopens the linked chat without the fragment.
-    Back again returns to the source chat. Forward onto the dismissal shows
-    Chats and keeps the linked entry available on the next Back.
+    Fragments on ordinary reader entries get the layer stamp alone. A
+    lightweight section push preserves the layer marker and its traversal
+    stamps. It borrows the navigation index and drops the indexed-entry and
+    reader source-index fields. Closing the reader on that copy assigns a new
+    index so Back can consult a registered navigation guard.
 
-    A lightweight section push copies the navigation index and the layer
-    marker. It drops the stamps for an indexed reader entry. Closing the
-    reader on that copy assigns a new index so Back can consult a registered
-    navigation guard.
+    **Known limits**
 
-    Fragments on ordinary reader entries get the layer stamp alone. The same
-    applies when another dialog is stacked over a linked reader. The dialog
-    stays open, and the fragment carries no transcript-link flag, so the
-    reader underneath can fall back to the source chat.
+    - A dialog stacked above a linked reader owns its fragment. The dialog
+      stays open, and the reader underneath can fall back to the source chat.
+    - **Back to Chats** on a linked fragment shows Chats and leaves the history
+      entry in place. The first browser Back removes the fragment. Chats stays
+      on screen.
+    - In browsers that cannot report entry positions, Back, Forward, Back
+      after closing a linked fragment can skip the linked chat on the last
+      Back and land on the source chat.
 
     Where the browser reports where entries sit (the Navigation API), two more
     rules apply. A traversal that lands below a layer's own entry (a jump of
     several entries) has left that layer and every layer stacked on it, whatever
     the landed entry carries; an entry that carries the top layer's marker is
-    still that layer's, wherever it sits. The same-URL entry of a layer that has
+    still that layer's, wherever it sits. And the entry of a layer that has
     closed is marked closed, on the entry itself, the first time a traversal
     lands on it: every later landing is carried on in the direction of travel,
     forward when it came from below and an entry follows, back otherwise, so
@@ -2190,10 +2192,9 @@ Pending opens cannot replace a later selection or New chat draft. Cross-project
 routing occurs only after the reader's focus guard accepts the destination.
 
 The Chats list and reader stay mounted while switching between them, preserving
-list position, the search, and unsent composer text. On a linked fragment,
-**Back to Chats** closes the linked reader and browser Back reopens it.
-Collapse and reopen retain the selected view. Browser Back past the reader's
-own entry returns to Chats, including after a direct link or reload.
+list position, the search, and unsent composer text. Collapse and reopen retain
+the selected view. Browser Back returns a phone reader to the Chats list even
+after a direct link or reload; reopening it restores its canonical chat identity.
 Late send admission does not select a chat the reader has left. A collapsed chat retains its title and actions. Activating
 a chat command in the collapsed header reveals the dock. A new conversation
 URL reveals its reader. A covered reader
