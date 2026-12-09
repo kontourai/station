@@ -82,6 +82,9 @@ export function RegistryMcpServerFacts({
           </p>
         )
       )}
+      {listing.qualification.summary && (
+        <p className="page__subtitle">{listing.qualification.summary}</p>
+      )}
       <details>
         <summary>Details</summary>
         <dl className="registry-mcp__facts">
@@ -102,9 +105,6 @@ export function RegistryMcpServerFacts({
           <dt>Checked</dt>
           <dd>{checkedOn ?? 'Not checked by Station'}</dd>
         </dl>
-        {listing.qualification.summary && (
-          <p className="page__subtitle">{listing.qualification.summary}</p>
-        )}
       </details>
     </div>
   );

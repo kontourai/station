@@ -9,6 +9,8 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import curation from '../../../packages/shared/src/curated/station-mcp-subregistry.json';
+import type { RegistryItem } from '../components/registry/registryCatalogModel';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { AddToolServerDialog } from '../views/integrations/AddToolServerDialog';
 
@@ -29,18 +31,39 @@ const server = {
   enabled: false,
 };
 
-function mount(failSecure = false) {
+function mount({
+  failSecure = false,
+  catalogue,
+}: {
+  failSecure?: boolean;
+  catalogue?: RegistryItem[];
+} = {}) {
   const calls: Array<{ path: string; body: unknown }> = [];
   _setApiBase('http://station.test');
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
-      const path = new URL(url).pathname;
+      const path = new URL(url).pathname.replace(/^\/api(?=\/)/, '');
       calls.push({
         path,
         body: init?.body ? JSON.parse(String(init.body)) : undefined,
       });
       switch (path) {
+        case '/registry/integrations':
+          return Response.json({ success: true, data: catalogue ?? [] });
+        case '/registry/sources':
+          return Response.json({ success: true, data: [] });
+        case '/registry/integrations/review':
+          return Response.json({
+            success: true,
+            data: {
+              execution: {
+                transport: 'http',
+                endpoint: 'https://tools.example.test/mcp',
+              },
+              revision: 'fixture-revision',
+            },
+          });
         case '/integrations/reviewed':
         case '/integrations/reports/environment':
         case '/integrations/reports/reconnect':
@@ -63,7 +86,7 @@ function mount(failSecure = false) {
     <NavigationProvider>
       <QueryClientProvider client={client}>
         <AddToolServerDialog
-          initialTab="own"
+          initialTab={catalogue ? 'list' : 'own'}
           onClose={vi.fn()}
           onOpen={vi.fn()}
         />
@@ -117,7 +140,7 @@ test('asks which pasted server to add and runs the local check only after explic
 });
 
 test('clears rejected paste and evicts secure values after a failed write without checking', async () => {
-  const { calls, client } = mount(true);
+  const { calls, client } = mount({ failSecure: true });
   pasteConfig(
     `{"mcpServers":{"reports":{"command":"fixture-tool","env":{"TOKEN":"${accountSentinel}"}}},`,
   );
@@ -150,4 +173,82 @@ test('clears rejected paste and evicts secure values after a failed write withou
     ),
   ).not.toContain(accountSentinel);
   expect(screen.queryByLabelText('TOKEN secret value')).toBeNull();
+});
+
+const github = curation.servers.find(
+  ({ server }) => server.name === 'io.github.github/github-mcp-server',
+);
+if (!github) throw new Error('The bundled GitHub catalogue entry is missing');
+
+const githubQualification = github._meta['ai.kontour.station/curation'];
+const catalogueItem = (
+  displayName: string,
+  state: NonNullable<RegistryItem['mcpServer']>['qualification']['state'],
+): RegistryItem => ({
+  id: displayName.toLowerCase().replaceAll(' ', '-'),
+  displayName,
+  installed: false,
+  toolOrigin: { kind: 'station', registryId: 'station' },
+  mcpServer: {
+    name: github.server.name,
+    version: github.server.version,
+    schema: github.server.$schema,
+    authMode:
+      state === 'setup-required' ? 'pre-registered-required' : 'unknown',
+    qualification: {
+      state,
+      summary:
+        state === 'setup-required'
+          ? githubQualification.summary
+          : state === 'blocked'
+            ? 'This service has paused new connections.'
+            : undefined,
+    },
+    unavailable: [],
+  },
+});
+
+test('From the list shows all four qualification labels and explains a blocked entry', async () => {
+  mount({
+    catalogue: [
+      catalogueItem('Checked fixture', 'qualified'),
+      catalogueItem('GitHub', 'setup-required'),
+      catalogueItem('Unchecked fixture', 'unqualified'),
+      catalogueItem('Blocked fixture', 'blocked'),
+    ],
+  });
+
+  expect(await screen.findByText('Checked by Station')).toBeTruthy();
+  expect(screen.getByText('Needs your own sign-in app')).toBeTruthy();
+  expect(screen.getByText('Not checked by Station')).toBeTruthy();
+  expect(screen.getByText('Not available yet')).toBeTruthy();
+  expect(
+    screen.getByText('This service has paused new connections.'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Blocked fixture/ })).toBeNull();
+});
+
+test('GitHub explains the sign-in app and remote token limit before Add', async () => {
+  const { calls } = mount({
+    catalogue: [catalogueItem('GitHub', 'setup-required')],
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /GitHub/ }));
+
+  expect(screen.getByRole('heading', { name: 'About' })).toBeTruthy();
+  expect(
+    screen.getByText(/GitHub doesn't let Station register itself/),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(/Station can't keep one for a remote server yet/),
+  ).toBeTruthy();
+  expect(screen.getByLabelText('Client ID').getAttribute('type')).toBe(
+    'password',
+  );
+  expect(
+    screen.getByText(/value stays with the selected secret store/),
+  ).toBeTruthy();
+  await waitFor(() =>
+    expect(calls.some(({ path }) => path.endsWith('/review'))).toBe(true),
+  );
+  expect(calls.every(({ body }) => body === undefined)).toBe(true);
 });
