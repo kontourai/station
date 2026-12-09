@@ -53,6 +53,7 @@ import {
   mcpNegotiationDuration,
   mcpNegotiations,
 } from '../../telemetry/metrics.js';
+import { STATION_BROWSER_MCP_SERVER_ID } from '../../tools/station-browser-policy.js';
 import {
   builtinStationApiServerId,
   isBuiltinStationControl,
@@ -442,6 +443,32 @@ function recordFailedToolLoadStatus(
 }
 
 /**
+ * #5997: an Agent's `tools.mcpServers` entry, read from the tool catalog.
+ * `undefined` means the entry names the built-in `station-browser` server
+ * and the catalog holds no integration under that id: the built-in is
+ * delivered in-process to the engines that get it, never loaded from here.
+ * A catalog integration that reuses the id still loads (and fails) as itself,
+ * so the browser's own squatting checks keep seeing it; a program defect
+ * still surfaces.
+ */
+async function loadListedIntegration(
+  configLoader: ConfigLoader,
+  id: string,
+): Promise<ToolDef | undefined> {
+  try {
+    return await configLoader.loadIntegration(id);
+  } catch (error) {
+    if (
+      id !== STATION_BROWSER_MCP_SERVER_ID ||
+      isLoaderProgrammingFailure(error) ||
+      (await configLoader.hasIntegration(id))
+    )
+      throw error;
+    return undefined;
+  }
+}
+
+/**
  * Load tools for an agent (regular tools + MCP tools)
  */
 export async function loadAgentTools(
@@ -483,8 +510,22 @@ export async function loadAgentTools(
     try {
       const toolId = entry;
       claim = custody.acquire(toolId, 'managed');
-      const toolDef = await configLoader.loadIntegration(entry);
+      const toolDef = await loadListedIntegration(configLoader, entry);
       if (!claim.isCurrent()) throw new MCPLocalCustodyError('stale');
+      if (toolDef === undefined) {
+        // No status at all, not a stale failure from an earlier load: health
+        // reads its absence as the built-in (`isUnloadedBuiltinBrowserEntry`).
+        mcpConnectionStatus.delete(toolId);
+        integrationMetadata.delete(toolId);
+        // #5997: the built-in browser server, listed by name. It is not a
+        // catalog integration and Station's own engine never receives it, so
+        // there is nothing to load and nothing failed.
+        logger.debug('Agent lists a built-in server that is not loaded here', {
+          agent: agentSlug,
+          toolId,
+        });
+        continue;
+      }
 
       if (toolDef.enabled === false) {
         mcpConnectionStatus.set(toolId, { connected: false });

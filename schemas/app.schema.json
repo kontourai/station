@@ -340,6 +340,21 @@
       "type": "string",
       "description": "Source URL for the agents/skills/plugins registry catalog."
     },
+    "modelConnectionFallbacks": {
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": { "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$" },
+      "additionalProperties": {
+        "type": "array",
+        "maxItems": 8,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
+        }
+      },
+      "description": "Operator-configured list of fallback Model Connection IDs for each primary connection. Station tries them in order when the Provider failover preview is enabled."
+    },
     "defaultLLMProvider": {
       "type": "string",
       "description": "Default connected provider used to resolve LLM model options."
