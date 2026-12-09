@@ -1011,6 +1011,16 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expect.poll(() => shell.executionRequests.length).toBe(1);
     const header = page.locator('.chat-workspace-header');
     const more = header.getByRole('button', { name: 'More', exact: true });
+    const openMenuItem = async (name: string) => {
+      const item = page.getByRole('menuitem', { name, exact: true });
+      await expect(async () => {
+        // The overflow closes when a loaded row changes the menu's height.
+        if ((await more.getAttribute('aria-expanded')) !== 'true')
+          await more.click();
+        await expect(item).toBeVisible({ timeout: 1_000 });
+      }).toPass({ timeout: 10_000 });
+      return item;
+    };
     await more.click();
     const blockedSwitch = page.getByRole('menuitem', { name: /Switch agent/ });
     await expect(blockedSwitch).toHaveAttribute('aria-disabled', 'true');
@@ -1051,16 +1061,26 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await fork.getByRole('button', { name: 'Cancel fork' }).click();
     await expect(fork).toBeHidden();
 
+    const reloadWithResolution = async () => {
+      const workStateReady = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+            '/api/conversations/work-state' &&
+          response.request().method() === 'GET' &&
+          response.ok(),
+      );
+      await page.reload();
+      await workStateReady;
+      await expect(transcriptLocator(page)).toContainText(reply);
+    };
     conversationResolution = true;
-    await page.reload();
-    await expect(transcriptLocator(page)).toContainText(reply);
-    await more.click();
+    await reloadWithResolution();
+    const markDone = await openMenuItem('Mark done');
     await expect(
       page.getByRole('menuitem', { name: 'Chat settings' }),
     ).toHaveCount(0);
-    await page.getByRole('menuitem', { name: 'Mark done' }).click();
-    await more.click();
-    await page.getByRole('menuitem', { name: 'Reopen' }).click();
+    await markDone.click();
+    await (await openMenuItem('Reopen')).click();
     await more.click();
     await page.getByRole('menuitem', { name: 'Details' }).click();
     const details = page.getByRole('dialog', { name: 'This chat' });
@@ -1077,10 +1097,8 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expect(
       details.getByRole('button', { name: 'Work', exact: true }),
     ).toBeVisible();
-    await page.reload();
-    await expect(transcriptLocator(page)).toContainText(reply);
-    await more.click();
-    await page.getByRole('menuitem', { name: 'Details' }).click();
+    await reloadWithResolution();
+    await (await openMenuItem('Details')).click();
     await expect(setup).toHaveAttribute('aria-expanded', 'false');
     await setup.click();
     await details.getByRole('button', { name: 'Switch agent…' }).click();
@@ -1231,12 +1249,11 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
           exact: true,
         }),
       });
-      await turn.hover();
       await turn
         .getByRole('button', {
           name: answerAction ? 'More answer actions' : 'More message actions',
         })
-        .click();
+        .press('Enter');
       await page.getByRole('menuitem', { name: action }).click();
 
       await expect
