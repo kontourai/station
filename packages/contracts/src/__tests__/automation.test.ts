@@ -20,14 +20,20 @@ describe('@kontourai/station-contracts/automation', () => {
     expect(subpath.AUTOMATION_SCHEMA_VERSION).toBe(1);
   });
 
-  it('starts the GitHub allow-list at completed workflow runs only', () => {
+  it('publishes item poll events while keeping the GitHub webhook allow-list workflow-only', () => {
+    const eventTypes = [
+      'github.workflow_run.completed',
+      'github.issue.opened',
+      'github.pull_request.opened',
+    ] as const;
     expect(subpath.GITHUB_AUTOMATION_EVENT_ALLOWLIST).toEqual({
       workflow_run: ['completed'],
     });
-    expect(Object.keys(subpath.AUTOMATION_EVENT_FIELDS)).toEqual([
-      'github.workflow_run.completed',
-    ]);
-    expectTypeOf<AutomationEventType>().toEqualTypeOf<'github.workflow_run.completed'>();
+    expect(subpath.AUTOMATION_EVENT_TYPES).toEqual(eventTypes);
+    expect(Object.keys(subpath.AUTOMATION_EVENT_FIELDS)).toEqual(eventTypes);
+    expectTypeOf<AutomationEventType>().toEqualTypeOf<
+      (typeof eventTypes)[number]
+    >();
   });
 
   it('keeps the delivery outcome union closed', () => {
