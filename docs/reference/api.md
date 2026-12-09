@@ -418,8 +418,9 @@ For Projects that resolve to worktree mode, `worktreeBase` is `commit` when
 HEAD resolves to a commit and `no-commits` when it does not, as with a new
 repository or an orphan branch. `unchecked` covers a folder without a
 repository, a read that is refused or fails, a busy repository, and a read
-that reaches its deadline. Shared mode omits the field. The composer blocks
-Start on `no-commits` and rechecks while blocked.
+that reaches its deadline. Shared workspace mode and shared member reads
+omit the field. The composer blocks Start on `no-commits` when the draft runs
+on this Station and rechecks while the blocked composer is visible.
 
 The person's personal per-engine approval default is queued for a chat's
 first send as before (with its account namespace, so offline replay and

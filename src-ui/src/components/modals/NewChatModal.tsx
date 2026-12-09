@@ -34,6 +34,7 @@ import { useConfig } from '../../contexts/ConfigContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import {
   resolveStartContextFromProjectSlug,
+  useWorktreeBaseRefresh,
   worktreeBaseNoteForStation,
 } from '../../hooks/startContext';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
@@ -1613,6 +1614,10 @@ export function NewChatModal({
     ),
   );
   const worktreeBaseNote = worktreeBaseNoteForEnvironment(startEnvironmentId);
+  useWorktreeBaseRefresh(
+    showStart && historyActive && Boolean(worktreeBaseNote),
+    selectionModel.refetchProjectChatDefaults,
+  );
   const canStart =
     !worktreeBaseNote &&
     (Boolean(prompt.trim()) || Boolean(experience) || contextSelected) &&

@@ -17,6 +17,7 @@ import {
 } from '../../contexts/ProjectsContext';
 import {
   resolveStartContextFromProjectSlug,
+  useWorktreeBaseRefresh,
   worktreeBaseNoteForStation,
 } from '../../hooks/startContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
@@ -615,6 +616,11 @@ export function HomeStartComposer({
       stationFor(target),
     );
   const worktreeBaseNote = worktreeBaseNoteFor(signInTarget?.agent ?? agent);
+  const composerHidden = !projectSlug && dockHoldsComposer;
+  useWorktreeBaseRefresh(
+    !composerHidden && Boolean(worktreeBaseNote),
+    selection.refetchProjectChatDefaults,
+  );
   const canStart =
     !worktreeBaseNote &&
     Boolean(prompt.trim()) &&
@@ -856,7 +862,7 @@ export function HomeStartComposer({
       ? 'Start your first conversation'
       : undefined;
   const startSurface = (
-    <div hidden={!projectSlug && dockHoldsComposer}>
+    <div hidden={composerHidden}>
       <StartComposer
         compact={compact}
         heading={firstHeading}

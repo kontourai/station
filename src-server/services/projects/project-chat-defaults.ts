@@ -63,9 +63,16 @@ const MAX_ENTRIES = 256;
 const MAX_MODELS_PER_ENTRY = 16;
 const WORKTREE_BASE_TIMEOUT_MS = 1_500;
 const WORKTREE_BASE_GIT_TIMEOUT_MS = 750;
+const WORKTREE_BASE_READ_TIMEOUT_MS = 2_000;
+const WORKTREE_BASE_TTL_MS = 1_000;
+const MAX_WORKTREE_BASE_ANSWERS = 256;
 
 type WorktreeBase = NonNullable<ProjectChatDefaultsView['worktreeBase']>;
 const worktreeBaseReads = new Map<string, Promise<WorktreeBase>>();
+const worktreeBaseAnswers = new Map<
+  string,
+  { value: WorktreeBase; expiresAt: number }
+>();
 
 async function checkWorktreeBase(
   folder: string,
@@ -73,18 +80,37 @@ async function checkWorktreeBase(
 ): Promise<WorktreeBase> {
   const root = await realpath(folder);
   signal.throwIfAborted();
+  const cached = worktreeBaseAnswers.get(root);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  worktreeBaseAnswers.delete(root);
   const pending = worktreeBaseReads.get(root);
   if (pending) return pending;
 
+  // A caller can stop waiting without cancelling the shared read.
+  const readDeadline = AbortSignal.timeout(WORKTREE_BASE_READ_TIMEOUT_MS);
   const read = readProjectRepository(
     root,
     root,
-    { index: false, signal, timeoutMs: WORKTREE_BASE_GIT_TIMEOUT_MS },
+    {
+      index: false,
+      signal: readDeadline,
+      timeoutMs: WORKTREE_BASE_GIT_TIMEOUT_MS,
+    },
     (repo) => repositoryHasHeadCommit(repo, WORKTREE_BASE_GIT_TIMEOUT_MS),
   )
     .then<WorktreeBase>((result) => {
-      if (!result.ok) return 'unchecked';
-      return result.value ? 'commit' : 'no-commits';
+      if (readDeadline.aborted) return 'unchecked';
+      let value: WorktreeBase = 'unchecked';
+      if (result.ok) value = result.value ? 'commit' : 'no-commits';
+      worktreeBaseAnswers.set(root, {
+        value,
+        expiresAt: Date.now() + WORKTREE_BASE_TTL_MS,
+      });
+      if (worktreeBaseAnswers.size > MAX_WORKTREE_BASE_ANSWERS) {
+        const oldest = worktreeBaseAnswers.keys().next().value;
+        if (oldest !== undefined) worktreeBaseAnswers.delete(oldest);
+      }
+      return value;
     })
     .finally(() => worktreeBaseReads.delete(root));
   worktreeBaseReads.set(root, read);

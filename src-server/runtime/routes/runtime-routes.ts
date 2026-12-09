@@ -11690,6 +11690,7 @@ export function configureRuntimeRoutes(
             resolveOrchestrationRequestPrincipal(c).id,
             options,
           );
+          if (!options.includeWorktreeBase) return view;
           const worktreeBase = await readProjectChatWorktreeBase(
             project,
             await context.orchestrationService.resolveStationDefaultWorkspaceIsolation?.(),

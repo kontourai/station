@@ -623,7 +623,11 @@ export function StartComposer({
           </p>
         )}
         {startUnavailableReason && (
-          <span id={blockedReasonId} className="start-composer__start-reason">
+          <span
+            id={blockedReasonId}
+            role="status"
+            className="start-composer__start-reason"
+          >
             {startUnavailableReason}
           </span>
         )}

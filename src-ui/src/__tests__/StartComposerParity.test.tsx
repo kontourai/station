@@ -395,7 +395,11 @@ async function pickProject(root: HTMLElement, slug: string) {
 
 function renderBoth(
   projectSlug?: string,
-  options: { only?: 'home' | 'dock'; automatic?: boolean } = {},
+  options: {
+    only?: 'home' | 'dock';
+    automatic?: boolean;
+    dockActive?: boolean;
+  } = {},
 ) {
   const dockSelect = vi.fn();
   const starts: CustomEvent[] = [];
@@ -418,6 +422,7 @@ function renderBoth(
         <div data-testid="dock">
           <NewChatModal
             startSurface
+            historyActive={options.dockActive}
             startWithDefault={options.automatic}
             initialPrompt={options.automatic ? 'Keep this message' : undefined}
             agents={state.agents as AgentData[]}
@@ -779,6 +784,52 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     7_000,
   );
 
+  test.each(['another Station', 'hidden Home', 'collapsed dock'] as const)(
+    'a blocked Project read does not refresh from %s',
+    async (surface) => {
+      rememberProject('station');
+      state.agentConnections = [claudeConnection()];
+      state.liveChatDefaults = true;
+      if (surface === 'another Station') {
+        state.projects = [
+          { ...STATION, defaultEnvironment: { kind: 'saved', id: 'other' } },
+        ];
+      } else if (surface === 'hidden Home') {
+        state.dockOpen = true;
+        state.activeChat = 'existing';
+      }
+      const fetchDefaults = vi.fn(async () =>
+        Response.json({
+          success: true,
+          data: {
+            ...lastUsed('fixed', 'fixture-model'),
+            worktreeBase: 'no-commits',
+          },
+        }),
+      );
+      sdk.setClientCredentialResolver(() => ({
+        origin: authority.apiBase,
+        requestAuthority: authority,
+      }));
+      vi.stubGlobal('fetch', fetchDefaults);
+      try {
+        renderBoth(undefined, {
+          only: surface === 'collapsed dock' ? 'dock' : 'home',
+          dockActive: false,
+        });
+        await waitFor(() => expect(fetchDefaults).toHaveBeenCalledTimes(1));
+        await act(() => new Promise((done) => setTimeout(done, 50)));
+        fireEvent.focus(window);
+        await act(() => new Promise((done) => setTimeout(done, 2_100)));
+        expect(fetchDefaults).toHaveBeenCalledTimes(1);
+      } finally {
+        cleanup();
+        sdk.setClientCredentialResolver(undefined);
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   test('an automatic dock start with no commit leaves the message in an open draft', async () => {
     rememberProject('station');
     state.agentConnections = [claudeConnection()];
@@ -820,7 +871,9 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
         name: 'Start',
       });
       expect(button.disabled).toBe(true);
-      expect(composer.getByText(worktreeReason)).toBeTruthy();
+      expect(composer.getByText(worktreeReason).getAttribute('role')).toBe(
+        'status',
+      );
       expect(
         composer.getByRole('button', {
           name: 'Start',

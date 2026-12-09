@@ -667,12 +667,17 @@ export function translateChatError(
     };
   }
 
-  if (code === WORKTREE_UNAVAILABLE_CODE) {
+  if (
+    code === WORKTREE_UNAVAILABLE_CODE &&
+    /^(?:worktree_unavailable: )?Station could not resolve worktree base HEAD to a Git commit\.$/.test(
+      text,
+    )
+  ) {
     return {
       title: 'Chat could not start',
       body: 'Station couldn’t set up a separate folder for this chat.',
-      hint: 'If the current branch has no commit yet, make one before starting a chat.',
-      retryable: false,
+      hint: 'Make a commit on the current branch, then send again.',
+      disclosureRaw: true,
     };
   }
 

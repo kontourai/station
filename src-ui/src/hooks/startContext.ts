@@ -1,4 +1,6 @@
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
+import type { RefetchOptions } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { resolveNewChatInitialContext } from '../components/modals/new-chat-modal-utils';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
 
@@ -29,4 +31,25 @@ export function worktreeBaseNoteForStation(
   return stationId === 'current' && defaults?.worktreeBase === 'no-commits'
     ? 'This Project’s current branch has no commit yet. Make a first commit to start in a separate folder.'
     : undefined;
+}
+
+export function useWorktreeBaseRefresh(
+  blocked: boolean,
+  refetch: ((options: RefetchOptions) => Promise<unknown>) | undefined,
+): void {
+  useEffect(() => {
+    if (!blocked || !refetch) return;
+    const recheck = () => {
+      if (document.visibilityState === 'visible')
+        void refetch({ cancelRefetch: false });
+    };
+    const interval = window.setInterval(recheck, 2_000);
+    window.addEventListener('focus', recheck);
+    document.addEventListener('visibilitychange', recheck);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', recheck);
+      document.removeEventListener('visibilitychange', recheck);
+    };
+  }, [blocked, refetch]);
 }

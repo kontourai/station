@@ -279,8 +279,19 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     const repo = createRepository({ commit: false });
     const read = await chatDefaultsFixture(repo, undefined);
     expect(await read()).toHaveProperty('worktreeBase', 'no-commits');
-    commitRepository(repo);
-    expect(await read()).toHaveProperty('worktreeBase', 'commit');
+    const probe = vi.spyOn(gitRunner, 'execGit');
+    try {
+      expect(await read()).toHaveProperty('worktreeBase', 'no-commits');
+      expect(
+        probe.mock.calls.some(([args]) => args.at(-1) === 'HEAD^{commit}'),
+      ).toBe(false);
+      commitRepository(repo);
+      await expect
+        .poll(read, { timeout: 1_350 })
+        .toHaveProperty('worktreeBase', 'commit');
+    } finally {
+      probe.mockRestore();
+    }
   });
 
   test('chat defaults read a Project folder reached through a symlink', async ({
@@ -362,6 +373,51 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     }
   });
 
+  test('a later chat defaults caller can finish after the first caller times out', async () => {
+    const read = await chatDefaultsFixture(createRepository(), 'worktree');
+    const execGit = gitRunner.execGit;
+    let releaseGit = () => {};
+    const heldGit = new Promise<void>((resolve) => {
+      releaseGit = resolve;
+    });
+    let enterGit = () => {};
+    const enteredGit = new Promise<void>((resolve) => {
+      enterGit = resolve;
+    });
+    const check = vi
+      .spyOn(gitRunner, 'execGit')
+      .mockImplementation(async (args, options) => {
+        if (args.at(-1) === 'HEAD^{commit}') {
+          enterGit();
+          await heldGit;
+        }
+        return execGit(args, options);
+      });
+    const first = read();
+    const callers = [first];
+    try {
+      await Promise.race([
+        enteredGit,
+        first.then(() => {
+          throw new Error('The route returned before checking HEAD');
+        }),
+      ]);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      const second = read();
+      callers.push(second);
+      expect(await first).toHaveProperty('worktreeBase', 'unchecked');
+      releaseGit();
+      expect(await second).toHaveProperty('worktreeBase', 'commit');
+      expect(
+        check.mock.calls.filter(([args]) => args.at(-1) === 'HEAD^{commit}'),
+      ).toHaveLength(1);
+    } finally {
+      releaseGit();
+      await Promise.allSettled(callers);
+      check.mockRestore();
+    }
+  });
+
   test('chat defaults omit the worktree base for a shared Project', async () => {
     const read = await chatDefaultsFixture(
       createRepository({ commit: false }),
@@ -379,7 +435,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
   });
 
   test.each([
-    ['times out', { killed: true, signal: 'SIGTERM', code: null, stderr: '' }],
+    ['times out', { killed: true, signal: 'SIGTERM', code: 1, stderr: '' }],
     ['fails', { code: 128, stderr: 'fatal: unable to read HEAD' }],
   ])(
     'chat defaults leave a worktree base unchecked when Git %s',
