@@ -1086,7 +1086,10 @@ for (const viewport of [PHONE, DESKTOP]) {
       .last();
     const recovery = banner.getByRole('link', { name: 'Open providers' });
     await expect(recovery).toBeVisible();
-    if (viewport.width === PHONE.width) await expectProviderTouchArea(recovery);
+    if (viewport.width === PHONE.width) {
+      await expectProviderTouchArea(recovery);
+      await expectProviderSentenceSpacing(banner);
+    }
     await expect(banner).not.toContainText('Private fixture diagnostic');
     await captureProviderEvidence(
       banner,
