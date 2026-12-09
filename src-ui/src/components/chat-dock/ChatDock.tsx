@@ -310,6 +310,11 @@ import {
   SIDE_CHAT_NOT_HERE,
   sideChatMenuRow,
 } from './sideChat';
+import {
+  addStationToolsToAgent,
+  CHAT_STATION_TOOLS_PREVIEW,
+  offersStationTools,
+} from './station-tools-action';
 import { useAcknowledgeVisibleConversation } from './useAcknowledgeVisibleConversation';
 import { useBoundSendOwnership } from './useBoundSendOwnership';
 import { useChatDockActiveChatSync } from './useChatDockActiveChatSync';
@@ -4183,6 +4188,43 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const sessionInventoryOpen = Boolean(
     useSessionInventoryOccurrence(sessionInventoryHostId),
   );
+  // Station tools from chat: attach Station tools to this chat's Agent. A
+  // running Claude chat gains them before its next message (the server's
+  // live add); other engines and new chats start with them.
+  const [stationToolsPending, setStationToolsPending] = useState(false);
+  const stationToolsAgent =
+    previewFlags.has(CHAT_STATION_TOOLS_PREVIEW) &&
+    conversationCanMutate &&
+    hostConversation &&
+    !showNewChatModal &&
+    !showOpeningIdentity &&
+    !importedSessionId &&
+    offersStationTools(activeChatAgent)
+      ? activeChatAgent
+      : undefined;
+  const addStationTools = stationToolsAgent
+    ? () => {
+        if (stationToolsPending) return;
+        setStationToolsPending(true);
+        void addStationToolsToAgent(
+          apiBase,
+          stationToolsAgent.slug,
+          requestAuthority ?? undefined,
+        )
+          .then(async () => {
+            await queryClient.invalidateQueries({ queryKey: ['agents'] });
+            showToast(
+              activeSession?.provider === 'claude'
+                ? `Station tools added to ${stationToolsAgent.name}. This chat loads them on demand from your next message.`
+                : `Station tools added to ${stationToolsAgent.name}. New chats with this Agent start with them.`,
+            );
+          })
+          .catch((error: unknown) => {
+            showToast(describeStationFailure(error).body);
+          })
+          .finally(() => setStationToolsPending(false));
+      }
+    : undefined;
   const chatActions = buildChatActions({
     ...(importedSessionId
       ? {}
@@ -4230,6 +4272,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               }
             : undefined,
           saveToProject,
+          stationTools: addStationTools
+            ? { pending: stationToolsPending, onSelect: addStationTools }
+            : undefined,
           inventory: sessionInventoryControls
             ? {
                 ready: sessionInventoryReady,

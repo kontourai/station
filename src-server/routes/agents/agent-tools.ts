@@ -156,7 +156,7 @@ export function createAgentToolRoutes(ctx: RuntimeContext) {
   app.post('/:slug/tools', validate(addToolSchema), async (c) => {
     try {
       const slug = param(c, 'slug');
-      const { toolId } = getBody(c);
+      const { toolId, mcpLoading } = getBody(c);
       toolDefinitionOps.add(1, { op: 'add_tool' });
       const mutation = await captureConfigurationMutation(
         ctx.applyAgentConfigurationMutation,
@@ -166,8 +166,14 @@ export function createAgentToolRoutes(ctx: RuntimeContext) {
             mcpServers: [],
             available: ['*'],
           };
-          if (updated.mcpServers.includes(toolId)) return updated;
-          updated.mcpServers.push(toolId);
+          const setsLoading =
+            mcpLoading !== undefined && updated.mcpLoading === undefined;
+          if (updated.mcpServers.includes(toolId) && !setsLoading)
+            return updated;
+          if (!updated.mcpServers.includes(toolId))
+            updated.mcpServers.push(toolId);
+          // A loading preference the Agent already chose is never replaced.
+          if (setsLoading) updated.mcpLoading = mcpLoading;
           beginMutation();
           await ctx.configLoader.updateAgent(slug, { tools: updated });
           return updated;
