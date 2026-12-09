@@ -685,6 +685,57 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     deviceSettingsStore.set('chatDockProjectSlug', 'station');
   });
 
+  test('an empty worktree Project disables Start in Home and the dock and blocks Enter', async () => {
+    rememberProject('station');
+    state.agentConnections = [claudeConnection()];
+    state.chatDefaults = {
+      station: {
+        ...lastUsed('fixed', 'fixture-model'),
+        worktreeBase: 'no-commits',
+      },
+    };
+    const ui = renderBoth();
+    for (const composer of [ui.home(), within(ui.dock())]) {
+      const field = await composer.findByRole('textbox', {
+        name: 'What would you like done?',
+      });
+      fireEvent.change(field, { target: { value: 'Read the project' } });
+      const button = composer.getByRole<HTMLButtonElement>('button', {
+        name: 'Start',
+      });
+      expect(button.disabled).toBe(true);
+      expect(
+        composer.getByText(
+          'This repository has no commits yet. Make a first commit to start in a worktree.',
+        ),
+      ).toBeTruthy();
+      fireEvent.click(button);
+      expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false);
+    }
+    expect(ui.starts).toHaveLength(0);
+    expect(ui.dockSelect).not.toHaveBeenCalled();
+  });
+
+  test.each(['commit', 'unchecked', undefined])(
+    'a worktree base of %s keeps the existing Start behavior',
+    async (worktreeBase) => {
+      rememberProject('station');
+      state.agentConnections = [claudeConnection()];
+      state.chatDefaults = {
+        station: { ...lastUsed('fixed', 'fixture-model'), worktreeBase },
+      };
+      const ui = renderBoth();
+      const field = await ui.home().findByRole('textbox', {
+        name: 'What would you like done?',
+      });
+      fireEvent.change(field, { target: { value: 'Read the project' } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+      startInDock(ui.dock());
+      expect(ui.starts).toHaveLength(1);
+      expect(ui.dockSelect).toHaveBeenCalledTimes(1);
+    },
+  );
+
   test('last-used opens on the model and approval mode the last chat here started with', async () => {
     state.agentConnections = [claudeConnection()];
     state.chatDefaults = { station: lastUsed('last-used', 'sonnet') };

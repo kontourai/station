@@ -17,6 +17,7 @@ import {
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
+import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -31,6 +32,7 @@ import { OrchestrationService } from '../../../services/orchestration/orchestrat
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { WorktreeOutputSettlementService } from '../../../services/projects/worktree-output-settlement-service.js';
 import { WorktreeProvisioningService } from '../../../services/projects/worktree-provisioning-service.js';
+import * as gitRunner from '../../../utils/git-exec.js';
 import { createLogger } from '../../../utils/logger.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
@@ -80,17 +82,21 @@ function git(cwd: string, ...args: string[]): string {
   }).trim();
 }
 
-function createRepository() {
+function createRepository({ commit = true } = {}) {
   const repo = join(
     realpathSync(makeTempDir('runtime-worktree-repo-')),
     'repo',
   );
   mkdirSync(repo);
   git(repo, 'init', '--quiet', '--initial-branch=main');
+  if (commit) commitRepository(repo);
+  return repo;
+}
+
+function commitRepository(repo: string) {
   writeFileSync(join(repo, 'README.md'), 'project\n');
   git(repo, 'add', 'README.md');
-  git(repo, 'commit', '--quiet', '-m', 'initial');
-  return repo;
+  git(repo, 'commit', '--quiet', '--no-gpg-sign', '-m', 'initial');
 }
 
 describe('worktree settlement through the runtime route composition (#4771)', () => {
@@ -99,7 +105,10 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     for (const close of closers.splice(0)) await close();
   });
 
-  async function setup() {
+  async function setup(
+    projects: ProjectConfig[] = [],
+    stationDefault?: ProjectConfig['defaultWorkspaceIsolation'],
+  ) {
     const homeDir = makeTempDir('runtime-worktree-settlement-');
     const previews = new FeaturePreviewRegistry(
       homeDir,
@@ -112,6 +121,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     });
     const eventBus = new EventBus();
     const orchestration = new OrchestrationService({
+      resolveStationDefaultWorkspaceIsolation: async () => stationDefault,
       adapterRegistry: {
         register() {},
         get: () => undefined,
@@ -144,9 +154,11 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     );
     const port = await listening;
     const projectService = {
-      listProjects: () => [],
-      getProject: () => {
-        throw new Error('no project');
+      listProjects: () => projects,
+      getProject: (slug: string) => {
+        const project = projects.find((project) => project.slug === slug);
+        if (!project) throw new Error('no project');
+        return project;
       },
     };
     const scopes: Record<string, string> = {
@@ -231,6 +243,85 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     };
     return { store, orchestration, call, homeDir, previews };
   }
+
+  async function chatDefaultsFixture(
+    folder: string,
+    mode: ProjectConfig['defaultWorkspaceIsolation'],
+  ) {
+    const { call } = await setup(
+      [
+        {
+          id: 'project-example',
+          slug: 'example',
+          name: 'Example',
+          workingDirectory: folder,
+          defaultWorkspaceIsolation: mode,
+        },
+      ],
+      'worktree',
+    );
+    return async () => {
+      const result = await call(
+        READ_ONLY,
+        'GET',
+        '/api/projects/example/chat-defaults',
+      );
+      expect(result).toMatchObject({ status: 200, json: { success: true } });
+      return result.json.data;
+    };
+  }
+
+  test('chat defaults detect the first commit in the same worktree Project repository', async () => {
+    const repo = createRepository({ commit: false });
+    const read = await chatDefaultsFixture(repo, undefined);
+    expect(await read()).toHaveProperty('worktreeBase', 'no-commits');
+    commitRepository(repo);
+    expect(await read()).toHaveProperty('worktreeBase', 'commit');
+  });
+
+  test('chat defaults omit the worktree base for a shared Project', async () => {
+    const read = await chatDefaultsFixture(
+      createRepository({ commit: false }),
+      'shared',
+    );
+    expect(await read()).not.toHaveProperty('worktreeBase');
+  });
+
+  test('chat defaults leave a worktree base unchecked outside a repository', async () => {
+    const read = await chatDefaultsFixture(
+      makeTempDir('not-a-repository-'),
+      'worktree',
+    );
+    expect(await read()).toHaveProperty('worktreeBase', 'unchecked');
+  });
+
+  test.each([
+    ['times out', { killed: true, signal: 'SIGTERM', code: null, stderr: '' }],
+    ['fails', { code: 128, stderr: 'fatal: unable to read HEAD' }],
+  ])(
+    'chat defaults leave a worktree base unchecked when Git %s',
+    async (_, failure) => {
+      const read = await chatDefaultsFixture(createRepository(), 'worktree');
+      const execGit = gitRunner.execGit;
+      const check = vi
+        .spyOn(gitRunner, 'execGit')
+        .mockImplementation((args, options) => {
+          if (args.at(-1) === 'HEAD^{commit}')
+            return Promise.reject(
+              Object.assign(new Error('Git failed'), failure),
+            );
+          return execGit(args, options);
+        });
+      try {
+        expect(await read()).toHaveProperty('worktreeBase', 'unchecked');
+        expect(
+          check.mock.calls.filter(([args]) => args.at(-1) === 'HEAD^{commit}'),
+        ).toHaveLength(1);
+      } finally {
+        check.mockRestore();
+      }
+    },
+  );
 
   test('the operator settles their Session; the read scope reads but cannot settle', async () => {
     const { store, orchestration, call } = await setup();

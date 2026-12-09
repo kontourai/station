@@ -661,6 +661,10 @@ export function useNewChatSelectionModel({
     selectedProjectConfig,
     /** The selected Project's new-chat defaults; absent for No project. */
     projectChatDefaults: selectedProjectSlug ? projectChatDefaults : undefined,
+    worktreeBaseNote:
+      selectedProjectSlug && projectChatDefaults?.worktreeBase === 'no-commits'
+        ? 'This repository has no commits yet. Make a first commit to start in a worktree.'
+        : undefined,
     /** A Project is selected and its new-chat defaults could not be read. */
     projectChatDefaultsUnavailable:
       !!selectedProjectSlug && projectChatDefaultsQuery.data === undefined,

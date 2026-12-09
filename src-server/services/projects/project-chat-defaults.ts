@@ -22,7 +22,7 @@
  * records a value nor inherits one.
  */
 import { renameSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import {
@@ -35,12 +35,21 @@ import {
   resolveProjectChatApprovalDefault,
 } from '@kontourai/station-contracts/project-chat-defaults';
 import {
+  resolveWorkspaceIsolationMode,
+  type WorkspaceIsolationMode,
+} from '@kontourai/station-contracts/workspace-isolation';
+import {
   mutateJsonFileWithGuardedRead,
   readJsonFile,
   readTextFileBounded,
 } from '@kontourai/station-shared/json-file-storage';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
+import { expandTilde } from '../../utils/paths.js';
+import {
+  readProjectRepository,
+  repositoryHasHeadCommit,
+} from './git-read-repository.js';
 
 const logger = createLogger({ name: 'project-chat-defaults' });
 
@@ -51,6 +60,35 @@ const LABEL = 'Project chat last-used record';
 const MAX_ENTRIES = 256;
 /** One per Agent, newest first. */
 const MAX_MODELS_PER_ENTRY = 16;
+const WORKTREE_BASE_TIMEOUT_MS = 1_000;
+
+export async function readProjectChatWorktreeBase(
+  project: ProjectConfig,
+  stationDefault: WorkspaceIsolationMode | undefined,
+): Promise<ProjectChatDefaultsView['worktreeBase']> {
+  if (
+    resolveWorkspaceIsolationMode(
+      project.defaultWorkspaceIsolation,
+      stationDefault,
+    ) !== 'worktree'
+  )
+    return undefined;
+  const folder = project.workingDirectory?.trim();
+  if (!folder) return 'unchecked';
+  const root = resolve(expandTilde(folder));
+  try {
+    const read = await readProjectRepository(
+      root,
+      root,
+      { timeoutMs: WORKTREE_BASE_TIMEOUT_MS },
+      (repo) => repositoryHasHeadCommit(repo, WORKTREE_BASE_TIMEOUT_MS),
+    );
+    if (!read.ok) return 'unchecked';
+    return read.value ? 'commit' : 'no-commits';
+  } catch {
+    return 'unchecked';
+  }
+}
 
 export interface LastUsedEntry {
   projectId: string;

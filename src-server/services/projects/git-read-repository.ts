@@ -1112,6 +1112,38 @@ export type ProjectRepositoryRead<T> =
   /** It kept changing while it was read. Not a refusal: try again. */
   | { ok: false; state: 'busy' };
 
+/** A quiet, silent exit 1 means HEAD names no commit. Other failures propagate. */
+export async function repositoryHasHeadCommit(
+  { top, repoArgs }: ReadRepository,
+  timeout: number,
+): Promise<boolean> {
+  try {
+    await execGit(
+      [...repoArgs, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}'],
+      {
+        cwd: top,
+        timeout,
+      },
+    );
+    return true;
+  } catch (error) {
+    const failure = error as {
+      code?: unknown;
+      stderr?: unknown;
+      killed?: unknown;
+      signal?: unknown;
+    };
+    if (
+      failure?.code === 1 &&
+      failure.killed !== true &&
+      failure.signal !== 'SIGTERM' &&
+      (typeof failure.stderr !== 'string' || failure.stderr.trim() === '')
+    )
+      return false;
+    throw error;
+  }
+}
+
 /**
  * Runs `read` against a snapshot of the repository {@link
  * resolveProjectRepositoryForRead} admits, after judging the snapshot's

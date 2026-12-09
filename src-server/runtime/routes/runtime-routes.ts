@@ -231,7 +231,10 @@ import {
   SESSION_LOCAL_PROJECT_ID_METADATA_KEY,
   SESSION_LOCAL_PROJECT_ID_REFUSED_METADATA_KEY,
 } from '../../services/orchestration/session-project-identity.js';
-import { createProjectChatDefaultsService } from '../../services/projects/project-chat-defaults.js';
+import {
+  createProjectChatDefaultsService,
+  readProjectChatWorktreeBase,
+} from '../../services/projects/project-chat-defaults.js';
 import { createProjectCheckoutFreshnessReader } from '../../services/projects/project-checkout-freshness.js';
 import type {
   ProjectMembershipAuthority,
@@ -11603,12 +11606,20 @@ export function configureRuntimeRoutes(
         },
         // The caller's id is the one a chat start records under
         // (`resolveActorPrincipal` reads this same resolver).
-        chatDefaults: (c, project, options) =>
-          projectChatDefaults.view(
+        chatDefaults: async (c, project, options) => {
+          const view = projectChatDefaults.view(
             project,
             resolveOrchestrationRequestPrincipal(c).id,
             options,
-          ),
+          );
+          const worktreeBase = await readProjectChatWorktreeBase(
+            project,
+            project.defaultWorkspaceIsolation === undefined
+              ? await context.orchestrationService.resolveStationDefaultWorkspaceIsolation?.()
+              : undefined,
+          );
+          return worktreeBase ? { ...view, worktreeBase } : view;
+        },
         identityMutationCurrent: (request, choosingDirectory) => {
           return (
             isRequestPrincipalCurrent(request) &&

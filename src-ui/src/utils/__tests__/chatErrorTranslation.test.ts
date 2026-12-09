@@ -170,6 +170,22 @@ describe('translateChatError', () => {
     expect(result.hint).not.toMatch(/Provider settings/i);
   });
 
+  it.each([
+    [
+      'worktree_unavailable',
+      'Station couldn’t set up a separate folder for this chat.',
+    ],
+  ])('explains %s in plain words', (code, body) => {
+    expect(
+      translateChatError({
+        status: 409,
+        code,
+        message:
+          'Station could not resolve worktree base HEAD to a Git commit.',
+      }).body,
+    ).toBe(body);
+  });
+
   it('classifies a 401 status as a bad-credentials failure', () => {
     const result = translateChatError({
       status: 401,

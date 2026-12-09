@@ -410,8 +410,10 @@ member admitted to the Project reads it too, with only their own values,
 because the start applies the same approval layer to their chats; any other
 caller gets 404. A member's composer does not see the Project's model fields,
 so for a member `fixed` means the Agent's own model chain; `last-used` still
-uses the member's own recorded model. The composer only displays this view
-("Set when the chat starts" until it is read) and never waits for it to send.
+uses the member's own recorded model. For Projects that resolve to worktree
+mode, `worktreeBase` reports `commit`, `no-commits`, or `unchecked` when the
+repository read could not confirm HEAD. The composer blocks Start on
+`no-commits`. Shared mode omits the field.
 
 The person's personal per-engine approval default is queued for a chat's
 first send as before (with its account namespace, so offline replay and

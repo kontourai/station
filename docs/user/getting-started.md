@@ -743,6 +743,7 @@ tool changes. Layouts, Sources, People and access, and Project knowledge
 have their own actions, which apply immediately. Background refreshes preserve
 unsaved edits. Clearing the working directory removes the configured folder;
 a Project that requires worktree isolation still needs a valid Git directory.
+If the repository has no commits yet, make a first commit before starting a chat in a worktree.
 
 A Project can choose how its new chats start, in Project settings → **New
 chats**. **Use the AI model above** starts each new chat on the Project's AI

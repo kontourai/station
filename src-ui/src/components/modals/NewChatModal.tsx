@@ -1606,7 +1606,15 @@ export function NewChatModal({
       selectedDraftContextIds.includes(item.id),
     ),
   );
+  const worktreeBaseNote =
+    effectiveExecutionStationId(
+      startEnvironmentId,
+      selectedProject?.defaultEnvironment,
+    ) === 'current'
+      ? selectionModel.worktreeBaseNote
+      : undefined;
   const canStart =
+    !worktreeBaseNote &&
     (Boolean(prompt.trim()) || Boolean(experience) || contextSelected) &&
     Boolean(
       draftAgent &&
@@ -2289,9 +2297,10 @@ export function NewChatModal({
             }}
             voice={startVoice}
             note={
-              !prompt.trim() && contextSelected && !experience
+              worktreeBaseNote ??
+              (!prompt.trim() && contextSelected && !experience
                 ? 'With no message, Start puts this context in the new chat’s composer for you to send.'
-                : undefined
+                : undefined)
             }
           >
             {visualSkillsEnabled && (skillsOpen || experience) && (

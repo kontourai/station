@@ -605,7 +605,10 @@ export function HomeStartComposer({
   // guidance does not repeat it.
   const setupAgents =
     agent && !signInTarget && !agentRunnability(agent).runnable ? [agent] : [];
+  const worktreeBaseNote =
+    stationFor(agent) === 'current' ? selection.worktreeBaseNote : undefined;
   const canStart =
+    !worktreeBaseNote &&
     Boolean(prompt.trim()) &&
     !chooseEngineFirst &&
     !loading &&
@@ -928,7 +931,7 @@ export function HomeStartComposer({
           startWith(agent);
         }}
         signInFirst={Boolean(signInTarget)}
-        note={signInNote}
+        note={worktreeBaseNote ?? signInNote}
       >
         {fixedProjectMissing && (
           <p role="alert">
