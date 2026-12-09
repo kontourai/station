@@ -620,6 +620,7 @@ export class ConfigLoader {
   async updateAgent(
     slug: string,
     updates: Parameters<typeof updateAgentConfig>[2],
+    options?: Parameters<typeof updateAgentConfig>[3],
   ) {
     await this.ensureHomeSchema();
     return this.withInternalAgentWrite(
@@ -629,6 +630,7 @@ export class ConfigLoader {
           this.projectHomeDir,
           slug,
           updates,
+          options,
         );
         return {
           result: updated,

@@ -194,7 +194,13 @@ export function createAgentToolRoutes(
             ? await reviewAgentTools(c, agent, { ...agent, tools: draft })
             : draft;
           beginMutation();
-          await ctx.configLoader.updateAgent(slug, { tools });
+          if (reviewAgentTools)
+            await ctx.configLoader.updateAgent(
+              slug,
+              { tools },
+              { reviewedToolSources: true },
+            );
+          else await ctx.configLoader.updateAgent(slug, { tools });
           return tools;
         },
       );
@@ -232,7 +238,13 @@ export function createAgentToolRoutes(
           if (!tools.mcpServers.includes(toolId)) return;
           const detached = detachAgentToolSource(tools, toolId);
           beginMutation();
-          await ctx.configLoader.updateAgent(slug, { tools: detached });
+          if (tools.mcpServerInstances?.[toolId])
+            await ctx.configLoader.updateAgent(
+              slug,
+              { tools: detached },
+              { reviewedToolSources: true },
+            );
+          else await ctx.configLoader.updateAgent(slug, { tools: detached });
         },
       );
       return c.json(

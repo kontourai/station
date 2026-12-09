@@ -551,12 +551,16 @@ export function runtimeToolLibraryDependencies(
           await authorize();
           begin();
           if (previous) {
-            await context.agentService.updateAgent(publicSlug, {
-              ...spec,
-              tools,
-              commands: previous.commands,
-              skills: previous.skills,
-            });
+            await context.agentService.updateAgent(
+              publicSlug,
+              {
+                ...spec,
+                tools,
+                commands: previous.commands,
+                skills: previous.skills,
+              },
+              { reviewedToolSources: true },
+            );
           } else {
             await context.agentService.createAgent({ ...spec, tools });
           }

@@ -788,10 +788,12 @@ export function createAgentRoutes(
                 editorSave,
               );
               beginMutation();
-              return agentService.updateAgent(slug, {
-                ...updates,
-                ...(tools && { tools }),
-              });
+              const reviewedUpdate = { ...updates, ...(tools && { tools }) };
+              return tools && reviewAgentTools
+                ? agentService.updateAgent(slug, reviewedUpdate, {
+                    reviewedToolSources: true,
+                  })
+                : agentService.updateAgent(slug, reviewedUpdate);
             },
             { resolveAgentSlug: () => slug, activationMode: 'defer' },
           );
