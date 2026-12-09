@@ -437,7 +437,7 @@ describe('approval inbox notifications', () => {
             rawInput: { action: 'shell' },
             ...payload,
           },
-          provider: 'opencode',
+          provider: 'acp',
           requestId,
           eventId: `event-${requestId}`,
           requestType: 'approval',
@@ -1260,6 +1260,79 @@ describe('approval inbox notifications', () => {
       },
     });
   }
+
+  test.each([
+    ['station-agent', {}, ['accept', 'decline']],
+    [
+      'codex',
+      {
+        requestedSchema: {
+          type: 'object',
+          properties: { reason: { type: 'string' } },
+        },
+      },
+      ['decline'],
+    ],
+    ['claude', {}, ['accept', 'acceptForSession', 'decline']],
+  ] as const)(
+    'keeps only current choices on a restored %s approval notification',
+    async (engine, payload, decisions) => {
+      const request = {
+        method: 'request.opened',
+        eventId: 'original-approval-event',
+        threadId: 'restored-session',
+        requestId: 'pending-approval',
+        requestType: 'approval',
+        provider: engine,
+        title: 'Review request',
+        createdAt: new Date().toISOString(),
+        payload: { toolName: 'Bash', ...payload },
+      } as const;
+      const requestKey = 'orchestration:restored-session:pending-approval';
+      const previous = await notificationService.schedule('approval-inbox', {
+        category: 'approval-request',
+        title: request.title,
+        actions: [
+          { id: 'accept', label: 'Allow once', variant: 'primary' },
+          {
+            id: 'acceptForSession',
+            label: 'Allow for this session',
+            variant: 'secondary',
+          },
+          { id: 'decline', label: 'Deny', variant: 'danger' },
+        ],
+        dedupeTag: requestKey,
+        metadata: {
+          provider: engine,
+          requestKind: 'orchestration',
+          requestKey,
+          requestEventId: request.eventId,
+          requestId: request.requestId,
+          threadId: request.threadId,
+        },
+      });
+      vi.mocked(orchestrationService.readRequestOutcome).mockReturnValue({
+        state: 'open',
+        request,
+      });
+      const unsubscribe = wireApprovalInboxNotifications(
+        bus,
+        provider,
+        notificationService,
+        logger,
+      );
+      try {
+        await notificationService.drainAsyncDispatch();
+        const restored = (await notificationService.list()).find(
+          ({ id }) => id === previous.id,
+        );
+        expect(restored?.status).toBe('delivered');
+        expect(restored?.actions?.map(({ id }) => id)).toEqual(decisions);
+      } finally {
+        unsubscribe();
+      }
+    },
+  );
 
   test.each([
     [

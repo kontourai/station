@@ -2,6 +2,7 @@ import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import {
   BLOCKING_NOTIFICATION_CATEGORIES,
   type Notification,
+  type NotificationAction,
 } from '@kontourai/station-contracts/notification';
 import {
   requestBoundCallIds,
@@ -597,45 +598,11 @@ export function wireApprovalInboxNotifications(
   // when its actions must change.
   const scheduleOrchestrationApproval = async (
     event: RequestOpenedEvent,
-    needsLoad: boolean,
+    actions: NotificationAction[],
+    refresh: boolean,
   ) => {
     const projectSlug = provider.resolveProjectSlug(event.threadId);
     const projectId = provider.resolveProjectId(event.threadId);
-    // #1545: the standing grant has to say what it grants. "Allow for
-    // Session" reads as a grant for the one call in front of you, and it is
-    // a grant for every later call to the same tool in this session. This
-    // label is PERSISTED on the notification and rendered verbatim by
-    // `AttentionCard`'s `ApprovalActions`, so naming the tool here is the
-    // only way the durable card says it — fixing the live toast alone left
-    // the inbox row still reading "Allow for Session".
-    //
-    // `toolRequestGrantLabel` is the label the toast and inline card use:
-    // it collapses an `mcp__<server>__<tool>` wire name, stays generic
-    // rather than reaching for `event.title` (adapter display text; for
-    // Codex the literal shell command), names a folder grant as one
-    // (#2915), and is undefined for a plan exit, which offers none (#2916).
-    //
-    // #2915: an edit-mode answer lasts until the user changes mode only
-    // because the answering caller records an Auto posture, which only
-    // the orchestration command route (the `setApprovalMode` authority)
-    // may do. An answer from this card is sent as a one-call accept, so
-    // the card does not offer "Auto-accept file edits for this session".
-    const grant = toolRequestSessionGrantFromPayload(
-      event.payload,
-      event.provider,
-    );
-    // The narrower command-prefix choice sits before the whole-tool one.
-    const ruleGrant = toolRequestRuleGrantFromPayload(
-      event.payload,
-      event.provider,
-    );
-    const grantLabel =
-      grant === 'edit-mode'
-        ? undefined
-        : toolRequestGrantLabel(
-            toolRequestFromPayload(event.payload).toolName,
-            grant,
-          );
     const body =
       runtimeEventContentDisplayText(event.description) ||
       formatOrchestrationBody(event);
@@ -649,41 +616,7 @@ export function wireApprovalInboxNotifications(
         title: event.title || 'Provider approval needed',
         body: waitingTask ? `${waitingTask}: ${body}` : body,
         priority: 'high',
-        // #3390: a form is answered with content on its own card, against
-        // the exact event the person saw; this card's decisions carry
-        // neither and would be refused, so it offers only the way there.
-        // A link is opened from its own card too: an Allow here would say
-        // the person opened a link nobody showed them.
-        //
-        // docs/design/event-content-spill.md: a request whose content
-        // (or a tool call it gates) was stored out of line, or whose
-        // binding cannot be read, must be loaded whole before it can be
-        // allowed, so its card offers only Deny; opening the card is
-        // the way to review and allow it. A bound call that arrives
-        // later, or a refused allow, rewrites the card (below).
-        actions: isCardAnsweredRequestEvent(event)
-          ? []
-          : approvalNotificationActions({
-              canAllow:
-                !needsLoad &&
-                toolApprovalPolicy(event.payload, event.provider).once,
-              sessionGrantLabel: grantLabel,
-              ruleGrantLabel: ruleGrant?.label,
-              serverGrantLabel:
-                toolRequestServerGrantFromPayload(
-                  event.payload,
-                  event.provider,
-                ) === 'server'
-                  ? STATION_BROWSER_SERVER_GRANT_LABEL
-                  : undefined,
-              allGrantLabel: toolRequestAllGrantFromPayload(
-                event.payload,
-                event.provider,
-              )
-                ? SESSION_ALL_GRANT_LABEL
-                : undefined,
-              singleCallApproval: event.payload?.singleCallApproval === true,
-            }),
+        actions,
         dedupeTag: buildOrchestrationRequestKey(event),
         metadata: {
           detail: runtimeEventContentDisplayText(event.description),
@@ -713,7 +646,7 @@ export function wireApprovalInboxNotifications(
     // (actioned, expired) between the binding read and this write. A settled
     // card is not answerable here, so it must not be remembered again.
     if (
-      needsLoad &&
+      refresh &&
       notification.status !== 'delivered' &&
       notification.status !== 'pending'
     )
@@ -724,7 +657,11 @@ export function wireApprovalInboxNotifications(
   // spilled bound call (or refused an allow for one) offers only Deny now.
   const rescheduleNeedingLoad = async (requests: RequestOpenedEvent[]) => {
     for (const request of requests)
-      await scheduleOrchestrationApproval(request, true);
+      await scheduleOrchestrationApproval(
+        request,
+        orchestrationApprovalActions(request, true),
+        true,
+      );
   };
   provider.onContentNeedsLoad(async (threadId, requestId) => {
     const request = provider.storedRequestNeedingLoad(threadId, requestId);
@@ -810,8 +747,12 @@ export function wireApprovalInboxNotifications(
         if (provider.isReadOnlyAttachedSession(event.threadId)) return;
         await scheduleOrchestrationApproval(
           event,
-          !isCardAnsweredRequestEvent(event) &&
-            provider.requiresContentLoad(event),
+          orchestrationApprovalActions(
+            event,
+            !isCardAnsweredRequestEvent(event) &&
+              provider.requiresContentLoad(event),
+          ),
+          false,
         );
         approvalInboxOps.add(1, { action: 'opened', target: 'orchestration' });
         return;
@@ -865,6 +806,20 @@ export function wireApprovalInboxNotifications(
       notificationService,
       logger,
       snapshots,
+      async (event, publishedActions) => {
+        const allowedActions = new Set(
+          orchestrationApprovalActions(
+            event,
+            !isCardAnsweredRequestEvent(event) &&
+              provider.requiresContentLoad(event),
+          ).map(({ id }) => id),
+        );
+        const actions = publishedActions.filter(({ id }) =>
+          allowedActions.has(id),
+        );
+        if (actions.length < publishedActions.length)
+          await scheduleOrchestrationApproval(event, actions, true);
+      },
     );
   });
 
@@ -884,6 +839,10 @@ async function convergeHydratedOrchestrationApprovals(
   notificationService: NotificationService,
   logger: ApprovalInboxLogger,
   hydrated: { notification: Notification; revision: number }[],
+  refreshActions: (
+    event: RequestOpenedEvent,
+    publishedActions: NotificationAction[],
+  ) => Promise<void>,
 ): Promise<void> {
   const relayTwins = new Map<string, (typeof hydrated)[number]>();
   for (const snapshot of hydrated) {
@@ -943,10 +902,20 @@ async function convergeHydratedOrchestrationApprovals(
       }
     }
 
-    // `open` — still genuinely outstanding. `undetermined` — nothing could
-    // compute an answer (no event store); acting on a non-answer is the
-    // defect this whole change exists to remove.
-    if (outcome.state === 'open' || outcome.state === 'undetermined') continue;
+    if (outcome.state === 'open') {
+      const request = outcome.request;
+      if (
+        notification.actions?.length &&
+        target.requestKey === buildOrchestrationRequestKey(request) &&
+        (!target.requestEventId || target.requestEventId === request.eventId)
+      ) {
+        await refreshActions(request, notification.actions);
+      }
+      continue;
+    }
+
+    // `undetermined`: leave the card while the replay cannot read its request.
+    if (outcome.state === 'undetermined') continue;
 
     // `unrecorded`: the log is readable and has never heard of this
     // request, so nobody can ever resolve it and its Allow/Deny would
@@ -1054,6 +1023,79 @@ function relayedRegistryRequest(
     return { threadId, requestId };
   }
   return undefined;
+}
+
+function orchestrationApprovalActions(
+  event: RequestOpenedEvent,
+  needsLoad: boolean,
+): NotificationAction[] {
+  // #1545: the standing grant has to say what it grants. "Allow for
+  // Session" reads as a grant for the one call in front of you, and it is
+  // a grant for every later call to the same tool in this session. This
+  // label is PERSISTED on the notification and rendered verbatim by
+  // `AttentionCard`'s `ApprovalActions`, so naming the tool here is the
+  // only way the durable card says it — fixing the live toast alone left
+  // the inbox row still reading "Allow for Session".
+  //
+  // `toolRequestGrantLabel` is the label the toast and inline card use:
+  // it collapses an `mcp__<server>__<tool>` wire name, stays generic
+  // rather than reaching for `event.title` (adapter display text; for
+  // Codex the literal shell command), names a folder grant as one
+  // (#2915), and is undefined for a plan exit, which offers none (#2916).
+  //
+  // #2915: an edit-mode answer lasts until the user changes mode only
+  // because the answering caller records an Auto posture, which only
+  // the orchestration command route (the `setApprovalMode` authority)
+  // may do. An answer from this card is sent as a one-call accept, so
+  // the card does not offer "Auto-accept file edits for this session".
+  const grant = toolRequestSessionGrantFromPayload(
+    event.payload,
+    event.provider,
+  );
+  // The narrower command-prefix choice sits before the whole-tool one.
+  const ruleGrant = toolRequestRuleGrantFromPayload(
+    event.payload,
+    event.provider,
+  );
+  const grantLabel =
+    grant === 'edit-mode'
+      ? undefined
+      : toolRequestGrantLabel(
+          toolRequestFromPayload(event.payload).toolName,
+          grant,
+        );
+  // #3390: a form is answered with content on its own card, against
+  // the exact event the person saw; this card's decisions carry
+  // neither and would be refused, so it offers only the way there.
+  // A link is opened from its own card too: an Allow here would say
+  // the person opened a link nobody showed them.
+  //
+  // docs/design/event-content-spill.md: a request whose content
+  // (or a tool call it gates) was stored out of line, or whose
+  // binding cannot be read, must be loaded whole before it can be
+  // allowed, so its card offers only Deny; opening the card is
+  // the way to review and allow it. A bound call that arrives
+  // later, or a refused allow, rewrites the card (below).
+  return isCardAnsweredRequestEvent(event)
+    ? []
+    : approvalNotificationActions({
+        canAllow:
+          !needsLoad && toolApprovalPolicy(event.payload, event.provider).once,
+        sessionGrantLabel: grantLabel,
+        ruleGrantLabel: ruleGrant?.label,
+        serverGrantLabel:
+          toolRequestServerGrantFromPayload(event.payload, event.provider) ===
+          'server'
+            ? STATION_BROWSER_SERVER_GRANT_LABEL
+            : undefined,
+        allGrantLabel: toolRequestAllGrantFromPayload(
+          event.payload,
+          event.provider,
+        )
+          ? SESSION_ALL_GRANT_LABEL
+          : undefined,
+        singleCallApproval: event.payload?.singleCallApproval === true,
+      });
 }
 
 function buildOrchestrationRequestKey(
