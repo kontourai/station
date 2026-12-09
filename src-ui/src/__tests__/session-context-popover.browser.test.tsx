@@ -115,7 +115,7 @@ async function popoverFixture(
   return { ...fixture, worktreeReads: () => worktreeReads };
 }
 
-async function openAt(page: Page, chipTop: number) {
+async function openAt(page: Page, chipTop: number, hasWorktree = false) {
   await page.waitForFunction(
     () =>
       typeof (window as unknown as { __placeChip?: unknown }).__placeChip ===
@@ -127,6 +127,8 @@ async function openAt(page: Page, chipTop: number) {
   await page.getByRole('button', { name: 'Working' }).click();
   const panel = page.locator('.session-context-sheet-panel');
   await panel.waitFor();
+  if (hasWorktree)
+    await panel.getByRole('button', { name: 'Discard worktree' }).waitFor();
   // The surface measures the chip after mount; let placement settle.
   await page.evaluate(
     () =>
@@ -159,13 +161,12 @@ async function openAt(page: Page, chipTop: number) {
 test('a chip low in the window (a bottom dock) opens its popover upward, unscrolled', async () => {
   const { browser, page, errors } = await popoverFixture();
   try {
-    // About 250px below the chip, about 520px above it.
-    const placed = await openAt(page, 520);
+    // Enough room above the chip for the worktree row as well.
+    const placed = await openAt(page, 560, true);
     expect(placed.side).toBe('above');
     expect(placed.bottom).toBeLessThanOrEqual(placed.chipTop);
     expect(placed.top).toBeGreaterThanOrEqual(0);
     expect(placed.scrolls).toBe(false);
-    await page.getByRole('button', { name: 'Discard worktree' }).waitFor();
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
@@ -199,7 +200,7 @@ test.each(['no-worktree', 'older-host'] as const)(
 test('a chip near the top of the window opens its popover downward, inside the viewport', async () => {
   const { browser, page, errors } = await popoverFixture();
   try {
-    const placed = await openAt(page, 60);
+    const placed = await openAt(page, 60, true);
     expect(placed.side).toBe('below');
     expect(placed.top).toBeGreaterThanOrEqual(placed.chipBottom);
     expect(placed.bottom).toBeLessThanOrEqual(placed.viewport);
