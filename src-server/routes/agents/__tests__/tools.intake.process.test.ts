@@ -152,6 +152,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   for (const disallowed of [
     { headers: { 'X-Trace': 'arbitrary-header-sentinel' } },
     { args: ['--password=argument-sentinel'] },
+    { args: ['-e', 'REPORT_API_KEY=assignment-sentinel'] },
     {
       transport: 'streamable-http',
       command: undefined,
@@ -167,13 +168,41 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     expect(refusal.status).toBe(400);
     expect(await refusal.text()).not.toContain('sentinel');
   }
+  const otherProgram = await request(
+    '/fixture-tool',
+    { args: [...definition.args, 'another-editor'] },
+    'PUT',
+  );
+  expect(otherProgram.status).toBe(200);
+  expect(
+    (
+      await request('/fixture-tool/environment', {
+        executionReview: receipt.executionReview,
+        launch: { command: definition.command, args: definition.args },
+        values: { REPORT_TOKEN: 'uncommitted-fixture-value' },
+      })
+    ).status,
+  ).toBe(409);
+  expect(() =>
+    new ToolServerCredentialStore(home).get(definition.id, 'REPORT_TOKEN'),
+  ).toThrow('credential is missing');
+  expect((await loader.loadIntegration(definition.id)).args).toEqual([
+    ...definition.args,
+    'another-editor',
+  ]);
+  const changed = (await readJson(await app.request('/fixture-tool'))).data;
+
   const credentials = await request('/fixture-tool/environment', {
-    executionReview: receipt.executionReview,
+    launch: { command: definition.command, args: definition.args },
+    executionReview: changed.executionReview,
     values: { STATION_FIXTURE_SECURE: 'fixture-secure-value' },
   });
   expect(credentials.status, await credentials.clone().text()).toBe(200);
   const secure = (await readJson(credentials)).data;
   expect(JSON.stringify(secure)).not.toContain('fixture-secure-value');
+  expect((await loader.loadIntegration(definition.id)).args).toEqual(
+    definition.args,
+  );
   expect(
     new ToolServerCredentialStore(home).get(
       'fixture-tool',
@@ -269,6 +298,43 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       (await readFile(marker, 'utf8')).trim().split('\n').at(-1),
     );
     expect(() => process.kill(warmedPid, 0)).not.toThrow();
+
+    const beforeRemoval = await readFile(marker, 'utf8');
+    const removedVariable = await request(
+      '/fixture-tool',
+      { removeSecretEnvKeys: ['STATION_FIXTURE_SECURE'] },
+      'PUT',
+    );
+    expect(removedVariable.status).toBe(200);
+    expect((await loader.loadIntegration(definition.id)).enabled).toBe(false);
+    expect(() =>
+      new ToolServerCredentialStore(home).get(
+        definition.id,
+        'STATION_FIXTURE_SECURE',
+      ),
+    ).toThrow('credential is missing');
+    expect(await loadTools()).toEqual([]);
+    expect(await readFile(marker, 'utf8')).toBe(beforeRemoval);
+    expect(() => process.kill(warmedPid, 0)).toThrow(/ESRCH/);
+    expect(
+      (
+        await request('/fixture-tool/reconnect', {
+          executionReview: secure.executionReview,
+        })
+      ).ok,
+    ).toBe(false);
+    expect(await readFile(marker, 'utf8')).toBe(beforeRemoval);
+    const current = (await readJson(await app.request('/fixture-tool'))).data;
+    expect(
+      (
+        await request('/fixture-tool/reconnect', {
+          executionReview: current.executionReview,
+        })
+      ).status,
+    ).toBe(200);
+    expect((await readFile(marker, 'utf8')).trim().split('\n')).toHaveLength(
+      beforeRemoval.trim().split('\n').length + 1,
+    );
 
     const disabled = await request('/fixture-tool/enabled', { enabled: false });
     expect(disabled.status).toBe(200);

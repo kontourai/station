@@ -1610,7 +1610,7 @@ test.describe('Connections CRUD', () => {
     ).toBeVisible();
     await page.getByRole('button', { name: 'Add tool server' }).click();
     await page.getByRole('tab', { name: 'Your own' }).click();
-    const config = page.getByRole('textbox', { name: 'MCP configuration' });
+    const config = page.getByRole('textbox', { name: 'Config' });
     await expect(config).toHaveValue('');
     await config.fill(
       JSON.stringify({

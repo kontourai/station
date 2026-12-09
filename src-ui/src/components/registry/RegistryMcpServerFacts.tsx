@@ -35,9 +35,11 @@ export function McpQualificationBadge({
 export function RegistryMcpServerFacts({
   listing,
   installed,
+  hideInstallHint = false,
 }: {
   listing: McpServerListing;
   installed: boolean;
+  hideInstallHint?: boolean;
 }) {
   const checkedOn = listing.qualification.checkedAt?.slice(0, 10);
   return (
@@ -74,7 +76,8 @@ export function RegistryMcpServerFacts({
           ))}
         </ul>
       ) : (
-        !installed && (
+        !installed &&
+        !hideInstallHint && (
           <p className="page__subtitle">
             {listing.qualification.state === 'setup-required'
               ? 'Adds it turned off. Enter your OAuth client in its settings, then sign in.'

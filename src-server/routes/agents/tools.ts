@@ -4,6 +4,7 @@
 
 import { principalIdMatchesKind } from '@kontourai/station-contracts/principal';
 import {
+  isSafeToolServerCredentialKey,
   isSafeToolServerId,
   type ToolDef,
   type ToolServerEventStreamFrame,
@@ -29,6 +30,7 @@ import {
 import { resolveMCPToolUIRef } from '../../runtime/mcp/mcp-ui-resolver.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { normalizePersistedToolServerReason } from '../../security/tool-server-reason.js';
+import { toolServerExecutionReview } from '../../security/tool-server-review.js';
 import {
   type ApprovalOutcome,
   ApprovalRegistry,
@@ -89,10 +91,21 @@ const reviewedDefinition = z
 const reviewedEnvironment = z
   .object({
     executionReview: reviewKey,
+    launch: z
+      .object({
+        command: reviewedDefinition.shape.command.unwrap(),
+        args: reviewedDefinition.shape.args.unwrap(),
+      })
+      .strict()
+      .optional(),
     values: z.record(
       z.string().regex(/^[a-z_][a-z0-9_]{0,127}$/i),
       z.string().min(1).max(16384),
     ),
+    removeKeys: z
+      .array(z.string().refine(isSafeToolServerCredentialKey))
+      .max(128)
+      .optional(),
   })
   .strict();
 
@@ -585,30 +598,45 @@ export function createToolRoutes(
       const cmdRefused = refuseUngrantedCommandChoice(c);
       if (cmdRefused) return cmdRefused;
       const id = param(c, 'id');
+      const { executionReview, launch, values, removeKeys } = parsed.data;
+      const instanceId = mcpService.installedInstanceId(id);
       const current = await mcpService.getIntegration(id);
-      if (!launchesCommand(current))
+      const reviewedLaunch = { ...current, ...launch };
+      if (
+        !instanceId ||
+        !launchesCommand(reviewedLaunch) ||
+        toolServerConfigIssue({ ...reviewedLaunch, headers: undefined })
+      )
         return c.json(
           {
             success: false,
-            error: 'Environment values require a local tool server.',
+            error: 'Enter a valid local tool server configuration.',
           },
           400,
         );
       await mcpService.saveIntegration(
         {
-          ...current,
+          ...reviewedLaunch,
           enabled: false,
-          secretEnv: parsed.data.values,
+          probe: undefined,
+          executionReviewRequired: true,
+          secretEnv: values,
+          removeSecretEnvKeys: removeKeys,
         },
-        { expectedReview: parsed.data.executionReview },
+        { expectedReview: executionReview },
       );
+      const env = { ...current.env, ...values };
+      for (const name of removeKeys ?? []) delete env[name];
       const def = await mcpService.getIntegration(id);
       return c.json({
         success: true,
         data: {
           ...integrationReadProjection(def),
-          instanceId: mcpService.installedInstanceId(id),
-          executionReview: mcpService.executionReview(def),
+          instanceId,
+          executionReview: toolServerExecutionReview(
+            { ...reviewedLaunch, env },
+            instanceId,
+          ),
         },
       });
     } catch {
@@ -1355,7 +1383,7 @@ export function createToolRoutes(
         delete update.env;
       }
       const existing = await mcpService.getIntegration(id);
-      delete update.enabled;
+      if (update.enabled !== false) delete update.enabled;
       const next = { ...existing, ...update };
       if (update.transport && update.transport !== existing.transport) {
         if (update.transport === 'stdio' && !Object.hasOwn(update, 'endpoint'))
@@ -1365,6 +1393,9 @@ export function createToolRoutes(
           if (!Object.hasOwn(update, 'args')) delete next.args;
         }
       }
+      const environmentChanged =
+        submitsAnyEntry(update, ENV_FIELDS) ||
+        Boolean(update.removeSecretEnvKeys?.length);
       const launchChanged =
         changesAny(update, existing, [
           'command',
@@ -1372,14 +1403,14 @@ export function createToolRoutes(
           'endpoint',
           'transport',
           'oauthClient',
-        ]) || submitsAnyEntry(update, ENV_FIELDS);
+        ]) || environmentChanged;
       if (launchChanged) update.enabled = false;
       if (
         changesAny(update, existing, ['command', 'args']) ||
         // A record that holds a command but did not launch it (a URL
         // transport) starts launching it: that is choosing the command.
         (launchesCommand(next) && !launchesCommand(existing)) ||
-        (submitsAnyEntry(update, ENV_FIELDS) && launchesCommand(next))
+        (environmentChanged && launchesCommand(next))
       ) {
         const commandRefused = refuseUngrantedCommandChoice(c);
         if (commandRefused) return commandRefused;
@@ -1402,7 +1433,6 @@ export function createToolRoutes(
         delete merged.probe;
         merged.executionReviewRequired = true;
       }
-      if (Object.hasOwn(update, 'secretEnv')) delete merged.env;
       if (Object.hasOwn(update, 'enabled')) {
         markIntegrationEnabledExplicit(merged);
       }
@@ -1411,9 +1441,6 @@ export function createToolRoutes(
         !wasIntegrationEnabledExplicit(existing)
       ) {
         delete merged.enabled;
-      }
-      if (!Object.hasOwn(update, 'secretEnv') && existing.env) {
-        merged.env = existing.env;
       }
       // #3483: the config writer records untrusted-content permission
       // changes; the authenticated request principal is who made them.

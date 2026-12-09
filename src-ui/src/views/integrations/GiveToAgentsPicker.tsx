@@ -7,6 +7,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { Checkbox } from '../../components/Checkbox';
 import { Dialog } from '../../components/Dialog';
 import { ErrorState, SkeletonList } from '../../components/state';
 import { useAgents } from '../../contexts/AgentsContext';
@@ -14,6 +15,7 @@ import {
   StationToolLibraryProvider,
   useToolLibraryClient,
 } from '../agent-editor/ToolLibraryContext';
+import { engineSupportsToolAsk } from '../agent-editor/toolPosture';
 
 export function GiveToAgentsPicker({
   source,
@@ -147,16 +149,18 @@ function Picker({ source, onClose }: Parameters<typeof GiveToAgentsPicker>[0]) {
                     project.slug === agent.project && project.canManageAgents,
                 )
               : access.data?.station.operator;
-            const canAsk =
-              agent.engineId === 'station' || agent.engineId === 'claude';
+            const canAsk = engineSupportsToolAsk(agent.engineId);
+            const reason = !writable
+              ? 'No edit access'
+              : !canAsk
+                ? 'Engine decides'
+                : null;
             return (
-              <label key={agent.slug}>
-                <input
-                  type="checkbox"
+              <div className="tool-server-choice" key={agent.slug}>
+                <Checkbox
                   checked={checked.has(agent.slug)}
-                  disabled={!writable || !canAsk || apply.isPending}
-                  onChange={(event) => {
-                    const selected = event.target.checked;
+                  disabled={!!reason || apply.isPending}
+                  onChange={(selected) => {
                     setChecked((current) => {
                       const next = new Set(current);
                       if (selected) next.add(agent.slug);
@@ -164,14 +168,15 @@ function Picker({ source, onClose }: Parameters<typeof GiveToAgentsPicker>[0]) {
                       return next;
                     });
                   }}
-                />
-                {agent.name}
-                {!writable
-                  ? ' · No edit access'
-                  : !canAsk
-                    ? ' · Engine decides'
-                    : null}
-              </label>
+                >
+                  {agent.name}
+                  {reason && (
+                    <span className="page__subtitle tool-server-choice__reason">
+                      {reason}
+                    </span>
+                  )}
+                </Checkbox>
+              </div>
             );
           })}
         </div>

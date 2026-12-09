@@ -6,6 +6,7 @@ import {
 import { type ReactNode, useId, useMemo, useState } from 'react';
 import { ActionRow, type OverflowAction } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { Checkbox } from '../../components/Checkbox';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { InlineLink } from '../../components/InlineLink';
 import { IntegrationGlyph } from '../../components/icons/IntegrationGlyph';
@@ -17,6 +18,7 @@ import { Tag } from '../../components/Tag';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { toolServerUsers } from '../../lib/agentAttachments';
+import { formatDateTime } from '../../utils/relativeTime';
 import { useCustomizeDetailHeader } from '../CustomizeSectionFrame';
 import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
 import { GiveToAgentsPicker } from './GiveToAgentsPicker';
@@ -98,6 +100,8 @@ export function ToolServerPage({
   const agents = useAgents();
   const advancedId = useId();
   const secretsId = useId();
+  const reasonId = useId();
+  const [reasonOpen, setReasonOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(isNew);
   const [choosing, setChoosing] = useState(false);
   const [addingAgents, setAddingAgents] = useState(false);
@@ -220,13 +224,11 @@ export function ToolServerPage({
                 ? `/agents/${encodeURIComponent(user.slug)}?tab=tools`
                 : undefined
             }
-            description={
-              user.name.endsWith('(always)') ? undefined : POSTURE[user.posture]
-            }
+            description={user.implicit ? undefined : POSTURE[user.posture]}
           />
         ))
       ) : (
-        <p className="tool-server-muted">No agents yet</p>
+        <p className="page__subtitle">No agents yet</p>
       )}
       {!builtin && form.instanceId && (
         <Button
@@ -252,10 +254,20 @@ export function ToolServerPage({
         </div>
       )}
       {status.reason && (
-        <details>
-          <summary>See why</summary>
-          <p>{status.reason}</p>
-        </details>
+        <div className="page-disclosure">
+          <DisclosureToggle
+            expanded={reasonOpen}
+            controls={reasonId}
+            onToggle={() => setReasonOpen(!reasonOpen)}
+          >
+            See why
+          </DisclosureToggle>
+          {reasonOpen && (
+            <p className="page__subtitle" id={reasonId}>
+              {status.reason}
+            </p>
+          )}
+        </div>
       )}
       {addingAgents && form.instanceId && (
         <GiveToAgentsPicker
@@ -293,14 +305,14 @@ export function ToolServerPage({
                     return (
                       <li key={name}>
                         {choosing && onToggleTool ? (
-                          <label>
-                            <input
-                              type="checkbox"
+                          <div className="tool-server-choice">
+                            <Checkbox
                               checked={!disabled}
                               onChange={() => onToggleTool(name)}
-                            />
-                            {displayName}
-                          </label>
+                            >
+                              {disabled ? <s>{displayName}</s> : displayName}
+                            </Checkbox>
+                          </div>
                         ) : disabled ? (
                           <>
                             <s>{displayName}</s>
@@ -356,7 +368,7 @@ export function ToolServerPage({
                     <dt>Last checked</dt>
                     <dd>
                       <time dateTime={form.probe.checkedAt}>
-                        {new Date(form.probe.checkedAt).toLocaleString()}
+                        {formatDateTime(form.probe.checkedAt)}
                       </time>
                     </dd>
                   </>

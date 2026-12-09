@@ -13,9 +13,12 @@ import {
 } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
 import { useId, useRef, useState } from 'react';
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
+import { PageCallout } from '../../components/PageCallout';
 import { PageRow } from '../../components/PageRow';
+import { PageSection } from '../../components/PageSection';
 import { MarketplaceSources } from '../../components/registry/MarketplaceSources';
 import {
   McpQualificationBadge,
@@ -34,6 +37,7 @@ import {
 } from './pastedSecrets';
 import { toolServerStatus } from './toolServerStatus';
 import { LOCAL_TOOL_SERVER_NOTICE } from './useToolServerActions';
+import '../../components/Segmented.css';
 
 const tabs = [
   { key: 'list', label: 'From the list' },
@@ -242,7 +246,7 @@ export function AddToolServerDialog({
     );
   }
   const action = local ? 'Add and run a check' : 'Add and check';
-  const lastCheck = added?.probe && toolServerStatus({ probe: added.probe });
+  const addedStatus = added && toolServerStatus(added);
 
   return (
     <Dialog
@@ -253,31 +257,44 @@ export function AddToolServerDialog({
       size="lg"
       footer={
         added ? (
-          <>
-            <Button disabled={pending} onClick={() => onOpen(added.id)}>
-              Open settings
-            </Button>
-            {added.enabled === false ? (
-              <Button
-                variant="primary"
-                pending={pending}
-                disabled={working || installed.isFetching || !currentReview}
-                onClick={() =>
-                  void turnOn({ ...added, executionReview: currentReview })
-                }
-              >
-                Turn on
+          <ActionRow
+            overflowLabel="More tool server actions"
+            overflow={[
+              {
+                key: 'open-settings',
+                label: 'Open settings',
+                disabled: pending,
+                onSelect: () => onOpen(added.id),
+              },
+            ]}
+            secondary={
+              <Button variant="ghost" disabled={pending} onClick={onClose}>
+                Not now
               </Button>
-            ) : (
-              <Button
-                variant="primary"
-                disabled={!added.instanceId}
-                onClick={() => setGiving(true)}
-              >
-                Give it to agents
-              </Button>
-            )}
-          </>
+            }
+            primary={
+              added.enabled === false ? (
+                <Button
+                  variant="primary"
+                  pending={pending}
+                  disabled={working || installed.isFetching || !currentReview}
+                  onClick={() =>
+                    void turnOn({ ...added, executionReview: currentReview })
+                  }
+                >
+                  Turn on
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  disabled={!added.instanceId}
+                  onClick={() => setGiving(true)}
+                >
+                  Give it to agents
+                </Button>
+              )
+            }
+          />
         ) : (
           (own || entry) && (
             <>
@@ -299,33 +316,42 @@ export function AddToolServerDialog({
     >
       {added ? (
         <div className="content-stack">
-          <h3>{added.displayName || added.id}</h3>
-          <StatusChip tone={added.enabled === false ? 'neutral' : 'positive'}>
-            {added.enabled === false ? 'Off' : 'On'}
-          </StatusChip>
-          {lastCheck && (
-            <StatusChip tone={lastCheck.tone}>{lastCheck.label}</StatusChip>
+          <h3 className="agent-editor__section-title">
+            {added.displayName || added.id}
+          </h3>
+          {addedStatus && (
+            <div className="page__meta-row">
+              <StatusChip tone={addedStatus.tone}>
+                {addedStatus.label}
+              </StatusChip>
+            </div>
           )}
           {added.enabled === false && (
-            <p>Turn it on before giving it to agents.</p>
+            <p className="page__subtitle">
+              Turn it on before giving it to agents.
+            </p>
           )}
           {local && added.enabled === false && (
-            <p>{LOCAL_TOOL_SERVER_NOTICE}</p>
+            <PageCallout
+              calloutId="local-tool-server"
+              ariaLabel="Local program caution"
+              tone="warning"
+            >
+              {LOCAL_TOOL_SERVER_NOTICE}
+            </PageCallout>
           )}
           {configureClient && added.enabled === false && (
-            <section aria-label="Sign-in">
-              <h4>Sign-in</h4>
-              <p>The value stays with the selected secret store.</p>
+            <PageSection title="Sign-in" headingAs="h4" region>
+              <p className="page__subtitle">
+                The value stays with the selected secret store.
+              </p>
               <OAuthClientSecretBinding
                 integrationId={added.id}
                 unavailable={working}
                 issuerDeclared={Boolean(added.oauthClient?.issuer)}
               />
-            </section>
+            </PageSection>
           )}
-          <Button variant="ghost" onClick={onClose}>
-            Not now
-          </Button>
         </div>
       ) : (
         <>
@@ -350,11 +376,13 @@ export function AddToolServerDialog({
           >
             {own ? (
               <>
-                <div className="segmented">
+                <fieldset className="segmented">
+                  <legend className="sr-only">Config entry method</legend>
                   {steps.map((step) => (
                     <button
                       key={step.key}
                       type="button"
+                      className="segmented__option"
                       aria-pressed={mode === step.key}
                       onClick={() => {
                         clearInputs();
@@ -365,11 +393,11 @@ export function AddToolServerDialog({
                       {step.label}
                     </button>
                   ))}
-                </div>
+                </fieldset>
                 {mode === 'paste' ? (
                   <>
                     <label className="editor-field">
-                      MCP configuration
+                      <span className="editor-label">Config</span>
                       <textarea
                         ref={paste}
                         className="editor-input"
@@ -384,15 +412,23 @@ export function AddToolServerDialog({
                         defaultValue={cleaned}
                       />
                     </label>
-                    {cleaned ? (
-                      <Button onClick={clearInputs}>Clear config</Button>
-                    ) : (
-                      <Button
-                        onClick={() => readPaste(paste.current?.value ?? '')}
-                      >
-                        Review config
-                      </Button>
-                    )}
+                    <ActionRow
+                      primaryFirst
+                      overflowLabel="More configuration actions"
+                      primary={
+                        cleaned ? (
+                          <Button onClick={clearInputs}>Clear config</Button>
+                        ) : (
+                          <Button
+                            onClick={() =>
+                              readPaste(paste.current?.value ?? '')
+                            }
+                          >
+                            Review config
+                          </Button>
+                        )
+                      }
+                    />
                     {candidates.length > 1 && (
                       <label className="editor-field" htmlFor={serverChoiceId}>
                         Which one?
@@ -414,9 +450,10 @@ export function AddToolServerDialog({
                       </label>
                     )}
                     {movedNames.length > 0 && (
-                      <p>
-                        Moved {movedNames.length} secrets to secure fields:{' '}
-                        {movedNames.join(', ')}.
+                      <p className="page__subtitle">
+                        Moved {movedNames.length}{' '}
+                        {movedNames.length === 1 ? 'secret' : 'secrets'} to
+                        secure fields: {movedNames.join(', ')}.
                       </p>
                     )}
                   </>
@@ -533,55 +570,65 @@ export function AddToolServerDialog({
               </>
             ) : entry ? (
               <>
-                <Button
-                  onClick={() => {
-                    clearInputs();
-                    setEntry(undefined);
-                  }}
-                >
-                  Back to the list
-                </Button>
-                <h3>{entry.displayName || entry.id}</h3>
-                <h4>About</h4>
-                <p>{entry.description}</p>
-                {entry.mcpServer && (
-                  <RegistryMcpServerFacts
-                    listing={entry.mcpServer}
-                    installed={false}
-                  />
-                )}
-                {review.isLoading && (
-                  <SkeletonList
-                    count={1}
-                    label="Loading the reviewed address"
-                  />
-                )}
-                {review.isError && (
-                  <ErrorState
-                    title="Could not review this tool server"
-                    action={
-                      <Button onClick={() => void review.refetch()}>
-                        Review again
-                      </Button>
-                    }
-                  />
-                )}
-                {review.data?.execution.endpoint && (
-                  <p>{review.data.execution.endpoint}</p>
-                )}
-                {local && (
-                  <p>
-                    {[
-                      review.data?.execution.command,
-                      ...(review.data?.execution.args ?? []),
-                    ].join(' ')}
-                  </p>
-                )}
+                <ActionRow
+                  primaryFirst
+                  overflowLabel="More catalogue actions"
+                  secondary={
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        clearInputs();
+                        setEntry(undefined);
+                      }}
+                    >
+                      ← Back to the list
+                    </Button>
+                  }
+                />
+                <h3 className="agent-editor__section-title">
+                  {entry.displayName || entry.id}
+                </h3>
+                <PageSection title="About" headingAs="h4">
+                  <p className="page__subtitle">{entry.description}</p>
+                  {entry.mcpServer && (
+                    <RegistryMcpServerFacts
+                      listing={entry.mcpServer}
+                      installed={false}
+                      hideInstallHint
+                    />
+                  )}
+                  {review.isLoading && (
+                    <SkeletonList
+                      count={1}
+                      label="Loading the reviewed address"
+                    />
+                  )}
+                  {review.isError && (
+                    <ErrorState
+                      title="Could not review this tool server"
+                      action={
+                        <Button onClick={() => void review.refetch()}>
+                          Review again
+                        </Button>
+                      }
+                    />
+                  )}
+                  {review.data?.execution.endpoint && (
+                    <p>{review.data.execution.endpoint}</p>
+                  )}
+                  {local && (
+                    <p>
+                      {[
+                        review.data?.execution.command,
+                        ...(review.data?.execution.args ?? []),
+                      ].join(' ')}
+                    </p>
+                  )}
+                </PageSection>
                 {configureClient && (
-                  <>
-                    <h4>Sign-in</h4>
+                  <PageSection title="Sign-in" headingAs="h4">
                     <label className="editor-field">
-                      Authorization server
+                      <span className="editor-label">Authorization server</span>
                       <input
                         className="editor-input"
                         type="url"
@@ -591,7 +638,7 @@ export function AddToolServerDialog({
                       />
                     </label>
                     <label className="editor-field">
-                      Client ID
+                      <span className="editor-label">Client ID</span>
                       <input
                         className="editor-input"
                         type="password"
@@ -600,11 +647,11 @@ export function AddToolServerDialog({
                         onChange={(event) => setClientId(event.target.value)}
                       />
                     </label>
-                    <p>
+                    <p className="page__subtitle">
                       You can link a client secret after adding the server. The
                       value stays with the selected secret store.
                     </p>
-                  </>
+                  </PageSection>
                 )}
               </>
             ) : (
@@ -693,13 +740,17 @@ export function AddToolServerDialog({
             )}
             {(own || entry) && (
               <>
-                <p>
+                <p className="page__subtitle">
                   Starts turned off. Station checks it, then you choose agents.
                 </p>
                 {local && (
-                  <p role="note" className="tool-server-trust">
+                  <PageCallout
+                    calloutId="local-tool-server"
+                    ariaLabel="Local program caution"
+                    tone="warning"
+                  >
                     {LOCAL_TOOL_SERVER_NOTICE}
-                  </p>
+                  </PageCallout>
                 )}
               </>
             )}

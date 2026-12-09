@@ -1102,6 +1102,7 @@ export class ConfigLoader {
         | 'trustReadOnlyHints'
       )[];
       createOnly?: boolean;
+      expectedReview?: string;
       externalDefaults?: boolean;
       stationCuratedTrust?: 'trusted' | 'untrusted';
       requireContributed?: boolean;
@@ -1216,12 +1217,18 @@ export class ConfigLoader {
     // costs one canonicalizing write, then stays byte-stable.
     if (
       !options.createOnly &&
+      !options.expectedReview &&
       this.watchedConfigFileContentSignature(path) ===
         this.agentConfigContentSignature(persisted)
     ) {
       return;
     }
-    await saveIntegrationConfig(this.projectHomeDir, id, persisted, options);
+    await saveIntegrationConfig(this.projectHomeDir, id, persisted, {
+      ...options,
+      expectedReview: this.isBuiltinIntegration(id)
+        ? undefined
+        : options.expectedReview,
+    });
   }
 
   /**

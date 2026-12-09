@@ -272,7 +272,7 @@ describe('IntegrationEditorPanel', () => {
       'API_TOKEN secret value',
     ) as HTMLInputElement;
     expect(input.value).toBe('');
-    expect(input.placeholder).toBe('Set — enter to replace');
+    expect(input.type).toBe('password');
     expect(input.autocomplete).toBe('new-password');
   });
 

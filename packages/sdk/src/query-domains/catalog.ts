@@ -348,18 +348,22 @@ export function useSaveToolServerEnvironmentMutation() {
     ({
       id,
       executionReview,
+      launch,
       values,
+      removeKeys,
     }: {
       id: string;
       executionReview: string;
+      launch?: { command: string; args: string[] };
       values: Record<string, string>;
+      removeKeys?: string[];
     }) =>
       requestIntegration<IntegrationViewModel>(
         `/${encodeURIComponent(id)}/environment`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ executionReview, values }),
+          body: JSON.stringify({ executionReview, launch, values, removeKeys }),
         },
       ),
     { invalidateKeys: [['integrations']], evictSettledVariables: true },

@@ -61,8 +61,8 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
     body: 'flow',
     title: 'Add engine',
   },
-  'connections-tools': SPLIT_PANE,
-  'connections-tool-edit': SPLIT_PANE,
+  'connections-tools': { width: 'full', body: 'flow' },
+  'connections-tool-edit': { width: 'full', body: 'flow' },
   'connections-knowledge': {
     title: 'Knowledge',
     subtitle: 'What agents can look up',

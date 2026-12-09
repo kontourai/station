@@ -338,13 +338,22 @@ export function IntegrationEditorPanel({
                   aria-label="Connection type"
                   value={editForm.transport || 'stdio'}
                   disabled={locked}
-                  onChange={(event) =>
-                    onUpdate((form) => ({
-                      ...form,
-                      transport: event.target
-                        .value as IntegrationViewModel['transport'],
-                    }))
-                  }
+                  onChange={(event) => {
+                    const transport = event.target
+                      .value as IntegrationViewModel['transport'];
+                    onUpdate((form) =>
+                      transport === 'stdio'
+                        ? { ...form, transport, endpoint: undefined }
+                        : {
+                            ...form,
+                            transport,
+                            command: undefined,
+                            args: undefined,
+                            env: undefined,
+                            secretEnv: undefined,
+                          },
+                    );
+                  }}
                 >
                   {Object.entries(transportLabels).map(([value, label]) => (
                     <option key={value} value={value}>

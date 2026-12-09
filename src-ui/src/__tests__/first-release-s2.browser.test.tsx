@@ -81,9 +81,36 @@ const fixture = `
     toolsConfig: { mcpServers: ['reports'] },
     execution: { engineId: 'station' },
   };
-  window.fetch = async (input) => {
+  const ok = (data) => Response.json({ success: true, data });
+  const unavailable = () => Response.json({ success: false, error: 'Fixture request failed.' }, { status: 503 });
+  const waiting = () => new Promise(() => {});
+  const checkedAt = '2026-12-08T00:00:00.000Z';
+  const probe = (state, reason) => ({
+    ok: false, checkedAt, toolCount: 0,
+    authorization: state && { state, reason }, error: reason,
+  });
+  const statusRows = [
+    { ...remote, enabled: true, probe: probe('never-authorized', 'Sign in to use this account.') },
+    { ...remote, id: 'setup', displayName: 'Calendar', enabled: true, probe: probe('client-id-required', 'Enter the sign-in app settings.') },
+    { ...report, id: 'needs-check', displayName: 'Notes', probe: probe(undefined, 'The server did not answer.') },
+  ];
+  const disabled = {
+    id: 'web-notes', kind: 'mcp', displayName: 'Web notes', transport: 'streamable-http',
+    endpoint: 'https://notes.example.test/mcp', enabled: false, executionReview: 'a'.repeat(64),
+  };
+  let scene = 'base';
+  let visit = 0;
+  const root = createRoot(document.getElementById('root'));
+  window.fetch = async (input, init) => {
     const raw = typeof input === 'string' || input instanceof URL ? input : input.url;
     const path = new URL(String(raw), apiBase).pathname.replace(/^\\/api(?=\\/)/, '');
+    if (path === '/agents' && scene === 'picker-empty') return ok([]);
+    if (path === '/agents' && scene === 'picker-disabled') return ok([
+      { slug: 'outside', name: 'Outside project', project: 'outside', engineId: 'station' },
+      { slug: 'external', name: 'External runner', engineId: 'codex' },
+    ]);
+    if (path === '/tool-library/attachments')
+      return scene === 'picker-failure' ? unavailable() : ok([{ agent: 'analyst', outcome: 'attached' }]);
     if (path === '/agents') return Response.json({ success: true, data: [
       agent,
       { slug: 'analyst', name: 'Report analyst', engineId: 'station', toolsConfig: { mcpServers: [] } },
@@ -98,29 +125,103 @@ const fixture = `
       pending: [],
       grants: [],
     });
-    if (path === '/integrations') return Response.json({ success: true, data: [builtIn, report] });
-    if (path === '/integrations/reports') return Response.json({ success: true, data: report });
-    if (path === '/registry/integrations') return Response.json({ success: true, data: [catalogueServer] });
+    if (path === '/integrations') {
+      if (scene === 'list-error') return unavailable();
+      if (scene === 'list-loading') return waiting();
+      if (scene === 'list-empty') return ok([]);
+      if (scene === 'list-status') return ok(statusRows);
+      if (scene === 'list-write' || scene === 'list-restart') return ok([disabled]);
+      const listedReport = scene === 'detail-unchecked' ? { ...report, probe: undefined, tools: [] } : report;
+      return ok([builtIn, listedReport, remote]);
+    }
+    if (path === '/integrations/web-notes/enabled') {
+      if (scene === 'list-write') return Response.json(
+        { success: false, error: 'Fixture refused enable.', persisted: false }, { status: 409 },
+      );
+      return ok({ ...disabled, restartRequired: true });
+    }
+    if (path === '/integrations/reports') {
+      return ok(scene === 'detail-unchecked' ? { ...report, probe: undefined, tools: [] } : report);
+    }
+    if (path === '/integrations/station-docs') return ok(builtIn);
+    if (path === '/integrations/needs-check') return ok(statusRows[2]);
+    if (path === '/integrations/reference-library/account') {
+      const shared = { ownership: 'instance', shared: { usable: true, connected: false }, rememberedScopes: [] };
+      if (scene === 'oauth-expired' || scene === 'oauth-not-signed-in') return ok(shared);
+      return ok({
+        ...shared, connectedAs: 'shared', shared: { usable: true, connected: true },
+        hasRefreshToken: scene === 'oauth-renews',
+        accessTokenExpiresAt: scene === 'oauth-until' ? Date.UTC(2027, 0, 1, 12, 0) : undefined,
+      });
+    }
+    if (path === '/registry/integrations') {
+      if (scene === 'add-error') return unavailable();
+      if (scene === 'add-loading') return waiting();
+      if (scene === 'add-empty') return ok([]);
+      if (scene === 'add-blocked') return ok([{
+        ...catalogueServer,
+        mcpServer: {
+          ...catalogueServer.mcpServer,
+          qualification: { state: 'blocked', summary: 'This setup is unavailable.' },
+        },
+      }]);
+      if (scene === 'add-local') return ok([{
+        ...catalogueServer, id: report.id, displayName: report.displayName, mcpServer: undefined,
+      }]);
+      return ok([catalogueServer]);
+    }
     if (path === '/registry/integrations/review') return Response.json({ success: true, data: {
-      execution: { transport: remote.transport, endpoint: remote.endpoint },
+      execution: scene === 'add-local'
+        ? { transport: 'stdio', command: report.command, args: report.args }
+        : { transport: remote.transport, endpoint: remote.endpoint },
       revision: 'fixture-revision',
     } });
-    if (path === '/registry/integrations/install-reviewed' ||
-        path === '/integrations/reference-library' ||
-        path === '/integrations/reference-library/reconnect')
-      return Response.json({ success: true, data: remote });
+    if (path === '/registry/integrations/install-reviewed') {
+      if (scene === 'add-save-failure') return unavailable();
+      return ok({ ...remote, instanceId: report.instanceId });
+    }
+    if (path === '/integrations/reference-library') {
+      return ok(scene === 'oauth-expired'
+        ? { ...remote, probe: probe('token-expired-refresh-failed', 'Sign in again.') }
+        : { ...remote, instanceId: report.instanceId });
+    }
+    if (path === '/integrations/reference-library/reconnect')
+      return ok({ ...remote, probe: report.probe, tools: report.tools });
+    if (path === '/integrations/reference-library/enabled')
+      return ok({ ...remote, enabled: true, probe: report.probe, tools: report.tools });
+    if (path === '/integrations/reviewed') {
+      if (scene === 'add-save-failure') return unavailable();
+      const { id, displayName } = JSON.parse(init.body);
+      return ok({ ...report, id, displayName, enabled: false, executionReview: 'e'.repeat(64) });
+    }
+    if (path === '/integrations/reports/reconnect')
+      return ok({ ...report, enabled: false });
+    if (path === '/integrations/reports/enabled')
+      return ok({ ...report, enabled: true });
     if (path === '/secret-bindings/integrations/reference-library')
       return Response.json({ success: true, data: {
         integrationId: remote.id, secretEnvBindingIds: {},
       } });
 
-    if (path === '/registry/skills') return Response.json({ success: true, data: [published] });
-    if (path.endsWith('/content')) return Response.json({ success: true, data: {
+    if (path === '/registry/skills') return ok([
+      scene === 'browse-added' ? { ...published, installed: true } : published,
+    ]);
+    if (path.endsWith('/content')) {
+      if (scene === 'browse-preview-error') return unavailable();
+      return ok({
       markdown: '## Draft the notes\\n\\nList the changes readers need to know.',
-      digest: 'e'.repeat(64),
-    } });
-    if (path === '/system/skills' || path === '/skills') return Response.json({ success: true, data: [skill] });
-    if (path === '/skills/release-check') return Response.json({ success: true, data: skill });
+        digest: 'e'.repeat(64),
+      });
+    }
+    const currentSkill = scene === 'skills-detail'
+      ? {
+          ...skill, origin: 'registry', writable: false, statsUnavailable: true,
+          provenance: { catalog: { installedAt: checkedAt } },
+        }
+      : skill;
+    if (path === '/system/skills' || path === '/skills')
+      return ok(scene === 'skills-empty' ? [] : [currentSkill]);
+    if (path === '/skills/release-check') return ok(currentSkill);
     if (path === '/setup-imports/sources') return Response.json({ success: true, data: [{ id: 'codex-prompts', available: false }] });
     if (path.includes('secret-bindings') || path.includes('feature-preview') || path === '/connections/agents' || path === '/registry/sources')
       return Response.json({ success: true, data: [] });
@@ -143,10 +244,12 @@ const fixture = `
       </>
     );
   }
-  window.mount = () => {
-    navigationStore.navigate('/customize/tools');
-    createRoot(document.getElementById('root')).render(
-      <QueryClientProvider client={client}>
+  window.setFixture = (nextScene, path) => {
+    scene = nextScene;
+    client.clear();
+    navigationStore.navigate(path);
+    root.render(
+      <QueryClientProvider key={++visit} client={client}>
         <ConnectionsProvider store={store} defaultUrl={apiBase}>
           <ApiBaseProvider>
             <NavigationProvider>
@@ -163,6 +266,7 @@ const fixture = `
       </QueryClientProvider>,
     );
   };
+  window.mount = () => window.setFixture('base', '/customize/tools');
   window.openFixture = (path) => navigationStore.navigate(path);
 `;
 
@@ -176,6 +280,7 @@ test.each([1440, 390])(
       viewport: { width, height },
       isMobile: width === 390,
       hasTouch: width === 390,
+      reducedMotion: 'reduce',
     });
     page.setDefaultTimeout(6000);
     try {
@@ -256,7 +361,10 @@ test.each([1440, 390])(
         await capture('tool-server-advanced');
 
         await open('/customize/tools/new?from=list');
-        const listing = page.getByRole('button', { name: 'Reference Library' });
+        const addDialog = page.getByRole('dialog', { name: 'Add tool server' });
+        const listing = addDialog.getByRole('button', {
+          name: 'Reference Library',
+        });
         await listing.waitFor();
         await capture('add-tool-server-list');
         await listing.click();
@@ -276,9 +384,7 @@ test.each([1440, 390])(
           .click();
         await open('/customize/tools/new');
         await page.getByRole('tab', { name: 'Your own' }).click();
-        await page
-          .getByRole('textbox', { name: 'MCP configuration' })
-          .waitFor();
+        await page.getByRole('textbox', { name: 'Config' }).waitFor();
         await capture('add-tool-server-own');
         await page
           .getByRole('button', { name: 'Close add tool server' })
@@ -305,7 +411,267 @@ test.each([1440, 390])(
           .getByRole('button', { name: /^Write release notes/ })
           .click();
         await page.getByRole('heading', { name: 'Draft the notes' }).waitFor();
+        if (width === 390) {
+          const footer = page.locator('.detail-header__mobile-footer');
+          const button = footer.getByRole('button', {
+            name: 'Add to my skills',
+          });
+          expect(await button.isVisible()).toBe(true);
+          const rect = await footer.boundingBox();
+          expect(rect!.y + rect!.height).toBeGreaterThan(height - 60);
+        }
         await capture('browse-skills');
+        if (out && theme === 'light') {
+          const scene = (name: string, path: string) =>
+            page.evaluate(
+              ([fixtureName, address]) =>
+                Reflect.get(window, 'setFixture')(fixtureName, address),
+              [name, path],
+            );
+          const button = (name: string | RegExp) =>
+            page.getByRole('button', { name, exact: typeof name === 'string' });
+          const toolList = '/customize/tools';
+          const detail = '/customize/tools/reports';
+          const add = '/customize/tools/new';
+          const browse = '/skills?tab=browse';
+          const submitScreenshot = async (
+            name: string,
+            target: string | RegExp,
+          ) => {
+            await page
+              .getByText(target, { exact: typeof target === 'string' })
+              .first()
+              .waitFor();
+            await capture(name);
+          };
+          const pasteConfig = (text: string) =>
+            page
+              .getByRole('textbox', { name: 'Config', exact: true })
+              .evaluate((node, contents) => {
+                const transfer = new DataTransfer();
+                transfer.setData('text/plain', contents);
+                node.dispatchEvent(
+                  new ClipboardEvent('paste', {
+                    clipboardData: transfer,
+                    bubbles: true,
+                  }),
+                );
+              }, text);
+
+          await scene('list-empty', toolList);
+          await submitScreenshot('tool-list-empty', 'No tool servers yet');
+          await scene('list-loading', toolList);
+          await page.getByLabel('Loading tool servers').waitFor();
+          await capture('tool-list-loading');
+          await scene('list-error', toolList);
+          await submitScreenshot('tool-list-error', /reach your tool servers/);
+          await scene('base', toolList);
+          const search = page.getByRole('searchbox', {
+            name: 'Search tool servers',
+          });
+          await search.fill('nonmatching tool');
+          await submitScreenshot('tool-list-no-match', /nonmatching tool/);
+          await scene('list-status', toolList);
+          await page.getByText('Needs sign-in', { exact: true }).waitFor();
+          await page.getByText('Needs setup', { exact: true }).waitFor();
+          await submitScreenshot('tool-list-status-reasons', 'Needs attention');
+          await scene('list-write', toolList);
+          await button('Turn on').waitFor();
+          await capture('tool-list-off');
+          await button('Turn on').click();
+          await submitScreenshot('tool-list-write-outcome', 'Could not apply');
+          await scene('list-restart', toolList);
+          await button('Turn on').click();
+          await submitScreenshot(
+            'tool-list-restart-required',
+            'Restart Station to apply',
+          );
+
+          await scene('list-status', '/customize/tools/needs-check');
+          await button('See why').click();
+          await submitScreenshot(
+            'tool-detail-reason',
+            'The server did not answer.',
+          );
+          await scene('base', detail);
+          await button('Choose tools').click();
+          await page.getByRole('checkbox', { name: 'read_report' }).uncheck();
+          await button('Save').scrollIntoViewIfNeeded();
+          await capture('tool-detail-choose-tools');
+          await button('Discard').click();
+          await scene('base', '/customize/tools/station-docs');
+          await page.getByRole('region', { name: 'Used by' }).waitFor();
+          expect(await button('Add to agent').count()).toBe(0);
+          await capture('tool-detail-builtin');
+          await scene('detail-unchecked', detail);
+          await submitScreenshot(
+            'tool-detail-unchecked',
+            'Check it to see its tools.',
+          );
+          for (const [name, status] of [
+            ['oauth-not-signed-in', 'Not signed in yet.'],
+            ['oauth-expired', "The sign-in ended and couldn't be renewed."],
+            ['oauth-renews', /Station can renew this sign-in/],
+            ['oauth-until', /Signed in until/],
+            ['oauth-connected', 'Signed in.'],
+          ] as const) {
+            await scene(name, '/customize/tools/reference-library');
+            await page
+              .getByRole('region', { name: 'Your connected account' })
+              .scrollIntoViewIfNeeded();
+            await submitScreenshot(name, status);
+          }
+
+          for (const [name, status] of [
+            ['picker-disabled', 'No edit access'],
+            ['picker-empty', /Create an agent in Customize/],
+            ['picker-success', /Added · Asks first/],
+            ['picker-failure', 'Could not confirm the attachments'],
+          ] as const) {
+            await scene(name, detail);
+            await button('Add to agent').click();
+            if (name === 'picker-success' || name === 'picker-failure') {
+              await page
+                .getByRole('checkbox', { name: 'Report analyst' })
+                .check();
+              await button('Add to agents').click();
+            }
+            await submitScreenshot(name, status);
+          }
+
+          for (const [name, status] of [
+            ['add-empty', 'Try a different source'],
+            ['add-error', 'Tool server list unavailable'],
+            ['add-blocked', 'Not available yet'],
+          ] as const) {
+            await scene(name, add);
+            await submitScreenshot(name, status);
+          }
+          await scene('add-loading', add);
+          await page.getByLabel('Loading the tool server list').waitFor();
+          await capture('add-loading');
+          await scene('add-local', add);
+          await addDialog
+            .getByRole('button', { name: 'Reports', exact: true })
+            .click();
+          await submitScreenshot(
+            'add-local-catalogue',
+            /This program runs on this computer/,
+          );
+
+          await scene('base', `${add}?from=own`);
+          await pasteConfig(
+            JSON.stringify({
+              mcpServers: {
+                reports: {
+                  command: 'fixture-report-reader',
+                  env: { REPORT_TOKEN: 'fixture-only-value' },
+                },
+                notes: { command: 'fixture-note-reader' },
+              },
+            }),
+          );
+          await page
+            .getByRole('combobox', { name: 'Which one?' })
+            .selectOption('reports');
+          await submitScreenshot(
+            'add-paste-cleaned',
+            /Moved 1 secret to secure fields/,
+          );
+          for (const [name, config, message] of [
+            [
+              'add-refused-header',
+              {
+                url: 'https://reports.example.test/mcp',
+                headers: { Authorization: 'fixture-value' },
+              },
+              /literal headers/,
+            ],
+            [
+              'add-refused-args',
+              {
+                command: 'fixture-report-reader',
+                args: ['-e', 'API_KEY=fixture-value'],
+              },
+              /secret in its arguments/,
+            ],
+            [
+              'add-refused-url',
+              { url: 'https://example.test/mcp?token=fixture-value' },
+              /address without credentials/,
+            ],
+          ] as const) {
+            await scene('base', `${add}?from=own`);
+            await pasteConfig(
+              JSON.stringify({ mcpServers: { reports: config } }),
+            );
+            await submitScreenshot(name, message);
+          }
+          await scene('add-save-failure', `${add}?from=own`);
+          await button('Fill in a form').click();
+          await page.getByLabel('Name', { exact: true }).fill('Reports');
+          await page
+            .getByLabel('Command', { exact: true })
+            .fill('fixture-report-reader');
+          await capture('add-form-local');
+          await button('Add and run a check').click();
+          await submitScreenshot('add-save-failure', /Could not finish adding/);
+
+          await scene('base', `${add}?from=own`);
+          await button('Fill in a form').click();
+          await page
+            .getByRole('combobox', { name: 'Where it runs' })
+            .selectOption('streamable-http');
+          await capture('add-form-web');
+          await scene('base', `${add}?from=own`);
+          await pasteConfig(
+            JSON.stringify({
+              mcpServers: { reports: { command: 'fixture-report-reader' } },
+            }),
+          );
+          await button('Add and run a check').click();
+          await addDialog
+            .getByRole('button', { name: 'Turn on', exact: true })
+            .click();
+          await addDialog
+            .getByRole('button', { name: 'Give it to agents' })
+            .waitFor();
+          await capture('add-connected');
+
+          await scene('skills-empty', '/skills');
+          await submitScreenshot('skills-empty', 'No skills yet');
+          await scene('base', '/skills?filter=apps');
+          await submitScreenshot(
+            'skills-filter-no-match',
+            'No skills match this filter',
+          );
+          await scene('base', '/skills');
+          await button('New skill').click();
+          await page.getByRole('menuitem', { name: 'Write one' }).waitFor();
+          await capture('skills-new-menu');
+          await scene('skills-detail', '/skills/release-check');
+          await page.getByRole('region', { name: 'About' }).waitFor();
+          await button('Source').click();
+          await capture('skills-source-added-readonly-unavailable-stats');
+          await scene('browse-added', browse);
+          await button(/^Write release notes/).click();
+          await button('Open').waitFor();
+          await capture('browse-added');
+          await button('Remove').click();
+          await page.getByRole('alertdialog', { name: /Remove/ }).waitFor();
+          await capture('browse-remove-confirmation');
+          await scene('browse-preview-error', browse);
+          await button(/^Write release notes/).click();
+          await submitScreenshot(
+            'browse-preview-unavailable',
+            'Verified preview unavailable.',
+          );
+          await scene('base', browse);
+          await button('Sources…').click();
+          await page.getByRole('dialog', { name: 'Skill sources' }).waitFor();
+          await capture('browse-sources');
+          await scene('base', toolList);
+        }
       }
       expect(errors).toEqual([]);
     } catch (error) {
@@ -316,5 +682,5 @@ ${await page.locator('body').textContent()}`);
       await browser.close();
     }
   },
-  60_000,
+  240_000,
 );

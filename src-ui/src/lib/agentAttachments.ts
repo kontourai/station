@@ -23,18 +23,21 @@ export function toolServerUsers(
       slug: String(agent.slug),
       name: agent.name,
       posture: toolPosture(agent, serverId),
+      implicit: false,
     }));
   if (implicit) {
     users.unshift({
       slug: 'station',
       name: 'Station Assistant (always)',
       posture: 'always',
+      implicit: true,
     });
     if (serverId === 'station-docs')
       users.push({
         slug: '',
         name: 'Agents on custom engines (always)',
         posture: 'engine',
+        implicit: true,
       });
   }
   return users;

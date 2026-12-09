@@ -192,18 +192,28 @@ export async function loadIntegrationConfig(
       `Retired tool-server credential format for ${JSON.stringify(id)}: this branch's pre-release envCredentialRefs format changed; clear this developer home and recreate the integration`,
     );
   }
-  if (def.storedEnvNames) {
-    const store = new ToolServerCredentialStore(projectHomeDir);
-    def.env = { ...def.env };
-    for (const name of def.storedEnvNames) def.env[name] = store.get(id, name);
-  }
-  const projected = { ...def, enabled: def.enabled !== false };
+  const projected = {
+    ...withStoredEnvironment(projectHomeDir, id, def),
+    enabled: def.enabled !== false,
+  };
   if (!Object.hasOwn(def, 'enabled'))
     Object.defineProperty(projected, integrationEnabledSynthesized, {
       value: true,
       enumerable: true,
     });
   return projected;
+}
+
+function withStoredEnvironment(
+  projectHomeDir: string,
+  id: string,
+  def: ToolDef,
+): ToolDef {
+  if (!def.storedEnvNames?.length) return def;
+  const store = new ToolServerCredentialStore(projectHomeDir);
+  const env = { ...def.env };
+  for (const name of def.storedEnvNames) env[name] = store.get(id, name);
+  return { ...def, env };
 }
 
 export async function saveIntegrationConfig(
@@ -220,6 +230,7 @@ export async function saveIntegrationConfig(
       | 'trustReadOnlyHints'
     )[];
     createOnly?: boolean;
+    expectedReview?: string;
     externalDefaults?: boolean;
     stationCuratedTrust?: 'trusted' | 'untrusted';
   } = {},
@@ -237,6 +248,17 @@ export async function saveIntegrationConfig(
       : undefined;
     if (options.createOnly && current)
       throw new Error('A tool server with this name already exists.');
+    if (
+      options.expectedReview &&
+      (!current ||
+        toolServerExecutionReview(
+          withStoredEnvironment(projectHomeDir, id, current),
+          readIntegrationInstanceId(projectHomeDir, id),
+        ) !== options.expectedReview)
+    )
+      throw new Error(
+        'The tool server changed. Review its saved settings again.',
+      );
     const overlay = migrateIntegrationTrustOverlay(projectHomeDir, id, current);
     const effectiveCurrent =
       current || overlay
@@ -684,6 +706,15 @@ async function writeIntegrationConfigLocked(
   )[],
 ): Promise<ToolDef> {
   rejectRetiredIntegrationCredentialFormat(current, id);
+  if (
+    (current?.command !== incoming.command ||
+      JSON.stringify(current?.args) !== JSON.stringify(incoming.args)) &&
+    toolServerConfigIssue({
+      command: incoming.command,
+      args: incoming.args,
+    }) === 'arguments'
+  )
+    throw new Error('Enter a valid credential-free tool server configuration.');
   // The spread inside keeps the enumerable in-memory enabled marker read
   // below.
   const overlay = migrateIntegrationTrustOverlay(projectHomeDir, id, current);

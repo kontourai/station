@@ -1271,6 +1271,21 @@ const SECRET_MARKER =
 const SECRET_FLAG =
   /^--?(?:api[-_]?key|token|access[-_]?token|password|secret|authorization|credential)(?:[=:]|$)/i;
 
+function containsCredentialAssignment(value: string): boolean {
+  const assignments = value.matchAll(
+    /(?:^|[\s"'=,;])(?:-e)?([a-z_][a-z0-9_]*)=/gi,
+  );
+  for (const [, name] of assignments) {
+    if (
+      /(?:^|_)(?:api_?key|access_?key|private_?key|token|password|passwd|secret|credential|authorization|cookie)(?:_|$)/i.test(
+        name,
+      )
+    )
+      return true;
+  }
+  return false;
+}
+
 export type ToolServerConfigIssue =
   | 'headers'
   | 'arguments'
@@ -1288,9 +1303,14 @@ export function toolServerConfigIssue(input: {
   if (input.headers !== undefined) return 'headers';
   if (
     input.args?.some(
-      (arg) => SECRET_FLAG.test(arg) || SECRET_MARKER.test(arg),
+      (arg) =>
+        SECRET_FLAG.test(arg) ||
+        SECRET_MARKER.test(arg) ||
+        containsCredentialAssignment(arg),
     ) ||
-    (input.command && SECRET_MARKER.test(input.command))
+    (input.command &&
+      (SECRET_MARKER.test(input.command) ||
+        containsCredentialAssignment(input.command)))
   )
     return 'arguments';
   if (input.transport === 'stdio' || (!input.transport && input.command)) {

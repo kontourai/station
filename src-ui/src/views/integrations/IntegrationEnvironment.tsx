@@ -127,7 +127,7 @@ export function IntegrationEnvironment({
           }))
         }
       >
-        + Add Variable
+        Add variable
       </button>
     </div>
   );

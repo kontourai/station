@@ -228,3 +228,103 @@ test('Advanced Raw rejects private paste and only sends local environment values
       expect(JSON.stringify(body)).not.toContain(allowed);
   }
 });
+
+test('Advanced Save keeps a replacement secret bound to the launch the editor reviewed', async () => {
+  const saved: IntegrationViewModel = {
+    ...fixture[0],
+    transport: 'stdio',
+    command: 'fixture-report',
+    instanceId: '18837c71-f868-46c5-93fb-fae1d207957d',
+    executionReview: 'e'.repeat(64),
+    secretEnvKeys: ['REPORT_TOKEN'],
+  };
+  const concurrent = {
+    ...saved,
+    command: 'fixture-other-editor',
+    executionReview: 'f'.repeat(64),
+  };
+  const servers = [saved];
+  const write = vi.fn((path: string, body: unknown) => {
+    servers[0] = concurrent;
+    if (
+      path.endsWith('/environment') &&
+      (body as { executionReview?: string }).executionReview !==
+        concurrent.executionReview
+    )
+      return Response.json(
+        { success: false, error: 'Review the saved settings again.' },
+        { status: 409 },
+      );
+    return Response.json({ success: true, data: concurrent });
+  });
+  mount(servers, undefined, 'reports', write);
+  await screen.findByRole('region', { name: 'Details' });
+  fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+  fireEvent.change(screen.getByLabelText('Command'), {
+    target: { value: 'fixture-reviewed-launch' },
+  });
+  const input = screen.getByLabelText<HTMLInputElement>(
+    'REPORT_TOKEN secret value',
+  );
+  expect(input.value).toBe('');
+  expect(input.type).toBe('password');
+  expect(input.autocomplete).toBe('new-password');
+  fireEvent.change(input, { target: { value: 'fixture-opaque-value' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  expect(await screen.findByText(/Could not confirm the save/)).toBeTruthy();
+  expect(write.mock.calls).toEqual([
+    [
+      '/integrations/reports/environment',
+      {
+        executionReview: saved.executionReview,
+        launch: { command: 'fixture-reviewed-launch', args: [] },
+        values: { REPORT_TOKEN: 'fixture-opaque-value' },
+      },
+    ],
+  ]);
+  expect(
+    screen.getByLabelText<HTMLInputElement>('REPORT_TOKEN secret value').value,
+  ).toBe('');
+});
+
+test('Advanced Save switches an existing local command to an HTTP address', async () => {
+  const saved: IntegrationViewModel = {
+    ...fixture[0],
+    transport: 'stdio',
+    command: 'fixture-report',
+    args: ['read'],
+  };
+  const servers = [saved];
+  const write = vi.fn((_path: string, body: unknown) => {
+    servers[0] = {
+      ...saved,
+      command: undefined,
+      args: undefined,
+      ...(body as Partial<IntegrationViewModel>),
+    };
+    return Response.json({ success: true });
+  });
+  mount(servers, undefined, 'reports', write);
+  await screen.findByRole('region', { name: 'Details' });
+  fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Connection type' }), {
+    target: { value: 'streamable-http' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Endpoint URL' }), {
+    target: { value: 'https://reports.example.test/mcp' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  expect(await screen.findByText('Saved')).toBeTruthy();
+  expect(write.mock.calls).toEqual([
+    [
+      '/integrations/reports',
+      {
+        kind: 'mcp',
+        transport: 'streamable-http',
+        endpoint: 'https://reports.example.test/mcp',
+      },
+    ],
+  ]);
+});

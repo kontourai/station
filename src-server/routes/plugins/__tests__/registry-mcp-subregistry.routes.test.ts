@@ -133,9 +133,26 @@ test('reviewed catalogue Add refuses a changed or blocked source and publishes o
   const installer = vi.fn();
   let args = ['fixture-v1'];
   let unavailable = false;
+  let blocked = false;
   registerIntegrationRegistryProvider({
     registryKey: source,
-    listAvailable: async () => (unavailable ? [] : [{ id, installed: false }]),
+    listAvailable: async () =>
+      unavailable
+        ? []
+        : [
+            {
+              id,
+              installed: false,
+              mcpServer: {
+                name: 'test.example/catalogue-tool',
+                schema: 'fixture-schema',
+                version: '1.0.0',
+                authMode: 'none',
+                unavailable: [],
+                qualification: { state: blocked ? 'blocked' : 'qualified' },
+              },
+            },
+          ],
     listInstalled: async () => [],
     install: installer,
     uninstall: vi.fn(),
@@ -166,6 +183,13 @@ test('reviewed catalogue Add refuses a changed or blocked source and publishes o
     expect(configLoader.saveIntegration).not.toHaveBeenCalled();
 
     unavailable = false;
+    const availableRevision = (await json(await review())).data.revision;
+    blocked = true;
+    expect((await review()).status).toBe(409);
+    expect((await add(availableRevision)).status).toBe(409);
+    expect(configLoader.saveIntegration).not.toHaveBeenCalled();
+
+    blocked = false;
     const freshRevision = (await json(await review())).data.revision;
     expect((await add(freshRevision)).status).toBe(201);
     expect((await add(freshRevision)).status).toBe(409);

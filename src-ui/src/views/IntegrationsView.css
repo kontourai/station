@@ -104,12 +104,6 @@
   margin: 0 0 var(--k-space-4);
 }
 
-.tool-server-list,
-.tool-server-page {
-  min-block-size: 0;
-  overflow-y: auto;
-}
-
 .tool-server-page {
   grid-auto-rows: max-content;
 }
@@ -121,9 +115,17 @@
   gap: var(--k-space-2);
 }
 
-.tool-server-muted {
-  color: var(--k-text-muted);
-  margin: 0;
+.tool-server-choice {
+  display: flex;
+  min-block-size: 44px;
+}
+
+.tool-server-choice > .cb {
+  flex: 1;
+}
+
+.tool-server-choice__reason {
+  display: block;
 }
 
 .tool-server-tool-list {

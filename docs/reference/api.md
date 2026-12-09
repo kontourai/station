@@ -6440,12 +6440,19 @@ arguments, and credential-bearing addresses are refused. The response includes
 the local installation identity and an opaque execution receipt.
 
 `POST /api/integrations/:id/environment` accepts `executionReview` and
-`values` for a local server. The values are written to the credential store
-and the response supplies a new receipt. Use the current receipt for
-`POST /api/integrations/:id/reconnect` or an explicit enable request. A receipt
-identifies the exact stored execution settings and installation. Checks may
-start a local program with Station's effective permissions while the server
-stays off. The response describes the probe outcome.
+`values` for a local server. When Advanced Save also changes the program,
+include `launch: {command, args}` in the same request. An optional
+`removeKeys` array names stored variables to remove in that write. The
+execution receipt must match the saved program before the definition and
+credentials change. The server stays off and returns a receipt for the new
+execution settings. An ordinary `PUT` with `removeSecretEnvKeys` also turns
+the server off and requires another review before execution.
+
+Use the current receipt for `POST /api/integrations/:id/reconnect` or an
+explicit enable request. The receipt identifies the exact execution settings
+and installation. An explicit check may start a local program with Station's
+effective permissions while the server stays off. The response describes the
+probe outcome.
 
 `GET /api/registry/integrations/review?id=…&source=…` returns reviewed launch
 metadata and a revision receipt. `POST /api/registry/integrations/install-reviewed`

@@ -11,6 +11,7 @@ import { ErrorState, Skeleton } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { errorText } from '../../utils/errorText';
+import { formatDateTime } from '../../utils/relativeTime';
 import { ScopesField } from './ScopesField';
 
 /** The server resolves account ownership; this view never selects another person. */
@@ -132,7 +133,7 @@ function IntegrationAccountControls({
     ? status.hasRefreshToken
       ? 'Signed in. Station can renew this sign-in when it connects.'
       : status.accessTokenExpiresAt !== undefined
-        ? `Signed in until ${new Date(status.accessTokenExpiresAt).toLocaleString()}. Sign in again after that.`
+        ? `Signed in until ${formatDateTime(status.accessTokenExpiresAt)}. Sign in again after that.`
         : 'Signed in.'
     : renewalFailed && sharedAccount
       ? "The sign-in ended and couldn't be renewed."

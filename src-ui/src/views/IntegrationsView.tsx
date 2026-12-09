@@ -130,7 +130,7 @@ export function IntegrationsView({
           <span aria-hidden="true">→</span>
           <Tag>Their chats</Tag>
         </section>
-        <p className="tool-server-muted">
+        <p className="page__subtitle">
           Add a tool server once. Agents you give it to can use it in new chats.
         </p>
       </div>
@@ -168,7 +168,7 @@ export function IntegrationsView({
           {builtIn.length > 0 && (
             <PageGroup
               label="Built into Station"
-              description="Can be turned off."
+              description="Can be turned off, not removed."
             >
               <PageGroupList>{builtIn.map(renderRow)}</PageGroupList>
             </PageGroup>
@@ -240,7 +240,7 @@ function ToolServerRow({
           )
         }
       >
-        <p className="tool-server-muted">
+        <p className="page-row__facts">
           {users.length
             ? users
                 .slice(0, 2)
@@ -350,46 +350,54 @@ function ToolServerEditor({
     const next = fromRaw();
     if (!next?.id || saving) return;
     const pending = disabledTools;
-    const entries = Object.entries(fields(next)).filter(
+    const values = { ...next.env, ...next.secretEnv };
+    const hasSecrets = Object.values(values).some(Boolean);
+    const isLaunchField = (key: string) =>
+      ['command', 'args', 'endpoint', 'transport'].includes(key);
+    const changes = Object.entries(fields(next)).filter(
       ([key, value]) =>
         key !== 'secretEnv' &&
         key !== 'env' &&
         JSON.stringify(value) !==
           JSON.stringify(baseline[key as keyof typeof baseline]),
     );
-    const changesAddress = entries.some(([key]) =>
-      ['command', 'args', 'endpoint', 'transport'].includes(key),
-    );
-    const problem = changesAddress && toolServerConfigIssue(next);
+    const changesAddress = changes.some(([key]) => isLaunchField(key));
+    const problem =
+      (changesAddress || hasSecrets) && toolServerConfigIssue(next);
     if (problem) {
       setMessage({ type: 'error', text: CONFIG_MESSAGES[problem] });
       return;
     }
     setMessage(null);
     setRawJson(undefined);
-    setDraft(next.secretEnv ? { ...next, secretEnv: undefined } : next);
+    setDraft({ ...next, env: undefined, secretEnv: undefined });
     try {
+      if (hasSecrets) {
+        if (!next.executionReview || !next.command)
+          throw new Error('Review the saved launch before changing secrets');
+        await secure.mutateAsync({
+          id,
+          executionReview: next.executionReview,
+          launch: changesAddress
+            ? { command: next.command, args: next.args ?? [] }
+            : undefined,
+          removeKeys: next.removeSecretEnvKeys,
+          values: Object.fromEntries(
+            Object.entries(values).filter(([, value]) => value !== ''),
+          ),
+        });
+      }
+      const entries = hasSecrets
+        ? changes.filter(
+            ([key]) => !isLaunchField(key) && key !== 'removeSecretEnvKeys',
+          )
+        : changes;
       if (entries.length > 0) {
         await save.mutateAsync({
           id: next.id,
           kind: next.kind,
           isNew: false,
           ...Object.fromEntries(entries),
-        });
-        setDraft(undefined);
-      }
-      const values = { ...next.env, ...next.secretEnv };
-      if (Object.keys(values).length) {
-        const current = entries.length ? (await detail.refetch()).data : saved;
-        if (
-          !current?.executionReview ||
-          current.instanceId !== saved?.instanceId
-        )
-          throw new Error('Saved definition changed');
-        await secure.mutateAsync({
-          id,
-          executionReview: current.executionReview,
-          values,
         });
       }
       setDraft(undefined);
@@ -489,6 +497,7 @@ function ToolServerEditor({
           setRawError(null);
         }}
         onRawJsonChange={(next) => {
+          setDraft(form);
           setRawJson(next === formToMcpJson(form) ? undefined : next);
           setRawError(null);
         }}

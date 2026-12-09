@@ -146,7 +146,7 @@ function mount({
 }
 
 function pasteConfig(text: string) {
-  fireEvent.paste(screen.getByRole('textbox', { name: 'MCP configuration' }), {
+  fireEvent.paste(screen.getByRole('textbox', { name: 'Config' }), {
     clipboardData: { getData: () => text },
   });
 }
@@ -165,7 +165,7 @@ test('asks which pasted server to add and runs the local check only after explic
     target: { value: 'reports' },
   });
   const raw = screen.getByRole<HTMLInputElement>('textbox', {
-    name: 'MCP configuration',
+    name: 'Config',
   });
   expect(raw.value).toContain('${TOKEN}');
   expect(raw.value).not.toContain(accountSentinel);
@@ -188,14 +188,32 @@ test('asks which pasted server to add and runs the local check only after explic
   expect(await screen.findByText('Off')).toBeTruthy();
 });
 
+test('refuses a credential-bearing environment assignment in launch arguments', () => {
+  const { calls } = mount();
+  pasteConfig(
+    JSON.stringify({
+      mcpServers: {
+        reports: {
+          command: 'fixture-tool',
+          args: ['-e', 'REPORT_API_KEY=fixture-opaque-value'],
+        },
+      },
+    }),
+  );
+  expect(screen.getByText(/has a secret in its arguments/)).toBeTruthy();
+  expect(
+    screen.getByRole<HTMLInputElement>('textbox', { name: 'Config' }).value,
+  ).toBe('');
+  expect(calls).toEqual([]);
+});
+
 test('clears rejected paste and evicts secure values after a failed write without checking', async () => {
   const { calls, client } = mount({ failSecure: true });
   pasteConfig(
     `{"mcpServers":{"reports":{"command":"fixture-tool","env":{"TOKEN":"${accountSentinel}"}}},`,
   );
   expect(
-    screen.getByRole<HTMLInputElement>('textbox', { name: 'MCP configuration' })
-      .value,
+    screen.getByRole<HTMLInputElement>('textbox', { name: 'Config' }).value,
   ).toBe('');
   expect(screen.queryByText(accountSentinel)).toBeNull();
   pasteConfig(

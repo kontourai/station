@@ -4,6 +4,12 @@ import {
   resolveAuthoredToolApproval,
 } from '@kontourai/station-shared/mcp-tool-selection';
 
+export function engineSupportsToolAsk(
+  engineId: EnrichedAgentProjection['engineId'],
+): boolean {
+  return engineId === 'station' || engineId === 'claude';
+}
+
 /** The source default for interactive calls. An individual tool can override it. */
 export function toolPosture(
   agent: Pick<
@@ -12,8 +18,7 @@ export function toolPosture(
   >,
   serverId: string,
 ): 'ask' | 'always' | 'engine' {
-  if (agent.engineId !== 'station' && agent.engineId !== 'claude')
-    return 'engine';
+  if (!engineSupportsToolAsk(agent.engineId)) return 'engine';
   const authored = resolveAuthoredToolApproval(
     [`${serverId}_*`],
     agent.toolsConfig?.autoApprove,
