@@ -1841,6 +1841,23 @@ test.describe('compatibility-aware reconnect', () => {
               },
             );
 
+            await page.addInitScript(() => {
+              const clipboard = navigator.clipboard;
+              if (clipboard) {
+                Object.defineProperty(clipboard, 'writeText', {
+                  configurable: true,
+                  value: async () => {
+                    throw new DOMException(
+                      'Clipboard not allowed',
+                      'NotAllowedError',
+                    );
+                  },
+                });
+              }
+              const execCommand = document.execCommand.bind(document);
+              document.execCommand = (command, ...args) =>
+                command === 'copy' ? false : execCommand(command, ...args);
+            });
             await page.goto('/connections/computers');
             await expect(
               page.getByTestId('app-toolbar-connection'),
