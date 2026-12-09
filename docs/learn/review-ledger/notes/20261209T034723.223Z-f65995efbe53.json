@@ -1,0 +1,7 @@
+{
+  "revision": "8fff6292019237e1c04cbe987867c5555b9bc51d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"devicePairing.ts: checkPairingAddress moved to core/pairingAddressCheck.ts and decodeDevicePairingPayload gained an optional now. The module map names no affected symbol (only PendingPairingCompletion); no prose change.","inputs":["docs/architecture/module-map.md","packages/connect/src/core/devicePairing.ts"]}
+  ]
+}

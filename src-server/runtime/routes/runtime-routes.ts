@@ -231,7 +231,10 @@ import {
   SESSION_LOCAL_PROJECT_ID_METADATA_KEY,
   SESSION_LOCAL_PROJECT_ID_REFUSED_METADATA_KEY,
 } from '../../services/orchestration/session-project-identity.js';
-import { createProjectChatDefaultsService } from '../../services/projects/project-chat-defaults.js';
+import {
+  createProjectChatDefaultsService,
+  readProjectChatWorktreeBase,
+} from '../../services/projects/project-chat-defaults.js';
 import { createProjectCheckoutFreshnessReader } from '../../services/projects/project-checkout-freshness.js';
 import type {
   ProjectMembershipAuthority,
@@ -1073,6 +1076,7 @@ import type {
 import { ServerUpdateCoordinator } from '../../services/server-update/server-update-coordinator.js';
 import { createConversationIntentSummaryEvidenceCatalog } from '../../services/session-summary/conversation-intent-summary-source.js';
 import { ExistingAgentSetupImportModule } from '../../services/setup/existing-agent-setup-import.js';
+import { SetupBundleService } from '../../services/setup-bundle/setup-bundle-service.js';
 import {
   AnswerShareService,
   NO_CHANNEL_LOG_OBSERVER,
@@ -1301,6 +1305,7 @@ import {
   createRuntimeSystemRouteDeps,
   readExecutionTargetAgent,
 } from './runtime-route-support.js';
+import { createSetupBundleRoutes } from './setup-bundle-routes.js';
 import { composeSteppedEngine } from './stepped-engine-composition.js';
 import { createTaskBasisMcpInitialRead } from './task-basis-mcp-initial-read.js';
 import {
@@ -11681,12 +11686,19 @@ export function configureRuntimeRoutes(
         },
         // The caller's id is the one a chat start records under
         // (`resolveActorPrincipal` reads this same resolver).
-        chatDefaults: (c, project, options) =>
-          projectChatDefaults.view(
+        chatDefaults: async (c, project, options) => {
+          const view = projectChatDefaults.view(
             project,
             resolveOrchestrationRequestPrincipal(c).id,
             options,
-          ),
+          );
+          if (!options.includeWorktreeBase) return view;
+          const worktreeBase = await readProjectChatWorktreeBase(
+            project,
+            await context.orchestrationService.resolveStationDefaultWorkspaceIsolation?.(),
+          );
+          return worktreeBase ? { ...view, worktreeBase } : view;
+        },
         identityMutationCurrent: (request, choosingDirectory) => {
           return (
             isRequestPrincipalCurrent(request) &&
@@ -14814,6 +14826,29 @@ export function configureRuntimeRoutes(
       projectMembershipAuthority(request).operator(),
     operatorId: () => getCachedUser().alias,
   });
+  if (!isHostedTenantExecutionRequired()) {
+    const setupBundles = new SetupBundleService({
+      featurePreviews: context.featurePreviews,
+      projects: context.projectService,
+      layouts: context.storageAdapter,
+      agents: context.agentService,
+      applyAgentConfigurationMutation: context.applyAgentConfigurationMutation,
+      skills: context.skillService,
+      scheduler: schedulerService,
+      homeDir: context.configLoader.getProjectHomeDir(),
+      logger: context.logger,
+      dedicatedSchedulesAvailable: scheduledConversationRuns !== undefined,
+    });
+    context.app.route(
+      '/api/setup-bundles',
+      createSetupBundleRoutes({
+        service: setupBundles,
+        operator: automationOperator,
+        jobOwner: agentSchedule.jobOwner,
+        logger: context.logger,
+      }),
+    );
+  }
   context.app.route(
     '/automations',
     createAutomationRoutes(

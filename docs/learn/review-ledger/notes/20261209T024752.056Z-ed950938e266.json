@@ -1,0 +1,9 @@
+{
+  "revision": "cda339d5802d25ac823be31846ce16066d915e69",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the Project chat-defaults owner and its SDK read. The scoped result exposes its existing refetch method to the start composer; request authority, query key, data and mount behavior retain the documented meaning.","inputs":["src-ui/src/contexts/ProjectsContext.tsx"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Reviewed the deadline scenario after switching its two test signals to the server's Promise target. It still blocks a real Git probe, makes concurrent route reads, asserts unchecked in both responses and counts one HEAD probe.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts"]}
+  ]
+}

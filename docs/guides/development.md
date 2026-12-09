@@ -1159,6 +1159,19 @@ gh api repos/kontourai/station/rules/branches/main
   cover native inputs only; a change confined to the rest of `src-ui/` or
   the bundled packages gets its iOS build from the main push, and a red one
   opens a `Main pipeline red: PR: iOS build` tracker.
+- **Retry an iOS runner-acquisition failure.** When GitHub removes a PR
+  because the required `build-ios-verification` job could not acquire a hosted
+  macOS runner, landing automation can return the same human-enqueued head to
+  the queue. It checks the job record and GitHub's acquisition annotation.
+  An actual failure in another check blocks retry. A still-running required
+  check or one cancelled at or after the removal can run on the next candidate.
+  App-armed (`station-autoland`) PRs receive no automatic iOS retries.
+  The dequeue report records each automatic attempt, up to two per head.
+  Convert the PR to draft to opt out. Automation can wait once for up to
+  90 seconds for another candidate's iOS classification. It skips the retry
+  for that removal if the other iOS build is active, its classification is
+  still unresolved, or the app already has a queue entry. Read the report
+  before requeuing manually.
 - **Push once per fix round.** Every push restarts the PR's checks and
   cancels the run in progress. On 2026-11-16 one branch pushed 8 heads a
   median of about 9 minutes apart: a newer push cancelled all eight of its

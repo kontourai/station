@@ -182,6 +182,12 @@
 
     "packages/cli/src/__tests__/supervised-lifecycle.real.test.ts",
 
+    ".github/workflows/landing-automation.yml",
+
+    "scripts/merge-queue-dequeue.mjs",
+
+    "scripts/__tests__/merge-queue-dequeue.test.ts",
+
     "src-desktop/src/custom_frontend.rs"
   ],
 

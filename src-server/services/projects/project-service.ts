@@ -404,15 +404,17 @@ export class ProjectService {
   }
 
   /**
-   * The workspace isolation this Project's chats actually run under: its own
-   * override, else the Station default. Read-only.
+   * Effective Station workspace isolation, or a Project's override if a
+   * slug is supplied. Read-only.
    */
   // Called by the plugin-scaffold routes through a `Pick<ProjectService>`
   // parameter, which the dead-code audit cannot trace to this class.
   // fallow-ignore-next-line unused-class-member
-  async workspaceIsolationFor(slug: string): Promise<WorkspaceIsolationMode> {
+  async workspaceIsolationFor(slug?: string): Promise<WorkspaceIsolationMode> {
     return this.effectiveWorkspaceIsolation(
-      this.storageAdapter.getProject(slug).defaultWorkspaceIsolation,
+      slug === undefined
+        ? undefined
+        : this.storageAdapter.getProject(slug).defaultWorkspaceIsolation,
     );
   }
 

@@ -72,14 +72,27 @@ the list; otherwise it says nothing about the scheduler.
 A job whose stored record needs repair appears separately for the Station
 operator, with a job ID for recovery. Healthy automations remain available.
 
-## Name and one-time runs
+## Creating an automation
+
+The form asks what the agent should do, which agent does it, where results
+go, when it repeats, and last, its name. Until it can be created, the footer
+says what is still missing, such as "Add instructions".
+
+**Repeats** is one choice:
+
+- **On days** runs on the weekdays you pick, at one time of day.
+- **Every** runs at a fixed interval, hourly unless you change it.
+- **Once** runs one time, at 9:00 AM tomorrow unless you pick another time.
+  **Remove it after it runs** starts unticked, so the automation stays in the
+  list with its run.
+- **Custom** takes a cron expression. An automation whose schedule the day
+  picker cannot show opens here, unchanged.
+
+The summary under the schedule reads it back with its time zone, and lists
+the next three runs.
 
 Give an automation a name in plain words, such as "Daily briefing". You can
 rename it later in **Edit**; its runs and history stay with it.
-
-**One time** runs an automation once, at 9:00 AM tomorrow unless you pick
-another time. **Remove it after it runs** starts unticked, so the automation
-stays in the list with its run.
 
 ## Where an automation runs
 
