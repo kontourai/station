@@ -431,3 +431,23 @@ export function usePluginAgentEnginesCapability(enabled = true) {
     { staleTime: 5 * 60_000, retry: false, enabled },
   );
 }
+
+/**
+ * #6085: whether a registry install (`POST /api/registry/plugins/install`)
+ * applies the engine chosen in the preview (`pluginRegistryAgentEngines`).
+ * `null`: its handshake could not be read.
+ */
+export function usePluginRegistryAgentEnginesCapability(enabled = true) {
+  return useApiQuery(
+    ['plugins', 'registry-agent-engines', 'capability'],
+    async () => {
+      const handshake = await readPublicStationCapabilities(
+        await _getApiBase(),
+      );
+      return handshake
+        ? hasCapability(handshake, 'pluginRegistryAgentEngines')
+        : null;
+    },
+    { staleTime: 5 * 60_000, retry: false, enabled },
+  );
+}

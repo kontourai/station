@@ -1,0 +1,11 @@
+{
+  "revision": "cdf84d7aef054d3eb9e987c986c39bdf8836c59e",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the preview project row against project ownership and the dated Workspace map evidence. The shared chevron changes the expanded preview row only. Project navigation, live-work badges, Layout disclosure, and collapsed-rail popover ownership follow the same callers.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Reviewed the preview project row against project ownership and the dated Workspace map evidence. The shared chevron changes the expanded preview row only. Project navigation, live-work badges, Layout disclosure, and collapsed-rail popover ownership follow the same callers.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the sidebar touch guidance against the preview project actions. The existing coarse-pointer rule keeps New chat and reorder controls in flow at their 44px touch floor. The preview desktop row reclaims that space until the row is hovered or focused.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.css"]}
+  ]
+}
