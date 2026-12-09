@@ -2950,7 +2950,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     });
   const focusSessionInPane = useCallback(
     (sessionId: string) => {
-      cancelReaderOpen();
+      // Choosing a chat, even the parent of the subagent on screen, shows
+      // that chat: the child reader closes with any pending reader open.
+      cancelReaderOpenAndChildren();
       setMobileInboxOpen(false);
       leaveNewChatDraft();
       setImportedSessionId(null);
@@ -2958,7 +2960,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     [
       focusSession,
-      cancelReaderOpen,
+      cancelReaderOpenAndChildren,
       isFullscreenPlacement,
       leaveNewChatDraft,
       setImportedSessionId,
@@ -3908,7 +3910,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const paletteId = useId();
-  const titleTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const paletteAnchorRef = useRef<HTMLDivElement>(null);
   const paletteReturnTo = useRef<HTMLElement[]>([]);
   const workspaceStatus = useContext(ChatWorkspaceStatusContext);
   useEffect(() => {
@@ -3932,7 +3934,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   );
   const paletteAnchor = useCallback(() => {
     const header = isPaneOpen
-      ? titleTriggerRef.current?.closest<HTMLElement>('.chat-workspace-header')
+      ? paletteAnchorRef.current?.closest<HTMLElement>('.chat-workspace-header')
       : null;
     return header ?? document.getElementById('station-main');
   }, [isPaneOpen]);
@@ -5368,7 +5370,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     }
                     paletteOpen={paletteOpen}
                     paletteId={paletteId}
-                    titleTrigger={titleTriggerRef}
+                    paletteAnchor={paletteAnchorRef}
                     onSwitchChat={openChatPalette}
                     onBack={toggleMobileInbox}
                     details={

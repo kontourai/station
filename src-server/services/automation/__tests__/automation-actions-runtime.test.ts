@@ -278,6 +278,7 @@ async function realProjects(
 async function world(
   options: {
     episode?: boolean;
+    sourceRepository?: string;
     turnPreparation?: { entered(): void; wait: Promise<void> };
     /** One rule per entry, written in this mode (#4509). */
     ruleModes?: readonly ('observe' | 'live')[];
@@ -364,7 +365,7 @@ async function world(
     await store.createSource({
       kind: 'github-poll',
       name: 'fixture',
-      repository: 'kontourai/station',
+      repository: options.sourceRepository ?? 'kontourai/station',
       grants: [
         {
           projectId: options.grantProject ?? projects.listProjects()[0]!.id,
@@ -2673,6 +2674,15 @@ const liveTasks = (w: World) =>
   w.graph
     .listTasks()
     .filter((task) => task.status !== 'canceled' && task.status !== 'done');
+
+test('the retry route starts the action when the source differs from GitHub only in letter case', async () => {
+  const w = await world({ sourceRepository: 'KontourAI/Station' });
+  const first = await failedStart(w);
+  expect(first.event.fields.repository).toBe('kontourai/station');
+  expect((await retryThroughRoute(w, first)()).status).toBe(200);
+  await w.runtime.tick();
+  await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(1));
+});
 
 test('the retry route refuses while the failed start left a live Task, and accepts once it is canceled', async () => {
   const w = await world({ projects: [STATION_PROJECT] });

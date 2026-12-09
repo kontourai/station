@@ -22,6 +22,11 @@ Start on the right. If Start wraps, it stays at the trailing edge of the
 toolbar. The reply's next-turn destination notice and conversation status/resync
 action stay above the box when present.
 
+When a reply composer refuses a file type, the chip shows the filename and
+**Not attached**, and the composer notice explains the refusal. The file stays
+out of the draft's uploads and outgoing message. Remove the chip to dismiss its
+reason.
+
 Agent & model is a quiet ghost pill with overlapping Agent and engine marks, a
 secondary-weight model label, and the shared caret. The Agent mark names the
 Agent, so the label spends its text on the model; without an Agent mark it reads

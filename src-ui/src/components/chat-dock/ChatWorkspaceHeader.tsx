@@ -32,6 +32,7 @@ import {
   TargetGlyph,
   TimeGlyph,
 } from '../icons/Glyph';
+import { useChildChatTrail } from './ChildChatNavigationContext';
 import type { ChatWorkspaceAction } from './chatHeaderActions';
 import './ChatWorkspaceHeader.css';
 
@@ -43,7 +44,7 @@ interface ChatWorkspaceHeaderProps {
   fullscreen: boolean;
   paletteOpen: boolean;
   paletteId: string;
-  titleTrigger: RefObject<HTMLButtonElement | null>;
+  paletteAnchor: RefObject<HTMLDivElement | null>;
   onSwitchChat: (opener: HTMLElement) => void;
   onBack: () => void;
   details?: {
@@ -237,7 +238,15 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
 export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   const model = useChatHeaderModel(props);
   const coarse = useCoarsePointer();
-  const { isMobile, chrome, changes, details } = props;
+  const { isMobile, chrome } = props;
+  // A subagent on screen covers this chat. The bar names it as the parent's
+  // child, with the way back, and drops the parent's own status and changes:
+  // they describe the chat underneath, not the one being read. A phone swaps
+  // to the dock's mobile header for the child, so this is the wider bar's.
+  const trail = useChildChatTrail();
+  const childTrail = isMobile ? null : trail;
+  const changes = childTrail ? undefined : props.changes;
+  const details = childTrail ? undefined : props.details;
   const header = (
     <div
       ref={model.header}
@@ -270,23 +279,29 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
           {isMobile ? <ArrowLeftGlyph /> : <SidebarGlyph />}
         </button>
       )}
-      <div className="chat-workspace-header__title-zone">
-        <button
-          ref={props.titleTrigger}
-          type="button"
-          className="chat-workspace-header__title"
-          aria-label={`Switch chat: ${props.title}`}
-          aria-haspopup="dialog"
-          aria-expanded={props.paletteOpen}
-          aria-controls={props.paletteOpen ? props.paletteId : undefined}
-          data-working-chat-origin=""
-          data-reveal-chat=""
-          onClick={(event) => props.onSwitchChat(event.currentTarget)}
-        >
-          <span>{props.title}</span>
-          {isMobile && props.meta && <small>{props.meta}</small>}
-          {!isMobile && <ArrowDownGlyph />}
-        </button>
+      <div
+        className="chat-workspace-header__title-zone"
+        ref={props.paletteAnchor}
+      >
+        {childTrail ? (
+          <div className="chat-workspace-header__child">{childTrail}</div>
+        ) : (
+          <button
+            type="button"
+            className="chat-workspace-header__title"
+            aria-label={`Switch chat: ${props.title}`}
+            aria-haspopup="dialog"
+            aria-expanded={props.paletteOpen}
+            aria-controls={props.paletteOpen ? props.paletteId : undefined}
+            data-working-chat-origin=""
+            data-reveal-chat=""
+            onClick={(event) => props.onSwitchChat(event.currentTarget)}
+          >
+            <span>{props.title}</span>
+            {isMobile && props.meta && <small>{props.meta}</small>}
+            {!isMobile && <ArrowDownGlyph />}
+          </button>
+        )}
         {details && (
           <button
             ref={details.trigger}

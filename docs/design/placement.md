@@ -2213,6 +2213,12 @@ shows the chat's age with the absolute start time in a tooltip. The Changes
 button shows the visible conversation's changed-file count and opens its
 file list.
 
+While a subagent is open on desktop, a breadcrumb replaces the title:
+Back, the parent chat, then the subagent. The parent's status and Changes
+step aside because they describe the chat underneath. Back, the parent crumb,
+Escape, or choosing any chat from Chats returns to it. Phones use the dock's
+phone header for a subagent, with its "Subagent of …" line.
+
 The title area keeps at least 40% of the header. As the header narrows, the
 file count gets shorter, Maximize moves into More, the status text becomes
 a dot, and Changes and the Chats button move into More. The title remains

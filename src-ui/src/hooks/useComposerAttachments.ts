@@ -11,6 +11,7 @@ import type {
   FileIntakeResult,
 } from '../lib/conversation-file-intake';
 import type { ComposerAttachmentStageSnapshot, FileAttachment } from '../types';
+import type { RefusedAttachment } from '../utils/chatAttachments';
 import { describeStationFailure } from '../utils/stationFailure';
 
 interface ComposerAttachmentCapabilities {
@@ -90,6 +91,8 @@ function applyUpdate(
   });
 }
 
+const NO_REFUSALS: RefusedAttachment[] = [];
+
 const STAGE_EXPIRED_MESSAGE =
   'Attachment stage expired. Retry or choose the file again.';
 
@@ -141,6 +144,32 @@ export function useComposerAttachments(options: {
     message: string | null;
   }>({ key: ownerKey, message: null });
   const error = errorState.key === ownerKey ? errorState.message : null;
+  const [refusalBatch, setRefusalBatch] = useState<{
+    key: string;
+    files: RefusedAttachment[];
+  }>();
+  const refusedAttachments =
+    refusalBatch?.key === ownerKey ? refusalBatch.files : NO_REFUSALS;
+  const dismissRefusedAttachment = useCallback(
+    (id: string) => {
+      const file = refusedAttachments.find((entry) => entry.id === id);
+      if (!file || currentOwner.current !== ownerKey) return;
+      setRefusalBatch((batch) =>
+        batch?.key === ownerKey
+          ? {
+              key: ownerKey,
+              files: batch.files.filter((entry) => entry.id !== id),
+            }
+          : batch,
+      );
+      setErrorState((state) =>
+        state.key === ownerKey && state.message === file.reason
+          ? { key: ownerKey, message: null }
+          : state,
+      );
+    },
+    [ownerKey, refusedAttachments],
+  );
   const setError = useCallback(
     (message: string | null) => {
       if (currentOwner.current === ownerKey)
@@ -367,6 +396,7 @@ export function useComposerAttachments(options: {
       const epoch = owned.generation.current;
       const scope = operation?.requestScope ?? options.requestScope;
       const current = () =>
+        currentOwner.current === ownerKey &&
         owned.generation.current === epoch &&
         !operation?.signal.aborted &&
         operation?.isCurrent?.() !== false &&
@@ -389,6 +419,11 @@ export function useComposerAttachments(options: {
           added: 0,
           errors: ['The target changed before file intake completed.'],
         };
+      setRefusalBatch(
+        result.refusals?.length
+          ? { key: ownerKey, files: result.refusals }
+          : undefined,
+      );
       if (
         operation?.allOrNothing &&
         (result.errors.length || result.attachments.length !== files.length)
@@ -424,7 +459,7 @@ export function useComposerAttachments(options: {
       setError(result.errors[0] ?? null);
       return { added: result.attachments.length, errors: result.errors };
     },
-    [enqueue, options, replaceStages, owned, setError, currentStages],
+    [enqueue, options, ownerKey, replaceStages, owned, setError, currentStages],
   );
   const selectFiles = useCallback(
     async (files: File[]) => {
@@ -728,6 +763,8 @@ export function useComposerAttachments(options: {
 
   return {
     error,
+    refusedAttachments,
+    dismissRefusedAttachment,
     selectFiles,
     selectFilesWithResult,
     stageFiles,

@@ -24,6 +24,7 @@ import type {
   AutomationLedger,
   RetryEpisodeOutcome,
 } from './automation-ledger.js';
+import { sameGitHubRepository } from './github-workflow-run.js';
 
 /**
  * `retry-episode`: one more attempt for an exhausted episode, under the
@@ -59,7 +60,10 @@ export function retryAutomationEpisode(input: {
         rule.mode !== 'live' ||
         rule.sourceId !== latest.sourceId ||
         rule.action.kind !== latest.action.kind ||
-        source.repository !== latest.event.fields.repository ||
+        !sameGitHubRepository(
+          latest.event.fields.repository,
+          source.repository,
+        ) ||
         !sourceGrantsRuleAction(source, rule)
       )
         return undefined;
