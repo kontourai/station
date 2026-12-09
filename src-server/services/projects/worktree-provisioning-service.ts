@@ -1183,8 +1183,6 @@ export class WorktreeProvisioningService {
     commonDir: string,
     folder: string,
   ): Promise<void> {
-    if (lstatOrMissing(folder))
-      throw new Error('The previous Task worktree is back on disk.');
     if (await registeredWorktreeContainsSubmodules(commonDir, folder))
       throw new TaskPreviousWorktreeError(
         'task-worktree-has-submodules',
@@ -1193,8 +1191,11 @@ export class WorktreeProvisioningService {
     const repository = await this.ownRepository(repoRoot, repoRoot, {
       newWorktree: true,
     });
-    const result = await this.git
-      .run(
+    let result: GitCommandResult;
+    try {
+      if (lstatOrMissing(folder))
+        throw new Error('The previous Task worktree is back on disk.');
+      result = await this.git.run(
         [
           '-C',
           repository.top,
@@ -1205,8 +1206,10 @@ export class WorktreeProvisioningService {
           folder,
         ],
         { allowAnyCode: true, env: repository.env },
-      )
-      .finally(() => repository.dispose());
+      );
+    } finally {
+      await repository.dispose();
+    }
     if (result.code === 0) return;
     if (result.code === 128 && gitRefusedLockedWorktree(result.stderr))
       throw new TaskPreviousWorktreeError('task-worktree-locked', folder);

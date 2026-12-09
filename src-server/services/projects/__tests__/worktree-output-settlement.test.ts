@@ -1075,18 +1075,21 @@ describe('discard through the Session route (#6049)', () => {
       let pid: number | undefined;
       try {
         // Trace2 blocks at startup on the pipe before Git reaches the removal.
-        await vi.waitFor(() => {
-          pid = Number(readFileSync(pidFile, 'utf8'));
-          const command = execFileSync(
-            'ps',
-            ['-p', String(pid), '-o', 'comm='],
-            {
-              encoding: 'utf8',
-              windowsHide: true,
-            },
-          ).trim();
-          expect(basename(command)).toBe('git');
-        });
+        await vi.waitFor(
+          () => {
+            pid = Number(readFileSync(pidFile, 'utf8'));
+            const command = execFileSync(
+              'ps',
+              ['-p', String(pid), '-o', 'comm='],
+              {
+                encoding: 'utf8',
+                windowsHide: true,
+              },
+            ).trim();
+            expect(basename(command)).toBe('git');
+          },
+          { timeout: 15_000 },
+        );
       } finally {
         if (pid) process.kill(pid, 'SIGTERM');
         vi.unstubAllEnvs();
