@@ -1383,7 +1383,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    caution ink when on, and its menu (a popover on desktop, a bottom sheet on a
    phone) arms the chat tree for a chosen duration or stops it, stating the scope
    and end time. Opening it never arms anything; it hides when managed policy
-   blocks arming and no grant is active.
+   blocks arming and no grant is active. The reply controls wrap when space is tight
+   so each button stays reachable.
 
 ### 3.1 Provider and model picker
 

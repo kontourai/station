@@ -7,7 +7,7 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 // Controls that need an API provider are stubbed; the four chips on the row
 // (Agent, Engine & model, Mode, Approval) are the real components.
-const controls: Plugin = {
+const composerControls = (autopilot = false): Plugin => ({
   name: 'composer-controls',
   setup(builder) {
     const modules: Record<string, string> = {
@@ -33,6 +33,13 @@ const controls: Plugin = {
     ];
     for (const name of names) modules[name] = `export const ${name}=()=>null;`;
     modules.ModelSelector = 'export const ModelSelectorAutocomplete=()=>null;';
+    if (autopilot) {
+      modules['chat-workspace-preview'] =
+        'export const useChatWorkspacePreview = () => ({enabled:true});';
+      modules.FileAttachmentInput = `export const FileAttachmentInput=()=><div className="attachment-wrapper"><button type="button" aria-label="Attach files" /></div>;`;
+      modules.VoiceOrb = `export const VoiceOrb=()=><button type="button" className="voice-orb" aria-label="Speak message" />;`;
+      modules.ComposerActionsMenu = `export const ComposerActionsMenu=()=><button type="button" className="composer-actions-menu__trigger" aria-label="Composer actions" />;`;
+    }
     builder.onResolve({ filter: /./ }, (args) => {
       const name = args.path.split('/').at(-1)!;
       return name in modules
@@ -42,16 +49,19 @@ const controls: Plugin = {
     builder.onLoad({ filter: /.*/, namespace: 'controls' }, (args) => ({
       contents: modules[args.path],
       loader: 'tsx',
+      resolveDir: resolve(import.meta.dirname, '../../..'),
     }));
   },
-};
+});
+const controls = composerControls();
 
 /** A phone composer during a running turn, with or without a draft. */
-function runningTurn(input: string, width = 390) {
+function runningTurn(input: string, width = 390, autopilot = false) {
   return `
     import React, {useRef} from 'react';
     import {createRoot} from 'react-dom/client';
     import {ChatInputArea} from './src-ui/src/components/chat/ChatInputArea';
+    import './src-ui/src/views/settings/AutopilotPostureControl.css';
     function App(){
       const textareaRef=useRef(null);
       const noop=()=>{};
@@ -59,6 +69,16 @@ function runningTurn(input: string, width = 390) {
         <ChatInputArea agentSlug="claude" sessionId="fixture" input=${JSON.stringify(input)} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={true} busyFollowUp="steer" onQueueFollowUp={noop} modelSupportsAttachments={true} fontSize={14} dockHeight={700} apiBase="http://station.test" canModelSelect={true}
           availableModels={[{id:'claude-opus-4-5',name:'Claude Opus 4.5 with extended context'}]} agentDefaultModel="claude-opus-4-5" modelQuery={null} commandQuery={null} slashCommands={[]}
           agentLabel="Claude Code" agentIcon={<svg width="24" height="24"/>}
+          ${
+            autopilot
+              ? `voiceState="idle" onVoiceStart={noop} onVoiceStop={noop} secondaryActions={{}}
+                autopilot={<button type="button" aria-label="Autopilot off" className="choice-trigger autopilot-chip">
+                  <span className="autopilot-chip__dot" />
+                  <span className="autopilot-chip__label">Autopilot</span>
+                  <svg className="choice-caret" width="12" height="12" />
+                </button>}`
+              : ''
+          }
           onInputChange={noop} onSend={noop} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={noop} onModelOpen={noop} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
       </div>;
     }
@@ -125,4 +145,44 @@ test('the desktop split button puts Send after a wider mode control', async () =
   expect(desktop.modeWidth).toBeGreaterThan(44);
   expect(desktop.iconWidth).toBe(18);
   expect(desktop.overflows).toBe(false);
+});
+
+test('Autopilot, Model and Run setup remain reachable in a busy phone composer', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(
+    runningTurn('A follow-up', 390, true),
+    [deviceSettingsStub, composerControls(true)],
+    { isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } },
+  );
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
+    });
+    const row = page.locator('.chat-controls-row');
+    const buttons = [
+      row.getByRole('button', { name: 'Autopilot off' }),
+      row.getByRole('button', { name: /^Engine & model/ }),
+      row.getByRole('button', { name: 'Run setup' }),
+    ];
+    for (const button of buttons) {
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+      expect(
+        await button.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          return element.contains(
+            document.elementFromPoint(
+              box.x + box.width / 2,
+              box.y + box.height / 2,
+            ),
+          );
+        }),
+      ).toBe(true);
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
 });

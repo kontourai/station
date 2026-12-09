@@ -50,3 +50,14 @@ state in the isolated instance. Neither case sent a chat request.
 The new crops contain only the relevant draft, notice or reason. The sample
 Project was restored to its original branch. The preview was turned back on
 before the isolated instance was stopped.
+
+## Start and reply controls after the Autopilot update
+
+| Viewport | New chat with the preview on | Reply after Start |
+| --- | --- | --- |
+| 1440 × 900 | [Add model row and chip](desktop-start-controls.png) | [Autopilot, Model and Run setup](desktop-autopilot-reply.png) |
+| 390 × 844 | [Add model row and chips](phone-start-controls.png) | [Two rows keep the controls reachable](phone-autopilot-reply.png) |
+
+The Add model row and chips belong to the new-chat draft. Autopilot appears
+in the reply after Start. With the several-model preview off, both viewports
+sent one scripted request and kept the reply controls reachable.
