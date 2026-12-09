@@ -218,6 +218,12 @@ fn browse(cancelled: Arc<AtomicBool>) -> Result<DiscoveryResult, ()> {
     if cancelled.load(Ordering::Acquire) {
         return Ok(DiscoveryResult::empty("cancelled"));
     }
+    // mdns-sd only logs failed sends, so a denied macOS Local Network
+    // permission would otherwise surface as an ordinary empty scan.
+    #[cfg(target_os = "macos")]
+    if let Some(status) = local_network_refusal(send_probe_query) {
+        return Ok(DiscoveryResult::empty(status));
+    }
     let daemon = match ServiceDaemon::new() {
         Ok(daemon) => daemon,
         Err(_) => return Ok(DiscoveryResult::empty("unavailable")),
@@ -235,6 +241,66 @@ fn browse(cancelled: Arc<AtomicBool>) -> Result<DiscoveryResult, ()> {
         return Ok(DiscoveryResult::empty("cancelled"));
     }
     Ok(result)
+}
+
+/// One PTR question for `_station._tcp.local.`, as a plain mDNS query.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+const PROBE_QUERY: &[u8] = &[
+    0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, // header: one question
+    8, b'_', b's', b't', b'a', b't', b'i', b'o', b'n', // _station
+    4, b'_', b't', b'c', b'p', // _tcp
+    5, b'l', b'o', b'c', b'a', b'l', 0, // local
+    0, 12, 0, 1, // PTR, IN
+];
+
+/// Maps the probe's send error to the panel's `permission-denied` state.
+/// macOS reports a denied Local Network permission on a multicast send as
+/// EHOSTUNREACH, EPERM or EACCES; any other outcome lets the browser run.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn local_network_refusal(
+    send: impl FnOnce() -> Option<std::io::Result<()>>,
+) -> Option<&'static str> {
+    match send()? {
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::HostUnreachable | std::io::ErrorKind::PermissionDenied
+            ) =>
+        {
+            Some("permission-denied")
+        }
+        _ => None,
+    }
+}
+
+/// Sends the probe from an ephemeral socket on the first eligible private
+/// IPv4 interface; `None` when no such interface exists.
+#[cfg(target_os = "macos")]
+fn send_probe_query() -> Option<std::io::Result<()>> {
+    use socket2::{Domain, Protocol, SockAddr, Socket, Type};
+    let interface =
+        if_addrs::get_if_addrs()
+            .ok()?
+            .into_iter()
+            .find_map(|interface| match interface.ip() {
+                std::net::IpAddr::V4(address)
+                    if !interface.is_loopback() && private_ipv4(address) =>
+                {
+                    Some(address)
+                }
+                _ => None,
+            })?;
+    let send = || -> std::io::Result<()> {
+        let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
+        socket.set_multicast_if_v4(&interface)?;
+        socket.set_multicast_ttl_v4(255)?;
+        socket.bind(&SockAddr::from(std::net::SocketAddrV4::new(interface, 0)))?;
+        let group = std::net::SocketAddrV4::new(Ipv4Addr::new(224, 0, 0, 251), 5353);
+        socket
+            .send_to(PROBE_QUERY, &SockAddr::from(group))
+            .map(|_| ())
+    };
+    Some(send())
 }
 
 fn browse_daemon(daemon: &ServiceDaemon, cancelled: &AtomicBool) -> DiscoveryResult {
@@ -386,6 +452,9 @@ mod tests {
             .expect("live port")
             .parse()
             .unwrap();
+        // With Local Network access allowed, the macOS probe sends cleanly.
+        #[cfg(target_os = "macos")]
+        assert!(matches!(send_probe_query(), Some(Ok(()))));
         let started = Instant::now();
         let result =
             browse(Arc::new(AtomicBool::new(false))).expect("browser shutdown was not confirmed");
@@ -421,6 +490,33 @@ mod tests {
         assert_eq!(again.status, "cancelled");
         assert!(again.candidates.is_empty());
         assert!(started.elapsed() < SCAN_DURATION);
+    }
+
+    #[test]
+    fn local_network_send_refusals_map_to_permission_denied() {
+        use std::io::{Error, ErrorKind};
+        for kind in [ErrorKind::HostUnreachable, ErrorKind::PermissionDenied] {
+            assert_eq!(
+                local_network_refusal(|| Some(Err(Error::from(kind)))),
+                Some("permission-denied"),
+                "{kind:?}"
+            );
+        }
+        // Raw macOS errnos: EPERM 1, EACCES 13, EHOSTUNREACH 65.
+        #[cfg(target_os = "macos")]
+        for code in [1, 13, 65] {
+            assert_eq!(
+                local_network_refusal(|| Some(Err(Error::from_raw_os_error(code)))),
+                Some("permission-denied"),
+                "errno {code}"
+            );
+        }
+        assert_eq!(local_network_refusal(|| Some(Ok(()))), None);
+        assert_eq!(local_network_refusal(|| None), None);
+        for kind in [ErrorKind::AddrNotAvailable, ErrorKind::NetworkUnreachable] {
+            assert_eq!(local_network_refusal(|| Some(Err(Error::from(kind)))), None);
+        }
+        assert_eq!(PROBE_QUERY.len(), 12 + 21 + 4);
     }
 
     #[test]

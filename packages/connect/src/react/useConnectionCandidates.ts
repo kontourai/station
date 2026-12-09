@@ -23,6 +23,8 @@ export interface UseConnectionCandidatesResult {
   providerCount: number;
   refresh: () => void;
   cancel: () => void;
+  /** Cancels any scan and drops its results and statuses. */
+  clear: () => void;
 }
 
 export interface UseConnectionCandidatesOptions {
@@ -76,6 +78,12 @@ export function useConnectionCandidates(
     setDiscovering(false);
   }, []);
 
+  const clear = useCallback(() => {
+    cancel();
+    setCandidates([]);
+    setProviders([]);
+  }, [cancel]);
+
   const refresh = useCallback(() => {
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -111,5 +119,13 @@ export function useConnectionCandidates(
     [],
   );
 
-  return { discovering, candidates, providers, providerCount, refresh, cancel };
+  return {
+    discovering,
+    candidates,
+    providers,
+    providerCount,
+    refresh,
+    cancel,
+    clear,
+  };
 }

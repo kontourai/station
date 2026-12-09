@@ -108,7 +108,19 @@ export function ConnectStationDialog({
     availabilityKey: isOpen ? (connections.activeConnection?.id ?? '') : null,
   });
   const identificationInFlight = useRef(false);
-  const { refresh: refreshCandidates, cancel: cancelCandidates } = discovery;
+  const {
+    refresh: refreshCandidates,
+    cancel: cancelCandidates,
+    clear: clearCandidates,
+  } = discovery;
+  const nearbyOffered = discovery.providerCount > 0;
+  // Reopening or another selected Station withdraws Nearby until it is
+  // admitted again: leave the method and drop the earlier Station's results.
+  useEffect(() => {
+    if (nearbyOffered) return;
+    clearCandidates();
+    setMethod((current) => (current === 'nearby' ? 'address' : current));
+  }, [nearbyOffered, clearCandidates]);
   // Offer scanning only where this browser can have a camera; a capture that
   // finds none also withdraws it.
   const [cameraUnavailable, setCameraUnavailable] = useState(
@@ -123,10 +135,17 @@ export function ConnectStationDialog({
   }, [method, fellBackToTyping]);
   const [destination, setDestination] = useState<Destination | null>(null);
   useEffect(() => {
-    if (!isOpen || method !== 'nearby' || destination) return;
+    if (!isOpen || method !== 'nearby' || destination || !nearbyOffered) return;
     refreshCandidates();
     return cancelCandidates;
-  }, [isOpen, method, destination, refreshCandidates, cancelCandidates]);
+  }, [
+    isOpen,
+    method,
+    destination,
+    nearbyOffered,
+    refreshCandidates,
+    cancelCandidates,
+  ]);
   const [pairingPayload, setPairingPayload] = useState<string>();
   const [peerInvitation, setPeerInvitation] = useState(false);
   const [manualPairingCode, setManualPairingCode] = useState<string>();

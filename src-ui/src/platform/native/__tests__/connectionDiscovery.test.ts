@@ -273,3 +273,35 @@ describe('desktop Nearby visibility', () => {
     expect(prepare).not.toHaveBeenCalled();
   });
 });
+
+describe('denied local network access', () => {
+  const remedy =
+    'Turn on Station in System Settings › Privacy & Security › Local Network, then choose Check again.';
+
+  it('carries the platform remedy from a denied scan and from denied preparation', async () => {
+    unregister?.();
+    unregister = registerNativeConnectionDiscovery({
+      desktopAdmission: true,
+      permissionDeniedRemedy: remedy,
+    });
+    invoke.mockResolvedValue({ status: 'permission-denied', candidates: [] });
+    let result = await discoverConnectionCandidates();
+    expect(result.providers).toEqual([
+      { providerId: 'native.lan-dns-sd', status: 'permission-denied', remedy },
+    ]);
+    prepare.mockResolvedValue({ status: 'permission-denied' });
+    result = await discoverConnectionCandidates();
+    expect(result.providers[0]).toMatchObject({
+      status: 'permission-denied',
+      remedy,
+    });
+  });
+
+  it('adds no remedy where the platform names none', async () => {
+    invoke.mockResolvedValue({ status: 'permission-denied', candidates: [] });
+    const result = await discoverConnectionCandidates();
+    expect(result.providers).toEqual([
+      { providerId: 'native.lan-dns-sd', status: 'permission-denied' },
+    ]);
+  });
+});

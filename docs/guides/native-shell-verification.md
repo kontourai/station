@@ -1032,7 +1032,22 @@ different preview and untrusted hints never authorize pairing or selection.
 On macOS, its ignored `live_browse_finds_a_real_advertisement_and_confirms_shutdown`
 test browses a real `dns-sd -R` advertisement on this LAN and confirms both a full-window
 and a cancelled shutdown; it runs only on request, and the Local Network prompt
-is attributed to the app (or terminal) that launches it.
+is attributed to the app (or terminal) that launches it. It also requires the
+Local Network probe (one plain mDNS query sent before `ServiceDaemon::new()`) to
+send cleanly; a denied permission maps that send's EHOSTUNREACH, EPERM or EACCES
+to `permission-denied`, which a unit test covers with an injected send. A real
+denied prompt has not been observed.
+
+During a scan, the browser binds UDP 5353 with `SO_REUSEPORT` next to
+mDNSResponder. Multicast replies reach both sockets, but a unicast reply to port
+5353 (an answer to a question with the QU bit) is delivered to only one of them,
+so a Bonjour lookup that starts during the five-second window could miss a
+unicast answer and fall back to its next multicast query. On 2026-12-09, fresh
+`dns-sd -B` browses for `_raop._tcp`, `_googlecast._tcp` and `_hap._tcp` started
+1.5 seconds into a live scan found the same instances (2, 15 and 0) as the same
+browses after the scan, and `dns-sd -B`/`-L` for `_services._dns-sd._udp` and the
+test advertisement kept answering. That is one LAN with warm caches, not proof
+that contention cannot occur.
 
 Owners: [Windows and macOS browser and lifecycle](../../src-desktop/plugins/station-discovery/src/desktop.rs),
 [selected-controller admission](../../src-desktop/src/desktop_discovery.rs), and

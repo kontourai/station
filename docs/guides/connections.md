@@ -3028,8 +3028,11 @@ private/link-local IPv4 interfaces, returns at most 32 untrusted hints, and
 requires confirmed browser shutdown before another foreground request. On macOS
 the first scan can raise the system Local Network prompt; the app declares
 `NSLocalNetworkUsageDescription` and `NSBonjourServices` (`_station._tcp`) so the
-prompt names its reason. Denying it leaves the scan empty until access is allowed
-in System Settings → Privacy & Security → Local Network. Linux desktop browsing
+prompt names its reason. Before each scan, macOS sends one mDNS query from a
+plain socket; when Local Network access is denied (the send fails with
+EHOSTUNREACH, EPERM or EACCES) the scan stops there and Nearby Stations says
+to turn on Station in System Settings › Privacy & Security › Local Network,
+instead of reporting that nothing was found. Linux desktop browsing
 is not enabled. Neither multicast browsing nor advertisement implies discovery
 across a Tailscale network.
 

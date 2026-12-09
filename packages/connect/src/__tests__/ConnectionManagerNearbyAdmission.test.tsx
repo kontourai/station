@@ -69,13 +69,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function open(store: ConnectionStore) {
+function open(store: ConnectionStore, presentation?: 'page') {
   return render(
     <ConnectionsProvider store={store}>
       <ConnectionManagerModalContent
         onClose={vi.fn()}
         checkHealth={vi.fn(async () => false)}
         checkCompatibility={checkCompatibleHost}
+        presentation={presentation}
+        onOpenStep={presentation ? vi.fn() : undefined}
       />
     </ConnectionsProvider>,
   );
@@ -162,6 +164,41 @@ describe('desktop Nearby visibility', () => {
     await act(async () => answers[0].resolve(true));
     expect(findButton()).toBeNull();
     await act(async () => answers[1].resolve(true));
+    expect(findButton()).not.toBeNull();
+  });
+
+  it('asks again on the persistent Stations page when the window regains focus or visibility', async () => {
+    // The page lists Stations; its Nearby step opens in the dialog. It still
+    // re-asks, so a preview turned on or off elsewhere is never read stale.
+    const { store } = storeWithTwoStations();
+    open(store, 'page');
+    await waitFor(() => expect(answers).toHaveLength(1));
+    await act(async () => answers[0].resolve(false));
+
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await waitFor(() => expect(answers).toHaveLength(2));
+    await act(async () => answers[1].resolve(true));
+
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(answers).toHaveLength(3));
+    await act(async () => answers[2].resolve(false));
+    expect(discover).not.toHaveBeenCalled();
+  });
+
+  it('does not re-ask on focus in the dialog, which asks once per open', async () => {
+    const { store } = storeWithTwoStations();
+    open(store);
+    await waitFor(() => expect(answers).toHaveLength(1));
+    await act(async () => answers[0].resolve(true));
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await act(async () => {});
+    expect(answers).toHaveLength(1);
     expect(findButton()).not.toBeNull();
   });
 });

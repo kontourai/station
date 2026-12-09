@@ -17,6 +17,8 @@ export type ConnectionCandidateProviderStatus =
 export interface ConnectionCandidateProviderResult {
   providerId: string;
   status: ConnectionCandidateProviderStatus;
+  /** The platform's own way to fix this status, such as a settings path. */
+  remedy?: string;
 }
 
 export interface ConnectionCandidateDiscoveryResult {
@@ -30,6 +32,8 @@ export class ConnectionCandidateProviderError extends Error {
       ConnectionCandidateProviderStatus,
       'available' | 'empty'
     >,
+    /** One sentence naming the platform's fix, shown with the status. */
+    readonly remedy?: string,
   ) {
     super(`Connection discovery ${status}`);
   }
@@ -256,17 +260,25 @@ export async function discoverConnectionCandidates(
             },
           };
         } catch (error) {
+          const status = signal.aborted
+            ? timedOut
+              ? ('timed-out' as const)
+              : ('cancelled' as const)
+            : error instanceof ConnectionCandidateProviderError
+              ? error.status
+              : ('failed' as const);
+          const remedy =
+            !signal.aborted &&
+            error instanceof ConnectionCandidateProviderError &&
+            error.remedy?.trim()
+              ? error.remedy.trim().slice(0, 200)
+              : undefined;
           return {
             candidates: [],
             provider: {
               providerId: provider.id,
-              status: signal.aborted
-                ? timedOut
-                  ? ('timed-out' as const)
-                  : ('cancelled' as const)
-                : error instanceof ConnectionCandidateProviderError
-                  ? error.status
-                  : ('failed' as const),
+              status,
+              ...(remedy ? { remedy } : {}),
             },
           };
         }

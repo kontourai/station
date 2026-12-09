@@ -355,6 +355,72 @@ describe('Connect Station grant composition', () => {
     }
   });
 
+  test('leaves Nearby and drops the earlier Station results when the selected Station changes', async () => {
+    const answers: Array<(admitted: boolean) => void> = [];
+    const discover = vi.fn(async () => [
+      {
+        candidateVersion: 1 as const,
+        name: 'Nearby Studio',
+        url: 'https://studio.example',
+        source: 'tailnet' as const,
+        discoveredAt: Date.now(),
+      },
+    ]);
+    const unregister = registerConnectionCandidateProvider({
+      id: 'test.desktop-nearby-reset',
+      available: () =>
+        new Promise<boolean>((resolve) => {
+          answers.push(resolve);
+        }),
+      discover,
+    });
+    try {
+      const view = mount();
+      await waitFor(() => expect(answers).toHaveLength(1));
+      // No scan before the selected Station admits Nearby.
+      expect(discover).not.toHaveBeenCalled();
+      await act(async () => answers[0](true));
+      fireEvent.click(screen.getByRole('button', { name: 'Nearby Stations' }));
+      await screen.findByRole('button', {
+        name: 'Request access to Nearby Studio',
+      });
+      expect(discover).toHaveBeenCalledOnce();
+
+      const seededConnections = wire.useConnections.getMockImplementation()!;
+      wire.useConnections.mockImplementation(() => {
+        const seeded = seededConnections();
+        return {
+          ...seeded,
+          activeConnection: { ...seeded.activeConnection, id: 'other-station' },
+        };
+      });
+      view.rerender(
+        <QueryClientProvider client={view.client}>
+          <ConnectStationDialog {...view.props} />
+        </QueryClientProvider>,
+      );
+      await waitFor(() => expect(answers).toHaveLength(2));
+      expect(
+        screen.queryByRole('button', {
+          name: 'Request access to Nearby Studio',
+        }),
+      ).toBeNull();
+      expect(
+        screen
+          .getByRole('button', { name: 'Station address' })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+      // Admitted again: offered, but nothing scans until it is chosen.
+      await act(async () => answers[1](true));
+      expect(
+        screen.getByRole('button', { name: 'Nearby Stations' }),
+      ).toBeTruthy();
+      expect(discover).toHaveBeenCalledOnce();
+    } finally {
+      unregister();
+    }
+  });
+
   test('serializes nearby Station identification before requesting access', async () => {
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,

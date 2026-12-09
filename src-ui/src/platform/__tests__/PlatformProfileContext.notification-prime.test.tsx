@@ -100,9 +100,17 @@ describe('PlatformBootstrap notification priming', () => {
       const { registerNativeConnectionDiscovery } = await import(
         '../native/connectionDiscovery'
       );
-      // Desktop is offered only once the selected Station admits the preview.
+      // Desktop is offered only once the selected Station admits the preview;
+      // macOS also names where a denied Local Network choice is changed.
       expect(registerNativeConnectionDiscovery).toHaveBeenCalledWith({
         desktopAdmission: true,
+        ...(platform === 'macos'
+          ? {
+              permissionDeniedRemedy: expect.stringContaining(
+                'System Settings › Privacy & Security › Local Network',
+              ),
+            }
+          : {}),
       });
       expect(unregisterDiscovery).not.toHaveBeenCalled();
       cleanup();
