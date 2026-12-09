@@ -27,7 +27,7 @@ export function useAttentionInbox() {
     query: attentionQuery,
   } = useScopedAttention(authority, true, stored);
   const projected = attention?.items ?? [];
-  const { items, notifications, requests, settled } = reconcileInboxRequests(
+  const { items, notifications, requests, terminal } = reconcileInboxRequests(
     projected,
     sortNotifications(stored ?? []),
     evidence,
@@ -40,7 +40,7 @@ export function useAttentionInbox() {
     loading: attentionQuery.isLoading || notificationsQuery.isLoading,
     authority,
     pendingCount: attention?.pendingCount ?? 0,
-    needsYouCount: inboxAttentionCount(attention, settled),
+    needsYouCount: inboxAttentionCount(attention, terminal),
     hasProjection: (item: AttentionItem) => {
       const key = attentionRequestIdentity(item)?.key;
       return (
@@ -54,8 +54,8 @@ export function useAttentionInbox() {
       const identity = attentionRequestIdentity(item);
       return (
         !!identity &&
-        (requestIsSettled(identity, settled) ||
-          requestIsSettled(identity, store?.snapshot().settled ?? settled))
+        (requestIsSettled(identity, terminal) ||
+          requestIsSettled(identity, store?.snapshot() ?? terminal))
       );
     },
     settle: (item: AttentionItem) => {

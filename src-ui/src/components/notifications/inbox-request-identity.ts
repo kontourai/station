@@ -15,6 +15,11 @@ export interface InboxRequestIdentity {
   exact?: true;
 }
 
+export interface InboxTerminalEvidence {
+  settled: ReadonlySet<string>;
+  links: ReadonlySet<string>;
+}
+
 function exactKey(threadId: string, requestId: string, eventId: string) {
   return JSON.stringify(['request', threadId, requestId, eventId]);
 }
@@ -97,18 +102,23 @@ export function notificationRequestIdentity(
     category === BLOCKING_NOTIFICATION_CATEGORIES.approvalRequest
   ) {
     const link = `approval:${id}`;
-    const key =
+    if (
       source === 'approval-inbox' &&
       typeof metadata?.threadId === 'string' &&
       typeof metadata.requestId === 'string' &&
       typeof metadata.requestEventId === 'string'
-        ? exactKey(
-            metadata.threadId,
-            metadata.requestId,
-            metadata.requestEventId,
-          )
-        : link;
-    return { key, link, notificationId: id };
+    )
+      return {
+        key: exactKey(
+          metadata.threadId,
+          metadata.requestId,
+          metadata.requestEventId,
+        ),
+        link,
+        notificationId: id,
+        exact: true,
+      };
+    return { key: link, link, notificationId: id };
   }
   if (
     category === 'device-pairing' ||
@@ -129,24 +139,29 @@ export function notificationRequestIdentity(
 }
 
 export function requestIsSettled(
-  { key, link, notificationId }: InboxRequestIdentity,
-  settled: ReadonlySet<string>,
+  { key, link, notificationId, exact }: InboxRequestIdentity,
+  { settled, links }: InboxTerminalEvidence,
 ) {
   return (
     settled.has(key) ||
-    (link !== undefined && settled.has(link)) ||
+    (link !== undefined &&
+      (settled.has(link) || (!exact && links.has(link)))) ||
     (notificationId !== undefined && settled.has(`notice:${notificationId}`))
   );
 }
 
 export function visibleInboxAttention(
   attention: readonly AttentionItem[],
-  settled: ReadonlySet<string>,
+  terminal: InboxTerminalEvidence,
 ): AttentionItem[] {
   const byRequest = new Map<string, AttentionItem>();
   for (const item of attention) {
     const identity = attentionRequestIdentity(item);
-    if (!identity || item.acknowledgedAt || requestIsSettled(identity, settled))
+    if (
+      !identity ||
+      item.acknowledgedAt ||
+      requestIsSettled(identity, terminal)
+    )
       continue;
     if (!byRequest.has(identity.key) || item.kind === 'approval')
       byRequest.set(identity.key, item);
@@ -159,11 +174,11 @@ export function visibleInboxAttention(
 
 export function inboxAttentionCount(
   attention: AttentionProjection | undefined,
-  settled: ReadonlySet<string>,
+  terminal: InboxTerminalEvidence,
 ) {
   const projected = attention?.items ?? [];
   const count = projected.filter(isNeedsYouAttentionItem).length;
-  const visible = visibleInboxAttention(projected, settled).filter(
+  const visible = visibleInboxAttention(projected, terminal).filter(
     isNeedsYouAttentionItem,
   ).length;
   return Math.max(0, (attention?.needsYouCount ?? count) - (count - visible));

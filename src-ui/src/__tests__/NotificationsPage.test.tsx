@@ -666,6 +666,28 @@ const gateSource = {
   gateId: 'fixture-gate',
   projectSlug: 'alpha',
 };
+test('an earlier exact notification does not retire a later exact event at the same link', () => {
+  window.history.replaceState({}, '', '/inbox?approval=paused');
+  attention.items = [];
+  notifications = [{ ...lifecycleMirror, id: 'paused', status: 'expired' }];
+  const view = mount();
+  const unavailable = 'That approval request is no longer available.';
+  expect(screen.getByText(unavailable)).toBeTruthy();
+
+  attention.items = [
+    {
+      ...approval('paused'),
+      requestReference: {
+        ...lifecycleReference,
+        requestEventId: 'reopened-event',
+      },
+    },
+  ];
+  view.refresh();
+  expect(screen.getByText('Build approval paused')).toBeTruthy();
+  expect(screen.queryByText(unavailable)).toBeNull();
+});
+
 const matrixRequests = [
   {
     label: 'stored approval',
@@ -680,6 +702,11 @@ const matrixRequests = [
       requestReference: lifecycleReference,
     },
     mirror: { ...lifecycleMirror, id: 'paused' },
+  },
+  {
+    label: 'exact notification with a projected legacy approval',
+    item: { ...snoozedApproval, ...matrixRow },
+    mirror: { ...lifecycleMirror, id: snoozedApproval.source.notificationId },
   },
   {
     label: 'lifecycle review',

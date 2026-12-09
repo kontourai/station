@@ -5,14 +5,13 @@ import type { QueryClient } from '@tanstack/react-query';
 import {
   attentionRequestIdentity,
   type InboxRequestIdentity,
+  type InboxTerminalEvidence,
   notificationRequestIdentity,
 } from './inbox-request-identity';
 
-export interface InboxRequestEvidence {
+export interface InboxRequestEvidence extends InboxTerminalEvidence {
   mirrors: ReadonlyMap<string, InboxRequestIdentity>;
   seen: ReadonlySet<string>;
-  settled: ReadonlySet<string>;
-  links: ReadonlySet<string>;
 }
 
 const empty: InboxRequestEvidence = {

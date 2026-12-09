@@ -46,6 +46,8 @@ export function reconcileInboxRequests(
     identity: notificationRequestIdentity(notification, mirrors),
   }));
   const settled = new Set(evidence.settled);
+  const links = new Set(evidence.links);
+  const terminal = { settled, links };
   const requests = new Map<string, InboxRequest>();
   const linksByRequest = new Map<string, string[]>();
   for (const link of evidence.links) requests.set(link, { state: 'settled' });
@@ -58,11 +60,12 @@ export function reconcileInboxRequests(
     }
     if (LIVE_NOTIFICATION_STATUSES.includes(notification.status)) continue;
     settled.add(identity.key);
+    if (identity.link) links.add(identity.link);
     requests.set(identity.link ?? identity.key, { state: 'settled' });
   }
 
   for (const { notification, identity } of notices) {
-    if (!identity || requestIsSettled(identity, settled)) continue;
+    if (!identity || requestIsSettled(identity, terminal)) continue;
     const request: InboxRequest =
       mirrors.has(notification.id) ||
       evidence.seen.has(identity.key) ||
@@ -73,7 +76,7 @@ export function reconcileInboxRequests(
     if (identity.link) requests.set(identity.link, request);
   }
 
-  const items = visibleInboxAttention(attention, settled);
+  const items = visibleInboxAttention(attention, terminal);
   for (const item of items) {
     const identity = attentionRequestIdentity(item);
     if (!identity) continue;
@@ -97,7 +100,7 @@ export function reconcileInboxRequests(
   return {
     requests,
     items,
-    settled,
+    terminal,
     notifications: suppressMirroredNotifications(
       notifications,
       items.filter((item) => item.kind === 'pull-request-feedback'),

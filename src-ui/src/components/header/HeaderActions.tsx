@@ -266,7 +266,7 @@ export function HeaderActions({
   }
   const notificationLabel = notificationDestination.label();
   const notificationBadge = notificationDestination.badge?.({
-    attentionCount: inboxAttentionCount(attention, evidence.settled),
+    attentionCount: inboxAttentionCount(attention, evidence),
   });
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.
