@@ -328,10 +328,18 @@ test.describe('a paired connection that lost access (station#3850)', () => {
             baseURL,
           ).href,
         );
-        const review = approvingPage.getByRole('dialog');
-        await review
-          .getByRole('textbox', { name: `Number shown on ${deviceName}` })
-          .fill(retried.matchNumber);
+        const review = approvingPage.getByRole('dialog', {
+          name: `${deviceName} is asking to connect`,
+        });
+        const entry = review.getByRole('textbox', {
+          name: `Number shown on ${deviceName}`,
+        });
+        await expect(entry).toBeVisible();
+        await expect(
+          approvingPage.getByRole('dialog', { name: 'Starting Station' }),
+        ).toBeHidden();
+        await entry.fill(retried.matchNumber);
+        await expect(entry).toHaveValue(retried.matchNumber);
         await review
           .getByRole('button', { name: 'Approve', exact: true })
           .click();
@@ -376,7 +384,9 @@ async function requestAccessFromPanel(
 ): Promise<{ requestId: string; matchNumber: string }> {
   const nameField = page.getByLabel('Name this device');
   await expect(nameField).toBeVisible({ timeout: 15_000 });
+  await nameField.click();
   await nameField.fill(deviceName);
+  await expect(nameField).toHaveValue(deviceName);
   const response = page.waitForResponse((candidate) =>
     new URL(candidate.url()).pathname.endsWith('/pairing/access-request'),
   );
