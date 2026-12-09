@@ -5,10 +5,16 @@ import type {
 import { expect, test } from 'vitest';
 import {
   automationAuthorityFingerprint,
+  automationIntentId,
   automationPolicyFingerprint,
   classifyAutomationPolicy,
+  decodeAutomationActionIntent,
 } from '../automation-intent.js';
-import { QUALIFICATION_RULE } from './fixtures/workflow-run-fixture.js';
+import { normalizeGitHubWorkflowRun } from '../github-workflow-run.js';
+import {
+  QUALIFICATION_RULE,
+  workflowRun,
+} from './fixtures/workflow-run-fixture.js';
 
 const SOURCE: AutomationSource = {
   id: 'source-1',
@@ -45,6 +51,51 @@ test('the policy fingerprint changes with the rule mode', () => {
 
 // #4511: only authority-bearing fields take part.
 const LIVE = { ...QUALIFICATION_RULE, mode: 'live' as const };
+
+test('stored intents accept the new provenance fields and legacy fields, and refuse unknown fields', () => {
+  const receivedAt = Date.parse('2026-10-06T08:00:00.000Z');
+  const observation = normalizeGitHubWorkflowRun(
+    workflowRun({ updatedAt: '2026-10-06T07:59:59Z' }),
+    { source: SOURCE, receivedAt },
+  );
+  if (observation.kind !== 'event') throw new Error(observation.reason);
+  const episodeId = '37423043587';
+  const episodeKey = 'qualification';
+  const intent = {
+    intentId: automationIntentId(LIVE.id, episodeKey, episodeId),
+    sourceId: SOURCE.id,
+    ruleId: LIVE.id,
+    episodeId,
+    episodeKey,
+    deliveryKey: 'a'.repeat(64),
+    policyFingerprint: automationPolicyFingerprint(SOURCE, LIVE),
+    action: LIVE.action,
+    createdAt: receivedAt,
+    updatedAt: receivedAt,
+    state: 'pending',
+  };
+  const legacy = { ...observation.event.fields };
+  delete legacy['run.head_repository_id'];
+  delete legacy['run.cross_repository'];
+  const current = {
+    ...legacy,
+    'run.head_repository_id': '1349007611',
+    'run.cross_repository': 'false',
+  };
+  const encode = (fields: Readonly<Record<string, string>>) =>
+    JSON.stringify({ ...intent, event: { ...observation.event, fields } });
+  expect(decodeAutomationActionIntent(encode(legacy)).event.fields).toEqual(
+    legacy,
+  );
+  expect(decodeAutomationActionIntent(encode(current)).event.fields).toEqual(
+    current,
+  );
+  expect(() =>
+    decodeAutomationActionIntent(
+      encode({ ...current, 'run.title': 'unexpected' }),
+    ),
+  ).toThrow('Invalid retained Automation fields');
+});
 
 test('cosmetic and scheduling edits keep the policy fingerprint (#4511)', () => {
   const base = automationPolicyFingerprint(SOURCE, LIVE);

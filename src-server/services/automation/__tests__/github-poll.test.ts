@@ -9,6 +9,7 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { BuiltinScheduler } from '../../scheduling/builtin-scheduler.js';
 import { createSchedulerLedger } from '../../scheduling/scheduler-ledger.js';
+import { classifyAutomationPolicy } from '../automation-intent.js';
 import {
   type AutomationLedger,
   createAutomationLedger,
@@ -361,32 +362,149 @@ describe('GitHubPollAutomationPoller', () => {
     expect(ledger.pollState('source-1')).toBeUndefined();
   });
 
-  test('a bounded listing records partial coverage without advancing the cursor', async () => {
-    const run = workflowRun({
-      conclusion: 'failure',
+  test('a branch rule matches a same-repository run and does not match a fork run', async () => {
+    const rule: AutomationRule = {
+      ...QUALIFICATION_RULE,
+      match: {
+        ...QUALIFICATION_RULE.match,
+        where: { 'run.head_branch': 'main' },
+      },
+    };
+    writeConfiguration(home, configuration([rule]));
+    const sameRepository = workflowRun({ id: 1001, updatedAt: iso(T0 - 2000) });
+    const fork = workflowRun({
+      id: 1002,
+      event: 'pull_request',
+      headRepository: 'contributor/station',
       updatedAt: iso(T0 - 1000),
     });
+    expect(
+      await poller(async () => listing([fork, sameRepository])).poll({
+        now: T0,
+        signal,
+      }),
+    ).toEqual([
+      expect.objectContaining({ matched: 1, noMatch: 1, refused: 0 }),
+    ]);
+    expect(ledger.listDeliveries()).toEqual([
+      expect.objectContaining({
+        semanticKey: 'workflow_run:1002:1:completed',
+        outcome: 'no-match',
+      }),
+      expect.objectContaining({
+        semanticKey: 'workflow_run:1001:1:completed',
+        outcome: 'matched',
+      }),
+    ]);
+  });
+
+  test('a matching fork run reads back as a stored intent without a branch', async () => {
+    const rule: AutomationRule = {
+      ...QUALIFICATION_RULE,
+      episode: undefined,
+      match: {
+        ...QUALIFICATION_RULE.match,
+        where: { 'run.event': 'pull_request' },
+      },
+    };
+    writeConfiguration(home, configuration([rule]));
+    const fork = workflowRun({
+      event: 'pull_request',
+      headRepository: 'contributor/station',
+      updatedAt: iso(T0 - 1000),
+    });
+    expect(
+      await poller(async () => listing([fork])).poll({ now: T0, signal }),
+    ).toEqual([expect.objectContaining({ matched: 1 })]);
+    const [intent] = ledger.listActionIntents();
+    expect(intent?.event.fields).toMatchObject({
+      'run.head_repository': 'contributor/station',
+      'run.head_repository_id': '24680',
+      'run.cross_repository': 'true',
+    });
+    expect(intent?.event.fields['run.head_branch']).toBeUndefined();
+  });
+
+  test('GitHub repository letter case agrees at intake, rule matching and intent admission', async () => {
+    const rule: AutomationRule = {
+      ...QUALIFICATION_RULE,
+      match: {
+        ...QUALIFICATION_RULE.match,
+        where: { repository: ['another/station', 'KONTOURAI/STATION'] },
+      },
+    };
+    const config = configuration([rule]);
+    const source = { ...config.sources[0], repository: 'KontourAI/Station' };
+    writeConfiguration(home, { ...config, sources: [source] });
+    const run = workflowRun({ updatedAt: iso(T0 - 1000) });
+    expect(
+      await poller(async () => listing([run])).poll({ now: T0, signal }),
+    ).toEqual([expect.objectContaining({ matched: 1 })]);
+    const [intent] = ledger.listActionIntents();
+    if (!intent) throw new Error('Expected a retained intent');
+    expect(intent.event.fields.repository).toBe('kontourai/station');
+    expect(classifyAutomationPolicy(intent, source, rule).kind).toBe('current');
+  });
+
+  test('a partial look saves its cursor and a restart admits a late run without replaying deliveries', async () => {
+    const latest = T0 - 1000;
+    const page = Array.from({ length: 20 }, (_, index) =>
+      workflowRun({
+        id: 2000 - index,
+        conclusion: index === 0 ? 'failure' : 'cancelled',
+        updatedAt: iso(latest - index * 1000),
+      }),
+    );
     const subject = poller(async () =>
-      Response.json({ total_count: 21, workflow_runs: [run] }),
+      Response.json({ total_count: 21, workflow_runs: page }),
     );
     expect(await subject.poll({ now: T0, signal })).toEqual([
       expect.objectContaining({ outcome: 'partial', matched: 1 }),
     ]);
-    expect(ledger.pollState('source-1')).toMatchObject({
-      lastOutcome: 'partial',
-    });
-    expect(ledger.pollState('source-1')?.cursorMs).toBeUndefined();
+    expect(ledger.pollState('source-1')?.cursorMs).toBe(latest);
     expect(ledger.listPolls()).toEqual([
       {
         sourceId: 'source-1',
         lastPolledAt: new Date(T0).toISOString(),
         lastOutcome: 'partial',
+        cursorAt: new Date(latest).toISOString(),
       },
     ]);
-    expect(await subject.poll({ now: T0 + INTERVAL, signal })).toEqual([
-      expect.objectContaining({ outcome: 'partial', duplicate: 1 }),
+    const firstDeliveries = ledger.listDeliveries();
+    expect(firstDeliveries).toHaveLength(20);
+    const firstIntents = ledger.listActionIntents();
+    expect(firstIntents).toHaveLength(1);
+    ledger.close();
+    ledger = createAutomationLedger({ directory, busyTimeoutMs: 200 });
+    expect(ledger.pollState('source-1')?.cursorMs).toBe(latest);
+    const late = workflowRun({
+      id: 2001,
+      conclusion: 'cancelled',
+      updatedAt: iso(latest - CURSOR_OVERLAP_MS - 1000),
+    });
+    const restarted = poller(async () =>
+      Response.json({
+        total_count: 22,
+        workflow_runs: [late, ...page.slice(0, 19)],
+      }),
+    );
+    expect(await restarted.poll({ now: T0 + INTERVAL, signal })).toEqual([
+      expect.objectContaining({
+        outcome: 'ok',
+        matched: 0,
+        noMatch: 1,
+        duplicate: 19,
+      }),
     ]);
-    expect(ledger.listDeliveries()).toHaveLength(1);
+    expect(ledger.listDeliveries()).toEqual([
+      expect.objectContaining({
+        semanticKey: 'workflow_run:2001:1:completed',
+        outcome: 'no-match',
+      }),
+      ...firstDeliveries,
+    ]);
+    expect(ledger.listActionIntents()).toEqual(firstIntents);
+    expect(ledger.pollState('source-1')?.cursorMs).toBe(latest);
   });
 
   test('a future-dated refused run cannot move the cursor past valid observations', async () => {

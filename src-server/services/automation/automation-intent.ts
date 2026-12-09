@@ -23,6 +23,7 @@ import {
   isAutomationAction,
   sourceGrantsRuleAction,
 } from './automation-config-validation.js';
+import { sameGitHubRepository } from './github-workflow-run.js';
 
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
@@ -176,7 +177,7 @@ export function classifyAutomationPolicy(
   if (
     rule.sourceId !== intent.sourceId ||
     rule.action.kind !== intent.action.kind ||
-    source.repository !== intent.event.fields.repository
+    !sameGitHubRepository(intent.event.fields.repository, source.repository)
   )
     return { kind: 'revoked', cause: 'rule-changed' };
   if (!sourceGrantsRuleAction(source, rule))
