@@ -376,6 +376,7 @@ describe('AttentionProjectionService', () => {
     await expect(projection.list()).resolves.toEqual({
       pendingCount: 2,
       needsYouCount: 2,
+      needsYouCountByProject: {},
       items: expect.arrayContaining([
         expect.objectContaining({
           kind: 'approval',
@@ -417,6 +418,7 @@ describe('AttentionProjectionService', () => {
     await expect(projection.list()).resolves.toEqual({
       pendingCount: 1,
       needsYouCount: 1,
+      needsYouCountByProject: { 'my project': 1 },
       items: [
         expect.objectContaining({
           kind: 'review_pending',
@@ -2822,6 +2824,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
       items: [],
       pendingCount: 0,
       needsYouCount: 0,
+      needsYouCountByProject: {},
     });
   });
 
@@ -2831,6 +2834,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
       items: [],
       pendingCount: 0,
       needsYouCount: 0,
+      needsYouCountByProject: {},
     });
   });
 
@@ -2892,6 +2896,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
       items: [],
       pendingCount: 0,
       needsYouCount: 0,
+      needsYouCountByProject: {},
     });
   });
 
@@ -2964,6 +2969,7 @@ describe('Station cannot run its own Agent (#1536 D8)', () => {
       items: [],
       pendingCount: 0,
       needsYouCount: 0,
+      needsYouCountByProject: {},
     });
   });
 
@@ -2974,6 +2980,7 @@ describe('Station cannot run its own Agent (#1536 D8)', () => {
       items: [],
       pendingCount: 0,
       needsYouCount: 0,
+      needsYouCountByProject: {},
     });
   });
 

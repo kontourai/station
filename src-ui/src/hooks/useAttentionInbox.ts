@@ -1,11 +1,7 @@
 import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
 import { useNotificationsQuery, useQueryClient } from '@kontourai/station-sdk';
-import { useEffect, useRef } from 'react';
+import { reconcileInboxRequests } from '../components/notifications/inbox-requests';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
-import {
-  mirroredNotificationIds,
-  suppressMirroredNotifications,
-} from '../utils/attention';
 import { sortNotifications } from '../utils/notifications';
 import { useScopedAttention } from './useScopedAttention';
 
@@ -13,7 +9,6 @@ export function useAttentionInbox(
   options?: Parameters<typeof useNotificationsQuery>[0],
 ) {
   const authority = useHostRequestAuthorityScope();
-  const { attention, query: attentionQuery } = useScopedAttention(authority);
   const currentAuthority = authority?.isCurrent() ? authority : undefined;
   const notificationsQuery = useNotificationsQuery(
     { ...options, inbox: true },
@@ -21,56 +16,32 @@ export function useAttentionInbox(
     authority,
   );
   const queryClient = useQueryClient();
-  const items = attention?.items ?? [];
   const stored = currentAuthority ? notificationsQuery.data : undefined;
-  const scope = currentAuthority
-    ? JSON.stringify([currentAuthority.apiBase, currentAuthority.authorityKey])
-    : undefined;
-  const represented = useRef<{ scope: string; ids: ReadonlySet<string> }>(
-    undefined,
+  const {
+    attention,
+    mirrors,
+    query: attentionQuery,
+  } = useScopedAttention(authority, true, stored);
+  const projected = attention?.items ?? [];
+  const { items, notifications, requests } = reconcileInboxRequests(
+    projected,
+    sortNotifications(stored ?? []),
+    mirrors,
   );
-  const previouslyRepresented =
-    represented.current?.scope === scope ? represented.current?.ids : undefined;
-
-  // Attention can drop a request before the stored notification is settled.
-  // Keep its mirror hidden while the notification read still holds a copy.
-  useEffect(() => {
-    if (!scope) {
-      represented.current = undefined;
-      return;
-    }
-    const ids = mirroredNotificationIds(
-      (attention?.items ?? []).filter(
-        (item) => item.kind !== 'pull-request-feedback',
-      ),
-    );
-    const previous = represented.current;
-    if (previous?.scope === scope) {
-      const storedIds = stored && new Set(stored.map((item) => item.id));
-      for (const id of previous.ids) {
-        if (!storedIds || storedIds.has(id)) ids.add(id);
-      }
-    }
-    represented.current = { scope, ids };
-  }, [attention?.items, scope, stored]);
-
-  const notifications = suppressMirroredNotifications(
-    sortNotifications(
-      (stored ?? []).filter((item) => !previouslyRepresented?.has(item.id)),
-    ),
-    items,
-  );
+  const projectedCount = projected.filter(isNeedsYouAttentionItem).length;
+  const removedCount =
+    projectedCount - items.filter(isNeedsYouAttentionItem).length;
 
   return {
-    attentionQuery,
     items,
+    requests,
+    error: attentionQuery.error ?? notificationsQuery.error,
+    loading: attentionQuery.isLoading || notificationsQuery.isLoading,
     authority,
     pendingCount: attention?.pendingCount ?? 0,
-    needsYouCount:
-      attention?.needsYouCount ?? items.filter(isNeedsYouAttentionItem).length,
+    needsYouCount: (attention?.needsYouCount ?? projectedCount) - removedCount,
     unavailableSources: attention?.unavailableSources ?? [],
     notifications,
-    notificationsQuery,
     retry: () => {
       if (!authority?.isCurrent()) return;
       const scope = [authority.apiBase, authority.authorityKey];

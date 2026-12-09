@@ -11,7 +11,6 @@ import {
 } from '../../hooks/useAttentionInbox';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
-import { suppressMirroredNotifications } from '../../utils/attention';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { AttentionCard } from '../attention/AttentionCard';
 import { UnavailableAttentionSources } from '../attention/AttentionSection';
@@ -125,10 +124,9 @@ function NotificationHistoryPanel({
   const paired = new Set(
     [...failedTurnPairs(inbox.items, inbox.notifications).values()].flat(),
   );
-  const notifications = suppressMirroredNotifications(
-    inbox.notifications,
-    retained.map(([, { item }]) => item),
-  ).filter((item) => !snooze.enabled || !isDeferredNotification(item));
+  const notifications = inbox.notifications.filter(
+    (item) => !snooze.enabled || !isDeferredNotification(item),
+  );
   const updates = inboxUpdates(inbox.items, notifications, paired).slice(
     0,
     UPDATES_LIMIT,
@@ -147,9 +145,7 @@ function NotificationHistoryPanel({
       Open inbox
     </a>
   );
-  const error = inbox.attentionQuery.error ?? inbox.notificationsQuery.error;
-  const loading =
-    inbox.attentionQuery.isLoading || inbox.notificationsQuery.isLoading;
+  const { error, loading } = inbox;
   const title = inbox.needsYouCount
     ? `Needs you · ${inbox.needsYouCount}`
     : 'Inbox';

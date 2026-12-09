@@ -4,14 +4,8 @@ import {
   isNeedsYouAttentionItem,
   isPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
-import {
-  BLOCKING_NOTIFICATION_CATEGORIES,
-  type Notification,
-} from '@kontourai/station-contracts/notification';
-import {
-  completeInboxUpdate,
-  LIVE_NOTIFICATION_STATUSES,
-} from '@kontourai/station-sdk';
+import type { Notification } from '@kontourai/station-contracts/notification';
+import { completeInboxUpdate } from '@kontourai/station-sdk';
 import { toastStore } from '../../contexts/ToastContext';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import {
@@ -23,22 +17,6 @@ import { failedTurnPairs } from './failed-turn-pairs';
 
 export const INBOX_EMPTY_DESCRIPTION =
   'Approvals, questions, and finished or failed work land here.';
-
-const REQUEST_NOTIFICATION_CATEGORIES = new Set([
-  'approval',
-  BLOCKING_NOTIFICATION_CATEGORIES.approvalRequest,
-  'device-pairing',
-  BLOCKING_NOTIFICATION_CATEGORIES.devicePairing,
-  'tool-request',
-  'needs_input',
-]);
-
-export function isSettledInboxRequest(notification: Notification): boolean {
-  return (
-    REQUEST_NOTIFICATION_CATEGORIES.has(notification.category) &&
-    !LIVE_NOTIFICATION_STATUSES.includes(notification.status)
-  );
-}
 
 export type InboxUpdate =
   | { kind: 'attention'; id: string; item: AttentionItem }
@@ -61,7 +39,6 @@ export function inboxUpdates(
       .filter(
         (item) =>
           !pairedIds.has(item.id) &&
-          !isSettledInboxRequest(item) &&
           (item.status !== 'dismissed' || item.id === focusedNotificationId),
       )
       .map((item) => ({ kind: 'notification' as const, id: item.id, item })),

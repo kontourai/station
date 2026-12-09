@@ -27,6 +27,7 @@ import { resetUndoableActionsForTest } from '../components/undo/undoable-actions
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { PreviewProvider } from '../contexts/PreviewContext';
 import { toastStore } from '../contexts/ToastContext';
+import { useScopedAttention } from '../hooks/useScopedAttention';
 import type { OutboundDispatchTurn } from '../lib/outboundQueue';
 
 const settledStatuses = NOTIFICATION_STATUSES.filter(
@@ -180,7 +181,12 @@ function updates(n = 1): Notification[] {
   }));
 }
 
-function mount() {
+function HeaderAttentionRead() {
+  useScopedAttention(scope);
+  return null;
+}
+
+function mount(initiallyOpen = true) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -199,16 +205,19 @@ function mount() {
         }}
       >
         <PreviewProvider>
-          <NotificationHistory
-            isOpen={visible}
-            onClose={close}
-            onViewAll={openInbox}
-          />
+          {!initiallyOpen && <HeaderAttentionRead />}
+          {(initiallyOpen || visible) && (
+            <NotificationHistory
+              isOpen={visible}
+              onClose={close}
+              onViewAll={openInbox}
+            />
+          )}
         </PreviewProvider>
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>
   );
-  const view = render(ui(true));
+  const view = render(ui(initiallyOpen));
   return { ...view, setOpen: (visible: boolean) => view.rerender(ui(visible)) };
 }
 
@@ -383,6 +392,75 @@ test('a confirmed approval appears once until the bell closes and stays out of U
   expect(screen.getByText('Report 0 done')).toBeTruthy();
   expect(screen.queryByText('Allowed once.')).toBeNull();
   expect(screen.queryByText('Review the build', { exact: true })).toBeNull();
+});
+
+test.each(
+  (['actioned', 'expired'] as const).flatMap((status) =>
+    (['attention', 'notifications'] as const).map((first) => ({
+      status,
+      first,
+    })),
+  ),
+)(
+  'the open bell removes both decision controls when $first first reports $status',
+  async ({ status, first }) => {
+    attention.items = [approval()];
+    const update = updates()[0];
+    const request: Notification = {
+      ...update,
+      id: 'build',
+      source: 'approval-inbox',
+      category: 'approval-request',
+      title: 'Stored build approval',
+    };
+    notifications = [request, update];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ success: true, data: inspected })),
+    );
+    const view = mount();
+    expect(
+      await screen.findByRole('button', { name: 'Allow once' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Deny' })).toBeTruthy();
+
+    const apply = (source: typeof first) => {
+      if (source === 'attention') attention.items = [];
+      else notifications = [{ ...request, status }, update];
+      view.setOpen(true);
+      expect
+        .soft(screen.queryByRole('button', { name: 'Allow once' }))
+        .toBeNull();
+      expect.soft(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
+      expect.soft(screen.queryByText('Stored build approval')).toBeNull();
+      expect(screen.getByText('Report 0 done')).toBeTruthy();
+    };
+    apply(first);
+    apply(first === 'attention' ? 'notifications' : 'attention');
+  },
+);
+
+test('the first bell open keeps an expiring request out of Updates while the notification read is stale', () => {
+  attention.items = [approval('build', false)];
+  const view = mount(false);
+  expect(screen.queryByRole('heading', { name: 'Updates' })).toBeNull();
+
+  attention.items = [];
+  view.setOpen(false);
+  const update = updates()[0];
+  notifications = [
+    {
+      ...update,
+      id: 'build',
+      source: 'approval-inbox',
+      category: 'approval-request',
+      title: 'Stored build approval',
+    },
+    update,
+  ];
+  view.setOpen(true);
+  expect(screen.getByText('Report 0 done')).toBeTruthy();
+  expect(screen.queryByText('Stored build approval')).toBeNull();
 });
 
 test.each(settledStatuses)(

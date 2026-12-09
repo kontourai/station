@@ -1104,6 +1104,43 @@ test('phone: an expired approval stays out of Updates and its Snoozed link repor
   await expect(inbox.getByRole('button', { name: 'Deny' })).toHaveCount(0);
 });
 
+test('the first bell open suppresses a request that disappeared before the stored read refreshed', async ({
+  page,
+}) => {
+  const request = registryRequest('Review the expiring change', 7);
+  const { items } = await fixture(page, {
+    empty: true,
+    additionalItems: [request],
+    additionalNotifications: [
+      {
+        id: 'digest-7',
+        source: 'approval-inbox',
+        category: 'approval-request',
+        title: 'Stored expiring approval',
+        status: 'delivered',
+        priority: 'high',
+        createdAt: stamp,
+        updatedAt: stamp,
+      },
+      doneUpdate,
+    ],
+  });
+
+  await page.goto('/automations');
+  await expect(page.getByRole('button', { name: /^Inbox,/ })).toBeVisible();
+  items.splice(0, 1);
+  const bell = page.getByRole('button', { name: 'Inbox', exact: true });
+  await expect(bell).toBeVisible({ timeout: 12_000 });
+  await bell.click();
+
+  const popover = page.locator('.notification-history');
+  await expect(popover.getByText('Report outline')).toBeVisible();
+  await expect(popover.getByText('Stored expiring approval')).toHaveCount(0);
+  await expect(popover.getByRole('button', { name: 'Allow once' })).toHaveCount(
+    0,
+  );
+});
+
 test('phone: a clipped exact command must be expanded before Allow once', async ({
   page,
 }) => {

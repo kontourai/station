@@ -18,7 +18,6 @@ import { InboxUpdateRows } from '../components/notifications/InboxUpdateRows';
 import {
   INBOX_EMPTY_DESCRIPTION,
   inboxUpdates,
-  isSettledInboxRequest,
   useInboxUpdateCompletion,
 } from '../components/notifications/inbox-updates';
 import {
@@ -80,7 +79,7 @@ export function NotificationsPage() {
   );
   const [linkSelection, setLinkSelection] = useState<{
     key: string;
-    tab: 'all' | 'snoozed';
+    tab: NotificationHistoryFilters['tab'];
   }>();
   useEffect(() => {
     const sync = () => setParams(new URLSearchParams(window.location.search));
@@ -105,56 +104,54 @@ export function NotificationsPage() {
   const toolRequest = params.has('station')
     ? undefined
     : (params.get('toolRequest') ?? undefined);
-  const linkedApproval =
-    current && approval
-      ? inbox.notificationsQuery.data?.find(
-          (item) =>
-            item.id === approval &&
-            item.source === 'approval-inbox' &&
-            item.category === 'approval-request',
-        )
-      : undefined;
-  const settledApproval =
-    linkedApproval !== undefined && isSettledInboxRequest(linkedApproval);
-  const items = settledApproval
-    ? inbox.items.filter(
-        (item) =>
-          item.kind !== 'approval' || item.source.notificationId !== approval,
-      )
-    : inbox.items;
-  const linkedItem = items.find(
-    (item) =>
-      (isNeedsYouAttentionItem(item) ||
-        (item.snoozedUntil && !item.acknowledgedAt)) &&
-      ((item.kind === 'approval' && item.source.notificationId === approval) ||
-        (item.kind === 'device-pairing' && item.source.requestId === pairing) ||
-        (item.kind === 'tool-request' &&
-          item.source.requestId === toolRequest)),
-  );
-  const focused = linkedItem?.snoozedUntil ? undefined : linkedItem;
+  const linkKey = approval
+    ? `approval:${approval}`
+    : pairing
+      ? `device-pairing:${pairing}`
+      : toolRequest
+        ? `tool-request:${toolRequest}`
+        : undefined;
+  const linkedRequest = linkKey ? inbox.requests.get(linkKey) : undefined;
+  const focused =
+    linkedRequest?.state === 'live' ? linkedRequest.item : undefined;
   const focusedSnoozed =
-    snooze.enabled && linkedItem?.snoozedUntil ? linkedItem : undefined;
-  const storedFocus =
-    !focused && !settledApproval && linkedApproval
-      ? inbox.notifications.find((item) => item.id === linkedApproval.id)
+    snooze.enabled && linkedRequest?.state === 'snoozed'
+      ? linkedRequest.item
       : undefined;
-  const loading =
-    inbox.attentionQuery.isLoading || inbox.notificationsQuery.isLoading;
-  const linkKey = JSON.stringify([approval, pairing, toolRequest]);
+  const storedFocus =
+    approval &&
+    linkedRequest?.state === 'stored' &&
+    linkedRequest.notification.source === 'approval-inbox' &&
+    linkedRequest.notification.category === 'approval-request'
+      ? linkedRequest.notification
+      : undefined;
+  const { error, loading } = inbox;
+  const hasGaps = inbox.unavailableSources.length > 0 || !!error;
+  const missingTarget =
+    !!current &&
+    !!linkKey &&
+    (linkedRequest?.state === 'settled' ||
+      (!loading &&
+        !hasGaps &&
+        linkedRequest?.state !== 'live' &&
+        linkedRequest?.state !== 'snoozed' &&
+        !storedFocus));
   const selectedLink =
     linkSelection?.key === linkKey ? linkSelection : undefined;
   if (!selectedLink) {
-    const initialTab = loading
-      ? undefined
-      : focusedSnoozed
-        ? 'snoozed'
-        : focused || storedFocus
-          ? 'all'
-          : undefined;
-    if (initialTab || linkSelection) {
-      setLinkSelection(
-        initialTab ? { key: linkKey, tab: initialTab } : undefined,
-      );
+    const initialTab = focusedSnoozed
+      ? 'snoozed'
+      : focused || storedFocus
+        ? 'all'
+        : filters.tab;
+    if (
+      linkKey &&
+      !loading &&
+      (focusedSnoozed || focused || storedFocus || missingTarget)
+    ) {
+      setLinkSelection({ key: linkKey, tab: initialTab });
+    } else if (linkSelection) {
+      setLinkSelection(undefined);
     }
   }
   const tab = selectedLink?.tab ?? filters.tab;
@@ -180,7 +177,7 @@ export function NotificationsPage() {
       (item === storedFocus || item.status !== 'dismissed') &&
       !paired.has(item.id),
   );
-  const listedItems = items.filter(
+  const listedItems = inbox.items.filter(
     (item) =>
       isPendingAttentionItem(item) || (snooze.enabled && item.snoozedUntil),
   );
@@ -218,15 +215,6 @@ export function NotificationsPage() {
   const snoozedNotifications = filtered.notifications.filter((item) =>
     isDeferredNotification(item),
   );
-  const error = inbox.attentionQuery.error ?? inbox.notificationsQuery.error;
-  const hasGaps = inbox.unavailableSources.length > 0 || !!error;
-  const missingTarget =
-    settledApproval ||
-    (!loading &&
-      !hasGaps &&
-      !linkedItem &&
-      !storedFocus &&
-      (approval || pairing || toolRequest));
   const hasSnoozed = snoozedItems.length > 0 || snoozedNotifications.length > 0;
   const empty =
     pending.length === 0 && (activeTab !== 'all' || updates.length === 0);

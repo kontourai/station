@@ -508,6 +508,81 @@ test('Updates hide a projected request after attention drops it while its stored
   expect(screen.queryByText('Stored paused approval')).toBeNull();
 });
 
+test.each(
+  (['live', 'snoozed'] as const).flatMap((start) =>
+    (['actioned', 'expired'] as const).flatMap((status) =>
+      (['attention', 'notifications'] as const).map((first) => ({
+        start,
+        status,
+        first,
+      })),
+    ),
+  ),
+)(
+  'the $start approval vanishes from the selected tab when $first first reports $status',
+  ({ start, status, first }) => {
+    const snoozed = start === 'snoozed';
+    const tabName = snoozed ? /Snoozed/ : 'All';
+    if (snoozed) window.history.replaceState({}, '', '/inbox?tab=snoozed');
+    previews = [{ id: 'attention-snooze', enabled: true }];
+    attention.items = [snoozed ? snoozedApproval : approval('paused')];
+    notifications = [snoozedApprovalCopy, stored()];
+    const view = mount();
+
+    expect(
+      screen.getByRole('tab', { name: tabName }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.getByText('Build approval paused')).toBeTruthy();
+    if (snoozed)
+      expect(screen.getByRole('button', { name: 'Wake now' })).toBeTruthy();
+    expect(screen.queryByText('Stored paused approval')).toBeNull();
+
+    const apply = (source: typeof first) => {
+      if (source === 'attention') attention.items = [];
+      else notifications = [{ ...snoozedApprovalCopy, status }, stored()];
+      view.refresh();
+      expect
+        .soft(
+          screen
+            .getByRole('tab', { name: tabName })
+            .getAttribute('aria-selected'),
+        )
+        .toBe('true');
+      expect.soft(screen.queryByText('Build approval paused')).toBeNull();
+      expect.soft(screen.queryByText('Stored paused approval')).toBeNull();
+      expect
+        .soft(screen.queryByRole('button', { name: 'Wake now' }))
+        .toBeNull();
+    };
+    apply(first);
+    apply(first === 'attention' ? 'notifications' : 'attention');
+  },
+);
+
+test('a request that arrives after its unavailable link keeps the selected Snoozed tab', () => {
+  previews = [{ id: 'attention-snooze', enabled: true }];
+  window.history.replaceState({}, '', '/inbox?tab=snoozed&approval=paused');
+  const view = mount();
+  expect(
+    screen.getByText('That approval request is no longer available.'),
+  ).toBeTruthy();
+
+  attention.items = [approval('paused')];
+  notifications = [snoozedApprovalCopy];
+  view.refresh();
+  expect(
+    screen.getByRole('tab', { name: /Snoozed/ }).getAttribute('aria-selected'),
+  ).toBe('true');
+  expect(
+    screen.queryByText('That approval request is no longer available.'),
+  ).toBeNull();
+  expect(screen.queryByText('Build approval paused')).toBeNull();
+
+  fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+  expect(screen.getByText('Build approval paused')).toBeTruthy();
+  expect(screen.queryByText('Stored paused approval')).toBeNull();
+});
+
 test('a cold live approval link focuses its visible row when startup releases focus', () => {
   startupActive = true;
   attention.items = [snoozedApproval, approval('live')];
