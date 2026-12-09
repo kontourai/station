@@ -41,6 +41,11 @@ Houston acts with your normal permissions and approval mode, and asks you for
 approvals as any chat does. Anything your Agent configures, including its own
 auto-approvals, still applies.
 
+When a client includes a snapshot of its current view, Houston can use it to
+understand what you were looking at. The snapshot is recorded with that turn.
+Houston checks current data and permissions when it follows up on anything
+reported in the snapshot.
+
 ## Turn Houston off
 
 Turning **Coordinator chat** off keeps which chat is your Houston, and turning

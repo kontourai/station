@@ -1612,8 +1612,12 @@
 }
 /* Inside the composer's column where it has one (`data-popover-boundary`),
    so a panel opened from the composer's trailing edge does not cover the
-   panes beside it; the viewport clamp still wins for a column too narrow. */
-.composer-popover-overlay--start[data-anchored] .composer-popover-panel {
+   panes beside it; the viewport clamp still wins for a column too narrow.
+   Start alignment is the default for an anchored panel: one without `--end`
+   would otherwise keep the overlay's flex position, stranded in the
+   viewport's bottom-left corner instead of beside its trigger. */
+.composer-popover-overlay[data-anchored]:not(.composer-popover-overlay--end)
+  .composer-popover-panel {
   left: clamp(
     12px,
     clamp(

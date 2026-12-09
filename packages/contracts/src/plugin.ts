@@ -1,4 +1,5 @@
 import type { PluginCommandContribution } from './agent-plugin.js';
+import type { CHAT_CHANNEL_ADAPTER_VERSION } from './chat-app.js';
 import type { KnowledgeNamespaceConfig } from './knowledge.js';
 import type {
   OperationalEventProjection,
@@ -208,6 +209,8 @@ export const PERMISSION_TIERS: Record<string, PermissionTier> = {
   'tools.invoke': 'active',
   'events.subscribe': 'trusted',
   'events.read-payload': 'trusted',
+  'chat.channels.register': 'trusted',
+  'automations.triggers.register': 'trusted',
   'providers.register': 'trusted',
   'plugin.server': 'trusted',
   'system.config': 'trusted',
@@ -271,6 +274,18 @@ export interface PluginOperationalEventSubscriptionEntry {
   eventTypes: string[];
   requiredScopes?: OperationalEventScope[];
   projection?: PluginOperationalEventProjection;
+}
+
+/** Inert adapter declaration. The host qualifies the local id with the plugin id. */
+export interface PluginChatChannelEntry {
+  id: string;
+  version: typeof CHAT_CHANNEL_ADAPTER_VERSION;
+}
+
+/** Inert source declaration. Rules, targets, and execution belong to the host. */
+export interface PluginAutomationTriggerEntry {
+  id: string;
+  version: 1;
 }
 
 export type PluginOperationalEventObservationOutcome =
@@ -370,6 +385,8 @@ export interface PluginManifest {
   workspacePaneHost?: WorkspacePaneHostContributionV1;
   /** Versioned declarations whose execution remains host-authorized. */
   operationalEventSubscriptions?: PluginOperationalEventSubscriptionEntry[];
+  chatChannels?: PluginChatChannelEntry[];
+  automationTriggers?: PluginAutomationTriggerEntry[];
   providers?: PluginProviderEntry[];
   integrations?: { required?: string[] };
   tools?: { required?: string[] };
