@@ -20,9 +20,10 @@ function failedChunkUrl(error: unknown, chunk: string): URL | undefined {
 export function retryableUiChunk<Module extends object>(
   chunk: string,
   load: () => Promise<Module>,
+  isOpen: () => boolean,
 ) {
   let attempt: Promise<Module> | undefined;
-  let failed = false;
+  let failedWhileClosed: boolean | undefined;
   let failedUrl: URL | undefined;
   let retries = 0;
 
@@ -34,16 +35,17 @@ export function retryableUiChunk<Module extends object>(
       const module: Module = await import(/* @vite-ignore */ retry.href);
       return module;
     } catch (error) {
-      failed = true;
+      failedWhileClosed = !isOpen();
       failedUrl ??= failedChunkUrl(error, chunk);
       throw error;
     }
   };
   return {
     load: () => (attempt ??= start()),
+    failedWhileClosed: () => failedWhileClosed === true,
     resetFailure() {
-      if (failed) {
-        failed = false;
+      if (failedWhileClosed !== undefined) {
+        failedWhileClosed = undefined;
         attempt = undefined;
       }
     },

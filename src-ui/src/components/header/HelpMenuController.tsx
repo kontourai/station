@@ -12,7 +12,7 @@ import { HelpMenu } from './HelpMenu';
 import { getHelpPrompts } from './help-prompts';
 import { getHeaderBreadcrumb } from './utils';
 
-export function HelpMenuController({
+export default function HelpMenuController({
   isOpen,
   currentView,
   onClose,

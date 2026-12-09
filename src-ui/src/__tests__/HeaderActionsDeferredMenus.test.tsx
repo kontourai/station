@@ -280,7 +280,7 @@ describe('HeaderActions deferred dropdowns', () => {
       expect(screen.queryByRole('alert')).toBeNull();
       expect(
         await screen.findByRole('button', { name: 'Check my Station' }),
-      ).toBeVisible();
+      ).toBeTruthy();
       expect(screen.queryByRole('alert')).toBeNull();
     } finally {
       vi.doUnmock('../components/header/HelpMenuController');

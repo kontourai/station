@@ -62,17 +62,6 @@ const loadNotificationHistory = () =>
     default: m.NotificationHistory,
   }));
 
-function createHelpMenuLoad() {
-  const chunk = retryableUiChunk(
-    'HelpMenuController',
-    () => import('./HelpMenuController'),
-  );
-  return {
-    load: () =>
-      chunk.load().then((module) => ({ default: module.HelpMenuController })),
-    resetFailure: chunk.resetFailure,
-  };
-}
 const loadOverflowMenu = () =>
   import('./OverflowMenu').then((m) => ({ default: m.OverflowMenu }));
 interface HeaderActionsProps {
@@ -171,44 +160,33 @@ function HelpMenuPending() {
 
 function HelpMenuLoadFailure({
   isOpen,
+  failedWhileClosed,
   onClose,
   onRetry,
 }: {
   isOpen: boolean;
+  failedWhileClosed: boolean;
   onClose: () => void;
   onRetry: () => void;
 }) {
-  const [retryOnOpen, setRetryOnOpen] = useState(!isOpen);
   const retried = useRef(false);
-  if (!isOpen && !retryOnOpen) setRetryOnOpen(true);
   useEffect(() => {
-    if (!isOpen || !retryOnOpen || retried.current) return;
+    if (!isOpen || !failedWhileClosed || retried.current) return;
     retried.current = true;
     onRetry();
-  }, [isOpen, onRetry, retryOnOpen]);
+  }, [isOpen, onRetry, failedWhileClosed]);
 
   if (!isOpen) return null;
-  if (retryOnOpen) return <HelpMenuPending />;
-  return <HelpMenuUnavailable onClose={onClose} onRetry={onRetry} />;
-}
-
-function HelpMenuUnavailable({
-  onClose,
-  onRetry,
-}: {
-  onClose: () => void;
-  onRetry: () => void;
-}) {
-  const retrying = useRef(false);
+  if (failedWhileClosed) return <HelpMenuPending />;
   return (
     <HelpMenuSurface
       onClose={() => {
-        if (!retrying.current) onClose();
+        if (!retried.current) onClose();
       }}
     >
       <LazyBoundaryError
         onRetry={() => {
-          retrying.current = true;
+          retried.current = true;
           onRetry();
         }}
       />
@@ -247,7 +225,18 @@ export function HeaderActions({
   onToggleOverflow,
   onViewAllNotifications,
 }: HeaderActionsProps) {
-  const [helpMenu] = useState(createHelpMenuLoad);
+  const helpIsOpen = useRef(showHelp);
+  // An import can reject before React commits the boundary's error state.
+  useLayoutEffect(() => {
+    helpIsOpen.current = showHelp;
+  }, [showHelp]);
+  const [helpMenu] = useState(() =>
+    retryableUiChunk(
+      'HelpMenuController',
+      () => import('./HelpMenuController'),
+      () => helpIsOpen.current,
+    ),
+  );
   const [keepHelpMounted, setKeepHelpMounted] = useState(false);
   useEffect(() => {
     if (keepHelpMounted) return;
@@ -634,6 +623,7 @@ export function HeaderActions({
           unavailable={(onRetry) => (
             <HelpMenuLoadFailure
               isOpen={showHelp}
+              failedWhileClosed={helpMenu.failedWhileClosed()}
               onClose={onCloseHelp}
               onRetry={() => {
                 helpMenu.resetFailure();
