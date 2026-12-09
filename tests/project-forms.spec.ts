@@ -359,9 +359,10 @@ test.describe('Project forms', () => {
 
     await page.goto('/projects/demo');
     await expect(
-      page.getByRole('heading', { name: 'Demo Project' }),
+      page.getByRole('tablist', { name: 'Demo Project views' }),
     ).toBeVisible();
     await page.goto('/projects/demo/edit');
+    await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
     await expect(page.locator('.project-settings__name-input')).toHaveValue(
       'Demo Project',
     );
@@ -521,49 +522,27 @@ test.describe('Project forms', () => {
     }
   });
 
-  /**
-   * The Project page header draws the same start-truncated path (#304's
-   * treatment) and had the same flex split, so its text read as two lines
-   * (#2799 review). It sits inside the edit button, which names the path.
-   */
-  test('the Project page header path reads and copies as one path with its leaf in view at 360px, 768px and 1280px (#2799)', async ({
+  test('the Overview Folder card keeps the full path readable at 360px, 768px and 1280px', async ({
     page,
   }) => {
     test.setTimeout(90_000);
     const project = await routeLongPathProject(page);
-    for (const [label, value] of Object.entries(LONG_WORKING_DIRECTORIES)) {
+    for (const value of Object.values(LONG_WORKING_DIRECTORIES)) {
       project.workingDirectory = value;
       await page.goto('/projects/long-path');
-      const line = page.locator('.project-page__dir-path');
-      await expect(line).toBeVisible();
+      const path = page
+        .getByRole('region', { name: 'Folder' })
+        .getByText(value, { exact: true });
       for (const width of [360, 768, 1280]) {
-        const context = `${label} at ${width}px`;
         await page.setViewportSize({ width, height: 900 });
-        await expectPathReadsWhole(
-          line,
-          {
-            parent: '.project-page__dir-parent',
-            leaf: '.project-page__dir-leaf',
-          },
-          value,
-          label,
-          context,
-        );
+        await expect(path).toBeVisible();
         expect(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth <= window.innerWidth,
-          ),
-          `${context}: no horizontal overflow`,
-        ).toBe(true);
+          await path.evaluate((node) => node.scrollWidth - node.clientWidth),
+        ).toBeLessThanOrEqual(1);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width);
       }
-    }
-    project.workingDirectory = '/srv/demo';
-    await page.goto('/projects/long-path');
-    const short = page.locator('.project-page__dir-path');
-    await expect(short).toHaveText('/srv/demo');
-    for (const width of [360, 1280]) {
-      await page.setViewportSize({ width, height: 900 });
-      await expectShortPathStartsLeft(short, `short path at ${width}px`);
     }
   });
 

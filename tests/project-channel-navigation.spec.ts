@@ -147,18 +147,6 @@ test.describe('Project channels in the sidebar (#4794)', () => {
     const slug = `channels-sidebar-${Date.now().toString(36)}`;
     const seeded = await seedProject(request, slug, ['design', 'launch']);
     try {
-      const task = await json(
-        await request.post(`${resolveE2EApiBase()}/api/tasks`, {
-          data: {
-            projectId: slug,
-            title: 'Sidebar task room',
-            createdBy: 'user',
-          },
-        }),
-      );
-      await json(
-        await request.get(`${resolveE2EApiBase()}/api/tasks/${task.id}/room`),
-      );
       await post(request, seeded, 'design', 'Checkout screens are ready.');
       await post(request, seeded, 'design', 'The CTA is shorter now.');
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -229,25 +217,17 @@ test.describe('Project channels in the sidebar (#4794)', () => {
         name: 'design',
         exact: true,
       });
-      const taskRoom = popover.getByRole('button', {
-        name: /^Sidebar task room, Task room/,
-      });
       await expect(launch).toBeVisible();
       await expect(launch.locator('.conversation-list__label')).toHaveCSS(
         'font-weight',
         '650',
       );
-      await expect(taskRoom).toBeVisible();
       await expect(
         popover.locator('[data-conversation-row][tabindex="0"]'),
       ).toHaveCount(1);
       await expect(current).toHaveAttribute('tabindex', '0');
       await current.focus();
       await page.keyboard.press('ArrowDown');
-      await expect(launch).toBeFocused();
-      await page.keyboard.press('ArrowDown');
-      await expect(taskRoom).toBeFocused();
-      await page.keyboard.press('ArrowUp');
       await expect(launch).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(popover).toBeHidden();
@@ -261,17 +241,6 @@ test.describe('Project channels in the sidebar (#4794)', () => {
       await expect(
         room.getByText('Launch checklist is drafted.'),
       ).toBeVisible();
-      await project.click();
-      await popover
-        .getByRole('button', { name: 'launch', exact: true })
-        .focus();
-      await page.keyboard.press('ArrowDown');
-      await expect(taskRoom).toBeFocused();
-      await page.keyboard.press('Enter');
-      await expect(popover).toBeHidden();
-      await expect(page).toHaveURL(
-        new RegExp(`/tasks/${task.id}.*taskView=conversation`),
-      );
     } finally {
       await removeProject(request, slug);
     }
@@ -336,7 +305,7 @@ test.describe('A thread link (#4795)', () => {
 });
 
 test.describe('Project channels on a phone (#4795)', () => {
-  test('channel list, full-screen channel, send, thread, and Back keeps the list where it was', async ({
+  test('the drawer opens a full-screen channel on phone and Back returns to the project', async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -351,34 +320,13 @@ test.describe('Project channels on a phone (#4795)', () => {
     try {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`/projects/${slug}`);
+      const toggle = page.getByRole('button', { name: 'Toggle menu' });
+      await toggle.click();
       const list = page.getByRole('list', { name: 'Channels' });
       await expect(list.getByRole('button', { name: 'general' })).toBeVisible();
       await expectNoHorizontalScroll(page);
-
-      // The page's height settles once both sections have answered: a
-      // Tasks skeleton is taller than its empty line.
-      await expect(
-        page.getByText("A Task's room shows here once it is open."),
-      ).toBeVisible();
-      // Scroll the Project page until the last channel is in reach.
       const target = list.getByRole('button', { name: 'team-12' });
       await target.scrollIntoViewIfNeeded();
-      // Whatever scrolls the page in this shell: the list's nearest
-      // scrolling ancestor.
-      const scrollTop = () =>
-        list.evaluate((node) => {
-          for (let el = node.parentElement; el; el = el.parentElement) {
-            const { overflowY } = getComputedStyle(el);
-            if (
-              (overflowY === 'auto' || overflowY === 'scroll') &&
-              el.scrollHeight > el.clientHeight
-            )
-              return el.scrollTop;
-          }
-          return document.scrollingElement?.scrollTop ?? 0;
-        });
-      const before = await scrollTop();
-      expect(before).toBeGreaterThan(0);
       const historyBefore = await page.evaluate(() => history.length);
 
       await target.click();
@@ -461,13 +409,15 @@ test.describe('Project channels on a phone (#4795)', () => {
         room.getByText('A second reply', { exact: true }),
       ).toHaveCount(0);
 
-      // Back again: the list, scrolled where it was.
+      // Back again: the Overview, with channels still available in the drawer.
       await room
         .getByRole('button', { name: 'Back to Channel journey' })
         .click();
+      await expect(
+        page.getByRole('tab', { name: 'Overview', selected: true }),
+      ).toBeVisible();
+      await toggle.click();
       await expect(list.getByRole('button', { name: 'team-12' })).toBeVisible();
-      await expect.poll(scrollTop).toBeGreaterThanOrEqual(before - 2);
-      expect(await scrollTop()).toBeLessThanOrEqual(before + 2);
 
       // 360 wide: still no horizontal scroll, list or conversation.
       await page.setViewportSize({ width: 360, height: 780 });

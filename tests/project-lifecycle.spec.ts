@@ -357,38 +357,28 @@ async function seedProjectRoutes(page: Page) {
   await mockShellRecoveryStatus(page);
 }
 
-test('project header path suggestions dismiss before an outside navigation action on mobile', async ({
+test('project tabs remain reachable at 390px and open canonical Files and Settings', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seedProjectRoutes(page);
   await page.goto('/projects/demo');
+  const tabs = page.getByRole('tablist', { name: 'Demo Project views' });
+  const files = tabs.getByRole('tab', { name: 'Files' });
+  await expect(files).toBeVisible();
+  expect((await files.boundingBox())?.height).toBeGreaterThanOrEqual(
+    MIN_TOUCH_TARGET_PX,
+  );
+  await expect(page.getByRole('button', { name: 'Add a view' })).toHaveCount(0);
 
-  // The working-directory button carries an explicit `aria-label` naming the
-  // action and the path (`ProjectPageHeader.tsx`). `demo` is seeded WITH a
-  // working directory, so the label is the edit spelling; if that ever stops
-  // being true this fails rather than picking another button.
-  await page
-    .getByRole('button', { name: /^Edit working directory \S/ })
-    .click();
-  const directory = page.getByPlaceholder('~/code/my-project');
-  await directory.fill('/tmp/pro');
-  const options = page.locator('.path-autocomplete__option');
-  await expect(options).toHaveCount(2);
-  for (const option of await options.all()) {
-    expect((await option.boundingBox())?.height).toBeGreaterThanOrEqual(
-      MIN_TOUCH_TARGET_PX,
-    );
-  }
-
-  // `ProjectPageHeader.tsx:163-170` names it "Project settings"; the old
-  // case-sensitive /Settings/ matched nothing and would have failed here the
-  // moment the line above started working.
-  await page
-    .getByRole('button', { name: 'Project settings', exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/projects\/demo\/edit$/);
-  await expect(options).toHaveCount(0);
+  await files.click();
+  await expect(page).toHaveURL(/\/projects\/demo\/files$/);
+  await expect(page.getByRole('button', { name: 'Add a pane' })).toBeVisible();
+  await tabs.getByRole('tab', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
+  await expect(page.locator('.project-settings__name-input')).toHaveValue(
+    'Demo Project',
+  );
 });
 
 test.describe('Project lifecycle', () => {
@@ -527,14 +517,14 @@ test.describe('Project lifecycle', () => {
     page,
   }) => {
     await page.goto('/projects/demo/edit');
-    await expect(page).toHaveURL(/\/projects\/demo\/edit$/);
+    await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
 
     const nameInput = page.locator('.project-settings__name-input');
     await expect(nameInput).toBeVisible();
     await nameInput.fill('Draft Project Name');
     await expect(page.getByText('unsaved')).toBeVisible();
 
-    await page.getByRole('button', { name: '← Back' }).click();
+    await page.getByRole('tab', { name: 'Overview' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).not.toBeVisible();
@@ -543,6 +533,6 @@ test.describe('Project lifecycle', () => {
     await nameInput.fill('Reject Save');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Name rejected by policy')).toBeVisible();
-    await expect(page).toHaveURL(/\/projects\/demo\/edit$/);
+    await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
   });
 });

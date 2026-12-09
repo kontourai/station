@@ -240,7 +240,7 @@ this does and does not cover.
 
 Turn on **Project Library** in Settings → Advanced → Feature previews.
 
-A Project's **Library**, on its **Files & connections** tab, lists the files
+A Project's **Library**, on its **Files** tab, lists the files
 people add and the files its Tasks keep, newest first. Filter it by **Added by
 people**, **Kept by Tasks**, or one Task; **Preview** opens text and PNG files
 inline and offers **Download** for the rest.
@@ -260,7 +260,7 @@ inline and offers **Download** for the rest.
 A Project schedule runs each run as a Task in the Project, so a file that run
 keeps appears in the Library with a link to its Task.
 
-### Save to Project and Setup recommendations
+### Save to Project
 
 Turn on **Save to Project** in Settings → Advanced → Feature previews.
 
@@ -273,14 +273,7 @@ For an answer that already belongs to a Project, Station selects that Project.
   If the Task was created and the link failed, **Link chat to Task** finishes
   that step on the same Task.
 - Choose **New Project…**, then **Review new Project** to edit the name,
-  folder and brief before creating it. That Project can then offer the chat
-  as a starter Task.
-
-A new Project with no Tasks shows **Setup recommendations**: a brief draft
-when it has none, a read-only **Explore and propose next steps** Task when a
-repository is attached, and a Task that cites the chat it was continued from.
-Each is on until you turn it off. Nothing is created until **Apply**; **Not
-now** hides the card for that Project.
+  folder and brief before creating it. The Project opens on Overview.
 
 Example: “Explain this function” can be a direct chat. “Refactor this module,
 run its gates, and preserve the evidence” should be a Task. A Task can retain

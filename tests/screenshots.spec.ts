@@ -11,8 +11,17 @@ import {
   PUBLIC_STATION_HANDSHAKE_PATH,
   type PublicStationHandshake,
 } from '@kontourai/station-contracts/environment-security';
+import { BUILTIN_TASKS_LAYOUT } from '@kontourai/station-contracts/layout';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
+import {
+  createWorkspaceCodingDiffPaneInstance,
+  createWorkspaceCodingFileBrowserPaneInstance,
+  createWorkspaceCodingTerminalPaneInstance,
+  WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR,
+  WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
+  WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR,
+} from '@kontourai/station-contracts/workspace-coding-panels';
 import { createSampleWorkspaceSeed } from '@kontourai/station-shared/sample-workspace';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { execFileSyncBounded } from '../scripts/lib/bounded-capture.mjs';
@@ -74,6 +83,7 @@ import {
   emulateKeyboard,
   installKeyboardEmulation,
 } from './helpers/keyboard-emulation';
+import { pressAndHold } from './helpers/long-press';
 import { memberProjectChannelScreens } from './helpers/member-project-channel-gallery';
 import { openChooserFromToggle } from './helpers/region-placement';
 import {
@@ -3866,285 +3876,252 @@ function appsLibraryScreens(details = false): Screen[] {
   );
 }
 
-/**
- * #5064/#5072: the Project Overview groups and the Overview and notifications
- * settings section, both behind the `project-overview` Feature Preview. The
- * Tasks, their runs and their pull request facts are fixtures (no forge is
- * read), seeded so every group is populated, including the green pull request
- * nobody armed ("Not queued") and an auto-resolved Task with its Reopen menu.
- */
 function projectOverviewScreens(): Screen[] {
-  const DAY = 86_400_000;
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].flatMap((viewport) =>
-      (['overview', 'settings'] as const).map((surface): Screen => {
-        const size = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
-        const slug = `gallery-overview-${surface}-${theme}-${viewport.width}`;
-        let request: ReturnType<typeof createAuthenticatedE2ERequest>;
-        const cleanups: (() => Promise<void>)[] = [];
-        let created = false;
-        let previousPreview = false;
-        return {
-          name: `project-overview-${surface === 'overview' ? 'groups' : 'settings'}-${theme}-${size}`,
-          title:
-            surface === 'overview'
-              ? `Project Overview groups — ${theme}, ${viewport.width}px`
-              : `Project Overview and notifications settings — ${theme}, ${viewport.width}px`,
-          path:
-            surface === 'overview'
-              ? `/projects/${slug}`
-              : `/projects/${slug}/edit?section=overview`,
-          viewport,
-          async beforeGoto(page) {
-            request = createAuthenticatedE2ERequest(page.request);
-            const previews = await request.get(
-              `${resolveE2EApiBase()}/api/feature-previews`,
-            );
-            expect(previews.ok()).toBe(true);
-            const preview = (await previews.json()).data.find(
-              (item: { id: string }) => item.id === 'project-overview',
-            );
-            expect(preview).toBeDefined();
-            previousPreview = preview.enabled;
-            const enabled = await request.put(
-              `${resolveE2EApiBase()}/api/feature-previews/project-overview`,
-              { data: { enabled: true } },
-            );
-            expect(enabled.ok()).toBe(true);
-            cleanups.push(async () => {
-              const restored = await request.put(
-                `${resolveE2EApiBase()}/api/feature-previews/project-overview`,
-                { data: { enabled: previousPreview } },
+      (['setup', 'overview-groups', 'row-actions', 'pane-picker'] as const).map(
+        (surface): Screen => {
+          const phone = viewport === MOBILE;
+          const size = phone ? 'mobile' : 'desktop';
+          const project = {
+            slug: 'billing-platform',
+            name: 'Billing platform',
+            workingDirectory: '/work/billing',
+          };
+          const projectId = `p-${project.slug}`;
+          const path = `/projects/${project.slug}`;
+          const api = `**/api${path}`;
+          const cleanup: (() => Promise<void>)[] = [];
+          return {
+            name: `project-${surface}-${theme}-${size}`,
+            title: `Project ${surface} · ${theme} · ${viewport.width}px`,
+            path: surface === 'pane-picker' ? `${path}/files` : path,
+            viewport,
+            async beforeGoto(page) {
+              const fixtures: [string, (route: Route) => Promise<void>][] = [
+                [
+                  '**/api/projects',
+                  projectsListFixture([
+                    project,
+                    { slug: 'docs-site', name: 'Docs Site' },
+                  ]),
+                ],
+                [api, projectDetailFixture(project)],
+              ];
+              const respond = (data: unknown) => (route: Route) =>
+                route.request().method() === 'GET'
+                  ? route.fulfill({ json: { success: true, data } })
+                  : rejectUnexpectedFixtureRequest(route);
+              fixtures.push(
+                [
+                  `${api}/layouts`,
+                  respond([{ ...BUILTIN_TASKS_LAYOUT, id: 'tasks' }]),
+                ],
+                [
+                  '**/api/coding/git/status?*',
+                  respond({
+                    isRepo: true,
+                    branch: 'main',
+                    changes: ['invoices.ts', 'rates.ts'],
+                  }),
+                ],
               );
-              expect(restored.ok()).toBe(true);
-            });
-            const response = await request.post(
-              `${resolveE2EApiBase()}/api/projects`,
-              { data: { name: 'Billing platform', slug } },
-            );
-            expect(response.ok()).toBe(true);
-            created = true;
-            if (surface === 'settings') return;
-
-            const now = Date.now();
-            const at = (msAgo: number) => new Date(now - msAgo).toISOString();
-            const task = (
-              id: string,
-              title: string,
-              overrides: Record<string, unknown> = {},
-            ) => ({
-              id: `${slug}-${id}`,
-              projectId: slug,
-              title,
-              description: '',
-              priority: 'normal',
-              status: 'in_progress',
-              agentId: 'claude',
-              createdBy: 'user',
-              createdAt: at(20 * DAY),
-              updatedAt: at(2 * 3_600_000),
-              sessionId: `${slug}-run-${id}`,
-              ...overrides,
-            });
-            const tasks = [
-              task('ask', 'Choose the invoice numbering scheme'),
-              task('blocked', 'Unblock the tax provider sandbox', {
-                status: 'blocked',
-                sessionId: undefined,
-              }),
-              task('run', 'Refresh the onboarding copy'),
-              task('review', 'Review the export redesign'),
-              task('stall', 'Ship the billing banner'),
-              task('queued', 'Tighten the API rate limits'),
-              task('idle', 'Write the release notes', {
-                latestReport: {
-                  text: 'Drafted notes for 4.2; waiting on the final changelog.',
-                  at: at(3_600_000),
-                },
-              }),
-              task('quiet', 'Audit unused feature flags', {
-                updatedAt: at(10 * DAY),
-              }),
-              task('merged', 'Migrate settings storage'),
-            ];
-            const session = (
-              id: string,
-              overrides: Record<string, unknown> = {},
-            ) => ({
-              provider: 'claude',
-              threadId: `${slug}-run-${id}`,
-              status: 'ready',
-              controlMode: 'station-owned',
-              answerability: { answerable: true },
-              isLoaded: true,
-              isPersisted: true,
-              eventCount: 6,
-              createdAt: at(DAY),
-              updatedAt: at(2 * 3_600_000),
-              ...overrides,
-            });
-            const sessions = [
-              session('ask', {
-                lifecycleState: 'needs_input',
-                transitionReason: 'input_requested',
-              }),
-              session('run', {
-                lifecycleState: 'running',
-                hasActiveTurn: true,
-              }),
-              session('review'),
-              session('stall'),
-              session('queued'),
-              session('idle'),
-              session('quiet', {
-                createdAt: at(11 * DAY),
-                updatedAt: at(10 * DAY),
-              }),
-              session('merged'),
-            ];
-            const pr = (
-              ref: string,
-              status: Record<string, unknown>,
-            ): Record<string, unknown> => ({
-              provider: 'github',
-              host: 'github.com',
-              repository: { owner: 'example', name: 'billing' },
-              ref,
-              url: `https://github.com/example/billing/pull/${ref}`,
-              observedAt: at(60_000),
-              status: {
-                state: 'current',
-                pullRequestState: 'OPEN',
-                mergeability: 'mergeable',
-                ...status,
-              },
-            });
-            const facts: Record<string, Record<string, unknown>[]> = {
-              review: [
-                pr('412', {
-                  readiness: 'blocked',
-                  reviewDecision: 'review_required',
-                }),
-              ],
-              stall: [pr('415', { readiness: 'clean', landing: 'not-queued' })],
-              queued: [
-                pr('418', { readiness: 'clean', landing: 'merge-queue' }),
-              ],
-              merged: [pr('409', { pullRequestState: 'MERGED' })],
-            };
-            const tasksRoute = (url: URL) => url.pathname === '/api/tasks';
-            const tasksHandler = (route: Route) => {
-              if (route.request().method() !== 'GET')
-                return rejectUnexpectedFixtureRequest(route);
-              return route.fulfill({ json: { success: true, data: tasks } });
-            };
-            await page.route(tasksRoute, tasksHandler);
-            cleanups.push(() => page.unroute(tasksRoute, tasksHandler));
-            cleanups.push(
-              await withRoute(
-                page,
-                '**/api/tasks/pull-request-facts*',
-                (route) => {
-                  if (route.request().method() !== 'GET')
-                    return rejectUnexpectedFixtureRequest(route);
-                  return route.fulfill({
-                    json: {
-                      success: true,
-                      data: {
-                        observedAt: at(60_000),
-                        tasks: Object.fromEntries(
-                          tasks.map((item) => [
-                            item.id,
-                            {
-                              taskCreatedAt: item.createdAt,
-                              pullRequests:
-                                facts[item.id.slice(slug.length + 1)] ?? [],
-                            },
-                          ]),
-                        ),
+              const now = new Date().toISOString();
+              const busy = surface !== 'setup';
+              const task = (id: string, title: string) => ({
+                id,
+                projectId,
+                title,
+                description: '',
+                priority: 'normal',
+                status: 'in_progress',
+                createdBy: 'user',
+                sessionId: id,
+                createdAt: now,
+                updatedAt: now,
+              });
+              const session = (
+                threadId: string,
+                title: string,
+                lifecycleState: string,
+              ) => ({
+                threadId,
+                title,
+                lifecycleState,
+                provider: 'claude',
+                status: 'ready',
+                projectSlug: project.slug,
+                controlMode: 'station-owned',
+                answerability: { answerable: true },
+                isLoaded: true,
+                isPersisted: true,
+                eventCount: 4,
+                createdAt: now,
+                updatedAt: now,
+              });
+              fixtures.push(
+                [
+                  '**/api/tasks?*',
+                  respond(
+                    busy
+                      ? [
+                          task('review', 'Choose the invoice numbering scheme'),
+                          task('working', 'Refresh the onboarding copy'),
+                        ]
+                      : [],
+                  ),
+                ],
+                [
+                  '**/api/tasks',
+                  respond(
+                    busy
+                      ? [
+                          task('review', 'Choose the invoice numbering scheme'),
+                          task('working', 'Refresh the onboarding copy'),
+                        ]
+                      : [],
+                  ),
+                ],
+                [
+                  '**/api/orchestration/sessions/read-model',
+                  respond(
+                    busy
+                      ? [
+                          session('review', 'Invoice numbering', 'needs_input'),
+                          session('working', 'Onboarding copy', 'running'),
+                          session('failed', 'Check the tax sandbox', 'failed'),
+                        ]
+                      : [],
+                  ),
+                ],
+              );
+              if (surface === 'pane-picker') {
+                const descriptors = [
+                  WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR,
+                  WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR,
+                  WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
+                ];
+                const instances = [
+                  createWorkspaceCodingTerminalPaneInstance(projectId),
+                  createWorkspaceCodingDiffPaneInstance(projectId),
+                  createWorkspaceCodingFileBrowserPaneInstance(projectId),
+                ];
+                fixtures.push([
+                  `${api}/panes`,
+                  respond({
+                    version: '1.0',
+                    projectId,
+                    projectSlug: project.slug,
+                    contributions: [],
+                    descriptors,
+                    instances,
+                    availability: descriptors.map(({ id: descriptorId }) => ({
+                      descriptorId,
+                      input: {
+                        installation: 'ready',
+                        rollout: 'available',
+                        distribution: 'enabled',
+                        configuration: 'present',
+                        context: {
+                          project: 'present',
+                          workspace: 'present',
+                          gitRepository: 'present',
+                        },
                       },
-                    },
-                  });
-                },
-              ),
-            );
-            cleanups.push(
-              await withRoute(
-                page,
-                '**/api/orchestration/sessions/read-model',
-                (route) => {
-                  if (route.request().method() !== 'GET')
-                    return rejectUnexpectedFixtureRequest(route);
-                  return route.fulfill({
-                    json: { success: true, data: sessions },
-                  });
-                },
-              ),
-            );
-          },
-          async afterGoto(page) {
-            await page.evaluate(
-              (selected) =>
-                document.documentElement.setAttribute('data-theme', selected),
-              theme,
-            );
-            if (surface === 'settings') {
-              const section = page.locator('#section-overview');
-              await expect(
-                section.getByRole('combobox', { name: 'Resolve idle Tasks' }),
-              ).toHaveValue('7');
-              await expect(
-                section.getByRole('combobox', { name: 'Notify me' }),
-              ).toBeEnabled();
-              await section.scrollIntoViewIfNeeded();
-              return;
-            }
-            const overview = page.locator('.project-overview');
-            for (const label of [
-              'Waiting on you',
-              'Ready for review',
-              'Working',
-              'Landing',
-              'Idle',
-            ])
-              await expect(
-                overview.getByRole('heading', {
-                  name: new RegExp(`^${label}`),
-                }),
-              ).toBeVisible();
-            await expect(overview.getByText(/Not queued/)).toBeVisible();
-            await overview
-              .getByRole('button', { name: /^Resolved · 2$/ })
-              .click();
-            await expect(
-              overview.getByText('Auto-resolved', { exact: true }),
-            ).toBeVisible();
-            // The last row can be scrolled clear of the collapsed dock: the
-            // page reserves room for it below the list. Shown that way, and
-            // asserted, so the capture proves it is reachable.
-            const last = overview.locator('.project-overview__row').last();
-            await last.evaluate((row) =>
-              row.scrollIntoView({ block: 'center' }),
-            );
-            const dock = await page
-              .locator('.chat-dock.is-collapsed')
-              .boundingBox();
-            const lastBox = await last.boundingBox();
-            expect(lastBox).not.toBeNull();
-            if (dock)
-              expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(dock.y);
-          },
-          async cleanup() {
-            for (const cleanup of cleanups.splice(0)) await cleanup();
-            if (created) {
-              const removed = await request.delete(
-                `${resolveE2EApiBase()}/api/projects/${slug}`,
+                    })),
+                  }),
+                ]);
+              }
+              for (const [pattern, handler] of fixtures)
+                cleanup.push(await withRoute(page, pattern, handler));
+            },
+            async afterGoto(page) {
+              await page.evaluate(
+                (selected) =>
+                  document.documentElement.setAttribute('data-theme', selected),
+                theme,
               );
-              expect(removed.ok()).toBe(true);
-            }
-          },
-        };
-      }),
+              const tabs = page.getByRole('tablist', {
+                name: 'Billing platform views',
+              });
+              await expect(
+                tabs.getByRole('tab', { name: 'Tasks' }),
+              ).toBeVisible();
+              if (surface === 'setup') {
+                await expect(
+                  page.getByRole('heading', {
+                    name: 'Billing platform is ready',
+                  }),
+                ).toBeVisible();
+                await expect(
+                  page.getByPlaceholder(
+                    'What should we do in Billing platform?',
+                  ),
+                ).toBeFocused();
+              } else if (surface === 'overview-groups') {
+                await expect(
+                  page.getByRole('heading', { name: 'Waiting on you' }),
+                ).toBeVisible();
+                await expect(
+                  page.getByRole('heading', { name: 'In progress' }),
+                ).toBeVisible();
+                await expect(
+                  page.getByRole('button', { name: 'Why it failed' }),
+                ).toBeVisible();
+                await expect(page.getByText('2 files changed')).toHaveCount(1);
+              } else if (surface === 'row-actions') {
+                if (phone)
+                  await page
+                    .getByRole('button', { name: 'Toggle menu' })
+                    .click();
+                const row = page.locator('.sidebar__project-row').filter({
+                  has: page.getByRole('button', {
+                    name: 'Billing platform actions',
+                  }),
+                });
+                const projectLink = row
+                  .getByRole('button', { name: /^Billing platform(?:$|,)/ })
+                  .first();
+                if (phone) {
+                  const release = await pressAndHold(page, projectLink);
+                  await release();
+                  const archive = page.getByRole('button', {
+                    name: 'Archive',
+                    exact: true,
+                  });
+                  await expect(archive).toBeVisible();
+                  expect(
+                    (await archive.boundingBox())?.height,
+                  ).toBeGreaterThanOrEqual(48);
+                } else {
+                  await projectLink.click({ button: 'right' });
+                  await expect(
+                    page.getByRole('menuitem', {
+                      name: 'Archive',
+                      exact: true,
+                    }),
+                  ).toBeVisible();
+                }
+              } else {
+                await page
+                  .getByRole('button', { name: 'Add a pane', exact: true })
+                  .click();
+                const dialog = page.getByRole('dialog', { name: 'Add a pane' });
+                await expect(
+                  dialog.getByRole('button', { name: 'Changes Add' }),
+                ).toBeVisible();
+                const rows = dialog.getByRole('list', {
+                  name: 'Workspace panes',
+                });
+                await expect(rows.getByRole('listitem')).toHaveCount(3);
+              }
+            },
+            async cleanup() {
+              for (const restore of cleanup.splice(0)) await restore();
+            },
+          };
+        },
+      ),
     ),
   );
 }
@@ -5698,294 +5675,148 @@ function channelNavigationScreens(): Screen[] {
   );
 }
 
-/**
- * #5067 / #5071: the Project Library on Files & connections and a new
- * Project's Setup recommendations, both behind their Feature Previews. Each
- * screen turns its preview on for the shot and restores the operator's
- * previous choice afterwards. The Library's answer is a fixed fixture (an
- * upload, a kept file and an orphaned one) so the shot is deterministic; the
- * Setup card is the real card on a real new Project, with a chat
- * continuation pending in this tab.
- */
-const PROJECT_LIBRARY_SCENES = ['library', 'setup'] as const;
-const PROJECT_LIBRARY_DESKTOP_PAGE = {
-  width: DESKTOP.width,
-  height: 3000,
-} as const;
-const PROJECT_SETUP_DESKTOP_PAGE = {
-  width: DESKTOP.width,
-  height: 1350,
-} as const;
-const PROJECT_SETUP_PHONE_PAGE = { width: MOBILE.width, height: 1520 } as const;
-
-async function createGalleryProjectFromChat(
-  page: Page,
-  conversationId: string,
-  onCreated: (slug: string) => void,
-) {
-  const title = 'Quarterly research plan';
-  const answer = 'Start by reviewing the customer interviews.';
-  const viewport = page.viewportSize();
-  // The Save to Project action is in the desktop dock menu.
-  await page.setViewportSize(DESKTOP);
-  const restoreSession = await withRoute(
-    page,
-    '**/api/orchestration/sessions/read-model',
-    orchestrationSessionFixture({ threadId: conversationId }),
-  );
-  try {
-    await seedActiveChatSession(page, {
-      conversationId,
-      agentSlug: 'demo-agent',
-      title,
-      urlScoped: true,
-    });
-    await mockRuntimeConversation(page, {
-      id: conversationId,
-      agentSlug: 'demo-agent',
-      title,
-      provider: 'claude',
-      model: 'test-model',
-      canContinue: true,
-      turns: () =>
-        buildLongSessionTurns({
-          threadId: conversationId,
-          provider: 'claude',
-          turnCount: 1,
-          replyText: () => answer,
-        }),
-    });
-    await gotoAppShell(page, `/?dock=open&chat=${conversationId}`);
-    const dock = page.locator('#chat-dock');
-    await expect(dock.getByText(answer, { exact: true })).toBeVisible();
-    await dock.getByRole('button', { name: /^More dock actions/ }).click();
-    await page
-      .getByRole('menuitem', { name: 'Save to Project…', exact: true })
-      .click();
-    const save = page.getByRole('dialog', { name: 'Save to Project' });
-    await save.getByLabel('Project', { exact: true }).selectOption({
-      label: 'New Project…',
-    });
-    await save.getByRole('button', { name: 'Review new Project' }).click();
-
-    const form = page.getByRole('dialog', { name: 'New Project' });
-    const name = form.getByRole('textbox', { name: 'Name', exact: true });
-    await expect(name).toHaveValue(title);
-    await name.fill('Quarterly research');
-    await expect(
-      form.getByRole('radio', { name: /^Start empty/ }),
-    ).toBeChecked();
-    await form.getByText('More options', { exact: true }).click();
-    await form.getByRole('textbox', { name: /^Description/ }).clear();
-
-    const [created] = await Promise.all([
-      page.waitForResponse(
-        (response) =>
-          response.request().method() === 'POST' &&
-          new URL(response.url()).pathname === '/api/projects',
-      ),
-      form.getByRole('button', { name: 'Create project', exact: true }).click(),
-    ]);
-    expect(created.ok()).toBe(true);
-    const { slug } = (await created.json()).data as { slug: string };
-    onCreated(slug);
-    await expect(page).toHaveURL(/\/projects\/quarterly-research(?:[?#]|$)/);
-    await expect(form).toBeHidden();
-  } finally {
-    await restoreSession();
-    if (viewport) await page.setViewportSize(viewport);
-  }
-}
-
 function projectLibraryScreens(): Screen[] {
-  return PROJECT_LIBRARY_SCENES.flatMap((scene) =>
-    (['dark', 'light'] as const).flatMap((theme) =>
-      [DESKTOP, MOBILE].map((device): Screen => {
-        const width = device.width === DESKTOP.width ? 'desktop' : 'mobile';
-        // Like the channel list's PHONE_PAGE: the collapsed dock overlays the
-        // bottom band of the page's scrollport, so in a 900px or 844px frame
-        // some control of these pages always sits behind it. Each frame is
-        // tall enough for the whole page, whose end carries the shell's dock
-        // clearance. The Library on a phone already ends clear of the dock.
-        const viewport =
-          scene === 'library'
-            ? device === DESKTOP
-              ? PROJECT_LIBRARY_DESKTOP_PAGE
-              : device
-            : device === DESKTOP
-              ? PROJECT_SETUP_DESKTOP_PAGE
-              : PROJECT_SETUP_PHONE_PAGE;
-        const fixtureId = `gallery-${scene}-${theme}-${device.width}`;
-        const slug = scene === 'library' ? fixtureId : 'quarterly-research';
-        const previewId =
-          scene === 'library' ? 'project-library' : 'continue-in-project';
-        let request: ReturnType<typeof createAuthenticatedE2ERequest>;
-        let previousEnabled: boolean | undefined;
-        let createdProjectSlug: string | undefined;
-        let restoreHandshake: (() => Promise<void>) | undefined;
-        const screen: Screen = {
-          name: `project-${scene}-${theme}-${width}`,
-          title:
-            scene === 'library'
-              ? `Project Library — ${theme}, ${viewport.width}px`
-              : `Setup recommendations — ${theme}, ${viewport.width}px`,
-          path:
-            scene === 'library'
-              ? `/projects/${slug}?section=sources`
-              : `/projects/${slug}`,
-          viewport,
-          async beforeGoto(page) {
-            request = createAuthenticatedE2ERequest(page.request);
-            const previews = await request.get(
-              `${resolveE2EApiBase()}/api/feature-previews`,
-            );
-            expect(previews.ok()).toBe(true);
-            const preview = (await previews.json()).data.find(
-              (entry: { id: string }) => entry.id === previewId,
-            );
-            expect(preview).toBeDefined();
-            previousEnabled = preview.enabled;
-            const enabled = await request.put(
-              `${resolveE2EApiBase()}/api/feature-previews/${previewId}`,
-              { data: { enabled: true } },
-            );
-            expect(enabled.ok()).toBe(true);
-            if (scene === 'library') {
-              const project = await request.post(
-                `${resolveE2EApiBase()}/api/projects`,
-                { data: { name: 'Quarterly research', slug } },
-              );
-              expect(project.ok()).toBe(true);
-              createdProjectSlug = slug;
-              const projectId = (await project.json()).data.id as string;
-              // The Library mounts only when the host advertises it; the
-              // gallery's shared handshake advertises nothing by default.
-              restoreHandshake = await withRoute(
-                page,
-                '**/.well-known/station/v1',
-                (route) =>
-                  fulfillGalleryStationHandshake(route, false, {
-                    projectLibrary: true,
-                  }),
-              );
-              await page.route(
-                `**/api/projects/${slug}/library`,
-                async (route) => {
-                  if (route.request().method() !== 'GET')
-                    return route.continue();
-                  await route.fulfill({
-                    json: {
-                      success: true,
-                      data: {
-                        version: 'project-library/v1',
-                        projectId,
-                        partial: false,
-                        truncated: false,
-                        items: [
-                          {
-                            kind: 'upload',
-                            relativePath: 'sources/interview-notes.md',
-                            byteLength: 18_432,
-                            mediaType: 'text/markdown',
-                            modifiedAt: '2026-11-14T16:20:00.000Z',
-                          },
-                          {
-                            kind: 'task-output',
-                            outputId: 'gallery-output-report',
-                            taskId: 'gallery-task-report',
-                            title: 'Findings report',
-                            fileName: 'findings-report.md',
-                            sourcePath: 'out/findings-report.md',
-                            mediaType: 'text/markdown',
-                            byteLength: 9_216,
-                            contentAvailable: true,
-                            createdAt: '2026-11-13T11:05:00.000Z',
-                            task: {
-                              state: 'present',
-                              title: 'Summarize the customer interviews',
-                            },
-                          },
-                          {
-                            kind: 'task-output',
-                            outputId: 'gallery-output-draft',
-                            taskId: 'gallery-task-deleted',
-                            title: 'Early draft',
-                            fileName: 'early-draft.txt',
-                            sourcePath: 'early-draft.txt',
-                            mediaType: 'text/plain',
-                            byteLength: 2_048,
-                            contentAvailable: true,
-                            createdAt: '2026-11-02T09:40:00.000Z',
-                            task: { state: 'orphaned' },
-                          },
-                        ],
+  return (['dark', 'light'] as const).flatMap((theme) =>
+    [DESKTOP, MOBILE].map((device): Screen => {
+      const width = device.width === DESKTOP.width ? 'desktop' : 'mobile';
+      const viewport =
+        device === DESKTOP ? { width: DESKTOP.width, height: 3000 } : device;
+      const slug = `gallery-library-${theme}-${device.width}`;
+      const previewId = 'project-library';
+      let request: ReturnType<typeof createAuthenticatedE2ERequest>;
+      let previousEnabled: boolean | undefined;
+      let createdProjectSlug: string | undefined;
+      let restoreHandshake: (() => Promise<void>) | undefined;
+      const screen: Screen = {
+        name: `project-library-${theme}-${width}`,
+        title: `Project Library — ${theme}, ${viewport.width}px`,
+        path: `/projects/${slug}/files`,
+        viewport,
+        async beforeGoto(page) {
+          request = createAuthenticatedE2ERequest(page.request);
+          const previews = await request.get(
+            `${resolveE2EApiBase()}/api/feature-previews`,
+          );
+          expect(previews.ok()).toBe(true);
+          const preview = (await previews.json()).data.find(
+            (entry: { id: string }) => entry.id === previewId,
+          );
+          expect(preview).toBeDefined();
+          previousEnabled = preview.enabled;
+          const enabled = await request.put(
+            `${resolveE2EApiBase()}/api/feature-previews/${previewId}`,
+            { data: { enabled: true } },
+          );
+          expect(enabled.ok()).toBe(true);
+          const project = await request.post(
+            `${resolveE2EApiBase()}/api/projects`,
+            { data: { name: 'Quarterly research', slug } },
+          );
+          expect(project.ok()).toBe(true);
+          createdProjectSlug = slug;
+          const projectId = (await project.json()).data.id as string;
+          // The Library mounts only when the host advertises it; the
+          // gallery's shared handshake advertises nothing by default.
+          restoreHandshake = await withRoute(
+            page,
+            '**/.well-known/station/v1',
+            (route) =>
+              fulfillGalleryStationHandshake(route, false, {
+                projectLibrary: true,
+              }),
+          );
+          await page.route(`**/api/projects/${slug}/library`, async (route) => {
+            if (route.request().method() !== 'GET') return route.continue();
+            await route.fulfill({
+              json: {
+                success: true,
+                data: {
+                  version: 'project-library/v1',
+                  projectId,
+                  partial: false,
+                  truncated: false,
+                  items: [
+                    {
+                      kind: 'upload',
+                      relativePath: 'sources/interview-notes.md',
+                      byteLength: 18_432,
+                      mediaType: 'text/markdown',
+                      modifiedAt: '2026-11-14T16:20:00.000Z',
+                    },
+                    {
+                      kind: 'task-output',
+                      outputId: 'gallery-output-report',
+                      taskId: 'gallery-task-report',
+                      title: 'Findings report',
+                      fileName: 'findings-report.md',
+                      sourcePath: 'out/findings-report.md',
+                      mediaType: 'text/markdown',
+                      byteLength: 9_216,
+                      contentAvailable: true,
+                      createdAt: '2026-11-13T11:05:00.000Z',
+                      task: {
+                        state: 'present',
+                        title: 'Summarize the customer interviews',
                       },
                     },
-                  });
+                    {
+                      kind: 'task-output',
+                      outputId: 'gallery-output-draft',
+                      taskId: 'gallery-task-deleted',
+                      title: 'Early draft',
+                      fileName: 'early-draft.txt',
+                      sourcePath: 'early-draft.txt',
+                      mediaType: 'text/plain',
+                      byteLength: 2_048,
+                      contentAvailable: true,
+                      createdAt: '2026-11-02T09:40:00.000Z',
+                      task: { state: 'orphaned' },
+                    },
+                  ],
                 },
-              );
-            } else {
-              await createGalleryProjectFromChat(page, fixtureId, (slug) => {
-                createdProjectSlug = slug;
-              });
-            }
-          },
-          async afterGoto(page) {
-            await page.evaluate(
-              (selected) =>
-                document.documentElement.setAttribute('data-theme', selected),
-              theme,
+              },
+            });
+          });
+        },
+        async afterGoto(page) {
+          await page.evaluate(
+            (selected) =>
+              document.documentElement.setAttribute('data-theme', selected),
+            theme,
+          );
+          const list = page.getByRole('list', { name: 'Library files' });
+          await expect(list).toBeVisible();
+          await expect(list.getByText('Orphaned')).toBeVisible();
+          await expect(
+            list.getByRole('button', {
+              name: 'From Summarize the customer interviews',
+            }),
+          ).toBeVisible();
+          await list.scrollIntoViewIfNeeded();
+          await page.mouse.move(0, 0);
+        },
+        async cleanup() {
+          await restoreHandshake?.();
+          restoreHandshake = undefined;
+          if (createdProjectSlug) {
+            const removed = await request.delete(
+              `${resolveE2EApiBase()}/api/projects/${createdProjectSlug}`,
             );
-            if (scene === 'library') {
-              const list = page.getByRole('list', { name: 'Library files' });
-              await expect(list).toBeVisible();
-              await expect(list.getByText('Orphaned')).toBeVisible();
-              await expect(
-                list.getByRole('button', {
-                  name: 'From Summarize the customer interviews',
-                }),
-              ).toBeVisible();
-              await list.scrollIntoViewIfNeeded();
-            } else {
-              const card = page.getByRole('region', {
-                name: 'Setup recommendations',
-              });
-              await expect(card).toBeVisible();
-              await expect(
-                card.getByRole('checkbox', {
-                  name: /New Task: Continue: Quarterly research plan/,
-                }),
-              ).toBeChecked();
-              await expect(
-                card.getByRole('button', { name: 'Apply', exact: true }),
-              ).toBeVisible();
-              await card.scrollIntoViewIfNeeded();
-            }
-            await page.mouse.move(0, 0);
-          },
-          async cleanup() {
-            await restoreHandshake?.();
-            restoreHandshake = undefined;
-            if (createdProjectSlug) {
-              const removed = await request.delete(
-                `${resolveE2EApiBase()}/api/projects/${createdProjectSlug}`,
-              );
-              expect(removed.ok()).toBe(true);
-              createdProjectSlug = undefined;
-            }
-            if (previousEnabled !== undefined) {
-              const restored = await request.put(
-                `${resolveE2EApiBase()}/api/feature-previews/${previewId}`,
-                { data: { enabled: previousEnabled } },
-              );
-              expect(restored.ok()).toBe(true);
-              previousEnabled = undefined;
-            }
-          },
-        };
-        return screen;
-      }),
-    ),
+            expect(removed.ok()).toBe(true);
+            createdProjectSlug = undefined;
+          }
+          if (previousEnabled !== undefined) {
+            const restored = await request.put(
+              `${resolveE2EApiBase()}/api/feature-previews/${previewId}`,
+              { data: { enabled: previousEnabled } },
+            );
+            expect(restored.ok()).toBe(true);
+            previousEnabled = undefined;
+          }
+        },
+      };
+      return screen;
+    }),
   );
 }
 

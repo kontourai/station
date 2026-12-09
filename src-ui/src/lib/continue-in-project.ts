@@ -246,19 +246,6 @@ export function readProjectContinuation(
   );
 }
 
-export function clearProjectContinuation(
-  scope: ProjectRecoveryScope,
-  projectId: string,
-): void {
-  try {
-    globalThis.sessionStorage.removeItem(
-      continuationKey(scope, 'project', projectId),
-    );
-  } catch {
-    /* Nothing to clear. */
-  }
-}
-
 /** The parts of a dock chat this reads. */
 export interface ContinuableChat {
   id: string;

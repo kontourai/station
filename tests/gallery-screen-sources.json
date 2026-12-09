@@ -869,31 +869,19 @@
     ],
     "project-setup-dark-desktop": [
       "src-ui/src/views/ProjectPage.tsx",
-      "src-ui/src/views/project-page/SetupRecommendationsCard.tsx",
-      "src-ui/src/views/project-page/SetupRecommendationsCard.css",
-      "src-ui/src/views/project-page/setup-recommendations.ts",
-      "src-ui/src/lib/continue-in-project.ts"
+      "src-ui/src/views/project-page/ProjectOverviewComposer.tsx"
     ],
     "project-setup-dark-mobile": [
       "src-ui/src/views/ProjectPage.tsx",
-      "src-ui/src/views/project-page/SetupRecommendationsCard.tsx",
-      "src-ui/src/views/project-page/SetupRecommendationsCard.css",
-      "src-ui/src/views/project-page/setup-recommendations.ts",
-      "src-ui/src/lib/continue-in-project.ts"
+      "src-ui/src/views/project-page/ProjectOverviewComposer.tsx"
     ],
     "project-setup-light-desktop": [
       "src-ui/src/views/ProjectPage.tsx",
-      "src-ui/src/views/project-page/SetupRecommendationsCard.tsx",
-      "src-ui/src/views/project-page/SetupRecommendationsCard.css",
-      "src-ui/src/views/project-page/setup-recommendations.ts",
-      "src-ui/src/lib/continue-in-project.ts"
+      "src-ui/src/views/project-page/ProjectOverviewComposer.tsx"
     ],
     "project-setup-light-mobile": [
       "src-ui/src/views/ProjectPage.tsx",
-      "src-ui/src/views/project-page/SetupRecommendationsCard.tsx",
-      "src-ui/src/views/project-page/SetupRecommendationsCard.css",
-      "src-ui/src/views/project-page/setup-recommendations.ts",
-      "src-ui/src/lib/continue-in-project.ts"
+      "src-ui/src/views/project-page/ProjectOverviewComposer.tsx"
     ],
     "channel-nav-rail-dark-desktop": [
       "src-ui/src/components/project-conversations/ProjectConversationList.tsx",
@@ -1255,20 +1243,12 @@
       "src-ui/src/views/project-page/ProjectWaitingOnYouSource.tsx",
       "packages/contracts/src/task-overview.ts"
     ],
-    "project-overview-settings-dark-desktop": [
-      "src-ui/src/views/project-settings/OverviewNotificationsSection.tsx",
-      "src-ui/src/views/ProjectSettingsView.tsx"
-    ],
     "project-overview-groups-dark-mobile": [
       "src-ui/src/views/project-page/ProjectOverviewSection.tsx",
       "src-ui/src/views/project-page/ProjectOverviewSection.css",
       "src-ui/src/views/project-page/project-overview-model.ts",
       "src-ui/src/views/project-page/ProjectWaitingOnYouSource.tsx",
       "packages/contracts/src/task-overview.ts"
-    ],
-    "project-overview-settings-dark-mobile": [
-      "src-ui/src/views/project-settings/OverviewNotificationsSection.tsx",
-      "src-ui/src/views/ProjectSettingsView.tsx"
     ],
     "project-overview-groups-light-desktop": [
       "src-ui/src/views/project-page/ProjectOverviewSection.tsx",
@@ -1277,10 +1257,6 @@
       "src-ui/src/views/project-page/ProjectWaitingOnYouSource.tsx",
       "packages/contracts/src/task-overview.ts"
     ],
-    "project-overview-settings-light-desktop": [
-      "src-ui/src/views/project-settings/OverviewNotificationsSection.tsx",
-      "src-ui/src/views/ProjectSettingsView.tsx"
-    ],
     "project-overview-groups-light-mobile": [
       "src-ui/src/views/project-page/ProjectOverviewSection.tsx",
       "src-ui/src/views/project-page/ProjectOverviewSection.css",
@@ -1288,9 +1264,37 @@
       "src-ui/src/views/project-page/ProjectWaitingOnYouSource.tsx",
       "packages/contracts/src/task-overview.ts"
     ],
-    "project-overview-settings-light-mobile": [
-      "src-ui/src/views/project-settings/OverviewNotificationsSection.tsx",
-      "src-ui/src/views/ProjectSettingsView.tsx"
+    "project-row-actions-light-desktop": [
+      "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx",
+      "src-ui/src/components/project-sidebar/ProjectRowMenu.tsx"
+    ],
+    "project-pane-picker-light-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/workspace-panes/ProjectWorkspacePaneCatalog.tsx"
+    ],
+    "project-row-actions-light-mobile": [
+      "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx",
+      "src-ui/src/components/project-sidebar/ProjectRowMenu.tsx"
+    ],
+    "project-pane-picker-light-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/workspace-panes/ProjectWorkspacePaneCatalog.tsx"
+    ],
+    "project-row-actions-dark-desktop": [
+      "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx",
+      "src-ui/src/components/project-sidebar/ProjectRowMenu.tsx"
+    ],
+    "project-pane-picker-dark-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/workspace-panes/ProjectWorkspacePaneCatalog.tsx"
+    ],
+    "project-row-actions-dark-mobile": [
+      "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx",
+      "src-ui/src/components/project-sidebar/ProjectRowMenu.tsx"
+    ],
+    "project-pane-picker-dark-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/workspace-panes/ProjectWorkspacePaneCatalog.tsx"
     ]
   }
 }

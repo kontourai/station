@@ -105,7 +105,7 @@ without adding a model API key:
    until you edit it. Choose **Create project**: a clone runs first, and if it
    fails the form stays open with the reason and **Try again**. Creation
    rechecks the clone and retains its source and exact commit. Then add
-   documents or connected tools in **Files & connections**.
+   documents or connected tools in **Files**.
    Operator setup is saved across reloads. Reopen **New Project** to continue
    the same creation. See [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
    and [document import](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#import-documents-from-your-computer).
@@ -684,9 +684,9 @@ to the channel. With the **Coordinator in #general** preview on, the Agent you
 ask in `#general` answers, proposes Tasks you start from a card, or passes your
 message to a running Task, and posts each Task's result back
 ([Coordinator in #general](settings.md#coordinator-in-general)). Direct Agent conversations stay in the chat
-dock. **Tasks** shows a board of what each Task needs now, or a list of current work, backlog and history; **Files & connections**
+dock. **Tasks** shows a board of what each Task needs now, or a list of current work, backlog and history; **Files**
 holds the Project's context. To change where new Agent work starts, open the
-workspace controls under Files & connections. A local folder is execution
+workspace controls under Project settings. A local folder is execution
 configuration rather than the Project's identity.
 
 With the **Pull request agent feedback** preview on, Chats shows a chip
@@ -698,34 +698,19 @@ Tasks section summarize their linked and kept pull requests. The
 state icon and number, and lets the Chats search and Search find a chat by its
 pull request's number, URL or title.
 
-The Project conversation list shows its channels and Task rooms. If one of those
-lists is temporarily unavailable, retry that list from the Project page.
+Expand the Project in the sidebar to see its views and channels. A Task's
+room opens from that Task. Use **Chats** for conversations grouped by Project.
 
-With the **Project Overview** [feature preview](settings.md#feature-previews)
-on, Overview lists the Project's Tasks under what each needs next:
+**Overview** starts a chat or helps you shape a Task in that Project.
+**Waiting on you** shows work that needs your review. **In progress** shows
+running chats and Tasks, including Tasks landing changes. **Recent chats**
+shows the last five conversations and links directly to failures. Use the
+**Tasks** view for the rest of the Project's work.
 
-| Group | Contains |
-| --- | --- |
-| **Waiting on you** | The run needs input or approval, failed, or the Task is marked blocked or asks a question |
-| **Ready for review** | A pull request or result to review. A ready pull request nobody armed to merge says **Not queued** |
-| **Working** | The run is moving |
-| **Landing** | Every open pull request has auto-merge on or is in the merge queue, or is approved and waiting on checks |
-| **Idle** | The agent finished its turn and nothing is pending |
-| **Resolved** | Done, canceled, every pull request merged, or Idle for 7 days (folded; open it to see the list) |
-
-Each row shows the Task, its Agent, the first line of its Task summary, and
-its pull request with its checks. Select the row to open the Task, or the pull
-request to open it. A Task that was resolved for being idle has a **⋯** menu
-with **Reopen**, which puts it back in its group and restarts the 7 days. A dot
-on the Project in the sidebar and in the Room header means something is
-Waiting on you. Not-started Tasks stay on the **Tasks** board.
-
-Project settings → **Overview and notifications** sets how long an Idle Task
-waits before it resolves (or **Never**), and when this Project notifies you:
-**Only when blocked** (a Task needs input or approval, or fails), **Everything**
-(also each finished turn), **Off**, or your Station settings. The inbox keeps
-every notification whatever you choose. A device that has the Project open is
-not interrupted for that Project's finished turns.
+The **Folder** card on the operator's Overview shows the workspace path and
+the latest successful Git status. **New chats start on** shows the current
+chat defaults. **Views** lets you open or add a Project view. Expand the
+Project in the sidebar to see its attention count beside **Tasks**.
 
 Choosing on a chip starts nothing, and Station remembers it. An Agent is
 remembered only once it can start, and for each project and for **No project** on this browser and

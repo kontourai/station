@@ -70,19 +70,6 @@ export interface BuiltinCodingStackControls {
   evidence: CodingEvidenceCompositionControl;
 }
 
-/** The record's three Workspace Composition controls, `legacy` by default. */
-export function builtinCodingStackControls(
-  config: Record<string, unknown>,
-): BuiltinCodingStackControls {
-  const control = (value: unknown) =>
-    value === 'composition' || value === 'compare' ? value : 'legacy';
-  return {
-    file: control(config.workspaceCompositionFilePane),
-    diff: control(config.workspaceCompositionDiffPane),
-    evidence: control(config.workspaceCompositionEvidencePanes),
-  };
-}
-
 function CodingFileCompositionReceiptTracker({
   receipt,
 }: {
