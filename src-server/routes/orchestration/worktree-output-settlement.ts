@@ -94,6 +94,10 @@ const DISCARD_REFUSAL_COPY: Partial<
 > = {
   'folder-left-behind': FOLDER_AT_PATH,
   'worktree-replaced': FOLDER_AT_PATH,
+  'worktree-other-branch':
+    'Git lists this folder as a worktree on another branch. Switch it back to its branch, then discard again.',
+  'worktree-detached':
+    'Git lists this folder as a worktree with no branch checked out. Finish any rebase, then switch back to its branch and discard again.',
   'worktree-path-not-a-directory':
     'Something other than a folder is at this worktree’s path. Move it, then discard again.',
   'settlement-pending':
@@ -113,6 +117,10 @@ function discardBlocker(
   inspection: WorktreeDiscardInspection,
 ): WorktreeOutputSettlementRefusal | undefined {
   if (inspection.state === 'left-behind') return 'folder-left-behind';
+  if (inspection.state === 'different-checkout')
+    return inspection.checkout === 'other-branch'
+      ? 'worktree-other-branch'
+      : 'worktree-detached';
   if (inspection.state !== 'present' && inspection.state !== 'missing')
     return undefined;
   if (inspection.state === 'missing' && inspection.nothingLeftToDiscard)
@@ -128,6 +136,8 @@ const REFUSAL_STATUS: Record<WorktreeOutputSettlementRefusal, 404 | 409> = {
   'authority-changed': 404,
   'session-running': 409,
   'branch-checked-out-elsewhere': 409,
+  'worktree-other-branch': 409,
+  'worktree-detached': 409,
   'worktree-path-not-a-directory': 409,
   'worktree-replaced': 409,
   'repository-missing': 409,

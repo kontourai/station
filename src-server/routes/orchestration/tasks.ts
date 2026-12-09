@@ -2839,13 +2839,13 @@ export function createTaskRoutes(
           : {}),
       });
       if (outcome.kind === 'forbidden') return fullAccessRefusal(c);
-      if (outcome.kind === 'failed' && outcome.worktreePath) {
+      if (outcome.kind === 'failed' && outcome.worktreeRefusal) {
         return c.json(
           {
             success: false,
             error: outcome.reason,
-            code: 'task-worktree-has-submodules',
-            details: { worktreePath: outcome.worktreePath },
+            code: outcome.worktreeRefusal.code,
+            details: { worktreePath: outcome.worktreeRefusal.worktreePath },
           },
           400,
         );

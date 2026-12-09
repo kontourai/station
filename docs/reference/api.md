@@ -128,13 +128,14 @@ The transcript is never edited. See
 `GET /api/projects/:slug/worktrees` uses Project and Session read authority.
 A paired device needs `orchestration:read`. A signed-in Project member can
 read their chat worktrees on an account-bound device. Agents and Station
-Control callers receive a 404. The response is
-`{success: true, data: {kept, unrecorded, repositories, inventoryLimited, unrecordedLimited?}}`.
+Control callers receive a 404. The response contains `success` and `data`.
+The data fields are `kept`, `unrecorded`, `repositories`, `inventoryLimited`,
+and optional `unrecordedLimited`.
 
 - `kept` contains `conversationId`, `title`, `branch`, `path`,
   `lastActivityAt`, `turnRunning`, `folderState`, `discardPending`, and
-  `canDiscard`, with `cleanupPreservedReason: 'submodules'` when Session
-  cleanup kept the worktree for its Git-stored submodule repositories.
+  `canDiscard`. If cleanup kept the worktree for Git-stored submodule
+  repositories, it also contains `cleanupPreservedReason: 'submodules'`.
   `canDiscard` reflects the caller's Session mutation authority
   and operate scope. Account-bound devices have read access to this view.
   The folder state is `present`, `missing`, `unread`, or
@@ -162,21 +163,23 @@ Use the Session settlement route to inspect or discard a recorded worktree.
 
 ### Session worktree settlement
 
-`GET /api/orchestration/sessions/:threadId/worktree-settlement` returns
-`{success:true, data:{settlement, worktree}}`: the one
-[`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts),
-or `null`, and the worktree the conversation holds (`{path, branch, baseRef,
-createdAt}`), or `null` when it has none of its own. It uses Session read
-authority and the orchestration read scope. With `?inspect=1`, for a person
+`GET /api/orchestration/sessions/:threadId/worktree-settlement` uses Session
+read authority and the orchestration read scope. The response data contains
+a [`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts)
+or `null`. It also contains `worktree` with `path`, `branch`, `baseRef`, and
+`createdAt`, or `null` if the conversation has no worktree of its own. With `?inspect=1`, for a person
 and while no settlement is settled (none, or a discard that did not finish),
 `data.inspection` says what a discard would lose now
-(`WorktreeDiscardInspection`): `missing`, `left-behind` for a folder still on
-disk without its Git record, `unreadable` with a detail, or
-`present` with the branch `head`, `uncommittedChanges`, `ignoredFiles` (the
-ignored paths a removal deletes), `commitsNotOnBase` (`null` when the branch
-has commits and the base names no branch to compare with), `baseBranch`,
-`turnRunning` and `branchCheckedOutElsewhere`. That read runs Git, one at a
-time for a Session; the plain read does not. When Git holds submodule data for
+(`WorktreeDiscardInspection`). `left-behind` means the folder is on disk
+without its Git record. `different-checkout` means Git still lists the folder
+on another branch or with no branch checked out. The other states are
+`missing`, `unreadable` with a detail, and `present`.
+
+A `present` inspection has `head`, `uncommittedChanges`, and `ignoredFiles`.
+It also has `commitsNotOnBase`, `baseBranch`, `turnRunning`, and
+`branchCheckedOutElsewhere`. A branch with new commits and no comparable base
+has `commitsNotOnBase: null`. The plain read uses only Station's records.
+Station runs Git for inspection, one read at a time for a Session. When Git holds submodule data for
 the worktree, inspection returns `containsSubmodules: true` and a
 server-authored `blockedDetail`. A running turn or a branch checked out
 elsewhere also has a `blockedDetail`. When the folder itself is gone,

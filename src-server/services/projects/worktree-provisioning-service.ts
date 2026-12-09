@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, realpathSync, type Stats } from 'node:fs';
-import { lstat, mkdir, readdir, rm } from 'node:fs/promises';
+import { lstat, mkdir, readdir } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { EngineId } from '@kontourai/station-contracts/provider';
 import { WORKTREE_UNAVAILABLE_CODE } from '@kontourai/station-contracts/provider-failure';
@@ -36,7 +36,10 @@ import {
   RepositoryConfigRefusedError,
   requireLiveRepository,
 } from './git-read-repository.js';
-import { parseWorktreeList } from './worktree-list-porcelain.js';
+import {
+  parseWorktreeList,
+  type WorktreeListEntry,
+} from './worktree-list-porcelain.js';
 
 const logger = createLogger({ name: 'worktree-provisioning' });
 
@@ -174,6 +177,12 @@ const SHAPE_DETAIL: Record<SessionWorktreeShapeRefusal, string> = {
     "The Session's repository is no longer at its recorded path; nothing was touched.",
 };
 
+type DifferentCheckout = 'worktree-other-branch' | 'worktree-detached';
+
+function differentCheckout(entry: WorktreeListEntry): DifferentCheckout {
+  return entry.branch ? 'worktree-other-branch' : 'worktree-detached';
+}
+
 /** #4771: a Session worktree's state, read for a settlement. */
 export type SessionWorktreeInspection =
   | {
@@ -189,12 +198,13 @@ export type SessionWorktreeInspection =
   | {
       kind: 'folder-missing';
       head?: string;
-      registered: boolean;
+      pathListed: boolean;
       checkedOutElsewhere: boolean;
       containsSubmodules: boolean;
     }
   | { kind: 'missing' }
   | { kind: 'unregistered-folder' }
+  | { kind: 'different-checkout'; reason: DifferentCheckout }
   | {
       kind: 'refused';
       reason:
@@ -227,6 +237,7 @@ export type SessionWorktreeDiscard =
         | 'unsafe-config'
         /** On disk, and not listed by Git as this Session's worktree. */
         | 'folder-left'
+        | DifferentCheckout
         | SessionWorktreeShapeRefusal;
       detail?: string;
     };
@@ -317,11 +328,22 @@ const UNCOMMITTED_REFUSAL = {
   reason: 'uncommitted-changes',
 } as const;
 
-export class TaskWorktreeSubmodulesError extends Error {
-  constructor(readonly worktreePath: string) {
+export class TaskPreviousWorktreeError extends Error {
+  readonly code: 'task-worktree-has-submodules' | 'task-worktree-locked';
+
+  constructor(
+    problem: 'submodules' | 'locked',
+    readonly worktreePath: string,
+  ) {
     super(
-      'Git still holds submodule data for the previous Task worktree. Save it, then remove this worktree with Git before retrying.',
+      problem === 'locked'
+        ? 'Git has the previous Task worktree locked. Reconnect its drive or unlock it with git worktree unlock, then dispatch again.'
+        : 'Git still holds submodule data for the previous Task worktree. Save it, then remove this worktree with Git before retrying.',
     );
+    this.code =
+      problem === 'locked'
+        ? 'task-worktree-locked'
+        : 'task-worktree-has-submodules';
   }
 }
 
@@ -1006,18 +1028,24 @@ export class WorktreeProvisioningService {
     // folders are gone, then check the branch out again instead of refusing
     // it. Other worktrees' records are never touched, even when their
     // folders are missing (an unmounted volume, a move in progress).
-    const stalePaths = found.staleOwnPath
-      ? [...found.staleElsewhere, found.staleOwnPath]
+    const staleRecords = found.staleOwnRecord
+      ? [...found.staleElsewhere, found.staleOwnRecord]
       : found.staleElsewhere;
-    for (const stale of stalePaths) {
-      if (await registeredWorktreeContainsSubmodules(found.commonDir, stale))
-        throw new TaskWorktreeSubmodulesError(stale);
+    for (const stale of staleRecords) {
+      if (stale.locked)
+        throw new TaskPreviousWorktreeError('locked', stale.path);
+      if (lstatOrMissing(stale.path))
+        throw new Error('The previous Task worktree is back on disk.');
+      if (
+        await registeredWorktreeContainsSubmodules(found.commonDir, stale.path)
+      )
+        throw new TaskPreviousWorktreeError('submodules', stale.path);
     }
     for (const stale of found.staleElsewhere)
       await this.forgetMissingRegistration(
         found.repoRoot,
         found.commonDir,
-        stale,
+        stale.path,
       );
     const startedAt = performance.now();
     try {
@@ -1027,7 +1055,7 @@ export class WorktreeProvisioningService {
         owner,
         policy,
         reuseOwnBranch: true,
-        reuseOwnMissingPath: found.staleOwnPath !== undefined,
+        reuseOwnMissingPath: found.staleOwnRecord !== undefined,
       });
       worktreeProvisionTotal.add(1, {
         outcome: 'success',
@@ -1101,7 +1129,7 @@ export class WorktreeProvisioningService {
     if (lstatOrMissing(folder))
       throw new Error('The previous Task worktree is back on disk.');
     if (await registeredWorktreeContainsSubmodules(commonDir, folder))
-      throw new TaskWorktreeSubmodulesError(folder);
+      throw new TaskPreviousWorktreeError('submodules', folder);
     const repository = await this.ownRepository(repoRoot, repoRoot, {
       newWorktree: true,
     });
@@ -1120,17 +1148,9 @@ export class WorktreeProvisioningService {
       )
       .finally(() => repository.dispose());
     if (result.code === 0) return;
-    // Git refuses a locked record even when its folder is gone. Preserve the
-    // existing Task retry for that case without unlocking or forcing removal.
-    if (result.code !== 128 || !gitRefusedLockedWorktree(result.stderr))
-      throw new Error('Git could not clear the previous Task worktree record.');
-    const records = await registeredWorktreeRecords(commonDir, folder);
-    if (lstatOrMissing(folder))
-      throw new Error('The previous Task worktree is back on disk.');
-    if (records.some(recordContainsSubmodules))
-      throw new TaskWorktreeSubmodulesError(folder);
-    for (const record of records)
-      await rm(record, { recursive: true, force: true });
+    if (result.code === 128 && gitRefusedLockedWorktree(result.stderr))
+      throw new TaskPreviousWorktreeError('locked', folder);
+    throw new Error('Git could not clear the previous Task worktree record.');
   }
 
   private async inRepositoryQueue<T>(
@@ -1369,7 +1389,7 @@ export class WorktreeProvisioningService {
         if (tip.kind === 'refused') return tip;
         return {
           kind: 'folder-missing',
-          registered: checkouts.registered,
+          pathListed: checkouts.atPath !== undefined,
           ...(tip.kind === 'tip' ? { head: tip.commit } : {}),
           checkedOutElsewhere: checkouts.elsewhere,
           containsSubmodules:
@@ -1386,7 +1406,22 @@ export class WorktreeProvisioningService {
     if (shape !== 'directory')
       return { kind: 'refused', reason: shape, detail: SHAPE_DETAIL[shape] };
     const checkouts = await this.branchCheckouts(metadata);
-    if (!checkouts.registered) return { kind: 'unregistered-folder' };
+    if (!checkouts.registered) {
+      const opened = await this.openOwnRepository(metadata);
+      if ('refused' in opened) return opened.refused;
+      try {
+        const tip = await this.ownBranchTip(opened.repository, metadata.branch);
+        if (tip.kind === 'refused') return tip;
+        return checkouts.atPath
+          ? {
+              kind: 'different-checkout',
+              reason: differentCheckout(checkouts.atPath),
+            }
+          : { kind: 'unregistered-folder' };
+      } finally {
+        await opened.repository.dispose();
+      }
+    }
     const dotGit = join(metadata.path, '.git');
     const layout = await locateGitDirectories(
       metadata.path,
@@ -1601,7 +1636,9 @@ export class WorktreeProvisioningService {
         // recorded while the folder was still there.
         return {
           kind: 'refused',
-          reason: 'folder-left',
+          reason: checkouts.atPath
+            ? differentCheckout(checkouts.atPath)
+            : 'folder-left',
         };
       }
       const branch =
@@ -2156,9 +2193,11 @@ export class WorktreeProvisioningService {
    * (`registered`), and whether at any other path too (`elsewhere`), the
    * repository's main checkout included. Same checks as cleanup.
    */
-  private async branchCheckouts(
-    metadata: WorktreeSessionMetadata,
-  ): Promise<{ registered: boolean; elsewhere: boolean }> {
+  private async branchCheckouts(metadata: WorktreeSessionMetadata): Promise<{
+    registered: boolean;
+    elsewhere: boolean;
+    atPath?: WorktreeListEntry;
+  }> {
     const repoRoot = (
       await this.git.run([
         '-C',
@@ -2191,11 +2230,16 @@ export class WorktreeProvisioningService {
       '--porcelain',
       '-z',
     ]);
-    const onBranch = parseWorktreeList(registered.stdout)
-      .map(canonicalWorktreeEntry)
-      .filter((entry) => entry.branch === metadata.branch);
+    const entries = parseWorktreeList(registered.stdout).map(
+      canonicalWorktreeEntry,
+    );
+    const atPath = entries.find((entry) => entry.path === expectedPath);
+    const onBranch = entries.filter(
+      (entry) => entry.branch === metadata.branch,
+    );
     return {
-      registered: onBranch.some((entry) => entry.path === expectedPath),
+      atPath,
+      registered: atPath?.branch === metadata.branch,
       elsewhere: onBranch.some(
         (entry) => entry.path !== expectedPath && !entry.prunable,
       ),
@@ -2225,9 +2269,9 @@ export class WorktreeProvisioningService {
         commonDir: string;
         branchExists: boolean;
         /** Git still registers this branch at the derived path, now gone. */
-        staleOwnPath: string | undefined;
+        staleOwnRecord: WorktreeListEntry | undefined;
         /** Gone folders git still registers this branch at, elsewhere. */
-        staleElsewhere: string[];
+        staleElsewhere: WorktreeListEntry[];
       }
   > {
     // The folder's own repository, opened the way creation opens it, never
@@ -2294,20 +2338,15 @@ export class WorktreeProvisioningService {
         branchExists,
         // Reused only while no existing checkout elsewhere holds the
         // branch; then git refuses the second checkout, as it should.
-        staleOwnPath:
-          !checkedOutElsewhere &&
-          !existsSync(worktreePath) &&
-          own.some((entry) => entry.path === expectedPath)
-            ? expectedPath
+        staleOwnRecord:
+          !checkedOutElsewhere && !existsSync(worktreePath)
+            ? own.find((entry) => entry.path === expectedPath)
             : undefined,
         staleElsewhere: checkedOutElsewhere
           ? []
-          : own
-              .filter(
-                (entry) =>
-                  entry.path !== expectedPath && !existsSync(entry.path),
-              )
-              .map((entry) => entry.path),
+          : own.filter(
+              (entry) => entry.path !== expectedPath && !existsSync(entry.path),
+            ),
       };
       if (
         !existsSync(worktreePath) ||
@@ -2476,32 +2515,27 @@ export class WorktreeProvisioningService {
         );
       }
       signal?.throwIfAborted();
-      try {
-        await this.git.run(
-          reattach
-            ? [
-                ...repo,
-                'worktree',
-                'add',
-                ...(request.reuseOwnMissingPath ? ['--force'] : []),
-                worktreePath,
-                branch,
-              ]
-            : [
-                ...repo,
-                'worktree',
-                'add',
-                '-b',
-                branch,
-                worktreePath,
-                baseCommit,
-              ],
-          { env },
-        );
-      } catch (error) {
-        await rm(worktreePath, { recursive: true, force: true });
-        throw error;
-      }
+      await this.git.run(
+        reattach
+          ? [
+              ...repo,
+              'worktree',
+              'add',
+              ...(request.reuseOwnMissingPath ? ['--force'] : []),
+              worktreePath,
+              branch,
+            ]
+          : [
+              ...repo,
+              'worktree',
+              'add',
+              '-b',
+              branch,
+              worktreePath,
+              baseCommit,
+            ],
+        { env },
+      );
       try {
         await repository.settleCreatedWorktree(worktreePath);
       } catch (error) {

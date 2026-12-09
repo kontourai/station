@@ -18,6 +18,7 @@ import {
   probeExactProcessIdentity,
 } from '@kontourai/station-shared/process-identity';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
+import { createLogger } from '../../utils/logger.js';
 import type {
   StoredWorktreeOutputSettlement,
   WorktreeOutputSettlementStore,
@@ -88,6 +89,8 @@ type MissingFolderInspection = Extract<
   { kind: 'folder-missing' }
 >;
 
+const logger = createLogger({ name: 'worktree-output-settlement' });
+
 /** The request key every cleanup-policy record carries; one per Session. */
 const CLEANUP_REQUEST_KEY = 'cleanup-policy';
 
@@ -136,6 +139,8 @@ const DISCARD_REFUSAL: Record<
   'branch-moved': 'branch-moved',
   'branch-checked-out-elsewhere': 'branch-checked-out-elsewhere',
   'folder-left': 'folder-left-behind',
+  'worktree-other-branch': 'worktree-other-branch',
+  'worktree-detached': 'worktree-detached',
 };
 
 /**
@@ -296,7 +301,7 @@ export class WorktreeOutputSettlementService {
         return {
           state: 'missing',
           folderMissing: true,
-          ...(!inspection.registered && !head && pending?.state !== 'pending'
+          ...(!inspection.pathListed && !head && pending?.state !== 'pending'
             ? { nothingLeftToDiscard: true }
             : {}),
           ...(head ? { head } : {}),
@@ -309,6 +314,17 @@ export class WorktreeOutputSettlementService {
       if (inspection.kind === 'refused') {
         const refusal = inspection.result;
         if (refusal.kind !== 'refused') return { state: 'missing' };
+        if (
+          refusal.reason === 'worktree-other-branch' ||
+          refusal.reason === 'worktree-detached'
+        )
+          return {
+            state: 'different-checkout',
+            checkout:
+              refusal.reason === 'worktree-other-branch'
+                ? 'other-branch'
+                : 'detached',
+          };
         if (
           refusal.reason === 'folder-left-behind' ||
           (this.deps.store.read(input.sessionId)?.record.state === 'pending' &&
@@ -387,8 +403,15 @@ export class WorktreeOutputSettlementService {
             .catch(() => undefined);
       const result = await this.deps.worktrees.finalize({
         ...input,
-        onPreserved: (reason) =>
-          this.deps.store.recordCleanupPreservation(input.sessionId, reason),
+        onPreserved: (reason) => {
+          try {
+            this.deps.store.recordCleanupPreservation(input.sessionId, reason);
+          } catch {
+            logger.warn(
+              'Could not record why Session cleanup preserved the worktree.',
+            );
+          }
+        },
       });
       if (result === 'removed' && !decided)
         await this.recordCleanup(input, head);
@@ -755,6 +778,8 @@ export class WorktreeOutputSettlementService {
     );
     if (inspection.kind === 'unregistered-folder')
       return { kind: 'refused', result: refused('folder-left-behind') };
+    if (inspection.kind === 'different-checkout')
+      return { kind: 'refused', result: refused(inspection.reason) };
     if (inspection.kind === 'missing')
       return {
         kind: 'refused',

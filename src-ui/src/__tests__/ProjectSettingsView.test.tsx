@@ -2288,6 +2288,7 @@ describe('Kept worktrees in Chat workspace', () => {
     fireEvent.click(confirm);
 
     expect(await screen.findByText('Discard did not finish')).toBeTruthy();
+    expect(screen.queryByText('Kept for submodules')).toBeNull();
     await within(dialog).findByText(removalError);
     await within(dialog).findByText(leftBehind);
     expect(within(dialog).getByText(row.path)).toBeTruthy();

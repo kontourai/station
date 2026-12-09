@@ -219,12 +219,10 @@ is retried. For a populated submodule outside that record, a plain
 attempted. If a Task needs a new checkout after its old folder disappears,
 Station preserves the old Git record when it holds submodule repositories.
 Dispatch refuses before it would clear the record or use Git to replace
-the checkout at the same path. Before removing any missing Task checkout
-records, Station checks every candidate for retained submodule data. It
-uses plain Git removal for unlocked records. Git refuses that command
-for locked records, so Task reprovisioning clears only the exact
-locked record after rechecking that its folder is missing and it
-contains no submodule storage.
+the checkout at the same path. Station checks all stale records for locks
+and submodule data before clearing any of them. A locked record stays in
+Git even when its drive is offline. Station uses plain Git removal for an
+unlocked, missing checkout once the checks pass.
 
 **Cleanup policy.** Session-exit cleanup records
 `cleaned-up-without-decision` only when it removed the worktree and no

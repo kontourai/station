@@ -19,7 +19,11 @@ function discardLosses(
   blocked: boolean;
 } {
   if (!inspection) return { lines: [], blocked: true };
-  if (inspection.state === 'left-behind') return { lines: [], blocked: true };
+  if (
+    inspection.state === 'left-behind' ||
+    inspection.state === 'different-checkout'
+  )
+    return { lines: [], blocked: true };
   if (inspection.state === 'unreadable')
     return { lines: [inspection.detail], blocked: true };
   if (
@@ -88,13 +92,11 @@ export function WorktreeDiscardControl({
     read?.state === 'missing' && (read.folderMissing || missingHead);
   const blockedDetail =
     read && 'blockedDetail' in read ? read.blockedDetail : undefined;
-  const genericBlocked =
-    read &&
-    read.state !== 'unreadable' &&
-    losses.blocked &&
-    losses.lines.length === 0
-      ? 'Station cannot discard this worktree right now.'
-      : undefined;
+  const genericBlocked = losses.blocked
+    ? inspection.isPending
+      ? 'Station is checking what this discard would remove.'
+      : 'Station cannot discard this worktree right now.'
+    : undefined;
   const close = () => {
     setDeciding(false);
     forget();
