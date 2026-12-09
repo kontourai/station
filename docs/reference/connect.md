@@ -717,7 +717,9 @@ reachable address an offer was created with for that Station, offering it back
 as the field's starting value the next time (#2228).
 Scan the code with the phone camera to open the selected
 installed Station channel, then redeem the invitation. Creating it approves
-the selected access; no second approval is needed. For Station’s in-app scanner, select **Scanner inside Station** under **More options**.
+the selected access; no second approval is needed. Station’s in-app scanner reads
+that same QR (the app link of any channel), so **Scanner inside Station** under
+**More options**, which shows the raw payload instead, is optional.
 **Devices with access → Connect a device** also opens the invitation panel. The step
 ends with **Done**, and says new devices appear in **Devices with access** once
 approved; on a phone it is a full-height sheet.
@@ -778,7 +780,20 @@ rejected.
 The typed-code form asks the Station about this page's address before it
 spends a code (`GET /.well-known/station/v1/pairing/address-status`, one
 yes or no with no name). The Name this device field appears once the address is
-accepted; a Station too old to answer is not refused. A browser page asks for
+accepted; a Station too old to answer is not refused. A Station built before the
+check has no such route (`404`/`405`) or refuses it through its scope gate (`403`
+with no CORS headers, which a browser reports as a failed fetch). When the check's
+fetch fails, or it answers `403` with a body that is not an address-check answer,
+`checkPairingAddress` (`packages/connect/src/core/pairingAddressCheck.ts`, loaded with the pairing panel) reads the public handshake
+(`/.well-known/station/v1`) within the same 6-second deadline: a `200` Station
+handshake there means an older Station, so the result is `unchecked` and
+**Connect** is allowed. Anything else, including a page that is not a Station, is
+`unreachable`. Any other refusal (`400`, `429`, `5xx`) comes from a Station
+that has the check and stays `unreachable` without the handshake read, so a
+rate limit never lets a code go to an address that may be refused. A failed
+read is never `accepted`, and a Station that answers the check with
+`accepts: false` stays `blocked`. Both bodies are read in chunks and dropped
+past their size cap. A browser page asks for
 access only from the Station's own address: from another address the dialog
 offers the way there and sends nothing. After a code, a scanned link or an
 approved request, the connect screen's `onPairingSucceeded` is told the
@@ -1374,8 +1389,24 @@ flow. Displaying a raw address as a QR code does not create such an offer.
 ### `QRScanner`
 
 Opens the device camera and decodes QR codes using `jsqr`. Calls `onScan` only
-for a schema-valid, unexpired `station-pairing:v1` offer. Raw endpoint URLs are
-not accepted. Camera access requires a secure context (HTTPS or localhost); the
+for a schema-valid, unexpired `station-pairing:v1` offer, always with the raw
+payload. `readPairingCode` reads it from every form a host shows: the raw
+payload, the `station-<channel>://pair?linkVersion=1&…` app link that the host
+QR shows by default, and the `#station-pairing=` browser link. A browser link
+pairs through its own origin only when it is read on a page at that origin,
+as it does when opened in a browser; read anywhere else (the app, another
+browser or computer) it keeps the offer's own endpoint, because its browser
+address may be the host's `localhost`. A link whose final payload the decoder
+refuses (a plain-HTTP LAN page pairing through itself) is named, never
+accepted. The app
+link's channel is not checked: the channel only tells the phone which app to
+open, so it does not matter once a person scans the code inside an app. The OS link
+association (`parsePairingDeepLink`) still requires the app's own channel. The
+scanner keeps scanning past any other code and names why it was not used: an
+expired code, a damaged one, one that needs a newer Station app, or a code that
+is not a Station code. The panel's **Paste pairing code** and the Connect
+Station dialog's pairing-code field use the same reader and show the same
+reasons. Raw endpoint URLs are not accepted. Camera access requires a secure context (HTTPS or localhost); the
 connection modal always exposes the accessible manual-code fallback.
 
 With `onUnavailable`, a browser with no camera is not shown an error: no camera

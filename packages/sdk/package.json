@@ -77,6 +77,7 @@
     "./quote-source": "./src/client/quote-source.ts",
     "./pull-request-review": "./src/client/pull-request-review.ts",
     "./conversation-pull-request-links": "./src/client/conversation-pull-request-links.ts",
+    "./worktree-settlement": "./src/client/worktree-settlement.ts",
     "./pull-request-feedback": "./src/client/pull-request-feedback.ts",
     "./pull-request-watch": "./src/client/pull-request-watch.ts",
     "./input-reply": "./src/client/input-reply.ts",

@@ -1,4 +1,5 @@
 import type { DelegationFileRefusalCode } from './attachment-staging.js';
+import { COORDINATOR_CLIENT_OBSERVATION_INVALID_CODE } from './coordinator.js';
 import {
   CLIENT_PROTOCOL_INVALID_ERROR_CODE,
   CLIENT_PROTOCOL_UNSUPPORTED_ERROR_CODE,
@@ -363,6 +364,7 @@ export const PROVIDER_FAILURE_KINDS = {
   [CLIENT_TURN_INPUT_CONFLICT_CODE]: 'conflict',
   [INBOX_KEY_CONFLICT_CODE]: 'conflict',
   [CLIENT_TURN_INPUT_UNSUPPORTED_CODE]: 'input_unsupported',
+  [COORDINATOR_CLIENT_OBSERVATION_INVALID_CODE]: 'input_unsupported',
   'person-authored-turn-required': 'permission_denied',
   client_turn_settled: 'conflict',
   [ATTACHMENT_INPUT_UNSUPPORTED_CODE]: 'input_unsupported',

@@ -191,8 +191,12 @@ Every `ResponsiveDialogSurface` declares `layer="dialog"`, `"popover"` or
 `"system"`. [The token scale](../../src-ui/src/tokens.css) includes dock,
 anchored surface-popover, navigation, notification, toolbar-menu and palette
 tiers as well as sticky/dialog/system. A desktop surface popover stays above
-the dock and below navigation and notification chrome. An anchored popover
-takes the dialog layer when it presents as a phone sheet. The dock's command
+the dock and below navigation and notification chrome. A popover opened from a
+higher-layer host, such as a picker inside a dialog, takes the layer just above
+that host; the surface reads it from computed style, so callers do not choose
+it. An anchored popover takes the dialog layer when it presents as a phone
+sheet. An anchored composer popover aligns to its trigger's start edge unless
+it opts into `composer-popover-overlay--end`. The dock's command
 launcher and mobile task context also portal to the dialog layer. A menu opened from the toolbar
 (or the sidebar's account control) sits just above notifications, because the
 toolbar's right end opens into their column; its dismiss backdrop stays below
