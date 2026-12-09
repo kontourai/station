@@ -2341,6 +2341,8 @@ test('switches between mobile tasks and restores the exact active chat context',
   // Anchored: the sibling snooze control's name is "Snooze <title>", so an
   // unanchored title match would resolve to both. The delegated row is titled
   // by its task, "Worker task · delegated review".
+  // A query-only conversation switch keeps the current dock snap.
+  expect(new URL(page.url()).searchParams.get('maximize')).toBe('true');
   await menu
     .getByRole('button', { name: /^Worker task · delegated review(?:\s|$)/i })
     .click();
@@ -6532,6 +6534,7 @@ for (const width of [320, 390, 1280]) {
       await expect(picker).toBeVisible();
       await picker.getByRole('button', { name: 'Close model picker' }).click();
       await expect(picker).toBeHidden();
+      // A pointer-opened picker returns focus to the draft that was active.
       await expect(textarea).toBeFocused();
       await model.focus();
       await model.press('Enter');

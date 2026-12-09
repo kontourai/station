@@ -781,7 +781,8 @@ for (const [width, viewport] of [
           ).toBeVisible();
           await page
             .getByRole('button', {
-              name: new RegExp(`^${IMPORTED_TITLE}.*third-party session`),
+              name: `${IMPORTED_TITLE} Dev Claude Code Read only on Nov 16 Claude Code · Replies unavailable here third-party session`,
+              exact: true,
             })
             .click();
           const continueAction = page.getByRole('button', {

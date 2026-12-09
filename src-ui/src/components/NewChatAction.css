@@ -12,6 +12,13 @@
   flex: 0 0 auto;
 }
 
+@media (min-width: 769px) {
+  .chat-dock__header .chat-dock__tab-actions .chat-dock__new--icon {
+    min-height: 28px;
+    padding-block: 0;
+  }
+}
+
 .chat-dock__mobile-actions {
   display: flex;
   justify-content: flex-end;

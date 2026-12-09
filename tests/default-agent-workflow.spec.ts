@@ -515,7 +515,7 @@ async function openDefaultAgentSession(
   await expect(
     await runSetupControl(page, (panel) =>
       panel.getByRole('button', {
-        name: /^(?:Model:|Engine & model:) .*Llama3\.2/,
+        name: /^(?:Model:|Engine & model:) \S+ — Llama3\.2/,
       }),
     ),
   ).toBeVisible({ timeout: 10_000 });

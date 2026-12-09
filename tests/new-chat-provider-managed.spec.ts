@@ -730,32 +730,39 @@ for (const preview of [false, true]) {
       name: /^Project: /,
     });
     await expect(projectChip).toHaveAccessibleName('Project: My Project');
-    await dockToggle.click();
+    await chooseProject(page, /^No project/);
+    await expect(projectChip).toHaveAccessibleName('Project: No project');
+    await startComposer(page)
+      .getByRole('textbox', { name: 'What would you like done?' })
+      .press('Escape');
+    await expect(startComposer(page)).toHaveCount(0);
+    if ((await dockToggle.getAttribute('aria-pressed')) === 'true') {
+      await dockToggle.click();
+    }
     await expect(page).not.toHaveURL(/dock=open/);
     await page
       .getByRole('button', { name: 'Other Project', exact: true })
       .click();
     await expect(page).toHaveURL(/\/projects\/other-project/);
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () =>
-            JSON.parse(
-              localStorage.getItem('station-device-settings-v1') ?? '{}',
-            ).values?.chatDockProjectSlug,
-        ),
-      )
-      .toBe('other-project');
+    const readDockProject = () =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem('station-device-settings-v1') ?? '{}')
+            .values?.chatDockProjectSlug,
+      );
+    await expect.poll(readDockProject).toBe('other-project');
     await page.goBack();
     await expect(page).toHaveURL(/\/projects\/my-project/);
-    await dockToggle.click();
+    await expect.poll(readDockProject).toBe('my-project');
+    await expect(startComposer(page)).toHaveCount(0);
     if (preview) {
       await more.click();
       await page
         .getByRole('menuitem', { name: 'New chat', exact: true })
         .click();
     } else {
-      await openNewChatForViewport(page);
+      // Opening the empty dock first would create a resting draft.
+      await page.keyboard.press('ControlOrMeta+t');
     }
     await expect(projectChip).toHaveAccessibleName('Project: My Project');
     await chooseProject(page, /^No project/);
@@ -763,7 +770,7 @@ for (const preview of [false, true]) {
     await startComposer(page)
       .getByRole('textbox', { name: 'What would you like done?' })
       .press('Escape');
-    await expect(startComposer(page)).toBeHidden();
+    await expect(startComposer(page)).toHaveCount(0);
   });
 }
 
@@ -1335,7 +1342,7 @@ test('new chat shows Station when the Station Agent matches the capability set',
   await expect(dialog.locator('.new-chat-modal__group-label')).toHaveText([
     'Station',
   ]);
-  await expect(dialog.getByText('Your agents')).toHaveCount(0);
+  await expect(dialog.getByText('My agents', { exact: true })).toHaveCount(0);
   await expect(
     dialog.getByRole('button', { name: 'Station', exact: true }),
   ).toBeVisible();

@@ -227,6 +227,31 @@ test.describe('Dock Mode Preference', () => {
       page.locator('.chat-dock__header').getByText('Start a chat'),
     ).toHaveCount(0);
 
+    await page.locator('.chat-dock__header').click();
+    await settleDock(page);
+    const legacyDock = page.locator('#chat-dock');
+    const hideChats = legacyDock.getByRole('button', {
+      name: /^Hide chats(?:,|$)/,
+    });
+    if (await hideChats.isVisible()) await hideChats.click();
+    const legacyNew = legacyDock
+      .locator('.chat-dock__tab-actions')
+      .getByRole('button', { name: 'New chat', exact: true });
+    await expect(legacyNew).toHaveCount(1);
+    const legacyMore = legacyDock.getByRole('button', {
+      name: /^More dock actions/,
+    });
+    const legacyHeights = await Promise.all(
+      [legacyNew, legacyMore].map(
+        async (button) => (await button.boundingBox())!.height,
+      ),
+    );
+    for (const height of legacyHeights)
+      expect(height).toBeGreaterThanOrEqual(28);
+    expect(
+      Math.max(...legacyHeights) - Math.min(...legacyHeights),
+    ).toBeLessThanOrEqual(1);
+
     await enableChatWorkspacePreview(page);
     await page.goto('/?dock=open');
     const dock = page.getByRole('region', { name: 'Dock', exact: true });
@@ -246,9 +271,12 @@ test.describe('Dock Mode Preference', () => {
     const heights = boxes.map((box) => box!.height);
     expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
     await more.click();
-    await expect(
-      page.getByRole('menuitem', { name: 'New chat', exact: true }),
-    ).toBeVisible();
+    const newChat = page.getByRole('menuitem', {
+      name: 'New chat',
+      exact: true,
+    });
+    await expect(newChat).toHaveCount(1);
+    await expect(newChat).toBeVisible();
   });
 
   // The current inbox toggle contract unmounts the panel when closed and
