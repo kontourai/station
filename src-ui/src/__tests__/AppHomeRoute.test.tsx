@@ -1221,6 +1221,17 @@ describe('App home route resolution', () => {
     },
   );
 
+  test('scoped Chats cannot redirect out of Projects', async () => {
+    window.history.replaceState({}, '', '/chats?project=%2e%2e');
+    hooks.chatWorkspace = false;
+    render(<App />);
+
+    expect((await screen.findByTestId('app-view-content')).textContent).toBe(
+      JSON.stringify({ type: 'not-found', path: '/chats' }),
+    );
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   test('mounts one chat event owner for a full-screen chat layout', async () => {
     window.history.replaceState({}, '', '/projects/demo/layouts/chat');
     hooks.layout = { data: { type: 'chat' }, isLoading: false };

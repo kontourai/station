@@ -2085,6 +2085,8 @@ interface Screen {
   /** Apply after interactions, which may reapply the saved appearance. */
   captureTheme?: 'dark' | 'light';
   expectedTheme?: 'dark' | 'light';
+  /** Keep a dock opened by the route's redirect. */
+  keepOpenDock?: boolean;
   /** Optional selector to await before shooting (beyond the splash gate). */
   waitFor?: string;
   /**
@@ -3949,6 +3951,7 @@ function projectOverviewScreens(): Screen[] {
           path: `${address}${address.includes('?') ? '&' : '?'}galleryProject=${name}`,
           viewport,
           expectedTheme: theme,
+          keepOpenDock: surface === 'legacy-coding-dock',
           async beforeGoto(page) {
             created = false;
             await page.emulateMedia({ colorScheme: theme });
@@ -10124,7 +10127,10 @@ test('build gallery — capture key screens', async ({ page }) => {
                   });
                   if (await hideActivity.count()) await hideActivity.click();
                 }
-                if (requestedState.searchParams.get('dock') !== 'open') {
+                if (
+                  !screen.keepOpenDock &&
+                  requestedState.searchParams.get('dock') !== 'open'
+                ) {
                   const collapseChat = page.getByRole('button', {
                     name: 'Collapse chat',
                     exact: true,
