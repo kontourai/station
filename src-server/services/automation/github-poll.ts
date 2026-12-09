@@ -15,12 +15,9 @@
  * Observe-only (slice S2): each run is normalized, deduped, matched and
  * recorded; nothing is started.
  *
- * Cursor (Telltale's step, kept in Station's ledger): the ledger keeps, per
- * source, the newest `updated_at` a successful poll processed. A later poll skips runs older than that cursor minus
- * {@link CURSOR_OVERLAP_MS}; runs inside the overlap are re-read and dedupe
- * as transport duplicates, which write nothing. The cursor never trails the
- * freshness bound, so a run already too old to act on is refused (and
- * recorded) once, not on every poll.
+ * The cursor tracks coverage, including after a partial look. Fresh valid
+ * runs can appear behind it; the ledger dedupes them by run and attempt.
+ * Only refusals older than the cursor minus {@link CURSOR_OVERLAP_MS} are skipped.
  */
 
 import {
@@ -56,7 +53,7 @@ import {
   workflowRunNormalization,
 } from './github-workflow-run.js';
 
-/** Listing lag tolerated behind the cursor before a run counts as seen. */
+/** Overlap retained when filtering refusals behind the coverage cursor. */
 export { CURSOR_OVERLAP_MS } from '@kontourai/telltale';
 
 /** Runs requested per listing; one page, never paginated. */
@@ -304,9 +301,8 @@ export class GitHubPollAutomationPoller {
       return { sourceId: source.id, outcome, ...counts };
     }
 
-    // Telltale's step: runs inside the window (re-reads of the overlap
-    // included), oldest first so an episode opens on the first failing run,
-    // and the next cursor. Failed listings were handled above.
+    // Telltale orders observations oldest first so an episode opens on the
+    // first failing run.
     const step = githubPollStep({
       listings: listings.flatMap((listing) =>
         listing.kind === 'runs' ? [listing] : [],
@@ -350,17 +346,16 @@ export class GitHubPollAutomationPoller {
       else if (result.outcome === 'ignored') counts.ignored += 1;
       else counts.duplicate += 1;
     }
-    const partial = step.outcome === 'partial';
+    const outcome = step.outcome === 'partial' ? 'partial' : 'ok';
     ledger.recordPoll({
       sourceId: source.id,
       polledAt: input.now,
-      outcome: partial ? 'partial' : 'ok',
-      // A partial page keeps the cursor where it was.
-      ...(partial ? {} : { cursorMs: step.cursor.cursorMs }),
+      outcome,
+      cursorMs: step.cursor.cursorMs,
     });
     return {
       sourceId: source.id,
-      outcome: partial ? 'partial' : 'ok',
+      outcome,
       ...counts,
     };
   }

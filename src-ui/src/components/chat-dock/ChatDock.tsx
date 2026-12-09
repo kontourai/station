@@ -2938,7 +2938,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     });
   const focusSessionInPane = useCallback(
     (sessionId: string) => {
-      cancelReaderOpen();
+      // Choosing a chat, even the parent of the subagent on screen, shows
+      // that chat: the child reader closes with any pending reader open.
+      cancelReaderOpenAndChildren();
       setMobileInboxOpen(false);
       leaveNewChatDraft();
       setImportedSessionId(null);
@@ -2946,7 +2948,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     [
       focusSession,
-      cancelReaderOpen,
+      cancelReaderOpenAndChildren,
       isFullscreenPlacement,
       leaveNewChatDraft,
       setImportedSessionId,

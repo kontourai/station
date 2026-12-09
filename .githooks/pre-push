@@ -114,6 +114,22 @@ prepush_step_verdict() {
   echo "[station pre-push] WARNING: $step_name did not reach a verdict (exit $status); that is not a finding in the pushed commit, so the push continues and CI will judge it."
 }
 
+# Slotted checks also publish a finding with exit 40. These lanes fail closed
+# when infrastructure prevents a verdict.
+prepush_slotted_step() {
+  local label="$1" script="$2" runner="scripts/heavy-check-slot.mjs" status
+  if node "$runner" "$label" "$script"; then
+    return 0
+  else
+    status=$?
+  fi
+  if [[ "$status" -ne 40 ]]; then
+    printf '[station pre-push] Infrastructure failure in %s (exit %s). Push refused.\nReproduce with: node %s %s %s\n' \
+      "$label" "$status" "$runner" "$label" "$script" >&2
+  fi
+  return 1
+}
+
 pure_merge_of_main=0
 echo "[station pre-push] pure merge of main?"
 if printf '%s\n' "${push_ref_lines[@]}" | node scripts/prepush-pure-merge.mjs "${1:-}"; then
@@ -160,7 +176,7 @@ echo "[station pre-push] orchestration transfer budgets"
 # The three gates below each run Vitest or source scans, so each queues for a
 # host-wide heavy-check slot (scripts/lib/heavy-check-slots.mjs) instead of
 # piling onto other worktrees' checks. A wait that runs out fails the push.
-node scripts/heavy-check-slot.mjs pre-push:transfer-budgets scripts/check-prepush-orchestration-transfer.mjs
+prepush_slotted_step pre-push:transfer-budgets scripts/check-prepush-orchestration-transfer.mjs
 
 # ~7s, and only when this push changes something these gates read (#3208).
 # The UI-contract ratchets live in verify:static, which only full:regression
@@ -184,7 +200,7 @@ node scripts/heavy-check-slot.mjs pre-push:transfer-budgets scripts/check-prepus
 # these ratchets ran only after merge (two motion literals, one undeclared
 # Coding dependency).
 echo "[station pre-push] static gates (UI contracts, content)"
-node scripts/heavy-check-slot.mjs pre-push:static-gates scripts/check-prepush-static-gates.mjs
+prepush_slotted_step pre-push:static-gates scripts/check-prepush-static-gates.mjs
 
 # ~6s, and only when this push changes the SDK's own sources (#3629). The
 # barrel invariant already exists as a test; what was missing is running it
@@ -192,7 +208,7 @@ node scripts/heavy-check-slot.mjs pre-push:static-gates scripts/check-prepush-st
 # in one day, each caught by that test AFTER merge, each blocking whoever
 # gated next.
 echo "[station pre-push] SDK public barrel"
-node scripts/heavy-check-slot.mjs pre-push:sdk-barrel scripts/check-prepush-sdk-barrel.mjs
+prepush_slotted_step pre-push:sdk-barrel scripts/check-prepush-sdk-barrel.mjs
 
 # Required hosted fast-checks-statics owns repository-wide Veritas readiness
 # and every typecheck lane through FAST_STATIC_COMMANDS in run-ci-fast.mjs.
