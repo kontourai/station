@@ -1,3 +1,4 @@
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import { MicGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { useMessageContextContext } from '../../contexts/MessageContextContext';
@@ -207,7 +208,7 @@ export function NotificationsSection() {
         <button
           type="button"
           className="button button--link settings__notifications-inbox-link"
-          onClick={() => navigate('/notifications')}
+          onClick={() => navigate(INBOX_PATH)}
         >
           View the notifications inbox
         </button>

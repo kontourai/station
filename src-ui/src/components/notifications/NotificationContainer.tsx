@@ -1,3 +1,4 @@
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import {
   captureReturnFocus,
   restoreReturnFocus,
@@ -790,7 +791,7 @@ export function NotificationContainer() {
    * chrome underneath it. The issue asked for an empty state on the surfaces a
    * user *navigates to*, and both already have one: the header popover
    * (`NotificationHistory`) renders its zero-notifications `Empty` card, and
-   * `/notifications` is a routed destination reachable at zero notifications.
+   * `/inbox` is a routed destination reachable at zero notifications.
    * An overlay with nothing to show must render nothing.
    */
   if (activeNotifications.length === 0 && renderedToasts.length === 0)
@@ -879,7 +880,7 @@ export function NotificationContainer() {
             variant="ghost"
             tone="link"
             size="sm"
-            onClick={() => navigate('/notifications')}
+            onClick={() => navigate(INBOX_PATH)}
           >
             {`${transientNotifications.length - stackedTransients.length} more `}
             <span className="sr-only">

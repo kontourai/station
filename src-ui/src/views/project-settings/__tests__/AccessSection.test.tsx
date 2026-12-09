@@ -521,7 +521,7 @@ test('routes sharing setup and browser review through the canonical navigation o
   fireEvent.click(
     screen.getByRole('button', { name: 'Review browser requests' }),
   );
-  expect(navigation.navigate).toHaveBeenLastCalledWith('/notifications');
+  expect(navigation.navigate).toHaveBeenLastCalledWith('/inbox');
   fireEvent.click(screen.getByRole('button', { name: 'Feature previews' }));
   expect(navigation.navigate).toHaveBeenLastCalledWith('/settings', {
     view: 'feature-previews',

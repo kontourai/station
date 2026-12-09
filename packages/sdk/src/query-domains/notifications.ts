@@ -4,6 +4,12 @@ import type {
 } from '@kontourai/station-contracts/notification';
 import { useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
+import { apiErrorMessage } from '../api-core';
+import {
+  type ApiRequestScope,
+  authenticatedFetch,
+  type ClientRequestOptions,
+} from '../client/http';
 import { type QueryConfig, useApiMutation, useApiQuery } from '../query-core';
 
 /**
@@ -36,12 +42,17 @@ export function notificationsUrl(
   return `${apiBase}/notifications${query ? `?${query}` : ''}`;
 }
 
-export async function fetchNotifications(input?: {
-  category?: string[];
-  status?: string[];
-}): Promise<Notification[]> {
-  const apiBase = await _getApiBase();
-  const response = await authenticatedFetch(notificationsUrl(apiBase, input));
+type NotificationListFilter = { category?: string[]; status?: string[] };
+
+export async function fetchNotifications(
+  input?: NotificationListFilter,
+  options?: ClientRequestOptions,
+): Promise<Notification[]> {
+  const apiBase = options?.requestScope?.apiBase ?? (await _getApiBase());
+  const response = await authenticatedFetch(
+    notificationsUrl(apiBase, input),
+    options,
+  );
   const result = (await response.json()) as {
     success: boolean;
     data?: Notification[];
@@ -121,12 +132,20 @@ export async function actOnNotification(input: {
 }
 
 export function useNotificationsQuery(
-  input?: { category?: string[]; status?: string[] },
+  input?: NotificationListFilter,
   config?: QueryConfig<Notification[]>,
+  requestScope?: ApiRequestScope,
 ) {
   return useApiQuery(
-    ['notifications', input ?? {}],
-    () => fetchNotifications(input),
+    requestScope
+      ? [
+          'notifications',
+          requestScope.apiBase,
+          requestScope.authorityKey,
+          input ?? {},
+        ]
+      : ['notifications', input ?? {}],
+    (signal) => fetchNotifications(input, { signal, requestScope }),
     config,
   );
 }
@@ -159,9 +178,6 @@ export function useInvalidateNotifications() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: ['notifications'] });
 }
-
-import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
 
 /** Uses the existing stored-notification snooze endpoint. */
 export async function snoozeNotification(

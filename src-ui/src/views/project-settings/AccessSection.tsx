@@ -1,3 +1,4 @@
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import './project-access.css';
 import {
   type ApiRequestScope,
@@ -72,7 +73,7 @@ function StationSharingActions() {
         <Button onClick={() => navigate('/settings', { view: 'system' })}>
           Sharing setup
         </Button>
-        <Button onClick={() => navigate('/notifications')}>
+        <Button onClick={() => navigate(INBOX_PATH)}>
           Review browser requests
         </Button>
       </ResponsiveSurfaceActions>

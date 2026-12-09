@@ -375,6 +375,7 @@ describe('AttentionProjectionService', () => {
 
     await expect(projection.list()).resolves.toEqual({
       pendingCount: 2,
+      needsYouCount: 2,
       items: expect.arrayContaining([
         expect.objectContaining({
           kind: 'approval',
@@ -415,6 +416,7 @@ describe('AttentionProjectionService', () => {
 
     await expect(projection.list()).resolves.toEqual({
       pendingCount: 1,
+      needsYouCount: 1,
       items: [
         expect.objectContaining({
           kind: 'review_pending',
@@ -2714,7 +2716,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
         viewerCanDecide: true,
         viewerCanApprove: true,
         viewerCanDeny: true,
-        openHref: '/notifications?pairing=pair-req-1',
+        openHref: '/inbox?pairing=pair-req-1',
         source: { requestId: 'pair-req-1' },
       },
     ]);
@@ -2740,7 +2742,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
         viewerCanDecide: false,
         viewerCanApprove: false,
         viewerCanDeny: false,
-        openHref: '/notifications?pairing=pair-req-1',
+        openHref: '/inbox?pairing=pair-req-1',
         source: { requestId: 'pair-req-1' },
       },
     ]);
@@ -2819,6 +2821,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
     await expect(projection.list()).resolves.toEqual({
       items: [],
       pendingCount: 0,
+      needsYouCount: 0,
     });
   });
 
@@ -2827,6 +2830,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
     await expect(projection.list()).resolves.toEqual({
       items: [],
       pendingCount: 0,
+      needsYouCount: 0,
     });
   });
 
@@ -2887,6 +2891,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
     await expect(projection.list(alpha)).resolves.toEqual({
       items: [],
       pendingCount: 0,
+      needsYouCount: 0,
     });
   });
 
@@ -2958,6 +2963,7 @@ describe('Station cannot run its own Agent (#1536 D8)', () => {
     await expect(service.list()).resolves.toEqual({
       items: [],
       pendingCount: 0,
+      needsYouCount: 0,
     });
   });
 
@@ -2967,6 +2973,7 @@ describe('Station cannot run its own Agent (#1536 D8)', () => {
     await expect(service.list()).resolves.toEqual({
       items: [],
       pendingCount: 0,
+      needsYouCount: 0,
     });
   });
 

@@ -1,6 +1,5 @@
 import { attentionProjectCounts } from '@kontourai/station-contracts/attention';
 import {
-  useAttentionQuery,
   useOrchestrationSessionsQuery,
   useReorderProjectsMutation,
 } from '@kontourai/station-sdk';
@@ -38,6 +37,7 @@ import { useBranding } from '../../hooks/useBranding';
 import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
+import { useScopedAttention } from '../../hooks/useScopedAttention';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../../utils/focusable';
 import { useCustomizePins } from '../../views/customize/useCustomizePins';
@@ -210,11 +210,11 @@ function ProjectSidebarImpl() {
   // optimistic write/rollback/settle target THIS authority's list cache and
   // never another home's.
   const hostRequestAuthority = useHostRequestAuthorityScope();
-  const canReadAttention = !!hostRequestAuthority?.isCurrent();
-  const { data: attention } = useAttentionQuery(hostRequestAuthority, {
-    enabled: canReadAttention && projects.length > 0,
-  });
-  const attentionItems = canReadAttention ? attention?.items : undefined;
+  const { attention } = useScopedAttention(
+    hostRequestAuthority,
+    projects.length > 0,
+  );
+  const attentionItems = attention?.items;
   const attentionByProject = useMemo(
     () => attentionProjectCounts(attentionItems ?? []),
     [attentionItems],

@@ -761,6 +761,8 @@ export interface AttentionSourceUnavailable {
 export interface AttentionProjection {
   items: AttentionItem[];
   pendingCount: number;
+  /** Pending decisions for this viewer. Older Stations omit this field. */
+  needsYouCount?: number;
   /**
    * Absent when the read covered every source, so a consumer cannot read an
    * empty array as "nothing was reported". See {@link AttentionSourceUnavailable}.
@@ -771,35 +773,49 @@ export interface AttentionProjection {
 /**
  * The ONE predicate that decides what "pending" means, in the contract so the
  * server's `pendingCount`, the client's narrowed recount
- * (`pendingAttentionItems`) and the per-project counts below are three
- * readings of one declaration. Acknowledged and actively snoozed items remain in
+ * (`pendingAttentionItems`) and Needs you counts share the same pending rule.
+ * Acknowledged and actively snoozed items remain in
  * `items`, out of every pending count (see {@link AttentionItemBase.acknowledgedAt}).
  */
-export function isPendingAttentionItem(item: AttentionItem): boolean {
+type AttentionPendingFields = Pick<
+  AttentionItem,
+  'acknowledgedAt' | 'snoozedUntil'
+>;
+
+export function isPendingAttentionItem(item: AttentionPendingFields): boolean {
   return !item.acknowledgedAt && !item.snoozedUntil;
 }
 
-/**
- * #2064 (D4): how many pending items belong to one project.
- *
- * DERIVED, always, from the projection's own `items` — never a number a
- * producer wrote down. The bell's total and a project row's count are the
- * same array counted with the same predicate under two different scopes, so
- * they cannot disagree: a source item appearing or resolving moves both, and
- * a project whose items all resolve returns 0 because nothing is left to
- * count, not because anything cleared a field.
- *
- * Items with no `projectSlug` (a generic `/notifications` approval, a
- * project-less session) belong to no project and are counted by no row. They
- * still count toward the bell; the two numbers are deliberately not required
- * to sum, and {@link AttentionItemBase.projectSlug} says why.
- */
+const NEEDS_YOU_BY_KIND = {
+  approval: true,
+  'tool-request': true,
+  needs_input: true,
+  'device-pairing': true,
+  'proposed-change': true,
+  'plugin-lifecycle-proposal': true,
+  'gate-review': true,
+  'gate-exception': true,
+  review_pending: true,
+  'session-failed': false,
+  'setup-incomplete': false,
+  'gate-route-back': false,
+  'gate-blocked': false,
+  'pull-request-feedback': false,
+} satisfies Record<AttentionItem['kind'], boolean>;
+
+export function isNeedsYouAttentionItem(
+  item: AttentionPendingFields & Pick<AttentionItem, 'kind'>,
+): boolean {
+  return NEEDS_YOU_BY_KIND[item.kind] && isPendingAttentionItem(item);
+}
+
+/** #2064 (D4): the viewer's pending decisions for one project. */
 export function attentionCountForProject(
   items: readonly AttentionItem[],
   projectSlug: string,
 ): number {
   return items.filter(
-    (item) => item.projectSlug === projectSlug && isPendingAttentionItem(item),
+    (item) => item.projectSlug === projectSlug && isNeedsYouAttentionItem(item),
   ).length;
 }
 
@@ -809,7 +825,7 @@ export function attentionProjectCounts(
 ): Map<string, number> {
   const counts = new Map<string, number>();
   for (const item of items) {
-    if (!item.projectSlug || !isPendingAttentionItem(item)) continue;
+    if (!item.projectSlug || !isNeedsYouAttentionItem(item)) continue;
     counts.set(item.projectSlug, (counts.get(item.projectSlug) ?? 0) + 1);
   }
   return counts;

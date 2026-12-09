@@ -6,6 +6,7 @@ import {
   type DevicePairingAttentionItem,
   type GateReviewAttentionItem,
   isAcknowledgeableAttentionKind,
+  isNeedsYouAttentionItem,
   isPendingAttentionItem,
   isStandingAttentionKind,
   type PluginLifecycleProposalAttentionItem,
@@ -32,7 +33,10 @@ import {
   foldedSessionLifecycleState,
   isSessionLifecycleStateAtRest,
 } from '@kontourai/station-contracts/session-lifecycle';
-import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
+import {
+  activityDeepLink,
+  INBOX_PATH,
+} from '@kontourai/station-contracts/surface-deep-link';
 import {
   isHostedSessionReadAuthority,
   type SessionReadAuthority,
@@ -517,7 +521,7 @@ export class AttentionProjectionService {
               updatedAt: request.updatedAt,
               projectSlug: request.projectSlug,
               source: { requestId: request.id },
-              openHref: `/notifications?toolRequest=${encodeURIComponent(request.id)}`,
+              openHref: `${INBOX_PATH}?toolRequest=${encodeURIComponent(request.id)}`,
             }))
         : []),
       ...gateReviews.items,
@@ -568,6 +572,7 @@ export class AttentionProjectionService {
     return {
       items,
       pendingCount,
+      needsYouCount: items.filter(isNeedsYouAttentionItem).length,
       // #2064 review (c): absent when the read covered everything, so a
       // consumer cannot mistake an empty array for "not reported".
       ...(gateReviews.unavailable.length > 0
@@ -1505,7 +1510,7 @@ export class AttentionProjectionService {
             viewerCanDecide: decidable,
             viewerCanApprove: decision.approve,
             viewerCanDeny: decision.deny,
-            openHref: `/notifications?pairing=${encodeURIComponent(request.requestId)}`,
+            openHref: `${INBOX_PATH}?pairing=${encodeURIComponent(request.requestId)}`,
             source: {
               requestId: request.requestId,
               ...(notificationId ? { notificationId } : {}),
