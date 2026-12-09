@@ -1,0 +1,7 @@
+{
+  "revision": "152fc9c3ee1f14f1eaa3cc24fd9397268bb6b647",
+
+  "notes": [
+    {"path":"docs/design/README.md","note":"Added the generated index entry for local-host-trust.md (proposal awaiting review); no other index text changed.","inputs":["docs/design/README.md"]}
+  ]
+}
