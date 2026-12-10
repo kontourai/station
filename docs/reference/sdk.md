@@ -1620,6 +1620,9 @@ Use this when you need provider readiness, editable provider config, or provider
 #### `useEngineConnectionsQuery()`
 
 The returned `config.envConfigured` lists saved environment variable names.
+The optional `config.binaryPath` reports the engine's selected program on the
+Station host. See [Connections](api.md#connections) for whole-config writes,
+credential retention and the command permission.
 Send the desired list on an update to keep those saved values and use `config.env`
 for replacements.
 

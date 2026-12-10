@@ -8,3 +8,39 @@
   margin: 0;
   font-size: var(--k-text-sm);
 }
+
+.engine-setting-label,
+.engine-setting-input {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.engine-setting-label {
+  flex-wrap: wrap;
+}
+
+.engine-setting-input > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.engine-environment__list {
+  display: grid;
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.engine-environment__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+}
+
+.engine-environment__row code {
+  overflow-wrap: anywhere;
+}
