@@ -1,0 +1,7 @@
+{
+  "revision": "25323327eac237a9a446c66be940b689aab9fe07",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the plugin update coverage matrix. Mobile uninstall confirmation still exercises a tap, containment, focus and cancellation with the synthetic keyboard released.","inputs":["tests/plugin-update.spec.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "0773c4395937e22b8ff406645ea283027572a82c",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked product and extended spec ownership and the repaired test assertions for manual reconnect, mobile Chats and exact quotes, one-line Project paths, the committed scheduler update, and the real Task Review capture. Fixture evidence remains limited to the corresponding browser and Station runs.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts","tests/mobile-chat-composer.spec.ts","tests/project-forms.spec.ts","tests/schedule.spec.ts"]}
+  ]
+}
