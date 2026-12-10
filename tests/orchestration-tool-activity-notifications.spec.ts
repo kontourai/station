@@ -77,43 +77,106 @@ test.describe('Orchestration Tool Activity Notifications', () => {
     });
   });
 
-  // #2505: only a failed tool call toasts; a successful one stays on its
-  // tool row. The success is emitted first, so once the failure's toast is
-  // on screen the success has been processed too, and a single card proves
-  // it raised none.
-  test('a failed background tool call toasts and a successful one does not', async ({
+  // #3126 moved background tool outcomes from global toasts to the tool rows.
+  test('background tool outcomes stay on their tool rows without global toasts', async ({
     page,
   }) => {
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
 
-    for (const [index, outcome] of [
-      { status: 'success', output: { output: 'routine', exitCode: 0 } },
-      { status: 'error', error: 'Permission denied' },
+    for (const [index, { command, ...outcome }] of [
+      {
+        command: 'printf routine',
+        status: 'success',
+        output: { output: 'routine', exitCode: 0 },
+      },
+      {
+        command: 'cat /fixture/denied',
+        status: 'error',
+        error: 'Permission denied',
+      },
     ].entries()) {
-      await emitMockOrchestrationEvent(page, 'orchestration:event', {
-        event: {
-          provider: 'codex',
-          threadId: 'session-2',
-          createdAt: `2026-04-05T12:00:0${7 + index}.000Z`,
-          method: 'tool.completed',
-          turnId: `turn-${index + 1}`,
-          itemId: `tool-${index + 1}`,
-          toolCallId: `tool-${index + 1}`,
-          toolName: 'shell_exec',
-          ...outcome,
+      const event = {
+        provider: 'codex',
+        threadId: 'session-2',
+        createdAt: `2026-04-05T12:00:0${7 + index}.000Z`,
+        turnId: `turn-${index + 1}`,
+      };
+      const tool = {
+        itemId: `tool-${index + 1}`,
+        toolCallId: `tool-${index + 1}`,
+        toolName: 'shell_exec',
+      };
+      await emitMockOrchestrationEvent(
+        page,
+        'orchestration:event',
+        {
+          event: {
+            ...event,
+            method: 'turn.started',
+            prompt: `Check fixture tool ${index + 1}.`,
+          },
         },
-      });
+        { sequence: index * 4 + 1 },
+      );
+      await emitMockOrchestrationEvent(
+        page,
+        'orchestration:event',
+        {
+          event: {
+            ...event,
+            ...tool,
+            method: 'tool.started',
+            arguments: { command },
+          },
+        },
+        { sequence: index * 4 + 2 },
+      );
+      await emitMockOrchestrationEvent(
+        page,
+        'orchestration:event',
+        {
+          event: { ...event, ...tool, method: 'tool.completed', ...outcome },
+        },
+        { sequence: index * 4 + 3 },
+      );
+      await emitMockOrchestrationEvent(
+        page,
+        'orchestration:event',
+        {
+          event: { ...event, method: 'turn.completed', finishReason: 'stop' },
+        },
+        { sequence: index * 4 + 4 },
+      );
     }
 
-    // Every card, including ones a stack collapses behind the newest.
-    const toasts = page.locator('[data-testid^="toast-card"]');
-    await expect(page.getByTestId('toast-card')).toContainText(
-      'dev-agent failed shell exec',
-    );
-    await expect(toasts).toHaveCount(1);
-    await expect(toasts).toContainText('Tool activity');
-    await expect(toasts).toContainText('Permission denied');
+    const toolToasts = page.locator('[data-testid^="toast-card"]').filter({
+      hasText: 'Tool activity',
+    });
+    await expect(toolToasts).toHaveCount(0);
+    await page.goto('/projects/dev/layouts/code?chat=conv-2');
+    await openChatRegion(page);
+
+    const transcript = page.getByRole('log', {
+      name: 'Conversation transcript',
+    });
+    const success = transcript
+      .locator('.tool-call')
+      .filter({ hasText: 'printf routine' });
+    const failed = transcript
+      .locator('.tool-call')
+      .filter({ hasText: 'cat /fixture/denied' });
+    await expect(success.getByText('Failed', { exact: true })).toHaveCount(0);
+    await expect(failed.getByText('Failed', { exact: true })).toBeVisible();
+    await success.getByRole('button').click();
+    await expect(
+      success.getByText('{"output":"routine","exitCode":0}', { exact: true }),
+    ).toBeVisible();
+    await failed.getByRole('button').click();
+    await expect(
+      failed.getByText('Permission denied', { exact: true }),
+    ).toBeVisible();
+    await expect(toolToasts).toHaveCount(0);
   });
 });
