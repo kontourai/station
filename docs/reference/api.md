@@ -7062,6 +7062,15 @@ operator retains access to older runs of creatorless, untargeted jobs. A
 nonexistent or inaccessible job returns 404. See the
 [automation decision](../decisions/automations-unify-schedules.md#rules).
 
+### Read Kept Runs
+
+A kept built-in run can appear in `GET /api/runs?source=schedule` after its
+job is deleted. The run's recorded owner can also open `GET /api/runs/:runId`
+and read its output while they still have access to any recorded conversation
+and Project. The saved run supplies those checks. Runs without the required
+ownership and target data are omitted after deletion, and their detail
+returns 404.
+
 ### Read Run Output
 
 The old `/scheduler/runs/output` path is not registered. Use:

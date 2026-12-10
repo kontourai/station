@@ -51,7 +51,9 @@ phone; the rest wait behind one overflow row (**{n} more · View all**, with
 **Dismiss all**). A repeat reads `{message} ×3`. See
 [troubleshoot with an agent](troubleshoot-in-app.md).
 On touch, a sideways swipe dismisses a transient toast. Approval and pairing
-cards keep their explicit dismiss. When the phone Inbox is open, it reserves
+cards keep their explicit dismiss. The toast close button stays at the top
+right as the message wraps. When an approval carries the exact request
+reference, **Inspect** opens its request dialog without sending a decision. When the phone Inbox is open, it reserves
 space for the displayed notification stack so the scope and search controls
 stay reachable. Taller stacks and the Inbox list scroll independently.
 
