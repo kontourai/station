@@ -34,6 +34,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { hasCapability } from '../capability';
 import {
+  addPluginLayoutApp,
   addPluginPaneApp,
   createPersonalLayout,
   deletePersonalLayout,
@@ -41,6 +42,7 @@ import {
   listPersonalLayouts,
   type PersonalLayoutCreateInput,
   type PersonalLayoutUpdateInput,
+  type PluginLayoutAppInput,
   type PluginPaneAppInput,
   promotePersonalLayout,
   reorderPersonalLayouts,
@@ -127,6 +129,41 @@ export function useAddPluginPaneAppMutation(
   return useMutation({
     mutationFn: async (input: PluginPaneAppInput) =>
       addPluginPaneApp(await _getApiBase(), input),
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: personalLayoutsKey() });
+      options?.onSuccess?.(data, variables);
+    },
+    onError: (error, variables) => {
+      options?.onError?.(error as Error, variables);
+    },
+  });
+}
+
+/**
+ * Whether the host can add a plugin layout as the caller's own app
+ * (`pluginLayoutApps`). `null`: its handshake could not be read.
+ */
+export function usePluginLayoutAppsCapability(enabled = true) {
+  return useApiQuery(
+    ['me', 'layouts', 'plugin-layout-apps', 'capability'],
+    async () => {
+      const handshake = await readPublicStationCapabilities(
+        await _getApiBase(),
+      );
+      return handshake ? hasCapability(handshake, 'pluginLayoutApps') : null;
+    },
+    { staleTime: 5 * 60_000, retry: false, enabled },
+  );
+}
+
+/** Add an installed plugin's layout as the caller's own app (#5462). */
+export function useAddPluginLayoutAppMutation(
+  options?: MutationOptions<LayoutConfig, PluginLayoutAppInput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: PluginLayoutAppInput) =>
+      addPluginLayoutApp(await _getApiBase(), input),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: personalLayoutsKey() });
       options?.onSuccess?.(data, variables);
@@ -277,5 +314,6 @@ export function usePromotePersonalLayoutMutation(
 export type {
   PersonalLayoutCreateInput,
   PersonalLayoutUpdateInput,
+  PluginLayoutAppInput,
   PluginPaneAppInput,
 };

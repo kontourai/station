@@ -1502,17 +1502,20 @@ export {
 export type {
   PersonalLayoutCreateInput,
   PersonalLayoutUpdateInput,
+  PluginLayoutAppInput,
   PluginPaneAppInput,
 } from './query-domains/personalLayouts.js';
 export {
   personalLayoutKey,
   personalLayoutsKey,
+  useAddPluginLayoutAppMutation,
   useAddPluginPaneAppMutation,
   useCreatePersonalLayoutMutation,
   useDeletePersonalLayoutMutation,
   usePersonalAppOrderCapability,
   usePersonalLayoutQuery,
   usePersonalLayoutsQuery,
+  usePluginLayoutAppsCapability,
   usePluginPaneAppsCapability,
   usePromotePersonalLayoutMutation,
   useReorderPersonalLayoutsMutation,

@@ -13,7 +13,7 @@ import {
   setClientOriginResolver,
   setClientRequestTimeout,
 } from '@kontourai/station-sdk/client';
-import { readActiveLocalStation } from './active-local-station.js';
+import { readActiveLocalStation } from '@kontourai/station-shared/active-local-station';
 import { DEFAULT_SERVER_PORT } from './helpers.js';
 import { createLocalSelfHealCredentialResolver } from './local-self-auth.js';
 import {

@@ -368,6 +368,21 @@ pane again opens the Board it already made. A pane whose every mode needs a
 project is refused, and a plugin the person cannot see answers as not
 installed. The person can rename or delete the Board like any other.
 
+A plugin layout is an app the same way. With the preview on, its row under
+**What it adds** also shows **Add to my apps**
+(`POST /api/me/layouts/from-plugin-layout`, gated on the `pluginLayoutApps`
+capability), and the install review asks **Where it goes**: your sidebar,
+checked by default, and optionally a project as a view. The Board keeps the
+layout's tabs and agents. A layout that needs a repository is offered only as a
+project view.
+
+An installed app's detail in **Apps › Library** reads the same facts Apps ›
+Discover shows, from your manifest and layouts (`GET /api/plugins` row `app`):
+its tab names, what it brings (agents, the distinct prompts its actions send,
+knowledge, required tool servers), the `capabilities` it declares in plain
+words, where its screen runs and where it can open. Station lists only what the
+manifest declares; it cannot see which SDK hooks your code calls.
+
 With the preview on, an app's row in the sidebar has the app's menu: **Open**,
 **Open beside chat**, **Add to a project as a view…** for a plugin that brings
 a layout, **Move up** and **Move down**, **Rename**, **About** (the plugin in

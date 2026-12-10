@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:https';
 import type { AddressInfo } from 'node:net';
+import { TAILSCALE_MACOS_APP_CLI } from '@kontourai/station-shared/tailscale';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
-import { TAILSCALE_MACOS_APP_CLI } from '../../tailscale/public-ingress-origin.js';
 import {
   createStationEndpointProbe,
   createTailscaleRunner,

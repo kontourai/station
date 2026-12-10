@@ -140,6 +140,7 @@ describe('public handshake capability flags (station#1095)', () => {
       cliSessionGroups: true,
       pluginAgentEngines: true,
       pluginPaneApps: true,
+      pluginLayoutApps: true,
       personalAppOrder: true,
       pluginRegistryAgentEngines: true,
     });
@@ -218,6 +219,7 @@ describe('public handshake capability flags (station#1095)', () => {
       cliSessionGroups: true,
       pluginAgentEngines: true,
       pluginPaneApps: true,
+      pluginLayoutApps: true,
       personalAppOrder: true,
       pluginRegistryAgentEngines: true,
     });

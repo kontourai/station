@@ -33,7 +33,12 @@ export function useCreateChatSession() {
       projectName?: string,
       execution?: ChatExecutionMetadata,
     ) => {
-      const sessionId = `${agentSlug}:${Date.now()}`;
+      const baseId = `${agentSlug}:${Date.now()}`;
+      const chats = activeChatsStore.getSnapshot();
+      let sessionId = baseId;
+      for (let suffix = 2; chats[sessionId]; suffix += 1) {
+        sessionId = `${baseId}:${suffix}`;
+      }
       initChat(sessionId, {
         agentSlug,
         agentName,
