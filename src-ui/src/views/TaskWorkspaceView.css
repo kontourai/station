@@ -1387,13 +1387,10 @@
   overflow-y: auto;
 }
 .task-room-rail-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-5);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
 }
-.task-room-rail-content > section > h3 {
+.task-room-rail-content__body > section > h3 {
   font-size: var(--k-text-sm);
   color: var(--k-text-faint);
   text-transform: uppercase;
@@ -1793,7 +1790,7 @@
   overflow-x: auto;
 }
 
-.task-room-rail-content :is(h1, h2, h3, h4, h5, h6) {
+.task-room-rail-content__body :is(h1, h2, h3, h4, h5, h6) {
   font-size: inherit;
   font-weight: 600;
   margin: 0;
@@ -2174,6 +2171,10 @@ fieldset.task-room-share {
 
 .task-room-share__popover p {
   margin-block: 0 var(--k-space-2);
+}
+
+.task-room-share__popover .inline-link {
+  font-size: var(--k-text-sm);
 }
 
 .task-overview {

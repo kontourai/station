@@ -4,6 +4,7 @@ import {
 } from '@kontourai/station-contracts/task-lane';
 import { StatusChip } from '../../components/StatusChip';
 import { TASK_TONE } from './taskStatusPresentation';
+import './TaskPullRequestChip.css';
 
 export function TaskPullRequestChip({
   facts,

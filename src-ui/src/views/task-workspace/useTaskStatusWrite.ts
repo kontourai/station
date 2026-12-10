@@ -1,5 +1,5 @@
 import {
-  TASK_STATUSES,
+  isTaskStatus,
   type TaskRecord,
   type TaskStatus,
   taskStatusLabel,
@@ -13,6 +13,7 @@ import {
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
+import { isRecord } from '../../utils/isRecord';
 
 function transitionRefusal(from: TaskStatus, to: TaskStatus) {
   return `This Task can't move from ${taskStatusLabel(from)} to ${taskStatusLabel(to)}.`;
@@ -42,17 +43,19 @@ export function useTaskStatusWrite(task: TaskRecord) {
     refusal(error, input) {
       if (!(error instanceof StationHttpError) || error.persisted !== false)
         return undefined;
+      const details = isRecord(error.details) ? error.details : {};
       return {
         said:
           error.code === 'task_status_locked'
             ? "Status can't change while this Task starts."
             : error.code === 'task_status_transition_refused'
               ? transitionRefusal(
-                  TASK_STATUSES.find(
-                    (from) =>
-                      transitionRefusal(from, input.to) === error.message,
-                  ) ?? input.from,
-                  input.to,
+                  typeof details.from === 'string' && isTaskStatus(details.from)
+                    ? details.from
+                    : input.from,
+                  typeof details.to === 'string' && isTaskStatus(details.to)
+                    ? details.to
+                    : input.to,
                 )
               : 'Station refused the status change.',
         retryable: error.code === 'task_status_locked',

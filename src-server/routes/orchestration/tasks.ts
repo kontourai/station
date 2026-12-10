@@ -2724,6 +2724,7 @@ export function createTaskRoutes(
             success: false,
             code: 'task_status_transition_refused',
             persisted: false,
+            details: { from: error.from, to: error.to },
             error: `This Task can't move from ${taskStatusLabel(error.from)} to ${taskStatusLabel(error.to)}.`,
           },
           409,

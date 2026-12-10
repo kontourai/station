@@ -566,7 +566,7 @@ describe('ProjectTasksSection', () => {
       const lane = within(screen.getByRole('group', { name: 'Task lanes' }));
       expect(
         lane
-          .getByRole('button', { name: 'To do 1' })
+          .getByRole('button', { name: 'To do · 1' })
           .getAttribute('aria-pressed'),
       ).toBe('true');
       expect(screen.getByRole('link', { name: 'Existing task' })).toBeTruthy();
@@ -598,6 +598,7 @@ describe('ProjectTasksSection', () => {
       new StationHttpError(409, "This Task can't move from Blocked to Done.", {
         code: 'task_status_transition_refused',
         persisted: false,
+        details: { from: 'blocked', to: 'done' },
       }),
     );
     render(<ProjectTasksSection slug="project-alpha" presentation="board" />);

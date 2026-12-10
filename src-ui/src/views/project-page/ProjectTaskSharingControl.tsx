@@ -17,6 +17,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
+import '../../components/InlineLink.css';
 import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
@@ -203,10 +204,13 @@ function ProjectTaskSharingControlInner({
         >
           <p id={reasonId}>{reason}</p>
           {fix === 'sharing-settings' && (
-            <a href="/settings?view=system">Sharing settings</a>
+            <a className="inline-link" href="/settings?view=system">
+              Sharing settings
+            </a>
           )}
           {fix === 'project-people' && (
             <a
+              className="inline-link"
               href={`/projects/${encodeURIComponent(slug)}/settings?section=people`}
             >
               Project settings › People
@@ -225,7 +229,12 @@ function ProjectTaskSharingControlInner({
             </Button>
           )}
           {typeof fix === 'object' && (
-            <a href={fix.signInUrl} target="_blank" rel="noopener noreferrer">
+            <a
+              className="inline-link"
+              href={fix.signInUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               Sign in
             </a>
           )}

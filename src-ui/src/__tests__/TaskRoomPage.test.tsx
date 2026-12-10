@@ -183,6 +183,23 @@ test('header edits the title and offers only permitted status transitions, shari
   fireEvent.click(screen.getByRole('menuitem', { name: 'Task details' }));
   expect(details).toHaveBeenCalledOnce();
 });
+test('the status menu omits moves within the current board group', () => {
+  mount(
+    <TaskRoomHeader
+      task={{ ...task, status: 'verification' }}
+      projectId="project-1"
+      projectSlug="project"
+      onDetails={vi.fn()}
+    />,
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Status: .*Change status$/ }),
+  );
+  expect(
+    screen.getAllByRole('menuitem').map((item) => item.textContent),
+  ).toEqual(['In progress', 'Done', 'Blocked', 'Canceled']);
+});
+
 test('Cancel from the status menu keeps the Task until confirmed', async () => {
   mount(
     <TaskRoomHeader
@@ -332,28 +349,47 @@ test('Done and Starting explain why the status cannot change', () => {
   ).toBeTruthy();
 });
 
-test('a non-persisted transition refusal reports Not saved and keeps the status', async () => {
-  mocks.status.mockRejectedValue(
-    new StationHttpError(409, 'opaque transport detail', {
-      code: 'task_status_transition_refused',
-      persisted: false,
-    }),
-  );
-  mount(
-    <TaskRoomHeader
-      task={task}
-      projectId="project-1"
-      projectSlug="project"
-      onDetails={vi.fn()}
-    />,
-  );
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Status: In progress. Change status' }),
-  );
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Blocked' }));
-  expect(await screen.findByText('Not saved')).toBeTruthy();
-  expect(
-    screen.getByRole('button', { name: 'Status: In progress. Change status' }),
-  ).toBeTruthy();
-  expect(screen.queryByText('opaque transport detail')).toBeNull();
-});
+test.each([
+  [{ from: 'review', to: 'blocked' }, 'In review'],
+  [undefined, 'In progress'],
+  [{ from: 'fixture private detail', to: 'blocked' }, 'In progress'],
+])(
+  'a transition refusal uses valid status codes (%j) and keeps the displayed status',
+  async (details, from) => {
+    mocks.status.mockRejectedValue(
+      new StationHttpError(409, "This Task can't move from Done to Blocked.", {
+        code: 'task_status_transition_refused',
+        persisted: false,
+        details,
+      }),
+    );
+    mount(
+      <TaskRoomHeader
+        task={task}
+        projectId="project-1"
+        projectSlug="project"
+        onDetails={vi.fn()}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Status: In progress. Change status',
+      }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Blocked' }));
+    expect(await screen.findByText('Not saved')).toBeTruthy();
+    expect(
+      screen.getByText(
+        `It said: This Task can't move from ${from} to Blocked.`,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Status: In progress. Change status',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(/This Task can't move from Done to Blocked\./),
+    ).toBeNull();
+  },
+);

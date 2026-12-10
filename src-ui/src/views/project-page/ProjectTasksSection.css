@@ -38,10 +38,12 @@
 }
 
 .project-task-board[data-layout="swipe"] .segmented__option {
+  flex: 1 0 auto;
   min-height: 44px;
   padding-inline: var(--k-space-2);
 }
 
 .project-tasks-section__needs-you {
+  min-height: var(--st-control-h);
   white-space: nowrap;
 }

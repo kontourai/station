@@ -2,13 +2,13 @@ import {
   canTransitionTaskStatus,
   TASK_STATUSES,
   type TaskRecord,
+  type TaskStatus,
   taskStatusLabel,
 } from '@kontourai/station-contracts/task-graph';
 import {
   TASK_BOARD_LANES,
   TASK_BOARD_SHELVES,
   type TaskLaneDerivation,
-  taskBoardGroupLabel,
   taskBoardPlacement,
 } from '@kontourai/station-contracts/task-lane';
 import { mutateJson, readEnvelopeOrThrow } from '@kontourai/station-sdk';
@@ -245,22 +245,27 @@ export function TaskRoomHeader({
     </>
   );
 }
+
+function statusGroup(status: TaskStatus) {
+  const placement = taskBoardPlacement(status);
+  return placement.kind === 'lane' ? placement.lane : placement.shelf;
+}
+
 function TaskStatusControl({ task }: { task: TaskRecord }) {
   const status = useTaskStatusWrite(task);
   const terminal = useConfirmTerminalStatus();
   const label = taskStatusLabel(task.status);
   const ended = task.status === 'done' || task.status === 'canceled';
-  const placement = taskBoardPlacement(task.status);
-  const currentGroup =
-    placement.kind === 'lane' ? placement.lane : placement.shelf;
+  const currentGroup = statusGroup(task.status);
   const moves = [...TASK_BOARD_LANES, ...TASK_BOARD_SHELVES].flatMap(
     (group) => {
+      if (group === currentGroup) return [];
       const target = TASK_STATUSES.find(
         (candidate) =>
-          taskStatusLabel(candidate) === taskBoardGroupLabel(group) &&
+          statusGroup(candidate) === group &&
           canTransitionTaskStatus(task.status, candidate),
       );
-      if (!target || taskStatusLabel(target) === label) return [];
+      if (!target) return [];
       return [
         {
           key: target,

@@ -116,11 +116,8 @@
   font-size: var(--k-text-sm);
 }
 
-.task-pr-chip {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
+.task-card > .inline-link {
+  font-size: var(--k-text-sm);
 }
 
 .project-task-board[data-phone] button,

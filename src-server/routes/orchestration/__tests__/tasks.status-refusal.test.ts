@@ -8,7 +8,7 @@ import { createTaskRoutes } from '../tasks.js';
 
 const makeTempDir = trackTempDirs();
 
-test('a forbidden move and a reserved Task give fixed, non-persisted 409 refusals', async () => {
+test('a forbidden move gives both status codes and both 409 refusals leave the store unchanged', async () => {
   const home = makeTempDir('task-status-refusal-');
   const path = join(home, 'task-graph.json');
   const graph = new TaskGraphService(home, {
@@ -65,6 +65,7 @@ test('a forbidden move and a reserved Task give fixed, non-persisted 409 refusal
     success: false,
     persisted: false,
     code: 'task_status_transition_refused',
+    details: { from: 'canceled', to: 'in_progress' },
     error: "This Task can't move from Canceled to In progress.",
   });
   const lock = await change(starting.id);

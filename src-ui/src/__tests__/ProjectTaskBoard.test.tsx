@@ -360,12 +360,12 @@ describe('ProjectTaskBoard', () => {
       );
       expect(
         screen
-          .getByRole('button', { name: 'In review 1' })
+          .getByRole('button', { name: 'In review · 1' })
           .getAttribute('aria-pressed'),
       ).toBe('true');
       expect(lane('In review').hasAttribute('inert')).not.toBe(true);
       expect(lane('To do').hasAttribute('inert')).toBe(true);
-      fireEvent.click(screen.getByRole('button', { name: 'Done 0' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Done · 0' }));
       expect(lane('Done').hasAttribute('inert')).not.toBe(true);
     } finally {
       vi.unstubAllGlobals();

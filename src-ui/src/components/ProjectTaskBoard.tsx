@@ -34,6 +34,7 @@ import { Button } from './Button';
 import { Count } from './Count';
 import { UnconfirmedDeliveryFlag } from './chat-dock/ChatDockInboxRows';
 import { DisclosureToggle } from './DisclosureToggle';
+import './InlineLink.css';
 import { Empty } from './state';
 import { Tag } from './Tag';
 import { WriteOutcome } from './WriteOutcome';
@@ -228,7 +229,7 @@ export function ProjectTaskBoard({
             id,
             label: (
               <>
-                {label} <Count value={taskIds.length} quiet />
+                <span>{label} ·</span> <Count value={taskIds.length} quiet />
               </>
             ),
           }))}
@@ -455,7 +456,12 @@ function TaskCard({
         />
       ) : null}
       {list ? (
-        <a href={href} onClick={open} aria-label={`Open Task: ${task.title}`}>
+        <a
+          className="inline-link"
+          href={href}
+          onClick={open}
+          aria-label={`Open Task: ${task.title}`}
+        >
           Open Task
         </a>
       ) : (
