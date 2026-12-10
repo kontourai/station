@@ -209,13 +209,15 @@ test('a crashed Chat pane names the conversation, shows the error, and goes back
   expect(details?.textContent).not.toMatch(/\/(?:Users|home|private)\//);
   expect(details?.textContent).not.toMatch(/[a-z]+:\/\//);
 
-  // Close clears the open conversation and remounts the pane without it.
   const recovery = within(within(failure).getByRole('alert')).getAllByRole(
     'button',
   );
   expect(recovery).toHaveLength(1);
-  expect(recovery[0]?.textContent).toBe('Close this chat');
-  fireEvent.click(recovery[0]!);
+  expect(recovery[0]?.textContent).toBe('Retry');
+  // Close clears the open conversation and remounts the pane without it.
+  fireEvent.click(
+    within(failure).getByRole('button', { name: 'Close this chat' }),
+  );
   await waitFor(() => {
     expect(screen.queryByTestId('chat-list')).not.toBeNull();
   });

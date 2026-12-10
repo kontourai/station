@@ -45,7 +45,6 @@ export function ambientChatPaneFailureContext():
         }
       },
     },
-    retryAlongsideBack: true,
     dismiss,
   };
 }

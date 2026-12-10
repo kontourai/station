@@ -38,8 +38,6 @@ export interface WorkspacePaneFailureContext {
   back?: { label: string; onBack: () => void };
   /** Keep Retry as the main recovery when Back leaves the current surface. */
   preferRetry?: boolean;
-  /** Offer Retry alongside the primary Back action for recoverable crashes. */
-  retryAlongsideBack?: boolean;
   /**
    * The pane's own chrome goes with its renderer, so an owner whose chrome
    * could minimize it offers that here instead (e.g. collapse the chat dock).
@@ -158,9 +156,6 @@ export function WorkspacePaneFailure({
         />
         {context?.preferRetry && back && (
           <Button onClick={back.onBack}>{back.label}</Button>
-        )}
-        {context?.retryAlongsideBack && primaryBack && (
-          <Button onClick={onRetry}>Retry</Button>
         )}
         {/* Inside the card, under its actions: the raw error belongs to
             this failure, not to the page around it. */}
