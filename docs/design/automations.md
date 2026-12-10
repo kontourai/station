@@ -182,25 +182,48 @@ cannot take the next turn) has its own thread id, and the mark does not follow
 it. No turn runs there: a step never continues in a successor, and a successor
 inherits the Task's binding, so every turn sent to it, a person's included,
 finds no intent for that Session and is refused. A person who wants to go on
-starts new work instead. The chat surfaces withhold the actions that would
-continue an automation Task's work in another conversation (another Agent, a
-context reset, an engine change) and the Task's Dispatch and board Start,
-because the rule's approval and budget apply to that one conversation.
+starts new work instead. The rule's approval and budget apply to that one
+conversation. So the chat surfaces withhold what would continue the Task's
+work in another conversation. That is another Agent, a context reset, an
+engine change, and the Task's Dispatch and board Start.
 
-A chat started by an automation rule cannot be forked, opened as a side chat,
-or turned into a new chat or Task while it is marked as having read
-untrusted content. A rule that admits only inside authors starts unmarked
-chats, which keep these actions, and a person who clears the mark restores
-them. Station refuses each such copy itself, whatever the preview state and
-whatever the client: the conversation fork route answers 403
-`conversation_fork_automation_held` (which also covers edit and resend and
-side chats); Task shaping from the chat, adding a reference to it to another
-Task, and minting a share link for it answer 403 `automation_chat_held`. A
-reference to the rule's own Task is allowed. `GET
-/api/orchestration/sessions/:threadId/automation-hold` returns `{ ruleStarted,
-held }` for a Session the caller can read, and the chat menus, message
-actions and Details follow it. **New chat from this message** is withheld only
-in the client, because it sends nothing that names the source conversation.
+A chat started by an automation rule is held while it is marked as having
+read untrusted content: its content stays in that conversation. A rule that
+admits only inside authors starts unmarked chats, which are not held, and a
+person who clears the mark lifts the hold. Station decides it from the
+conversation's own record: its Session's Task binding and that Task's
+`createdBy`. If the Task is deleted, the rule's own record of the start keeps
+the chat held. Station refuses each copy itself, whatever the preview state
+and whatever the client:
+
+- The conversation fork route answers 403 `conversation_fork_automation_held`
+  once the caller's read of the source is confirmed. That covers edit and
+  resend and side chats.
+- Task shaping from the chat answers 403 `automation_chat_held`. So do adding
+  a reference to it to another Task, and minting a share link for it. A
+  reference to the rule's own Task is allowed.
+- A handoff to another Station answers the same, after the caller's read.
+
+**New chat from this message** and **Save to Project** are withheld only in
+the client. The first sends nothing that names the source conversation. The
+second creates a Task from what the person typed, then links it back to the
+chat, and that link is refused.
+
+Another conversation's Agent does not read a held chat. Each route that
+returns a conversation's content to a Station Control caller asks
+`heldFrom(target, caller)` once the caller's ordinary read is admitted. When
+the target is held and is not the caller's own conversation, it answers 403
+`automation_chat_held`. Searches leave the held chat's rows out. A row
+without a snippet would still tell the caller what the chat contains, because
+it matched. A caller-less Agent request cannot show the
+chat is its own, so it is refused too. A person in the app and Station's own
+server code are never refused.
+
+`GET /api/orchestration/sessions/:threadId/automation-hold` returns
+`{ ruleStarted, held }` for a Session the caller can read. The chat menus,
+message actions and Details follow it. Only a Task's dispatched Session can
+be one a rule started. So the client asks only for a Session whose id has a
+Task's shape (`isTaskSessionIdShape`), or for the chat the Task view shows.
 The Settings source row counts only the streams armed now, never the
 source-wide outcome.
 

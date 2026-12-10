@@ -1127,18 +1127,42 @@ refused. This is Station proposal acceptance, not a Builder Kit gate receipt. Se
 
 ### A chat an automation rule started
 
-A chat started by an automation rule cannot be forked, opened as a side chat,
-or turned into a new chat or Task while it is marked as having read untrusted
-content, because the rule's approval and budget apply to that one
-conversation. Station refuses these whatever the Feature Preview state:
-`shapingSource` naming such a chat, a Task reference to it on any Task but the
-rule's own, and a share link for one of its answers each answer 403
-`{ success: false, code: "automation_chat_held", error }`. A caller who
-cannot read the chat gets the route's own answer instead. A chat from a rule
-that admits only inside authors is not held.
+A chat started by an automation rule is held while it is marked as having
+read untrusted content. The rule's approval and budget apply to that one
+conversation, so its content stays in it. Station refuses these for a held
+chat, whatever the Feature Preview state:
+
+- `shapingSource` naming the chat, a Task reference to it on any Task but the
+  rule's own, and a share link for one of its answers. Each answers 403
+  `{ success: false, code: "automation_chat_held", error }`, with `error`
+  set to `AUTOMATION_CHAT_HELD_MESSAGE`. A caller who cannot read the chat
+  gets the route's own answer instead.
+- `POST /api/environments/peers/:id/conversation-handoffs` for the chat. It
+  answers the same 403 once the caller's read of the chat is confirmed. It
+  sends nothing to the peer.
+- A Station Control caller from another conversation reading the chat or
+  sending it work. These answer 403 `automation_chat_held` with
+  `AUTOMATION_CHAT_HELD_READ_MESSAGE`, after the caller's ordinary read is
+  admitted:
+  - `GET /api/conversations/:id/read`;
+  - `GET /agents/:slug/conversations/:id/messages`;
+  - `GET /api/orchestration/session-activity/:sessionId/digest`;
+  - `POST /api/search/read-message`;
+  - `GET /api/orchestration/sessions/:threadId/turns/:turnId/assessment/target`;
+  - `POST /api/orchestration/session-control/send`;
+  - `POST /api/orchestration/chat` naming the chat's `conversationId`.
+- In that caller's searches, `GET /api/conversations/work/search` and
+  `POST /api/search` leave the chat's rows out, so no snippet of it is
+  returned.
+
+The chat's own Agent, a person in the app and Station itself are not refused.
+A request from an Agent with no caller identity is refused, because it cannot
+show the chat is its own. A chat from a rule that admits only inside authors
+is not marked at start, so it is not held.
 
 `GET /api/orchestration/sessions/:threadId/automation-hold` returns
-`{ ruleStarted, held }` for a Session the caller can read and 404 otherwise.
+`{ ruleStarted, held }` for a Session the caller can read. Otherwise it
+returns 404.
 `ruleStarted` says an automation rule started the Session's Task; `held` says
 the copies above are refused.
 
@@ -3389,10 +3413,11 @@ anything is read or saved, and an agent credential that sends it is refused 403
 for every caller. A source that is itself a side chat is refused 409
 `conversation_fork_side_chat_of_side_chat`, after the source has been read as the
 caller; a conversation with 50 side chats refuses the next 409
-`conversation_fork_side_chat_limit`. A source that an automation rule
-started and that is marked as having read untrusted content is refused 403
-`conversation_fork_automation_held`, for a fork, a side chat and an edit and
-resend alike, whatever the preview state. Fork provenance carries the marker on the
+`conversation_fork_side_chat_limit`. A held source, one an automation rule
+started that is marked as having read untrusted content, is refused 403
+`conversation_fork_automation_held` after the source has been read as the
+caller. That covers a fork, a side chat and an edit and resend alike, whatever
+the preview state. Fork provenance carries the marker on the
 conversation list rows and in the conversation point read, and only while the
 preview is on; `read_conversation` and every other read return an ordinary
 fork's provenance and never the marker. With the preview off those two reads do

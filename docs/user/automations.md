@@ -476,12 +476,15 @@ repository start the rule. Such a rule:
 A Task opened by an outside author shows **Untrusted content** under
 **Details → Started by automation**, with the item's repository, number, link
 and author, and for a pull request whether it is a draft and from a fork. The
-same marker shows on the chat's approval prompts and on its approval rows in
-the inbox, for as long as the chat is marked.
+same marker shows on the chat's approval prompts, including the phone's
+approval sheet. It also shows where one of its approvals is answered away from
+the chat: the inbox row, the attention card, the notification list and the
+request details. It shows for as long as the chat is marked.
 
 The card for a proposed item rule says, in its warning style, who outside the
-repository can start it, and that each run starts marked as having read
-untrusted content.
+repository can start it, up to the rule's hourly limit. It says the Agent will
+read what they wrote, and that each run starts marked as having read untrusted
+content.
 
 An Agent can propose an item rule, but the proposal must name the author
 association. A proposal without it is refused with the field to add. An
@@ -497,13 +500,25 @@ rule's approval and budget apply to that one conversation.
 - The Task's **Dispatch** button is disabled and says why. Its board card
   offers **Open Task** instead of **Start**.
 
-While the chat is marked as having read untrusted content, it cannot be
-forked, opened as a side chat, or turned into a new chat or Task. Fork, edit
-and resend, side chat, **New chat from this message**, **New Task from this**,
-**Add to Task**, **Share** and **Save to Project** are not offered, and Station
-refuses them if asked directly. These hold whether or not the preview is on.
-A chat started by a rule that admits only `OWNER`, `MEMBER` and `COLLABORATOR`
-is not marked, and keeps these actions.
+While the chat is marked as having read untrusted content, its content stays
+in it. These hold whether or not the preview is on:
+
+- Fork, edit and resend, and side chat are not offered. Station refuses them
+  if asked directly.
+- **New Task from this**, **Add to Task** and **Share** are not offered.
+  Station refuses them if asked directly.
+- **New chat from this message** and **Save to Project** are not offered.
+  Station refuses to link another Task back to the chat.
+- Another chat's Agent can't read the chat, find its messages in a search, or
+  send it work. The chat's own Agent still reads it.
+- The chat can't be handed off to another Station.
+
+You can still open and read the chat yourself.
+
+This applies to a chat that Station marked when its rule started it. Station
+marks a chat at start only for a rule that lets authors from outside the
+repository start it. A chat started by a rule that admits only `OWNER`, `MEMBER` and
+`COLLABORATOR` is not marked at start, and keeps these actions.
 
 ### Request cost
 
