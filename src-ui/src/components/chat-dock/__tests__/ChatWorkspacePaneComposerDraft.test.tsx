@@ -1074,6 +1074,7 @@ test.each([
 test('closing a linked phone reader after a fragment does not replay the opening slide', async () => {
   dockProbe.mobile = true;
   openChatA();
+  window.history.replaceState(window.history.state, '', '/');
   navigationStore.navigate('/', { chat: 'chat-a', dock: 'open' });
   renderDockedPane();
   await screen.findByRole('textbox', { name: 'Chat composer' });
@@ -1101,15 +1102,19 @@ test('closing a linked phone reader after a fragment does not replay the opening
     );
     slide.mockClear();
 
+    const linkedUrl = window.location.href;
     act(() => {
       window.location.hash = 'anything';
     });
     await flushHistory();
+    expect(window.location.href).toBe(`${linkedUrl}#anything`);
     const mac = /mac/i.test(navigator.platform);
     fireEvent.keyDown(document.body, { key: 'x', metaKey: mac, ctrlKey: !mac });
-    expect(
-      new URLSearchParams(window.location.search).get('surface'),
-    ).toBeNull();
+    await waitFor(() =>
+      expect(
+        new URLSearchParams(window.location.search).get('surface'),
+      ).toBeNull(),
+    );
     await screen.findByRole('textbox', { name: 'Chat composer' });
     await act(
       () => new Promise<void>((done) => requestAnimationFrame(() => done())),
@@ -2268,33 +2273,31 @@ test('an Inbox row without its execution Session opens the recovery notice', asy
     transcript: { available: false, owner: 'runtime' },
     canContinue: false,
     answerability: { answerable: true },
-    recoveryActions: ['retry'],
+    recoveryActions: ['retry', 'start-new'],
   };
   const fetchBefore = globalThis.fetch;
+  const openRead = vi.fn(async () =>
+    Response.json({ success: true, data: resolution }),
+  );
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
       String(input).endsWith(`/api/conversations/${id}/open`)
-        ? Promise.resolve(Response.json({ success: true, data: resolution }))
+        ? openRead()
         : fetchBefore(input, init),
     ),
   );
   try {
     navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
     renderDockedPane();
-    act(() => {
-      addSavedConversation();
-      paneQueryClient!.setQueryData(conversationQueries.inventory().queryKey, {
-        pages: [{ items: [conversation], hasMore: false }],
-        pageParams: [undefined],
-      });
-    });
+    act(addSavedConversation);
     const inbox = await screen.findByRole('complementary', { name: 'Chats' });
     fireEvent.click(
       await within(inbox).findByRole('button', {
         name: /^Saved conversation\b/,
       }),
     );
+    await waitFor(() => expect(openRead).toHaveBeenCalledOnce());
     const readOnly = await screen.findByText('This chat is read-only.');
     expect(readOnly.getAttribute('title')).toBe('Saved conversation');
     expect(isInaccessible(readOnly)).toBe(false);

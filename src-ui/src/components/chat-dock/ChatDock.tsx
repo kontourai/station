@@ -3781,14 +3781,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         return 'cancelled';
       if (!agentsLoaded || !agents.some((agent) => agent.slug === agentSlug))
         return false;
+      const title = activation?.conversationTitle;
       return openSavedConversationForDock(
-        inventoryById.get(id) ?? id,
+        title === undefined ? id : { id, title },
         activation?.isCurrent,
         false,
         activation,
       );
     },
-    [agents, agentsLoaded, inventoryById, openSavedConversationForDock],
+    [agents, agentsLoaded, openSavedConversationForDock],
   );
   const retryActiveConversationOpen = useCallback(async () => {
     if (!activeSession?.conversationId) return;
