@@ -504,7 +504,10 @@ test.describe('Schedule Page', () => {
     await dialog
       .getByLabel('Instructions')
       .fill('Check the service without duplicating my agent');
-    await dialog.getByRole('button', { name: 'Exact interval' }).click();
+    await dialog
+      .getByRole('group', { name: 'Repeats', exact: true })
+      .getByRole('button', { name: 'Every', exact: true })
+      .click();
     await dialog.getByLabel('Interval value').fill('17');
     await dialog.getByLabel('Interval unit').selectOption('minutes');
     await dialog
@@ -513,9 +516,10 @@ test.describe('Schedule Page', () => {
     await expect(page).toHaveURL(/\/customize\/providers$/);
     await expect(dialog).not.toBeVisible();
     await page
-      .getByRole('button', { name: 'My local model', exact: true })
+      .getByRole('link', { name: 'My local model', exact: true })
       .click();
     await expect(page).toHaveURL(/\/customize\/providers\/existing-model$/);
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await page
       .getByRole('textbox', { name: 'Base URL', exact: true })
       .fill('http://127.0.0.1:11435');
@@ -637,9 +641,7 @@ test.describe('Schedule Page', () => {
       .getByRole('link', { name: 'Weekly brief', exact: true })
       .click();
     await expect(page).toHaveURL(/\/automations\/weekly-brief$/);
-    await expect(
-      page.getByText('Summarize weekly work and risks'),
-    ).toBeVisible();
+    await expect(page.getByText(instructions)).toBeVisible();
     await page
       .locator('#station-main')
       .getByRole('link', { name: 'Automations', exact: true })

@@ -8,6 +8,7 @@ import type {
   ProjectSharedTaskSummary,
 } from '@kontourai/station-contracts/project-shared-task';
 import type { ProjectTaskRoomBrowserHistory } from '@kontourai/station-contracts/project-task-room-browser';
+import { isSessionLifecycleStateAtRest } from '@kontourai/station-contracts/session-lifecycle';
 import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import { expect } from '@playwright/test';
 import {
@@ -211,6 +212,22 @@ test('Activity uses the shared record composer and immediate turn interrupt', as
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),
   ).toContainText('Activity retains the same Markdown and composer.');
+  await expect
+    .poll(
+      async () => {
+        const { data } = await stationJson<{
+          data: OrchestrationSessionSummary[];
+        }>(stations.source, '/api/orchestration/sessions/read-model');
+        const lifecycle = data.find(
+          (session) => session.threadId === accepted.data.sessionId,
+        )?.lifecycleState;
+        return (
+          lifecycle !== undefined && isSessionLifecycleStateAtRest(lifecycle)
+        );
+      },
+      { timeout: 45_000 },
+    )
+    .toBe(true);
   await page.goto(
     new URL(
       activityDeepLink({ sessionId: accepted.data.sessionId }),

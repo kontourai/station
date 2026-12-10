@@ -131,10 +131,13 @@ test.describe('Project layout render storm', () => {
       await seedRenderStormRoutes(page);
       await page.goto('/projects/dev/layouts/code?chat=conv-1');
 
-      await expect(
-        page.getByRole('region', { name: 'Chat', exact: true }),
-      ).toBeVisible();
+      // The phone Coding workspace opens on Chat, then drills into Files.
+      const chat = page
+        .getByRole('main')
+        .getByRole('region', { name: 'Chat dock', exact: true });
+      await expect(chat).toBeVisible({ timeout: 20_000 });
       await selectCodingPane(page, 'Files');
+      await expect(chat).toBeHidden();
       await expect(
         page.getByRole('searchbox', { name: 'Filter files', exact: true }),
       ).toBeVisible();

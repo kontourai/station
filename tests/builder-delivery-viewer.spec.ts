@@ -16,16 +16,28 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import {
+  seedE2EFirstRunDecision,
+  seedE2EUsageTelemetryDisclosure,
+} from '../scripts/run-e2e-suite.mjs';
 import { authenticatedE2EFetch } from './helpers/authenticated-request';
-import { resolveE2EApiBase } from './helpers/e2e-target';
+import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import {
   buildExamplePlugin,
   installPluginWithConsent,
 } from './helpers/install-plugin';
+import {
+  allocateLiveStation,
+  type LiveStation,
+  prepareLiveStationBuild,
+  startStation,
+  stationRootForLiveHome,
+  stopStation,
+} from './helpers/live-station-task';
+import { pairBrowser } from './live/helpers/station-instance.mjs';
 
 const projectDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pluginDir = join(projectDir, 'examples', 'builder-delivery-viewer');
-const api = resolveE2EApiBase();
 const plugin = 'builder-delivery-viewer';
 const project = 'builder-viewer-e2e';
 const secondProject = 'builder-viewer-e2e-second';
@@ -103,25 +115,32 @@ function validBundle() {
     events: [],
   };
 }
-async function remove() {
-  for (const slug of [project, secondProject])
-    await authenticatedE2EFetch(`${api}/api/projects/${slug}`, {
-      method: 'DELETE',
-    }).catch(() => undefined);
-  await authenticatedE2EFetch(`${api}/api/plugins/${plugin}`, {
-    method: 'DELETE',
-  }).catch(() => undefined);
-}
-
 test.describe('Builder Delivery Viewer plugin', () => {
   test.describe.configure({ mode: 'serial' });
-  // The plugin build alone is allowed 120s below; Playwright's default 30s
-  // hook timeout cut the whole beforeAll off well before that on a cold
-  // tsx/esbuild cache. Budget the hook to cover its own declared build cap.
+  let live: LiveStation;
+  let fixtureEnv: NodeJS.ProcessEnv;
+  const fixtureFetch = (path: string, init: RequestInit) =>
+    authenticatedE2EFetch(`${live.api}${path}`, init, fixtureEnv);
+
   test.beforeAll(async () => {
-    test.setTimeout(180_000);
+    test.setTimeout(480_000);
     buildExamplePlugin(pluginDir, 120_000);
-    await remove();
+    live = await allocateLiveStation(
+      'station-builder-viewer-',
+      'builder-viewer',
+    );
+    await prepareLiveStationBuild(live);
+    await startStation(live, false, {
+      logFile: test.info().outputPath('builder-viewer-station.log'),
+    });
+    const credential = readE2EOperatorCredential(live.home);
+    fixtureEnv = {
+      PW_BASE_URL: live.ui,
+      PW_API_BASE_URL: live.api,
+      STATION_E2E_HOST_CREDENTIAL: credential,
+    };
+    await seedE2EFirstRunDecision(live.api, credential);
+    await seedE2EUsageTelemetryDisclosure(live.api, credential);
     workspace = mkdtempSync(join(tmpdir(), 'builder-viewer-e2e-'));
     const artifact = join(workspace, '.kontourai', 'flow-agents', 'demo');
     mkdirSync(artifact, { recursive: true });
@@ -245,11 +264,14 @@ test.describe('Builder Delivery Viewer plugin', () => {
       }),
     );
     secondBefore = digestTree(secondWorkspace);
-    expect((await installPluginWithConsent(api, pluginDir)).success).toBe(true);
+    expect(
+      (await installPluginWithConsent(live.api, pluginDir, { env: fixtureEnv }))
+        .success,
+    ).toBe(true);
     expect(
       (
         await (
-          await authenticatedE2EFetch(`${api}/api/projects`, {
+          await fixtureFetch('/api/projects', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -264,7 +286,7 @@ test.describe('Builder Delivery Viewer plugin', () => {
     expect(
       (
         await (
-          await authenticatedE2EFetch(`${api}/api/projects`, {
+          await fixtureFetch('/api/projects', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -279,8 +301,8 @@ test.describe('Builder Delivery Viewer plugin', () => {
     expect(
       (
         await (
-          await authenticatedE2EFetch(
-            `${api}/api/projects/${secondProject}/layouts/from-plugin`,
+          await fixtureFetch(
+            `/api/projects/${secondProject}/layouts/from-plugin`,
             {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -293,24 +315,41 @@ test.describe('Builder Delivery Viewer plugin', () => {
     expect(
       (
         await (
-          await authenticatedE2EFetch(
-            `${api}/api/projects/${project}/layouts/from-plugin`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ plugin }),
-            },
-          )
+          await fixtureFetch(`/api/projects/${project}/layouts/from-plugin`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ plugin }),
+          })
         ).json()
       ).success,
     ).toBe(true);
   });
   test.afterAll(async () => {
-    await remove();
-    if (workspace) rmSync(workspace, { recursive: true, force: true });
-    if (secondWorkspace)
-      rmSync(secondWorkspace, { recursive: true, force: true });
+    test.setTimeout(180_000);
+    try {
+      if (live) {
+        await stopStation(live);
+        rmSync(stationRootForLiveHome(live.home), {
+          recursive: true,
+          force: true,
+        });
+      }
+    } finally {
+      if (workspace) rmSync(workspace, { recursive: true, force: true });
+      if (secondWorkspace)
+        rmSync(secondWorkspace, { recursive: true, force: true });
+    }
   });
+
+  test.beforeEach(async ({ page }) => {
+    await pairBrowser(page, {
+      root: process.cwd(),
+      instance: live.instance,
+      serverPort: live.serverPort,
+      uiOrigin: live.ui,
+    });
+  });
+
   test('grants plugin.server trusted access via host approval', async ({
     page,
   }) => {
@@ -318,7 +357,7 @@ test.describe('Builder Delivery Viewer plugin', () => {
     // serverModule routes are trusted-tier: install leaves `plugin.server`
     // pending consent, so the viewer's data fetch 403s until the host
     // approval flow runs. Same walk as fieldwork-review.spec.ts.
-    await page.goto('/plugins');
+    await page.goto(`${live.ui}/plugins`);
     await page.getByText('Builder Delivery Viewer', { exact: true }).click();
     await page
       .getByRole('button', { name: 'Review request', exact: true })
@@ -370,7 +409,9 @@ test.describe('Builder Delivery Viewer plugin', () => {
       });
     });
     try {
-      await page.goto(`/projects/${project}/layouts/builder-delivery`);
+      await page.goto(
+        `${live.ui}/projects/${project}/layouts/builder-delivery`,
+      );
       // Cold extension admission and its first data read are separate visible
       // stages. Both must finish; neither borrows the other's action budget.
       await expect(
@@ -422,7 +463,9 @@ test.describe('Builder Delivery Viewer plugin', () => {
         body: JSON.stringify({ success: false, error: 'proof failure' }),
       }),
     );
-    await page.goto(`/projects/${secondProject}/layouts/builder-delivery`);
+    await page.goto(
+      `${live.ui}/projects/${secondProject}/layouts/builder-delivery`,
+    );
     await expect(
       page
         .getByText('Loading Builder sessions…', { exact: true })

@@ -4,6 +4,7 @@ import type {
   AccountPreferencesView,
 } from '@kontourai/station-contracts/account-preferences';
 import { devices, expect, type Locator, type Page } from '@playwright/test';
+import { ensureChatDockOpen } from './helpers/agents-journey';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -114,20 +115,30 @@ async function completeStartedTurn(
   provider = 'codex',
 ) {
   await waitForMockOrchestrationSse(page);
-  const event = (suffix: string, method: string, extra = {}) =>
-    emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        eventId: `task-first-home-start-${suffix}`,
-        provider,
-        threadId: 'task-first-home',
-        turnId: 'task-first-home-start',
-        createdAt: '2026-07-13T00:00:02Z',
-        method,
-        ...extra,
+  const event = (
+    sequence: number,
+    suffix: string,
+    method: string,
+    extra = {},
+  ) =>
+    emitMockOrchestrationEvent(
+      page,
+      'orchestration:event',
+      {
+        event: {
+          eventId: `task-first-home-start-${suffix}`,
+          provider,
+          threadId: 'task-first-home',
+          turnId: 'task-first-home-start',
+          createdAt: '2026-07-13T00:00:02Z',
+          method,
+          ...extra,
+        },
       },
-    });
-  await event('started', 'turn.started', { prompt });
-  await event('completed', 'turn.completed', {
+      { sequence },
+    );
+  await event(1, 'started', 'turn.started', { prompt });
+  await event(2, 'completed', 'turn.completed', {
     outputText: 'Ready.',
     finishReason: 'stop',
   });
@@ -1662,16 +1673,22 @@ test.describe('Task-first Home (#332, mocked)', () => {
       },
     );
     await page.goto('/');
-    await startProjectTask(page, { settle: true });
+    await startProjectTask(page);
+    await ensureChatDockOpen(page);
+    await completeStartedTurn(page, 'Start the project task.');
 
     await page.locator('.chat-input .attachment-input').setInputFiles({
       name: 'launcher-context.md',
       mimeType: 'text/markdown',
       buffer: Buffer.from('# Launcher context'),
     });
+    const attachments = page.getByRole('list', { name: 'Attached files' });
+    const attachment = attachments.getByRole('listitem');
+    await expect(attachment).toHaveCount(1);
     await expect(
-      page.getByRole('button', { name: 'Review 1 attachment' }),
+      attachment.getByText('launcher-context.md', { exact: true }),
     ).toBeVisible();
+    await expect(attachment.getByRole('status')).toHaveText('Ready');
 
     // Commands lives inside the composer's grouped "+" menu now
     // (docs/design/chat-composer.md §3.2) — the "+" trigger is the
@@ -1996,23 +2013,20 @@ test.describe('Task-first Home (#332, mocked)', () => {
         });
         await composer.fill(draft);
 
-        // Restore returns the chat to where it was before it went full screen
-        // (owner decision, 2026-11-25). This chat opened full from Home, so it
-        // goes back to its bar over Home; it used to shrink to Half instead.
+        // #6062 restores the last open dock level. A new chat opened full
+        // from Home returns to Half with its draft.
         const snap = () =>
           page.evaluate(() => localStorage.getItem('station.chatDock.snap'));
         const dockHeight = async () =>
           Math.round((await dock.boundingBox())?.height ?? 0);
         await restore.click();
         await expect(dock).not.toHaveClass(/is-maximized/);
-        await expect(dock).toHaveClass(/is-collapsed/);
-        await expect.poll(snap).toBe('collapsed');
+        await expect(dock).not.toHaveClass(/is-collapsed/);
+        await expect.poll(snap).toBe('half');
         await expect(
           page.getByRole('region', { name: 'Home', exact: true }),
         ).toBeInViewport();
 
-        // Opened from the bar, the chat rests on Half with its draft intact.
-        await dock.getByRole('button', { name: /^Open chat:/ }).click();
         await expect(composer).toHaveValue(draft);
 
         const geometry = [];
@@ -2146,9 +2160,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
         await expect(
           picker.getByRole('button', { name: 'Close model picker' }),
         ).toBeFocused();
-        for (const name of ['★ Favorites', 'All', 'Bedrock · Prod']) {
+        for (const name of ['Favorites', 'All models', 'Bedrock · Prod']) {
           const bounds = await picker
-            .getByRole('button', { name })
+            .getByRole('button', { name, exact: true })
             .boundingBox();
           expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(
             MIN_TOUCH_TARGET_PX,
@@ -2183,14 +2197,29 @@ test.describe('Task-first Home (#332, mocked)', () => {
 
       // After Send it is reached from the dock composer's Model control, and
       // closing it returns focus there.
-      await sendDraft(opened, 'Start the project task.');
-      await completeStartedTurn(page, 'Start the project task.');
+      const prompt = 'Start the project task.';
+      const sent = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/orchestration/chat' &&
+          response.request().method() === 'POST',
+      );
+      await sendDraft(opened, prompt);
+      expect((await sent).ok()).toBe(true);
+      await expect(
+        page.getByRole('button', {
+          name: 'Stop the current turn',
+          exact: true,
+        }),
+      ).toBeVisible();
+      await completeStartedTurn(page, prompt);
       const modelButton = await runSetupControl(page, (panel) =>
         panel.getByRole('button', {
           name: /(?:Model:|Engine & model:).* Codex · Work — Shared model/,
         }),
       );
-      await modelButton.click();
+      await modelButton.focus();
+      await expect(modelButton).toBeFocused();
+      await modelButton.press('Enter');
       const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
       await expect(picker).toBeVisible();
       await expectContainedAndTouchFriendly(picker);
@@ -2310,24 +2339,27 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await page.getByRole('button', { name: 'Home', exact: true }).click();
 
       await sendDraft(await openNewChatDraft(page), 'Start from a phone.');
-      await expect(page.locator('.chat-dock')).toBeVisible();
-      await page.getByRole('button', { name: 'Chat actions' }).click();
-      await page
-        .getByRole('menu', { name: 'Chat actions' })
-        .getByRole('menuitem', { name: 'Full screen', exact: true })
+      const dock = page.locator('#chat-dock');
+      const restore = dock.getByRole('button', {
+        name: 'Restore chat size',
+        exact: true,
+      });
+      await expect(dock).toHaveClass(/is-maximized/);
+      await restore.click();
+      await expect(dock).not.toHaveClass(/is-maximized/);
+      await dock
+        .getByRole('button', { name: 'Full screen chat', exact: true })
         .click();
-      await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
-      await expect(page.locator('.chat-dock textarea')).toBeVisible();
+      await expect(dock).toHaveClass(/is-maximized/);
+      await expect(
+        dock.getByRole('textbox', { name: 'Message' }),
+      ).toBeVisible();
       await page.evaluate(() =>
         (window as any).__setTaskFirstViewport(520, 260),
       );
-      await expect(page.locator('.chat-dock')).toBeVisible();
-      await page.getByRole('button', { name: 'Chat actions' }).click();
-      await page
-        .getByRole('menu', { name: 'Chat actions' })
-        .getByRole('menuitem', { name: 'Exit full screen', exact: true })
-        .click();
-      await expect(page.locator('.chat-dock')).not.toHaveClass(/is-maximized/);
+      await expect(dock).toBeVisible();
+      await restore.click();
+      await expect(dock).not.toHaveClass(/is-maximized/);
 
       const geometry = await page.evaluate(() => {
         const visibleButtons = Array.from(

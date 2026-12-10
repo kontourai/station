@@ -142,20 +142,21 @@ test('inspect before Keep, retain the exact answer, restart, and revoke its asse
     await expect(dock.getByText(REPLY, { exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    const inventoryRead = page.waitForResponse(
+    const answerBasisPath =
+      /^\/api\/orchestration\/sessions\/([^/]+)\/turns\/([^/]+)\/basis$/;
+    const answerBasisRead = page.waitForResponse(
       (response) =>
-        response.url().includes('/inventory?') &&
-        response.url().includes('scope=current-answer') &&
+        response.request().method() === 'GET' &&
+        answerBasisPath.test(new URL(response.url()).pathname) &&
         response.ok(),
     );
-    await dock
-      .getByRole('button', { name: /^Basis/ })
-      .first()
-      .click();
-    const inventory = (await (await inventoryRead).json()) as {
-      data: { scope: { sessionId: string; turnId: string } };
-    };
-    const { sessionId, turnId } = inventory.data.scope;
+    await dock.getByRole('button', { name: /^Basis for the answer/ }).click();
+    const basisResponse = await answerBasisRead;
+    const match = answerBasisPath.exec(new URL(basisResponse.url()).pathname);
+    if (!match)
+      throw new Error('The answer Basis did not return its exact route');
+    const sessionId = decodeURIComponent(match[1]);
+    const turnId = decodeURIComponent(match[2]);
     expect(sessionId).toContain(':');
     const portable = await apiJson<{ success: boolean }>(
       page,

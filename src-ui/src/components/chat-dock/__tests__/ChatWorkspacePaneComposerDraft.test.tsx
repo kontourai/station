@@ -2980,6 +2980,97 @@ test('opening conversation history replaces the dock’s own draft', async () =>
   expect(createChatSession).not.toHaveBeenCalled();
 });
 
+test('History opens the saved title and selects that chat from an empty dock', async () => {
+  const conversation: ConversationListItem = {
+    id: 'saved-conversation',
+    source: 'runtime',
+    agentSlug: agentId('assistant'),
+    title: 'Saved conversation',
+    createdAt: '2026-12-06T12:00:00.000Z',
+    updatedAt: '2026-12-06T12:01:00.000Z',
+    messageCount: 1,
+    mutable: true,
+    answerability: { answerable: true },
+  };
+  const resolution: ConversationOpenResolution = {
+    status: 'resolved',
+    conversation,
+    currentSessionId: conversation.id,
+    transcript: { available: true, owner: 'runtime', messageCount: 1 },
+    canContinue: true,
+    answerability: { answerable: true },
+    recoveryActions: [],
+  };
+  const fetchBefore = globalThis.fetch;
+  let replyToOpen: ((response: Response) => void) | undefined;
+  const openResponse = new Promise<Response>((resolve) => {
+    replyToOpen = resolve;
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith('/api/conversations/saved-conversation/open')
+        ? openResponse
+        : fetchBefore(input, init),
+    ),
+  );
+  openConversationAction.mockImplementationOnce(async (...args) => {
+    const tabId = 'late-saved-tab';
+    dockProbe.sessions.push({
+      ...chatSession(tabId),
+      conversationId: conversation.id,
+      title: 'New chat',
+    });
+    activeChatsStore.initChat(tabId, {
+      agentSlug: conversation.agentSlug,
+      agentName: 'Assistant',
+      title: 'New chat',
+      conversationId: conversation.id,
+    });
+    args[8]?.initialized(tabId);
+    return tabId;
+  });
+  updateChat.mockImplementation((id, patch) =>
+    activeChatsStore.updateChat(id, patch),
+  );
+  try {
+    deviceSettingsStore.set('chatDockProjectSlug', 'pulse');
+    navigationStore.navigate('/', { dock: 'open' });
+    renderDockedPane();
+    await screen.findByRole('region', { name: 'New chat picker' });
+    act(() =>
+      paneQueryClient!.setQueryData(conversationQueries.inventory().queryKey, {
+        pages: [{ items: [conversation], hasMore: false }],
+        pageParams: [undefined],
+      }),
+    );
+    fireEvent.click(
+      within(
+        await screen.findByRole('complementary', { name: 'Chats' }),
+      ).getByRole('button', { name: 'Browse all conversations' }),
+    );
+    const saved = await screen.findByRole('button', {
+      name: 'Open conversation Saved conversation',
+    });
+    fireEvent.click(saved);
+    expect(saved.isConnected).toBe(true);
+    expect(
+      screen.queryByRole('region', { name: 'New chat picker' }),
+    ).toBeNull();
+
+    replyToOpen!(Response.json({ success: true, data: resolution }));
+    await waitFor(() => {
+      expect(activeChatsStore.getSnapshot()['late-saved-tab']?.title).toBe(
+        'Saved conversation',
+      );
+      expect(navigationStore.getSnapshot().activeChat).toBe(conversation.id);
+      expect(saved.isConnected).toBe(false);
+    });
+  } finally {
+    vi.stubGlobal('fetch', fetchBefore);
+  }
+});
+
 // Customize's "Ask Station to set something up" opens a draft carrying its
 // request and asks to fill only an empty one (`fillOnlyIfEmpty`). The pane that
 // takes it decides from its own draft, text and attachments both: an empty
@@ -3602,8 +3693,7 @@ describe('side chats', () => {
     expect(sideChats.fork).not.toHaveBeenCalled();
   });
 
-  /** The side chat as a cold reopen leaves it: its tab, and no inventory loaded. */
-  function reopenedSideChat(client?: QueryClient) {
+  function seedOpenedSideChat() {
     activeChatsStore.initChat('side-tab', {
       agentSlug: 'assistant',
       agentName: 'Assistant',
@@ -3612,6 +3702,7 @@ describe('side chats', () => {
       conversationId: SIDE,
     } as Parameters<typeof activeChatsStore.initChat>[1]);
     dockProbe.sessions = [
+      ...dockProbe.sessions.filter(({ id }) => id !== 'side-tab'),
       {
         ...chatSession('side-tab'),
         conversationId: SIDE,
@@ -3630,6 +3721,11 @@ describe('side chats', () => {
         ],
       },
     ];
+  }
+
+  /** The side chat as a cold reopen leaves it: its tab, and no inventory loaded. */
+  function reopenedSideChat(client?: QueryClient) {
+    seedOpenedSideChat();
     navigationStore.navigate('/', { dock: 'open', chat: 'side-tab' });
     renderDockedPane(client);
   }
@@ -3956,19 +4052,21 @@ describe('side chats', () => {
 
     test('removes the tab like any chat, deletes nothing, and leaves the side chat listed under its parent', async () => {
       sideChats.enabled = true;
-      stationForksAndOpens();
-      await mountParent();
+      sideChats.lookup = pointRead;
+      openParentChat();
+      seedOpenedSideChat();
+      navigationStore.navigate('/', { dock: 'open', chat: SIDE });
+      renderDockedPane();
       seedInventory();
-      await openMenu();
-      fireEvent.click(sideChatRow());
       await screen.findByRole('button', { name: 'Back to Pulse chat' });
+      expect(navigationStore.getSnapshot().activeChat).toBe(SIDE);
 
       fireEvent.click(screen.getByRole('button', { name: 'Close chat' }));
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 25));
+      await waitFor(() => {
+        expect(activeChatsStore.getSnapshot()['side-tab']).toBeUndefined();
+        expect(activeChatsStore.getSnapshot()['chat-a']).toBeDefined();
+        expect(navigationStore.getSnapshot().activeChat).toBe(PARENT);
       });
-      expect(activeChatsStore.getSnapshot()['side-tab']).toBeUndefined();
-      expect(activeChatsStore.getSnapshot()['chat-a']).toBeDefined();
       // The same as an ordinary chat: the tab goes, no request deletes anything.
       expect(sideChats.deleted).toEqual([]);
 
@@ -3985,6 +4083,7 @@ describe('side chats', () => {
       });
       // One entry, under its parent's row: the side chat has no top-level row.
       expect(listed).toHaveLength(1);
+      expect(openConversationAction).not.toHaveBeenCalled();
     });
   });
 

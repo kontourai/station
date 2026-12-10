@@ -175,6 +175,7 @@ test.describe('Skills (via Registry + API)', () => {
     await expect(
       page.locator('.skill-detail').getByText('This machine', { exact: true }),
     ).toBeVisible();
+    await page.getByRole('button', { name: 'Edit skill', exact: true }).click();
     await expect(page.locator('.skill-detail textarea')).toHaveValue(
       'Review {{diff}}',
     );
@@ -200,7 +201,16 @@ test.describe('Skills (via Registry + API)', () => {
       page.locator('.skill-detail').getByText('From a source', { exact: true }),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save' })).not.toBeVisible();
-    await expect(page.locator('.skill-detail textarea')).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: 'Edit skill', exact: true }),
+    ).toHaveCount(0);
+    const instructions = page
+      .getByRole('region', { name: 'Skill overview' })
+      .getByText('View instructions', { exact: true });
+    await instructions.click();
+    await expect(
+      page.getByText('Registry managed body', { exact: true }),
+    ).toBeVisible();
   });
 });
 
@@ -342,6 +352,9 @@ test.describe('Command skills', () => {
     await page.goto('/guidance/release-check?tab=skills');
     await page.waitForSelector('.skill-detail', { timeout: 15_000 });
 
+    await expect(page.getByText('2 runs · 100% success').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Edit skill', exact: true }).click();
+
     // The body's variable is derived and shown; its declaration is attached.
     // `exact` picks the derived-variable chip
     // (`views/skills/SkillCommandSection.tsx:139`) out of the three places the
@@ -351,8 +364,6 @@ test.describe('Command skills', () => {
     await expect(
       page.getByRole('textbox', { name: 'Description for ticket' }),
     ).toHaveValue('Jira key');
-    // Counters that were read are reported as read.
-    await expect(page.getByText('2 runs · 100% success').first()).toBeVisible();
 
     await page
       .getByRole('switch', { name: 'Runnable as a slash command' })
@@ -409,8 +420,13 @@ test.describe('Command skills', () => {
     await page.goto('/guidance/release-check?tab=skills');
     await page.waitForSelector('.skill-detail', { timeout: 15_000 });
 
-    await page.getByRole('button', { name: '▶ Test' }).click();
-    const runDialog = page.getByRole('dialog', { name: 'Test: release-check' });
+    await page
+      .getByRole('button', { name: 'Use in a new chat', exact: true })
+      .click();
+    const runDialog = page.getByRole('dialog', {
+      name: 'Use: release-check',
+      exact: true,
+    });
     await expect(runDialog).toBeVisible();
     // The dialog clears every typed value when the agents list lands: its reset
     // effect depends on `defaultAgentSlug` = `agents[0]?.slug`
@@ -418,10 +434,15 @@ test.describe('Command skills', () => {
     // the LIVE `useAgents()` this spec does not mock. Wait for that read before
     // typing, or the fill is discarded a frame later.
     await expect(runDialog.getByLabel('Agent')).not.toHaveValue('');
-    await runDialog.getByLabel('{{ticket}}').fill('ABC-1');
+    await runDialog.getByLabel('ticket', { exact: true }).fill('ABC-1');
     // The preview substitutes what was typed, so what is sent is visible first.
-    await expect(page.locator('.skill-run__preview')).toHaveText('Ship ABC-1');
-    await page.getByRole('button', { name: '▶ Send to Agent' }).click();
+    await runDialog.getByText('Preview instructions', { exact: true }).click();
+    await expect(runDialog.locator('.skill-run__preview')).toHaveText(
+      'Ship ABC-1',
+    );
+    await runDialog
+      .getByRole('button', { name: 'Start chat', exact: true })
+      .click();
 
     // The resolved body — not the template — is what the turn carries.
     await expect
@@ -461,7 +482,7 @@ test.describe('Command skills', () => {
       const [header] = await visibleLabelledActions(page, selector);
       // The premise: the row is on screen with its labelled actions, so an
       // empty "over cap" list below is not an empty page.
-      expect(header?.labels).toContain('▶ Test');
+      expect(header?.labels).toContain('Use in a new chat');
       expect(await actionRowsOverCap(page, { selector })).toEqual([]);
 
       await page.getByRole('button', { name: 'More skill actions' }).click();
@@ -491,7 +512,7 @@ test.describe('Command skills', () => {
     await installVisualViewportFixture(page);
     await seedCommandSkillRoutes(page);
 
-    // `SkillRunModal` opens from "▶ Test" INSIDE the skill detail — the
+    // `SkillRunModal` opens from "Use in a new chat" INSIDE the skill detail — the
     // exact content `SplitPaneLayout` portals into `PageFrame`'s
     // mobile-detail slot once a skill is selected on a phone, so this dialog
     // opens with the ancestor already `inert`.
@@ -499,8 +520,13 @@ test.describe('Command skills', () => {
     await page.goto('/guidance/release-check?tab=skills');
     await page.waitForSelector('.skill-detail', { timeout: 15_000 });
 
-    await page.getByRole('button', { name: '▶ Test' }).click();
-    const runDialog = page.getByRole('dialog', { name: 'Test: release-check' });
+    await page
+      .getByRole('button', { name: 'Use in a new chat', exact: true })
+      .click();
+    const runDialog = page.getByRole('dialog', {
+      name: 'Use: release-check',
+      exact: true,
+    });
     await expect(runDialog).toBeVisible();
     await expect(runDialog).toBeFocused();
     await runDialog.getByRole('button', { name: 'Cancel' }).click();
@@ -536,7 +562,7 @@ test.describe('Command skills', () => {
     await expect(importDialog).toBeHidden();
   });
 
-  test('a read-only skill is told what would make it a command', async ({
+  test('a read-only skill explains how to author a workspace skill', async ({
     page,
   }) => {
     const seeded = await seedCommandSkillRoutes(page);
@@ -552,7 +578,9 @@ test.describe('Command skills', () => {
     await page.waitForSelector('.skill-detail', { timeout: 15_000 });
 
     await expect(
-      page.getByText('Install to workspace to make this a command'),
+      page.getByText(
+        /This skill is read-only here.*create a new workspace skill/,
+      ),
     ).toBeVisible();
     await expect(
       page.getByRole('switch', { name: 'Runnable as a slash command' }),
