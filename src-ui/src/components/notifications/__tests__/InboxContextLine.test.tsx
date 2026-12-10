@@ -32,6 +32,7 @@ const item = {
   id: 'session-failed:qualification',
   kind: 'session-failed',
   title: 'Check pairing',
+  openHref: '/chat/qualification',
   source: { threadId: 'qualification' },
   createdAt: '2026-12-09T13:00:00Z',
   updatedAt: '2026-12-09T13:00:00Z',
