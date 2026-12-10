@@ -1,0 +1,9 @@
+{
+  "revision": "6aca6a2a2bc5e5ca2860a8091ff433852a9da9d2",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Only the Automation entry gained the new issue and pull request triggers; these pages route to the glossary for vocabulary and repeat no automation term.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Only the Automation entry gained the new issue and pull request triggers; these pages route to the glossary for vocabulary and repeat no automation term.","inputs":["docs/glossary.md"]}
+  ]
+}

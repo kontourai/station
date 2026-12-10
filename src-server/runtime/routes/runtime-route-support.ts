@@ -77,6 +77,7 @@ import {
 } from '../../services/orchestration/turn-completion-notifications.js';
 import { PluginLifecycleProposalService } from '../../services/plugins/plugin-lifecycle-proposals.js';
 import { ToolLibraryService } from '../../services/plugins/tool-library-service.js';
+import { sharedUntrustedContentLedger } from '../../services/plugins/untrusted-content-policy.js';
 import {
   AttentionProjectionService,
   type PausedGateReviewAggregate,
@@ -687,6 +688,7 @@ export function configureRuntimeSupportServices(
      * per-Project notification settings. Absent: off.
      */
     projectOverviewPreview?: FeaturePreviewSelector;
+    automationNewItemsPreview?: FeaturePreviewSelector | undefined;
     /**
      * Runs automations that target a conversation, through its inbox.
      * Absent (hosted, or no inbox): such a job fails without invoking.
@@ -898,6 +900,7 @@ export function configureRuntimeSupportServices(
     isHostedTenantExecutionRequired(),
     {
       store: automationStore,
+      newItemsPreview: options.automationNewItemsPreview,
       ledger: automationLedger,
       integrationSecretResolver,
       logger: context.logger,
@@ -908,6 +911,8 @@ export function configureRuntimeSupportServices(
       ? createAutomationActionsRuntime({
           hosted: false,
           featurePreviews: context.featurePreviews,
+          newItemsPreview: options.automationNewItemsPreview,
+          untrustedMarks: () => sharedUntrustedContentLedger.durableMarks,
           store: automationStore,
           projects: context.projectService,
           // The dispatch's own start resolution, for a rule's preflight.

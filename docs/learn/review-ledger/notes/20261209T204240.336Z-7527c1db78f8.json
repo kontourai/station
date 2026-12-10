@@ -1,0 +1,7 @@
+{
+  "revision": "bf0e1ab04c40a80c55f7b0a56a626da208e08af0",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"The regenerated bundle only refreshes the background-services excerpt with the new item streams sentence; the page's description of the bundle and its tools still holds.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}
