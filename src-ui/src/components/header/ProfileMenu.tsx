@@ -6,10 +6,9 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
+import { AnchoredMenu } from '../AnchoredMenu';
 import { QuestionGlyph, SettingsGlyph } from '../icons/Glyph';
 import { MyAccessPanel } from '../profile/MyAccessPanel';
 import './HeaderMenu.css';
@@ -24,14 +23,6 @@ import './HeaderMenu.css';
  * is why the row shows the chord in its tooltip rather than implying the menu
  * is the only route. Help has never had one.
  *
- * `role="menu"` with `menuitem` rows, so `useMenuFocus` gives it arrow-key
- * roving focus (that hook derives the behaviour from the role, deliberately —
- * see its own note) plus focus entry and focus return.
- *
- * ESCAPE IS THIS COMPONENT'S OWN: `useMenuFocus` dismisses on FOCUSOUT, and
- * pressing Escape moves focus nowhere. `RegionToolbarControls` and
- * `ChatDockHeaderMoreMenu` each carry the same listener for the same reason.
- * Capturing, so a key pressed while focus sits on a row still reaches it.
  */
 export function ProfileMenu({
   isOpen,
@@ -57,7 +48,7 @@ export function ProfileMenu({
   /** The trigger the menu opens from, in the sidebar footer. */
   anchor: HTMLElement | null;
 }) {
-  const menuRef = useMenuFocus<HTMLDivElement>(isOpen, onClose);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [placement, setPlacement] = useState<CSSProperties>();
   /**
    * Anchored ABOVE the trigger by its bottom edge, so the access panel's late
@@ -87,7 +78,7 @@ export function ProfileMenu({
     place();
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
-  }, [anchor, isOpen, menuRef]);
+  }, [anchor, isOpen]);
   /**
    * Close when the breakpoint changes under an open menu. The footer is the
    * desktop rail on one side and the phone drawer on the other, and this panel
@@ -103,18 +94,6 @@ export function ProfileMenu({
     }
     if (openedMobile.current !== isMobile) onClose();
   }, [isOpen, isMobile, onClose]);
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      // Stopped so the same press does not also reach a surface behind this
-      // menu — the shell has several document-level Escape handlers.
-      event.stopPropagation();
-      onClose();
-    };
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => document.removeEventListener('keydown', onKeyDown, true);
-  }, [isOpen, onClose]);
   if (!isOpen) return null;
 
   const row = (
@@ -143,64 +122,42 @@ export function ProfileMenu({
     </button>
   );
 
-  // Portalled for the same reason as every other header menu: the toolbar is a
-  // stacking context at `--layer-navigation` on mobile and `.app-toolbar__actions`
-  // holds its size, so a menu rendered inside it cannot appear over the fixed
-  // chrome below.
-  return createPortal(
-    <>
-      <button
-        type="button"
-        // A pointer convenience, not a tab stop — as a tab stop it sits
-        // immediately before the menu in document order, so Shift+Tab off the
-        // first row landed on it and `useMenuFocus`'s focusout closed the menu.
-        tabIndex={-1}
-        className="header-menu__dismiss-backdrop"
-        aria-label="Close profile menu"
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 'calc(var(--layer-navigation) - 1)',
-        }}
-        onClick={onClose}
-      />
-      <div
-        ref={menuRef}
-        className="menu-surface app-toolbar__profile-menu"
-        style={placement}
-        role="menu"
-        aria-label="Profile and settings"
-        tabIndex={-1}
-      >
-        <StationToolLibraryProvider>
-          <MyAccessPanel compact />
-        </StationToolLibraryProvider>
-        {row('access', 'My access', <SettingsGlyph />, onOpenProfile)}
-        {row(
-          'profile',
-          'Profile',
-          <span className="app-toolbar__overflow-initials">
-            {userInitials}
-          </span>,
-          onOpenProfile,
-          { checked: isProfileActive },
-        )}
-        {row('help', 'Ask Station for help', <QuestionGlyph />, onOpenHelp)}
-        {row(
-          'settings',
-          'Open settings',
-          <SettingsGlyph />,
-          onOpenSettings,
-          // The chord in the tooltip, not in the label: the row is one route to
-          // Settings and ⌘, is the other, and a keycap printed in a menu row
-          // reads as part of the command's name.
-          {
-            title: `Open settings (${settingsShortcut})`,
-            checked: isSettingsActive,
-          },
-        )}
-      </div>
-    </>,
-    document.body,
+  return (
+    <AnchoredMenu
+      anchor={anchor}
+      panelRef={menuRef}
+      className="menu-surface app-toolbar__profile-menu"
+      style={placement}
+      layer="--layer-toolbar-menu"
+      label="Profile and settings"
+      backdropLabel="Close profile menu"
+      onClose={onClose}
+    >
+      <StationToolLibraryProvider>
+        <MyAccessPanel compact />
+      </StationToolLibraryProvider>
+      {row('access', 'My access', <SettingsGlyph />, onOpenProfile)}
+      {row(
+        'profile',
+        'Profile',
+        <span className="app-toolbar__overflow-initials">{userInitials}</span>,
+        onOpenProfile,
+        { checked: isProfileActive },
+      )}
+      {row('help', 'Ask Station for help', <QuestionGlyph />, onOpenHelp)}
+      {row(
+        'settings',
+        'Open settings',
+        <SettingsGlyph />,
+        onOpenSettings,
+        // The chord in the tooltip, not in the label: the row is one route to
+        // Settings and ⌘, is the other, and a keycap printed in a menu row
+        // reads as part of the command's name.
+        {
+          title: `Open settings (${settingsShortcut})`,
+          checked: isSettingsActive,
+        },
+      )}
+    </AnchoredMenu>
   );
 }

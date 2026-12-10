@@ -200,7 +200,16 @@ export function ResponsiveSurfaceActions({
  * geometry and labels, but no longer reimplement the failure-prone mobile
  * keyboard and modal lifecycle seams.
  */
-export function ResponsiveDialogSurface({
+export function ResponsiveDialogSurface(
+  props: ResponsiveDialogSurfaceProps | { anchored: true; children: ReactNode },
+) {
+  return createPortal(
+    'anchored' in props ? props.children : <ResponsiveDialogFrame {...props} />,
+    document.body,
+  );
+}
+
+function ResponsiveDialogFrame({
   role = 'dialog',
   open = true,
   children,
@@ -603,7 +612,7 @@ export function ResponsiveDialogSurface({
   // every other value the panels read is root- or theme-scoped, so none of it
   // depends on where the node sits. React events still bubble through the
   // component tree, and no listener in the dock is bound to a dock ELEMENT.
-  return createPortal(
+  return (
     <div
       ref={overlayRef}
       className={`${overlayClassName} responsive-surface-overlay`.trim()}
@@ -711,7 +720,6 @@ export function ResponsiveDialogSurface({
           </div>
         )}
       </OverlayLayerContext.Provider>
-    </div>,
-    document.body,
+    </div>
   );
 }
