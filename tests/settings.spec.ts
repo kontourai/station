@@ -885,7 +885,15 @@ test.describe('Settings scope and provenance', () => {
         });
       });
 
-      await page.goto('/settings?view=agent-runs');
+      const [provenanceResponse] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.request().method() === 'GET' &&
+            new URL(response.url()).pathname === '/config/app',
+        ),
+        page.goto('/settings?view=agent-runs'),
+      ]);
+      expect(provenanceResponse.ok()).toBe(true);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const region = page.locator('#default-region');
       await expect(
