@@ -151,8 +151,10 @@ describe.skipIf(!chromiumAvailable)('a failed sidebar chunk row', () => {
       m.label.bottom - 1,
     );
     expect(
-      Math.abs((m.more.top + m.more.bottom) / 2 - (m.retry.top + m.retry.bottom) / 2),
-      'the overflow shares Retry's line',
+      Math.abs(
+        (m.more.top + m.more.bottom) / 2 - (m.retry.top + m.retry.bottom) / 2,
+      ),
+      "the overflow shares Retry's line",
     ).toBeLessThan(2);
     expect(m.more.left).toBeGreaterThanOrEqual(m.retry.right - 0.5);
     for (const control of [m.retry, m.more]) {
