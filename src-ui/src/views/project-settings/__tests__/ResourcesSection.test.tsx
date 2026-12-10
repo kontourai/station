@@ -729,7 +729,10 @@ describe('LOW-2 — the three slots are visually distinct, not just textually', 
   // `process.cwd` and not `import.meta.url`: this file runs under jsdom,
   // where `import.meta.url` is an http URL that `readFileSync` refuses.
   const css = readFileSync(
-    join(process.cwd(), 'src-ui/src/views/ProjectSettingsView.css'),
+    join(
+      process.cwd(),
+      'src-ui/src/views/project-settings/ProjectSourcesSection.css',
+    ),
     'utf-8',
   );
 

@@ -317,3 +317,136 @@
 .project-repositories--compact .project-repositories__row-heading {
   justify-content: flex-start;
 }
+
+/* archive#1502 — resolution states (§3.6) in project settings. */
+.resources-section__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+}
+
+/*
+ * archive#1503 — several resources render as several rows, so they need
+ * a separator; a single-repo project renders one row and no tally, and its
+ * spacing is unchanged.
+ */
+.resources-section__row + .resources-section__row {
+  margin-top: 16px;
+  padding-top: var(--k-space-4);
+  border-top: 1px solid var(--k-line);
+}
+
+.resources-section__tally {
+  margin: 0 0 4px;
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+}
+
+.resources-section__headline {
+  font-size: var(--st-body);
+  font-weight: 600;
+  color: var(--k-text);
+}
+
+.resources-section__row--ready .resources-section__headline {
+  color: var(--k-positive);
+}
+
+.resources-section__row--repairable .resources-section__headline {
+  color: var(--k-caution);
+}
+
+.resources-section__body {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The three slots are visually distinct as well as textually distinct: an
+ * answer, an observation, and a declaration are three different claims, and a
+ * reader who skims labels should still not mistake one for another.
+ */
+.resources-section__slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+  padding: var(--k-space-2) var(--k-space-3);
+  border-radius: 6px;
+  border: 1px solid var(--k-line);
+  background: var(--bg-secondary, transparent);
+}
+
+.resources-section__slot--answer {
+  border-left: 3px solid var(--k-positive);
+}
+
+/*
+ * An OBSERVATION: a directory is really there, and whose it is was not
+ * confirmed. Solid, because something was seen.
+ */
+.resources-section__slot--observation {
+  border-left: 3px solid var(--k-caution);
+}
+
+/*
+ * A DECLARATION whose path does NOT exist. Dashed and muted, because nothing
+ * was observed at all — this is a string a record states, not a place. Sharing
+ * `--observation`'s rule made the comment above ("the three slots are visually
+ * distinct") false, which is the kind of unpinned claim that is worse than no
+ * claim. The slot-treatment test pins all three apart.
+ */
+.resources-section__slot--declared {
+  border-left: 3px dashed var(--status-error, var(--k-line));
+  opacity: 0.85;
+}
+
+.resources-section__slot-label {
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+  color: var(--k-text-muted);
+  text-transform: none;
+}
+
+.resources-section__slot-value {
+  font-family: var(--font-mono, monospace);
+  font-size: var(--k-text-sm);
+  color: var(--k-text);
+  overflow-wrap: anywhere;
+}
+
+.resources-section__repair {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  margin-top: 4px;
+}
+
+.resources-section__repair-row {
+  display: flex;
+  gap: var(--k-space-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.resources-section__repair-input {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+/*
+ * The binding WAS recorded and the follow-up re-read failed. Deliberately not
+ * styled as an error: the write is durable, and the only unknown is what this
+ * Station can now say about it.
+ */
+.resources-section__gap {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.resources-section__reverify {
+  align-self: flex-start;
+}

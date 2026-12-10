@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 100,
+  "pageLocalMediaQueryCeiling": 98,
   "pageLocal": {
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
@@ -186,8 +186,8 @@
       "reason": "One narrow-gutter override on the shared project-surface frame: `.project-page__inner` drops from 2.5rem/2rem to 1.5rem/1rem so content does not overflow a phone. It moved out of ProjectPage.css with the frame (#1636) because two lazily loaded routes render that frame — the project page and the workspace pane route — and both import this file, so the gutter is declared once and both surfaces narrow together."
     },
     "src-ui/src/views/ProjectSettingsView.css": {
-      "count": 2,
-      "reason": "The section-nav horizontal scroller at 640px, and the wrapping of identity paths that would otherwise force a horizontal page scroll."
+      "count": 1,
+      "reason": "The initial loading and error body uses the smaller phone inset and preserves dock clearance."
     },
     "src-ui/src/views/RegistryView.css": {
       "count": 1,

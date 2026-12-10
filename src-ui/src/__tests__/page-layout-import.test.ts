@@ -49,7 +49,6 @@ const SCAN_ROOTS = ['views', 'pages', 'components'] as const;
 /** Known page-rooted modules — every one that is left. */
 const PAGE_ROOTED_FIXTURES = [
   'views/TaskWorkspaceView.tsx',
-  'views/ProjectSettingsView.tsx',
   'views/connections-hub/ComputersSection.tsx',
 ];
 
@@ -61,10 +60,11 @@ const PAGE_ROOTED_FIXTURES = [
 const NOT_PAGE_ROOTED_FIXTURES = [
   'components/PageRow.tsx',
   'views/settings/FeaturePreviewsSection.tsx',
-  // All three applied a page root class before the frame took the page root
+  // These applied a page root class before the frame took the page root
   // over. Keeping them here is what proves the classifier reads the CURRENT
   // markup rather than a remembered answer.
   'views/SettingsView.tsx',
+  'views/ProjectSettingsView.tsx',
   'pages/ProfilePage.tsx',
   'components/registry/RegistryCatalog.tsx',
 ];

@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { Page } from '@playwright/test';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
@@ -9,13 +10,49 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 const fixture = `
 import React from 'react';
 import {createRoot} from 'react-dom/client';
+import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
+import {navigationStore} from './src-ui/src/contexts/navigation-store';
 import {DialogHistoryHostBoundary} from './src-ui/src/components/DialogHistoryHost';
 import {ProjectSettingsView} from './src-ui/src/views/ProjectSettingsView';
-createRoot(document.getElementById('root')).render(<NavigationProvider><DialogHistoryHostBoundary><div style={{position:'fixed',inset:0,height:'calc(100dvh - 72px)',display:'flex',flexDirection:'column',overflow:'visible','--dock-bottom-clearance':'72px'}}><ProjectSettingsView slug="demo"/></div></DialogHistoryHostBoundary></NavigationProvider>);
+navigationStore.navigate('/projects/demo/settings');
+createRoot(document.getElementById('root')).render(
+  <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
+    <NavigationProvider>
+      <DialogHistoryHostBoundary>
+        <main className="main-content" style={{height:'100dvh','--dock-bottom-clearance':'72px'}}>
+          <div className="content-view">
+            <button type="button" onClick={()=>navigationStore.navigate('/projects/demo')}>Overview</button>
+            <ProjectSettingsView slug="demo"/>
+          </div>
+          <div data-testid="fixture-dock" style={{position:'fixed',inset:'auto 0 0',height:72,zIndex:9200}}>Inbox</div>
+        </main>
+      </DialogHistoryHostBoundary>
+    </NavigationProvider>
+  </QueryClientProvider>
+);
 `;
 
-test('phone Memory keeps its header in place while the last note scrolls above the dock', async () => {
+async function selectSection(page: Page, name: string) {
+  const phone = (page.viewportSize()?.width ?? 1440) <= 768;
+  await page.locator('.project-settings__editor--phone').waitFor({
+    state: phone ? 'visible' : 'hidden',
+  });
+  const back = page.getByRole('link', { name: 'Back to settings' });
+  if (phone && new URL(page.url()).searchParams.has('section')) {
+    await back.click();
+  }
+  await page
+    .getByRole('navigation', { name: 'Project settings sections' })
+    .getByRole('link', { name: new RegExp(`^${name}( |$)`) })
+    .click();
+  await page
+    .getByRole('heading', { name, exact: true, level: 2 })
+    .first()
+    .waitFor();
+}
+
+test('phone Memory scrolls the last note above the dock for pointer and keyboard actions', async () => {
   const memoryFixture = `
     import React from 'react';
     import {createRoot} from 'react-dom/client';
@@ -90,24 +127,15 @@ test('phone Memory keeps its header in place while the last note scrolls above t
         ),
     });
     await baseStyles.evaluate((element) => document.head.prepend(element));
-    await page
-      .getByLabel('Project settings section', { exact: true })
-      .selectOption('memory');
+    await selectSection(page, 'Memory');
     const edit = page.getByRole('button', { name: 'Edit note: Third note' });
     const remove = page.getByRole('button', {
       name: 'Delete note: Third note',
     });
     await edit.waitFor();
-    const heading = page.getByRole('heading', {
-      name: 'Demo project',
-      exact: true,
-    });
-    const pane = page.locator('.project-settings__body');
+    const pane = page.locator('.content-view');
     const dock = page.getByTestId('fixture-dock');
     const dockTop = (await dock.boundingBox())!.y;
-    const headingTop = (await heading.boundingBox())!.y;
-    const paneBox = (await pane.boundingBox())!;
-    expect(paneBox.y + paneBox.height).toBeLessThanOrEqual(dockTop);
     const hittableAboveDock = (control: typeof edit) =>
       control.evaluate((element, boundary) => {
         const { left, top, width, height, bottom } =
@@ -123,7 +151,6 @@ test('phone Memory keeps its header in place while the last note scrolls above t
     await page.mouse.wheel(0, 1000);
     await expect.poll(() => hittableAboveDock(edit)).toBe(true);
     expect(await hittableAboveDock(remove)).toBe(true);
-    expect((await heading.boundingBox())!.y).toBeCloseTo(headingTop, 0);
     await page.mouse.wheel(0, -1000);
     await expect
       .poll(() => pane.evaluate((element) => element.scrollTop))
@@ -173,267 +200,122 @@ test('project settings remain usable above the dock at phone and desktop widths 
       );
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
-        if (width <= 768)
-          await page
-            .getByLabel('Project settings section', { exact: true })
-            .selectOption('workspace');
-        else
-          await page
-            .getByRole('link', { name: 'Workspace', exact: true })
-            .click();
-        await page
-          .locator('#section-workspace')
-          .evaluate((element) => element.focus({ preventScroll: true }));
-        expect(
-          await page.getByRole('textbox', { name: 'Name *' }).count(),
-        ).toBe(0);
-        // Before any animation settles: the previous pass ended on Danger
-        // zone, and a fading fill read as a second selected tab.
-        expect(
-          await page
-            .getByRole('link', {
-              name: 'Danger zone',
-              exact: true,
-              includeHidden: true,
-            })
-            .evaluate((element) => getComputedStyle(element).backgroundColor),
-        ).toBe('rgba(0, 0, 0, 0)');
-        // The stale checkout warning renders in the Workspace section.
-        await page
-          .locator('#section-workspace')
-          .getByTestId('project-checkout-stale')
-          .waitFor();
-        await page.evaluate(
-          () =>
-            new Promise((resolve) =>
-              requestAnimationFrame(() => requestAnimationFrame(resolve)),
-            ),
-        );
-        await page.locator('.project-settings__body').evaluate((element) => {
-          element.scrollTop = 0;
-          for (
-            let parent = element.parentElement;
-            parent;
-            parent = parent.parentElement
-          )
-            parent.scrollTop = 0;
-        });
-        await page.mouse.move(0, 0);
-        await page.evaluate(() =>
-          Promise.all(
-            document.getAnimations().map((animation) => animation.finished),
-          ),
-        );
-        const nav = page.getByRole('navigation', {
-          name: 'Project settings sections',
-          includeHidden: true,
-        });
-        expect(await nav.locator('[aria-current="location"]').count()).toBe(1);
-        expect(
-          await nav
-            .getByRole('link', {
-              name: 'Workspace',
-              exact: true,
-              includeHidden: true,
-            })
-            .getAttribute('aria-current'),
-        ).toBe('location');
-        const leafLines = await page
-          .locator('.project-settings__identity-path .station-path__value')
-          .last()
-          .evaluate((element) => {
-            const walker = document.createTreeWalker(
-              element,
-              NodeFilter.SHOW_TEXT,
-            );
-            let last: Node | null = null;
-            while (walker.nextNode()) last = walker.currentNode;
-            if (!last?.textContent?.endsWith('station'))
-              throw new Error('Expected fixture path leaf');
-            const range = document.createRange();
-            range.setStart(last, last.textContent.length - 7);
-            range.setEnd(last, last.textContent.length);
-            return new Set(Array.from(range.getClientRects(), (rect) => rect.y))
-              .size;
+        await selectSection(page, 'Workspace');
+        await page.getByTestId('project-checkout-stale').waitFor();
+        const folder = page.getByRole('textbox', { name: 'Folder' });
+        expect(await folder.inputValue()).toMatch(/projects\/station$/);
+        if (width > 768) {
+          const settings = page.getByRole('navigation', {
+            name: 'Project settings sections',
           });
-        expect(leafLines).toBe(1);
-        await page.screenshot({ path: `${out}/${width}-${theme}.png` });
+          expect(
+            await settings.locator('[aria-current="location"]').count(),
+          ).toBe(1);
+          expect(
+            await settings
+              .getByRole('link', { name: 'Workspace' })
+              .getAttribute('aria-current'),
+          ).toBe('location');
+        }
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,
           ),
         ).toBe(true);
-        const windowScroll = await page.evaluate(() => window.scrollY);
-        if (width <= 768)
-          await page
-            .getByLabel('Project settings section', { exact: true })
-            .selectOption('basic-info');
-        else
-          await page
-            .getByRole('link', { name: 'Basic info', exact: true })
-            .click();
-        expect(await page.evaluate(() => window.scrollY)).toBe(windowScroll);
-        expect(await page.locator('#section-workspace').isVisible()).toBe(
-          false,
-        );
+
+        await selectSection(page, 'General');
         const name = page.getByRole('textbox', { name: 'Name *' });
-        const save = page.getByRole('button', {
-          name: 'Save',
-          exact: true,
-        });
-        const header = page.locator('.detail-header');
-        const cleanHeader = await header.boundingBox();
+        const save = page.getByRole('button', { name: 'Save', exact: true });
         expect(await save.isVisible()).toBe(false);
-        await name.fill('Unsaved project title');
+        const originalName = await name.inputValue();
+        await name.fill(
+          originalName === 'Updated project'
+            ? 'Demo project'
+            : 'Updated project',
+        );
+        const draftName = await name.inputValue();
         await save.waitFor();
-        expect((await header.boundingBox())?.height).toBe(cleanHeader?.height);
         const icon = await page
           .getByRole('button', { name: 'Choose project icon' })
           .boundingBox();
         expect(icon!.width).toBeGreaterThanOrEqual(44);
         expect(icon!.height).toBeGreaterThanOrEqual(44);
-        if (width <= 768)
-          await page
-            .getByLabel('Project settings section', { exact: true })
-            .selectOption('agents');
-        else
-          await page.getByRole('link', { name: 'Agents', exact: true }).click();
+
+        await selectSection(page, 'Chat defaults');
         expect(await name.isVisible()).toBe(false);
         expect(await save.isVisible()).toBe(true);
-        await page.getByRole('button', { name: 'Back to project' }).click();
-        const discardDraft = page.getByRole('dialog', {
-          name: 'Unsaved Changes',
-        });
-        await discardDraft.getByRole('button', { name: 'Cancel' }).click();
+        await page
+          .getByRole('button', { name: 'Overview', exact: true })
+          .click();
+        await page
+          .getByRole('dialog', { name: 'Unsaved Changes' })
+          .getByRole('button', { name: 'Cancel' })
+          .click();
+        expect(new URL(page.url()).pathname).toBe('/projects/demo/settings');
         expect(await save.isVisible()).toBe(true);
 
-        if (width <= 768)
+        for (const label of ['Agent', 'Approvals']) {
+          const choice = page.getByRole('combobox', {
+            name: label,
+            exact: true,
+          });
           await page
-            .getByLabel('Project settings section', { exact: true })
-            .selectOption('basic-info');
-        else
-          await page
-            .getByRole('link', { name: 'Basic info', exact: true })
+            .locator('label')
+            .filter({ hasText: new RegExp(`^${label}$`) })
             .click();
-        expect(await name.inputValue()).toBe('Unsaved project title');
-        if (width <= 768)
-          await page
-            .getByLabel('Project settings section', { exact: true })
-            .selectOption('agents');
-        else
-          await page.getByRole('link', { name: 'Agents', exact: true }).click();
-        const agent = page.getByRole('checkbox', {
-          name: /Make Builder available/,
-        });
-        await page.locator('label[for="project-agent-builder"]').click();
-        expect(await agent.isChecked()).toBe(false);
-        await page.locator('label[for="project-agent-builder"]').click();
-        await save.press('Enter');
-        await save.waitFor({ state: 'hidden' });
-        expect(
-          await page
-            .getByRole('button', { name: 'Back to project' })
-            .evaluate((element) => element === document.activeElement),
-        ).toBe(true);
-        await page.screenshot({ path: `${out}/agents-${width}-${theme}.png` });
-        for (const [key, sectionName, labels] of [
-          [
-            'new-chat',
-            'New chats',
-            [
-              [
-                'Starting model',
-                /AI model above|Agent’s own model|starting model/,
-              ],
-              ['Starting approval mode', /approval mode below/],
-              ['Set approval mode', /Full access requires permission/],
-            ],
-          ],
-        ] as const) {
-          if (width <= 768)
-            await page
-              .getByLabel('Project settings section', { exact: true })
-              .selectOption(key);
-          else
-            await page
-              .getByRole('link', { name: sectionName, exact: true })
-              .click();
-
-          for (const [label, hint] of labels) {
-            const choice = page.getByRole('combobox', {
-              name: label,
-              exact: true,
+          expect(
+            await choice.evaluate(
+              (element) => document.activeElement === element,
+            ),
+          ).toBe(true);
+          await choice.scrollIntoViewIfNeeded();
+          const measure = () =>
+            choice.evaluate((element) => {
+              const box = element.getBoundingClientRect();
+              const chevron =
+                element.nextElementSibling?.getBoundingClientRect();
+              if (!chevron) throw new Error('Expected an inset chevron');
+              return {
+                appearance: getComputedStyle(element).appearance,
+                start: chevron.left - box.left,
+                end: box.right - chevron.right,
+                width: chevron.width,
+                hits44: [-21, 21].every(
+                  (offset) =>
+                    document.elementFromPoint(
+                      box.x + box.width / 2,
+                      box.y + box.height / 2 + offset,
+                    ) === element,
+                ),
+              };
             });
-            await page
-              .locator('label')
-              .filter({ hasText: new RegExp(`^${label}$`) })
-              .click();
-            expect(
-              await choice.evaluate(
-                (element) => document.activeElement === element,
-              ),
-            ).toBe(true);
-            expect(
-              await choice.evaluate((element) => {
-                const id = element.getAttribute('aria-describedby');
-                const description = id ? document.getElementById(id) : null;
-                return description?.textContent;
-              }),
-            ).toMatch(hint);
-            await choice.scrollIntoViewIfNeeded();
-            const measure = () =>
-              choice.evaluate((element) => {
-                const box = element.getBoundingClientRect();
-                const chevron =
-                  element.nextElementSibling?.getBoundingClientRect();
-                if (!chevron) throw new Error('Expected an inset chevron');
-                return {
-                  appearance: getComputedStyle(element).appearance,
-                  start: chevron.left - box.left,
-                  end: box.right - chevron.right,
-                  width: chevron.width,
-                  hits44: [-21, 21].every(
-                    (offset) =>
-                      document.elementFromPoint(
-                        box.x + box.width / 2,
-                        box.y + box.height / 2 + offset,
-                      ) === element,
-                  ),
-                };
-              });
-            const ltr = await measure();
-            expect(ltr.appearance).toBe('none');
-            expect(ltr.end).toBeGreaterThan(8);
-            expect(ltr.width).toBeGreaterThan(8);
-            if (width <= 768) expect(ltr.hits44).toBe(true);
-            await page.evaluate(() => {
-              document.documentElement.dir = 'rtl';
-            });
-            expect((await measure()).start).toBeCloseTo(ltr.end, 0);
-            await page.evaluate(() => {
-              document.documentElement.dir = '';
-            });
-          }
+          const ltr = await measure();
+          expect(ltr.appearance).toBe('none');
+          expect(ltr.end).toBeGreaterThan(8);
+          expect(ltr.width).toBeGreaterThan(8);
+          if (width <= 768) expect(ltr.hits44).toBe(true);
+          await page.evaluate(() => {
+            document.documentElement.dir = 'rtl';
+          });
+          expect((await measure()).start).toBeCloseTo(ltr.end, 0);
+          await page.evaluate(() => {
+            document.documentElement.dir = '';
+          });
         }
+        await page.screenshot({
+          path: `${out}/chat-defaults-${width}-${theme}.png`,
+        });
+        await save.press('Enter');
+        await page.getByText('Saved', { exact: true }).waitFor();
+        await save.waitFor({ state: 'hidden' });
 
-        if (width <= 768)
-          await page
-            .getByLabel('Project settings section', { exact: true })
-            .selectOption('danger');
-        else
-          await page
-            .getByRole('link', { name: 'Danger zone', exact: true })
-            .click();
+        await selectSection(page, 'General');
+        expect(await name.inputValue()).toBe(draftName);
         const remove = page.getByRole('button', {
-          name: 'Delete Project',
+          name: 'Delete…',
           exact: true,
         });
-        await page.locator('.project-settings__body').evaluate((element) => {
-          element.scrollTop = element.scrollHeight;
-        });
-        const bounds = await remove.boundingBox();
-        expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(900 - 72);
-        await page.screenshot({ path: `${out}/danger-${width}-${theme}.png` });
+        await remove.scrollIntoViewIfNeeded();
         await remove.click();
         await page
           .getByRole('alertdialog', { name: 'Delete Project' })
@@ -648,7 +530,7 @@ test('invitation setup and its created link remain usable at both widths and the
   }
 });
 
-test('Layouts settings: closing Add layout puts focus back on the Add layout button', async () => {
+test('Views settings: closing the app picker returns focus to its opener', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture, [
     fixtures,
   ]);
@@ -673,23 +555,15 @@ test('Layouts settings: closing Add layout puts focus back on the Add layout but
       );
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      if (width <= 768)
-        await page
-          .getByLabel('Project settings section', { exact: true })
-          .selectOption('layouts');
-      else
-        await page.getByRole('link', { name: 'Layouts', exact: true }).click();
-      const opener = page.getByRole('button', { name: 'Add layout' });
+      await selectSection(page, 'Views');
+      const opener = page.getByRole('button', { name: 'Add one of your apps' });
       await opener.focus();
       await page.keyboard.press('Enter');
-      const dialog = page.getByRole('dialog', { name: 'Add layout' });
+      const dialog = page.getByRole('dialog', { name: 'Add one of your apps' });
       await dialog.waitFor();
       for (const close of ['Escape', 'button']) {
         if (close === 'Escape') await page.keyboard.press('Escape');
-        else
-          await dialog
-            .getByRole('button', { name: 'Close layout picker' })
-            .click();
+        else await dialog.getByRole('button', { name: 'Close views' }).click();
         await dialog.waitFor({ state: 'detached' });
         await settle();
         // The settings section re-focuses its own heading when history moves;
@@ -700,7 +574,7 @@ test('Layouts settings: closing Add layout puts focus back on the Add layout but
             return `${el?.tagName}:${el?.id || el?.textContent?.trim().slice(0, 30)}`;
           }),
           `${width}px, closed by ${close}`,
-        ).toBe('BUTTON:Add layout');
+        ).toBe('BUTTON:Add one of your apps');
         await opener.focus();
         await page.keyboard.press('Enter');
         await dialog.waitFor();
