@@ -2303,6 +2303,17 @@ that needs a project, a plugin the caller cannot see, and every call while the
 `pane-apps` Feature Preview is off. `isWorkspacePaneAppScreen` from the Pane
 subpath says which panes qualify.
 
+### `usePluginLayoutAppsCapability(enabled?)` and `useAddPluginLayoutAppMutation(options?)`
+
+`usePluginLayoutAppsCapability()` reads whether the host advertises
+`pluginLayoutApps`, with the same `null` meaning as above.
+`useAddPluginLayoutAppMutation()` posts `{ plugin, layoutSlug? }` to
+`/api/me/layouts/from-plugin-layout` (client: `addPluginLayoutApp`) and
+answers the caller's Board made from that plugin layout, the one it already
+made when the layout was added before. It invalidates `['me', 'layouts']`. The
+server refuses a layout that needs a repository, a plugin the caller cannot
+see, and every call while the `pane-apps` Feature Preview is off.
+
 ### `useConversationsQuery(agentSlug: string | undefined, config?)`
 
 Fetches conversations for an agent. Disabled when `agentSlug` is undefined.
