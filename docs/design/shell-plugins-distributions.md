@@ -2247,16 +2247,14 @@ tracks explicit retries of the built-ins. See
 
 - Kernel boot state with explicit entry: a CLI flag, a Settings action and a
   reserved URL.
-- Automatic entry when no working layout resolves, a default cannot load or
-  be selected, or the initial default render failure is followed by two failed
-  explicit retries. Two retries allow transient recovery without an endless
-  crash loop; a successful render resets the count and Close remains usable.
-- The shell installs a capture listener before admitting plugins. It accepts
+- Automatic entry when a required default cannot load or be selected, or
+  when two explicit retries fail in the same render failure sequence.
+- The shell installs one capture listener at module load. It accepts
   browser-trusted clicks on recovery buttons registered by the built-in
-  boundary. The boundary counts one failure per Retry attempt in that
-  mounted surface. A healthy commit clears the sequence. Close and an
-  unmount end it. The shell replaces the document with `/safe-mode` when
-  the second explicit retry fails.
+  boundary of the active kernel and keeps its priority across kernel
+  remounts. A healthy commit clears the sequence. Close and an unmount end
+  it. The shell replaces the document with `/safe-mode` when the second
+  explicit retry fails.
 - The boot imports register the Home and Chat boundaries before the shell
   opens the app. Registration closes before the first plugin runs, so a live
   plugin cannot register its renderer as a required default.
