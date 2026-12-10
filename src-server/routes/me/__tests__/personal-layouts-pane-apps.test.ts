@@ -7,7 +7,7 @@
  * Station home, the same reader production wires
  * (`runtime-routes.ts`'s `layoutCatalog`).
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { LayoutConfig } from '@kontourai/station-contracts/layout';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
@@ -98,6 +98,7 @@ function harness(
     ).data;
   return {
     app,
+    home,
     add,
     list,
     setPreview: (on: boolean) => {
@@ -251,5 +252,238 @@ describe('POST /layouts/from-plugin-pane', () => {
     expect(
       (await add({ plugin: PLUGIN, paneId: PANE_ID, slug: 'mine' })).status,
     ).toBe(400);
+  });
+});
+
+/**
+ * #6086 — removing a plugin also takes away the apps Add to my apps made
+ * from its panes, unless the person has changed them since.
+ */
+describe('the app Boards removing a plugin takes away', () => {
+  const json = (body: unknown) => ({
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  type Listed = {
+    plugin: string;
+    remove: { slug: string; name: string }[];
+    keep: { slug: string; name: string }[];
+  };
+  const boardsOf = async (
+    app: ReturnType<typeof harness>['app'],
+    plugin = PLUGIN,
+  ) => {
+    const response = await app.request(
+      `/layouts/from-plugin-pane/boards?plugin=${encodeURIComponent(plugin)}`,
+    );
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { data: Listed }).data;
+  };
+  const removeApps = (
+    app: ReturnType<typeof harness>['app'],
+    slugs: string[],
+    plugin = PLUGIN,
+  ) =>
+    app.request('/layouts/from-plugin-pane/remove', {
+      method: 'POST',
+      ...json({ plugin, slugs }),
+    });
+
+  test('the Board it made records how it was made', async () => {
+    const { add } = harness();
+    const created = ((await (await add()).json()) as { data: LayoutConfig })
+      .data;
+    expect(created.config.paneApp).toEqual({
+      plugin: PLUGIN,
+      paneId: PANE_ID,
+      component: 'drops-workspace',
+      name: 'Drops',
+    });
+  });
+
+  test('names unchanged apps to remove and changed ones to keep', async () => {
+    const { add, app } = harness({
+      panes: [
+        pane(),
+        pane({
+          id: 'pane:plugin%3Adrops:drops:history',
+          name: 'History',
+          rendererId: 'renderer:drops-history',
+          renderer: { kind: 'plugin-component', name: 'drops-history' },
+        }),
+        pane({
+          id: 'pane:plugin%3Adrops:drops:calendar',
+          name: 'Calendar',
+          rendererId: 'renderer:drops-calendar',
+          renderer: { kind: 'plugin-component', name: 'drops-calendar' },
+        }),
+      ],
+    });
+    expect((await add()).status).toBe(201);
+    const history = (await (
+      await add({ plugin: PLUGIN, paneId: 'pane:plugin%3Adrops:drops:history' })
+    ).json()) as { data: LayoutConfig };
+    const calendar = (await (
+      await add({
+        plugin: PLUGIN,
+        paneId: 'pane:plugin%3Adrops:drops:calendar',
+      })
+    ).json()) as { data: LayoutConfig };
+    const writes: Response[] = [];
+    // Renamed.
+    writes.push(
+      await app.request(`/layouts/${history.data.slug}`, {
+        method: 'PUT',
+        ...json({ name: 'Past drops' }),
+      }),
+    );
+    // Given a second tab.
+    writes.push(
+      await app.request(`/layouts/${calendar.data.slug}`, {
+        method: 'PUT',
+        ...json({
+          config: {
+            ...calendar.data.config,
+            tabs: [
+              ...(calendar.data.config.tabs as unknown[]),
+              { id: 'notes', label: 'Notes', component: 'notes' },
+            ],
+          },
+        }),
+      }),
+    );
+    // A copy of the app, and a Board the person made naming the same plugin.
+    writes.push(
+      await app.request('/layouts/drops/clone', {
+        method: 'POST',
+        ...json({ slug: 'drops-copy', name: 'Drops' }),
+      }),
+    );
+    writes.push(
+      await app.request('/layouts', {
+        method: 'POST',
+        ...json({
+          slug: 'hand-made',
+          name: 'Drops',
+          config: {
+            plugin: PLUGIN,
+            tabs: [
+              {
+                id: 'main',
+                label: 'Drops',
+                component: {
+                  kind: 'plugin-component',
+                  name: 'drops-workspace',
+                },
+              },
+            ],
+          },
+        }),
+      }),
+    );
+    expect(writes.map((response) => response.status)).toEqual([
+      200, 200, 201, 201,
+    ]);
+
+    const listed = await boardsOf(app);
+    expect(listed.remove).toEqual([{ slug: 'drops', name: 'Drops' }]);
+    expect(listed.keep.map((board) => board.name).sort()).toEqual([
+      'Calendar',
+      'Past drops',
+    ]);
+    expect(await boardsOf(app, 'other-plugin')).toEqual({
+      plugin: 'other-plugin',
+      remove: [],
+      keep: [],
+    });
+  });
+
+  test('removes only the unchanged Boards the question named, after the plugin is gone', async () => {
+    const { add, app, home, list } = harness({
+      panes: [
+        pane(),
+        pane({
+          id: 'pane:plugin%3Adrops:drops:history',
+          name: 'History',
+          rendererId: 'renderer:drops-history',
+          renderer: { kind: 'plugin-component', name: 'drops-history' },
+        }),
+      ],
+    });
+    await add();
+    await add({ plugin: PLUGIN, paneId: 'pane:plugin%3Adrops:drops:history' });
+    const named = (await boardsOf(app)).remove.map((board) => board.slug);
+    expect(named.sort()).toEqual(['drops', 'drops-2']);
+    // Renamed after the question was asked: kept.
+    await app.request('/layouts/drops-2', {
+      method: 'PUT',
+      ...json({ name: 'Past drops' }),
+    });
+    await app.request('/layouts', {
+      method: 'POST',
+      ...json({ slug: 'notes', name: 'Notes' }),
+    });
+    rmSync(join(home, 'plugins', PLUGIN), { recursive: true, force: true });
+
+    const response = await removeApps(app, [...named, 'notes', 'missing']);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      success: true,
+      data: { plugin: PLUGIN, removed: ['drops'], kept: ['drops-2'] },
+    });
+    expect((await list()).map((board) => board.slug).sort()).toEqual([
+      'drops-2',
+      'notes',
+    ]);
+  });
+
+  test('a Board the question did not name is not removed', async () => {
+    const { add, app, list } = harness();
+    await add();
+    const response = await removeApps(app, []);
+    expect(await response.json()).toMatchObject({
+      data: { removed: [], kept: [] },
+    });
+    expect(await list()).toHaveLength(1);
+  });
+
+  test('reinstalling and adding again makes the app again', async () => {
+    const { add, app, home } = harness();
+    await add();
+    rmSync(join(home, 'plugins', PLUGIN), { recursive: true, force: true });
+    await removeApps(app, ['drops']);
+    writePlugin(home, PLUGIN, [pane()]);
+    const again = await add();
+    expect(again.status).toBe(201);
+    expect(((await again.json()) as { data: LayoutConfig }).data.slug).toBe(
+      'drops',
+    );
+  });
+
+  test('both answer the typed preview refusal while Plugin apps is off, and remove nothing', async () => {
+    const { add, app, list, setPreview } = harness();
+    await add();
+    setPreview(false);
+    const read = await app.request(
+      `/layouts/from-plugin-pane/boards?plugin=${PLUGIN}`,
+    );
+    const removal = await removeApps(app, ['drops']);
+    for (const response of [read, removal]) {
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({
+        code: 'feature_preview_disabled',
+        previewId: 'pane-apps',
+      });
+    }
+    expect(await list()).toHaveLength(1);
+  });
+
+  test('a Board named from-plugin-pane is still readable', async () => {
+    const { app } = harness();
+    await app.request('/layouts', {
+      method: 'POST',
+      ...json({ slug: 'from-plugin-pane', name: 'Odd name' }),
+    });
+    expect((await app.request('/layouts/from-plugin-pane')).status).toBe(200);
   });
 });
