@@ -157,15 +157,16 @@ test('on a phone the status and actions meet the touch floor and the selected la
     );
 
     await page.getByRole('button', { name: 'Show List' }).click();
+    const list = page.locator('.project-task-board[data-layout="list"]');
     const listTargets = [
-      page.getByRole('link', {
+      list.getByRole('link', {
         name: 'Open Task: Review the release checklist',
       }),
-      page.getByRole('button', { name: 'PR #12 · Ready to merge' }),
-      page.getByRole('button', {
+      list.getByRole('button', { name: 'PR #12 · Ready to merge' }),
+      list.getByRole('button', {
         name: 'Check delivery in Review the release checklist',
       }),
-      page.getByRole('button', { name: /Blocked · 0/ }),
+      list.getByRole('button', { name: /Blocked · 0/ }),
     ];
     for (const target of listTargets) {
       expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
