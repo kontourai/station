@@ -133,7 +133,9 @@ describe('iOS simulator runtime smoke selection', () => {
     // It can also win the race with that first tap itself (#1174), so a
     // second reactivating dismissal must sit between the first tap and the
     // bounded manager wait. The call-site equality above cannot see its loss.
-    const managerWait = swiftSmoke.indexOf('tap(connect, until: connectStation');
+    const managerWait = swiftSmoke.indexOf(
+      'tap(connect, until: connectStation',
+    );
     expect(managerWait).toBeGreaterThan(firstTap);
     expect(swiftSmoke.slice(firstTap, managerWait)).toMatch(
       /if dismissSystemAlertIfPresent\(\) \{\s+app\.activate\(\)\s+\}/,
