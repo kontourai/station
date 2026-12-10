@@ -403,7 +403,7 @@ os.userInfo = (...args) => ({ ...original(...args), username: 'reviewer' });
 syncBuiltinESMExports();
 `,
       );
-      await startStation(live, true, {
+      await startStation(live, false, {
         environment: {
           ...process.env,
           NODE_OPTIONS: [
