@@ -102,7 +102,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
       },
     },
   }),
-  fetchOrchestrationConversationEventWindow: async () => ({
+  fetchOrchestrationConversationEventWindow: async (id: string) => ({
     events: [
       {
         sequence: 1,
@@ -142,7 +142,9 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
           },
         },
       },
-    ],
+    ].filter(
+      ({ event }) => id !== 'empty' || event.method !== 'child-work.updated',
+    ),
     sessionLineage: [
       { sessionId: 'old' },
       { sessionId: 'current', agentDisplayName: 'Release agent' },
@@ -157,7 +159,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   }),
 }));
 
-function Panel() {
+function Panel({ conversationId }: { conversationId: string }) {
   const [tab, setTab] = useState<ChatInspectorTab>('details');
   const [patch, setPatch] = useState<ChatTurnPatchTarget>();
   return (
@@ -184,7 +186,7 @@ function Panel() {
         onClearPatch={() => {}}
         project={null}
         data={{
-          conversationId: 'conv',
+          conversationId,
           apiBase: scope.apiBase,
           requestScope: scope,
           accountScope: scope,
@@ -215,7 +217,7 @@ function Panel() {
           status: null,
           backgroundTasksRunning: 0,
           pendingMessages: 0,
-          conversationId: 'conv',
+          conversationId,
           details: { approvals: 'Ask first' },
         }}
       />
@@ -223,13 +225,13 @@ function Panel() {
   );
 }
 
-function mount() {
+function mount(conversationId = 'conv') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <Panel />
+      <Panel conversationId={conversationId} />
     </QueryClientProvider>,
   );
 }
@@ -310,6 +312,16 @@ test('section visibility and order survive closing and reopening the inspector',
       .getAllByRole('region')
       .map((region) => region.getAttribute('aria-label')),
   ).toEqual(['Now running', 'Checks', 'Usage']);
+});
+
+test('the empty Delegated tab explains which work will appear', async () => {
+  mount('empty');
+  fireEvent.click(screen.getByRole('tab', { name: 'Delegated' }));
+  const panel = within(screen.getByRole('tabpanel', { name: 'Delegated' }));
+  expect(await panel.findByText('Nothing here yet')).toBeTruthy();
+  expect(
+    panel.getByText('Work this chat delegates to other agents appears here.'),
+  ).toBeTruthy();
 });
 
 test('a transcript link opens the selected turn patch in the Changes tab', async () => {
