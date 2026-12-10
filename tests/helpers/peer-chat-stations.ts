@@ -468,7 +468,7 @@ export async function startConnectionChat(
   await ensureChatDockOpen(page);
   const mobileHeader = page.getByTestId('chat-dock-mobile-header');
   const startOwner = (await mobileHeader.isVisible())
-    ? mobileHeader
+    ? page.getByRole('region', { name: 'Chats', exact: true })
     : page.getByRole('complementary', { name: 'Chats' });
   await startOwner
     .getByRole('button', { name: 'New chat', exact: true })
