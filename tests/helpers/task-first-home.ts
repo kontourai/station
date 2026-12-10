@@ -198,6 +198,13 @@ export async function mockTaskFirstHome(
     const path = requestUrl.pathname;
     if (
       route.request().method() === 'GET' &&
+      path === '/api/projects/creation-requests'
+    ) {
+      await route.fulfill(json({ available: false }));
+      return;
+    }
+    if (
+      route.request().method() === 'GET' &&
       path === '/api/browser/projects/station/access'
     ) {
       const access: BrowserPaneAccessView = {

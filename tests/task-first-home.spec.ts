@@ -115,20 +115,30 @@ async function completeStartedTurn(
   provider = 'codex',
 ) {
   await waitForMockOrchestrationSse(page);
-  const event = (suffix: string, method: string, extra = {}) =>
-    emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        eventId: `task-first-home-start-${suffix}`,
-        provider,
-        threadId: 'task-first-home',
-        turnId: 'task-first-home-start',
-        createdAt: '2026-07-13T00:00:02Z',
-        method,
-        ...extra,
+  const event = (
+    sequence: number,
+    suffix: string,
+    method: string,
+    extra = {},
+  ) =>
+    emitMockOrchestrationEvent(
+      page,
+      'orchestration:event',
+      {
+        event: {
+          eventId: `task-first-home-start-${suffix}`,
+          provider,
+          threadId: 'task-first-home',
+          turnId: 'task-first-home-start',
+          createdAt: '2026-07-13T00:00:02Z',
+          method,
+          ...extra,
+        },
       },
-    });
-  await event('started', 'turn.started', { prompt });
-  await event('completed', 'turn.completed', {
+      { sequence },
+    );
+  await event(1, 'started', 'turn.started', { prompt });
+  await event(2, 'completed', 'turn.completed', {
     outputText: 'Ready.',
     finishReason: 'stop',
   });
@@ -1338,16 +1348,23 @@ test.describe('Task-first Home (#332, mocked)', () => {
       exact: true,
     });
     const continuation = continueCard.getByRole('button', {
-      name: 'Worker task · task first home, station',
-      exact: true,
+      name: /^Worker task · task first home .+ Idle · station Codex$/,
     });
     await expect(continuation).toBeVisible();
-    await expect(continueCard).toContainText('Codex · station');
+    await expect(continuation).toHaveAccessibleName(
+      /^Worker task · task first home .+ Idle · station Codex$/,
+    );
     // With work on the page the start composer is the compact one: no
     // "Using …" caption (design round 2026-10, V1); the Agent chip names
     // what Start will use. It is the one the dock's draft opens with,
     // asserted below. Home has no second "New chat" start.
     const homeComposer = page.getByRole('form', { name: 'Start work' });
+    await expect(
+      homeComposer.getByRole('button', {
+        name: 'Project: No project',
+        exact: true,
+      }),
+    ).toBeVisible();
     await expect(homeComposer).toHaveClass(/start-composer--compact/);
     const advertised = await runSetupControl(homeComposer, (panel) =>
       panel.getByRole('button', {
@@ -1356,15 +1373,20 @@ test.describe('Task-first Home (#332, mocked)', () => {
       }),
     );
     await expect(advertised).toBeVisible();
+    await closeRunSetup(homeComposer);
     await expect(page.getByText(/^Using /)).toHaveCount(0);
     await expect(
       page
         .locator('.home-view')
         .getByRole('button', { name: 'New chat', exact: true }),
     ).toHaveCount(0);
-    await expect(
-      page.getByRole('button', { name: /Open local project/i }),
-    ).toBeVisible();
+    const newProject = page
+      .getByRole('region', { name: 'Work actions', exact: true })
+      .getByRole('button', {
+        name: 'Project New Project Repository, folder, documents or tools',
+        exact: true,
+      });
+    await expect(newProject).toBeVisible();
     await expect(page.getByText('Default Model')).toHaveCount(0);
 
     // A desktop continuation of project work opens the chat where it lives,
@@ -1382,8 +1404,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     const codingChat = page.getByRole('region', { name: 'Chat', exact: true });
     await expect(
       codingChat.getByRole('button', {
-        name: 'Worker task · task first home, station',
-        exact: true,
+        name: /^Worker task · task first home Station Codex Idle .+$/,
       }),
     ).toHaveAttribute('aria-current', 'true');
 
@@ -1421,10 +1442,11 @@ test.describe('Task-first Home (#332, mocked)', () => {
     ).toBeVisible();
     // Dismissing a draft the dock opened on its own folds the dock to its
     // toolbar: there is no chat behind it to return to.
+    await closeRunSetup(draft);
     await dialog.press('Escape');
     await expect(dialog).toHaveCount(0);
-    // With the dock folded, Home's own composer is back and names the same
-    // selection the dock's draft opened with.
+    // #5478 gives Home its own Project selection. Reopening a Project chat
+    // binds the dock to Station without changing the Home draft's No project.
     const homeAgain = page.getByRole('form', { name: 'Start work' });
     await expect(homeAgain).toBeVisible();
     await expect(
@@ -1436,10 +1458,14 @@ test.describe('Task-first Home (#332, mocked)', () => {
       ),
     ).toBeVisible();
     await expect(
-      homeAgain.getByRole('button', { name: 'Project: Station', exact: true }),
+      homeAgain.getByRole('button', {
+        name: 'Project: No project',
+        exact: true,
+      }),
     ).toBeVisible();
 
-    await page.getByRole('button', { name: /Open local project/i }).click();
+    await closeRunSetup(homeAgain);
+    await newProject.click();
     await expect(
       page.getByRole('heading', { name: 'New Project' }),
     ).toBeVisible();
@@ -2151,9 +2177,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
         await expect(
           picker.getByRole('button', { name: 'Close model picker' }),
         ).toBeFocused();
-        for (const name of ['★ Favorites', 'All', 'Bedrock · Prod']) {
+        for (const name of ['Favorites', 'All models', 'Bedrock · Prod']) {
           const bounds = await picker
-            .getByRole('button', { name })
+            .getByRole('button', { name, exact: true })
             .boundingBox();
           expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(
             MIN_TOUCH_TARGET_PX,
@@ -2188,14 +2214,29 @@ test.describe('Task-first Home (#332, mocked)', () => {
 
       // After Send it is reached from the dock composer's Model control, and
       // closing it returns focus there.
-      await sendDraft(opened, 'Start the project task.');
-      await completeStartedTurn(page, 'Start the project task.');
+      const prompt = 'Start the project task.';
+      const sent = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/orchestration/chat' &&
+          response.request().method() === 'POST',
+      );
+      await sendDraft(opened, prompt);
+      expect((await sent).ok()).toBe(true);
+      await expect(
+        page.getByRole('button', {
+          name: 'Stop the current turn',
+          exact: true,
+        }),
+      ).toBeVisible();
+      await completeStartedTurn(page, prompt);
       const modelButton = await runSetupControl(page, (panel) =>
         panel.getByRole('button', {
           name: /(?:Model:|Engine & model:).* Codex · Work — Shared model/,
         }),
       );
-      await modelButton.click();
+      await modelButton.focus();
+      await expect(modelButton).toBeFocused();
+      await modelButton.press('Enter');
       const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
       await expect(picker).toBeVisible();
       await expectContainedAndTouchFriendly(picker);
