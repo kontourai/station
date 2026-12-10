@@ -19,6 +19,7 @@ import {
 } from '../../../services/orchestration/standing-agents-service.js';
 import { PeerReadinessService } from '../../../services/peers/peer-readiness-service.js';
 import {
+  readStoredScheduledTurnTerminal,
   ScheduledConversationRuns,
   type ScheduledConversationRunsPorts,
 } from '../../../services/scheduling/scheduled-conversation-runs.js';
@@ -226,6 +227,9 @@ function fixture(conversationId = 'owned-chat') {
     schedulerWith(
       submit: ScheduledConversationRunsPorts['submit'],
       entry: ScheduledConversationRunsPorts['entry'],
+      turnTerminal: ScheduledConversationRunsPorts['turnTerminal'] = () => ({
+        kind: 'completed',
+      }),
     ) {
       const unexpected = vi.fn(() => {
         throw new Error('The routine must use the conversation inbox.');
@@ -245,7 +249,7 @@ function fixture(conversationId = 'owned-chat') {
               key: standingAgentRoutineTurnKey(input.jobName, key),
               prompt: service.routinePrompt(input.jobName, input.prompt),
             }),
-            turnTerminal: () => ({ kind: 'completed' }),
+            turnTerminal,
             startDedicated: unexpected,
             isIndeterminateStart: () => false,
             pollMs: 10,
@@ -608,6 +612,8 @@ test('a signed event wakes only its enabled routine in the existing chat', async
   const { scheduler } = f.schedulerWith(
     (input) => world.inbox.submit(input),
     (conversationId, key) => world.inbox.entry(conversationId, key),
+    (sessionId, turnId) =>
+      readStoredScheduledTurnTerminal(world.store, sessionId, turnId),
   );
   await world.busy();
   f.configureWebhooks();
@@ -673,19 +679,26 @@ test('a signed event wakes only its enabled routine in the existing chat', async
   });
   let runId: string;
   try {
-    await eventually(() => expect(wake?.status).toBe(202), 1_000);
+    await eventually(() => expect(wake?.status).toBe(202), 2_000);
     const { data } = (await (await pending).json()) as {
       data: { outcome: string; runId: string };
     };
     expect(data).toEqual({ outcome: 'started', runId: expect.any(String) });
     runId = data.runId;
+    expect(world.prompts()).toEqual(['read the file']);
+    world.adapter.complete();
+    await eventually(() =>
+      expect(world.prompts()).toEqual([
+        'read the file',
+        expect.stringContaining(eventDraft.prompt),
+      ]),
+    );
     expect(await scheduler.readRunSummary(runId)).toMatchObject({
       status: 'running',
     });
     const busy = await f.signedEvent(routine.id);
     expect(busy.status).toBe(409);
     expect(await busy.json()).toMatchObject({ code: 'routine_busy' });
-    expect(world.prompts()).toEqual(['read the file']);
   } finally {
     world.adapter.holdTurns = false;
     world.adapter.complete();
