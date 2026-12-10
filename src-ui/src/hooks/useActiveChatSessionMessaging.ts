@@ -440,7 +440,7 @@ export function useSendMessage(
         onAdmission?: (status: SendAdmission) => void;
         onAccepted?: (receipt: ForegroundMessageReceipt) => void;
         /** A foreground request was explicitly refused by Station. */
-        onStationRefusal?: () => void;
+        onStationRefusal?: (error: unknown) => void;
         onAuthError?: () => void;
         onForegroundRequest?: () => void;
         /**
@@ -1745,6 +1745,7 @@ export function useSendMessage(
         // card, not the generic "Retrying may help" error, and the only way
         // on is an explicit send at the mode the chat already has.
         if (isFullAccessRefusal(error) && !options?.dispatch) {
+          if (stationAnswered(error)) options?.onStationRefusal?.(error);
           const refusedState = activeChatsStore.getSnapshot()[sessionId];
           const rollback = rejectedSendRollback(transaction, refusedState);
           updateChat(sessionId, {
@@ -2358,7 +2359,7 @@ export function useSendMessage(
           err.status >= 400 &&
           err.status < 500
         )
-          options.onStationRefusal();
+          options.onStationRefusal(err);
         options?.onAdmission?.(
           isProvablyNotSent(err) ? 'not-invoked' : 'indeterminate',
         );

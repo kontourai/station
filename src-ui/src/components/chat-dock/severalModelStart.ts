@@ -18,9 +18,21 @@ type StartAdmission = {
   status?: 'accepted' | 'not-invoked' | 'indeterminate';
   receipt?: boolean;
   sending?: boolean;
-  stationRefused?: boolean;
+  stationRefused?: { error: unknown };
   workspaceMode?: WorkspaceIsolationMode;
 };
+
+function classifyStart(
+  admission: StartAdmission,
+  admitted: boolean,
+): FirstStartOutcome {
+  if (admission.stationRefused) return 'refused';
+  if (admission.receipt || (admitted && admission.status === 'accepted'))
+    return 'accepted';
+  if (!admission.sending || admission.status === 'not-invoked')
+    return 'not-sent';
+  return 'unconfirmed';
+}
 
 type StartResult = { message: string; started: boolean; warning?: boolean };
 
@@ -36,10 +48,10 @@ function lateStartResult(
   admitted: boolean,
   label: string,
 ): StartResult {
-  if (admission.stationRefused || admission.status === 'not-invoked')
+  const outcome = classifyStart(admission, admitted);
+  if (outcome === 'refused' || outcome === 'not-sent')
     return { message: `${label} did not start.`, started: false };
-  if (admission.status !== 'accepted' || (!admitted && !admission.receipt))
-    return unconfirmedStart(label);
+  if (outcome === 'unconfirmed') return unconfirmedStart(label);
   const message =
     admission.workspaceMode === 'shared'
       ? `${label} started in the shared Project folder. Review it before other chats edit.`
@@ -121,9 +133,13 @@ export async function runSeveralModelStart(
       note: string,
       summary: string,
       resultChat: string,
-      warning?: boolean,
+      result: StartResult,
     ) => void;
-    onFirstResult?: (sessionId: string, outcome: FirstStartOutcome) => void;
+    onFirstResult?: (
+      sessionId: string,
+      outcome: FirstStartOutcome,
+      error?: unknown,
+    ) => void;
     lifetime: AbortSignal;
   },
 ) {
@@ -165,7 +181,7 @@ export async function runSeveralModelStart(
       [result.message, skipped].filter(Boolean).join(' '),
       summary(result.message),
       sessionId,
-      result.warning,
+      result,
     );
   };
   const followLateReply = (
@@ -241,8 +257,8 @@ export async function runSeveralModelStart(
             onSending: () => {
               admission.sending = true;
             },
-            onStationRefusal: () => {
-              admission.stationRefused = true;
+            onStationRefusal: (error) => {
+              admission.stationRefused = { error };
             },
             onAdmission: (status) => {
               admission.status = status;
@@ -262,23 +278,15 @@ export async function runSeveralModelStart(
           .then(({ readForeground }) => readForeground(error))
           .catch(() => undefined);
         if (!foreground) {
+          const result = classifyStart(admission, false);
           if (first)
             onFirstResult?.(
               chat.sessionId,
-              admission.receipt
-                ? 'accepted'
-                : admission.stationRefused
-                  ? 'refused'
-                  : admission.sending && admission.status !== 'not-invoked'
-                    ? 'unconfirmed'
-                    : 'not-sent',
+              result,
+              admission.stationRefused?.error,
             );
-          if (admission.receipt) started += 1;
-          else if (
-            admission.stationRefused ||
-            admission.status === 'not-invoked' ||
-            !admission.sending
-          )
+          if (result === 'accepted') started += 1;
+          else if (result === 'refused' || result === 'not-sent')
             refused.push(start.label);
           else {
             stopUnconfirmed(index, chat.sessionId);
@@ -292,9 +300,8 @@ export async function runSeveralModelStart(
       }
       // The form's admission callback also reports that the outbox kept a
       // message. Only a successful send or a receipt proves acceptance.
-      const accepted =
-        admission.status === 'accepted' &&
-        (outcome === 'accepted' || admission.receipt);
+      const result = classifyStart(admission, outcome === 'accepted');
+      const accepted = result === 'accepted';
       const status = admission.stationRefused
         ? 'not-invoked'
         : !accepted && admission.status === 'accepted'
@@ -303,13 +310,8 @@ export async function runSeveralModelStart(
       if (first)
         onFirstResult?.(
           chat.sessionId,
-          accepted
-            ? 'accepted'
-            : admission.stationRefused
-              ? 'refused'
-              : status === 'not-invoked' || !admission.sending
-                ? 'not-sent'
-                : 'unconfirmed',
+          result,
+          admission.stationRefused?.error,
         );
       if (accepted) started += 1;
       const stopped = outcome === 'stopped' || pending.signal.aborted;

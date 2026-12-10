@@ -323,6 +323,7 @@ export function StartComposer({
   onToggleContextItem,
   canStart,
   pending,
+  promptReadOnly,
   onStart,
   startAction,
   signInFirst = false,
@@ -380,6 +381,7 @@ export function StartComposer({
   onToggleContextItem?: (id: string) => void;
   canStart: boolean;
   pending: boolean;
+  promptReadOnly?: boolean;
   onStart: () => void;
   startAction?: ReactNode;
   /**
@@ -638,6 +640,7 @@ export function StartComposer({
           placeholder={placeholder}
           rows={compact ? 1 : 3}
           value={prompt}
+          readOnly={promptReadOnly}
           onChange={(event) => onPromptChange(event.target.value)}
           onKeyDown={(event) => {
             if (!isComposerSubmitKey(event, returnSends)) return;

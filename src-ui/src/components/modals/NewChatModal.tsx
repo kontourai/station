@@ -92,6 +92,7 @@ import {
 } from '../AgentReadinessCell';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
+import { FullAccessRefusalCard } from '../chat/FullAccessRefusalCard';
 import {
   AgentPickerGroups,
   NO_AGENT_SETUP_HINT,
@@ -195,6 +196,8 @@ export { ContextPickerOptions };
 
 const NO_PROJECT_ACCENTS: ReadonlyMap<string, string> = new Map();
 const START_ANOTHER_SHORTCUT = 'chat.startAnother';
+const UNCONFIRMED_START_REASON =
+  'This start was not confirmed. Check the chat before sending again.';
 
 function StartAnotherShortcut({ onSend }: { onSend: () => boolean }) {
   useKeyboardShortcut(
@@ -478,9 +481,11 @@ export function NewChatModal({
   const [prompt, setPrompt] = useState(initialPrompt ?? '');
   const [shaping, setShaping] = useState(taskShaping);
   const [startFiles, setStartFiles] = useState<File[]>(initialFiles ?? []);
-  const startVoice = useStartDictation((text) =>
-    setPrompt((current) => appendDictation(current, text)),
-  );
+  const sendingAnother = useRef(false);
+  const startVoice = useStartDictation((text) => {
+    if (!sendingAnother.current)
+      setPrompt((current) => appendDictation(current, text));
+  });
   const reportDraft = useEffectEvent((text: string, hasFiles: boolean) =>
     onDraftChange?.(text, hasFiles),
   );
@@ -490,6 +495,9 @@ export function NewChatModal({
   }, [prompt, draftHasFiles]);
   const [submitting, setSubmitting] = useState(false);
   const [unconfirmedPrompt, setUnconfirmedPrompt] = useState<string>();
+  const [fullAccessReset, setFullAccessReset] = useState(false);
+  const [startRecovery, setStartRecovery] =
+    useState<Parameters<StartAnother['onResult']>[1]>();
   const submitInFlight = useRef(false);
   // A Start handed the chat to the dock; its composer takes focus, not the
   // control that opened the draft.
@@ -1212,6 +1220,9 @@ export function NewChatModal({
         if (composer && submitInFlight.current) return;
         if (composer) {
           submitInFlight.current = true;
+          sendingAnother.current = options.another === true;
+          setFullAccessReset(false);
+          setStartRecovery(undefined);
           setSubmitting(true);
         }
         startedRef.current = !options.another;
@@ -1309,30 +1320,46 @@ export function NewChatModal({
           options.another && onStartAnother && starts
             ? onStartAnother(starts, prompt, {
                 isCurrent: () => requestActive.current,
-                onResult: (outcome) => {
+                onResult: (outcome, feedback) => {
                   admitted = outcome === 'accepted';
                   submitInFlight.current = false;
+                  sendingAnother.current = false;
                   setSubmitting(false);
                   if (admitted) {
-                    setPrompt((current) => (current === prompt ? '' : current));
-                    setStartFiles((current) =>
-                      current.filter((file) => !startFiles.includes(file)),
-                    );
+                    setPrompt('');
+                    setStartFiles([]);
                     setSelectedDraftContextIds([]);
                     setSelectFeedback(null);
-                    requestAnimationFrame(() => {
-                      if (requestActive.current && canFocusDraft?.() !== false)
-                        promptRef.current?.focus();
-                    });
+                    if (approvalPick === 'never') {
+                      setApprovalPick(
+                        startSelection?.approvalMode === 'never'
+                          ? undefined
+                          : startSelection?.approvalMode,
+                      );
+                      setFullAccessReset(true);
+                    }
+                    if (!isMobile)
+                      requestAnimationFrame(() => {
+                        if (
+                          requestActive.current &&
+                          canFocusDraft?.() !== false
+                        )
+                          promptRef.current?.focus();
+                      });
                     return;
                   }
-                  if (outcome === 'unconfirmed') setUnconfirmedPrompt(prompt);
+                  setStartRecovery(feedback);
+                  if (outcome === 'unconfirmed') {
+                    setUnconfirmedPrompt(prompt);
+                    setSelectFeedback(null);
+                    return;
+                  }
+                  if (feedback?.fullAccess) setApprovalPick(undefined);
                   setSelectFeedback(
-                    outcome === 'refused'
-                      ? 'Station refused this start. Your draft is kept.'
-                      : outcome === 'unconfirmed'
-                        ? 'This start was not confirmed. Check the chat before sending again.'
-                        : 'The message was not sent. Your draft is kept.',
+                    feedback?.fullAccess
+                      ? null
+                      : (feedback?.text ??
+                          'The message was not sent. Your draft is kept.'),
                   );
                 },
               })
@@ -1360,6 +1387,7 @@ export function NewChatModal({
           .catch((error) => {
             options.onOutcome?.(false);
             submitInFlight.current = false;
+            sendingAnother.current = false;
             startedRef.current = false;
             setSubmitting(false);
             console.error('New chat start failed:', error);
@@ -1370,6 +1398,7 @@ export function NewChatModal({
       } catch (error) {
         options.onOutcome?.(false);
         submitInFlight.current = false;
+        sendingAnother.current = false;
         startedRef.current = false;
         setSubmitting(false);
         console.error('New chat start failed:', error);
@@ -1793,7 +1822,7 @@ export function NewChatModal({
             selectionModel.projectChatDefaultsUnavailable,
           approvalPick,
           approvalConnections: acpConnections,
-          onApprovalPick: setApprovalPick,
+          onApprovalPick: sendingAnother.current ? undefined : setApprovalPick,
         };
   const draftChoice = draftAgent && start.modelChoiceFor(draftAgent);
   const worktreeBase = selectionModel.projectChatDefaults?.worktreeBase;
@@ -1935,6 +1964,15 @@ export function NewChatModal({
   const startAnotherShortcut = shortcutRegistry?.getDisplay(
     START_ANOTHER_SHORTCUT,
   );
+  const startAnotherAriaShortcut =
+    startAnotherShortcut && startAnotherShortcut !== 'Not set'
+      ? startAnotherShortcut
+          .replace('⌘', 'Meta+')
+          .replace('⌃', 'Control+')
+          .replace('⇧', 'Shift+')
+          .replace('⌥', 'Alt+')
+          .replace('Ctrl+', 'Control+')
+      : undefined;
   const chooseContext = (value: string) => {
     contextSelectionTouchedRef.current = true;
     setContextChosen(true);
@@ -2529,6 +2567,25 @@ export function NewChatModal({
             )}
             {/* setupError covers the project list too: a failed read is said,
               never shown as a guessed project chip. */}
+            {fullAccessReset && (
+              <p
+                role="status"
+                aria-label="Full access was not kept for the next chat."
+                className="start-composer__note"
+              >
+                Full access was not kept for the next chat.
+              </p>
+            )}
+            {startRecovery?.fullAccess && (
+              <FullAccessRefusalCard
+                notice={{ ...startRecovery.fullAccess, draftRestored: true }}
+              />
+            )}
+            {startRecovery?.action && (
+              <Button variant="link" onClick={startRecovery.action.onClick}>
+                {startRecovery.action.label}
+              </Button>
+            )}
             {(selectFeedback || returnError || setupError) && (
               // The same alert the Home composer draws: warning tone, and a
               // retry for a failed read (a choice's own feedback has none).
@@ -2745,8 +2802,14 @@ export function NewChatModal({
               )
             }
             canStart={canStart}
-            startUnavailableReason={worktreeBaseNote}
+            startUnavailableReason={
+              worktreeBaseNote ??
+              (unconfirmedPrompt === prompt
+                ? UNCONFIRMED_START_REASON
+                : undefined)
+            }
             pending={submitting}
+            promptReadOnly={submitting && sendingAnother.current}
             startAction={
               startAnotherOffered && !isMobile ? (
                 <Button
@@ -2754,6 +2817,7 @@ export function NewChatModal({
                   variant="secondary"
                   disabled={!canStartAnother}
                   title={startAnotherShortcut || undefined}
+                  aria-keyshortcuts={startAnotherAriaShortcut}
                   onClick={sendAndStartAnother}
                 >
                   Send and start another
@@ -2772,7 +2836,9 @@ export function NewChatModal({
                   current.filter((_, position) => position !== index),
                 ),
             }}
-            voice={startVoice}
+            voice={
+              submitting && sendingAnother.current ? undefined : startVoice
+            }
             note={
               worktreeBaseNote ? undefined : addedModelBlocked ? (
                 'Remove models that cannot use these permissions.'

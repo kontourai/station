@@ -225,9 +225,12 @@ open. Comparison membership stays in browser memory.
 
 The **Send and start another** preview adds a second action to the dock's
 start composer. It uses the same first send. Once Station accepts that send,
-the draft clears and regains focus with the Project, Agent and model choices
-kept. Additional starts still depend on the worktree receipts and continue
-in the background. A refusal or unconfirmed send keeps the written text.
+the draft clears and keeps the Project, Agent, models and effort. The desktop
+composer regains focus. On a phone, the keyboard waits for a tap. Files and
+context clear, and a Full access pick resets.
+The draft stays read-only until the first answer. Additional starts still
+depend on the worktree receipts. The send leaves chat navigation available.
+If the draft has closed, Station reports the answer and where to recover text.
 The shortcut is Command+Shift+Enter on macOS and Ctrl+Shift+Enter elsewhere.
 
 First-run Home uses

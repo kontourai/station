@@ -1,6 +1,10 @@
 import type { AgentData } from '../../contexts/AgentsContext';
+import type { ChatUIState } from '../../contexts/active-chats-state';
 import type { SkillExperienceDraft } from '../../lib/skill-experience-draft';
-import type { ApprovalMode } from '../../utils/approvalMode';
+import type {
+  ApprovalMode,
+  FullAccessRefusalNotice,
+} from '../../utils/approvalMode';
 import type { EffectiveModelSource } from '../../utils/execution';
 import {
   effortLabel,
@@ -19,6 +23,14 @@ export function startModelEfforts(model: SelectableModel): readonly string[] {
 export function startEffort(options?: Record<string, unknown>) {
   const effort = options?.effort ?? options?.reasoningEffort;
   return typeof effort === 'string' ? effort : undefined;
+}
+
+export function comparisonModelEffort(
+  chat?: Pick<ChatUIState, 'startComparison' | 'requestedProviderOptions'>,
+) {
+  return chat?.startComparison
+    ? (startEffort(chat.requestedProviderOptions) ?? '')
+    : undefined;
 }
 
 export function comparisonModelLabel(
@@ -113,5 +125,12 @@ export type FirstStartOutcome =
 
 export type StartAnother = {
   isCurrent: () => boolean;
-  onResult: (outcome: FirstStartOutcome) => void;
+  onResult: (
+    outcome: FirstStartOutcome,
+    feedback?: {
+      text: string;
+      fullAccess?: FullAccessRefusalNotice;
+      action?: { label: string; onClick: () => void };
+    },
+  ) => void;
 };

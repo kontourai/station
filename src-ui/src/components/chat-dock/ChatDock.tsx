@@ -13,8 +13,14 @@ import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags
 import {
   type ContinuedConversation,
   continuedConversationFromChat,
+  conversationTitle,
 } from '../../lib/continue-in-project';
-import { approvalModeLabel } from '../../utils/approvalMode';
+import {
+  approvalModeLabel,
+  fullAccessRefusalNotice,
+  isFullAccessRefusal,
+} from '../../utils/approvalMode';
+import { chatErrorHintFor } from '../../utils/chatErrorTranslation';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { AgentsWorkspacePane } from '../../workspace-panes/AgentsWorkspacePane';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
@@ -22,12 +28,12 @@ import { selectChatReadyAgents } from '../agent-selection-policy';
 import { forkTurnSource } from '../chat/fork-turn-source';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import {
+  comparisonModelEffort,
   comparisonModelLabel,
   readStartChatSelection,
   type SeveralModelStart,
   type StartAnother,
   type StartChatSelection,
-  startEffort,
 } from '../chat-start/startChatSelection';
 import type { ChatInspectorTab } from '../coding-layout/ChatCodingInspectorPanel';
 import { ConversationHeaderActionSlot } from '../conversation/ConversationHeaderActionSlot';
@@ -166,9 +172,7 @@ import {
 } from '../../hooks/useChatDockActions';
 import { useChatDockKeyboardShortcuts } from '../../hooks/useChatDockKeyboardShortcuts';
 import { useChatDockState } from '../../hooks/useChatDockState';
-import { useChatInput } from '../../hooks/useChatInput';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
-import { hasUploadsInFlight } from '../../hooks/useComposerAttachments';
 import { useConversationInboxSnapshot } from '../../hooks/useConversationInboxSnapshot';
 import { useDerivedSessions } from '../../hooks/useDerivedSessions';
 import {
@@ -268,6 +272,12 @@ import {
   ActiveWorkModalBoundary,
   type ActiveWorkPanel,
 } from './ActiveWorkContextFrame';
+import {
+  BackgroundDraftStart,
+  type BackgroundDraftStartRequest,
+  stagedStartFiles,
+  useDockChatInput,
+} from './BackgroundDraftStart';
 import {
   type FirstSendAdmission,
   sendBoundFirstMessage,
@@ -776,11 +786,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     filesPhase?: 'staging' | 'staged';
     /** #4406: a re-sent message's own attachments, sent with its prompt. */
     attachments?: FileAttachment[];
-    several?: {
-      run: (send: ReturnType<typeof useChatInput>['handleSend']) => void;
-      abandon: () => void;
-      isCurrent: () => boolean;
-    };
+    several?: Pick<
+      BackgroundDraftStartRequest,
+      'run' | 'abandon' | 'isCurrent'
+    >;
     /**
      * A start held for a sign-in: told whether its first send was admitted
      * (`verified`) or refused, left unanswered or never made (`refused`).
@@ -1174,18 +1183,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const selectedSession = allSessions.find(
     (session) => session.id === selectedSessionId,
   );
-  const [draftSendSessionId, setDraftSendSessionId] = useState<string | null>(
-    null,
-  );
-  const draftSendRef = useRef<string | null>(null);
+  const [backgroundDraftStarts, setBackgroundDraftStarts] = useState<
+    BackgroundDraftStartRequest[]
+  >([]);
   const activeSessionId =
-    draftSendSessionId ??
-    (inChatsRoute &&
+    inChatsRoute &&
     (!chatsRouteId ||
       (selectedSessionId !== chatsRouteId &&
         selectedSession?.conversationId !== chatsRouteId))
       ? null
-      : selectedSessionId);
+      : selectedSessionId;
 
   // A non-tab recovery is still committed UI state (not a toast). It is used
   // only when Station cannot safely hydrate an existing transcript into a
@@ -1313,6 +1320,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     newChatInitialPrompt,
     newChatRestoresKept,
     keptNewChatTextFor,
+    reserveNewChatText,
     newChatInitialFiles,
     newChatSelection,
     newChatHandoff,
@@ -1456,6 +1464,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const chatWorkspace = previewFlags.has('chat-workspace');
   const { workspaceWidth } = useChatWorkspacePreview();
   const inspectorInline = inChatsRoute && !isMobile && workspaceWidth >= 800;
+  const chatViewInputs = {
+    activeSessionId,
+    readSessionGit: chatWorkspace,
+    availableModels,
+    globalModelsLoading,
+    globalModelsLiveConfirmed,
+    agents,
+    sessions,
+    orchestrationSessions,
+    orchestrationSessionsStatus,
+    orchestrationSessionsFetching,
+  };
+  const chatView = useChatDockViewModel(chatViewInputs);
   const {
     chatEngineConnection,
     activeSession,
@@ -1464,13 +1485,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     retryRemoteSessionRead,
     activeSessionForHook,
     agentDefaultModelId,
-    bindingStatus,
     agentApprovalModeDefault,
     toolPolicyDelivery,
     effectiveModels,
     fileAttachmentsSupported,
-    imageAttachmentCaveat,
-    imageAttachmentRefusal,
     gitStatus,
     modelSupportsAttachments,
     modelProviderLabel,
@@ -1484,18 +1502,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     sessionProjectName,
     conversationConnection,
     conversationAgents,
-  } = useChatDockViewModel({
-    activeSessionId,
-    readSessionGit: chatWorkspace,
-    availableModels,
-    globalModelsLoading,
-    globalModelsLiveConfirmed,
-    agents,
-    sessions,
-    orchestrationSessions,
-    orchestrationSessionsStatus,
-    orchestrationSessionsFetching,
-  });
+  } = chatView;
   // station#1301 slice 1: the active session's running-background-task count,
   // for the tab bar's badge and the Background tasks rows' labels.
   const backgroundTasksRunningCount = useChatBackgroundTasksRunningCount(
@@ -2063,21 +2070,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     sessionProjectSlug: sessionSourceProjectSlug,
     sessionProjectName,
   });
-  const attachmentCapabilities = useMemo(
-    () => ({
-      images: modelSupportsAttachments,
-      files: fileAttachmentsSupported,
-      imageRefusal: imageAttachmentRefusal,
-      imageCaveat: imageAttachmentCaveat,
-    }),
-    [
-      fileAttachmentsSupported,
-      imageAttachmentCaveat,
-      imageAttachmentRefusal,
-      modelSupportsAttachments,
-    ],
-  );
-
   const executionSelection = useNewChatSelectionModel({
     agents,
     projects,
@@ -2127,34 +2119,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       'replace',
     );
   };
-  const chatInput = useChatInput({
-    apiBase: conversationConnection?.targetApiBase ?? apiBase,
-    connection: conversationConnection,
+  const chatInput = useDockChatInput({
+    chat: chatView,
+    apiBase,
     sessionId: activeSessionId,
-    agentSlug: activeSessionForHook?.agentSlug || null,
-    conversationId: activeSessionForHook?.conversationId,
-    orchestrationSession: activeOrchestrationSession,
-    availableModels: effectiveModels,
-    modelsStale,
-    bindingStatus,
-    runtimeConnection: chatEngineConnection,
-    agentDefaultModel: agentDefaultModelId,
-    attachmentCapabilities,
-    workingDirectory: sessionDisplayCwd,
-    mentionRequestScope: conversationConnection
-      ? {
-          ...conversationConnection.requestScope,
-          isCurrent: conversationConnection.isCurrent,
-        }
-      : requestAuthority,
-    mentionAuthority:
-      conversationConnection?.routeKind &&
-      conversationConnection.routeKind !== 'host'
-        ? null
-        : mentionAuthority,
-    defaultModelSource: activeSessionForHook?.defaultModelSource,
+    mentionRequestScope: requestAuthority,
+    mentionAuthority,
     onSessionMigrate: (newSessionId) => {
-      if (draftSendRef.current === newSessionId) return;
       const navigation = navigationStore.getSnapshot();
       if (
         newSessionId !== sendReader.current.sessionId ||
@@ -2232,16 +2203,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     }
     if (pendingGoalSend.filesPhase === 'staging') return;
     if (pendingGoalSend.filesPhase === 'staged') {
-      const stages = chatInput.attachmentStages;
-      if (hasUploadsInFlight(stages)) return;
-      // A file this engine refused is not added (the composer says why); one
-      // that did not stage stays with its retry. Either way the message
-      // waits in the composer for the person instead of going without it.
-      if (
-        chatInput.attachmentError ||
-        chatInput.sendBlockedReason ||
-        stages.some((stage) => stage.state !== 'complete')
-      ) {
+      const files = stagedStartFiles({
+        attachmentError: chatInput.attachmentError,
+        attachmentStages: chatInput.attachmentStages,
+        sendBlockedReason: chatInput.sendBlockedReason,
+      });
+      if (files === 'waiting') return;
+      // A declined or incomplete attachment stays with the draft.
+      if (files === 'refused') {
         setPendingGoalSend(null);
         several?.abandon();
         return;
@@ -2514,18 +2483,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   );
   const activeComparison = useSyncExternalStore(
     activeChatsStore.subscribe,
-    () =>
-      severalModelsEnabled && activeSessionId
-        ? activeChatsStore.getSnapshot()[activeSessionId]?.startComparison
-        : undefined,
+    () => {
+      if (!severalModelsEnabled || !activeSessionId) return undefined;
+      const chat = activeChatsStore.getSnapshot()[activeSessionId];
+      return comparisonModelEffort(chat);
+    },
     () => undefined,
   );
-  const visibleModelLabel = activeComparison
-    ? comparisonModelLabel(
-        activeChatModelLabel ?? undefined,
-        activeComparison.effort,
-      )
-    : activeChatModelLabel;
+  const visibleModelLabel =
+    activeComparison !== undefined
+      ? comparisonModelLabel(
+          activeChatModelLabel ?? undefined,
+          activeComparison,
+        )
+      : activeChatModelLabel;
 
   // The panel belongs to one task. Close it instead of showing stale context
   // when the active session changes.
@@ -5508,13 +5479,30 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   ) => {
     const lifetime = severalStartLifetime.current;
     if (!lifetime) return;
+    const settleText =
+      another &&
+      reserveNewChatText(starts[0]?.selection.projectSlug ?? '', draftText);
+    if (another && !settleText) {
+      another.onResult('unconfirmed');
+      return;
+    }
     let firstFinished = false;
-    let draftSessionId: string | undefined;
+    let backgroundId: string | undefined;
+    let localRefusal: string | undefined;
     const releaseDraftSend = () => {
-      if (!draftSessionId || draftSendRef.current !== draftSessionId) return;
-      draftSendRef.current = null;
-      setDraftSendSessionId(null);
+      if (backgroundId)
+        setBackgroundDraftStarts((current) =>
+          current.filter((request) => request.sessionId !== backgroundId),
+        );
     };
+    const openChatAction = (sessionId: string) => ({
+      label: 'Open chat',
+      onClick: () => {
+        if (!requestAuthority?.isCurrent()) return;
+        const chat = activeChatsStore.getSnapshot()[sessionId];
+        if (chat) setActiveChat(activeChatDurableId(sessionId, chat));
+      },
+    });
     let noteId: string | undefined;
     let toastId: string | undefined;
     let prepared:
@@ -5529,34 +5517,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       Boolean(
         requestAuthority?.isCurrent() &&
           (starts.length === 1 || severalModelsEnabledRef.current) &&
-          (!another ||
-            firstFinished ||
-            (startAnotherEnabledRef.current && another.isCurrent())) &&
+          (!another || firstFinished || startAnotherEnabledRef.current) &&
           prepared?.connection?.isCurrent() !== false,
       );
     return runSeveralModelStart(starts, {
       canStart,
       lifetime: lifetime.signal,
       open: (selection, first) => {
-        if (first && another && draftSendRef.current)
-          throw new Error('A chat is already starting.');
         const chat = openSelectedChat(
           selection,
           first && !another ? undefined : { activate: false },
         );
         if (chat.sessionId && starts.length > 1) {
-          updateChat(chat.sessionId, {
-            startComparison: { effort: startEffort(selection.providerOptions) },
-          });
+          updateChat(chat.sessionId, { startComparison: true });
         }
-        if (chat.sessionId && first) {
-          if (another) {
-            draftSessionId = chat.sessionId;
-            draftSendRef.current = chat.sessionId;
-            reanchorNewChatDraft(chat.sessionId);
-            setDraftSendSessionId(chat.sessionId);
-          } else finishStartedDraft(chat.sessionId);
-        }
+        if (chat.sessionId && first && !another)
+          finishStartedDraft(chat.sessionId);
         return chat.sessionId
           ? { ...chat, sessionId: chat.sessionId }
           : undefined;
@@ -5601,49 +5577,141 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           return finish(admitted);
         }
         return new Promise<boolean>((resolve, reject) => {
-          setPendingGoalSend({
+          const request: BackgroundDraftStartRequest = {
             sessionId: chat.sessionId,
-            authority: requestAuthority,
             prompt: chat.initialMessage,
-            ambientContext: chat.ambientContext,
             files: chat.initialFiles?.length ? chat.initialFiles : undefined,
-            several: {
-              isCurrent: () => !signal.aborted && canStart(),
-              abandon: () => {
-                resolve(finish(false));
-              },
-              run: (send) => {
-                let result: boolean | undefined = false;
-                void send(chat.initialMessage, undefined, {
-                  ambientContext: chat.ambientContext,
-                  startSignal: signal,
-                  onPrepared: (message, connection) => {
-                    prepared = { message, connection };
-                    onSending();
-                  },
-                  onSent: (_admitted, rawResult) => {
-                    result = rawResult;
-                  },
-                  ...observers,
-                  onAdmission,
-                  onForegroundRequest,
-                }).then(() => resolve(finish(result)), reject);
-              },
+            isCurrent: () => !signal.aborted && canStart(),
+            abandon: (reason) => {
+              localRefusal = reason;
+              resolve(finish(false));
             },
-          });
+            run: (send) => {
+              let result: boolean | undefined = false;
+              void send(chat.initialMessage, undefined, {
+                ambientContext: chat.ambientContext,
+                startSignal: signal,
+                onPrepared: (message, connection) => {
+                  prepared = { message, connection };
+                  onSending();
+                },
+                onSent: (_admitted, rawResult) => {
+                  result = rawResult;
+                },
+                ...observers,
+                onAdmission,
+                onForegroundRequest,
+              }).then(() => resolve(finish(result)), reject);
+            },
+          };
+          if (another) {
+            backgroundId = chat.sessionId;
+            setBackgroundDraftStarts((current) => [...current, request]);
+          } else {
+            setPendingGoalSend({
+              ...request,
+              authority: requestAuthority,
+              ambientContext: chat.ambientContext,
+              several: request,
+            });
+          }
         });
       },
       onFirstResult: another
-        ? (sessionId, outcome) => {
+        ? (sessionId, outcome, error) => {
             firstFinished = true;
             releaseDraftSend();
+            const current = another.isCurrent() && newChatDraftOpen.current;
             if (!requestAuthority?.isCurrent()) {
-              if (another.isCurrent()) another.onResult('unconfirmed');
+              settleText?.('unconfirmed');
+              if (current) another.onResult('unconfirmed');
+              else
+                showToast('The Station connection changed. Check your chats.');
               return;
             }
-            if (outcome === 'refused' || outcome === 'not-sent')
+            const openChat = openChatAction(sessionId);
+            if (outcome === 'accepted') {
+              settleText?.('sent');
+              if (current) another.onResult(outcome);
+              else {
+                const title = conversationTitle({
+                  sessionId,
+                  title: activeChatsStore.getSnapshot()[sessionId]?.title,
+                  firstRequest: draftText,
+                });
+                upsertToast({
+                  sessionId,
+                  message: `Started “${title}”`,
+                  actions: [openChat],
+                });
+              }
+              return;
+            }
+            if (outcome === 'unconfirmed') {
+              settleText?.('unconfirmed');
+              if (current)
+                another.onResult(outcome, {
+                  text: 'Check the chat before sending again.',
+                  action: openChat,
+                });
+              else
+                toastId = upsertToast({
+                  sessionId,
+                  message:
+                    'Start is unconfirmed. Open the chat to check your message.',
+                  tone: 'warning',
+                  actions: [openChat],
+                });
+              return;
+            }
+            const fullAccess = isFullAccessRefusal(error)
+              ? fullAccessRefusalNotice(error, 'message-not-sent')
+              : undefined;
+            const failure =
+              error && !fullAccess
+                ? describeStationFailure(error, prepared?.connection)
+                : undefined;
+            const reason = fullAccess
+              ? 'Full access was refused.'
+              : (failure?.body ?? localRefusal ?? 'The message was not sent.');
+            const hint =
+              failure &&
+              chatErrorHintFor(
+                failure,
+                conversationAccessFor(
+                  activeChatsStore.getSnapshot()[sessionId],
+                  prepared?.connection,
+                ),
+              );
+            const signIn =
+              requestAuth &&
+              error instanceof Error &&
+              'status' in error &&
+              error.status === 401
+                ? { label: 'Sign in', onClick: () => requestAuth() }
+                : undefined;
+            if (current) {
+              settleText?.('keep-current');
               activeChatsStore.removeChat(sessionId);
-            if (another.isCurrent()) another.onResult(outcome);
+              another.onResult(outcome, {
+                text: `${reason} ${hint ?? 'Your draft is kept.'}`,
+                fullAccess,
+                action: signIn,
+              });
+            } else {
+              const restored = settleText?.('restore');
+              if (restored) activeChatsStore.removeChat(sessionId);
+              else updateChat(sessionId, { input: draftText });
+              upsertToast({
+                message: `${reason} ${restored ? 'Recover your draft in New chat.' : 'Your text is in the chat draft.'}`,
+                tone: 'warning',
+                actions: restored
+                  ? signIn
+                    ? [signIn]
+                    : undefined
+                  : [openChat],
+              });
+            }
           }
         : undefined,
       onStopped: (sessionId, message) => {
@@ -5667,14 +5735,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             : 'The Station connection changed. Check your chats.',
         );
       },
-      onLateResult: (firstChat, note, summary, resultChat, warning) => {
+      onLateResult: (firstChat, note, summary, resultChat, result) => {
         if (!requestAuthority?.isCurrent()) return;
-        const openResult = () => {
-          if (!requestAuthority.isCurrent()) return;
-          const chat = activeChatsStore.getSnapshot()[resultChat];
-          if (chat) setActiveChat(activeChatDurableId(resultChat, chat));
-        };
-        const action = { label: 'Open chat', handler: openResult };
+        if (another && result.started && resultChat === firstChat)
+          settleText?.('sent');
+        const openResult = openChatAction(resultChat);
+        const action = { label: openResult.label, handler: openResult.onClick };
         const notices =
           activeChatsStore.getSnapshot()[firstChat]?.ephemeralMessages;
         if (notices?.some(({ id }) => id === noteId)) {
@@ -5690,11 +5756,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           id: toastId || undefined,
           sessionId: resultChat,
           message: summary,
-          tone: warning ? 'warning' : 'info',
+          tone: result.warning ? 'warning' : 'info',
           actions: [{ label: action.label, onClick: action.handler }],
         });
       },
-    }).finally(releaseDraftSend);
+    }).finally(() => {
+      if (!firstFinished) settleText?.('keep-current');
+      releaseDraftSend();
+    });
   };
 
   // Use the project shown by this dock, including explicit No project.
@@ -5826,6 +5895,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       : undefined;
   const pane = (
     <TranscriptPrefetchTargetProvider value={transcriptPrefetchTarget}>
+      {backgroundDraftStarts.map((request) => (
+        <BackgroundDraftStart
+          key={request.sessionId}
+          request={request}
+          view={chatViewInputs}
+          apiBase={apiBase}
+          mentionAuthority={mentionAuthority}
+          mentionRequestScope={requestAuthority}
+          onAuthError={requestAuth}
+        />
+      ))}
       {chatWorkspace && (
         <LazyBoundary
           load={loadChatWorkspaceLists}
@@ -6026,7 +6106,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               ? activeOrchestrationSession.displayTitle
                               : (activeSession?.title ?? 'Chat')
                     }
-                    showMeta={Boolean(activeComparison)}
+                    showMeta={activeComparison !== undefined}
                     meta={
                       !showNewChatModal && !showOpeningIdentity && activeSession
                         ? [

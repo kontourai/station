@@ -1,11 +1,19 @@
 /** @vitest-environment jsdom */
+
 import { readFileSync } from 'node:fs';
 import { URL as NodeURL } from 'node:url';
 import {
   agentId,
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
-import { FOREGROUND_MESSAGE_INDETERMINATE_CODE } from '@kontourai/station-contracts/orchestration';
+import {
+  STATION_ENVELOPE_HEADER,
+  STATION_ENVELOPE_HEADER_VALUE,
+} from '@kontourai/station-contracts/http';
+import {
+  APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE,
+  FOREGROUND_MESSAGE_INDETERMINATE_CODE,
+} from '@kontourai/station-contracts/orchestration';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import {
   type ForegroundMessageInput,
@@ -23,6 +31,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import {
   afterEach,
@@ -49,6 +58,7 @@ import { MessageContextContext } from '../contexts/MessageContextContext';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { ToastProvider, toastStore } from '../contexts/ToastContext';
+import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { resetStartChoicesForTests } from '../hooks/useStartSelection';
 import {
   dispatchNewChatIntent,
@@ -65,6 +75,7 @@ import {
 const fixture = vi.hoisted(() => ({
   preview: true,
   sendAnother: false,
+  mobile: false,
   effort: false,
   autopilot: false,
   paired: false,
@@ -343,9 +354,15 @@ function answer(
           {
             success: false,
             code: 'worktree_unavailable',
-            error: 'Unable to prepare a worktree.',
+            error:
+              'Station could not resolve worktree base HEAD to a Git commit.',
           },
-          { status: 409 },
+          {
+            status: 409,
+            headers: {
+              [STATION_ENVELOPE_HEADER]: STATION_ENVELOPE_HEADER_VALUE,
+            },
+          },
         )
       : Response.json({
           success: true,
@@ -370,7 +387,7 @@ beforeEach(() => {
   );
   vi.stubGlobal('matchMedia', (media: string) => ({
     media,
-    matches: false,
+    matches: fixture.mobile && media === MOBILE_MEDIA_QUERY,
     addEventListener: () => {},
     removeEventListener: () => {},
     addListener: () => {},
@@ -378,6 +395,7 @@ beforeEach(() => {
   }));
   fixture.preview = true;
   fixture.sendAnother = false;
+  fixture.mobile = false;
   fixture.effort = false;
   fixture.autopilot = false;
   fixture.paired = false;
@@ -604,12 +622,41 @@ async function sendAndStartAnother() {
   await waitFor(() => expect(starts).toHaveLength(1));
 }
 
+test.each(['worktree', 'refused'] as const)(
+  'a dismissed starting draft reports a %s answer and only restores unsent text',
+  async (outcome) => {
+    fixture.sendAnother = true;
+    await openDraft({ runSetup: false });
+    await sendAndStartAnother();
+    fireEvent.keyDown(draftField(), { key: 'Escape' });
+    expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+    await act(async () => answer(0, outcome));
+    await waitFor(() => {
+      const notice = toastStore.getSnapshot().at(-1);
+      if (outcome === 'worktree') {
+        expect(notice?.message).toBe(`Started “${message}”`);
+        expect(
+          notice?.actions?.some((action) => action.label === 'Open chat'),
+        ).toBe(true);
+      } else {
+        expect(notice?.message).toMatch(/separate folder.*draft/i);
+      }
+    });
+    act(() => {
+      expect(dispatchNewChatIntent({})).toBe(true);
+    });
+    await screen.findByRole('form', { name: 'Start work' });
+    expect(draftField().value).toBe(outcome === 'refused' ? message : '');
+  },
+);
+
 test('focuses a fresh draft only after the sent chat is accepted', async () => {
   fixture.sendAnother = true;
   fixture.preview = false;
   await openDraft();
   await sendAndStartAnother();
   expect(draftField().value).toBe(message);
+  expect(draftField().readOnly).toBe(true);
   await act(async () => answer(0, 'worktree'));
   await waitFor(() => {
     expect(draftField().value).toBe('');
@@ -627,6 +674,47 @@ test('focuses a fresh draft only after the sent chat is accepted', async () => {
   expect(screen.getByRole('button', { name: /1 working/ })).toBeTruthy();
 });
 
+test.each(['Full access', 'Ask first'] as const)(
+  'keeps only non-elevated permissions after an accepted start (%s)',
+  async (permission) => {
+    fixture.sendAnother = true;
+    await openDraft();
+    fireEvent.click(screen.getByRole('button', { name: /^Permissions:/ }));
+    fireEvent.click(
+      await screen.findByRole('radio', { name: new RegExp(`^${permission}`) }),
+    );
+    if (permission === 'Full access')
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Enable full access' }),
+      );
+    await sendAndStartAnother();
+    expect(starts[0].setApprovalMode).toBe(
+      permission === 'Full access' ? 'never' : 'ask',
+    );
+    await act(async () => answer(0, 'worktree'));
+    await waitFor(() => expect(draftField().value).toBe(''));
+    if (permission === 'Full access') {
+      const notice = await screen.findByRole('status', {
+        name: 'Full access was not kept for the next chat.',
+      });
+      expect(notice.textContent).toBe(
+        'Full access was not kept for the next chat.',
+      );
+    }
+    fireEvent.change(draftField(), {
+      target: { value: 'Send a new request.' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Send and start another' }),
+    );
+    await waitFor(() => expect(starts).toHaveLength(2));
+    expect(starts[1].setApprovalMode).toBe(
+      permission === 'Full access' ? undefined : 'ask',
+    );
+    await act(async () => answer(1, 'worktree'));
+  },
+);
+
 test.each(['refused', 'unconfirmed'] as const)(
   'send and start another keeps the draft when the send is %s',
   async (outcome) => {
@@ -640,14 +728,102 @@ test.each(['refused', 'unconfirmed'] as const)(
     );
     await screen.findByText(
       outcome === 'refused'
-        ? /refused this start/i
+        ? /separate folder.*draft/i
         : /start was not confirmed/i,
     );
     expect(draftField().value).toBe(message);
     expect(navigationStore.getSnapshot().activeChat).toBeNull();
     expect(starts).toHaveLength(1);
+    if (outcome === 'unconfirmed') {
+      fireEvent.click(screen.getByRole('button', { name: /^Model:/ }));
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Start' })
+          .disabled,
+      ).toBe(true);
+      expect(screen.getByText(/start was not confirmed/i)).toBeTruthy();
+    }
   },
 );
+
+test('shows the worktree recovery reason on a refused start', async () => {
+  fixture.sendAnother = true;
+  await openDraft();
+  await sendAndStartAnother();
+  await act(async () => answer(0, 'refused'));
+  expect(
+    await screen.findByText(/make a commit on the current branch/i),
+  ).toBeTruthy();
+  expect(draftField().value).toBe(message);
+});
+
+test('keeps the draft and shows Full access recovery on refusal', async () => {
+  fixture.sendAnother = true;
+  await openDraft({ runSetup: false });
+  await sendAndStartAnother();
+  await act(async () =>
+    replies[0](
+      Response.json(
+        {
+          success: false,
+          code: APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE,
+          error: 'Full access was refused.',
+        },
+        {
+          status: 403,
+          headers: { [STATION_ENVELOPE_HEADER]: STATION_ENVELOPE_HEADER_VALUE },
+        },
+      ),
+    ),
+  );
+  expect(await screen.findByText('Full access recovery')).toBeTruthy();
+  expect(draftField().value).toBe(message);
+});
+
+test('leaving for another chat works while a start sends in the background', async () => {
+  fixture.sendAnother = true;
+  await openDraft({ runSetup: false });
+  act(() =>
+    activeChatsStore.initChat('existing-chat', {
+      agentSlug: 'sample-agent',
+      agentName: 'Sample Agent',
+      title: 'Existing chat',
+      projectSlug: 'sample',
+      projectName: 'Sample',
+    }),
+  );
+  await sendAndStartAnother();
+  const tab = await screen.findByRole('button', { name: /^Existing chat/ });
+  fireEvent.click(tab);
+  await waitFor(() =>
+    expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull(),
+  );
+  expect(navigationStore.getSnapshot().activeChat).toBe('existing-chat');
+  expect(
+    document.querySelector('.chat-dock__active-identity-title')?.textContent,
+  ).toBe('Existing chat');
+  await act(async () => answer(0, 'worktree'));
+  expect(navigationStore.getSnapshot().activeChat).toBe('existing-chat');
+});
+
+test('the phone menu starts a chat by keyboard and waits for a tap to focus the fresh prompt', async () => {
+  fixture.sendAnother = true;
+  fixture.mobile = true;
+  const keyboard = userEvent.setup();
+  await openDraft({ runSetup: false });
+  const trigger = screen.getByRole('button', { name: 'More start options' });
+  trigger.focus();
+  await keyboard.keyboard('{Enter}');
+  const action = await screen.findByRole('menuitem', {
+    name: /Send and start another/,
+  });
+  if (document.activeElement !== action) await keyboard.keyboard('{ArrowDown}');
+  expect(document.activeElement).toBe(action);
+  await keyboard.keyboard('{Enter}');
+  await waitFor(() => expect(starts).toHaveLength(1));
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(draftField().value).toBe(''));
+  expect(document.activeElement).not.toBe(draftField());
+});
 
 test('opens a fresh several-model draft after the first receipt while the second sends', async () => {
   fixture.sendAnother = true;
@@ -667,6 +843,41 @@ test('opens a fresh several-model draft after the first receipt while the second
   await act(async () => answer(1, 'worktree'));
 });
 
+test('overlapping sequences wait for their own receipts', async () => {
+  fixture.sendAnother = true;
+  await selectSeveral(['B', 'C']);
+  await sendAndStartAnother();
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(2));
+
+  const nextMessage = 'Compare a new sample.';
+  fireEvent.change(draftField(), { target: { value: nextMessage } });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Send and start another' }),
+  );
+  await waitFor(() => expect(starts).toHaveLength(3));
+  expect(starts[2].message).toBe(nextMessage);
+  expect(starts[2].target.model?.override).toBe('model-a');
+
+  await act(async () => answer(1, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(4));
+  expect(starts[3].message).toBe(message);
+  expect(starts[3].target.model?.override).toBe('model-c');
+
+  await act(async () => answer(2, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(5));
+  expect(starts[4].message).toBe(nextMessage);
+  expect(starts[4].target.model?.override).toBe('model-b');
+  await act(async () => answer(4, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(6));
+  expect(starts[5].message).toBe(nextMessage);
+  expect(starts[5].target.model?.override).toBe('model-c');
+  await act(async () => {
+    answer(3, 'worktree');
+    answer(5, 'worktree');
+  });
+});
+
 test('the start-another shortcut sends and focuses the next draft', async () => {
   fixture.sendAnother = true;
   await openDraft({ runSetup: false });
@@ -677,7 +888,24 @@ test('the start-another shortcut sends and focuses the next draft', async () => 
       .getByRole('button', { name: 'Send and start another' })
       .getAttribute('title'),
   ).toBe(mac ? '⌘⇧Enter' : 'Ctrl+Shift+Enter');
+  expect(
+    screen
+      .getByRole('button', { name: 'Send and start another' })
+      .getAttribute('aria-keyshortcuts'),
+  ).toBe(mac ? 'Meta+Shift+Enter' : 'Control+Shift+Enter');
   field.focus();
+  await act(async () => {
+    expect(
+      fireEvent.keyDown(field, {
+        isComposing: true,
+        key: 'Enter',
+        ctrlKey: !mac,
+        metaKey: mac,
+        shiftKey: true,
+      }),
+    ).toBe(true);
+  });
+  expect(starts).toHaveLength(0);
   fireEvent.keyDown(field, {
     key: 'Enter',
     ctrlKey: !mac,
@@ -708,6 +936,16 @@ test('starts the same model twice with distinct thinking effort', async () => {
   expect(
     screen.getByRole('button', { name: 'Remove model Model A · High' }),
   ).toBeTruthy();
+  await openAddModel();
+  const picker = await screen.findByRole('dialog', { name: 'Model' });
+  fireEvent.click(within(picker).getByRole('button', { name: /^Model A/ }));
+  fireEvent.click(await within(picker).findByRole('radio', { name: 'High' }));
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Add this model' })
+      .disabled,
+  ).toBe(true);
+  expect(screen.getByText('Already chosen')).toBeTruthy();
+  fireEvent.keyDown(picker, { key: 'Escape' });
   fireEvent.click(screen.getByRole('button', { name: 'Start 2 chats' }));
   await waitFor(() => expect(starts).toHaveLength(1));
   await act(async () => answer(0, 'worktree'));
@@ -1112,7 +1350,7 @@ test('a double submit still starts each selected model once', async () => {
   expect(starts).toHaveLength(2);
 });
 
-test('shows the four-model cap and lets an extra model be removed', async () => {
+test('caps starts at four choices and lets an extra model be removed', async () => {
   await selectSeveral(['B', 'C', 'D']);
   fireEvent.click(screen.getByTestId('run-setup-trigger'));
   const add = screen.getByRole('button', { name: 'Add model' });
@@ -1126,6 +1364,24 @@ test('shows the four-model cap and lets an extra model be removed', async () => 
     screen.queryByRole('button', { name: /^Remove model Model C/ }),
   ).toBeNull();
   expect(screen.getByRole('button', { name: 'Start 3 chats' })).toBeTruthy();
+  await openAddModel();
+  fireEvent.click(await screen.findByRole('button', { name: /^Model E/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Start 4 chats' }));
+  for (let index = 0; index < 4; index += 1) {
+    await waitFor(() => expect(starts).toHaveLength(index + 1));
+    await act(async () => answer(index, 'worktree'));
+  }
+  await waitFor(() =>
+    expect(toastStore.getSnapshot().at(-1)?.message).toBe(
+      'Started 4 of 4 chats.',
+    ),
+  );
+  expect(starts.map((turn) => turn.target.model?.override)).toEqual([
+    'model-a',
+    'model-b',
+    'model-d',
+    'model-e',
+  ]);
 });
 
 test('keeps the selected models visible and Start disabled without a message', async () => {
@@ -1505,13 +1761,22 @@ test('preview off sends the ordinary first message and its retry', async () => {
     screen.queryByRole('button', { name: 'Send and start another' }),
   ).toBeNull();
   openRunSettings();
-  draftField().focus();
-  fireEvent.keyDown(draftField(), {
-    key: 'Enter',
-    ctrlKey: true,
-    shiftKey: true,
+  const field = draftField();
+  const mac = navigator.platform.toUpperCase().includes('MAC');
+  const unsent = 'The preview-off shortcut must not send this.';
+  fireEvent.change(field, { target: { value: unsent } });
+  field.focus();
+  await act(async () => {
+    expect(
+      fireEvent.keyDown(field, {
+        key: 'Enter',
+        ctrlKey: !mac,
+        metaKey: mac,
+        shiftKey: true,
+      }),
+    ).toBe(true);
   });
-  expect(starts).toHaveLength(0);
+  fireEvent.change(field, { target: { value: message } });
   fireEvent.click(screen.getByRole('button', { name: /^Start$/ }));
   await waitFor(() => expect(starts).toHaveLength(1));
   expect(starts[0]).toEqual({

@@ -173,6 +173,7 @@ interface UseChatInputOptions {
    * failure with NO visible surface at all.
    */
   isChatVisible?: boolean;
+  showSendFailureToast?: boolean;
   attachmentCapabilities?: {
     images: boolean;
     files: boolean;
@@ -213,6 +214,7 @@ export function useChatInput({
   onAuthError,
   onOpenNewChat,
   isChatVisible = true,
+  showSendFailureToast = true,
   attachmentCapabilities = { images: false, files: false },
   workingDirectory,
   mentionRequestScope,
@@ -366,7 +368,7 @@ export function useChatInput({
       // when the notice is BOTH backed by live session state AND actually
       // visible.
       const noticeHasVisibleSurface = hasSessionContext && isChatVisible;
-      if (!noticeHasVisibleSurface) {
+      if (showSendFailureToast && !noticeHasVisibleSurface) {
         showToast(`Error: ${describeStationFailure(error).body}`, 'error');
       }
     },
@@ -627,7 +629,7 @@ export function useChatInput({
         onAccepted?: NonNullable<
           Parameters<typeof sendMessageAction>[7]
         >['onAccepted'];
-        onStationRefusal?: () => void;
+        onStationRefusal?: (error: unknown) => void;
         onForegroundRequest?: () => void;
         onPrepared?: (message: string, connection?: StationConnection) => void;
         startSignal?: AbortSignal;

@@ -49,7 +49,10 @@ import {
   type ContextMenuAction,
   contextMenuAnchor,
 } from '../ContextMenu';
-import { comparisonModelLabel } from '../chat-start/startChatSelection';
+import {
+  comparisonModelEffort,
+  comparisonModelLabel,
+} from '../chat-start/startChatSelection';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { DiscardDraftButton } from '../drafts/DiscardDraftButton';
 import {
@@ -684,16 +687,15 @@ function ComparedChatModel({ item }: { item: HomeWorkItem }) {
   const key = item.chatSessionId;
   const comparison = useSyncExternalStore(
     activeChatsStore.subscribe,
-    () =>
-      key ? activeChatsStore.getSnapshot()[key]?.startComparison : undefined,
+    () => {
+      const chat = key ? activeChatsStore.getSnapshot()[key] : undefined;
+      return comparisonModelEffort(chat);
+    },
     () => undefined,
   );
   return (
-    comparison && (
-      <ComparedChatModelLabel
-        model={item.modelLabel}
-        effort={comparison.effort}
-      />
+    comparison !== undefined && (
+      <ComparedChatModelLabel model={item.modelLabel} effort={comparison} />
     )
   );
 }
