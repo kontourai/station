@@ -314,7 +314,7 @@ exec "$STATION_TEST_REVIEW_GIT" "$@"
     ).rejects.toThrow('no revision change');
   }, 15_000);
 
-  it('excludes live reviews from capacity and ignores a stale closed record for an open root', async () => {
+  it('counts an open review toward capacity and ignores its stale closed record', async () => {
     const repo = await repository();
     const coordination = join(repo.root, '..', `review-capacity-${Date.now()}`);
     roots.push(coordination);
@@ -335,36 +335,46 @@ exec "$STATION_TEST_REVIEW_GIT" "$@"
       coordination,
       { maxWorkspaces: 1 },
     );
-    const closed = await sibling.open(target);
     try {
-      await writeFile(join(closed.root, 'keep.txt'), 'retain');
-      await expect(closed.close()).rejects.toThrow(
-        'Git kept the review worktree.',
-      );
       const ledger = join(coordination, '.closed-review-worktrees.json');
-      const records = JSON.parse(await readFile(ledger, 'utf8')) as Record<
-        string,
-        Record<string, string>
-      >;
+      const repoRoot = await realpath(repo.root);
       const gitDir = (
         await execGit(['-C', active.root, 'rev-parse', '--absolute-git-dir'])
       ).stdout.trim();
       const info = await lstat(gitDir, { bigint: true });
-      records[basename(active.root)] = {
-        ...records[basename(closed.root)],
-        gitDir,
-        recordStamp: `${info.dev}:${info.ino}:${info.birthtimeNs}`,
-      };
-      await writeFile(ledger, JSON.stringify(records));
+      await writeFile(
+        ledger,
+        JSON.stringify({
+          [basename(active.root)]: {
+            configuredWorkspace: repo.root,
+            repoRoot,
+            commonDir: join(repoRoot, '.git'),
+            gitDir,
+            recordStamp: `${info.dev}:${info.ino}:${info.birthtimeNs}`,
+            head: repo.head,
+            reason: 'Stale closed record.',
+          },
+        }),
+      );
 
       const capacity = sibling.open(target);
-      await expect(capacity).rejects.toThrow(closed.root);
-      await expect(capacity).rejects.not.toThrow(active.root);
-      expect(await readFile(join(active.root, 'module.ts'), 'utf8')).toContain(
-        'value = 2',
+      await expect(capacity).rejects.toThrow(
+        'A review is running in this worktree.',
       );
+      await expect(capacity).rejects.toThrow(active.root);
+      await expect(capacity).rejects.not.toThrow('Stale closed record.');
+      await expect(
+        readFile(join(active.root, 'module.ts'), 'utf8'),
+      ).resolves.toBe('export const value = 2;\n');
     } finally {
       await active.close();
+    }
+    const next = await sibling.open(target);
+    try {
+      expect(next.target.headSha).toBe(repo.head);
+      expect(next.root).not.toBe(active.root);
+    } finally {
+      await next.close();
     }
   }, 20_000);
 

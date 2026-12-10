@@ -279,8 +279,7 @@ export class GitReviewWorkspaceSource implements ReviewWorkspaceSource {
       const retainedPaths = (names: string[]) =>
         names
           .filter((name) => REVIEW_WORKTREE_NAME.test(name))
-          .map((name) => join(canonicalBase, name))
-          .filter((path) => !openReviewRoots.has(path));
+          .map((name) => join(canonicalBase, name));
       let names = await readdir(canonicalBase);
       let retained = retainedPaths(names);
       if (retained.length >= this.#maxWorkspaces) {
@@ -296,11 +295,12 @@ export class GitReviewWorkspaceSource implements ReviewWorkspaceSource {
             .slice(0, this.#maxWorkspaces)
             .map((path) => ({
               path,
-              reason:
-                leftovers
-                  ?.get(path)
-                  ?.reason.replaceAll(path, 'this worktree') ??
-                'Station has no record of how this review ended.',
+              reason: openReviewRoots.has(path)
+                ? 'A review is running in this worktree.'
+                : (leftovers
+                    ?.get(path)
+                    ?.reason.replaceAll(path, 'this worktree') ??
+                  'Station has no record of how this review ended.'),
             }));
           const notice = !leftovers
             ? 'Station could not read its review worktree records.'

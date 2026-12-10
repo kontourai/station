@@ -8798,11 +8798,11 @@ promise to dispatch arbitrary reviewer engines.
 Reviewer findings remain evidence input; the receipt is not approval, pass,
 exception, or gate completion. A cleanup result can retain the workspace when
 shutdown was not confirmed. If Git refuses cleanup, the result names the path
-and gives Git's reason. Before reporting capacity exhaustion, Station
-retries review worktrees that it previously recorded as closed. It uses
-plain Git removal. The rejected review gives the path and reason for each
-worktree it could not remove. Workspaces with changes, submodules, locks or
-unconfirmed reviewer shutdown remain protected.
+and gives Git's reason. Running reviews and retained worktrees both count
+toward the workspace limit. At capacity, Station retries recorded closed
+worktrees with plain Git removal. The refusal names the worktrees and why they
+still count. Workspaces with changes, submodules, locks or unconfirmed reviewer
+shutdown remain protected.
 
 The [SDK helper](../../packages/sdk/src/client/reviews.ts) defaults each HTTP
 request to 30 seconds. An explicit `409 review_request_conflict` is returned
