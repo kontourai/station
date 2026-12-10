@@ -802,3 +802,135 @@ test('Workspace resolves the Station mode and disables worktrees for a non-Git f
     modes.getByRole('radio', { name: 'Work in the folder' }),
   ).toBeChecked();
 });
+
+for (const width of [390, 1440]) {
+  test(`project settings and Files controls fit at ${width}px`, async ({
+    page,
+  }) => {
+    const phone = width === 390;
+    await page.setViewportSize({ width, height: 844 });
+    const fixture = await seedProjectRoutes(page);
+    fixture.layouts.demo = [
+      { id: 'notes', slug: 'notes', name: 'Notes', type: 'custom' },
+    ];
+
+    await page.goto('/projects/demo/settings');
+    const navigation = page.getByRole('navigation', {
+      name: 'Project settings sections',
+    });
+    if (phone) {
+      const general = navigation.getByRole('link', {
+        name: 'General Demo Project',
+      });
+      await expect(general).toBeVisible();
+      const colors = await general.evaluate((link) => {
+        const label = Array.from(link.querySelectorAll('span')).find(
+          (span) => span.textContent === 'General',
+        );
+        const value = Array.from(link.querySelectorAll('span')).find(
+          (span) => span.textContent === 'Demo Project',
+        );
+        if (!label || !value)
+          throw new Error('Missing settings label or value');
+        return {
+          decoration: getComputedStyle(link).textDecorationLine,
+          label: getComputedStyle(label).color,
+          value: getComputedStyle(value).color,
+        };
+      });
+      expect(colors.decoration).toBe('none');
+      expect(colors.value).not.toBe(colors.label);
+      await general.click();
+      const back = page.getByRole('link', { name: 'Back to settings' });
+      await expect(back).toBeVisible();
+      expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+      await back.click();
+      await expect(general).toBeVisible();
+    } else {
+      await expect(
+        navigation.getByRole('link', { name: 'General', exact: true }),
+      ).toBeVisible();
+    }
+
+    await page.goto('/projects/demo/settings?section=views');
+    const toggle = page.getByRole('switch', { name: 'Show Notes as a tab' });
+    await expect(toggle).toBeChecked();
+    await toggle.scrollIntoViewIfNeeded();
+    const track = await toggle.boundingBox();
+    if (!track) throw new Error('Missing Notes switch');
+    expect(track.width).toBe(36);
+    expect(track.height).toBe(20);
+    if (phone) {
+      const action = await page
+        .getByRole('button', { name: 'Notes', exact: true })
+        .boundingBox();
+      if (!action) throw new Error('Missing Notes action');
+      expect(action.x + action.width).toBeLessThanOrEqual(track.x - 4);
+      await page.mouse.click(
+        track.x + track.width / 2,
+        track.y + track.height / 2 + 20,
+      );
+    } else {
+      await toggle.click();
+    }
+    await expect(toggle).not.toBeChecked();
+    await page.getByRole('button', { name: 'Discard', exact: true }).click();
+
+    await page.goto('/projects/demo/settings?section=workspace');
+    await expect(page.getByRole('combobox', { name: 'Runs on' })).toBeVisible();
+    const workspace = page.getByRole('radiogroup', {
+      name: 'How chats use the folder',
+    });
+    const folderOption = workspace.getByText('Work in the folder', {
+      exact: true,
+    });
+    await expect(folderOption).toBeVisible();
+    expect(
+      (await folderOption.locator('xpath=ancestor::label').boundingBox())
+        ?.height,
+    ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    await folderOption.click();
+    await expect(
+      workspace.getByRole('radio', { name: 'Work in the folder' }),
+    ).toBeChecked();
+    await page.getByRole('button', { name: 'Discard', exact: true }).click();
+
+    await page.goto('/projects/demo/files');
+    const files = page.getByRole('region', { name: 'Files', exact: true });
+    const repository = files.locator(':scope > [data-page-section]').filter({
+      has: page.getByRole('heading', { name: 'Folder and repositories' }),
+    });
+    await expect(
+      repository.getByRole('button', { name: 'Browse files' }),
+    ).toBeVisible();
+    const paneBounds = await repository.boundingBox();
+    const filesBounds = await files.boundingBox();
+    if (!paneBounds || !filesBounds)
+      throw new Error('Missing Files layout bounds');
+    expect(paneBounds.x - filesBounds.x).toBeGreaterThanOrEqual(16);
+    expect(
+      filesBounds.x + filesBounds.width - (paneBounds.x + paneBounds.width),
+    ).toBeGreaterThanOrEqual(16);
+    await expect(
+      files.getByRole('button', { name: /Add documents · \.md/ }),
+    ).toBeVisible();
+    await expect(
+      files.getByRole('button', { name: 'Import documents', exact: true }),
+    ).toHaveCount(0);
+    await expect(files.locator('input[type="file"]:visible')).toHaveCount(0);
+
+    await page.goto('/projects/demo/settings?section=general');
+    const goal = page.getByRole('textbox', { name: 'Goal', exact: true });
+    await expect(goal).toBeVisible();
+    const paste = 'x'.repeat(201);
+    await goal.fill(paste);
+    await expect(goal).toHaveValue(paste);
+    await expect(goal).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByText(/201 \/ 200/)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Save', exact: true }),
+    ).toBeDisabled();
+  });
+}
