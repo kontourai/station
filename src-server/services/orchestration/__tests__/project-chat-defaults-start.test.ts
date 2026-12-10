@@ -10,6 +10,7 @@
  */
 import { readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { selectMatchingAutopilotGrants } from '@kontourai/station-contracts/autopilot';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import type {
@@ -95,6 +96,7 @@ const makeTempDir = trackTempDirs();
 function createHarness(input: {
   project: Partial<ProjectConfig>;
   stationDefault?: ApprovalMode;
+  autopilot?: boolean;
 }) {
   const root = makeTempDir('station-project-chat-defaults-');
   const project: ProjectConfig = {
@@ -125,6 +127,27 @@ function createHarness(input: {
     projectChatDefaults: chatDefaults,
     logger: { debug: vi.fn(), warn },
   });
+  if (input.autopilot) {
+    service.setAutopilotGrantResolver((target) =>
+      selectMatchingAutopilotGrants(
+        [
+          {
+            id: 'one-hour-test-grant',
+            scope: {
+              kind: 'conversation-tree',
+              rootConversationId: 'conversation:1',
+            },
+            expiry: { kind: 'duration', seconds: 3600 },
+            createdAt: Date.now(),
+            expiresAt: Date.now() + 3600_000,
+            createdBy: 'operator',
+            ownerPrincipalId: USER,
+          },
+        ],
+        { ...target, now: Date.now() },
+      ),
+    );
+  }
   let counter = 0;
   /** A person's new chat in the Project, as the foreground seam starts it. */
   const start = async (options?: {
@@ -141,7 +164,7 @@ function createHarness(input: {
     personalHint?: ApprovalMode;
     fullAccessGrant?: FullAccessGrant;
     delegation?: boolean;
-    projectSlug?: string;
+    projectSlug?: string | null;
   }) => {
     counter += 1;
     const threadId = `session-${counter}`;
@@ -176,7 +199,9 @@ function createHarness(input: {
             : {}),
           metadata: {
             agentSlug: 'claude',
-            projectSlug: options?.projectSlug ?? project.slug,
+            ...(options?.projectSlug === null
+              ? {}
+              : { projectSlug: options?.projectSlug ?? project.slug }),
             conversationId,
             environmentId: 'station',
             ...(options?.delegation
@@ -222,6 +247,36 @@ function createHarness(input: {
 }
 
 describe('Project new-chat defaults at session start', () => {
+  test('a pre-armed conversation grant reaches the engine at a person’s first start without a Project', async () => {
+    const h = createHarness({
+      project: {},
+      stationDefault: 'ask',
+      autopilot: true,
+    });
+    expect((await h.start({ projectSlug: null })).status).toBe('accepted');
+    expect(h.adapter.lastStartPosture()).toBe('never');
+    expect(h.adapter.starts[0].confinement).toBe('workspace');
+    expect((await h.start({ projectSlug: null })).status).toBe('accepted');
+    expect(h.adapter.lastStartPosture()).toBe('ask');
+  });
+
+  test('a background start cannot use a pre-armed conversation grant', async () => {
+    const h = createHarness({
+      project: {},
+      stationDefault: 'ask',
+      autopilot: true,
+    });
+    expect(
+      (
+        await h.start({
+          projectSlug: null,
+          personChatStart: false,
+          clientOrigin: AGENT_ORIGIN,
+        })
+      ).status,
+    ).toBe('accepted');
+    expect(h.adapter.lastStartPosture()).toBe('ask');
+  });
   test('last-used: the next chat starts in the mode and is offered the model the last one started with', async () => {
     const h = createHarness({
       project: {
