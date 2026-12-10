@@ -11,6 +11,7 @@ import {
 import { useMenuFocusHandlers } from '../hooks/useMenuFocus';
 import { hostLayerOf, layerToken, OverlayLayerContext } from './overlay-layer';
 import { ResponsiveDialogSurface } from './ResponsiveDialogSurface';
+import './AnchoredMenu.css';
 
 type Placement = 'start' | 'end' | 'center' | 'beside';
 type MenuLayer =

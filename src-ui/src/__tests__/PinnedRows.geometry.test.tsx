@@ -106,6 +106,7 @@ if (chromiumRequired() && !chromiumAvailable)
 
 const css = [
   '../index.css',
+  '../components/AnchoredMenu.css',
   '../components/project-sidebar/ProjectSidebar.css',
   '../components/project-sidebar/ProjectSidebarBoards.css',
   '../components/project-sidebar/PinnedRows.css',
