@@ -22,6 +22,13 @@ async function mockTimelineReads(
   turns: LongSessionEvent[][],
 ) {
   await page.route(
+    `**/api/orchestration/sessions/${conversationId}/worktree-settlement`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(json({ settlement: null, worktree: null }))
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
     `**/api/orchestration/agent-schedule/${conversationId}`,
     (route) =>
       route.request().method() === 'GET'
