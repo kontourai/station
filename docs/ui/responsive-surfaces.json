@@ -282,13 +282,14 @@
     {
       "path": "src-ui/src/views/project-page/ProjectKnowledgeScanModal.tsx",
       "strategy": "covered",
-      "contract": "ResponsiveDialogSurface",
-      "evidence": "src-ui/src/__tests__/responsive-dialog-contract.test.ts"
+      "contract": "Dialog",
+      "evidence": "Shared Dialog footer and phone sheet"
     },
     {
       "path": "src-ui/src/views/project-page/ProjectKnowledgeViewerModal.tsx",
       "strategy": "covered",
-      "evidence": "responsive-surface-panel adoption; contained long-content scroll"
+      "contract": "Dialog",
+      "evidence": "Shared Dialog with a scrollable document body"
     },
     {
       "path": "src-ui/src/workspace-panes/browser-pane/BrowserConsoleDrawer.tsx",

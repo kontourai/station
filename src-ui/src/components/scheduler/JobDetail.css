@@ -28,7 +28,6 @@
   border-bottom: none;
 }
 .schedule__log--focused:focus {
-  outline: none;
   --run-focus-top: inset 0 2px var(--st-link);
   --run-focus-bottom: inset 0 -2px var(--st-link);
   --run-focus-leading: inset 2px 0 var(--st-link);
