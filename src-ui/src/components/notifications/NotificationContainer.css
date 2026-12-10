@@ -533,8 +533,8 @@
   }
 
   .toast-card {
-    padding-block: 12px;
-    padding-inline-start: 12px;
+    padding-block: var(--k-space-3);
+    padding-inline-start: var(--k-space-3);
   }
 
   /* The approval queue's decision buttons share the row. A transient toast's
