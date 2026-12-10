@@ -185,7 +185,7 @@ test.describe('Knowledge onboarding (product, mocked)', () => {
 
     let createBody: unknown;
     await page.route('**/api/knowledge/roots', async (route) => {
-      if (route.request().method() !== 'POST') return route.continue();
+      if (route.request().method() !== 'POST') return route.fallback();
       createBody = route.request().postDataJSON();
       return route.fulfill({
         status: 201,

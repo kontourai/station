@@ -1661,6 +1661,11 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
 describe('Next 7 days', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
+    schedulerHooks.runs = [];
+    schedulerHooks.runsQuery.mockImplementation(() => ({
+      data: schedulerHooks.runs,
+      isLoading: false,
+    }));
     schedulerHooks.weeks = {};
     weekReads.mockReset();
     schedulerHooks.status = {
