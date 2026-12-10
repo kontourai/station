@@ -1,0 +1,7 @@
+{
+  "revision": "21155ad507ebf906931a3ec16fc9cfdd7e4bc963",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The automation row still describes the module: default-off GitHub intake (now also new issue and pull request streams), bounded native Tasks and isolated repair; the external monitor change only shares the credential helper.","inputs":["docs/architecture/module-map.md","src-server/services/automation/automation-intake.ts","src-server/services/automation/github-poll.ts","src-server/services/scheduling/external-monitor.ts"]}
+  ]
+}

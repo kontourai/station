@@ -882,6 +882,278 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     });
   });
 
+  test('Chat workspace keeps the chat when choosing a model on another engine', async ({
+    page,
+  }) => {
+    const handoffs: unknown[] = [];
+    let settled = false;
+    let conversationResolution = false;
+    let workStateReads = 0;
+    const shell = await seedDailyDriverShell(page, {
+      agents: SHELL_AGENTS.map((agent) => ({
+        ...agent,
+        executionDefault: true,
+      })),
+      conversations: SHELL_CONVERSATIONS.map((conversation) => ({
+        ...conversation,
+      })),
+      extraRoutes: async (path, route) => {
+        const method = route.request().method();
+        if (path === '/api/feature-previews' && method === 'GET') {
+          await route.fulfill({
+            json: {
+              success: true,
+              data: [
+                {
+                  id: 'chat-workspace',
+                  label: 'Chat workspace',
+                  enabled: true,
+                },
+                {
+                  id: 'conversation-resolution',
+                  label: 'Open and Settled inbox',
+                  enabled: conversationResolution,
+                },
+              ],
+            },
+          });
+          return true;
+        }
+        if (path === '/api/conversations/work-state' && method === 'GET') {
+          workStateReads++;
+          await route.fulfill({
+            json: {
+              success: true,
+              data: {
+                settled: settled
+                  ? { [HANDOFF_CONVERSATION]: '2026-08-24T00:00:00.000Z' }
+                  : {},
+              },
+            },
+          });
+          return true;
+        }
+        if (
+          path === `/api/conversations/${HANDOFF_CONVERSATION}/work-state` &&
+          method === 'PUT'
+        ) {
+          const body = route.request().postDataJSON() as { settled: boolean };
+          settled = body.settled;
+          await route.fulfill({ json: { success: true } });
+          return true;
+        }
+        if (
+          path !==
+            `/api/orchestration/conversations/${HANDOFF_CONVERSATION}/handoff` ||
+          method !== 'POST'
+        )
+          return false;
+        handoffs.push(route.request().postDataJSON());
+        const receipt = foregroundMessageReceipt({
+          conversationId: HANDOFF_CONVERSATION,
+          sessionId: HANDOFF_SESSION,
+          providerTurnId: 'dd-workspace-handoff-turn',
+          agent: 'claude',
+          resolution: {
+            environmentId: environmentId(
+              '11111111-1111-4111-8111-111111111111',
+            ),
+            engine: {
+              kind: 'connection',
+              connectionId: engineConnectionId('codex'),
+            },
+            provider: 'codex',
+          },
+        });
+        shell.recordHandoff(
+          HANDOFF_CONVERSATION,
+          'claude',
+          receipt.sessionId,
+          'codex',
+        );
+        await route.fulfill({
+          json: {
+            success: true,
+            data: {
+              ...receipt,
+              handoff: {
+                predecessorSessionId: HANDOFF_CONVERSATION,
+                sessionId: receipt.sessionId,
+                currentSessionId: receipt.sessionId,
+                outcome: 'created',
+                target: {
+                  agentId: 'claude',
+                  engine: { kind: 'connection', connectionId: 'codex' },
+                  modelId: 'gpt-5-codex',
+                },
+                carried: [...CONVERSATION_HANDOFF_CARRIED_FIELDS],
+                reset: [...CONVERSATION_HANDOFF_RESET_FIELDS],
+              },
+            },
+          },
+        });
+        return true;
+      },
+    });
+    await seedDailyDriverChats(page, [
+      {
+        conversationId: HANDOFF_CONVERSATION,
+        agentSlug: 'claude',
+        connectionId: 'claude',
+        title: 'Agent handoff chat',
+        model: MODEL_ALPHA,
+      },
+    ]);
+    await openChat(page, HANDOFF_CONVERSATION);
+    const composer = page.getByPlaceholder(/^Type a message/);
+    await composer.fill('Review the migration plan.');
+    await composer.press('Enter');
+    await expect.poll(() => shell.executionRequests.length).toBe(1);
+    const header = page.locator('.chat-workspace-header');
+    const more = header.getByRole('button', { name: 'More', exact: true });
+    const openMenuItem = async (name: string) => {
+      const item = page.getByRole('menuitem', { name, exact: true });
+      await expect(async () => {
+        // The overflow closes when a loaded row changes the menu's height.
+        if ((await more.getAttribute('aria-expanded')) !== 'true')
+          await more.click();
+        await expect(item).toBeVisible({ timeout: 1_000 });
+      }).toPass({ timeout: 10_000 });
+      return item;
+    };
+    await more.click();
+    const blockedSwitch = page.getByRole('menuitem', { name: /Switch agent/ });
+    await expect(blockedSwitch).toHaveAttribute('aria-disabled', 'true');
+    await expect(blockedSwitch).toHaveAccessibleDescription(
+      'Wait for the current turn to finish.',
+    );
+    await page.keyboard.press('Escape');
+
+    const reply = 'The migration can run in two steps.';
+    await completeDispatchedTurn(page, {
+      threadId: HANDOFF_CONVERSATION,
+      turnId: 'dd-workspace-source-turn',
+      provider: 'claude',
+      userText: 'Review the migration plan.',
+      reply,
+    });
+    await expectSettled(page);
+    await more.click();
+    await expect(page.getByRole('menuitem', { name: 'Details' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Mark done' })).toHaveCount(
+      0,
+    );
+    expect(workStateReads).toBe(0);
+
+    await page.getByRole('menuitem', { name: 'Jump to a turn…' }).click();
+    const turnBrowser = page.getByRole('dialog', { name: 'Browse turns' });
+    await expect(
+      turnBrowser.getByRole('button', { name: /Review the migration plan/ }),
+    ).toBeVisible();
+    await turnBrowser
+      .getByRole('button', { name: 'Close turn browser' })
+      .click();
+
+    await more.click();
+    await page.getByRole('menuitem', { name: 'New chat from here' }).click();
+    const fork = page.getByRole('dialog', { name: 'Fork from here' });
+    await expect(fork).toBeVisible();
+    await fork.getByRole('button', { name: 'Cancel fork' }).click();
+    await expect(fork).toBeHidden();
+
+    const reloadWithResolution = async () => {
+      const workStateReady = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+            '/api/conversations/work-state' &&
+          response.request().method() === 'GET' &&
+          response.ok(),
+      );
+      await page.reload();
+      await workStateReady;
+      await expect(transcriptLocator(page)).toContainText(reply);
+    };
+    conversationResolution = true;
+    await reloadWithResolution();
+    const markDone = await openMenuItem('Mark done');
+    await expect(
+      page.getByRole('menuitem', { name: 'Chat settings' }),
+    ).toHaveCount(0);
+    await markDone.click();
+    await (await openMenuItem('Reopen')).click();
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Details' }).click();
+    const details = page.getByRole('dialog', { name: 'This chat' });
+    const setup = details.getByRole('button', { name: 'Setup', exact: true });
+    await expect(setup).toHaveAttribute('aria-expanded', 'true');
+    await setup.press('Space');
+    await expect(setup).toHaveAttribute('aria-expanded', 'false');
+    await expect(
+      details.getByText('Agent and model', { exact: true }),
+    ).toBeHidden();
+    await expect(
+      details.getByRole('button', { name: 'Usage', exact: true }),
+    ).toBeVisible();
+    await expect(
+      details.getByRole('button', { name: 'Work', exact: true }),
+    ).toBeVisible();
+    await reloadWithResolution();
+    await (await openMenuItem('Details')).click();
+    await expect(setup).toHaveAttribute('aria-expanded', 'false');
+    await setup.click();
+    await details.getByRole('button', { name: 'Switch agent…' }).click();
+    const confirm = page.getByRole('dialog', { name: 'Switch agent' });
+    await expect(confirm).toContainText('approvals given in this chat');
+    await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
+
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Switch agent…' }).click();
+    await expect(confirm).toContainText('approvals given in this chat');
+    await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
+
+    const modelTrigger = page.getByRole('button', {
+      name: /^(Model|Engine & model):.*Claude/,
+    });
+    await modelTrigger.click();
+    const picker = page.getByRole('dialog', { name: 'Engine & model' });
+    const otherEngine = picker.getByRole('region', { name: 'Switches agent' });
+    const crossEngineModel = otherEngine.getByRole('button', {
+      name: /GPT-5 Codex/,
+    });
+    await expect(crossEngineModel).toBeEnabled();
+    await crossEngineModel.click();
+    await expect(confirm).toContainText('Recent messages, the workspace');
+    await expect(confirm).toContainText('approvals given in this chat');
+    await confirm.getByRole('button', { name: 'Cancel engine change' }).click();
+    await expect(confirm).toBeHidden();
+    expect(handoffs).toHaveLength(0);
+    await expect(modelTrigger).toHaveAccessibleName(
+      /Claude Code.*Claude Sonnet 4/,
+    );
+    await modelTrigger.click();
+    await expect(
+      picker.getByRole('button', { name: /Claude Sonnet 4/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await crossEngineModel.click();
+    await confirm.getByRole('button', { name: /^Switch to Codex/ }).click();
+    await expect.poll(() => handoffs.length).toBe(1);
+    expect(handoffs[0]).toMatchObject({
+      target: {
+        agent: {
+          kind: 'agent-execution-override',
+          agent: 'claude',
+          executionAgent: 'codex',
+        },
+        model: { override: 'gpt-5-codex' },
+      },
+    });
+    await expect(confirm).toBeHidden();
+    await expect(transcriptLocator(page)).toContainText(reply);
+    expect(new URL(page.url()).searchParams.get('chat')).toBe(
+      HANDOFF_CONVERSATION,
+    );
+  });
+
   for (const action of ['Regenerate', 'Edit and resend'] as const) {
     test(`${action} forks before the asking message and keeps the original answer (#4406)`, async ({
       page,
@@ -971,22 +1243,26 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       ).toBeVisible({ timeout: 5_000 });
       await expectSettled(page);
 
-      // The right-click shortcut shares the lazily mounted overflow menu.
-      const text = action === 'Regenerate' ? 'Second reply.' : 'Second prompt.';
-      const bubble = transcript.getByRole('article').filter({
+      const answerAction = action === 'Regenerate';
+      const text = answerAction ? 'Second reply.' : 'Second prompt.';
+      const turn = transcript.getByRole('article').filter({
         has: page.getByText(text, { exact: true }),
       });
-      await expect(
-        bubble.getByRole('button', {
-          name:
-            action === 'Regenerate'
-              ? 'More answer actions'
-              : 'More message actions',
-          exact: true,
-        }),
-      ).toBeVisible();
-      await bubble.getByText(text, { exact: true }).click({ button: 'right' });
-      await page.getByRole('menuitem', { name: action }).click();
+      const actions = turn.getByRole('button', {
+        name: answerAction ? 'More answer actions' : 'More message actions',
+        exact: true,
+      });
+      const menuItem = page.getByRole('menuitem', {
+        name: action,
+        exact: true,
+      });
+      await expect(actions).toBeVisible();
+      await turn.getByText(text, { exact: true }).click({ button: 'right' });
+      await expect(menuItem).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(menuItem).toHaveCount(0);
+      await actions.press('Enter');
+      await menuItem.click();
 
       await expect
         .poll(() => new URL(page.url()).searchParams.get('chat'))
