@@ -47,13 +47,8 @@ export function MemberProjectPage({
   requestScope: NonNullable<RequestScope>;
   accessWriteDisabledReason?: string;
 }) {
-  const {
-    destination,
-    room,
-    openRoom,
-    openThread,
-    leaveRoom,
-  } = useProjectDestination(project.slug);
+  const { destination, room, openRoom, openThread, leaveRoom } =
+    useProjectDestination(project.slug);
   // #4795: a channel is its own full screen on a phone.
   const phone = useIsMobile();
   const roomScreen = phone && destination === 'room';
