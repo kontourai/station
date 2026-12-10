@@ -2325,7 +2325,12 @@ test('a real failed history open stays at Inbox instead of falling back to the i
     name: /^Saved conversation\b/,
   });
   fireEvent.click(saved);
-  await waitFor(() => expect(openConversationAction).toHaveBeenCalledOnce());
+  await waitFor(() =>
+    expect(toastStore.getSnapshot().map(({ message }) => message)).toContain(
+      'Could not open this conversation. Try again.',
+    ),
+  );
+  expect(openConversationAction).toHaveBeenCalledOnce();
   expect(screen.getByRole('region', { name: 'Chats' })).toBeTruthy();
   expect(navigationStore.getSnapshot().activeChat).toBe('chat-a');
 });

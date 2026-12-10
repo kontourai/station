@@ -3662,14 +3662,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       conversation: ConversationOpenRecovery['conversation'] | string,
       isCurrent?: () => boolean,
       keepReader = false,
-      options?: Pick<
+      { recoverOnAttachFailure, ...options }: Pick<
         OpenConversationOptions,
         'revealDock' | 'signal' | 'beforeFocus'
-      >,
+      > & { recoverOnAttachFailure?: boolean } = {},
     ): Promise<true | 'unavailable' | 'cancelled'> => {
       let focusAllowed = true;
       const request = beginReaderOpen(
-        () => !options?.signal?.aborted && isCurrent?.() !== false,
+        () => !options.signal?.aborted && isCurrent?.() !== false,
       );
       try {
         const controller = await loadConversationOpenController();
@@ -3702,7 +3702,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   beforeFocus: () => {
                     focusAllowed =
                       execution?.beforeFocus?.() !== false &&
-                      options?.beforeFocus?.() !== false;
+                      options.beforeFocus?.() !== false;
                     return focusAllowed;
                   },
                 },
@@ -3721,6 +3721,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           updateChat,
           readChat: (tabId) => activeChatsStore.getSnapshot()[tabId],
           agentName: (id) => agents.find((agent) => agent.slug === id)?.name,
+          recoverOnAttachFailure,
           setRecovery: (recovery) => {
             if (recovery && !keepReader) {
               leaveNewChatDraft();
@@ -3786,7 +3787,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         title === undefined ? id : { id, title },
         activation?.isCurrent,
         false,
-        activation,
+        { ...activation, recoverOnAttachFailure: false },
       );
     },
     [agents, agentsLoaded, openSavedConversationForDock],
