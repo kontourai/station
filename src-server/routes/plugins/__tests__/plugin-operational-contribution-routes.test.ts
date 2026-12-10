@@ -21,11 +21,11 @@ import { PluginVisibilityService } from '../../../services/plugins/plugin-visibi
 import { createLogger } from '../../../utils/logger.js';
 import { createPluginRoutes } from '../plugins.js';
 
+const makeTempDir = trackTempDirs();
 const stores: EventStore[] = [];
 afterEach(() => {
   for (const store of stores.splice(0)) store.close();
 });
-const makeTempDir = trackTempDirs();
 const name = 'ops-cockpit';
 const trigger = { id: 'review-requested', version: 1 };
 const template = {
