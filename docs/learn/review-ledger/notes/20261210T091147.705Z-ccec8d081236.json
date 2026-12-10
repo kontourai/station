@@ -1,0 +1,27 @@
+{
+  "revision": "611d95405c3e4259900a4dc0bcc58c70b51e64eb",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the monitoring navigation and display changes against the historical monitoring findings. The new Usage views and device estimate control preserve the separate receipt, rollup and source owners discussed here.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified that SettingsView exposes the device estimate setting through the existing device store, with no new server persistence or change to the mapped Settings ownership.","inputs":["docs/architecture/module-map.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Verified the catalog and SettingsView device row against showEstimatedCosts in the device-settings registry. The setting uses the existing device envelope and is outside portable account preferences.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the added device row against the launch triage inventory. The stable IDs of existing navigation, Diagnostics and preview controls still resolve through their existing owners.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Context and cache inspector link and feature name against the preview table and the chat Usage route. Its scope and default-off policy are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Verified that the Settings table still matches bound previews and now identifies chat Usage as the Context and cache inspector entry point. The estimate display switch is a device preference.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked presets, custom tabs, provider splits and estimate marking in Monitoring Usage. The estimate control also has a Settings Chat entry and both read the same device preference.","inputs":["docs/guides/monitoring.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the added device row and existing Permissions label against the preferences journey. Catalog IDs continue to own stable search and deep links.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the generated registry entry for show-estimated-costs against SettingsView and the overview link. The row resolves through view=chat and highlight=show-estimated-costs under device scope.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the new Settings estimate control against usage sharing. It writes only a device display preference; the telemetry choices, reported amounts and data contracts are independent.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the This device estimate link, Settings Chat switch, shared Monitoring preference, and Context and cache inspector entry under chat Usage.","inputs":["docs/user/settings.md","src-ui/src/views/settings/settings-catalog.ts"]}
+  ]
+}

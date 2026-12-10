@@ -5,7 +5,11 @@ import { readFileSync } from 'node:fs';
 import { URL as NodeURL } from 'node:url';
 import type { SkillExperienceDefinitionV1 } from '@kontourai/station-contracts/skill-experience';
 import { projectChatDefaultsQueryKey } from '@kontourai/station-sdk';
-import { ForegroundMessageQueuedError } from '@kontourai/station-sdk/client';
+import {
+  authenticatedFetch,
+  ForegroundMessageQueuedError,
+  getJson,
+} from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -131,6 +135,8 @@ const queueExecutionMessageMock = vi.fn().mockImplementation(
 );
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
+  getJson: vi.fn(),
+  authenticatedFetch: vi.fn(),
   sendExecutionMessage: (...args: unknown[]) =>
     sendExecutionMessageMock(...args),
   queueExecutionMessage: (...args: unknown[]) =>
@@ -422,6 +428,66 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     _resetOutboundQueueStorage();
     activeChatsStore.removeChat(sessionId);
   });
+
+  it.each(['allowed', 'refused', 'changed Station'] as const)(
+    'requires a %s Autopilot grant for the exact conversation before its first send',
+    async (outcome) => {
+      const scope = {
+        apiBase: 'http://api.test',
+        authorityKey: 'owner-pairing',
+        isCurrent: () => true,
+      };
+      const stationKey = JSON.stringify([scope.apiBase, scope.authorityKey]);
+      accountPreferenceFixture.requestScope = scope;
+      activeChatsStore.updateChat(sessionId, {
+        startAutopilot: {
+          stationKey:
+            outcome === 'changed Station' ? 'old-pairing' : stationKey,
+          seconds: 14_400,
+        },
+      });
+      vi.mocked(getJson)
+        .mockReset()
+        .mockResolvedValueOnce(Response.json({ success: true, data: [] }));
+      vi.mocked(authenticatedFetch)
+        .mockReset()
+        .mockResolvedValueOnce(
+          outcome === 'refused'
+            ? Response.json({ error: 'Autopilot is managed.' }, { status: 403 })
+            : Response.json({ success: true }, { status: 201 }),
+        );
+      const { result } = renderHook(() => useSendMessage(scope.apiBase));
+
+      await act(async () => {
+        await result.current(sessionId, 'codex', undefined, 'hello');
+      });
+
+      if (outcome === 'changed Station') {
+        expect(vi.mocked(authenticatedFetch)).not.toHaveBeenCalled();
+        expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+        return;
+      }
+      const request = vi.mocked(authenticatedFetch).mock.calls[0];
+      expect(request?.[0]).toBe(`${scope.apiBase}/config/autopilot-grants`);
+      expect(JSON.parse(String(request?.[1]?.body))).toEqual({
+        scope: { kind: 'conversation-tree', rootConversationId: sessionId },
+        expiry: { kind: 'duration', seconds: 14_400 },
+      });
+      if (outcome === 'refused') {
+        expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+        expect(
+          activeChatsStore.getSnapshot()[sessionId]?.startAutopilot?.seconds,
+        ).toBe(14_400);
+        return;
+      }
+      expect(sendExecutionMessageMock.mock.calls[0]?.[1].conversationId).toBe(
+        sessionId,
+      );
+      expect(
+        vi.mocked(authenticatedFetch).mock.invocationCallOrder[0],
+      ).toBeLessThan(sendExecutionMessageMock.mock.invocationCallOrder[0]!);
+    },
+  );
 
   const authoredAgent = {
     slug: 'codex',

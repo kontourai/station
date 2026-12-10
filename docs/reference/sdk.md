@@ -7266,7 +7266,8 @@ selected quota and live login queries, explicit login/account-create mutations,
 and engine activity queries. Every caller supplies a captured `ApiRequestScope`;
 keys partition API base, authority, engine connection and profile.
 `engineAccountsQueryOptions` returns the accounts read's options (it takes the same
-`{ own }`), so a caller can run several reads together, and a read the server
+`{ own }`). `engineAccountUsageQueryOptions` returns the selected quota read's
+options. Both let a caller run several reads together. A read the server
 refused or failed rejects with `EngineAccountRequestError`, which keeps the HTTP
 `status` so a caller can tell a refusal (401, 403) from a failure. Login retries
 are disabled and live status polls only while a login is pending. The login

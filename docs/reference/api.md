@@ -3621,6 +3621,16 @@ out, is the
 
 ## Configuration
 
+### Station safety configuration
+
+A verified Station Owner acting in person can use `PUT /config/app` to
+change `defaultApprovalMode`, `approvalGuardian`,
+`defaultWorkspaceIsolation`, `noProjectChatFolder`, `confinedNetwork`,
+`registryTrust` or `mcpUiHost`. A Member's request to change one of these
+fields returns 403 `command-not-granted` with `persisted: false`. A patch
+that repeats the currently stored value can save other fields it is
+authorized to change.
+
 ### Get App Configuration
 
 `GET /config/app` returns `{success: true, data, provenance}`. `data` is the

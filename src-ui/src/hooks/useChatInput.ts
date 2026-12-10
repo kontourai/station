@@ -32,6 +32,7 @@ import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useToast } from '../contexts/ToastContext';
 import { resolveTurnModel } from '../lib/turnModel';
+import { isUsageCommand, usageSlashCommand } from '../slashCommands/usage';
 import type { FileAttachment } from '../types';
 import { composeQuotedReply, type DraftQuote } from '../utils/answer-quotes';
 import type { ApprovalMode } from '../utils/approvalMode';
@@ -290,7 +291,12 @@ export function useChatInput({
 
   const slashCommandHandler = useCallback(
     async (sid: string, command: string) => {
-      if (connection && connection.routeKind !== 'host') return false;
+      if (
+        connection &&
+        connection.routeKind !== 'host' &&
+        !isUsageCommand(command)
+      )
+        return false;
       const result = await handleSlashCommand(sid, command, {
         onInputCleared,
         availableModels,
@@ -1394,7 +1400,9 @@ export function useChatInput({
       modelQuery,
       commandQuery,
       slashCommands:
-        connection && connection.routeKind !== 'host' ? [] : slashCommands,
+        connection && connection.routeKind !== 'host'
+          ? [usageSlashCommand]
+          : slashCommands,
       // Handlers
       handleInputChange,
       handleSend,

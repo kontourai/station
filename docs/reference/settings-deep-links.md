@@ -2,7 +2,8 @@
 
 On phones, the **Settings section** picker lists topics; computers show the
 same topics in a navigation rail. Both stay within Settings. General is the
-default. Customize opens management destinations from its labelled row above
+default. The **Settings overview** Feature Preview opens Overview first.
+Customize opens management destinations from its labelled row above
 Settings at the bottom of the sidebar, which is an icon on the collapsed rail
 and sits at the bottom of the phone drawer. Route changes still use the
 unsaved-changes guard. When a dialog is open, section navigation updates its
@@ -30,7 +31,9 @@ See [the settings architecture](../design/settings-architecture.md#account-prefe
 ```
 
 - `view` is a leaf section id or a topic id from `settings-pages.ts`.
-  Existing leaf links still open their section; `overview` shows all sections.
+  Existing leaf links still open their section. With the preview enabled,
+  `overview` shows scope and Station access cards. With the preview off, the
+  explicit `overview` link shows all sections.
 - `highlight` is the control id — the row the page scrolls to and highlights.
 
 Both ids are stable identities, never derived from the visible label, so a
@@ -45,12 +48,11 @@ asked for:
   strips it from the URL and announces "That Settings target is no longer
   available." — nothing is highlighted, and the page stays where the `view`
   put it. Keep control ids stable when changing labels or sections.
-- A `view` that is not a section id falls back to **General**. When the
+- A `view` that is not a section id falls back to the default page. When the
   link also carries a real `highlight`, that fallback is invisible: the
   healing below moves the page to the section the control is in now. When it
   does not — a bare `?view=<something stale>` — the reader lands on
-  General with no error, which is the deliberate cost of letting sections be
-  renamed at all.
+  the default page with no error.
 
 Four examples from the catalog show how a row can open an editor or an
 informational disclosure:
