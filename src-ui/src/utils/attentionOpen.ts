@@ -1,6 +1,6 @@
 import { navigationStore } from '../contexts/NavigationContext';
+import { openNotificationTargetHere } from '../lib/notification-open-runtime';
 import { notificationOpenTarget } from '../lib/notificationOpen';
-import { openNotificationTargetHere } from '../lib/notificationStationOpen';
 
 /**
  * archive#3203: opening a notification's target is an acknowledgement.

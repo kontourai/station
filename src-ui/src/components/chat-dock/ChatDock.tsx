@@ -194,7 +194,7 @@ import {
   readNewChatIntent,
   stationIdentityKey,
 } from '../../lib/newChatIntent';
-import { openingConversationLabel } from '../../lib/notificationStationOpen';
+import { openingConversationLabel } from '../../lib/notification-open-runtime';
 import { projectCreationRecoveryIdentity } from '../../lib/project-onboarding-recovery';
 import {
   OPEN_PROJECT_CHATS_EVENT,

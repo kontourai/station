@@ -6,9 +6,9 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useChatDockActiveChatSync } from '../components/chat-dock/useChatDockActiveChatSync';
+import { markNotificationChat } from '../lib/notification-open-runtime';
 import {
   getNotificationOpenNotice,
-  markNotificationChat,
   setNotificationOpenNotice,
 } from '../lib/notificationStationOpen';
 

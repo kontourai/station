@@ -5,12 +5,12 @@ import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceCont
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
+import { openNotificationTarget } from '../../lib/notification-open-runtime';
 import {
   getNotificationOpenNotice,
   installNotificationOpener,
   type NotificationOpenNotice,
   notificationLinkRequest,
-  openNotificationTarget,
   requestNotificationOpen,
   setNotificationOpenNotice,
   subscribeToNotificationOpenNotice,

@@ -36,14 +36,15 @@ import { NotificationHistory } from '../components/notifications/NotificationHis
 import { resetUndoableActionsForTest } from '../components/undo/undoable-actions';
 import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
+import { openNotificationTarget } from '../lib/notification-open-runtime';
 import {
   getNotificationOpenNotice,
   holdColdNotificationLink,
   installNotificationOpener,
-  openNotificationTarget,
   setNotificationOpenNotice,
 } from '../lib/notificationStationOpen';
 import { NotificationsPage } from '../pages/NotificationsPage';
+import { flushHistoryTraversals } from './fixtures/history-traversals';
 
 const settledStatuses = NOTIFICATION_STATUSES.filter(
   (status) => !LIVE_NOTIFICATION_STATUSES.includes(status),
@@ -292,8 +293,9 @@ beforeEach(() => {
   wake.mockResolvedValue(undefined);
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await flushHistoryTraversals();
   resetUndoableActionsForTest();
   toastStore.clear();
   toastStore.clearHistory();
@@ -430,7 +432,7 @@ test('the gear opens Settings › Notifications without a bulk dismissal control
 });
 
 function reviewPairing(surface: Pick<typeof screen, 'getByRole'>) {
-  fireEvent.click(surface.getByRole('button', { name: 'Review', exact: true }));
+  fireEvent.click(surface.getByRole('button', { name: 'Review' }));
   return within(screen.getByRole('dialog'));
 }
 

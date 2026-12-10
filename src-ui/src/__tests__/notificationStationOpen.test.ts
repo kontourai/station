@@ -5,18 +5,20 @@
  */
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
+  type NotificationStationConnection,
+  openNotificationTarget,
+  resolveNotificationStation,
+  takeNotificationChat,
+} from '../lib/notification-open-runtime';
+import {
   captureNotificationLink,
   getNotificationOpenNotice,
   holdColdNotificationLink,
   installNotificationOpener,
   type NotificationOpenRequest,
-  type NotificationStationConnection,
   notificationLinkRequest,
-  openNotificationTarget,
   requestNotificationOpen,
-  resolveNotificationStation,
   setNotificationOpenNotice,
-  takeNotificationChat,
 } from '../lib/notificationStationOpen';
 
 const A: NotificationStationConnection = {

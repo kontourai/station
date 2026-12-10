@@ -9,8 +9,8 @@ import { markNotificationRead } from '@kontourai/station-sdk/notification-read';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
 import { navigationStore } from '../contexts/NavigationContext';
 import { CLIENT_DOCUMENT_SESSION_ID } from '../hooks/clientDocumentSession';
+import { openNotificationTargetHere } from './notification-open-runtime';
 import { notificationOpenTarget as linkTarget } from './notificationOpen';
-import { openNotificationTargetHere } from './notificationStationOpen';
 
 export function agentAttributionLabel(
   source: Extract<NotificationSource, { kind: 'agent' }>,

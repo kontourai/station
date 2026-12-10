@@ -33,8 +33,8 @@ import {
 } from '../hooks/orchestration/turnNotificationReads';
 import { useTurnNotificationReads } from '../hooks/useTurnNotificationReads';
 import { activateNotification } from '../lib/notification-activation';
+import { openNotificationTarget } from '../lib/notification-open-runtime';
 import { subscribeToNotificationOpen } from '../lib/notificationOpen';
-import { openNotificationTarget } from '../lib/notificationStationOpen';
 
 let principal = 'operator';
 let readerBase = 'https://station.test';
