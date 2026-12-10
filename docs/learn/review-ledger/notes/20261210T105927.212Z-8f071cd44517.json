@@ -1,0 +1,13 @@
+{
+  "revision": "d1b72e497e9f23715d54ab0aff10e652d7b8e145",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"The shared columns, phone Settings links, draft controls, instructions, Memory and Usage styles remain in use. The stylesheet drops the old section shell and Knowledge panel rules after the routes changed. The remaining mobile rule adjusts the loading and error body around the dock.","inputs":["src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"docs/user/settings.md","note":"The shared columns, phone Settings links, draft controls, instructions, Memory and Usage styles remain in use. The stylesheet drops the old section shell and Knowledge panel rules after the routes changed. The remaining mobile rule adjusts the loading and error body around the dock.","inputs":["src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Files now loads checkout repair styling with its source management panel. The verified, observed and declared checkout paths keep separate visual treatments using the current tokens.","inputs":["src-ui/src/views/project-settings/ProjectSourcesSection.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The stale-checkout and kept-worktree tests use a synthetic workspace path. Their assertions on the checked command and saved Project behavior are the same.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]}
+  ]
+}
