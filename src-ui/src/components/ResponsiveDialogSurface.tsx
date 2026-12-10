@@ -63,12 +63,17 @@ export interface ResponsiveDialogSurfaceProps {
   panelStyle?: CSSProperties;
   panelRef?: RefObject<HTMLDivElement | null>;
   panelAttributes?: {
+    id?: string;
     'aria-describedby'?: string;
     'aria-modal'?: boolean;
     [attribute: `data-${string}`]: string | undefined;
   };
+  /** Return true when a key must bypass the surface handler. */
+  onPanelKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => boolean | void;
   initialFocusRef?: RefObject<HTMLElement | null>;
   initialFocusPolicy?: InitialFocusPolicy;
+  /** Respect focus a child already took while mounting. */
+  preserveInitialFocus?: boolean;
   returnFocusTarget?: HTMLElement | null;
   /** A compact composer popover can leave an already focused draft active. */
   preserveComposerFocus?: boolean;
@@ -222,8 +227,10 @@ export function ResponsiveDialogSurface({
   panelStyle,
   panelRef: suppliedPanelRef,
   panelAttributes,
+  onPanelKeyDown,
   initialFocusRef,
   initialFocusPolicy = 'panel',
+  preserveInitialFocus = false,
   returnFocusTarget,
   preserveComposerFocus = false,
   composerTextareaRef,
@@ -427,7 +434,12 @@ export function ResponsiveDialogSurface({
       returnFocusRef.current = captureReturnFocus(returnFocusTarget);
       capturedReturnFocus.current = true;
     }
-    if (preservedTextarea) return;
+    if (
+      preservedTextarea ||
+      (preserveInitialFocus &&
+        panelRef.current?.contains(document.activeElement))
+    )
+      return;
     const focusInitial =
       initialFocusPolicy === 'always' ||
       (initialFocusPolicy === 'desktop' && !isMobile);
@@ -442,6 +454,7 @@ export function ResponsiveDialogSurface({
     returnFocusTarget,
     open,
     preservedTextarea,
+    preserveInitialFocus,
     preserveComposerFocus,
     textareaRef,
   ]);
@@ -593,7 +606,9 @@ export function ResponsiveDialogSurface({
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
     tabIndex: -1,
-    onKeyDown: containFocus,
+    onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+      if (!onPanelKeyDown?.(event)) containFocus(event);
+    },
   };
 
   // #1638/#1662: rendered at `document.body`, never where the consumer sits.
