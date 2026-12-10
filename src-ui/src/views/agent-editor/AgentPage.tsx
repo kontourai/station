@@ -36,6 +36,7 @@ import type { AgentData } from '../../contexts/AgentsContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { dismissOnEscape } from '../../hooks/useMenuFocus';
 import { agentRunsOn } from '../../lib/agentRunsOn';
 import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
 import { agentApprovalModeLabel } from './AgentEditorApprovalDefault';
@@ -121,8 +122,8 @@ export function AgentPage({
                 }}
                 onBlur={() => setRenaming(false)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === 'Escape')
-                    setRenaming(false);
+                  if (event.key === 'Enter') setRenaming(false);
+                  else dismissOnEscape(event, () => setRenaming(false));
                 }}
                 ref={(input) => input?.focus()}
               />

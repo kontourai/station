@@ -119,8 +119,15 @@ test('the agent page has Overview, Instructions, Skills, Tools, Runs on, Permiss
   expect(screen.getByLabelText('Agent ID')).toBeTruthy();
 });
 
-test('edits on two tabs are saved together in one update, and switching tabs does not ask to discard', async () => {
+test('the inline name draft survives Escape and saves with edits on two tabs', async () => {
   renderEditor();
+  fireEvent.click(await screen.findByRole('button', { name: 'Rename agent' }));
+  const name = screen.getByRole('textbox', { name: 'Agent name' });
+  fireEvent.change(name, { target: { value: 'Revised writer' } });
+  fireEvent.keyDown(name, { key: 'Escape' });
+  expect(screen.queryByRole('textbox', { name: 'Agent name' })).toBeNull();
+  expect(screen.getByRole('heading', { name: /^Revised writer\b/ })).toBeTruthy();
+  expect(fixture.update).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByRole('tab', { name: 'Instructions' }));
   const instructions = screen.getByDisplayValue('Initial instructions');
   fireEvent.change(instructions, { target: { value: 'Revised instructions' } });
@@ -135,6 +142,7 @@ test('edits on two tabs are saved together in one update, and switching tabs doe
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
     expect(fixture.update).toHaveBeenCalledExactlyOnceWith('writer', {
+      name: 'Revised writer',
       prompt: 'Revised instructions',
       description: 'Revised description',
     }),
