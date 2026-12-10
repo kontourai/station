@@ -1,5 +1,8 @@
+import type { AccountPreferencesView } from '@kontourai/station-contracts/account-preferences';
 import { expect } from '@playwright/test';
 import { ensureChatDockOpen } from './helpers/agents-journey';
+import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
+import { resolveE2EApiBase } from './helpers/e2e-target';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { openHeaderSettings } from './helpers/orchestration';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
@@ -632,18 +635,44 @@ test.describe('Settings', () => {
   });
 
   test('theme toggle switches mode', async ({ page }) => {
-    await page.getByRole('link', { name: 'Appearance', exact: true }).click();
-    const themeBtn = page.locator('.theme-toggle').first();
-    const initialTheme = await page.evaluate(() =>
-      document.documentElement.getAttribute('data-theme'),
-    );
-    await themeBtn.click();
-    const newTheme = await page.evaluate(() =>
-      document.documentElement.getAttribute('data-theme'),
-    );
-    expect(newTheme).not.toBe(initialTheme);
-    // Toggle back
-    await themeBtn.click();
+    const path = '/api/me/preferences';
+    const request = createAuthenticatedE2ERequest(page.request);
+    const url = `${resolveE2EApiBase()}${path}`;
+    const before = await request.get(url);
+    expect(before.status()).toBe(200);
+    const { data: original } = (await before.json()) as {
+      data: AccountPreferencesView;
+    };
+    try {
+      await page.getByRole('link', { name: 'Appearance', exact: true }).click();
+      const themeBtn = page.locator('.theme-toggle').first();
+      await expect(themeBtn).toBeVisible();
+      const root = page.locator('html');
+      const nextTheme =
+        (await root.getAttribute('data-theme')) === 'dark' ? 'light' : 'dark';
+      const [saved] = await Promise.all([
+        page.waitForResponse((response) => {
+          const write = response.request();
+          return (
+            write.method() === 'PATCH' &&
+            new URL(response.url()).pathname === path &&
+            write.postDataJSON()?.theme === nextTheme
+          );
+        }),
+        themeBtn.click(),
+      ]);
+      expect(saved.status()).toBe(200);
+      await expect(root).toHaveAttribute('data-theme', nextTheme);
+    } finally {
+      const restored = await request.patch(url, {
+        data: { theme: original.values.theme ?? null },
+      });
+      expect(restored.status()).toBe(200);
+      const { data } = (await restored.json()) as {
+        data: AccountPreferencesView;
+      };
+      expect(data.values.theme).toBe(original.values.theme);
+    }
   });
 
   test('captures and resolves a shortcut conflict before persisting', async ({
