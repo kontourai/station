@@ -709,6 +709,15 @@
       "configKey": "defaultChatFontSize"
     },
     {
+      "id": "chat-return-behavior",
+      "label": "Return in chat",
+      "help": "Automatic adds a line on touch devices and sends on desktop; Shift+Return adds a line and Ctrl/Cmd+Return sends, including attached keyboards.",
+      "scope": "device",
+      "section": "chat",
+      "route": "/settings?view=chat&highlight=chat-return-behavior",
+      "configKey": "chatReturnBehavior"
+    },
+    {
       "id": "model-picker-preferences",
       "label": "Model picker preferences",
       "help": "The model picker in your interface orders, hides, and highlights models as you arranged them.",
