@@ -5,7 +5,9 @@ import {
   fetchUsageRollup,
   useUsageRollupQuery,
 } from '@kontourai/station-sdk/usage-rollup-query';
+import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { isDeclaredUsageProvider } from '@kontourai/station-shared/usage-fold';
+import { Field, Input, Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
@@ -117,7 +119,7 @@ function StationUsageViews({
   };
   const edit = (changes: Partial<UsageViewDefinition>) => {
     if (active !== selected) setSelected(active);
-    setDraft({ ...config, ...changes });
+    setDraft({ ...(active === selected ? draft : config), ...changes });
   };
   const startCustom = () => {
     setSelected('new');
@@ -130,8 +132,8 @@ function StationUsageViews({
     const title = name.trim();
     if (!title || !storageKey || !scope.isCurrent()) return;
     const view = {
-      ...config,
-      id: activeSaved?.id ?? `saved-${crypto.randomUUID()}`,
+      ...draft,
+      id: activeSaved?.id ?? `saved-${randomCorrelationId()}`,
       name: title,
     };
     const latest = readSavedUsageViews(storageKey);
@@ -188,10 +190,9 @@ function StationUsageViews({
         aria-labelledby={tabElementId(tabId, active)}
       >
         <div className="usage-views__controls">
-          <label>
-            Show
-            <select
-              className="choice-trigger"
+          <Field label="Show" htmlFor={`${tabId}-measure`}>
+            <Select
+              id={`${tabId}-measure`}
               value={config.measure}
               onChange={(event) =>
                 edit({ measure: event.target.value as UsageMeasure })
@@ -206,12 +207,11 @@ function StationUsageViews({
                     {usageMeasures[measure]}
                   </option>
                 ))}
-            </select>
-          </label>
-          <label>
-            Over
-            <select
-              className="choice-trigger"
+            </Select>
+          </Field>
+          <Field label="Over" htmlFor={`${tabId}-over`}>
+            <Select
+              id={`${tabId}-over`}
               value={config.groupBy}
               onChange={(event) =>
                 edit({ groupBy: event.target.value as UsageGroup })
@@ -222,12 +222,11 @@ function StationUsageViews({
                   {groupLabels[group]}
                 </option>
               ))}
-            </select>
-          </label>
-          <label>
-            Split by
-            <select
-              className="choice-trigger"
+            </Select>
+          </Field>
+          <Field label="Split by" htmlFor={`${tabId}-split`}>
+            <Select
+              id={`${tabId}-split`}
               value={config.splitBy}
               onChange={(event) =>
                 edit({
@@ -237,12 +236,11 @@ function StationUsageViews({
             >
               <option value="">None</option>
               <option value="provider">Provider</option>
-            </select>
-          </label>
-          <label>
-            Filter
-            <select
-              className="choice-trigger"
+            </Select>
+          </Field>
+          <Field label="Filter" htmlFor={`${tabId}-filter`}>
+            <Select
+              id={`${tabId}-filter`}
               value={config.projectSlug}
               onChange={(event) => edit({ projectSlug: event.target.value })}
             >
@@ -260,12 +258,11 @@ function StationUsageViews({
                   {project.name}
                 </option>
               ))}
-            </select>
-          </label>
-          <label>
-            Chart
-            <select
-              className="choice-trigger"
+            </Select>
+          </Field>
+          <Field label="Chart" htmlFor={`${tabId}-chart`}>
+            <Select
+              id={`${tabId}-chart`}
               value={config.chart}
               onChange={(event) =>
                 edit({
@@ -275,8 +272,8 @@ function StationUsageViews({
             >
               <option value="bars">Bars</option>
               <option value="table">Table</option>
-            </select>
-          </label>
+            </Select>
+          </Field>
         </div>
         {(creating || activeSaved) && active === selected && (
           <form
@@ -286,15 +283,15 @@ function StationUsageViews({
               save();
             }}
           >
-            <label className="usage-views__name">
-              View name
-              <input
+            <Field label="View name" htmlFor={`${tabId}-name`}>
+              <Input
+                id={`${tabId}-name`}
                 value={name}
                 maxLength={80}
                 onChange={(event) => setName(event.target.value)}
                 required
               />
-            </label>
+            </Field>
             <Button type="submit" size="sm">
               {activeSaved ? 'Save changes to view' : 'Save view'}
             </Button>

@@ -19,12 +19,6 @@
   min-inline-size: 0;
 }
 
-.usage-views__controls label,
-.usage-views__name {
-  display: grid;
-  gap: var(--k-space-1);
-}
-
 .usage-views__panel {
   min-inline-size: 0;
   display: grid;
@@ -35,7 +29,7 @@
   list-style: none;
   padding: 0;
   margin: 0;
-  color: var(--text-muted);
+  color: var(--k-text-muted);
 }
 
 .usage-views__legend li {
@@ -51,12 +45,12 @@
 
 .usage-chart__readout {
   min-block-size: 2lh;
-  color: var(--text-muted);
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
 
 .usage-chart__readout strong {
-  color: var(--text-primary);
+  color: var(--k-text);
 }
 
 .usage-chart__plot {
@@ -84,7 +78,7 @@
 }
 
 .usage-chart__mark[data-active] {
-  border-color: var(--accent-primary);
+  border-color: var(--k-action);
 }
 
 .usage-chart__label {
@@ -104,7 +98,7 @@
   display: block;
   inline-size: var(--usage-bar-size);
   border-radius: var(--k-radius-sm);
-  background: var(--accent-primary);
+  background: var(--st-accent);
 }
 
 .usage-chart__bar[data-color="1"] {
@@ -117,7 +111,7 @@
   background: var(--k-caution);
 }
 .usage-chart__mark[data-muted] .usage-chart__bar {
-  background: var(--text-muted);
+  background: var(--k-text-muted);
 }
 
 .usage-chart[data-vertical] .usage-chart__plot {
@@ -162,7 +156,7 @@
 .usage-views__panel th,
 .usage-views__panel td {
   padding: var(--k-space-2);
-  border-block-end: 1px solid var(--border-primary);
+  border-block-end: 1px solid var(--k-line);
   text-align: start;
 }
 
