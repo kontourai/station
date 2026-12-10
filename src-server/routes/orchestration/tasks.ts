@@ -2730,7 +2730,7 @@ export function createTaskRoutes(
         );
       if (error instanceof TaskStatusNotFoundError)
         return c.json({ success: false, error: 'Task not found.' }, 404);
-      options.logger?.error('Task status update failed', {
+      options.logger?.warn('Task status update failed', {
         error: errorMessage(error),
       });
       return c.json(
