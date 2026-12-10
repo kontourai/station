@@ -46,7 +46,6 @@ const FavoriteGlyph = glyph(
 
 interface SessionModelPickerProps {
   models: SelectableModel[];
-  title?: string;
   /** Keep dialog keyboard/focus behavior while its resolved catalog is pending. */
   loading?: boolean;
   stale?: boolean;
@@ -86,7 +85,6 @@ export function formatContextWindow(tokens: number): string {
 }
 
 export function SessionModelPicker({
-  title,
   models,
   loading = false,
   stale = false,
@@ -112,11 +110,13 @@ export function SessionModelPicker({
   agentControl,
   pickerFooter,
   favoriteCatalog = models,
+  title,
 }: SessionModelPickerProps & {
   agentEngineScoped?: boolean;
   agentControl?: ReactNode;
   pickerFooter?: ReactNode;
   favoriteCatalog?: readonly SelectableModel[];
+  title?: string;
 }) {
   const [query, setQuery] = useState('');
   const [providerFilter, setProviderFilter] = useState('all');
