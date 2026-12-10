@@ -1,0 +1,19 @@
+{
+  "revision": "582083004158c03d039ad6551ca90dc1ae42fb2c",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the kept-run read and Output entry points. The kept-run section uses the recorded job identity to keep the linked history separate if another automation uses the same name.","inputs":["docs/reference/api.md","src-ui/src/components/scheduler/JobDetail.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The source observation keeps the same request reference, authority scope and response handling. The Station dialog frame is shared with the Project evidence viewer.","inputs":["docs/reference/sdk.md","src-ui/src/views/learning-review/LearningSourceDialog.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The Memory inspector still shows the same source, observation and provenance fields and uses the existing Refresh source action. The shared dialog frame supplies the title and close control.","inputs":["docs/user/getting-started.md","src-ui/src/views/learning-review/LearningSourceDialog.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"The still shows the Learning review panel. Moving the source viewer's dialog frame preserves the panel's rendered evidence, access states and inspection entry point.","inputs":["docs/learn/media/agent-efficiency-learning-390-light.png","src-ui/src/views/learning-review/LearningReviewPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"The still shows the Learning review panel. Moving the source viewer's dialog frame preserves the panel's rendered evidence, access states and inspection entry point.","inputs":["docs/learn/media/agent-efficiency-learning-390-dark.png","src-ui/src/views/learning-review/LearningReviewPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"The still shows the Learning review panel. Moving the source viewer's dialog frame preserves the panel's rendered evidence, access states and inspection entry point.","inputs":["docs/learn/media/agent-efficiency-learning-1440-light.png","src-ui/src/views/learning-review/LearningReviewPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"The still shows the Learning review panel. Moving the source viewer's dialog frame preserves the panel's rendered evidence, access states and inspection entry point.","inputs":["docs/learn/media/agent-efficiency-learning-1440-dark.png","src-ui/src/views/learning-review/LearningReviewPanel.tsx"]}
+  ]
+}
