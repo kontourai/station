@@ -17,6 +17,7 @@
  * `conv-<session id>`.
  */
 
+import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -1552,17 +1553,18 @@ describe('exact approval receipts through the live scheduler route', () => {
       });
       expect(copy.status).toBe(200);
       expect(world.store.jobProposalState(proposal.id)).toBe('open');
+      const repeatedRequestId = randomUUID();
       const plainKey = await create({
         ...proposal.job,
         name: 'another-exact-check',
-        requestKey: 'ordinary-key-test-2',
+        requestKey: repeatedRequestId,
       });
       expect(plainKey.status).toBe(200);
       const another = propose('another-exact-check');
       const approval = {
         ...another.job,
         proposalId: another.id,
-        requestKey: 'ordinary-key-test-2',
+        requestKey: repeatedRequestId,
       };
       expect((await create(approval)).body.code).toBe('request_key_reused');
       const raw = new DatabaseSync(join(fixture.directory, 'scheduler.sqlite'));
