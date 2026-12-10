@@ -124,6 +124,18 @@ export function WorktreeDiscardControl({
         ? 'Part of the folder is still on disk. Delete it and discard again, or leave it there and discard only the branch.'
         : "Something other than this chat's worktree is at its path. Station can leave it there and discard only the branch."
     : undefined;
+  const dialogMessage =
+    blockedDetail ??
+    (read?.state === 'missing' && read.nothingLeftToDiscard
+      ? 'The folder and its branch are already gone. There is nothing left to discard.'
+      : (genericBlocked ??
+        (otherFolder
+          ? otherFolder.head
+            ? "Station removes only this chat's branch and leaves the folder. The chat cannot continue afterwards."
+            : "Station leaves what is at this worktree's path. The chat cannot continue afterwards."
+          : missing
+            ? 'Discarding can remove commits that exist only on this branch. The chat cannot continue afterwards.'
+            : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.')));
   return (
     <>
       <Button
@@ -138,19 +150,7 @@ export function WorktreeDiscardControl({
         isOpen={deciding}
         variant="danger"
         title="Discard this chat’s worktree?"
-        message={
-          blockedDetail ??
-          (read?.state === 'missing' && read.nothingLeftToDiscard
-            ? 'The folder and its branch are already gone. There is nothing left to discard.'
-            : (genericBlocked ??
-              (otherFolder
-                ? otherFolder.head
-                  ? "Station removes only this chat's branch and leaves the folder. The chat cannot continue afterwards."
-                  : "Station leaves what is at this worktree's path. The chat cannot continue afterwards."
-                : missing
-                  ? 'Discarding can remove commits that exist only on this branch. The chat cannot continue afterwards.'
-                  : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.')))
-        }
+        message={dialogMessage === refusalMessage ? '' : dialogMessage}
         details={
           inspection.isPending ? (
             <LoadingDots />

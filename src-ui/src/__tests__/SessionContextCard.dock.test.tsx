@@ -1665,6 +1665,42 @@ describe('the chat’s own worktree', () => {
     expect(dialog.textContent).not.toContain('Internal settlement wording');
   });
 
+  test('announces a changed worktree blocker once after a discard refusal', async () => {
+    const detail =
+      'Its branch is checked out in another folder. Switch that folder to another branch first.';
+    fixture.authority = AUTHORITY;
+    fixture.worktree = kept;
+    fixture.worktreeInspection = present;
+    fixture.discardRefusal = new ChatHttpError(
+      new StationHttpError(409, detail, {
+        code: 'branch-checked-out-elsewhere',
+        details: { kind: WORKTREE_DISCARD_REFUSAL_DETAIL },
+      }),
+      true,
+    );
+    const row = await worktreeRow();
+    fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    const discard = await dialog.findByRole('button', {
+      name: 'Discard worktree and changes',
+    });
+    fixture.worktreeInspection = {
+      ...present,
+      branchCheckedOutElsewhere: true,
+      blockedDetail: detail,
+    };
+
+    fireEvent.click(discard);
+
+    expect((await dialog.findByRole('alert')).textContent).toBe(detail);
+    await waitFor(() => {
+      expect(
+        dialog.getByRole('button', { name: 'Discard worktree' }),
+      ).toHaveProperty('disabled', true);
+      expect(dialog.getAllByText(detail)).toHaveLength(1);
+    });
+  });
+
   test.each([false, true])(
     'the header menu omits the discarded folder path (phone: %s)',
     async (phone) => {
