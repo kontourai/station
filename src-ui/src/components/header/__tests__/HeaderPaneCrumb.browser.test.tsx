@@ -7,9 +7,8 @@
  * markup out with `index.css` and the header sheets.
  *
  * Checked: a pane route names its project and pane ("Demo Project / Browser")
- * at desktop and phone width, the pane name is shown whole on a phone, and a
- * project route keeps its crumb a desktop affordance (its own identity header
- * names it on a phone).
+ * at desktop and phone width. A phone also shows the project name in the
+ * toolbar on a Project route. On desktop the Project frame names it.
  */
 
 import { resolve } from 'node:path';
@@ -165,12 +164,12 @@ for (const theme of ['dark', 'light'] as const) {
   }
 }
 
-test("a project route's crumb stays a desktop affordance", async () => {
+test('a Project route names the project in the phone toolbar', async () => {
   const markup = headerMarkup({ type: 'project', slug: 'demo' });
-  expect((await crumb(markup, 1440, 'dark', 'project-crumb')).text).toBe(
+  expect((await crumb(markup, 390, 'dark', 'project-crumb')).text).toBe(
     'Demo Project',
   );
-  expect((await crumb(markup, 390, 'dark', 'project-crumb')).crumbShown).toBe(
+  expect((await crumb(markup, 1440, 'dark', 'project-crumb')).crumbShown).toBe(
     false,
   );
 });
