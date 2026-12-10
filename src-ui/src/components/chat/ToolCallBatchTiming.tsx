@@ -15,7 +15,7 @@ export function ToolCallBatchTiming({ group }: { group: ToolCallGroup }) {
   }
   const startedAt = new Date(start).toISOString();
   return (
-    <span className="tool-call-batch__timing">
+    <span className="tool-call-batch__time">
       <time dateTime={startedAt}>
         {group.inProgress ? 'Started ' : null}
         {messageTime(start, Date.now())}

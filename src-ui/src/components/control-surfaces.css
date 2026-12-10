@@ -2665,9 +2665,14 @@ div.chat-input
     flex-basis: 100%;
   }
 
-  .chat-controls-row
-    > .chat-input__settings:has(> .chat-input__model-btn--workspace) {
-    margin-inline-start: auto;
+  div.chat-input
+    .chat-controls-row
+    > .composer-choices.chat-input__settings:has(
+      > .choice-trigger.chat-input__model-btn--workspace
+    ) {
+    flex: 1 1 0;
+    justify-content: flex-end;
+    min-width: calc(2 * var(--touch-target-min, 44px) + var(--k-space-2));
   }
 
   .composer-choices.chat-input__settings

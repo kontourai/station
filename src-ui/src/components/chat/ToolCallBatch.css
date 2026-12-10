@@ -111,16 +111,16 @@
   overflow-wrap: anywhere;
 }
 
-.tool-call-batch__timing {
+.tool-call-batch__time {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--k-space-1);
-  font-size: var(--st-meta);
+  font-size: var(--k-text-xs);
   font-variant-numeric: tabular-nums;
 }
 
-.tool-call-batch__timing > span:not(.tool-call__elapsed)::before {
+.tool-call-batch__time > span:not(.tool-call__elapsed)::before {
   content: "· ";
 }
 
