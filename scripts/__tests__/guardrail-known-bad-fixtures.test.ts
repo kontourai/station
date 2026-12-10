@@ -266,6 +266,9 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
         'src-ui/src/views/SharedDialog.tsx':
           'import { Dialog as Surface } from "../components/Dialog";\n' +
           'export function View() { return <Surface role="alertdialog" />; }\n',
+        'src-ui/src/views/ProjectChooser.tsx':
+          'import { SidebarPopover } from "../components/project-sidebar/SidebarPopover";\n' +
+          'export function View() { return <SidebarPopover role="dialog" />; }\n',
         'packages/sdk/src/components/AutoSelectModal.tsx':
           'export function Picker() { return <section role="dialog" />; }\n',
       },

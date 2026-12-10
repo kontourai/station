@@ -9,6 +9,11 @@ const ownerModules = new Set([
   'src-ui/src/components/modals/ConfirmModal',
 ]);
 
+const anchoredRoleBindings = new Set([
+  'src-ui/src/components/AnchoredMenu',
+  'src-ui/src/components/project-sidebar/SidebarPopover',
+]);
+
 const packageExemptions = new Set([
   // SDK auth renewal renders in plugin hosts that cannot import the Station shell.
   'packages/sdk/src/components/AuthStatusBadge.tsx',
@@ -33,7 +38,8 @@ function ownerBindings(file, ast) {
       ? `src-ui/src/${specifier.slice(2)}`
       : posix.normalize(posix.join(posix.dirname(file), specifier));
     const module = path.replace(/\.[jt]sx?$/, '');
-    if (!ownerModules.has(module)) continue;
+    if (!ownerModules.has(module) && !anchoredRoleBindings.has(module))
+      continue;
     const imports = statement.importClause?.namedBindings;
     if (!imports || !ts.isNamedImports(imports)) continue;
     for (const binding of imports.elements) {
