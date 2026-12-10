@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 import { appCss, shellStubs } from './transcript-turn-rail-fixture';
 
-async function messageFixture(message: object) {
+async function messageFixture(message: object, width = 390) {
   const fixture = await scrollBrowserFixture(
     `
     import { createRoot } from 'react-dom/client';
@@ -19,7 +19,7 @@ async function messageFixture(message: object) {
     );
     `,
     [shellStubs],
-    { reducedMotion: 'reduce' },
+    { reducedMotion: 'reduce', viewport: { width, height: 900 } },
   );
   await fixture.page.addStyleTag({ content: appCss() });
   return fixture;
@@ -71,6 +71,42 @@ test('Load full content uses the visible foreground of a user bubble in both the
         expect(colors.fill, mode).toBe('rgba(0, 0, 0, 0)');
         expect(colors.foreground, mode).toBe(colors.bubbleForeground);
         expect(colors.foreground, mode).not.toBe(colors.bubbleFill);
+      }
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the model badge stays at least 11px even at the smallest text setting', async () => {
+  const { browser, page, errors } = await messageFixture(
+    {
+      role: 'assistant',
+      content: 'Here is the answer.',
+      model: 'claude-opus-5',
+    },
+    1440,
+  );
+  try {
+    const badge = page.getByText('Opus 5', { exact: true });
+    for (const density of ['comfortable', 'compact']) {
+      for (const scale of [1, 0.85]) {
+        await page.evaluate(
+          ({ density, scale }) => {
+            document.documentElement.dataset.density = density;
+            document.documentElement.style.setProperty(
+              '--st-font-scale',
+              String(scale),
+            );
+          },
+          { density, scale },
+        );
+        await badge.waitFor({ state: 'visible', timeout: 3_000 });
+        const size = await badge.evaluate((element) =>
+          Number.parseFloat(getComputedStyle(element).fontSize),
+        );
+        expect(size, `${density}, ${scale}`).toBeGreaterThanOrEqual(11);
       }
     }
     expect(errors).toEqual([]);

@@ -108,6 +108,27 @@ function literalStyles(file, source) {
   );
 }
 
+export function literalSpacingFindings(root) {
+  const paths = execFileSyncBounded(
+    'git',
+    ['ls-files', '-co', '--exclude-standard', '-z', '--', ...SOURCE_PATHS],
+    { cwd: root, encoding: 'utf8' },
+  ).split('\0');
+  const findings = new Map();
+  for (const file of [...new Set(paths)].sort()) {
+    if (!file || EXCLUDED.test(file)) continue;
+    const source = readFileSync(resolve(root, file), 'utf8');
+    const spacing = literalStyles(file, source)
+      .filter(({ property }) => property !== 'font-size')
+      .map(({ first, property, value }) => ({
+        kind: 'literal-spacing',
+        declaration: `line ${first}: ${property}: ${value}`,
+      }));
+    if (spacing.length) findings.set(file, spacing);
+  }
+  return findings;
+}
+
 function changedFiles(diff) {
   const files = new Map();
   let oldPath;

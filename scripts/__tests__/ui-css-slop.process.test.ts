@@ -23,6 +23,7 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   mkdirSync(join(cwd, 'scripts'));
   mkdirSync(join(cwd, 'src-ui/src/views'), { recursive: true });
   const baseline = join(cwd, 'scripts/ui-css-slop-baseline.json');
+  const detailBaseline = join(cwd, 'scripts/ui-css-detail-baseline.json');
   const sheet = join(cwd, 'src-ui/src/views/Card.css');
   const run = (...args: string[]) =>
     spawnSyncBounded(process.execPath, [entry, ...args], {
@@ -51,12 +52,64 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
       },
     }),
   );
+  const detailFixtures = {
+    'literal-spacing': 'padding-inline: 8px',
+    uppercase: 'text-transform: uppercase',
+    'letter-spacing': 'letter-spacing: var(--st-label-tracking)',
+    'font-size-small-em': 'font-size: 0.64em',
+  };
+  const detailFile = 'src-ui/src/views/Details.css';
+  const detailSheet = join(cwd, detailFile);
+  const inheritedDetails = `.label { ${Object.values(detailFixtures).join('; ')}; }`;
+  writeFileSync(detailSheet, inheritedDetails);
+  const recordedDetails = JSON.stringify({
+    version: 1,
+    files: {
+      [detailFile]: Object.fromEntries(
+        Object.keys(detailFixtures).map((kind) => [kind, 1]),
+      ),
+    },
+  });
+  writeFileSync(detailBaseline, recordedDetails);
+  const withRelativeSize = JSON.parse(readFileSync(baseline, 'utf8'));
+  withRelativeSize.files[detailFile] = { 'font-size-relative': 2 };
+  writeFileSync(baseline, JSON.stringify(withRelativeSize));
 
   const inherited = run();
   expect(inherited.error).toBeUndefined();
   expect(inherited.status, inherited.stderr).toBe(0);
   expect(inherited.stdout).toContain('0 new');
   expect(inherited.stdout).toContain('below the baseline');
+
+  for (const [kind, declaration] of Object.entries(detailFixtures)) {
+    writeFileSync(detailSheet, `${inheritedDetails} .new { ${declaration}; }`);
+    const violation = run();
+    expect(violation.error).toBeUndefined();
+    expect(violation.status, violation.stderr).toBe(1);
+    expect(violation.stderr).toContain(`${detailFile}: ${kind} (+1)`);
+    expect(violation.stderr).toContain(declaration);
+  }
+  const cannotGrow = run('--update');
+  expect(cannotGrow.status, cannotGrow.stderr).toBe(1);
+  expect(cannotGrow.stderr).toContain('baseline may only shrink');
+  expect(readFileSync(detailBaseline, 'utf8')).toBe(recordedDetails);
+
+  writeFileSync(
+    detailSheet,
+    '.label { padding: 0 0px; gap: var(--k-space-1, 4px); text-transform: none; font-size: 0.88em; }',
+  );
+  const inlineFile = 'src-ui/src/views/Details.tsx';
+  writeFileSync(
+    join(cwd, inlineFile),
+    '<span style={{ rowGap: 7, padding: 0, paddingInline: "var(--k-space-1)" }} />',
+  );
+  const inlineViolation = run();
+  expect(inlineViolation.status, inlineViolation.stderr).toBe(1);
+  expect(inlineViolation.stderr).toContain(
+    `${inlineFile}: literal-spacing (+1)`,
+  );
+  expect(inlineViolation.stderr).not.toContain(detailFile);
+  writeFileSync(join(cwd, inlineFile), '<span style={{ rowGap: 0 }} />');
 
   // The injected violation: a gradient in a counted sheet and a blur in a
   // new one.
@@ -92,8 +145,13 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
         'hex-color': 1,
         'numeric-z-index': 1,
       },
+      [detailFile]: { 'font-size-relative': 1 },
       'src-ui/src/views/Glass.css': { 'backdrop-blur': 1 },
     },
+  });
+  expect(JSON.parse(readFileSync(detailBaseline, 'utf8'))).toEqual({
+    version: 1,
+    files: {},
   });
   expect(run().status).toBe(0);
 
