@@ -1407,6 +1407,38 @@ describe('the chat’s own worktree', () => {
     },
   );
 
+  test.each(['present', 'missing'] as const)(
+    'shows a Git lock and its reason before confirming discard (%s)',
+    async (state) => {
+      fixture.authority = AUTHORITY;
+      fixture.worktree = kept;
+      const blockedDetail =
+        'This worktree is locked in Git. Unlock it with git worktree unlock, then discard again.';
+      fixture.worktreeInspection = {
+        ...(state === 'present'
+          ? present
+          : {
+              state: 'missing' as const,
+              folderMissing: true,
+              head: present.head,
+            }),
+        locked: true,
+        lockReason: 'External drive',
+        blockedDetail,
+      };
+      const row = await worktreeRow();
+      fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+      const dialog = within(await screen.findByRole('alertdialog'));
+      await dialog.findByText(blockedDetail);
+      expect(dialog.getByText('Lock reason')).toBeTruthy();
+      expect(dialog.getByText('External drive').tagName).toBe('BDI');
+      expect(
+        dialog.getByRole('button', { name: 'Discard worktree' }),
+      ).toHaveProperty('disabled', true);
+      expect(fixture.discards).toHaveLength(0);
+    },
+  );
+
   test('an unreadable worktree shows the reason without promising a removal', async () => {
     fixture.authority = AUTHORITY;
     fixture.worktree = kept;

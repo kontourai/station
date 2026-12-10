@@ -268,6 +268,8 @@ export type WorktreeDiscardInspection =
       folderMissing?: true;
       /** Git still lists the worktree with a lock. */
       locked?: true;
+      /** The reason Git stored with the lock, for display. */
+      lockReason?: string;
       /** The folder, its Git record, and the branch are gone. */
       nothingLeftToDiscard?: true;
       /** The branch head (or pending discard's recorded head); send as `expectedHead`. */
@@ -294,6 +296,10 @@ export type WorktreeDiscardInspection =
       /** The branch head; send it back as `expectedHead`. */
       head: string;
       uncommittedChanges: boolean;
+      /** Git lists this worktree with a lock. */
+      locked?: true;
+      /** The reason Git stored with the lock, for display. */
+      lockReason?: string;
       /**
        * Paths the repository ignores (build output, local settings). A
        * discard removes them with the folder and asks for no acceptance.

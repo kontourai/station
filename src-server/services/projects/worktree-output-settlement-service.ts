@@ -301,7 +301,9 @@ export class WorktreeOutputSettlementService {
         return {
           state: 'missing',
           folderMissing: true,
-          ...(inspection.locked ? { locked: true } : {}),
+          ...(inspection.locked
+            ? { locked: true, lockReason: inspection.lockReason }
+            : {}),
           ...(!inspection.pathListed && !head && pending?.state !== 'pending'
             ? { nothingLeftToDiscard: true }
             : {}),
@@ -364,6 +366,9 @@ export class WorktreeOutputSettlementService {
         head: inspection.head,
         uncommittedChanges: inspection.dirty,
         ignoredFiles: inspection.ignoredEntries,
+        ...(inspection.locked
+          ? { locked: true, lockReason: inspection.lockReason }
+          : {}),
         containsSubmodules: inspection.containsSubmodules,
         commitsNotOnBase: ownCommits
           ? compared

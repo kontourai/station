@@ -28,6 +28,7 @@ function discardLosses(
     return { lines: [inspection.detail], blocked: true };
   if (
     inspection.blockedDetail ||
+    inspection.locked ||
     inspection.containsSubmodules ||
     inspection.turnRunning ||
     inspection.branchCheckedOutElsewhere
@@ -92,6 +93,10 @@ export function WorktreeDiscardControl({
     read?.state === 'missing' && (read.folderMissing || missingHead);
   const blockedDetail =
     read && 'blockedDetail' in read ? read.blockedDetail : undefined;
+  const lockReason =
+    read?.state === 'present' || read?.state === 'missing'
+      ? read.lockReason
+      : undefined;
   const genericBlocked = losses.blocked
     ? inspection.isPending
       ? 'Station is checking what this discard would remove.'
@@ -139,6 +144,14 @@ export function WorktreeDiscardControl({
                     <li key={line}>{line}</li>
                   ))}
                 </ul>
+              ) : null}
+              {lockReason ? (
+                <dl className="worktree-discard__lock-reason">
+                  <dt>Lock reason</dt>
+                  <dd>
+                    <bdi>{lockReason}</bdi>
+                  </dd>
+                </dl>
               ) : null}
               {read?.state === 'left-behind' ? (
                 <p className="worktree-discard__left-behind">

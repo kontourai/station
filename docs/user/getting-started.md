@@ -1811,6 +1811,10 @@ worktree is locked, reconnect its drive. Otherwise, if you are ready to remove
 its Git record, unlock it with `git worktree unlock` using the shown path.
 Then dispatch the Task again.
 
+A complete checkout can still be used while it is locked in Git. Discard
+shows the lock and any reason Git recorded. Unlock with
+`git worktree unlock` before discarding the checkout.
+
 If Git did not finish creating the Task's worktree, Station leaves it in place.
 Check the folder for anything you want to keep. When you are ready, remove it
 with Git and dispatch again. Use the worktree path shown in Details.

@@ -185,7 +185,9 @@ holds submodule data for the worktree, inspection returns
 A running turn or a branch checked out elsewhere also has a `blockedDetail`. When the folder itself is gone,
 `missing` includes `folderMissing: true` and the branch `head` if available.
 Use that head as `expectedHead` when confirming or finishing a discard.
-A missing folder with a Git lock has `locked: true` and a `blockedDetail`.
+A worktree with a Git lock has `locked: true` and a `blockedDetail`, even
+when the folder is missing. If Git supplies a lock reason, `lockReason`
+carries that text separately.
 A present folder whose branch is gone has `state: 'missing'` and a
 `blockedDetail`, with no `folderMissing` flag.
 `nothingLeftToDiscard: true` means the folder, its Git record, and the
