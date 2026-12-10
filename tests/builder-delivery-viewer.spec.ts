@@ -103,14 +103,20 @@ function validBundle() {
     events: [],
   };
 }
-async function remove() {
-  for (const slug of [project, secondProject])
-    await authenticatedE2EFetch(`${api}/api/projects/${slug}`, {
+async function removeFixtures() {
+  for (const path of [
+    `/api/projects/${project}`,
+    `/api/projects/${secondProject}`,
+    `/api/plugins/${plugin}`,
+  ]) {
+    const response = await authenticatedE2EFetch(`${api}${path}`, {
       method: 'DELETE',
-    }).catch(() => undefined);
-  await authenticatedE2EFetch(`${api}/api/plugins/${plugin}`, {
-    method: 'DELETE',
-  }).catch(() => undefined);
+      signal: AbortSignal.timeout(35_000),
+    });
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`Cleanup failed for ${path}: HTTP ${response.status}`);
+    }
+  }
 }
 
 test.describe('Builder Delivery Viewer plugin', () => {
@@ -121,7 +127,7 @@ test.describe('Builder Delivery Viewer plugin', () => {
   test.beforeAll(async () => {
     test.setTimeout(180_000);
     buildExamplePlugin(pluginDir, 120_000);
-    await remove();
+    await removeFixtures();
     workspace = mkdtempSync(join(tmpdir(), 'builder-viewer-e2e-'));
     const artifact = join(workspace, '.kontourai', 'flow-agents', 'demo');
     mkdirSync(artifact, { recursive: true });
@@ -306,10 +312,14 @@ test.describe('Builder Delivery Viewer plugin', () => {
     ).toBe(true);
   });
   test.afterAll(async () => {
-    await remove();
-    if (workspace) rmSync(workspace, { recursive: true, force: true });
-    if (secondWorkspace)
-      rmSync(secondWorkspace, { recursive: true, force: true });
+    test.setTimeout(120_000);
+    try {
+      await removeFixtures();
+    } finally {
+      if (workspace) rmSync(workspace, { recursive: true, force: true });
+      if (secondWorkspace)
+        rmSync(secondWorkspace, { recursive: true, force: true });
+    }
   });
   test('grants plugin.server trusted access via host approval', async ({
     page,
