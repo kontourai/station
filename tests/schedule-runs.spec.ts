@@ -40,6 +40,16 @@ async function mockScheduleRunsApi(
     if (await fulfillStationShellRead(route)) return;
     await rejectUnexpectedFixtureRequest(route);
   });
+  await page.route(
+    (url) =>
+      ['/integrations', '/acp/connections', '/acp/registry'].includes(
+        url.pathname,
+      ),
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: { success: true, data: [] } })
+        : rejectUnexpectedFixtureRequest(route),
+  );
   // Unmodeled scheduler API requests are refused. Anchored at the API's own
   // mount (the origin root), so a dev server's source modules under
   // /src/components/scheduler/ are not mistaken for API traffic.
@@ -299,7 +309,9 @@ test.describe('Schedule run history', () => {
     await waitForDockToSettle(page);
     await focusedRun.getByRole('button', { name: 'Output' }).click();
     await expect(
-      page.getByText('Daily report output from opaque run ref'),
+      page
+        .getByRole('dialog', { name: 'daily-report — Run Output' })
+        .getByText('Daily report output from opaque run ref', { exact: true }),
     ).toBeVisible();
   });
 
