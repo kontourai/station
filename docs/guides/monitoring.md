@@ -1151,8 +1151,9 @@ With the **Usage by agent** Feature Preview enabled, request
 `GET /api/analytics/usage-rollup?days=7&groupBy=agent` to group this Station's
 receipts by the Agent recorded at turn start. When an imported observation has
 no turn start, Station uses the assignment recorded by the time of observation.
-Station uses its current Agent registry name when available and the recorded ID
-after deletion. A Session that starts without an assignment has no Agent until
+Station uses its current registry name when available. Otherwise it uses the
+latest Agent name recorded for included usage, then the Agent ID if no name
+was recorded. A Session that starts without an assignment has no Agent until
 one is recorded. Receipts without an assignment appear under **Unattributed**.
 For cumulative receipts, the retained observation determines the Agent bucket.
 Rows retain reported and estimated costs separately, including their currency

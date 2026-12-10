@@ -420,12 +420,11 @@ export function createAnalyticsRoutes(
         agentUsage &&
         data.rows.some((row) => row.agentId)
       ) {
-        const names = new Map(
-          (await agentUsage.listAgents()).map(({ slug, name }) => [slug, name]),
-        );
+        const agents = await agentUsage.listAgents().catch(() => []);
+        const names = new Map(agents.map(({ slug, name }) => [slug, name]));
         for (const row of data.rows) {
-          if (row.agentId)
-            row.agentName = names.get(row.agentId) ?? row.agentId;
+          const name = row.agentId ? names.get(row.agentId) : undefined;
+          if (name) row.agentName = name;
         }
       }
       if (taskSource?.isCurrent && !(await taskSource.isCurrent())) {

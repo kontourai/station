@@ -14,12 +14,17 @@ import {
 export const USAGE_ROLLUP_MAX_RECEIPTS = 500;
 export const USAGE_ROLLUP_MAX_PAGE_SIZE = 100;
 
+export interface UsageReceiptObservation extends UsageReceipt {
+  /** Local assignment order, used for labels before projecting public receipts. */
+  agentNameSourceSequence?: number;
+}
+
 export interface UsageRollupFoldInput {
   from: string;
   to: string;
-  receipts: readonly UsageReceipt[];
+  receipts: readonly UsageReceiptObservation[];
   /** Full bounded-window material, distinct from the paginated drilldown. */
-  aggregateReceipts?: readonly UsageReceipt[];
+  aggregateReceipts?: readonly UsageReceiptObservation[];
   coverage: readonly UsageCoverage[];
   groupBy?: UsageRollupGroupBy;
   cursor?: string;
@@ -90,6 +95,13 @@ function keyFor(
   return `${groupBy ?? 'provider'}:${part ?? 'unattributed'}`;
 }
 
+function publicReceipt({
+  agentNameSourceSequence: _sequence,
+  ...receipt
+}: UsageReceiptObservation): UsageReceipt {
+  return receipt;
+}
+
 /**
  * Pure receipt rollup. It deliberately does not turn absent fields into zero,
  * mix currencies/snapshots, or infer cache-inclusive totals for undeclared
@@ -157,7 +169,8 @@ export function foldUsageReceipts(input: UsageRollupFoldInput): UsageRollup {
   return {
     window: { from: input.from, to: input.to },
     rows: accumulator.snapshot(),
-    aggregateReceipts: accepted,
+    aggregateReceipts:
+      input.groupBy === 'agent' ? accepted.map(publicReceipt) : accepted,
     coverage: input.coverage.map((coverage) => {
       const droppedReceiptCount = droppedByStation.get(coverage.stationId);
       return droppedReceiptCount === undefined
@@ -170,20 +183,22 @@ export function foldUsageReceipts(input: UsageRollupFoldInput): UsageRollup {
             droppedReceiptWindow: { from: input.from, to: input.to },
           };
     }),
-    receipts,
+    receipts:
+      input.groupBy === 'agent' ? receipts.map(publicReceipt) : receipts,
   };
 }
 
 /** Aggregates already reconciled receipts; the caller owns deduplication and query budgets. */
 export class UsageReceiptRowAccumulator {
   private readonly rowMap = new Map<string, UsageRollupRow>();
+  private readonly agentNameSequences = new Map<string, number>();
   constructor(
     private readonly groupBy: UsageRollupFoldInput['groupBy'],
     initial: readonly UsageRollupRow[] = [],
   ) {
     for (const row of initial) this.rowMap.set(row.key, cloneUsageRow(row));
   }
-  add(receipt: UsageReceipt): void {
+  add(receipt: UsageReceiptObservation): void {
     const key = keyFor(receipt, this.groupBy);
     const row = this.rowMap.get(key) ?? {
       key,
@@ -215,6 +230,13 @@ export class UsageReceiptRowAccumulator {
       pricingStatus: receipt.pricing?.status ?? 'unpriced',
       receiptCount: 0,
     };
+    if (this.groupBy === 'agent' && receipt.agentId && receipt.agentName) {
+      const sequence = receipt.agentNameSourceSequence ?? 0;
+      if (sequence >= (this.agentNameSequences.get(key) ?? 0)) {
+        row.agentName = receipt.agentName;
+        this.agentNameSequences.set(key, sequence);
+      }
+    }
     const hadTokenMeasurements =
       row.inputTokens !== undefined ||
       row.outputTokens !== undefined ||
@@ -367,9 +389,9 @@ function cloneUsageRow(row: UsageRollupRow): UsageRollupRow {
  * windowed rollup and the conversation usage tree.
  */
 export function reconcileUsageReceiptObservations(
-  receipts: readonly UsageReceipt[],
-): Map<string, UsageReceipt> {
-  const deduplicated = new Map<string, UsageReceipt>();
+  receipts: readonly UsageReceiptObservation[],
+): Map<string, UsageReceiptObservation> {
+  const deduplicated = new Map<string, UsageReceiptObservation>();
   const observations = [...receipts].sort((left, right) => {
     const identity =
       left.id.localeCompare(right.id) ||
@@ -396,9 +418,9 @@ export function reconcileUsageReceiptObservations(
 }
 
 function mergeReceiptObservations(
-  current: UsageReceipt,
-  candidate: UsageReceipt,
-): UsageReceipt {
+  current: UsageReceiptObservation,
+  candidate: UsageReceiptObservation,
+): UsageReceiptObservation {
   const sequenceOrdered =
     current.stationId === candidate.stationId &&
     current.threadId === candidate.threadId &&

@@ -92,6 +92,8 @@ export interface UsageReceipt {
   taskId?: string;
   /** Station Agent identity recorded for the turn. Absent when unattributed. */
   agentId?: string;
+  /** Display name recorded with the turn's Agent assignment. */
+  agentName?: string;
   /** The Project the Session ran in (#5068), from its start record. */
   projectSlug?: string;
   occurredAt?: string;
@@ -204,7 +206,7 @@ export interface UsageRollupRow {
   projectSlug?: string;
   /** Set on attributed `groupBy: 'agent'` rows. */
   agentId?: string;
-  /** Agent registry display name, recorded ID fallback, or Unattributed. */
+  /** Agent registry name, latest recorded name, ID fallback, or Unattributed. */
   agentName?: string;
   day?: string;
   inputTokens?: number;

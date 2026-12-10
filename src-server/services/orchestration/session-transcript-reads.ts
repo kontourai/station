@@ -23,6 +23,7 @@ import {
   foldLineageUsageEvents,
   type LineageUsageAggregate,
 } from '@kontourai/station-shared/usage-lineage-fold';
+import type { UsageReceiptObservation } from '@kontourai/station-shared/usage-rollup';
 import type { OrchestrationSessionUsage } from '../../analytics/usage-aggregator-state.js';
 import {
   CatalogUsagePricingSnapshotReader,
@@ -776,6 +777,8 @@ export function usageReceiptsForEventRow(
     taskId,
     projectSlug,
     agentId,
+    agentName,
+    agentNameSourceSequence,
     model,
     costSegment,
     accountKey,
@@ -783,7 +786,7 @@ export function usageReceiptsForEventRow(
     modelConnectionId,
   }: UsageReceiptEventRow,
   stationId: string,
-): UsageReceipt[] {
+): UsageReceiptObservation[] {
   if (event.payload.method !== 'token-usage.updated') return [];
   const usage = event.payload;
   const common = {
@@ -802,6 +805,7 @@ export function usageReceiptsForEventRow(
     conversationId,
     ...(taskId ? { taskId } : {}),
     ...(agentId ? { agentId } : {}),
+    ...(agentName ? { agentName, agentNameSourceSequence } : {}),
     ...(projectSlug ? { projectSlug } : {}),
     ...(model ? { model } : {}),
     occurredAt: event.createdAt,
