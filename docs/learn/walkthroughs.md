@@ -2,10 +2,8 @@
 
 These captures illustrate the named inspection and connection journeys at the
 revisions recorded in the media manifest. Some show earlier controls; each
-caption retains its evidence limits. All were taken before the visual refresh
-of status words, buttons and corners, so a status such as Backlog or To do
-now appears as a sentence-case chip with a dot, not an uppercase tag, and
-buttons and corners look different from what is pictured. Onboarding comparisons live in the
+caption retains its evidence limits. Older images may use previous status
+tags, button styling or navigation. Onboarding comparisons live in the
 [October improvement round](../plans/onboarding-improvement-rounds.md).
 
 These captures put the architecture next to the application. They use isolated

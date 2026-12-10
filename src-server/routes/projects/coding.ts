@@ -513,6 +513,8 @@ export function createCodingRoutes(
      * and both routes refuse.
      */
     resolveProjectFolder?: (slug: string) => string | undefined;
+    /** Classifies requests subject to account membership. Members and requests
+     * that cannot be classified get the same 404 to conceal Project existence. */
     memberCaller?: (request: Request) => Promise<AccountMemberCaller>;
     /** The request's principal, for the operator check on commit and push.
      * Absent means both routes refuse (`operatorOnly`'s contract). */

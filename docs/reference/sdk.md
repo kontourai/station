@@ -2177,6 +2177,10 @@ explicit captured scope. The generic wrapper does not add authority, validate a
 response, or partition an arbitrary caller-supplied key. Follow each operation's
 scope contract rather than assuming every SDK query is interchangeable.
 
+The outbound peer inventory (`usePeerCredentialsQuery`) uses the configured
+Station. A refused HTTP response carries its status in `StationHttpError`.
+For remote callers, this inventory requires the `access:manage` grant.
+
 ### Remote session history
 
 `fetchRemoteSessionHistory(environmentId, threadId, { cursor?, turnLimit? },
@@ -2302,6 +2306,17 @@ was added before. It invalidates `['me', 'layouts']`. The server refuses a pane
 that needs a project, a plugin the caller cannot see, and every call while the
 `pane-apps` Feature Preview is off. `isWorkspacePaneAppScreen` from the Pane
 subpath says which panes qualify.
+
+### `usePluginLayoutAppsCapability(enabled?)` and `useAddPluginLayoutAppMutation(options?)`
+
+`usePluginLayoutAppsCapability()` reads whether the host advertises
+`pluginLayoutApps`, with the same `null` meaning as above.
+`useAddPluginLayoutAppMutation()` posts `{ plugin, layoutSlug? }` to
+`/api/me/layouts/from-plugin-layout` (client: `addPluginLayoutApp`) and
+answers the caller's Board made from that plugin layout, the one it already
+made when the layout was added before. It invalidates `['me', 'layouts']`. The
+server refuses a layout that needs a repository, a plugin the caller cannot
+see, and every call while the `pane-apps` Feature Preview is off.
 
 ### `useConversationsQuery(agentSlug: string | undefined, config?)`
 
@@ -4230,6 +4245,10 @@ choose authority or retry requests. Consumers need the shared `@kontourai/ui`
 token stylesheet; the imported control CSS handles its own reduced-motion state.
 The `@kontourai/station-sdk/action-control.css` entry exposes the same stylesheet
 for shells that must style legacy class-based actions before any lazy component loads.
+
+Import `@kontourai/station-sdk/choice-tile.css` for full-row radio targets.
+Apply `choice-tile` to the label with its native radio as a direct child. The
+host supplies the row layout and the `--touch-target-min` token.
 
 ### `Pill`
 
@@ -6893,17 +6912,26 @@ own explicit links separately from provider-derived or Task-kept references.
 `getProjectWorktrees(apiBase, slug, options?)`. It reads a Project's kept chat
 worktrees, which ones the caller may discard, the other linked checkouts the
 caller may see, and whether the repository checks were complete.
+`getProjectWorktreeSizes(apiBase, slug, options?)` reads sizes separately
+when the Station offers and enables **Kept worktree sizes**. Check
+`complete` to see whether a later request can measure more folders.
 See the [client](../../packages/sdk/src/client/project-worktrees.ts).
 
 `@kontourai/station-sdk/worktree-settlement` reads the worktree a chat holds
 and discards it. `getSessionWorktreeSettlement(apiBase, sessionId, options)`
 returns `{settlement, worktree}`; with `inspect: true` it also returns
 `inspection`, what a discard would lose now, which makes Station run Git.
+`containsSubmodules` means the host blocks the discard and returns
+`blockedDetail` for display. When a folder is already missing, use the
+inspection's `head` if present and show that its uncommitted state is unknown.
 `discardSessionWorktree(apiBase, sessionId, {requestKey, expectedHead,
 acceptUncommittedLoss})` removes the folder and the branch; only a signed-in
-person may, and a retry reuses its `requestKey`. Any Session of the chat names
+person may, a retry reuses its `requestKey`, and a host with submodule data
+refuses with `worktree-has-submodules`. Use `discardRefusalMessage(error)`
+to show the sentence only when a verified Station reply marked it for display.
+Any Session of the chat names
 the worktree. Pass the captured `requestScope` in the request options. See
-[Worktree output settlement](api.md#worktree-output-settlement) and the
+[Session worktree settlement](api.md#session-worktree-settlement) and the
 [client](../../packages/sdk/src/client/worktree-settlement.ts).
 
 ## Pull request agent feedback
@@ -7386,13 +7414,18 @@ The [query owner](../../packages/sdk/src/query-domains/peerEnrollments.ts) expor
 `usePeerEnrollmentQuery(apiBase, id, requestScope?, config?)` and
 `useStartPeerEnrollmentMutation`, `useCompletePeerEnrollmentMutation`, and
 `useCancelPeerEnrollmentMutation`, each taking `(apiBase, requestScope?)`.
+The detail query's `config.refetchInterval` accepts milliseconds, `false`, or a
+React Query callback that reads the current `PeerEnrollment` and chooses when
+to poll again.
 Query/cache identity includes the controlling base, authority key and enrollment
 ID. Mutations do not retry automatically; callers choose how to observe or
 reconcile their retained request. A connected result invalidates peer inventory.
 All endpoints retain operator authorization, and HTTP refusals preserve their
 status for the host's remedy. These hooks confer no operator or Project grant.
 
-Server proofs and bearers never appear in `PeerEnrollment`. Status distinguishes
+Server proofs and bearers never appear in `PeerEnrollment`. A pending enrollment
+can carry the six-digit `matchNumber` for the requester to display. The receiving
+Station’s approver must enter it to approve the exact request. Status distinguishes
 pending, connected, denied, expired, unavailable, identity-changed, failed,
 outcome-unknown, persistence-failed and cancelled. Connected means the peer
 credential was saved, not that a Project checkout, Agent or execution offer is

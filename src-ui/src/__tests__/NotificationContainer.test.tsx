@@ -353,6 +353,25 @@ describe('NotificationContainer', () => {
     expect(dismissToast).toHaveBeenCalledWith('rss-1');
   });
 
+  test('an old access-request toast cannot approve', () => {
+    notifications = [
+      {
+        id: 'access-request',
+        message: 'Phone is asking to connect',
+        type: 'pairing-request',
+        timestamp: Date.now(),
+        dismissed: false,
+      },
+    ];
+    render(<NotificationContainer />);
+
+    expect(screen.getByText('Phone is asking to connect')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /approval requests/i }),
+    ).toBeNull();
+  });
+
   test('keeps approvals in a compact queue until the user opens it', () => {
     const allowOnce = vi.fn();
     const deny = vi.fn();

@@ -422,7 +422,9 @@ Choose either or both access requests:
 - **Let the current Station send work to the destination** requests a separate,
   server-held delegation grant.
 
-Each request needs its own receiver approval. Peer enrollment also requires an
+Each request has its own six-digit number. Give the receiver’s approver the
+number shown for the access they are reviewing. A different number turns that
+request down. Peer enrollment also requires an
 operator-authorized session on the controlling Station; ordinary paired-device
 access cannot manage peer credentials. If that authority is unavailable, the
 dialog explains the limitation instead of asking for an operator key. Existing
@@ -455,8 +457,9 @@ default picker.
 
 Once the sending Station confirms a peer request, **Check approval** completes
 that existing enrollment. Before confirmation, **Retry this same request** keeps
-its retained identity and destination. Each state offers cancellation separately;
-retry does not create a replacement automatically. If an exchange outcome is unknown, inspect or
+its retained identity and destination. The live request offers cancellation.
+If the number didn’t match, **Ask again** creates a new request for the same
+Station and shows its new number. If an exchange outcome is unknown, inspect or
 revoke the receiver's grant before starting again. Cancelling a local pending
 request does not revoke an already approved receiver grant. After confirmed
 cancellation, **Choose another Station** returns to destination selection.
@@ -568,7 +571,7 @@ even when this device is already paired, so you can request fresh approval.
 It is not offered for an inactive Station or a connection managed by the
 native host. Completing reauthorization still requires Station approval.
 A row with an open access request reads **Waiting for approval** rather than
-**Can't connect**, shows the request's countdown, and offers **Stop waiting**;
+**Can't connect**, shows the request's number and countdown, and offers **Stop waiting**;
 the request keeps polling while the manager is open and connects on approval.
 The manager uses the current Station's live status; inactive rows show
 **Not checked** until checked there. Connections with valid saved access do
@@ -2915,6 +2918,28 @@ Each relationship has one clear home:
   global background/scheduled Project credential context is not established by
   this path. Disconnect is checked again by subsequent retained-tool calls.
 
+## Invite a device from a terminal
+
+`station environment offer` (`station-nightly environment offer` for Nightly)
+prints a one-time pairing code, QR and link for the Station running on this
+computer, whether `station start` or the desktop app started it: both leave a
+record in the Station home that the command reads, and remove it when that
+Station stops. Run it with the same home and channel as that Station.
+
+A plain offer carries a loopback address, which a phone cannot reach. With
+`--tailscale` the command publishes this Station on your tailnet through
+Tailscale Serve, using the Tailscale app on macOS even when `tailscale` is not
+on PATH. It reuses an HTTPS address that already serves this Station;
+otherwise it takes HTTPS port 443, or, when another app holds 443, the first
+free port of 8443, 8444, 8445 and 10000, and prints which one it chose. It never
+replaces a mapping that serves something else. `--tailscale-serve-port=<port>`
+asks for exactly one port and refuses when that port is taken. The address it
+publishes serves only this Station, so Station accepts it as its own origin
+without an `--allowed-origin` setting
+([peer enrollment](#saved-station-addresses) uses the same rule). Remove the
+mapping with the `tailscale serve --https=<port> off` command the offer prints.
+See the [CLI reference](../reference/cli.md#environment) for every flag.
+
 ## Pairing scopes on this computer
 
 Device-pairing scopes apply to protected HTTP requests even when a desktop app
@@ -2928,14 +2953,13 @@ the Station host with `station environment access scope`; `access:manage` is
 never granted this way. A phone or browser that uses Station's **Request
 access** screen asks for full device access: Standard plus **Run commands**
 and **Skip approval prompts**. Whoever approves sees "asks for full device
-access" and approves it as asked, or opens **Limit access** to untick
-permissions first; only the operator (including one of the owner's own devices
+access" and enters the six digits from the device. **Limit access** lets them
+untick permissions before approving; only the operator (including one of the owner's own devices
 with [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02))
 can approve the two elevated ones. In
 **Needs attention** the request is one line with **Review**, which opens the
 details. A paired browser can sign in with an enrolled operator passkey and
-confirm an ordinary pairing request on the consent origin; the request remains
-pending until confirmation. See [operator passkeys](operator-passkeys.md) for
+enter the number and confirm an ordinary pairing request on the consent origin. See [operator passkeys](operator-passkeys.md) for
 setup and availability. (The share prompt's **Request pairing for this browser** still
 asks for the full default grant; it says so on screen.) The requesting
 screen says the same level, and a grant approved as asked is listed as
@@ -3182,7 +3206,9 @@ The Station:
    removes the new listener again and reports why.
 6. Clears its cached Serve lookups, including a lookup still running, so
    `/api/system/routes` and admission see the new address at once. The panel
-   then creates the code and shows the QR.
+   then creates the code and shows the QR. When the device requests access,
+   approve it by typing the six digits shown on that device. The code from
+   **Use another address** works the same way.
 
 A failure never hides a live mapping. When Station cannot confirm the new
 listener (`serve_unverified`) or cannot remove one it made (`remove_failed`),

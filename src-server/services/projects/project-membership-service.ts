@@ -242,12 +242,18 @@ export class ProjectMembershipService {
   ): Promise<
     readonly { scope: ProjectMembershipScope; member: ProjectMemberView }[]
   > {
-    const scopes = await this.readableProjectScopes(authority);
+    const admittedScopes = await this.readableProjectScopes(authority);
     const actor = await authority.current();
-    return scopes.map((scope) => ({
-      scope,
-      member: this.members.require(scope, actor.principal, 'view'),
-    }));
+    return this.members
+      .readableProjectAdmissions(actor.principal)
+      .filter(({ scope }) =>
+        admittedScopes.some(
+          (admitted) =>
+            admitted.localProjectId === scope.localProjectId &&
+            admitted.portableProjectId === scope.portableProjectId &&
+            admitted.localProjectSlug === scope.localProjectSlug,
+        ),
+      );
   }
 
   /**

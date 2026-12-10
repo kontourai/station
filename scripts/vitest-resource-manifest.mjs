@@ -1070,6 +1070,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // file landed via #3609 without a resource classification, which the
   // manifest gate itself requires for any direct child_process importer.
   'src-server/services/orchestration/__tests__/engine-start-seam.test.ts',
+  // One bounded Node child verifies the worker wakes after a real timer deadline
+  // with no unrelated handles in the event loop.
+  'src-server/services/projects/__tests__/project-worktree-sizes.test.ts',
   // #3163: one bounded `mkfifo` child proves a profile swapped for a FIFO is
   // refused without blocking, like the plugin-build FIFO sibling above.
   'src-server/providers/__tests__/claude-subagent-transcript.test.ts',
@@ -2073,6 +2076,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/__tests__/stdout-log-file-rotation.process.test.ts',
   // Boots the real server entrypoint as a child and stops it with SIGTERM.
   'src-server/__tests__/log-repeat-shutdown-flush.process.test.ts',
+  // #6048: boots the real server entrypoint as a desktop-style sidecar in a
+  // private home, reads its active-local record, and stops it with SIGTERM.
+  'src-server/__tests__/desktop-active-local-record.process.test.ts',
 ]);
 
 export const DOGFOOD_RECONCILE_PREFIX =

@@ -7,11 +7,15 @@ import { build } from 'esbuild';
 import { Hono } from 'hono';
 import { configureRuntimeHttp } from '../runtime/bootstrap/runtime-http.js';
 import { createConsentApp } from '../runtime/consent/consent-listener.js';
+import { runtimePairingDecisionFor } from '../runtime/routes/runtime-attention-route-options.js';
 import {
   configureDevicePairingHostRoutes,
   configureDevicePairingPublicRoutes,
 } from '../runtime/routes/runtime-routes.js';
-import { isRuntimeRequestPrincipalCurrent } from '../security/runtime-request-security.js';
+import {
+  isRuntimeRequestPrincipalCurrent,
+  runtimeRequestPrincipalMayAccessHttpRoute,
+} from '../security/runtime-request-security.js';
 import { ConsentChannelService } from '../services/consent/consent-channel.js';
 import { OperatorPasskeyEnrollmentService } from '../services/identity/operator-passkey-enrollment.js';
 import { LazyOperatorPasskeyRegistry } from '../services/identity/operator-passkey-registry.js';
@@ -77,9 +81,10 @@ async function start() {
     passkeys,
     sessions,
   });
+  // Load the host panel's direct scope imports before the list's contract barrel.
   const bundled = await build({
     stdin: {
-      contents: `import {createRoot} from 'react-dom/client'; import {PairedDevicesPanel} from './packages/connect/src/react/connection-manager-modal/PairedDevicesPanel'; import {HostDevicePairingPanel} from './packages/connect/src/react/DevicePairingPanel'; import '@kontourai/ui/tokens'; import '@kontourai/ui/react/styles.css'; import './src-ui/src/index.css'; import './packages/connect/src/react/ConnectionManagerModal.css'; createRoot(document.getElementById('root')).render(location.pathname === '/pairing-fixture' ? <HostDevicePairingPanel apiBase={location.origin} publicEndpoint={location.origin} getCredential={() => undefined} onCancel={() => {}}/> : <PairedDevicesPanel apiBase={location.origin} getCredential={() => undefined} onPairDevice={() => {}} onBack={() => {}}/>);`,
+      contents: `import {createRoot} from 'react-dom/client'; import {HostDevicePairingPanel} from './packages/connect/src/react/DevicePairingPanel'; import {PairedDevicesPanel} from './packages/connect/src/react/connection-manager-modal/PairedDevicesPanel'; import '@kontourai/ui/tokens'; import '@kontourai/ui/react/styles.css'; import './src-ui/src/index.css'; import './packages/connect/src/react/ConnectionManagerModal.css'; createRoot(document.getElementById('root')).render(location.pathname === '/pairing-fixture' ? <HostDevicePairingPanel apiBase={location.origin} publicEndpoint={location.origin} getCredential={() => undefined} onCancel={() => {}}/> : <PairedDevicesPanel apiBase={location.origin} getCredential={() => undefined} onPairDevice={() => {}} onBack={() => {}}/>);`,
       resolveDir: process.cwd(),
       loader: 'tsx',
     },
@@ -151,6 +156,13 @@ async function start() {
     consentChannel: channel,
     operatorPasskeys: passkeys,
     operatorSessions: sessions,
+    pairingDecisionFor: (request, pending) =>
+      runtimePairingDecisionFor(request, pending, security),
+    mayDenyPairingRequest: (request, id) =>
+      runtimeRequestPrincipalMayAccessHttpRoute(request, security, {
+        method: 'DELETE',
+        path: `/api/pairing/requests/${encodeURIComponent(id)}`,
+      }),
     verifyOperatorCredential: (credential) =>
       security.verifyOperatorCredential(credential),
     isRequestPrincipalCurrent: (request) =>
