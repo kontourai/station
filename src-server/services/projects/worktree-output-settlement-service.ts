@@ -296,7 +296,9 @@ export class WorktreeOutputSettlementService {
         return {
           state: 'missing',
           folderMissing: true,
-          ...(inspection.locked ? { locked: true } : {}),
+          ...(inspection.locked
+            ? { locked: true, lockReason: inspection.lockReason }
+            : {}),
           ...(!inspection.pathListed &&
           !head &&
           !inspection.checkedOutElsewhere &&
@@ -362,6 +364,9 @@ export class WorktreeOutputSettlementService {
             head: inspection.head,
             uncommittedChanges: inspection.dirty,
             ignoredFiles: inspection.ignoredEntries,
+            ...(inspection.locked
+              ? { locked: true, lockReason: inspection.lockReason }
+              : {}),
             containsSubmodules: inspection.containsSubmodules,
           };
     });

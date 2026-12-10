@@ -186,7 +186,9 @@ holds submodule data for the worktree, inspection returns
 A running turn or a branch checked out elsewhere also has a `blockedDetail`. When the folder itself is gone,
 `missing` includes `folderMissing: true` and the branch `head` if available.
 Use that head as `expectedHead` when confirming or finishing a discard.
-A missing folder with a Git lock has `locked: true` and a `blockedDetail`.
+A worktree with a Git lock has `locked: true` and a `blockedDetail`, even
+when the folder is missing. If Git supplies a lock reason, `lockReason`
+carries that text separately.
 A present folder whose branch is gone has `state: 'missing'` and a
 `blockedDetail`, with no `folderMissing` flag.
 `nothingLeftToDiscard: true` means the folder, its Git record, and the
@@ -3010,6 +3012,32 @@ A pane whose every mode needs a project, task or other context answers 400 with
 `pane-apps` Feature Preview is off, the route answers 404 with
 `code: "feature_preview_disabled"` and writes nothing. Hosts that serve it
 advertise the `pluginPaneApps` capability flag.
+
+### Add a plugin layout as an app
+
+```http
+POST /api/me/layouts/from-plugin-layout
+```
+
+```json
+{ "plugin": "enterprise-layout", "layoutSlug": "enterprise" }
+```
+
+Creates the caller's own Board from an installed plugin's layout (#5462). The
+Board keeps the layout's name, icon, tabs, default and available agents,
+required providers and skills, and records `plugin` and `pluginLayout` in its
+config. `layoutSlug` is optional and picks one of the plugin's layouts; without
+it the plugin's first layout is used. It answers `201` with the Board, or `200`
+with the Board the caller already has for that plugin and layout, so adding
+twice, or adding after a rename, makes one Board. A slug another Board uses is
+numbered past (`enterprise-2`).
+
+A plugin the caller cannot see and a layout that is not installed share one
+404. A layout that needs a repository answers 400 with
+`code: "layout_needs_project"`: add it to a project instead. Extra body fields
+answer 400. While the `pane-apps` Feature Preview is off, the route answers 404
+with `code: "feature_preview_disabled"` and writes nothing. Hosts that serve it
+advertise the `pluginLayoutApps` capability flag.
 
 ### Promote a Board into a project
 
@@ -6011,6 +6039,13 @@ listed provider declaration are not proof that its runtime contribution is
 active. The [list handler](../../src-server/routes/plugins/plugin-install-routes.ts)
 shows the complete current projection.
 
+A row can also carry `app`, the same `RegistryAppFacts` Apps › Discover reads
+for a catalogue entry (tab names, panes, where it can open, what it brings),
+derived from the installed manifest and layouts, and `capabilities`, the
+manifest's declared capabilities (#5462). Each is absent when the manifest
+declares none or Station could not read it; an older host sends neither, and a
+client treats the absent field as unknown, so neither needs a capability flag.
+
 Each valid row also carries `registryTrust`, read from the selected
 generation's activation plan: `{state: "verified", revision, receipt}` with the
 persisted `RegistryAcquisitionReceipt` (registry entry, registry key digest,
@@ -6253,7 +6288,7 @@ it is not proof that every possible response path was executed.
 
 | Surface | Current disposition |
 | --- | --- |
-| `/api/plugins`, plugin command admission, Project Pane catalog, layout pickers, Registry layouts, Home-role candidates/holder | Projected for the calling principal |
+| `/api/plugins`, plugin command admission, Project Pane catalog, layout pickers, Registry layouts, Home-role candidates/holder, adding a plugin pane or layout to your apps | Projected for the calling principal |
 | Project layout list/detail | Projected with retained user-record text |
 | Plugin update checks/reload, command-effect withdrawal and uncaptured-effect reads, Registry plugin available/installed lists, Registry Agent/integration installed lists | Instance operator only |
 

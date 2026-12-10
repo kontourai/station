@@ -23,6 +23,9 @@ const state = vi.hoisted(() => ({
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: state.navigate }),
 }));
+vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set(),
+}));
 vi.mock('../../../hooks/useActiveStationName', () => ({
   useThisStationName: () => state.name,
 }));

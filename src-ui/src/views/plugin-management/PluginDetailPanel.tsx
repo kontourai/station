@@ -10,7 +10,8 @@ import { Button } from '../../components/Button';
 import { DetailHeader } from '../../components/DetailHeader';
 import { Skeleton } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
-import { PaneAppAction } from './PaneAppAction';
+import { AppDetailFacts, installedAppFacts } from './AppDetailFacts';
+import { LayoutAppAction, PaneAppAction } from './PaneAppAction';
 import {
   type PluginPermissionEntry,
   PluginPermissionsSection,
@@ -194,6 +195,7 @@ export function PluginDetailPanel({
   const update = updates.find((entry) => entry.name === selected.name);
   const providersExpanded = expandedProviders.has(selected.name);
   const contributions = pluginContributions(selected);
+  const appFacts = installedAppFacts(selected);
 
   return (
     <div className="detail-panel">
@@ -281,6 +283,13 @@ export function PluginDetailPanel({
           )}
         </div>
 
+        {appFacts && (
+          <AppDetailFacts
+            facts={appFacts}
+            capabilities={selected.capabilities ?? []}
+          />
+        )}
+
         {/* #1536 G2: manifest chips did not say that a layout arrived, what
             it is called, or how to reach it — installing a starter and then finding nothing to open
             was the whole complaint. A layout gets "Add to project", and a pane
@@ -313,6 +322,15 @@ export function PluginDetailPanel({
                           : 'Add to project…'}
                     </Button>
                   )}
+                  {contribution.kind === 'layout' &&
+                    contribution.layoutSlug &&
+                    appFacts?.opensAs.includes('screen') && (
+                      <LayoutAppAction
+                        pluginName={selected.name}
+                        layoutSlug={contribution.layoutSlug}
+                        layoutName={contribution.name}
+                      />
+                    )}
                   {contribution.appPaneId && (
                     <PaneAppAction
                       pluginName={selected.name}

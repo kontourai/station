@@ -614,6 +614,35 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
     expect(existsSync(join(gitDir, 'locked'))).toBe(true);
   });
 
+  test.each(['external drive', 'initializing'])(
+    'Task dispatch adopts its intact checkout locked for %s',
+    async (reason) => {
+      installCurrentStation(workspace, 'worktree');
+      const { app, claude } = compose();
+      const taskId = await createTask(
+        app,
+        'Task retry using a locked checkout',
+      );
+      const { metadata } =
+        await new WorktreeProvisioningService().provisionForTask({
+          repoPath: workspace,
+          taskId,
+          providerKind: 'claude',
+          isolation: { mode: 'worktree' },
+        });
+      const path = realpathSync(metadata.path);
+      const record = git(path, 'rev-parse', '--absolute-git-dir').trim();
+      git(workspace, 'worktree', 'lock', '--reason', reason, path);
+      const lock = join(record, 'locked');
+      const before = readFileSync(lock);
+
+      const sessionId = await dispatch(app, taskId);
+      expect(startOf(claude, sessionId).cwd).toBe(path);
+      expect(readFileSync(lock)).toEqual(before);
+      expect(git(path, 'status', '--porcelain')).toBe('');
+    },
+  );
+
   test.each([true, false])(
     'reviews the Task record at its own derived path before retrying (locked: %s)',
     async (locked) => {

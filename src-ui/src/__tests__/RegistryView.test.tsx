@@ -252,6 +252,15 @@ vi.mock('@kontourai/station-sdk', () => ({
   useRegistryLayoutActionMutation: () => makeMutation('layouts'),
   usePluginRegistryInstallMutation: () => makeMutation('plugins'),
   usePluginsQuery: () => ({ data: installedPluginRows }),
+  // #5462: the install path places an installed app through these. Placement
+  // has its own tests (`plugin-management-view-model.test.tsx`); here the host
+  // offers neither app kind, so nothing is placed.
+  useFeaturePreviewsQuery: () => ({ data: [] }),
+  usePluginLayoutAppsCapability: () => ({ data: false }),
+  usePluginPaneAppsCapability: () => ({ data: false }),
+  useAddPluginLayoutAppMutation: () => ({ mutateAsync: vi.fn() }),
+  useAddPluginPaneAppMutation: () => ({ mutateAsync: vi.fn() }),
+  useAddProjectLayoutFromPluginMutation: () => ({ mutateAsync: vi.fn() }),
   usePluginRegistryPreviewMutation: () => ({
     isPending: false,
     variables: undefined,

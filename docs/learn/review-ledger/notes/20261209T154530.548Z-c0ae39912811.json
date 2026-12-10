@@ -1,0 +1,7 @@
+{
+  "revision": "5edf638ac85644ee83f107f477ba80870c7c3861",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"#5462: app detail facts, install review Where it goes, from-plugin-layout route and pluginLayoutApps flag, chat app steps","inputs":["docs/reference/sdk.md","packages/contracts/src/catalog.ts","packages/sdk/src/client/plugins.ts","packages/sdk/src/index.ts","packages/sdk/src/query-domains/personalLayouts.ts","src-server/routes/plugins/plugin-install-routes.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

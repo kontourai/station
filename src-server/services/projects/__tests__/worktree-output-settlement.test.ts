@@ -692,38 +692,53 @@ describe('discard through the Session route (#6049)', () => {
     expect(service.read('session-a')).toBeUndefined();
   });
 
-  test('a locked chat worktree record cannot be removed after its folder is gone', async () => {
-    const { repo, service } = fixture();
-    const a = await sessionWorktree(repo, 'session-a');
-    const record = git(a.metadata.path, 'rev-parse', '--absolute-git-dir');
-    git(
-      repo,
-      'worktree',
-      'lock',
-      '--reason',
-      'Drive disconnected',
-      a.metadata.path,
-    );
-    rmSync(a.metadata.path, { recursive: true });
-    const route = settlementRoute(service, a.metadata);
-    expect(await route.inspect()).toMatchObject({
-      state: 'missing',
-      folderMissing: true,
-      locked: true,
-      blockedDetail: expect.stringContaining('locked in Git'),
-      head: a.head,
-    });
-    const response = await route.discard('locked-missing', a.head);
-    expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({
-      code: 'removal-failed',
-      error: expect.stringContaining('locked in Git'),
-    });
-    expect(readFileSync(join(record, 'locked'), 'utf8').trim()).toBe(
-      'Drive disconnected',
-    );
-    expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(a.head);
-  });
+  test.each(['present', 'missing'] as const)(
+    'a locked chat worktree shows the same refusal before and after a discard request (%s)',
+    async (state) => {
+      const { repo, service } = fixture();
+      const a = await sessionWorktree(repo, 'session-a');
+      const record = git(a.metadata.path, 'rev-parse', '--absolute-git-dir');
+      git(
+        repo,
+        'worktree',
+        'lock',
+        '--reason',
+        'External drive',
+        a.metadata.path,
+      );
+      const files = ['locked', 'index', 'HEAD', join('logs', 'HEAD')];
+      const before = files.map((file) => readFileSync(join(record, file)));
+      if (state === 'missing') rmSync(a.metadata.path, { recursive: true });
+      const route = settlementRoute(service, a.metadata);
+      const message =
+        'This worktree is locked in Git. Unlock it with git worktree unlock, then discard again.';
+      expect(await route.inspect()).toMatchObject({
+        state,
+        ...(state === 'missing' ? { folderMissing: true } : {}),
+        locked: true,
+        lockReason: 'External drive',
+        blockedDetail: message,
+        head: a.head,
+      });
+      const response = await route.discard('locked', a.head);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        code: 'removal-failed',
+        error: message,
+      });
+      expect(files.map((file) => readFileSync(join(record, file)))).toEqual(
+        before,
+      );
+      expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(a.head);
+      expect(existsSync(a.metadata.path)).toBe(state === 'present');
+      if (state === 'present') {
+        git(repo, 'worktree', 'unlock', a.metadata.path);
+        expect(await route.inspect()).not.toHaveProperty('locked');
+        expect((await route.discard('unlocked', a.head)).status).toBe(201);
+        expect(existsSync(a.metadata.path)).toBe(false);
+      }
+    },
+  );
 
   test('a present checkout on a deleted branch explains why discard is blocked', async () => {
     const { repo, service } = fixture();

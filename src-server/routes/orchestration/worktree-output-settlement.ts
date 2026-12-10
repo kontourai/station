@@ -256,7 +256,8 @@ export function createWorktreeOutputSettlementRoutes(deps: {
         : undefined;
     const blocker = inspection && discardBlocker(inspection);
     const blockedDetail =
-      inspection?.state === 'missing' && inspection.locked
+      (inspection?.state === 'missing' || inspection?.state === 'present') &&
+      inspection.locked
         ? REMOVAL_FAILED.locked
         : blocker && DISCARD_REFUSAL_COPY[blocker];
     return c.json(

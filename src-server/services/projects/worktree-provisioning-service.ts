@@ -31,6 +31,7 @@ import { createLogger } from '../../utils/logger.js';
 import { expandTilde } from '../../utils/paths.js';
 import {
   GROUP_KILL_GRACE_MS,
+  OWN_PROCESS_GROUP,
   stopProcessTree,
 } from '../../utils/process-group-exec.js';
 import {
@@ -199,6 +200,17 @@ function differentCheckout(entry: WorktreeListEntry): DifferentCheckout {
   return entry.branch ? 'worktree-other-branch' : 'worktree-detached';
 }
 
+function inspectionLock(entry: WorktreeListEntry | undefined): {
+  locked?: true;
+  lockReason?: string;
+} {
+  if (!entry?.locked) return {};
+  return {
+    locked: true,
+    ...(entry.lockReason ? { lockReason: entry.lockReason } : {}),
+  };
+}
+
 /** #4771: a Session worktree's state, read for a settlement. */
 export type SessionWorktreeInspection =
   | {
@@ -208,12 +220,15 @@ export type SessionWorktreeInspection =
       /** Ignored paths `git status` listed; a removal deletes them too. */
       ignoredEntries: number;
       containsSubmodules: boolean;
+      locked?: true;
+      lockReason?: string;
       /** Another checkout has the Session's branch checked out. */
       checkedOutElsewhere: boolean;
     }
   | {
       kind: 'folder-missing';
       locked?: true;
+      lockReason?: string;
       head?: string;
       registered: boolean;
       pathListed: boolean;
@@ -437,6 +452,22 @@ export class TaskPreviousWorktreeError extends WorktreePreparationError {
   ) {
     super({ code, worktreePath });
   }
+}
+
+async function isUnfinishedWorktreeAdd(
+  entry: WorktreeListEntry,
+  commonDir: string,
+): Promise<boolean> {
+  if (!entry.locked || entry.lockReason !== 'initializing') return false;
+  const dotGit = join(entry.path, '.git');
+  const stat = lstatSync(dotGit, { bigint: true, throwIfNoEntry: false });
+  const layout = stat?.isFile()
+    ? await locateGitDirectories(entry.path, dotGit, stat)
+    : null;
+  return (
+    layout?.commonDir !== commonDir ||
+    !lstatOrMissing(join(layout.gitDir, 'index'))?.isFile()
+  );
 }
 
 function taskWorktreeLockError(
@@ -935,9 +966,10 @@ export function cleanupPolicyForTerminalState(
   return metadata.cleanupPolicy;
 }
 
-function isWorktreeAdd(args: readonly string[]): boolean {
-  return args.some(
-    (arg, index) => arg === 'worktree' && args[index + 1] === 'add',
+function usesWorktreeAddGrace(args: readonly string[]): boolean {
+  return (
+    OWN_PROCESS_GROUP &&
+    args.some((arg, index) => arg === 'worktree' && args[index + 1] === 'add')
   );
 }
 
@@ -964,7 +996,7 @@ export class SpawnGitCommandRunner implements GitCommandRunner {
         options.timeoutMs === undefined
           ? undefined
           : setTimeout(() => {
-              if (isWorktreeAdd(args)) stopProcessTree(child);
+              if (usesWorktreeAddGrace(args)) stopProcessTree(child);
               else child.kill('SIGKILL');
             }, options.timeoutMs);
       timer?.unref?.();
@@ -1049,7 +1081,7 @@ export class WorktreeProvisioningService {
       run: (args, runOptions) =>
         withinDeadline(
           git.run(args, { ...runOptions, timeoutMs }),
-          timeoutMs + (isWorktreeAdd(args) ? GROUP_KILL_GRACE_MS : 0),
+          timeoutMs + (usesWorktreeAddGrace(args) ? GROUP_KILL_GRACE_MS : 0),
           () => {
             throw new GitCommandTimeoutError(
               `git ${gitSubcommand(args)}`,
@@ -1488,7 +1520,7 @@ export class WorktreeProvisioningService {
         return {
           kind: 'folder-missing',
           ...branch,
-          ...(checkouts.atPath?.locked ? { locked: true } : {}),
+          ...inspectionLock(checkouts.atPath),
           registered: checkouts.registered,
           pathListed: checkouts.atPath !== undefined,
           containsSubmodules:
@@ -1519,6 +1551,7 @@ export class WorktreeProvisioningService {
         head: head.commit,
         ...(await this.worktreeStatus(worktree)),
         containsSubmodules: recordContainsSubmodules(location.gitDir),
+        ...inspectionLock(checkouts.atPath),
         checkedOutElsewhere: checkouts.elsewhere,
       };
     } finally {
@@ -2530,9 +2563,11 @@ export class WorktreeProvisioningService {
       };
       const entry = own.find((entry) => entry.path === expectedPath);
       if (!existsSync(worktreePath) || !entry) return absent;
-      if (entry.locked) {
+      if (await isUnfinishedWorktreeAdd(entry, repository.commonDir)) {
         if (owner) throw taskWorktreeLockError(entry);
-        throw new Error('The reserved Session worktree is locked in Git.');
+        throw new Error(
+          'Git did not finish creating this chat’s worktree. Remove the unfinished worktree with Git, then start again.',
+        );
       }
       return {
         kind: 'registered',
