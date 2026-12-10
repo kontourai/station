@@ -4,6 +4,7 @@ import type {
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
 import { PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL } from '@kontourai/station-contracts/product-telemetry';
+import type { ProjectMetadata } from '@kontourai/station-contracts/project';
 import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import { SAFE_MODE_PATH } from '../app-shell/shellBootAdmission';
 import { useStationRoutesPreview } from '../components/connections/useStationRoutes';
@@ -34,7 +35,6 @@ import {
   useUpdateProjectMutation,
 } from '@kontourai/station-sdk';
 import { updateAppLogLevel } from '@kontourai/station-sdk/app-config';
-import { isMemberProjectView } from '@kontourai/station-sdk/client';
 import { Select } from '@kontourai/ui/react';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -1518,7 +1518,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     onChange={setConfig}
                     projects={
                       projects?.filter(
-                        (project) => !isMemberProjectView(project),
+                        (project): project is ProjectMetadata =>
+                          'hasWorkingDirectory' in project,
                       ) ?? []
                     }
                   />
