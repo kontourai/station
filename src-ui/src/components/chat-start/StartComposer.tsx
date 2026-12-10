@@ -34,6 +34,7 @@ import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { Skeleton } from '../state';
 import { VoiceOrb } from '../voice/VoiceOrb';
 import { StartApprovalSummary } from './StartApprovalSummary';
+import { PENDING_START_DRAFT_REASON } from './startChatSelection';
 import './StartComposer.css';
 
 export function RemovableStartChip({
@@ -517,6 +518,7 @@ export function StartComposer({
           aria-label={`Project: ${project.label}`}
           title={project.folder}
           disabled={projectFixed || promptReadOnly}
+          aria-describedby={promptReadOnly ? pendingReasonId : undefined}
           onClick={(event) => onOpenProject(event.currentTarget)}
         >
           {!project.isGlobal && (
@@ -624,6 +626,8 @@ export function StartComposer({
           <fieldset
             className="start-composer__context"
             aria-label="Context for this chat"
+            disabled={promptReadOnly}
+            aria-describedby={promptReadOnly ? pendingReasonId : undefined}
           >
             {contextItems.map((item) => (
               <button
@@ -649,9 +653,7 @@ export function StartComposer({
         )}
         {promptReadOnly !== undefined && (
           <span id={pendingReasonId} className="sr-only" role="status">
-            {promptReadOnly
-              ? 'Starting this chat. Wait before editing the draft.'
-              : null}
+            {promptReadOnly ? PENDING_START_DRAFT_REASON : null}
           </span>
         )}
         <textarea
@@ -768,6 +770,7 @@ export function StartComposer({
                 data-several-models={Boolean(modelChips) || undefined}
                 aria-label="Chat setup"
                 disabled={promptReadOnly}
+                aria-describedby={promptReadOnly ? pendingReasonId : undefined}
               >
                 <ComposerRunControl
                   closeHandle={

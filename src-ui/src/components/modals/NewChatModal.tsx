@@ -69,21 +69,15 @@ import {
 } from '../../lib/newChatIntent';
 import type { SkillExperienceDraft } from '../../lib/skill-experience-draft';
 import { TASK_SHAPING_INSTRUCTION } from '../../lib/task-shaping';
-import {
-  type ApprovalMode,
-  approvalModeChipLabel,
-} from '../../utils/approvalMode';
+import { type ApprovalMode } from '../../utils/approvalMode';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import {
   type EffectiveModelSource,
   modelResetSourceLabel,
 } from '../../utils/execution';
 import {
-  effortLabel,
-  modelOptionLabel,
   type NewChatModelChoice,
   resolveModelChoice,
-  type SelectableModel,
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
 } from '../../utils/modelCapabilities';
@@ -106,15 +100,12 @@ import {
   CwdBreadcrumb,
   contextGlyph,
 } from '../chat-start/ContextPickerOptions';
-import { SeveralModelApprovalSummary } from '../chat-start/SeveralModelApprovalSummary';
+import { SeveralModelStartNote } from '../chat-start/SeveralModelApprovalSummary';
 import {
   ExtraModelChip,
   SeveralModelRow,
 } from '../chat-start/SeveralModelStartControls';
-import {
-  startApprovalControl,
-  useStartApproval,
-} from '../chat-start/StartApprovalSummary';
+import { useStartApproval } from '../chat-start/StartApprovalSummary';
 import {
   type StartAgentChip,
   StartComposer,
@@ -129,7 +120,6 @@ import {
   type StartAnother,
   type StartChatArguments,
   startEffort,
-  startModelEfforts,
 } from '../chat-start/startChatSelection';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import {
@@ -174,6 +164,13 @@ import {
   type NewChatSetupAuthority,
   useNewChatSetupReturn,
 } from './useNewChatSetupReturn';
+import {
+  addedModelKey,
+  startModelKey,
+  startModelLabel,
+  useSeveralModelChoices,
+} from './useSeveralModelChoices';
+import { useStartAnother } from './useStartAnother';
 
 const ChatSetupHelper = React.lazy(() =>
   import('../chat-start/ChatSetupHelper').then((module) => ({
@@ -215,38 +212,6 @@ function StartAnotherShortcut({ onSend }: { onSend: () => boolean }) {
   );
   return null;
 }
-
-function startModelKey(
-  model: Pick<SelectableModel, 'id' | 'providerId' | 'executionAgentId'>,
-  effort?: string,
-): string {
-  return JSON.stringify([
-    model.executionAgentId,
-    model.providerId,
-    model.id,
-    effort,
-  ]);
-}
-
-function startModelLabel(
-  model: Pick<SelectableModel, 'executionAgentId' | 'engineName'> &
-    ({ label: string } | Pick<SelectableModel, 'name' | 'catalogRoute'>),
-  effort?: string,
-): string {
-  const label = 'label' in model ? model.label : modelOptionLabel(model);
-  return [
-    label,
-    model.executionAgentId ? model.engineName : undefined,
-    effort ? effortLabel(effort) : undefined,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
-
-type AddedStartModel = SelectableModel & { effort?: string };
-
-const addedModelKey = (model: AddedStartModel) =>
-  startModelKey(model, model.effort);
 
 function startTailFor(
   choice: NewChatModelChoice | undefined,
@@ -485,8 +450,6 @@ export function NewChatModal({
     string | undefined
   >();
   const [prompt, setPrompt] = useState(initialPrompt ?? '');
-  const promptCurrent = useRef(prompt);
-  promptCurrent.current = prompt;
   const [shaping, setShaping] = useState(taskShaping);
   const [startFiles, setStartFiles] = useState<File[]>(initialFiles ?? []);
   const sendingAnother = useRef(false);
@@ -502,14 +465,6 @@ export function NewChatModal({
     reportDraft(prompt, draftHasFiles);
   }, [prompt, draftHasFiles]);
   const [submitting, setSubmitting] = useState(false);
-  const [unconfirmedPrompt, setUnconfirmedPrompt] = useState<string>();
-  const [startAnnouncement, setStartAnnouncement] = useState<{
-    sent: string;
-    permissions?: string;
-  }>();
-  const currentAnother = useRef<object>(null);
-  const [startRecovery, setStartRecovery] =
-    useState<Parameters<StartAnother['onResult']>[1]>();
   const submitInFlight = useRef(false);
   // A Start handed the chat to the dock; its composer takes focus, not the
   // control that opened the draft.
@@ -670,12 +625,6 @@ export function NewChatModal({
   // The composer's chips: the same selection Home's composer derives.
   const start = useStartSelection(selectionModel, selectedContext);
   const draftAgent = start.agent;
-  const [extraModels, setExtraModels] = useState<AddedStartModel[]>([]);
-  const [extraModelAgent, setExtraModelAgent] = useState(draftAgent?.slug);
-  if (extraModelAgent !== draftAgent?.slug) {
-    setExtraModelAgent(draftAgent?.slug);
-    setExtraModels([]);
-  }
   const promptLinkActions = usePromptLinkActions({
     prompt,
     context: selectedContext,
@@ -937,17 +886,6 @@ export function NewChatModal({
     setSelectFeedback,
   ]);
 
-  const addedModelBlockReason = (model: SelectableModel, owner: AgentData) =>
-    approvalPick &&
-    !startApprovalControl(
-      model.executionAgentId
-        ? agents.find(({ slug }) => slug === model.executionAgentId)
-        : owner,
-      acpConnections,
-    ).supported
-      ? 'Cannot use these permissions'
-      : undefined;
-
   const stationIdForEnvironment = (environmentId: string | undefined) =>
     effectiveExecutionStationId(
       environmentId,
@@ -969,6 +907,41 @@ export function NewChatModal({
     { ...approvalSources, pick: undefined },
     agents,
   );
+  const {
+    begin: beginStartAnother,
+    resetFeedback: resetStartFeedback,
+    announcement: startAnnouncement,
+    recovery: startRecovery,
+    unconfirmedPrompt,
+  } = useStartAnother({
+    prompt,
+    approvalPick,
+    inheritedMode: (slug) => inheritedApproval(slug).startMode,
+    isDraftCurrent: () => requestActive.current,
+    unlockDraft: () => {
+      submitInFlight.current = false;
+      sendingAnother.current = false;
+      setSubmitting(false);
+    },
+    updateFeedback: setSelectFeedback,
+    resetApproval: (reason) =>
+      setApprovalPick(
+        reason === 'accepted' &&
+          (startSelection?.approvalMode === 'ask' ||
+            startSelection?.approvalMode === 'connection-default')
+          ? startSelection.approvalMode
+          : undefined,
+      ),
+    clearDraft: () => {
+      setPrompt('');
+      setStartFiles([]);
+      setSelectedDraftContextIds([]);
+      setSelectFeedback(null);
+    },
+    focusDraft: () => {
+      if (!isMobile && canFocusDraft?.() !== false) promptRef.current?.focus();
+    },
+  });
 
   const handleSelect = (
     agent: AgentData,
@@ -1141,29 +1114,16 @@ export function NewChatModal({
         providerId: choice?.providerId || model.providerId,
         executionAgentId: choice?.executionAgentId,
       });
-    const requested = composer && sendInitialMessage ? addedModels : [];
-    const selected: AddedStartModel[] = [];
-    for (const model of requested) {
-      const current = startModels.find(
-        (candidate) =>
-          startModelKey(candidate) === startModelKey(model) &&
-          candidate.available !== false,
-      );
-      if (
-        !current ||
-        (model.effort && !startModelEfforts(current).includes(model.effort))
-      ) {
-        setSelectFeedback(
-          `${startModelLabel(model, model.effort)} is unavailable. Remove it to start.`,
-        );
-        return;
-      }
-      if (addedModelBlockReason(current, agent)) {
-        setSelectFeedback('Remove models that cannot use these permissions.');
-        return;
-      }
-      selected.push({ ...current, effort: model.effort });
+    const validated = validateAddedModels(
+      composer && sendInitialMessage ? addedModels : [],
+      startModels,
+      agent,
+    );
+    if ('reason' in validated) {
+      setSelectFeedback(validated.reason);
+      return;
     }
+    const selected = validated.models;
     if (
       choice?.modelId &&
       (returnedFromSetup || options.choice !== undefined
@@ -1244,8 +1204,13 @@ export function NewChatModal({
         if (composer) {
           submitInFlight.current = true;
           sendingAnother.current = options.another === true;
-          setStartAnnouncement(undefined);
-          setStartRecovery(undefined);
+          resetStartFeedback();
+          if (
+            options.another &&
+            (startVoice?.state === 'listening' ||
+              startVoice?.state === 'transcribing')
+          )
+            startVoice.onStop();
           setSubmitting(true);
         }
         startedRef.current = !options.another;
@@ -1339,78 +1304,15 @@ export function NewChatModal({
             ]
           : undefined;
         let admitted = !options.another;
-        const request = {};
-        currentAnother.current = options.another ? request : null;
         void Promise.resolve(
           options.another && onStartAnother && starts
-            ? onStartAnother(starts, prompt, {
-                isCurrent: () =>
-                  requestActive.current && currentAnother.current === request,
-                onResult: (outcome, feedback) => {
-                  admitted = outcome === 'accepted';
-                  submitInFlight.current = false;
-                  sendingAnother.current = false;
-                  setSubmitting(false);
-                  if (admitted) {
-                    const sameDraft = promptCurrent.current === prompt;
-                    const inherited = inheritedApproval(
-                      choice?.executionAgentId ?? agent.slug,
-                    ).startMode;
-                    const resetApproval =
-                      sameDraft &&
-                      (approvalPick === 'never' ||
-                        (approvalPick === 'auto' &&
-                          inherited !== 'auto' &&
-                          inherited !== 'never'));
-                    setUnconfirmedPrompt(undefined);
-                    setStartRecovery(undefined);
-                    setStartAnnouncement({
-                      sent: feedback?.chatTitle
-                        ? `Sent. ${feedback.chatTitle}`
-                        : 'Sent.',
-                      permissions:
-                        resetApproval && approvalPick
-                          ? `${approvalModeChipLabel(approvalPick)} was not kept for the next chat.`
-                          : undefined,
-                    });
-                    if (!sameDraft) return;
-                    setPrompt('');
-                    setStartFiles([]);
-                    setSelectedDraftContextIds([]);
-                    setSelectFeedback(null);
-                    if (resetApproval)
-                      setApprovalPick(
-                        startSelection?.approvalMode === 'ask' ||
-                          startSelection?.approvalMode === 'connection-default'
-                          ? startSelection.approvalMode
-                          : undefined,
-                      );
-                    if (!isMobile)
-                      requestAnimationFrame(() => {
-                        if (
-                          requestActive.current &&
-                          canFocusDraft?.() !== false
-                        )
-                          promptRef.current?.focus();
-                      });
-                    return;
-                  }
-                  setStartRecovery(feedback);
-                  if (outcome === 'unconfirmed') {
-                    setUnconfirmedPrompt(prompt);
-                    setSelectFeedback(null);
-                    return;
-                  }
-                  setUnconfirmedPrompt(undefined);
-                  if (feedback?.fullAccess) setApprovalPick(undefined);
-                  setSelectFeedback(
-                    feedback?.fullAccess
-                      ? null
-                      : (feedback?.text ??
-                          'The message was not sent. Your draft is kept.'),
-                  );
-                },
-              })
+            ? onStartAnother(
+                starts,
+                prompt,
+                beginStartAnother(starts, (accepted) => {
+                  admitted = accepted;
+                }),
+              )
             : onSelectSeveral && starts
               ? onSelectSeveral(starts, prompt)
               : onSelect(...args),
@@ -1892,16 +1794,22 @@ export function NewChatModal({
       (draftAgent && defaultEffectiveModelForAgent(draftAgent).providerId),
   };
   const mainEffort = startEffort(draftChoice?.providerOptions);
-  const mainModelKey = startModelKey(mainModel, mainEffort);
-  const addedModels =
-    severalModelsOffered && draftAgent && extraModelAgent === draftAgent.slug
-      ? extraModels.filter((model) => addedModelKey(model) !== mainModelKey)
-      : [];
+  const {
+    addedModels,
+    addedModelBlocked,
+    addModel,
+    removeModel,
+    validateAddedModels,
+  } = useSeveralModelChoices({
+    agent: draftAgent,
+    agents,
+    offered: severalModelsOffered,
+    mainModel,
+    mainEffort,
+    approvalSources,
+  });
   const modelCount = 1 + addedModels.length;
   const startSeveral = modelCount > 1;
-  const addedModelBlocked =
-    draftAgent &&
-    addedModels.some((model) => addedModelBlockReason(model, draftAgent));
   const addModelMenuAvailable =
     severalModelsOffered && chipMenu?.agentSlug === draftAgent?.slug;
   useEffect(() => {
@@ -2054,44 +1962,7 @@ export function NewChatModal({
           enablePending={enableInFlight}
           interactionDisabled={checkingSetup || setupReturn.pending}
           onChooseProject={chooseContext}
-          addModel={
-            chipMenu.kind === 'add-model'
-              ? {
-                  unavailableReason: (model, effort) => {
-                    if (
-                      startModelKey(model, effort) === mainModelKey ||
-                      addedModels.some(
-                        (entry) =>
-                          addedModelKey(entry) === startModelKey(model, effort),
-                      )
-                    )
-                      return 'Already chosen';
-                    return (
-                      draftAgent && addedModelBlockReason(model, draftAgent)
-                    );
-                  },
-                  onChoose: (model, effort) => {
-                    if (!draftAgent || addedModelBlockReason(model, draftAgent))
-                      return;
-                    setExtraModels((models) => {
-                      const current = models.filter(
-                        (entry) => addedModelKey(entry) !== mainModelKey,
-                      );
-                      if (
-                        current.length + 1 >= MAX_START_MODELS ||
-                        current.some(
-                          (entry) =>
-                            addedModelKey(entry) ===
-                            startModelKey(model, effort),
-                        )
-                      )
-                        return models;
-                      return [...current, { ...model, effort }];
-                    });
-                  },
-                }
-              : undefined
-          }
+          addModel={chipMenu.kind === 'add-model' ? addModel : undefined}
           projectOverride={
             targetStart.active
               ? {
@@ -2757,14 +2628,7 @@ export function NewChatModal({
                     <ExtraModelChip
                       key={addedModelKey(model)}
                       label={startModelLabel(model, model.effort)}
-                      onRemove={() =>
-                        setExtraModels((models) =>
-                          models.filter(
-                            (entry) =>
-                              addedModelKey(entry) !== addedModelKey(model),
-                          ),
-                        )
-                      }
+                      onRemove={() => removeModel(model)}
                     />
                   ))
                 : undefined
@@ -2899,42 +2763,22 @@ export function NewChatModal({
               submitting && sendingAnother.current ? undefined : startVoice
             }
             note={
-              worktreeBaseNote ? undefined : addedModelBlocked ? (
-                'Remove models that cannot use these permissions.'
-              ) : startSeveral && !prompt.trim() ? (
-                'Write a message to start these chats.'
-              ) : startSeveral && draftAgent ? (
-                <>
-                  <span>
-                    {[
-                      draftModel && startModelLabel(draftModel, mainEffort),
-                      ...addedModels.map((model) =>
-                        startModelLabel(model, model.effort),
-                      ),
-                    ]
-                      .filter(Boolean)
-                      .join(', ')}
-                  </span>
-                  <br />
-                  Station checks each worktree before the next start. Each chat
-                  bills separately.
-                  <SeveralModelApprovalSummary
-                    models={[
-                      {
-                        label: draftModel
-                          ? startModelLabel(draftModel, mainEffort)
-                          : mainModel.id,
-                        agentSlug:
-                          mainModel.executionAgentId ?? draftAgent.slug,
-                      },
-                      ...addedModels.map((model) => ({
-                        label: startModelLabel(model, model.effort),
-                        agentSlug: model.executionAgentId ?? draftAgent.slug,
-                      })),
-                    ]}
-                    {...approvalSources}
-                  />
-                </>
+              worktreeBaseNote ? undefined : startSeveral && draftAgent ? (
+                <SeveralModelStartNote
+                  blocked={addedModelBlocked}
+                  hasPrompt={Boolean(prompt.trim())}
+                  mainModel={{
+                    label: draftModel
+                      ? startModelLabel(draftModel, mainEffort)
+                      : mainModel.id,
+                    agentSlug: mainModel.executionAgentId ?? draftAgent.slug,
+                  }}
+                  extraModels={addedModels.map((model) => ({
+                    label: startModelLabel(model, model.effort),
+                    agentSlug: model.executionAgentId ?? draftAgent.slug,
+                  }))}
+                  approvalSources={approvalSources}
+                />
               ) : !prompt.trim() && contextSelected && !experience ? (
                 'With no message, Start puts this context in the new chat’s composer for you to send.'
               ) : undefined

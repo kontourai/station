@@ -14,6 +14,8 @@ import {
 } from '../../utils/modelCapabilities';
 
 export const MAX_START_MODELS = 4;
+export const PENDING_START_DRAFT_REASON =
+  'Starting this chat. Wait before editing the draft.';
 
 export const ModelComparisonPreview = createContext(false);
 
@@ -132,12 +134,13 @@ export type FirstStartOutcome =
 export type StartAnother = {
   isCurrent: () => boolean;
   onResult: (
-    outcome: FirstStartOutcome | 'reserved',
+    outcome: FirstStartOutcome | 'released' | 'reserved',
     feedback?: {
       text: string;
       chatTitle?: string;
       fullAccess?: FullAccessRefusalNotice;
       action?: { label: string; onClick: () => void };
     },
+    visible?: boolean,
   ) => void;
 };

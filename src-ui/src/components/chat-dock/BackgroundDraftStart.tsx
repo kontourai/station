@@ -116,17 +116,22 @@ export function useHeldStart<Start extends HeldStart>(
   input: ReturnType<typeof useChatInput>,
   {
     isCurrent,
+    isReady,
     abandon,
     run,
+    stageBeforeConnection = false,
   }: {
     isCurrent: (start: Start) => boolean;
+    isReady?: (start: Start) => boolean;
     abandon: (start: Start, reason?: string, changed?: true) => void;
     run: (start: Start) => void;
+    stageBeforeConnection?: boolean;
   },
 ) {
   const owner = useRef<{
     start: Start;
     stage?: object;
+    expectedFiles?: number;
     claimed?: true;
   }>(null);
   const [readStage, setReadStage] = useState<object>();
@@ -148,17 +153,18 @@ export function useHeldStart<Start extends HeldStart>(
       return;
     }
     if (session?.id !== start.sessionId) return;
-    if (
+    if (isReady?.(start) === false) return;
+    const waitingForConnection =
       connection?.isCurrent() === false ||
       (!connection &&
         session.stationBinding &&
-        session.stationBinding.affinity.kind !== 'host')
-    )
-      return;
+        session.stationBinding.affinity.kind !== 'host');
+    if (waitingForConnection && !stageBeforeConnection) return;
     if (start.files?.length) {
       if (!claim.stage) {
         const stage = {};
         claim.stage = stage;
+        claim.expectedFiles = input.attachments.length + start.files.length;
         void input.selectAttachmentFiles(start.files).then(
           () => {
             if (owner.current === claim && !claim.claimed) setReadStage(stage);
@@ -172,7 +178,10 @@ export function useHeldStart<Start extends HeldStart>(
       if (claim.stage !== readStage) return;
       const files = stagedStartFiles(input);
       if (files === 'waiting') return;
-      if (files === 'refused') {
+      if (
+        files === 'refused' ||
+        input.attachments.length !== claim.expectedFiles
+      ) {
         stop(
           input.attachmentError ??
             input.sendBlockedReason ??
@@ -181,14 +190,26 @@ export function useHeldStart<Start extends HeldStart>(
         return;
       }
     }
-    if (start.prompt !== undefined && input.sendBlockedReason) return;
+    if (waitingForConnection) return;
     if (start.prompt !== undefined && input.input !== start.prompt) {
       stop('The chat draft changed before the start.', true);
       return;
     }
+    if (start.prompt !== undefined && input.sendBlockedReason) return;
     claim.claimed = true;
     run(start);
-  }, [abandon, connection, input, isCurrent, run, session, readStage, start]);
+  }, [
+    abandon,
+    connection,
+    input,
+    isCurrent,
+    isReady,
+    run,
+    session,
+    readStage,
+    stageBeforeConnection,
+    start,
+  ]);
 }
 
 export function watchStartDelivery(
@@ -196,35 +217,45 @@ export function watchStartDelivery(
   turnId: string,
   lifetime: AbortSignal,
   isCurrent: () => boolean,
-  settled: (outcome: 'accepted' | 'not-sent') => void,
+  settled: (outcome?: 'accepted' | 'not-sent') => void,
 ) {
   let watching = true;
   const stop = () => {
+    if (!watching) return;
     watching = false;
     unsubscribe();
-    lifetime.removeEventListener('abort', stop);
+    lifetime.removeEventListener('abort', abort);
+  };
+  const abort = () => {
+    stop();
+    settled();
   };
   const check = () => {
     if (!watching) return;
     const chat = activeChatsStore.getSnapshot()[sessionId];
-    if (!chat || !isCurrent()) return stop();
+    if (!chat || !isCurrent() || lifetime.aborted) return abort();
+    const row = chat.outboundQueuedTurns?.find(
+      (turn) => turn.clientTurnId === turnId,
+    );
     const outcome =
       chat.deliveryChecks?.[turnId] === 'started'
         ? 'accepted'
-        : chat.outboundQueuedTurns?.some(
-              (row) =>
-                row.clientTurnId === turnId &&
-                row.status === 'failed' &&
-                row.deliveryCheck?.outcome === 'not-received',
-            )
+        : row?.status === 'failed' &&
+            row.deliveryCheck?.outcome === 'not-received'
           ? 'not-sent'
           : undefined;
-    if (!outcome) return;
+    if (
+      !outcome &&
+      (row ||
+        (chat.status === 'sending' && chat.pendingClientTurnId === turnId) ||
+        chat.localSendKeys?.includes(turnId))
+    )
+      return;
     stop();
     settled(outcome);
   };
   const unsubscribe = activeChatsStore.subscribe(check);
-  lifetime.addEventListener('abort', stop, { once: true });
+  lifetime.addEventListener('abort', abort, { once: true });
   queueMicrotask(check);
   return stop;
 }
