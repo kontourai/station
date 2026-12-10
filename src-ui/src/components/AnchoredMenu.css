@@ -1,0 +1,27 @@
+.anchored-menu__overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.anchored-menu__backdrop {
+  position: fixed;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  pointer-events: auto;
+}
+
+.anchored-menu__panel {
+  position: fixed;
+  pointer-events: auto;
+}
+
+:where(.anchored-menu__panel[data-positioned]) {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100dvw - 2 * var(--k-space-2));
+  max-height: calc(100dvh - 2 * var(--k-space-2));
+  overflow-y: auto;
+}
