@@ -9304,10 +9304,10 @@ The daemon resolver checks this node's own Serve configuration against the
 Station API/UI-proxy port. This is configuration evidence, not phone reachability
 or approval; it does not enumerate other tailnet nodes, use allowed origins as
 mapping evidence or change Tailscale settings. The **Connect a device** step lists the
-HTTPS routes below and these Serve origins, and opens a pre-approved code on the
-first one. A pairing code carries a secret and the phone's decoder accepts only
-HTTPS, so cleartext LAN or Tailscale IP routes and loopback are never offered,
-although the offer service itself accepts private-network HTTP.
+HTTPS routes below and these Serve origins, and opens a code for request-time
+approval on the first one. A pairing code carries a secret and the phone's
+decoder accepts only HTTPS, so cleartext LAN or Tailscale IP routes and loopback
+are never offered. The offer service itself accepts private-network HTTP.
 
 `GET /api/system/routes` is a read-tier leaf any paired device may call. It
 answers `{ "environmentId": string, "routes": [{ "kind": "lan" | "tailscale" |
@@ -9355,10 +9355,11 @@ a current credential held on this computer (the desktop local grant or a
 
 
 `POST /api/pairing/offers` accepts `endpoint`, optional `scope`, and optional
-`approval: "on-create" | "on-request"`. The host CLI and pairing panel send
-`on-create`: creating the invitation approves the selected access, and its
-first recipient can request and exchange it once before expiry without another
-approval. The returned offer retains its existing wire shape; the approval
+`approval: "on-create" | "on-request"`. **Connect a device** sends
+`on-request`, including for a newly published tailnet address. Its recipient
+shows the matching number for the approver to type. The host CLI can send
+`on-create` to approve the selected access at creation. Its first recipient can
+then request and exchange it once before expiry. The returned offer retains its existing wire shape; the approval
 record is private server state. `DELETE /api/pairing/offers/:offerId` cancels it.
 
 The default is `on-request` for older callers and the desktop SSH flow. Public
@@ -9400,7 +9401,22 @@ not admit other Device-management routes or verified-person/account binding.
 Ordinary Device presets do not include the promotion.
 
 Each listed request carries the `scope` the device asked for (or its offer
-carried). A device's public access request
+carried). An authorized approver also sees `numberEntry` with `here` for a
+direct decision or `passkey-page` for entry on the consent origin.
+
+New clients send `"showsMatchNumber": true` on a public access request or a
+claim of a waiting pairing-code offer. A pre-approved offer can still be
+claimed without the declaration. A waiting request without it gets
+`400 update_required`. The requesting device receives a six-digit
+`matchNumber` in the 202 response with `Cache-Control: no-store`.
+
+For direct approval, submit the device's six digits as the string
+`matchNumber` in the `confirm` body. Missing or malformed values leave the
+request pending. A wrong six-digit value ends the request with
+`409 match_number_mismatch`. The requester can read
+`reason: "match_mismatch"` only in the denial for an exchange with that exact
+request's proof. An operator session stages the decision without a number.
+Enter it on the consent origin and confirm with a fresh passkey. A device's public access request
 (`POST /.well-known/station/v1/pairing/access-request`) may name `scope`:
 exactly one of `orchestration:read` (Read-only) or `orchestration:read
 orchestration:operate terminal:operate` (Standard), plus optionally
@@ -9577,7 +9593,7 @@ POST /api/pairing/requests/:requestId/confirm
 ```
 
 ```json
-{ "bindVerifiedIdentity": true }
+{ "bindVerifiedIdentity": true, "matchNumber": "482913" }
 ```
 
 This explicitly approves a **verified Tailscale-person binding** for a pending
@@ -9590,17 +9606,19 @@ Tailnet identity. The server chooses the subject; the body cannot supply one.
 Invalid fields/types return 400 and insufficient authority returns 403. This
 verified-person binding is unavailable in hosted mode (409
 `person_binding_unavailable`). Ordinary personal Device requests can still be
-approved without a body and remain device-only. Account/relay enrollment that
+approved with a matching number and remain device-only. Account/relay enrollment that
 requires an account binding cannot use that ordinary path. The separate
 `bindAccountIdentity` option is mutually exclusive with `bindVerifiedIdentity`.
 
 For browser account binding, `POST /api/pairing/requests/:requestId/account-consent`
 accepts an empty object and requires a current Device-bound operator session.
 It returns `202 step_up_required` with a transaction and consent review URL;
-the POST itself grants nothing. A fresh user-verified passkey on the consent
-origin commits the pinned request and account only after rechecking their state
-and the operator session. The existing `confirm` endpoint remains the host CLI
-path for `bindAccountIdentity`; ordinary unbound approvals are unchanged.
+the POST itself grants nothing. Enter the number on the consent origin and
+confirm with a fresh user-verified passkey. The server commits the pinned
+request and account after rechecking their state and the operator session.
+The `confirm` endpoint remains the host CLI path for `bindAccountIdentity`
+with the matching number. The dedicated provider-verified relay path can
+confirm its own server-marked enrollment without a number.
 
 Host `POST .../confirm` returns `personBindingApproved: true` and the binding
 receipt. The browser's consent decision returns `status: 'approved'`; the

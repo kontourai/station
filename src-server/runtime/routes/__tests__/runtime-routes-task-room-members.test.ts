@@ -341,6 +341,7 @@ async function fixture(
         ).id,
         kind: 'account',
       },
+      { matchNumber: pending.matchNumber, mayDeny: true },
     );
     const paired = pairing.exchange({
       offerId: offer.offerId,
@@ -911,7 +912,12 @@ test('Task code review refuses account identity even with valid operator or unbo
     requesterPosition: 'unproven',
     source: 'same-origin',
   });
-  pairing.confirmRequest(pending.requestId, { kind: 'presented-credential' });
+  pairing.confirmRequest(
+    pending.requestId,
+    { kind: 'presented-credential' },
+    undefined,
+    { matchNumber: pending.matchNumber, mayDeny: true },
+  );
   const paired = pairing.exchange({
     offerId: offer.offerId,
     proof: offer.challenge,

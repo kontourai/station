@@ -738,6 +738,25 @@ struct NativePairingExchangeError {
     error: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NativePairingMismatchReceipt {
+    error: NativePairingDenial,
+    reason: NativePairingDenialReason,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum NativePairingDenial {
+    RequestDenied,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum NativePairingDenialReason {
+    MatchMismatch,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct NativePairingExchangeSuccess {
@@ -766,6 +785,8 @@ struct NativePairingExchangeFailure {
     ok: bool,
     status: u16,
     error: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reason: Option<NativePairingDenialReason>,
 }
 
 #[derive(Serialize)]
@@ -5685,11 +5706,23 @@ fn pairing_error_code(raw: &str) -> String {
 }
 
 fn sanitized_pairing_error(status: u16, raw: &str) -> NativePairingExchangeResult {
-    let error = pairing_error_code(raw);
+    let mismatch = if status == 403 {
+        serde_json::from_str::<NativePairingMismatchReceipt>(raw).ok()
+    } else {
+        None
+    };
+    let (error, reason) = match mismatch {
+        Some(NativePairingMismatchReceipt {
+            error: NativePairingDenial::RequestDenied,
+            reason,
+        }) => ("request_denied".to_string(), Some(reason)),
+        None => (pairing_error_code(raw), None),
+    };
     NativePairingExchangeResult::Failure(NativePairingExchangeFailure {
         ok: false,
         status,
         error,
+        reason,
     })
 }
 
@@ -23517,6 +23550,27 @@ mod tests {
         assert!(encoded_error.contains("request_not_confirmed"));
         assert!(!encoded_error.contains("credential"));
         assert!(encoded_error.contains("\"status\":409"));
+    }
+
+    #[test]
+    fn native_pairing_mismatch_reason_is_valid_only_on_denial() {
+        let mismatch = r#"{"error":"request_denied","reason":"match_mismatch"}"#;
+        let value = serde_json::to_value(sanitized_pairing_error(403, mismatch)).unwrap();
+        assert_eq!(value["error"], "request_denied");
+        assert_eq!(value["reason"], "match_mismatch");
+        for (status, body) in [
+            (409, mismatch),
+            (403, r#"{"error":"request_denied","reason":"other"}"#),
+            (403, r#"{"error":"request_denied","reason":null}"#),
+            (
+                403,
+                r#"{"error":"invalid_request","reason":"match_mismatch"}"#,
+            ),
+        ] {
+            let value = serde_json::to_value(sanitized_pairing_error(status, body)).unwrap();
+            assert_eq!(value["error"], "pairing_exchange_failed");
+            assert!(value.get("reason").is_none());
+        }
     }
 
     #[test]

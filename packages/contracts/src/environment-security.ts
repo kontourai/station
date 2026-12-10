@@ -906,7 +906,11 @@ export interface DevicePairingOffer {
   expiresAt: number;
 }
 
+export const MATCH_NUMBER_PATTERN = /^[0-9]{6}$/;
+
 interface DevicePairingRequestBase {
+  /** Where a viewer authorized to approve this request enters the number. */
+  numberEntry?: 'here' | 'passkey-page';
   /** Receiver-owned grant category, visible before approval. */
   kind?: PairedDeviceKind;
   requestId: string;
@@ -951,8 +955,16 @@ export type DevicePairingConfirmation = DevicePairingRequest & {
   readonly principalBinding?: DevicePrincipalBinding;
 };
 
+/** The receipt for a claim proved with an offer's pairing code or challenge. */
+export type DevicePairingCodeRequestResponse = DevicePairingRequest &
+  (
+    | { status: 'pending'; matchNumber: string }
+    | { status: 'confirmed'; matchNumber?: never }
+  );
+
 /** A public access request is pending until explicit authority confirms it. */
 export interface DevicePairingAccessRequestResponse {
+  matchNumber: string;
   kind?: PairedDeviceKind;
   environmentId: string;
   offerId: string;
@@ -1283,6 +1295,8 @@ export interface EnvironmentSecurityRecord {
  * or the service.
  */
 export interface StationCapabilityFlags {
+  /** Waiting public access requests require a six-digit matching number. */
+  accessRequestMatchNumberV1?: boolean;
   /**
    * #5067: the Project Library (`/api/projects/:slug/library…`): uploads and
    * kept Task outputs in one list. Absent on hosted deployments.
@@ -1874,16 +1888,18 @@ export interface FullAccessRevocationReport {
   };
 }
 
-/** Secret-free server-owned enrollment observation. Project execution consent is separate. */
+/** Operator-only enrollment status. Exchange proofs and credentials stay on the server. */
 export interface PeerEnrollment {
   id: string;
   apiBase: string;
   environmentId: string;
   label: string | null;
+  matchNumber?: string;
   status:
     | 'pending'
     | 'connected'
     | 'denied'
+    | 'mismatch'
     | 'expired'
     | 'unavailable'
     | 'identity-changed'
