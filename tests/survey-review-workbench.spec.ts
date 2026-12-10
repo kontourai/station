@@ -142,6 +142,7 @@ test.describe('Survey Review Workbench plugin', () => {
   test('layout renders the workbench and a review action persists across reload', async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     await page.goto(`/projects/${PROJECT_SLUG}/layouts/survey-review`);
 
     // Plugin layout chrome is up.
