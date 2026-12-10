@@ -1,0 +1,163 @@
+{
+  "revision": "46ded0ea743c54f6378df59cdd318e11debc96e8",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Rewrote the host toggle location (Station page, Devices with access) and added the loopback-only host section: published-app-origin state, transport=https TXT, SRV port is the app origin's port, withdrawal on change/removal/preview off, and the adapter's no-LAN-fallback rule. Checked against lan-discovery.ts reconcile/refreshAppOrigin, RoutePublications.nearbyAppOrigin, connectionDiscovery.ts, NearbyDiscovery.tsx and the ConnectStationDialog/manager discover panel wiring; exercised live on a loopback instance with a Tailscale Serve mapping.","inputs":["docs/guides/connections.md","src-server/runtime/bootstrap/station-runtime.ts","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/design/station-routes.md","note":"Added the loopback-only rule: advertised only through one owned app origin with transport=https and no LAN fallback. Checked against lan-discovery.ts, RoutePublications.nearbyAppOrigin and connectionDiscovery.ts.","inputs":["docs/design/station-routes.md","src-server/services/connections/route-publications.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Updated the toggle name/location and lanDiscoveryStatus fields (published-app-origin, appOrigin, localOnly) against packages/contracts/src/config.ts and LanDiscovery.snapshot()/reconcile; settings-registry label now matches.","inputs":["docs/reference/config.md","packages/contracts/src/config.ts","packages/contracts/src/settings-registry.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/connections/lan-discovery.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Replaced the stale Settings > Pairing path with the Station page toggle, described when the desktop app can appear nearby (one HTTPS Tailscale address, Dynamic HTTPS routes preview) and listed the phone empty-state causes, checked against NearbyDiscovery.tsx and ConnectionManagerDiscoverPanel.tsx.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/user/settings.md","note":"Added the local-only host note and the loopback advertisement to the dynamic-route-publications row; checked against NearbyDiscovery.tsx and lan-discovery.ts.","inputs":["docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/connections/route-publications.ts","src-ui/src/views/settings/settings-catalog.ts","src-ui/src/views/station/NearbyDiscovery.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Added the loopback-only advertisement (transport=https, origin port, LAN address records, MagicDNS name disclosure) checked against lan-discovery.ts; route-publications only gained nearbyAppOrigin over the existing owned-origin resolution.","inputs":["docs/security/remote-access-threat-model.md","src-server/services/connections/lan-discovery.ts","src-server/services/connections/route-publications.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Added that a loopback-only Station advertises only through the app-origin hint with transport=https and no LAN fallback; RoutePublications.nearbyAppOrigin keeps the exactly-one-owned-origin rule the page states.","inputs":["docs/guides/deployment.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/connections/route-publications.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Added the transport=https rule (kept only with a valid appOrigin, no LAN fallback) checked against connectionDiscovery.ts; native plugins unchanged and already pass transport and appOrigin through.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/platform/native/connectionDiscovery.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Only change: the Nearby app-origin resolver now calls RoutePublications.nearbyAppOrigin() (same exactly-one rule, moved). No claim on the citing pages depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/station-routes.md","note":"Added nearbyAppOrigin(), the existing exactly-one owned app origin rule moved from station-runtime; resolve() unchanged. Citing claims about app/approval origins remain accurate.","inputs":["src-server/services/connections/route-publications.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Added nearbyAppOrigin(), the existing exactly-one owned app origin rule moved from station-runtime; resolve() unchanged. Citing claims about app/approval origins remain accurate.","inputs":["src-server/services/connections/route-publications.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Added nearbyAppOrigin(), the existing exactly-one owned app origin rule moved from station-runtime; resolve() unchanged. Citing claims about app/approval origins remain accurate.","inputs":["src-server/services/connections/route-publications.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Added nearbyAppOrigin(), the existing exactly-one owned app origin rule moved from station-runtime; resolve() unchanged. Citing claims about app/approval origins remain accurate.","inputs":["src-server/services/connections/route-publications.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Added nearbyAppOrigin(), the existing exactly-one owned app origin rule moved from station-runtime; resolve() unchanged. Citing claims about app/approval origins remain accurate.","inputs":["src-server/services/connections/route-publications.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Added nearbyAppOrigin(), the existing exactly-one owned app origin rule moved from station-runtime; resolve() unchanged. Citing claims about app/approval origins remain accurate.","inputs":["src-server/services/connections/route-publications.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Loopback-only listeners now publish via one owned HTTPS app origin (transport=https, published-app-origin) and snapshot reports localOnly; LAN listener behavior unchanged. Citing pages updated where they describe publication.","inputs":["src-server/services/connections/lan-discovery.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Loopback-only listeners now publish via one owned HTTPS app origin (transport=https, published-app-origin) and snapshot reports localOnly; LAN listener behavior unchanged. Citing pages updated where they describe publication.","inputs":["src-server/services/connections/lan-discovery.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Loopback-only listeners now publish via one owned HTTPS app origin (transport=https, published-app-origin) and snapshot reports localOnly; LAN listener behavior unchanged. Citing pages updated where they describe publication.","inputs":["src-server/services/connections/lan-discovery.ts"]},
+
+    {"path":"docs/reference/api.md","note":"LanDiscoveryStatus gained the published-app-origin state and optional appOrigin/localOnly fields; additive. config.md documents them; other citing pages make no claim about these fields.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"LanDiscoveryStatus gained the published-app-origin state and optional appOrigin/localOnly fields; additive. config.md documents them; other citing pages make no claim about these fields.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"LanDiscoveryStatus gained the published-app-origin state and optional appOrigin/localOnly fields; additive. config.md documents them; other citing pages make no claim about these fields.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"lanDiscoveryEnabled label renamed to Let nearby devices find this Station with an updated help sentence; no citing page quotes the old label except those updated.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"lanDiscoveryEnabled label renamed to Let nearby devices find this Station with an updated help sentence; no citing page quotes the old label except those updated.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"lanDiscoveryEnabled label renamed to Let nearby devices find this Station with an updated help sentence; no citing page quotes the old label except those updated.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"lanDiscoveryEnabled label renamed to Let nearby devices find this Station with an updated help sentence; no citing page quotes the old label except those updated.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Regenerated for the lanDiscoveryEnabled label/help change only.","inputs":["src-server/generated/settings-registry.json"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only the lan-discovery catalog title changed to Let nearby devices find this Station, matching PairingSection; citing pages make no claim about that title.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Only the lan-discovery catalog title changed to Let nearby devices find this Station, matching PairingSection; citing pages make no claim about that title.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Only the lan-discovery catalog title changed to Let nearby devices find this Station, matching PairingSection; citing pages make no claim about that title.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only the lan-discovery catalog title changed to Let nearby devices find this Station, matching PairingSection; citing pages make no claim about that title.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"A transport=https candidate without a valid appOrigin is dropped instead of falling back to the LAN URL; http behavior unchanged. connect.md and native-capabilities.md claims (validates TXT version/transport and private host/port) remain accurate.","inputs":["src-ui/src/platform/native/connectionDiscovery.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"A transport=https candidate without a valid appOrigin is dropped instead of falling back to the LAN URL; http behavior unchanged. connect.md and native-capabilities.md claims (validates TXT version/transport and private host/port) remain accurate.","inputs":["src-ui/src/platform/native/connectionDiscovery.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"A transport=https candidate without a valid appOrigin is dropped instead of falling back to the LAN URL; http behavior unchanged. connect.md and native-capabilities.md claims (validates TXT version/transport and private host/port) remain accurate.","inputs":["src-ui/src/platform/native/connectionDiscovery.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Discover panel now receives Scan QR / Pairing code fallbacks for its empty state; no citing claim changes.","inputs":["src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Discover panel now receives Scan QR / Pairing code fallbacks for its empty state; no citing claim changes.","inputs":["src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Discover panel now receives Scan QR / Pairing code fallbacks for its empty state; no citing claim changes.","inputs":["src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Added a test for the empty nearby fallbacks; no cited claim depends on it.","inputs":["src-ui/src/__tests__/ConnectStationDialog.test.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Added a test for the empty nearby fallbacks; no cited claim depends on it.","inputs":["src-ui/src/__tests__/ConnectStationDialog.test.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Discover panel now receives Scan QR / Enter a pairing code fallbacks (go pair-device / pair-code); no citing claim about the manager changes.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Discover panel now receives Scan QR / Enter a pairing code fallbacks (go pair-device / pair-code); no citing claim about the manager changes.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Discover panel now receives Scan QR / Enter a pairing code fallbacks (go pair-device / pair-code); no citing claim about the manager changes.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Discover panel now receives Scan QR / Enter a pairing code fallbacks (go pair-device / pair-code); no citing claim about the manager changes.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"packages/connect/README.md","note":"Discover panel now receives Scan QR / Enter a pairing code fallbacks (go pair-device / pair-code); no citing claim about the manager changes.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Shows the local-only note with Connect a device whether on or off, and the pointed-to address when published-app-origin; settings.md updated accordingly.","inputs":["src-ui/src/views/station/NearbyDiscovery.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Changes are limited to the Nearby section and the dynamic-route-publications row; citing pages' claims are unaffected.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Changes are limited to the Nearby section and the dynamic-route-publications row; citing pages' claims are unaffected.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Only the nearby discovery subsection changed (toggle location, status fields); citing pages make no claim about it.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only the nearby discovery subsection changed (toggle location, status fields); citing pages make no claim about it.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Only the LAN discovery section changed (toggle location, loopback-only hosts); citing pages' claims are unaffected.","inputs":["docs/guides/connections.md"]}
+  ]
+}

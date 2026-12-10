@@ -2924,7 +2924,29 @@ resolved owner's store has the same 404 as an absent Board. Operations use the
 
 ### List My Boards
 
-`GET /api/me/layouts` returns `{success: true, data: layouts}` for that owner.
+`GET /api/me/layouts` returns `{success: true, data: layouts}` for that owner,
+in the order the owner stored (below); Boards not in it follow by slug.
+
+### Reorder my apps
+
+```http
+POST /api/me/layouts/reorder
+```
+
+```json
+{ "slugs": ["enterprise", "daily-brief", "notes"] }
+```
+
+Stores the order of the caller's own Boards, the rows of the sidebar's Apps
+section, and answers `{success: true, data: slugs}` in the new order. The order
+belongs to the caller alone and is kept beside the Boards, under
+`layouts/personal-order/`. A Board created later is listed after the ordered
+ones, and a deleted one drops out. A duplicate slug or one the caller does not
+hold answers 400 with `code: "invalid_order"` and keeps the stored order.
+Extra body fields answer 400. While the `pane-apps` Feature Preview is off, the
+route answers 404 with `code: "feature_preview_disabled"` and writes nothing.
+Hosts that serve it advertise the `personalAppOrder` capability flag. A Board
+whose slug is `reorder` stays addressable through `GET`, `PUT` and `DELETE`.
 
 ### Create a Board
 

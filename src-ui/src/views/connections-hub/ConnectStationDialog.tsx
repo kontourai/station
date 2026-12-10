@@ -659,6 +659,10 @@ export function ConnectStationDialog({
                   setAddress(candidate.url);
                   identifyStation({ address: candidate.url });
                 }}
+                onScanQr={
+                  cameraUnavailable ? undefined : () => setMethod('scan')
+                }
+                onEnterPairingCode={() => setMethod('code')}
               />
             ) : method === 'scan' ? (
               <QRScanner

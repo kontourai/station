@@ -147,6 +147,7 @@ function renderHeader(
     reportedStart?: string;
     /** Side chats preview: the chat this side chat was asked from. */
     sideChatParent?: { title: string; onOpen: () => void };
+    sentFromApp?: string;
   } = {},
 ) {
   const onClear = overrides.onClear ?? vi.fn<() => void>();
@@ -168,6 +169,7 @@ function renderHeader(
       }
     >
       <ChatDockMobileHeader
+        sentFromApp={overrides.sentFromApp}
         inboxActive={overrides.inboxActive}
         hasConversation={overrides.hasConversation}
         extentToggle={overrides.extentToggle}
@@ -518,6 +520,19 @@ describe('mobile conversation focus', () => {
 });
 
 /** #928 C2b retires occupant switching; primary context actions remain direct. */
+describe('a chat sent from an app (#5463)', () => {
+  test('the phone header says which app sent it', () => {
+    renderHeader({ sentFromApp: 'Enterprise' });
+    expect(
+      document.querySelector('.chat-dock__mobile-eyebrow')?.textContent,
+    ).toContain('Sent from Enterprise');
+  });
+  test('a chat started anywhere else carries no such label', () => {
+    renderHeader();
+    expect(screen.queryByText(/Sent from/)).toBeNull();
+  });
+});
+
 describe('the mobile dock bar control set (#928 C2b)', () => {
   test('an open bar exposes navigation, primary context actions, and secondary actions', () => {
     renderHeader();
