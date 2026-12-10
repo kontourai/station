@@ -30,11 +30,13 @@ import {
   isPluginVisibilityForbidden,
   StationReadOnlyError,
   useConfigProvenanceQuery,
+  useFeaturePreviewsQuery,
   useInvalidateQuery,
   usePluginVisibilityQuery,
   useUpdateProjectMutation,
 } from '@kontourai/station-sdk';
 import { updateAppLogLevel } from '@kontourai/station-sdk/app-config';
+import { Select } from '@kontourai/ui/react';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
@@ -56,6 +58,7 @@ import {
   useUsageTelemetryDisclosureState,
 } from '../components/UsageTelemetryDisclosure';
 import { useApiBase } from '../contexts/ApiBaseContext';
+import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import { useConfigActions, useConfigSnapshot } from '../contexts/ConfigContext';
 import {
   useDeviceSettings,
@@ -107,8 +110,13 @@ import {
   projectOverrideDelta,
   savedOverridesFor,
 } from './settings/project-override-draft';
+import { SettingsOverview } from './settings/SettingsOverview';
 import { SettingsPageRow as PageRow } from './settings/SettingsPageRow';
 import { SettingsSection as Section } from './settings/SettingsSection';
+import {
+  StationSettingFields,
+  settingsStationAccess,
+} from './settings/SettingsStationAccess';
 import { StationConfigSection } from './settings/StationConfigSection';
 import { StationRoutesSection } from './settings/StationRoutesSection';
 import { StorageReportPanel } from './settings/StorageReport';
@@ -209,6 +217,15 @@ class SharingDetailsChangedError extends Error {}
 
 export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const { apiBase: currentApiBase } = useApiBase();
+  const { observation } = useAuthorityPersistence();
+  const previews = useFeaturePreviewsQuery();
+  const overviewEnabled =
+    previews.data?.some(
+      ({ id, enabled }) => id === 'settings-overview' && enabled,
+    ) === true;
+  const stationAccess = settingsStationAccess(observation);
+  const stationReadOnly = overviewEnabled && stationAccess !== 'Owner';
+  const StationFields = stationReadOnly ? 'fieldset' : 'section';
   const {
     config: configData,
     error: configError,
@@ -323,11 +340,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightAnnouncement, setHighlightAnnouncement] = useState('');
   const { activeSection, hrefForSection, navigateToSection } =
-    useSectionNavigation(ALL_SETTINGS_VIEWS, 'general', {
-      queryKey: 'view',
-      legacyQueryKey: 'section',
-      clearHighlightOnNavigate: true,
-    });
+    useSectionNavigation(
+      ALL_SETTINGS_VIEWS,
+      overviewEnabled ? 'overview' : 'general',
+      {
+        queryKey: 'view',
+        legacyQueryKey: 'section',
+        clearHighlightOnNavigate: true,
+      },
+    );
   const configJson = JSON.stringify(config);
   const baselineJson = JSON.stringify(savedConfig);
   const hasChanges =
@@ -732,6 +753,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   };
 
   const saveConfig = async () => {
+    if (stationReadOnly) return;
     if (!isValid || saveInFlightRef.current) return;
     const changed = Object.fromEntries(
       Object.keys({ ...savedConfig, ...config })
@@ -1050,7 +1072,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
   const resetToDefaults = async () => {
     setShowResetModal(false);
-    if (resetPlan.keys.length === 0) return;
+    if (stationReadOnly || resetPlan.keys.length === 0) return;
     try {
       setError(null);
       const result = await updateConfig(resetPlan.delta);
@@ -1073,7 +1095,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     }
   };
 
-  if (!configData) {
+  const showOverview =
+    overviewEnabled &&
+    activeSection === 'overview' &&
+    !searchQuery.trim() &&
+    !highlightRequest.id;
+  if (!configData || showOverview) {
     return (
       // The page header is the frame's (SHELL-11) and is already on screen
       // above this body; the section nav and C2's error-is-not-loading fork
@@ -1095,6 +1122,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             one place and then move it. */}
         <div className="section-nav-rail">
           <SettingsSectionNav
+            overviewEnabled={overviewEnabled}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             activeSection={activeSection}
@@ -1117,7 +1145,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           not loading. The header and section nav above stay put either way
           (6-OPS-23): the frame a page owns is known before its data is.
 */}
-            {configError ? (
+            {showOverview ? (
+              <SettingsOverview
+                access={stationAccess}
+                hrefForSection={hrefForSection}
+              />
+            ) : configError ? (
               <ErrorState
                 title="Unable to load settings"
                 description={describeReadFailure(configError)}
@@ -1136,6 +1169,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             )}
           </div>
         </div>
+        <DiscardModal />
       </div>
     );
   }
@@ -1162,6 +1196,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
         <div className="section-nav-rail">
           <SettingsSectionNav
+            overviewEnabled={overviewEnabled}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             activeSection={activeSection}
@@ -1182,6 +1217,19 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 <Empty label={`No settings match “${searchQuery}”.`} />
               </div>
             )}
+            {stationReadOnly &&
+              (groupVisible('this-station') ||
+                groupVisible('control') ||
+                groupVisible('knowledge')) && (
+                <PageCallout
+                  calloutId="station-settings-read-only"
+                  ariaLabel="Read-only Station settings"
+                >
+                  {stationAccess === 'Member'
+                    ? 'Members can view Station settings. Owners can change them.'
+                    : 'Station settings are read-only while access is unverified.'}
+                </PageCallout>
+              )}
             {/* #2144 slice 3: which document the page is showing values for.
             Outside every scope group because it re-attributes rows in more
             than one of them, and the sentence beside it names exactly what a
@@ -1196,7 +1244,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 >
                   Defaults for
                 </label>
-                <select
+                <Select
                   id="settings-project-scope"
                   className="editor-select"
                   value={selectedProjectSlug ?? ''}
@@ -1210,7 +1258,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       {project.name ?? project.slug}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <span className="settings__field-hint">
                   Projects can override the model and new-chat workspace.
                 </span>
@@ -1223,14 +1271,14 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
             {/* ── Station scope ── */}
             {groupVisible('this-station') && (
-              <section
+              <StationFields
                 aria-label="This Station settings"
                 className="settings__scope-group"
+                disabled={stationReadOnly || undefined}
               >
                 <div className="settings__scope-caption">
                   <SettingsScopeBadge scope="station" />
                 </div>
-
                 {sectionVisible('system') && (
                   <>
                     <SystemSection
@@ -1500,14 +1548,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     />
                   </Section>
                 )}
-              </section>
+              </StationFields>
             )}
 
             {/* ── Defaults scope ── */}
             {groupVisible('control') && (
-              <section
+              <StationFields
                 aria-label="Control settings"
                 className="settings__scope-group"
+                disabled={stationReadOnly || undefined}
               >
                 <div className="settings__scope-caption">
                   <SettingsScopeBadge scope="station" />
@@ -1557,7 +1606,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     />
                   </AgentDefaultsSection>
                 )}
-              </section>
+              </StationFields>
             )}
 
             {/* ── This device scope ── */}
@@ -1696,15 +1745,20 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   a device box, so `containerScope="device"` makes it print a
                   "Station" chip — the chip is a DIFFERENCE from the group's
                   caption, and this is the first row that actually differs. */}
-                    <StationConfigSection
-                      section="chat"
-                      embedded
-                      config={config}
-                      provenance={provenance}
-                      onChange={setConfig}
-                      containerScope="device"
-                      projectOverride={projectOverride}
-                    />
+                    <StationSettingFields
+                      label="Station chat settings"
+                      readOnly={stationReadOnly}
+                    >
+                      <StationConfigSection
+                        section="chat"
+                        embedded
+                        config={config}
+                        provenance={provenance}
+                        onChange={setConfig}
+                        containerScope="device"
+                        projectOverride={projectOverride}
+                      />
+                    </StationSettingFields>
                     {chatWorkspace && (
                       <PageRow
                         {...settingsRow('chat-return-behavior')}
@@ -1953,15 +2007,20 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   <SettingsScopeBadge scope="station" />
                 </div>
                 <KnowledgeStoreSection>
-                  <StationConfigSection
-                    section="knowledge"
-                    embedded
-                    config={config}
-                    provenance={provenance}
-                    onChange={setConfig}
-                    containerScope="station"
-                    projectOverride={projectOverride}
-                  />
+                  <StationSettingFields
+                    label="Station knowledge"
+                    readOnly={stationReadOnly}
+                  >
+                    <StationConfigSection
+                      section="knowledge"
+                      embedded
+                      config={config}
+                      provenance={provenance}
+                      onChange={setConfig}
+                      containerScope="station"
+                      projectOverride={projectOverride}
+                    />
+                  </StationSettingFields>
                 </KnowledgeStoreSection>
               </section>
             )}
@@ -1988,7 +2047,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             type="button"
             className="settings__save-pill-btn"
             onClick={saveConfig}
-            disabled={isSaving || isSplitSaving || !isValid}
+            disabled={stationReadOnly || isSaving || isSplitSaving || !isValid}
           >
             {isSaving || isSplitSaving
               ? 'Saving…'
@@ -2032,12 +2091,14 @@ export function settingsSectionNavItems(
 }
 
 function SettingsSectionNav({
+  overviewEnabled,
   activeSection,
   hrefForSection,
   navigateToSection,
   searchQuery,
   onSearchChange,
 }: {
+  overviewEnabled: boolean;
   activeSection: string;
   hrefForSection: (section: string) => string;
   navigateToSection: (section: string) => void;
@@ -2045,6 +2106,13 @@ function SettingsSectionNav({
   onSearchChange: (query: string) => void;
 }) {
   const items = settingsSectionNavItems(hrefForSection);
+  if (overviewEnabled) {
+    items.unshift({
+      key: 'overview',
+      label: 'Overview',
+      href: hrefForSection('overview'),
+    });
+  }
   const activePage =
     SETTINGS_PAGES.find((page) => page.id === activeSection) ??
     settingsPageForSection(activeSection);

@@ -375,22 +375,30 @@ export function useEngineAccountsQuery(
 ) {
   return useQuery(engineAccountsQueryOptions(id, scope, enabled, options));
 }
-export function useEngineAccountUsageQuery(
+export function engineAccountUsageQueryOptions(
   id: string,
   ref: string | null,
   scope: ApiRequestScope,
   enabled: boolean,
 ) {
-  return useQuery({
+  return {
     queryKey: key(scope, id, 'limits', ref),
-    queryFn: async ({ signal }) =>
+    queryFn: async ({ signal }: { signal?: AbortSignal }) =>
       engineAccountUsageSchema.parse(
         await readData(scope, path(id, 'account-usage', ref), signal),
       ),
     enabled,
     ...queryPolicy,
     refetchInterval: 60000,
-  });
+  };
+}
+export function useEngineAccountUsageQuery(
+  id: string,
+  ref: string | null,
+  scope: ApiRequestScope,
+  enabled: boolean,
+) {
+  return useQuery(engineAccountUsageQueryOptions(id, ref, scope, enabled));
 }
 export function useEngineAccountLoginQuery(
   id: string,
