@@ -382,6 +382,7 @@ export function handleToolCompletedEvent(
     ...(event.toolKind !== undefined ? { toolKind: event.toolKind } : {}),
     purpose: toolPurposeView(event),
     sourceEventId: event.eventId,
+    completedAt: event.createdAt,
     state:
       event.status === 'success'
         ? 'completed'

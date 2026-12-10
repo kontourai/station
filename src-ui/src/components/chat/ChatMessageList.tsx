@@ -98,9 +98,9 @@ import { SessionSummaryCard } from './SessionSummaryCard';
 import { SmoothStreamingMessage } from './SmoothStreamingMessage';
 import { StreamingMessage } from './StreamingMessage';
 import { SubagentTranscriptCard } from './SubagentTranscriptCard';
-import { ToolCallDisplay } from './ToolCallDisplay';
 import { ModelChangeMarker } from './TranscriptChangeMarker';
 import { transcriptMarkerLabel } from './TranscriptMarker';
+import { renderTranscriptToolCall } from './TranscriptToolCall';
 import {
   TranscriptTurnRail,
   turnLabel,
@@ -2985,17 +2985,13 @@ function ChatMessageListComponent({
   );
 
   const renderToolCall = useCallback(
-    (part: ChatContentPart, i: number) => (
-      <ToolCallDisplay
-        key={i}
-        toolCall={part}
-        sessionId={
-          activeSession.replay
-            ? undefined
-            : (activeSession.currentSessionId ?? activeSession.id)
-        }
-        showDetails={showToolDetails}
-        onApprove={
+    (part: ChatContentPart, index: number, expanded?: boolean) =>
+      renderTranscriptToolCall(part, index, {
+        sessionId: activeSession.replay
+          ? undefined
+          : (activeSession.currentSessionId ?? activeSession.id),
+        showDetails: showToolDetails || expanded,
+        onApprove:
           !activeSession.replay &&
           !approvalsHeld &&
           part.needsApproval &&
@@ -3010,10 +3006,8 @@ function ChatMessageListComponent({
                   part.approvalThreadId,
                   part.approvalEventId,
                 )
-            : undefined
-        }
-      />
-    ),
+            : undefined,
+      }),
     [
       showToolDetails,
       handleToolApproval,

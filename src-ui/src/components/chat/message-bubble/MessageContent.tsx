@@ -28,8 +28,9 @@ import {
   ToolCallBatchBoundary,
   usePreloadToolCallBatch,
 } from '../ToolCallBatchBoundary';
-import { type ToolApprovalOutcome, ToolCallDisplay } from '../ToolCallDisplay';
+import type { ToolApprovalOutcome } from '../ToolCallDisplay';
 import { TranscriptAppTools } from '../TranscriptAppTools';
+import { renderTranscriptToolCall } from '../TranscriptToolCall';
 import {
   foldTurnWork,
   isToolCallPart,
@@ -47,10 +48,10 @@ import { blockHasVisibleContent } from './visibleContent';
 type MessageContentPart = NonNullable<ChatMessage['contentParts']>[number];
 
 /** Activity runs longer than this collapse to the ToolCallBatch
- * summary + sheet. 1 means a solo call stays inline; a run with reasoning or 2+ calls
- * becomes one line that opens the existing overlay. Shared with
+ * inline summary. 1 means a solo call stays inline; a run with reasoning or 2+ calls
+ * becomes one line that expands in the transcript. Shared with
  * `StreamingMessage` so a run does not change shape when the turn settles.
- * The summary is transcript chrome, not "tool details"; opening the sheet
+ * Opening the group
  * is an explicit disclosure and shows each call even when details are off.
  * A call that still needs a grant is rendered under the summary so Allow
  * Once is not behind a tap and the rest of the run stays collapsed. */
@@ -501,27 +502,21 @@ function MessageContentComponent({
     [textContent],
   );
   const approvalsHeld = useContext(ApprovalsHeldContext);
-  const renderToolCall = (part: MessageContentPart, index: number) => (
-    <ToolCallDisplay
-      key={index}
-      toolCall={part}
-      sessionId={sessionId}
-      showDetails={showToolDetails}
-      onApprove={
-        // #2316: a card bound to its request by the projection answers from
-        // wherever its row sits — the server verifies the exact prompt
-        // (`expectedRequestEventId`), which is what the last-row gate stood
-        // in for. A part without that binding keeps the last-row gate.
+  const renderToolCall: PartRenderer = (part, index, expanded) =>
+    renderTranscriptToolCall(part, index, {
+      sessionId,
+      showDetails: showToolDetails || expanded,
+      // #2316: a durably bound request can be answered from any row. An
+      // unbound request must still be on the live row.
+      onApprove:
         !approvalsHeld &&
         part.needsApproval &&
         (isStreamingMessage || part.approvalEventId)
           ? (action) =>
               onToolApproval?.(part, action) ??
               Promise.reject(new Error('This chat cannot answer requests.'))
-          : undefined
-      }
-    />
-  );
+          : undefined,
+    });
 
   if (
     contentParts?.length ||

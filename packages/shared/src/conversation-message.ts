@@ -85,6 +85,8 @@ export interface MessagePart {
   };
   /** When the call's `tool.started` was created (ISO); a running row's elapsed time. */
   startedAt?: string;
+  /** When the call's terminal result was recorded (ISO). */
+  completedAt?: string;
   /** Engine output was deliberately narrowed before publication. */
   outputTruncated?: true;
   /**

@@ -1533,6 +1533,7 @@ function createRuntimeMessageProjection(
           if (ev.outputReceipt?.truncated) existing.outputTruncated = true;
           existing.error = spillableDisplayText(ev.error);
           existing.sourceEventId = ev.eventId;
+          existing.completedAt = ev.createdAt;
           existing.cancelled = isCancelled;
           // A superseded `unresolved` row must not keep Station's own "no
           // result was reported" sentence as the body of a call that now
@@ -1606,6 +1607,7 @@ function createRuntimeMessageProjection(
             type: 'tool-invocation',
             toolCallId: ev.toolCallId,
             sourceEventId: ev.eventId,
+            completedAt: ev.createdAt,
             toolName: ev.toolName,
             ...(ev.toolKind !== undefined ? { toolKind: ev.toolKind } : {}),
             purpose: ev.purpose,

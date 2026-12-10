@@ -4477,10 +4477,7 @@ button.tool-call__line:hover {
   margin: 8px 0;
 }
 
-/* Collapsed tool-call batch — a muted single-line summary that replaces a
-   stack of individually-expandable ToolCallDisplay cards ("three shell_exec
-   cards fill the phone screen"). Tapping opens ToolCallBatchSheet, which
-   lists the individual calls and reuses ToolCallDisplay per row. */
+/* A tool-call group expands in the transcript and shares the answer's width. */
 .tool-call-batch {
   margin: 2px 0;
   /* Fills the answer's column (its max width) for its whole life, so the
