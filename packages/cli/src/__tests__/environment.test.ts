@@ -317,7 +317,7 @@ describe('environment CLI commands', () => {
     });
 
     await runEnvironmentCommand(
-      ['access', 'approve', 'offer-by-offer', '--force'],
+      ['access', 'approve', 'offer-by-offer', '--number=731 904', '--force'],
       {
         createService: () => makeService(),
         projectHome: '/tmp/station-home',
@@ -331,7 +331,10 @@ describe('environment CLI commands', () => {
     expect(request).toHaveBeenLastCalledWith(
       DEFAULT_LOOPBACK_API_BASE,
       '/api/pairing/requests/request-by-offer/confirm',
-      expect.objectContaining({ method: 'POST' }),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ matchNumber: '731904' }),
+      }),
     );
   });
 
@@ -382,6 +385,7 @@ describe('environment CLI commands', () => {
         'approve',
         'request-scoped',
         '--scope=terminal:operate,orchestration:read,orchestration:operate',
+        '--number=731904',
         '--force',
       ],
       { ...deps(), request },
@@ -393,20 +397,24 @@ describe('environment CLI commands', () => {
         method: 'POST',
         body: JSON.stringify({
           scope: 'orchestration:read orchestration:operate terminal:operate',
+          matchNumber: '731904',
         }),
       }),
     );
 
-    // Without --scope, the device gets what it asked for: a bodyless confirm.
+    // Without --scope, the device gets what it asked for: the number is the only approval field.
     const plain = makeAccessApi([pending], { ...pending, status: 'confirmed' });
     await runEnvironmentCommand(
-      ['access', 'approve', 'request-scoped', '--force'],
+      ['access', 'approve', 'request-scoped', '--number=731904', '--force'],
       { ...deps(), request: plain },
     );
     const plainConfirm = plain.mock.calls.find(([, path]) =>
       String(path).endsWith('/confirm'),
     )!;
-    expect(plainConfirm[2]).not.toHaveProperty('body');
+    expect(plainConfirm[2]).toHaveProperty(
+      'body',
+      JSON.stringify({ matchNumber: '731904' }),
+    );
 
     // It only narrows: a scope the device did not ask for is refused before
     // anything is sent.
@@ -418,6 +426,7 @@ describe('environment CLI commands', () => {
           'approve',
           'request-scoped',
           '--scope=coding:exec',
+          '--number=731904',
           '--force',
         ],
         { ...deps(), request: refused },
@@ -428,34 +437,41 @@ describe('environment CLI commands', () => {
     ).toBe(false);
   });
 
-  test('explains the --force guard and prints the exact rerun command', async () => {
-    const request = makeAccessApi([
-      {
-        requestId: 'request-needs-force',
-        offerId: 'offer-needs-force',
-        deviceName: 'Kitchen tablet',
-        source: 'same-origin',
-        createdAt: 10,
-        expiresAt: 20,
-        status: 'pending',
-      },
-    ]);
+  test.each([
+    { mode: 'without force', flags: [] },
+    { mode: 'with force', flags: ['--force'] },
+  ])(
+    'approving without --number refuses on non-interactive stdin $mode',
+    async ({ flags }) => {
+      const request = makeAccessApi([
+        {
+          requestId: 'request-needs-number',
+          deviceName: 'Kitchen tablet',
+          source: 'same-origin',
+          createdAt: 10,
+          expiresAt: 20,
+          status: 'pending',
+        },
+      ]);
+      await expect(
+        runEnvironmentCommand(['access', 'approve', ...flags], {
+          createService: () => makeService(),
+          projectHome: '/tmp/station-home',
+          request,
+          stdout,
+          stderr,
+          isInteractive: false,
+        }),
+      ).rejects.toThrow(/Approving needs the number/);
+      expect(
+        request.mock.calls.some(([, path]) =>
+          String(path).endsWith('/confirm'),
+        ),
+      ).toBe(false);
+    },
+  );
 
-    await expect(
-      runEnvironmentCommand(['access', 'approve'], {
-        createService: () => makeService(),
-        projectHome: '/tmp/station-home',
-        request,
-        stdout,
-        stderr,
-        isInteractive: false,
-      }),
-    ).rejects.toThrow(
-      /requires --force when stdin is non-interactive, so a script can never silently grant a stranger's device access.*Rerun: station environment access approve request-needs-force --force/s,
-    );
-  });
-
-  test('surfaces a pairing-approval error body instead of only its HTTP status', async () => {
+  test('uses a fixed message for a pairing-approval transport failure', async () => {
     const pending = {
       requestId: 'request-approval-failed',
       deviceName: 'Pixel 10 Pro XL',
@@ -498,7 +514,13 @@ describe('environment CLI commands', () => {
 
     await expect(
       runEnvironmentCommand(
-        ['access', 'approve', 'request-approval-failed', '--force'],
+        [
+          'access',
+          'approve',
+          'request-approval-failed',
+          '--number=731904',
+          '--force',
+        ],
         {
           createService: () => makeService(),
           projectHome: '/tmp/station-home',
@@ -508,7 +530,7 @@ describe('environment CLI commands', () => {
         },
       ),
     ).rejects.toThrow(
-      'Station request failed with HTTP 500: Cannot read private member #state from an object whose class did not declare it',
+      'The Station could not approve this access request. Check its status before trying again.',
     );
     expect(
       JSON.stringify([stdout.mock.calls, stderr.mock.calls]),
@@ -533,7 +555,11 @@ describe('environment CLI commands', () => {
       ...pending,
       status: 'confirmed',
     });
-    const confirm = vi.fn().mockResolvedValue(true);
+    const readNumber = vi
+      .fn()
+      .mockResolvedValueOnce('1234')
+      .mockResolvedValueOnce('731 904');
+    const confirm = vi.fn();
 
     await runEnvironmentCommand(['access', 'approve'], {
       createService: () => makeService(),
@@ -543,20 +569,135 @@ describe('environment CLI commands', () => {
       stderr,
       isInteractive: true,
       confirm,
+      readNumber,
     });
 
-    expect(confirm).toHaveBeenCalledWith(
-      expect.stringContaining('verified Tailscale user "Casey"'),
+    expect(confirm).not.toHaveBeenCalled();
+    expect(readNumber).toHaveBeenCalledTimes(2);
+    expect(readNumber.mock.calls[0]?.[0]).toMatch(/Type the number.*Casey/);
+    expect(stdout).toHaveBeenCalledWith(
+      'That isn’t six digits. Nothing was sent.',
     );
     expect(request).toHaveBeenLastCalledWith(
       DEFAULT_LOOPBACK_API_BASE,
       '/api/pairing/requests/request-tailnet/confirm',
-      expect.objectContaining({ method: 'POST' }),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ matchNumber: '731904' }),
+      }),
     );
     const allOutput = JSON.stringify([stdout.mock.calls, stderr.mock.calls]);
-    expect(allOutput).toContain('confirmed');
+    expect(allOutput).toContain('Approved');
+    expect(allOutput).not.toMatch(/731 ?904/);
     expect(allOutput).not.toContain(INITIAL.credential);
   });
+
+  test('Enter cancels interactive approval and five digits in a flag are refused', async () => {
+    const request = makeAccessApi([
+      {
+        requestId: 'request-phone',
+        deviceName: 'Phone',
+        source: 'same-origin',
+        createdAt: 10,
+        expiresAt: 20,
+        status: 'pending',
+      },
+    ]);
+    const deps = {
+      createService: () => makeService(),
+      projectHome: '/tmp/station-home',
+      request,
+      stdout,
+      stderr,
+    };
+    const readNumber = vi.fn().mockResolvedValue('');
+    await runEnvironmentCommand(['access', 'approve', 'request-phone'], {
+      ...deps,
+      readNumber,
+      isInteractive: true,
+    });
+    expect(stdout).toHaveBeenCalledWith('Cancelled. Nothing was changed.');
+    expect(
+      request.mock.calls.some(([, path]) => String(path).endsWith('/confirm')),
+    ).toBe(false);
+    request.mockClear();
+    await expect(
+      runEnvironmentCommand(
+        ['access', 'approve', 'request-phone', '--number=12345', '--force'],
+        { ...deps, isInteractive: false },
+      ),
+    ).rejects.toThrow(/--number takes the six digits/);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  test('an explicitly selected request already missing from the list uses the shared decision copy', async () => {
+    const request = makeAccessApi([]);
+    await expect(
+      runEnvironmentCommand(
+        ['access', 'approve', 'decided-request', '--number=731904', '--force'],
+        {
+          createService: () => makeService(),
+          projectHome: '/tmp/station-home',
+          request,
+          stdout,
+          stderr,
+        },
+      ),
+    ).rejects.toThrow(
+      'That request has already been decided or has expired. Nothing was changed.',
+    );
+    expect(
+      request.mock.calls.some(([, path]) => String(path).endsWith('/confirm')),
+    ).toBe(false);
+  });
+
+  test.each([
+    {
+      status: 409,
+      code: 'match_number_mismatch',
+      copy: 'Number didn’t match. The request from “Phone” was turned down. If it’s your device, ask for access again on it. It will show a new number.',
+    },
+    {
+      status: 410,
+      code: 'offer_unavailable',
+      copy: 'That request has already been decided or has expired. Nothing was changed.',
+    },
+  ])(
+    'approval uses fixed copy for $code and conceals the typed digits',
+    async ({ status, code, copy }) => {
+      const station = makeAccessApi([
+        {
+          requestId: 'request-phone',
+          deviceName: 'Phone',
+          source: 'same-origin',
+          createdAt: 10,
+          expiresAt: 20,
+          status: 'pending',
+        },
+      ]);
+      const request = vi.fn<OperatorJsonRequest>(async (...args) => {
+        if (String(args[1]).endsWith('/confirm'))
+          throw Object.assign(new Error('731904'), { status, code });
+        return station(...args);
+      });
+      await expect(
+        runEnvironmentCommand(
+          ['access', 'approve', 'request-phone', '--number=731904', '--force'],
+          {
+            createService: () => makeService(),
+            projectHome: '/tmp/station-home',
+            request,
+            stdout,
+            stderr,
+            isInteractive: false,
+          },
+        ),
+      ).rejects.toThrow(copy);
+      expect(
+        JSON.stringify([stdout.mock.calls, stderr.mock.calls]),
+      ).not.toContain('731904');
+    },
+  );
 
   test('requires explicit force for non-interactive SSH approval', async () => {
     const request = makeAccessApi([
@@ -571,7 +712,7 @@ describe('environment CLI commands', () => {
     ]);
 
     await expect(
-      runEnvironmentCommand(['access', 'approve'], {
+      runEnvironmentCommand(['access', 'approve', '--number=731904'], {
         createService: () => makeService(),
         projectHome: '/tmp/station-home',
         request,
@@ -584,7 +725,7 @@ describe('environment CLI commands', () => {
     expect(request).toHaveBeenCalledTimes(3);
   });
 
-  test('selects the newest pending request only when --latest is explicit', async () => {
+  test('requires an explicit ID when several requests are waiting, even with --latest', async () => {
     const older = {
       requestId: 'request-older',
       deviceName: 'Older phone',
@@ -604,20 +745,24 @@ describe('environment CLI commands', () => {
       status: 'confirmed',
     });
 
-    await runEnvironmentCommand(['access', 'approve', '--latest', '--force'], {
-      createService: () => makeService(),
-      projectHome: '/tmp/station-home',
-      request,
-      stdout,
-      stderr,
-      isInteractive: false,
-    });
-
-    expect(request).toHaveBeenLastCalledWith(
-      DEFAULT_LOOPBACK_API_BASE,
-      '/api/pairing/requests/request-newer/confirm',
-      expect.anything(),
-    );
+    for (const flags of [[], ['--latest']]) {
+      await expect(
+        runEnvironmentCommand(
+          ['access', 'approve', '--number=731904', '--force', ...flags],
+          {
+            createService: () => makeService(),
+            projectHome: '/tmp/station-home',
+            request,
+            stdout,
+            stderr,
+            isInteractive: false,
+          },
+        ),
+      ).rejects.toThrow(/explicit|waiting|Name one by its ID/);
+    }
+    expect(
+      request.mock.calls.some(([, path]) => String(path).endsWith('/confirm')),
+    ).toBe(false);
   });
 
   test.each([true, false])(
@@ -641,7 +786,7 @@ describe('environment CLI commands', () => {
         ...(acknowledged ? { personBindingApproved: true } : {}),
       });
       const operation = runEnvironmentCommand(
-        ['access', 'approve', '--bind-person', '--force'],
+        ['access', 'approve', '--bind-person', '--number=731904', '--force'],
         {
           createService: () => makeService(),
           projectHome: '/tmp/station-home',
@@ -661,7 +806,10 @@ describe('environment CLI commands', () => {
         '/api/pairing/requests/person-request/confirm',
         expect.objectContaining({
           method: 'POST',
-          body: JSON.stringify({ bindVerifiedIdentity: true }),
+          body: JSON.stringify({
+            bindVerifiedIdentity: true,
+            matchNumber: '731904',
+          }),
         }),
       );
     },
@@ -695,7 +843,7 @@ describe('environment CLI commands', () => {
       },
     });
     await runEnvironmentCommand(
-      ['access', 'approve', '--bind-account', '--force'],
+      ['access', 'approve', '--bind-account', '--number=731904', '--force'],
       {
         createService: () => makeService(),
         projectHome: '/tmp/station-home',
@@ -710,7 +858,10 @@ describe('environment CLI commands', () => {
       '/api/pairing/requests/account-request/confirm',
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ bindAccountIdentity: true }),
+        body: JSON.stringify({
+          bindAccountIdentity: true,
+          matchNumber: '731904',
+        }),
       }),
     );
   });
@@ -734,14 +885,17 @@ describe('environment CLI commands', () => {
       status: 'confirmed',
     });
     await expect(
-      runEnvironmentCommand(['access', 'approve', '--force'], {
-        createService: () => makeService(),
-        projectHome: '/tmp/station-home',
-        request: withoutMode,
-        stdout,
-        stderr,
-        isInteractive: false,
-      }),
+      runEnvironmentCommand(
+        ['access', 'approve', '--number=731904', '--force'],
+        {
+          createService: () => makeService(),
+          projectHome: '/tmp/station-home',
+          request: withoutMode,
+          stdout,
+          stderr,
+          isInteractive: false,
+        },
+      ),
     ).rejects.toThrow('Choose --bind-account');
     expect(
       withoutMode.mock.calls.filter(([, path]) =>
@@ -754,7 +908,7 @@ describe('environment CLI commands', () => {
       status: 'confirmed',
     });
     await runEnvironmentCommand(
-      ['access', 'approve', '--personal-device', '--force'],
+      ['access', 'approve', '--personal-device', '--number=731904', '--force'],
       {
         createService: () => makeService(),
         projectHome: '/tmp/station-home',
@@ -772,7 +926,9 @@ describe('environment CLI commands', () => {
     expect(confirmation?.[2]).toEqual(
       expect.objectContaining({ method: 'POST' }),
     );
-    expect(confirmation?.[2]?.body).toBeUndefined();
+    expect(confirmation?.[2]?.body).toBe(
+      JSON.stringify({ matchNumber: '731904' }),
+    );
   });
 
   test('account binding refuses missing candidates, conflicting modes, and mismatched acknowledgments without fallback', async () => {
@@ -791,7 +947,7 @@ describe('environment CLI commands', () => {
     const noCandidate = makeAccessApi([base]);
     await expect(
       runEnvironmentCommand(
-        ['access', 'approve', '--bind-account', '--force'],
+        ['access', 'approve', '--bind-account', '--number=731904', '--force'],
         {
           createService: () => makeService(),
           projectHome: '/tmp/station-home',
@@ -827,7 +983,14 @@ describe('environment CLI commands', () => {
     const conflicting = makeAccessApi([base]);
     await expect(
       runEnvironmentCommand(
-        ['access', 'approve', '--bind-person', '--bind-account', '--force'],
+        [
+          'access',
+          'approve',
+          '--bind-person',
+          '--bind-account',
+          '--number=731904',
+          '--force',
+        ],
         {
           createService: () => makeService(),
           projectHome: '/tmp/station-home',
@@ -858,7 +1021,7 @@ describe('environment CLI commands', () => {
     });
     await expect(
       runEnvironmentCommand(
-        ['access', 'approve', '--bind-account', '--force'],
+        ['access', 'approve', '--bind-account', '--number=731904', '--force'],
         {
           createService: () => makeService(),
           projectHome: '/tmp/station-home',
@@ -970,15 +1133,18 @@ describe('environment CLI commands', () => {
     const request = makeAccessApi(requests);
 
     await expect(
-      runEnvironmentCommand(['access', 'approve', '--latest', '--force'], {
-        createService: () => makeService(),
-        projectHome: '/tmp/station-home',
-        request,
-        stdout,
-        stderr,
-        isInteractive: false,
-      }),
-    ).rejects.toThrow(/ambiguous/);
+      runEnvironmentCommand(
+        ['access', 'approve', '--latest', '--number=731904', '--force'],
+        {
+          createService: () => makeService(),
+          projectHome: '/tmp/station-home',
+          request,
+          stdout,
+          stderr,
+          isInteractive: false,
+        },
+      ),
+    ).rejects.toThrow(/can’t choose/);
 
     expect(request).toHaveBeenCalledTimes(3);
   });
@@ -1025,7 +1191,7 @@ describe('environment CLI commands', () => {
 
     await expect(
       runEnvironmentCommand(
-        ['access', 'approve', 'request-selected', '--force'],
+        ['access', 'approve', 'request-selected', '--number=731904', '--force'],
         {
           createService: () => makeService(),
           projectHome: '/tmp/station-home',
@@ -1110,6 +1276,7 @@ describe('environment CLI commands', () => {
           'access',
           'approve',
           'request-live',
+          '--number=731904',
           '--force',
           `--api-base=http://127.0.0.1:${address.port}`,
         ],
@@ -1131,7 +1298,7 @@ describe('environment CLI commands', () => {
       `Bearer ${INITIAL.credential}`,
       `Bearer ${INITIAL.credential}`,
     ]);
-    expect(stdout.mock.calls[0]?.[0]).toContain('confirmed');
+    expect(stdout.mock.calls[0]?.[0]).toContain('Approved');
     expect(stdout.mock.calls[0]?.[0]).not.toContain(INITIAL.credential);
   });
 
@@ -1703,6 +1870,7 @@ describe('environment-security verbs honor saved Stations (station#4515)', () =>
         'access',
         'approve',
         'request-nightly',
+        '--number=731904',
         '--force',
         '--station=nightly-local',
       ],
@@ -1938,8 +2106,7 @@ describe('environment-security verbs honor saved Stations (station#4515)', () =>
         `record the home directory environment-security commands need in order to read ` +
         `that Station's own operator credential from disk. Set STATION_HOME to that ` +
         `Station's home directory, then run: station environment access approve ` +
-        `--api-base=${NIGHTLY_API_BASE} <request-id>. Interactively this prompts for ` +
-        'confirmation; pass --force only for non-interactive/scripted use.',
+        `--api-base=${NIGHTLY_API_BASE} <request-id>. It asks for the number the device shows.`,
     );
     expect(createService).not.toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();
@@ -2227,7 +2394,7 @@ describe('environment-security verbs honor saved Stations (station#4515)', () =>
     });
 
     await runEnvironmentCommand(
-      ['access', 'approve', pending.requestId, '--force'],
+      ['access', 'approve', pending.requestId, '--number=731904', '--force'],
       {
         createService: () => makeService(),
         projectHome: localHome,
@@ -2249,13 +2416,14 @@ describe('environment-security verbs honor saved Stations (station#4515)', () =>
       `/api/pairing/requests/${pending.requestId}/confirm`,
       expect.objectContaining({
         method: 'POST',
-        headers: { Authorization: `Bearer ${INITIAL.credential}` },
+        headers: {
+          Authorization: `Bearer ${INITIAL.credential}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ matchNumber: '731904' }),
       }),
     );
-    expect(JSON.parse(stdout.mock.calls[0]![0])).toMatchObject({
-      requestId: pending.requestId,
-      status: 'confirmed',
-    });
+    expect(stdout).toHaveBeenCalledWith(`Approved “${pending.deviceName}”.`);
   });
 
   test('applies the same trust derivation when a Station is addressed implicitly (default profile), not only via --station', async () => {
@@ -2333,7 +2501,7 @@ describe('environment-security verbs honor saved Stations (station#4515)', () =>
       );
     }
 
-    test('a --station approve past a real pending request names the resolved Station in the success JSON (L8: end-to-end, not just "no actionable requests")', async () => {
+    test('approves for the selected Station without printing the number', async () => {
       seedNightlyLocalProfile();
       const pending = pendingRequest();
       const request = makeServerAccessApi(NIGHTLY_HOME_IDENTITY, [pending], {
@@ -2342,7 +2510,13 @@ describe('environment-security verbs honor saved Stations (station#4515)', () =>
       });
 
       await runEnvironmentCommand(
-        ['access', 'approve', '--station=nightly-local', '--force'],
+        [
+          'access',
+          'approve',
+          '--station=nightly-local',
+          '--number=731904',
+          '--force',
+        ],
         {
           createService: homeAwareCreateService(),
           projectHome: DEFAULT_HOME,
@@ -2353,23 +2527,13 @@ describe('environment-security verbs honor saved Stations (station#4515)', () =>
         },
       );
 
-      expect(stdout).toHaveBeenCalledWith(
-        JSON.stringify(
-          {
-            requestId: pending.requestId,
-            deviceName: pending.deviceName,
-            source: pending.source,
-            status: 'confirmed',
-            station: {
-              name: 'nightly-local',
-              apiBase: NIGHTLY_API_BASE,
-              resolvedVia: 'station-flag',
-            },
-          },
-          null,
-          2,
-        ),
+      expect(request).toHaveBeenLastCalledWith(
+        NIGHTLY_API_BASE,
+        '/api/pairing/requests/request-nightly/confirm',
+        expect.objectContaining({ method: 'POST' }),
       );
+      expect(stdout).toHaveBeenCalledWith(`Approved “${pending.deviceName}”.`);
+      expect(JSON.stringify(stdout.mock.calls)).not.toContain('731904');
     });
 
     test('names the resolved Station in the interactive confirmation prompt', async () => {
@@ -2379,7 +2543,7 @@ describe('environment-security verbs honor saved Stations (station#4515)', () =>
         ...pending,
         status: 'confirmed',
       });
-      const confirm = vi.fn().mockResolvedValue(true);
+      const readNumber = vi.fn().mockResolvedValue('731904');
 
       await runEnvironmentCommand(
         ['access', 'approve', '--station=nightly-local'],
@@ -2390,12 +2554,12 @@ describe('environment-security verbs honor saved Stations (station#4515)', () =>
           stdout,
           stderr,
           isInteractive: true,
-          confirm,
+          readNumber,
         },
       );
 
-      expect(confirm).toHaveBeenCalledWith(
-        expect.stringContaining('on Station "nightly-local" (--station)?'),
+      expect(stdout).toHaveBeenCalledWith(
+        expect.stringContaining('on Station "nightly-local" (--station)'),
       );
     });
 
@@ -2406,7 +2570,7 @@ describe('environment-security verbs honor saved Stations (station#4515)', () =>
 
       await expect(
         runEnvironmentCommand(
-          ['access', 'approve', '--station=nightly-local'],
+          ['access', 'approve', '--station=nightly-local', '--number=731904'],
           {
             createService: homeAwareCreateService(),
             projectHome: DEFAULT_HOME,
@@ -2417,7 +2581,7 @@ describe('environment-security verbs honor saved Stations (station#4515)', () =>
           },
         ),
       ).rejects.toThrow(
-        `Rerun: station environment access approve ${pending.requestId} --force --station=nightly-local`,
+        `Rerun: station environment access approve ${pending.requestId} --number=<six digits> --force --station=nightly-local`,
       );
     });
   });
@@ -2442,6 +2606,7 @@ describe('environment-security verbs honor saved Stations (station#4515)', () =>
       'device-name': 'usage-audit-device',
       timeout: '5',
       scope: 'orchestration:read',
+      number: '731904',
     };
 
     async function liveUsageText(): Promise<string> {
@@ -2509,7 +2674,7 @@ describe('environment-security verbs honor saved Stations (station#4515)', () =>
         [
           'list:api-base',
           'list:station',
-          'approve:latest',
+          'approve:number',
           'approve:force',
           'approve:bind-account',
           'approve:bind-person',
@@ -2615,6 +2780,7 @@ test('packaged approval reads an existing home and proves the listener before au
         'access',
         'approve',
         'packaged-request',
+        '--number=731904',
         '--force',
         `--api-base=${DEFAULT_LOOPBACK_API_BASE}`,
       ],

@@ -25,6 +25,7 @@
     "LICENSE"
   ],
   "exports": {
+    "./project-worktree-sizes": "./src/project-worktree-sizes.ts",
     "./delegation-group": "./src/delegation-group.ts",
     "./ensemble": "./src/ensemble.ts",
     "./setup-bundle": "./src/setup-bundle.ts",
@@ -153,6 +154,7 @@
     "./live-activity": "./src/live-activity.ts",
     "./live-surface": "./src/live-surface.ts",
     "./managed-model-binding": "./src/managed-model-binding.ts",
+    "./match-number-display": "./src/match-number-display.ts",
     "./mcp-app-display-mode": "./src/mcp-app-display-mode.ts",
     "./model-inventory": "./src/model-inventory.ts",
     "./notification": "./src/notification.ts",

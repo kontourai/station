@@ -24,13 +24,17 @@ const STATUS_READY = JSON.stringify({
   },
 });
 
-async function seedConnection(page: Page, recovered: boolean | string = false) {
+async function seedConnection(
+  page: Page,
+  recovered: boolean | string = false,
+  environmentId: string | null = null,
+) {
   const credential = process.env.STATION_E2E_HOST_CREDENTIAL;
   if (!credential) {
     throw new Error('Reconnect coverage requires the runner host credential');
   }
   await page.addInitScript(
-    ({ hostCredential, recoveredUrl }) => {
+    ({ hostCredential, recoveredUrl, environmentId }) => {
       const now = Date.now();
       window.localStorage.setItem(
         'station-connect-connections',
@@ -40,6 +44,7 @@ async function seedConnection(page: Page, recovered: boolean | string = false) {
             id: 'c1',
             name: 'Dev Server',
             url: window.location.origin,
+            environmentId,
             credentialRef: {
               credentialVersion: 1,
               kind: 'connection',
@@ -81,6 +86,7 @@ async function seedConnection(page: Page, recovered: boolean | string = false) {
     },
     {
       hostCredential: credential,
+      environmentId,
       recoveredUrl:
         typeof recovered === 'string'
           ? recovered
@@ -113,6 +119,7 @@ async function installTransport(
         environmentId: ENVIRONMENT_ID,
         authentication: { scheme: 'bearer', protocolVersion: 1 },
         transports: { http: 1, sse: 1, websocket: 1 },
+        capabilities: { accessRequestMatchNumberV1: true },
         compatibility: E2E_STATION_COMPATIBILITY,
       }),
     }),
@@ -417,6 +424,7 @@ test.describe('compatibility-aware reconnect', () => {
           environmentId: ENVIRONMENT_ID,
           authentication: { scheme: 'bearer', protocolVersion: 1 },
           transports: { http: 1, sse: 1, websocket: 1 },
+          capabilities: { accessRequestMatchNumberV1: true },
           compatibility: E2E_STATION_COMPATIBILITY,
         }),
       }),
@@ -506,7 +514,7 @@ test.describe('compatibility-aware reconnect', () => {
               secondStation.hostname === 'localhost'
                 ? '127.0.0.1'
                 : 'localhost';
-            await seedConnection(page, secondStation.origin);
+            await seedConnection(page, secondStation.origin, ENVIRONMENT_ID);
             await installTransport(page, {
               healthy: true,
               bootId: 'connections-mobile-boot',
@@ -522,6 +530,7 @@ test.describe('compatibility-aware reconnect', () => {
                     environmentId: '22222222-2222-4222-8222-222222222222',
                     authentication: { scheme: 'bearer', protocolVersion: 1 },
                     transports: { http: 1, sse: 1, websocket: 1 },
+                    capabilities: { accessRequestMatchNumberV1: true },
                     compatibility: E2E_STATION_COMPATIBILITY,
                   },
                 }),
@@ -531,8 +540,10 @@ test.describe('compatibility-aware reconnect', () => {
                 route.fulfill({
                   json: {
                     schemaVersion: 1,
+                    environmentId: '33333333-3333-4333-8333-333333333333',
                     authentication: { scheme: 'bearer', protocolVersion: 1 },
                     transports: { http: 1, sse: 1, websocket: 1 },
+                    capabilities: { accessRequestMatchNumberV1: true },
                     compatibility: E2E_STATION_COMPATIBILITY,
                   },
                 }),
@@ -1931,6 +1942,17 @@ test.describe('compatibility-aware reconnect', () => {
           test('Station manager actions and writable profiles', async ({
             page,
           }) => {
+            await page.addInitScript(() => {
+              Object.defineProperty(navigator, 'mediaDevices', {
+                configurable: true,
+                value: {
+                  getUserMedia: () =>
+                    Promise.reject(
+                      new DOMException('fixture', 'NotAllowedError'),
+                    ),
+                },
+              });
+            });
             await page.goto('/connections/computers');
             const toolbar = page.getByTestId('app-toolbar-connection');
             const details = page.getByRole('dialog', {
@@ -1994,7 +2016,9 @@ test.describe('compatibility-aware reconnect', () => {
               await access
                 .getByRole('button', { name: 'Request access', exact: true })
                 .tap();
-              await request;
+              expect((await request).postDataJSON()).toMatchObject({
+                showsMatchNumber: true,
+              });
               await expect(
                 access.getByText(
                   'Could not reach the Station at that address. Check that it is running and that this device can reach it.',
@@ -2010,7 +2034,9 @@ test.describe('compatibility-aware reconnect', () => {
               await access
                 .getByRole('button', { name: 'Retry', exact: true })
                 .tap();
-              await retry;
+              expect((await retry).postDataJSON()).toMatchObject({
+                showsMatchNumber: true,
+              });
               await expect(access.getByRole('alert')).toContainText(
                 'Connection request failed',
               );
@@ -2228,20 +2254,27 @@ test.describe('compatibility-aware reconnect', () => {
                 .getByRole('button', { name: 'Back', exact: true })
                 .tap();
 
+              await page.evaluate(() => {
+                Object.defineProperty(navigator, 'mediaDevices', {
+                  configurable: true,
+                  value: undefined,
+                });
+              });
               await stations
                 .getByRole('button', { name: 'Scan a QR code', exact: true })
                 .tap();
-              const scan = page.getByRole('dialog', {
-                name: 'Scan a pairing code',
+              const fallback = page.getByRole('dialog', {
+                name: 'Enter a pairing code',
               });
-              // Headless Chromium has no camera, so the scanner gives way to
-              // code entry instead of a camera error.
-              await expect(scan.getByLabel('Pairing code')).toBeVisible();
+              await expect(fallback.getByLabel('Pairing code')).toBeVisible();
               await expect(
-                scan.getByRole('button', { name: 'Scan code', exact: true }),
+                fallback.getByRole('button', {
+                  name: 'Scan code',
+                  exact: true,
+                }),
               ).toHaveCount(0);
-              await expect(scan.getByText(/Camera error/)).toHaveCount(0);
-              await scan
+              await expect(fallback.getByText(/Camera error/)).toHaveCount(0);
+              await fallback
                 .getByRole('button', { name: 'Back', exact: true })
                 .tap();
 
@@ -2283,8 +2316,9 @@ test.describe('compatibility-aware reconnect', () => {
               ).toBeVisible();
 
               await invite
-                .getByRole('button', { name: 'Back', exact: true })
+                .getByRole('button', { name: 'Done', exact: true })
                 .tap();
+              await expect(stations).toBeVisible();
 
               await stations
                 .getByRole('button', { name: 'Connect a Station', exact: true })
@@ -2305,6 +2339,8 @@ test.describe('compatibility-aware reconnect', () => {
             });
 
             if (identityMismatch) {
+              await page.reload();
+              await expect(toolbar).toHaveAccessibleName(/Station changed/);
               await openStationDetailsDialog(page);
               await page.clock.install();
               await details

@@ -1,0 +1,7 @@
+{
+  "revision": "21155ad507ebf906931a3ec16fc9cfdd7e4bc963",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"The contracts reference changed only in its automation paragraphs; this page's link to it and its verification guidance still hold.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]}
+  ]
+}

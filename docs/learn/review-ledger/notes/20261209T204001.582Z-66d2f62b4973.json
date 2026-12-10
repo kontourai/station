@@ -1,0 +1,7 @@
+{
+  "revision": "bfed0cd58697acba7dee4156ab9afbca687fd100",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"Added that the poll also reads armed new issue and pull request streams and keeps their cursors in the ledger; the workflow-run description and the runtime's consumer checks still hold after the review fixes.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/automation-actions-runtime.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

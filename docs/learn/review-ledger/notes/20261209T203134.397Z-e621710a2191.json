@@ -1,0 +1,17 @@
+{
+  "revision": "70105d4b03d6331a9afbbc9a671eda2ca65e8378",
+
+  "notes": [
+    {"path":"docs/design/operator-device-access.md","note":"Checked the request and consent boundaries. The new code-retry action runs on the requester after a verified terminal result. The approver's passkey origin, authority and number entry are unchanged.","inputs":["docs/design/operator-device-access.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked the distinction between the invitation code and the matching number. A wrong matching number ends the request and the requester enters a fresh invitation code to start again.","inputs":["docs/glossary.md","docs/reference/connect.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the reachability walkthrough and peer retry separately. A newly published or manually chosen address still uses the same request-time approval. The code-based requester returns to a blank invitation field after a mismatch, while Ask again still restarts a peer request.","inputs":["docs/guides/connections.md","packages/connect/src/__tests__/DevicePairingPanel.test.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the approval steps against the panel and consent route. The requester sees the matching number and recovers from a mismatch with a new code. The approver still enters the number from the requesting device and confirms with a fresh passkey.","inputs":["docs/guides/operator-passkeys.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked reachability, offer, request, confirmation, and exchange against the implementation. Connect a device opens a request-time invitation. The bound mismatch still ends the previous request and the requester must claim a new offer.","inputs":["docs/reference/api.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the tailnet, manual address, and QR invitation entry points. Each opens a code that requires approval when claimed. The new code recovery clears the old invitation and preserves the Station address after a mismatched number.","inputs":["docs/reference/connect.md","packages/connect/src/react/DevicePairingPanel.tsx"]}
+  ]
+}

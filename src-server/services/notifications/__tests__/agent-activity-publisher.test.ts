@@ -387,9 +387,14 @@ async function harness(
       proof: offer.challenge,
       deviceName: name,
     });
-    pairing.confirmRequest(request.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      request.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     const paired = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,

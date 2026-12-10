@@ -223,7 +223,8 @@ nearby** on the computer, then choose **Find nearby Stations** on the native pho
 app (on the welcome screen it is under **More ways to connect**). Discovery is
 off by default and shows names and local addresses without
 granting access. Select the intended computer, confirm the exact address and any
-unencrypted HTTP warning, request access, and approve on the computer. Android
+unencrypted HTTP warning and request access. On the computer, review the request
+and type the six digits shown on the phone. Android
 versions before Android 14 offer QR and manual address entry instead. Browser
 clients do not browse the local network. Choose **Enter Station address** to
 type an address when discovery is unavailable or finds nothing.
@@ -255,8 +256,9 @@ this browser.
 
 A browser opened with the host's one-time sign-in link can create invitations
 and manage paired devices. Choose Read-only, Standard or Full device access
-before creating the invitation;
-anyone holding it can pair once before it expires, without another approval.
+before creating the invitation. When the phone requests access, review the
+device and type the six digits shown on the phone. The same approval applies
+when you make the Station reachable on your tailnet.
 Cancel an unused invitation to prevent it being redeemed. Revoking a paired
 device removes access it already received.
 
@@ -850,6 +852,26 @@ phone, **Edit and resend** is in the message's sheet and **Regenerate** is a row
 of the answer's sheet. For the message that started a chat, both start a new
 chat with the same Agent and Project. When earlier messages have no completed
 answer to fork from, neither is offered; **New chat from this message** remains.
+
+### Use the Chat workspace preview
+
+Turn on **Chat workspace** in **Settings → Advanced → Feature previews**.
+In the chat header, **More** offers **Jump to a turn…** and **New chat from here**
+once the chat has an answer. Project chats can offer **Turn into Task**.
+With **Open and Settled inbox** enabled, **Mark done** moves the chat to
+Settled and **Reopen** brings it back.
+
+Open **Details** to expand or collapse **Setup**, **Usage**, or **Work**.
+**Setup** holds the chat's goal where supported, plus quick controls for reasoning
+and tool details. Use **More in Settings** there to reach **Settings → Chat**
+for display and device preferences.
+
+To change engines, open the composer's model picker and choose a model under
+**Switches agent**. **Switch agent** shows what carries over and what starts
+fresh. With **Stage chat Agent changes** enabled,
+confirm the change and send your next message when you are ready. With that
+preview off, confirming starts the switch right away. Use **/model** to pick
+a model on the current engine.
 
 ### Open a side chat
 
@@ -1804,7 +1826,18 @@ git -C "/path/to/repository" worktree remove --force "/path/to/worktree"
 Open **Discard** again to remove the chat's branch and record the discard.
 
 You can also open **Project settings → Chat workspace → Kept worktrees** to
-open a chat or discard its worktree. Other linked checkouts leave out Project
+see which chats have kept folders. Turn on **Kept worktree sizes** in
+**Settings → Advanced → Feature previews** to see the size of each folder
+Station can check. Station measures one folder in the background at a time.
+It rotates across Projects and starts with the least recently active chat in
+each. Sizes are estimates. Shared storage can change how much space removal
+frees. **At least** shows the amount Station counted before reaching a limit or
+after skipping entries. **Size unknown** means Station could not read the
+folder. Use **Retry worktree sizes** to recheck an unknown or unmeasured folder.
+A running turn pauses measurement, and the open list checks again after the
+turn ends.
+From the list you can open a chat or discard its worktree. Other linked
+checkouts leave out Project
 folders and checkouts where chats run directly. For paths with
 [safe command characters](https://github.com/kontourai/station/blob/main/docs/reference/api.md#kept-project-worktrees), the
 personal Station's owner can copy a Git command to run on the Station computer.

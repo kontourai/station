@@ -1,0 +1,7 @@
+{
+  "revision": "21155ad507ebf906931a3ec16fc9cfdd7e4bc963",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"The new items preview row still matches the bound preview: the binding moved into bindGitHubNewItemsPreview with the same id, label and description, off by default and not offered on hosted Stations.","inputs":["docs/user/settings.md","src-server/services/automation/github-poll.ts"]}
+  ]
+}

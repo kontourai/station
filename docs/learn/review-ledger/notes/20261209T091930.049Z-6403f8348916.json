@@ -1,0 +1,39 @@
+{
+  "revision": "0fbc33b458ee2a75fc3bdc9e6061486a91da6030",
+
+  "notes": [
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Regenerated in the passing official Chromium operator journey with synthetic browser labels, a private Station and virtual WebAuthn. Checked the corresponding consent or inventory frame and the machine-name scan.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Regenerated in the passing official Chromium operator journey with synthetic browser labels, a private Station and virtual WebAuthn. Checked the corresponding consent or inventory frame and the machine-name scan.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Regenerated in the passing official Chromium operator journey with synthetic browser labels, a private Station and virtual WebAuthn. Checked the corresponding consent or inventory frame and the machine-name scan.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Regenerated in the passing official Chromium operator journey with synthetic browser labels, a private Station and virtual WebAuthn. Checked the corresponding consent or inventory frame and the machine-name scan.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Regenerated in the passing official Chromium operator journey with synthetic browser labels, a private Station and virtual WebAuthn. Checked the corresponding consent or inventory frame and the machine-name scan.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/consent/consent-listener.ts","src-server/runtime/routes/runtime-routes.ts","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Regenerated in the passing official Chromium operator journey with synthetic browser labels, a private Station and virtual WebAuthn. Checked the corresponding consent or inventory frame and the machine-name scan.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/consent/consent-listener.ts","src-server/runtime/routes/runtime-routes.ts","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Regenerated in the passing official Chromium operator journey with synthetic browser labels, a private Station and virtual WebAuthn. Checked the corresponding consent or inventory frame and the machine-name scan.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/consent/consent-listener.ts","src-server/runtime/routes/runtime-routes.ts","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Regenerated in the passing official Chromium operator journey with synthetic browser labels, a private Station and virtual WebAuthn. Checked the corresponding consent or inventory frame and the machine-name scan.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/consent/consent-listener.ts","src-server/runtime/routes/runtime-routes.ts","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-cancelled.png","note":"Regenerated in the passing official Chromium operator journey with synthetic browser labels, a private Station and virtual WebAuthn. Checked the corresponding consent or inventory frame and the machine-name scan.","inputs":["docs/learn/media/operator-s4-step-up-cancelled.png","src-server/runtime/consent/__tests__/operator-sessions.test.ts","src-server/runtime/consent/consent-listener.ts","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Regenerated in the passing official Chromium operator journey with synthetic browser labels, a private Station and virtual WebAuthn. Checked the corresponding consent or inventory frame and the machine-name scan.","inputs":["docs/architecture/abstraction-review.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Regenerated in the passing official Chromium operator journey with synthetic browser labels, a private Station and virtual WebAuthn. Checked the corresponding consent or inventory frame and the machine-name scan.","inputs":["docs/architecture/module-map.md"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Regenerated in the passing official Chromium operator journey with synthetic browser labels, a private Station and virtual WebAuthn. Checked the corresponding consent or inventory frame and the machine-name scan.","inputs":["docs/design/operator-device-access.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked the referenced learning-media rows and the guide’s claims. Only consent and paired-device screenshots changed and each uses a disposable Station fixture; the guide’s other walkthrough captures and runtime routes remain current.","inputs":["docs/guides/monitoring.md"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked enrollment and per-action review against the current route tests and official Chromium flow. The separate origin shows six blank cells and still requires an active passkey to apply the request.","inputs":["docs/guides/operator-passkeys.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the referenced learning-media rows and the guide’s claims. Only consent and paired-device screenshots changed and each uses a disposable Station fixture; the guide’s other walkthrough captures and runtime routes remain current.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Starter walkthrough images and video entries in the media manifest. The updated manifests replace operator and outside-client consent PNGs only. Starter routes, captions, capture identities and user instructions retain their existing behavior.","inputs":["docs/guides/starter-work.md","docs/learn/media.json"]},
+
+    {"path":"docs/reference/deploy-ledger.md","note":"Validated every release record and matched the Markdown projection byte for byte on this branch and origin/main. The three upstream Nightly rows are appended workflow records. This check exercised the generator and recorded data, without making a live release claim.","inputs":["docs/reference/deploy-ledger.md","docs/reference/deploy-ledger.json"]}
+  ]
+}
