@@ -195,12 +195,14 @@ function fixture(conversationId = 'owned-chat') {
     startTurn,
     signedEvent(
       routineId: string,
-      nonce = randomUUID().replaceAll('-', ''),
-      credentialId = tokenId,
-      signingSecret = secret,
+      {
+        nonce = randomUUID().replaceAll('-', ''),
+        credentialId = tokenId,
+        signingSecret = secret,
+        timestamp = String(Math.floor(Date.now() / 1000)),
+      } = {},
     ) {
       const payload = JSON.stringify({ standingAgentRoutine: routineId });
-      const timestamp = String(Math.floor(Date.now() / 1000));
       const signature = createHmac('sha256', signingSecret)
         .update([timestamp, nonce, payload].join('\n'))
         .digest('hex');
@@ -642,14 +644,11 @@ test('a signed event wakes only its enabled routine in the existing chat', async
     200,
   );
   expect(
-    (await f.signedEvent(routine.id, undefined, 'other-source')).status,
+    (await f.signedEvent(routine.id, { credentialId: 'other-source' })).status,
   ).toBe(403);
-  const invalid = await f.signedEvent(
-    routine.id,
-    undefined,
-    tokenId,
-    'incorrect',
-  );
+  const invalid = await f.signedEvent(routine.id, {
+    signingSecret: 'incorrect',
+  });
   expect(invalid.status).toBe(403);
   expect(await invalid.json()).toMatchObject({ code: 'invalid_signature' });
   f.chatHasFullAccess.mockReturnValue(true);
@@ -671,9 +670,12 @@ test('a signed event wakes only its enabled routine in the existing chat', async
   );
   expect(world.prompts()).toEqual(['read the file']);
 
-  const nonce = 'standing_agent_webhook_replay';
+  const delivery = {
+    nonce: 'standing_agent_webhook_replay',
+    timestamp: String(Math.floor(Date.now() / 1000)),
+  };
   let wake: Response | undefined;
-  const pending = Promise.resolve(f.signedEvent(routine.id, nonce)).then(
+  const pending = Promise.resolve(f.signedEvent(routine.id, delivery)).then(
     (response) => {
       wake = response;
       return response;
@@ -711,7 +713,7 @@ test('a signed event wakes only its enabled routine in the existing chat', async
       status: 'completed',
     }),
   );
-  const replay = await f.signedEvent(routine.id, nonce);
+  const replay = await f.signedEvent(routine.id, delivery);
   expect(replay.status).toBe(403);
   expect(await replay.json()).toMatchObject({ code: 'replay' });
   expect(world.prompts()).toEqual([
