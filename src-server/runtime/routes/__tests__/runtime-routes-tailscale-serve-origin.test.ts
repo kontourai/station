@@ -211,7 +211,11 @@ async function composedHarness() {
             'Content-Type': 'application/json',
             [CLIENT_PROTOCOL_HEADER]: String(STATION_COMPAT_PROTOCOL_VERSION),
           },
-          body: JSON.stringify({ deviceName: 'Peer', kind: 'delegation' }),
+          body: JSON.stringify({
+            deviceName: 'Peer',
+            kind: 'delegation',
+            showsMatchNumber: true,
+          }),
         },
         { incoming: { socket: { remoteAddress: '127.0.0.1' } } } as never,
       ),

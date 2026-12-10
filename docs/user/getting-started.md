@@ -209,17 +209,32 @@ replies, continue chats, and review work. Start on your computer:
 
 Scanning a pairing code on the phone needs a reachable HTTPS address, such as
 the computer's Tailscale HTTPS address, which Station lists first when it is
-configured. Both devices still need access to that address.
+configured. Both devices still need access to that address. With the
+**Reachable from Connect a device** preview on (**Settings → Advanced →
+Feature previews**), a computer without such an address says why instead of
+asking you to type one. When Tailscale is installed and signed in on the
+computer and the phone, choose **Make reachable on my tailnet**: Station shares
+itself on your tailnet on a free HTTPS port, checks the address, and shows the
+code. **More options → Stop sharing on my tailnet** undoes it. See
+[Connections](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#make-this-station-reachable-from-connect-a-device).
 
 For local network access, enable **Settings → Pairing → Discover this Station
 nearby** on the computer, then choose **Find nearby Stations** on the native phone
 app (on the welcome screen it is under **More ways to connect**). Discovery is
 off by default and shows names and local addresses without
 granting access. Select the intended computer, confirm the exact address and any
-unencrypted HTTP warning, request access, and approve on the computer. Android
+unencrypted HTTP warning and request access. On the computer, review the request
+and type the six digits shown on the phone. Android
 versions before Android 14 offer QR and manual address entry instead. Browser
 clients do not browse the local network. Choose **Enter Station address** to
 type an address when discovery is unavailable or finds nothing.
+
+The Windows and macOS desktop apps can also **Find nearby Stations** when the
+selected Station has **Desktop Nearby discovery** turned on under
+**Settings → Advanced → Feature previews**. It is off by default; without it,
+the desktop app does not show the option and keeps QR and address entry. After
+turning it on, reopen the Stations dialog. On macOS, allow Station when the
+system asks for local network access.
 
 If an exchange loses its response or cannot save approved access, Station holds
 the attempt instead of sending the one-time proof again. Choose **Connect again** to
@@ -241,16 +256,20 @@ this browser.
 
 A browser opened with the host's one-time sign-in link can create invitations
 and manage paired devices. Choose Read-only, Standard or Full device access
-before creating the invitation;
-anyone holding it can pair once before it expires, without another approval.
+before creating the invitation. When the phone requests access, review the
+device and type the six digits shown on the phone. The same approval applies
+when you make the Station reachable on your tailnet.
 Cancel an unused invitation to prevent it being redeemed. Revoking a paired
 device removes access it already received.
 
-For a terminal-only host, run `station-nightly environment offer` on the
-computer running your Nightly install (or `./station environment offer` from a
-source checkout). This prints a single-use invitation with Standard access.
-Use `--scope=orchestration:read` for read-only access or `--require-approval`
-to review the recipient before granting access.
+From a terminal, run `station-nightly environment offer` on the computer
+running Station Nightly, whether the desktop app or `station-nightly start`
+started it (or `./station environment offer` from a source checkout). This
+prints a single-use invitation with Standard access. Add `--tailscale` to
+publish this Station privately on your tailnet so a phone there can reach it;
+if another app already uses HTTPS port 443, it picks another port and says
+which. Use `--scope=orchestration:read` for read-only access or
+`--require-approval` to review the recipient before granting access.
 
 A browser that arrives without an invitation can choose **No code? Ask for
 access** (a web page asks only from the Station's own address; from another
@@ -588,8 +607,9 @@ show what **Start** will use:
   Full access, a pending or refused approval change, and a conversation override
   add a warning glyph to the combined button; open Agent & model to see the same
   glyph on the choice that raised it. When the conversation's Agent now points
-  at another engine, the button adds **Default differs**. The panel names the
-  session engine and the Agent default. If the conversation's engine session has already
+  at another engine, the button adds **Default differs**. With **Chat workspace**
+  on, a narrow composer shows this difference as a dot on **Run setup**. The
+  panel names the session engine and the Agent default. If the conversation's engine session has already
   ended, a **Next turn starts on …** line above the message box says where the
   next turn goes instead.
   In the model picker, while a reply you sent is still running, the other
@@ -622,6 +642,16 @@ show what **Start** will use:
   Preview is on, and **Copy link to this draft** while
   [**Prompt links**](settings.md#feature-previews) is on; with both off there
   is no **⋯**.
+
+With [**Start on several models**](settings.md#feature-previews) enabled, open
+**Agent & model** in the chat dock and choose **Add model** next to **Model**.
+In a worktree Project on this Station, you can pick up to four models for
+the same request. If the current branch has no commit, make a first commit
+to use **Add model**.
+Station starts them in order. Each accepted chat must confirm its own
+worktree before Station starts another. Each chat bills separately. If you
+pick permissions, Add model only offers engines that can use them. Reloading
+the page drops any starts Station has yet to send and shows no notice.
 
 The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;
@@ -743,6 +773,8 @@ tool changes. Layouts, Sources, People and access, and Project knowledge
 have their own actions, which apply immediately. Background refreshes preserve
 unsaved edits. Clearing the working directory removes the configured folder;
 a Project that requires worktree isolation still needs a valid Git directory.
+If the current branch has no commit, make a first commit and Start comes
+back on its own so you can start the chat in a separate folder.
 
 A Project can choose how its new chats start, in Project settings → **New
 chats**. **Use the AI model above** starts each new chat on the Project's AI
@@ -824,8 +856,10 @@ answer to fork from, neither is offered; **New chat from this message** remains.
 ### Open a side chat
 
 With the **Side chats** [Feature Preview](settings.md#feature-previews) on, you
-can ask about the work in a chat without adding to that chat. Choose **Open a
-side chat** in the composer's **+** menu. Station opens an empty side chat with
+can ask about the work in a chat without adding to that chat. With **Chat
+workspace** enabled, choose **Open a side chat** in the chat header's **More**
+menu under **This chat**. The composer's **+** menu offers the action when
+**Chat workspace** is off. Station opens an empty side chat with
 the same Agent, in the same Project (a side chat never goes to another
 Project), and you ask your question there. There is no slash
 command for it yet: typing `/side` is handled exactly as it is with the preview
@@ -849,14 +883,15 @@ which cannot have one of its own, and not in a chat until Station has said
 whether it is one. A chat has at most 50 side chats.
 
 The side chat takes the chat's place on screen. **Back to …** in its header
-returns to the chat it was asked from (on a phone, **Back to parent chat** in
-the chat's **⋯** sheet). It is there when you reopen an older side chat from a
-link too, whether or not its chat is in the lists you have loaded.
+returns to the chat it was asked from. On a phone with **Chat workspace** off,
+choose **Back to parent chat** in the chat's **⋯** sheet. The return action is
+also available when you reopen an older side chat from a link.
 
-In Home, the Inbox and the **Open chat** picker a side chat is an ordinary
-row, as an ordinary fork is, in the lane its own work puts it in. Only History
-nests it: there it is listed under **Side chats** on its chat's row and left out
-of the top level. A side chat in another Project than the one History is
+Home, the Inbox and the legacy **Open chat** picker show a side chat in the
+status group for its own work. With **Chat workspace** on, the desktop Project
+sidebar and chat palette list it beneath its parent when both chats are visible.
+History lists it under **Side chats** on its parent's row. A side chat in another
+Project than the one History is
 scoped to has no entry, as its row would not be listed. Closing a side chat
 closes its tab, exactly as closing any fork's tab does, and it stays listed with
 its chat. A side chat with nothing sent in it stays listed until you delete it,
@@ -1051,6 +1086,13 @@ Each chat appears once in Chats and on Home, under the group its status puts it
 in. When this device sent a message whose delivery Station can't confirm, the
 row keeps that status and adds **Last message may not have arrived** with **Check**,
 which asks Station once and says what it found. It never sends the message again.
+
+With **Chat workspace** enabled in Settings → Advanced → Feature previews,
+open a project in the desktop sidebar to see its chats and channels. Choose
+**Search chats** or select the chat title to open the chat palette. Use
+**Filter chats** beside the sidebar search to set the scope or status. The
+phone Chats panel keeps its status groups and uses the same saved status
+filter. The following dock list controls describe the default workspace.
 
 In **Chats**, delegated work folds under its recorded parent.
 Expand the subtask count to read the children; children that need you stay
@@ -1254,7 +1296,7 @@ transfer execution authority.
 The sidebar **Updates** control opens one panel for the app and connected server.
 Their actions remain separate. The desktop app update includes its built-in
 server; a separately installed server keeps its own update and restart steps.
-Update policies remain in Settings.
+The app's download policy is in the panel; server policies remain in Settings.
 
 Toasts report short outcomes. Hovering, focusing, or opening their details pauses
 the reading time, as does leaving the app. Extra messages wait behind **View all**.
@@ -1728,6 +1770,46 @@ Rows can show **Directory · …/parent/folder** when a working folder is record
 without a Project label. The label provides folder context and leaves Project
 membership unchanged. A reopened delegated chat can show **CLI (reported)**
 when Station's accepted start receipt records a CLI caller.
+
+When a Project gives each chat its own worktree, Station keeps that worktree
+and its branch until you discard them. Open the chat's details and choose
+**Discard** on the **Worktree** row. Station first lists what you would lose:
+changes that are not committed, commits that are not on the branch the
+worktree started from, and files Git ignores, such as build output and local
+settings. Discarding removes the folder and the branch, and the chat cannot
+continue afterwards. If you already deleted the folder, **Discard** can clear
+Git's record of it and remove the branch. Station cannot tell whether the
+missing folder held uncommitted changes. If you already removed the folder,
+Git's record, and the branch, Discard says there is nothing left to remove.
+Once Station records a discard, the Workspace row shows **Worktree discarded**
+and the composer says the chat cannot continue. The removed folder's path is
+no longer available to copy. Station does not discard while a turn is running in the
+worktree or while another folder has its branch checked out. If a discard
+cannot finish, for example because a file in the folder is open in another
+program, Station says what to check and the row reads **Discard did not
+finish**. If part of the folder is left behind, Station shows you its path:
+delete that folder yourself, then discard again. Station does not delete a
+folder it can no longer check with Git.
+
+Git can keep submodule repositories for a worktree even after you
+deinitialize the submodules or delete the worktree folder. Station keeps
+those repositories and blocks the discard until you remove the worktree
+with Git. Before doing so, check the submodules for uncommitted changes,
+local branches, unpushed commits, and stashes. Save anything you need outside the worktree.
+When you are ready to remove the folder and its submodule repositories, run
+the following from a terminal, using your repository and worktree paths.
+
+```bash
+git -C "/path/to/repository" worktree remove --force "/path/to/worktree"
+```
+
+Open **Discard** again to remove the chat's branch and record the discard.
+
+You can also open **Project settings → Chat workspace → Kept worktrees** to
+open a chat or discard its worktree. Other linked checkouts leave out Project
+folders and checkouts where chats run directly. For paths with
+[safe command characters](https://github.com/kontourai/station/blob/main/docs/reference/api.md#kept-project-worktrees), the
+personal Station's owner can copy a Git command to run on the Station computer.
 
 A conversation keeps its Project after its worktree is removed. If its Project
 is deleted while other Projects remain, it moves to **No project**. A conversation inside a git submodule

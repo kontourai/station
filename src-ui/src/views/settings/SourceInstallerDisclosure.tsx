@@ -2,7 +2,8 @@ import {
   useApplyCoreUpdateMutation,
   useCoreUpdateStatusQuery,
 } from '@kontourai/station-sdk';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { SkeletonBlock } from '../../components/state';
 import {
   type ConnectedServerUpdateContext,
@@ -38,14 +39,23 @@ export function SourceInstallerDisclosure({
   context: ConnectedServerUpdateContext;
 }) {
   const [open, setOpen] = useState(false);
+  const id = useId();
   return (
-    <details
-      className="settings__update-technical"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary>Source installation details</summary>
-      {open && <SourceInstallationFacts context={context} />}
-    </details>
+    <div className="settings__source-disclosure content-stack">
+      <DisclosureToggle
+        className="settings__disclosure"
+        expanded={open}
+        onToggle={() => setOpen(!open)}
+        controls={id}
+      >
+        Source installation details
+      </DisclosureToggle>
+      {open && (
+        <div id={id}>
+          <SourceInstallationFacts context={context} />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -112,6 +122,13 @@ function SourceInstallationFacts({
     status.updateAvailable &&
     !status.selfUpdateUnavailableReason;
   const historicalTime = formatCheckTime(dataUpdatedAt);
+  // A built-in server updates with the desktop app, so a missing source
+  // record is expected there (a published app carries none) — not a
+  // warning. A corrupted record (invalid stamp) still warns.
+  const expectedNoRecord =
+    context.kind === 'embedded-sidecar' &&
+    view?.kind === 'refusal' &&
+    status?.provenanceIssue !== 'invalid-stamp';
 
   const affectedServer = (
     <p className="settings__field-hint">
@@ -188,7 +205,13 @@ function SourceInstallationFacts({
           Last checked {historicalTime}. This result may be outdated.
         </div>
       )}
-      {view && !comparisonSuperseded && <ComparisonMessage view={view} />}
+      {expectedNoRecord && !comparisonSuperseded ? (
+        <p className="settings__field-hint">
+          No source checkout is recorded. This server updates with the app.
+        </p>
+      ) : (
+        view && !comparisonSuperseded && <ComparisonMessage view={view} />
+      )}
       {view && (view.kind === 'refusal' || view.kind === 'failed-check') && (
         <TechnicalDetails
           message={checkError ? null : status?.message}

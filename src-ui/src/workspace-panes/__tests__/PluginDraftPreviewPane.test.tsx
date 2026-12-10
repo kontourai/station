@@ -65,6 +65,7 @@ vi.mock('../../layouts', () => ({
   }) => <Draft />,
 }));
 
+import { setShellPluginAdmission } from '../../app-shell/shellBootAdmission';
 import { pluginRegistry } from '../../core/PluginRegistry';
 import {
   PLUGIN_DRAFT_DISCLOSURE,
@@ -178,6 +179,7 @@ beforeEach(() => {
   leaseRefused = false;
   mocks.apiBase = SAME_ORIGIN;
   mocks.boundaryIdentities.length = 0;
+  setShellPluginAdmission(true);
   pluginRegistry.setApiBase(SAME_ORIGIN);
   fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -196,6 +198,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  setShellPluginAdmission(false);
   vi.unstubAllGlobals();
   document.head
     .querySelectorAll('[data-station-plugin-draft]')

@@ -597,6 +597,7 @@ describe('native Device request-proof pilot over the production composition', ()
               kind: 'account',
             }
           : undefined,
+        { matchNumber: pending.matchNumber, mayDeny: true },
       );
       const exchange = pairing.exchange({
         offerId: offer.offerId,
@@ -1279,6 +1280,8 @@ describe('native Device request-proof pilot over the production composition', ()
     h.security.devicePairing.confirmRequest(
       pending.requestId,
       operatorApproval,
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
     );
     const delegated = h.security.devicePairing.exchange({
       offerId: offer.offerId,

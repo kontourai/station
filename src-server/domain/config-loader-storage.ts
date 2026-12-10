@@ -60,6 +60,7 @@ import {
   ToolServerCredentialStore,
   toolServerIntegrationMutationLockPath,
 } from '../services/plugins/tool-server-credential-store.js';
+import { assertIntegrationIdNotReserved } from '../tools/station-browser-policy.js';
 import { publishJsonFileWithOwnedLock } from './file-storage-helpers.js';
 import {
   assertSkillPackageDirectory,
@@ -222,6 +223,7 @@ export async function saveIntegrationConfig(
   } = {},
 ): Promise<void> {
   assertSafeIntegrationId(id);
+  assertIntegrationIdNotReserved(id);
   await mkdir(join(projectHomeDir, 'integrations'), { recursive: true });
   const integrationPath = integrationConfigPath(projectHomeDir, id);
   const release = await acquireFileMutationLockAsync(
@@ -270,6 +272,9 @@ export async function updateIntegrationConfig(
   update: (current: ToolDef) => ToolDef,
 ): Promise<ToolDef> {
   assertSafeIntegrationId(id);
+  // #6087: not reserved here. This path only changes a definition that
+  // already exists, and Station's own probe and OAuth-state writes keep
+  // working for one stored under `station-browser` before it was reserved.
   await mkdir(join(projectHomeDir, 'integrations'), { recursive: true });
   const integrationPath = integrationConfigPath(projectHomeDir, id);
   const release = await acquireFileMutationLockAsync(
@@ -446,7 +451,12 @@ async function publishPluginIntegrationsLocked(
   let retainStaging = false;
   try {
     const staged = options.stage && stagingDir ? options.stage(stagingDir) : [];
-    for (const id of staged) assertSafeIntegrationId(id);
+    for (const id of staged) {
+      assertSafeIntegrationId(id);
+      // #6087: a plugin cannot ship the built-in browser's id. A restore puts
+      // back only what was stored before, so it is not refused.
+      if (!restoring) assertIntegrationIdNotReserved(id);
+    }
     if (staged.length === 0 && !existsSync(integrationsDir)) return [];
     await mkdir(integrationsDir, { recursive: true });
     const owned: string[] = [];

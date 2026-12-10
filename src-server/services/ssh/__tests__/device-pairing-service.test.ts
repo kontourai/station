@@ -66,7 +66,24 @@ const MAX_RELAY_ALIASES_PER_DEVICE = 8;
  * every pre-archive#1490 `confirmRequest()` call implicitly assumed it was.
  */
 const OPERATOR_APPROVAL: PairingApproval = { kind: 'presented-credential' };
-const FLOOR_APPROVAL: PairingApproval = { kind: 'unauthenticated' };
+const FLOOR_APPROVAL: PairingApproval = {
+  kind: 'unauthenticated',
+  stationAttested: true,
+};
+
+function confirmMatching(
+  service: DevicePairingService,
+  receipt: { requestId: string; matchNumber?: string },
+  approval: PairingApproval,
+  binding?: Parameters<DevicePairingService['confirmRequest']>[2],
+  grant?: Parameters<DevicePairingService['confirmRequest']>[3],
+) {
+  return service.confirmRequest(receipt.requestId, approval, binding, {
+    matchNumber: receipt.matchNumber,
+    mayDeny: true,
+    ...grant,
+  });
+}
 const homes: string[] = [];
 
 describe('manual pairing-code entropy (station#2060)', () => {
@@ -129,7 +146,7 @@ describe('same-device relay credential aliases (station#2386)', () => {
       proof: offer.challenge,
       deviceName: 'Owner browser',
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
     const parent = service.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -248,7 +265,7 @@ describe('same-device relay credential aliases (station#2386)', () => {
       proof: noReadOffer.challenge,
       deviceName: 'Operate-only device',
     });
-    service.confirmRequest(noReadRequest.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, noReadRequest, OPERATOR_APPROVAL);
     const noRead = service.exchange({
       offerId: noReadOffer.offerId,
       proof: noReadOffer.challenge,
@@ -281,7 +298,7 @@ describe('same-device relay credential aliases (station#2386)', () => {
       accountCandidateSessionId: 'provider-session-opaque',
       requireAccountBinding: true,
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL, {
+    confirmMatching(service, request, OPERATOR_APPROVAL, {
       principalId: 'human:deployment:operator',
       kind: 'account',
     });
@@ -725,29 +742,12 @@ function sameOriginBrowser(
   name: string,
   hostIssued = false,
 ) {
-  const offer = service.createOffer({
+  return service.mintDeviceSession({
     endpoint: 'https://station.example.test',
-  });
-  const clientInstanceId = crypto.randomUUID();
-  const request = service.requestPairing({
-    requesterPosition: 'unproven',
-    offerId: offer.offerId,
-    proof: offer.challenge,
     deviceName: name,
-    clientInstanceId,
-    source: 'same-origin',
-  });
-  service.confirmRequest(request.requestId, { kind: 'ui-bootstrap' });
-  return service.exchange({
-    offerId: offer.offerId,
-    proof: offer.challenge,
-    requestId: request.requestId,
-    clientInstanceId,
+    clientInstanceId: crypto.randomUUID(),
     ...(hostIssued
-      ? {
-          locality: 'home-possession' as const,
-          mintKind: 'ui-bootstrap' as const,
-        }
+      ? { locality: 'home-possession', mintKind: 'ui-bootstrap' }
       : {}),
   }).device;
 }
@@ -797,7 +797,7 @@ function pair(
     deviceName: name,
     clientInstanceId,
   });
-  service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+  confirmMatching(service, request, OPERATOR_APPROVAL);
   return {
     offer,
     request,
@@ -834,7 +834,7 @@ function pairTailnet(
     source: 'tailnet',
     requester: { provider: 'tailscale-serve', login },
   });
-  service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+  confirmMatching(service, request, OPERATOR_APPROVAL);
   return {
     offer,
     request,
@@ -889,7 +889,7 @@ describe('DevicePairingService', () => {
     });
 
     expect(() =>
-      service.confirmRequest(pending.requestId, OPERATOR_APPROVAL, {
+      confirmMatching(service, pending, OPERATOR_APPROVAL, {
         principalId: 'human:deployment:operator',
         kind: 'account',
       }),
@@ -1069,7 +1069,7 @@ describe('DevicePairingService', () => {
       proof: offer.challenge,
       deviceName: 'Delegate',
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
     const delegate = service.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -1354,7 +1354,7 @@ describe('DevicePairingService', () => {
       deviceName: 'Home possession',
       source: 'same-origin',
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
     const minted = service.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -1392,7 +1392,7 @@ describe('DevicePairingService', () => {
         deviceName: name,
         source: 'same-origin',
       });
-      service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+      confirmMatching(service, request, OPERATOR_APPROVAL);
       return service.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -1574,7 +1574,7 @@ describe('DevicePairingService', () => {
       proof: offer.challenge,
       deviceName: 'Phone',
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
     const paired = service.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -1703,7 +1703,7 @@ describe('DevicePairingService', () => {
         accountCandidateSessionId: 'verified-session',
         requireAccountBinding: true,
       });
-      service.confirmRequest(request.requestId, OPERATOR_APPROVAL, {
+      confirmMatching(service, request, OPERATOR_APPROVAL, {
         kind: 'account',
         principalId: 'human:deployment:operator',
       });
@@ -1740,7 +1740,7 @@ describe('DevicePairingService', () => {
       clientInstanceId,
       source: 'same-origin',
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
     const second = service.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -1785,7 +1785,7 @@ describe('DevicePairingService', () => {
       deviceName: 'Rotated client instance',
       clientInstanceId: '22222222-2222-4222-8222-222222222222',
     });
-    service.confirmRequest(blockedRequest.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, blockedRequest, OPERATOR_APPROVAL);
 
     expect(() =>
       service.exchange({
@@ -1932,7 +1932,7 @@ describe('DevicePairingService', () => {
       deviceName: 'Pending phone',
     });
 
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
     expect(service.listDevices()).toEqual([]);
 
     advance(1_001);
@@ -2035,7 +2035,7 @@ describe('DevicePairingService', () => {
       return { offer, request };
     };
     const original = requestFor('alice');
-    service.confirmRequest(original.request.requestId, OPERATOR_APPROVAL, {
+    confirmMatching(service, original.request, OPERATOR_APPROVAL, {
       kind: 'account',
       principalId: 'human:deployment:operator',
     });
@@ -2048,7 +2048,7 @@ describe('DevicePairingService', () => {
 
     const alice = requestFor('alice');
     expect(alice.request.deviceName).toBe('Shared browser');
-    service.confirmRequest(alice.request.requestId, OPERATOR_APPROVAL, {
+    confirmMatching(service, alice.request, OPERATOR_APPROVAL, {
       kind: 'account',
       principalId: 'human:deployment:operator',
     });
@@ -2091,7 +2091,7 @@ describe('DevicePairingService', () => {
         return { offer, pending };
       };
       const first = request(true);
-      service.confirmRequest(first.pending.requestId, OPERATOR_APPROVAL, {
+      confirmMatching(service, first.pending, OPERATOR_APPROVAL, {
         kind: 'account',
         principalId: 'human:deployment:operator',
       });
@@ -2103,8 +2103,9 @@ describe('DevicePairingService', () => {
       });
       const second = request(false);
       expect(second.pending.deviceName).toBe('Shared browser (2)');
-      service.confirmRequest(
-        second.pending.requestId,
+      confirmMatching(
+        service,
+        second.pending,
         OPERATOR_APPROVAL,
         mode === 'personal'
           ? undefined
@@ -2184,8 +2185,8 @@ describe('DevicePairingService', () => {
     const account = request();
     expect(personal.pending.deviceName).toBe('Shared browser');
     expect(account.pending.deviceName).toBe('Shared browser');
-    service.confirmRequest(personal.pending.requestId, OPERATOR_APPROVAL);
-    service.confirmRequest(account.pending.requestId, OPERATOR_APPROVAL, {
+    confirmMatching(service, personal.pending, OPERATOR_APPROVAL);
+    confirmMatching(service, account.pending, OPERATOR_APPROVAL, {
       kind: 'account',
       principalId: 'human:deployment:operator',
     });
@@ -2221,7 +2222,7 @@ describe('DevicePairingService', () => {
       deviceName: 'Casey phone',
       clientInstanceId: '11111111-1111-4111-8111-111111111111',
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
 
     expect(() =>
       service.exchange({
@@ -2245,7 +2246,7 @@ describe('DevicePairingService', () => {
       proof: offer.challenge,
       deviceName: 'Legacy phone',
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
 
     expect(() =>
       service.exchange({
@@ -2424,7 +2425,7 @@ describe('DevicePairingService', () => {
       proof: offerA.challenge,
       deviceName: 'Mac · Chrome',
     });
-    service.confirmRequest(requestA.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, requestA, OPERATOR_APPROVAL);
 
     const offerB = service.createOffer({
       endpoint: 'https://station.example.test',
@@ -2674,7 +2675,7 @@ describe('DevicePairingService', () => {
       proof: offer.challenge,
       deviceName: 'Racing phone',
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
     const exchange = () =>
       service.exchange({
         offerId: offer.offerId,
@@ -2907,7 +2908,7 @@ describe('DevicePairingService', () => {
       });
       expect(request.scope).toBe(readOnlyScope);
 
-      service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+      confirmMatching(service, request, OPERATOR_APPROVAL);
       const result = service.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -2935,7 +2936,7 @@ describe('DevicePairingService', () => {
         proof: offer.challenge,
         deviceName: 'Read-only phone',
       });
-      service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+      confirmMatching(service, request, OPERATOR_APPROVAL);
 
       expect(() =>
         service.exchange({
@@ -3043,7 +3044,7 @@ describe('DevicePairingService', () => {
         proof: offer.challenge,
         deviceName: 'Read-only phone',
       });
-      service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+      confirmMatching(service, request, OPERATOR_APPROVAL);
       service.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -3081,7 +3082,7 @@ describe('DevicePairingService', () => {
         proof: offer.challenge,
         deviceName: 'Peer: box-b',
       });
-      service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+      confirmMatching(service, request, OPERATOR_APPROVAL);
       const result = service.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -3185,7 +3186,7 @@ describe('DevicePairingService', () => {
         deviceName: 'Same-origin browser',
         source: 'same-origin',
       });
-      service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+      confirmMatching(service, request, OPERATOR_APPROVAL);
       const result = service.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -3227,7 +3228,7 @@ describe('DevicePairingService', () => {
           displayName: 'Casey',
         },
       });
-      service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+      confirmMatching(service, request, OPERATOR_APPROVAL);
       const result = service.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -3380,14 +3381,15 @@ describe('confirmRequest approval guard (station#1490)', () => {
         ?.scope,
     ).toBe('orchestration:read');
     expect(() =>
-      service.confirmRequest(
-        access.requestId,
+      confirmMatching(
+        service,
+        access,
         OPERATOR_APPROVAL,
         { principalId: LOCAL_OPERATOR_PRINCIPAL_ID, kind: 'account' },
         { scope: 'orchestration:read orchestration:operate' },
       ),
     ).toThrow();
-    service.confirmRequest(access.requestId, OPERATOR_APPROVAL, {
+    confirmMatching(service, access, OPERATOR_APPROVAL, {
       principalId: LOCAL_OPERATOR_PRINCIPAL_ID,
       kind: 'account',
     });
@@ -3429,13 +3431,11 @@ describe('confirmRequest approval guard (station#1490)', () => {
       'orchestration:read orchestration:operate terminal:operate approval:full-access',
     );
 
-    expect(() =>
-      service.confirmRequest(access.requestId, FLOOR_APPROVAL),
-    ).toThrowError(
+    expect(() => confirmMatching(service, access, FLOOR_APPROVAL)).toThrowError(
       expect.objectContaining({ code: 'approval_requires_operator' }),
     );
     expect(
-      service.confirmRequest(access.requestId, FLOOR_APPROVAL, undefined, {
+      confirmMatching(service, access, FLOOR_APPROVAL, undefined, {
         scope: 'orchestration:read orchestration:operate terminal:operate',
       }).status,
     ).toBe('confirmed');
@@ -3458,8 +3458,9 @@ describe('confirmRequest approval guard (station#1490)', () => {
     );
     for (const scope of ['orchestration:read coding:exec', '', 'nonsense'])
       expect(() =>
-        service.confirmRequest(
-          access.requestId,
+        confirmMatching(
+          service,
+          access,
           { kind: 'presented-credential' },
           undefined,
           { scope },
@@ -3473,8 +3474,9 @@ describe('confirmRequest approval guard (station#1490)', () => {
       scope: 'orchestration:read orchestration:operate',
     });
     expect(() =>
-      service.confirmRequest(
-        delegation.requestId,
+      confirmMatching(
+        service,
+        delegation,
         { kind: 'presented-credential' },
         undefined,
         { scope: 'orchestration:read' },
@@ -3486,9 +3488,7 @@ describe('confirmRequest approval guard (station#1490)', () => {
     const { service } = harness();
     const access = accessRequest(service, 'unproven');
 
-    expect(() =>
-      service.confirmRequest(access.requestId, FLOOR_APPROVAL),
-    ).toThrowError(
+    expect(() => confirmMatching(service, access, FLOOR_APPROVAL)).toThrowError(
       expect.objectContaining({ code: 'approval_requires_operator' }),
     );
     // The refusal must leave the request approvable by someone else, not
@@ -3516,9 +3516,9 @@ describe('confirmRequest approval guard (station#1490)', () => {
     const { service } = harness();
     const access = accessRequest(service, 'unproven');
 
-    expect(
-      service.confirmRequest(access.requestId, OPERATOR_APPROVAL).status,
-    ).toBe('confirmed');
+    expect(confirmMatching(service, access, OPERATOR_APPROVAL).status).toBe(
+      'confirmed',
+    );
     expect(
       service.exchange({
         offerId: access.offerId,
@@ -3528,18 +3528,13 @@ describe('confirmRequest approval guard (station#1490)', () => {
     ).toBe('Tunnel probe');
   });
 
-  test('still lets an unauthenticated caller approve a device that reached this Station from off-box', () => {
+  test('an attested caller can approve a device that reached this Station from off-box', () => {
     const { service } = harness();
-    // The primary journey: a phone on the LAN opens Station's own UI and asks
-    // for access; the operator approves from an unenrolled browser at the
-    // machine, presenting nothing. Note the grant is the unscoped default —
-    // this is also the regression guard for refusing that journey on
-    // provenance or scope grounds.
     const access = accessRequest(service, 'off-box', 'Casey phone');
 
-    expect(
-      service.confirmRequest(access.requestId, FLOOR_APPROVAL).status,
-    ).toBe('confirmed');
+    expect(confirmMatching(service, access, FLOOR_APPROVAL).status).toBe(
+      'confirmed',
+    );
     expect(
       service.exchange({
         offerId: access.offerId,
@@ -3549,7 +3544,7 @@ describe('confirmRequest approval guard (station#1490)', () => {
     ).toBe(DEFAULT_GRANT_PAIRING_SCOPE);
   });
 
-  test('still lets an unauthenticated caller approve the scanned pairing-code journey', () => {
+  test('an attested caller can approve a scanned pairing-code request from off-box', () => {
     const { service } = harness();
     const offer = service.createOffer({
       endpoint: 'https://station.example.test',
@@ -3563,9 +3558,9 @@ describe('confirmRequest approval guard (station#1490)', () => {
       requesterPosition: 'off-box',
     });
 
-    expect(
-      service.confirmRequest(request.requestId, FLOOR_APPROVAL).status,
-    ).toBe('confirmed');
+    expect(confirmMatching(service, request, FLOOR_APPROVAL).status).toBe(
+      'confirmed',
+    );
   });
 
   test('refuses an unauthenticated approval of a pairing-code request of unproven origin', () => {
@@ -3586,7 +3581,7 @@ describe('confirmRequest approval guard (station#1490)', () => {
     });
 
     expect(() =>
-      service.confirmRequest(request.requestId, FLOOR_APPROVAL),
+      confirmMatching(service, request, FLOOR_APPROVAL),
     ).toThrowError(
       expect.objectContaining({ code: 'approval_requires_operator' }),
     );
@@ -3603,7 +3598,7 @@ describe('confirmRequest approval guard (station#1490)', () => {
       kind: 'operator-was-here',
     } as unknown as PairingApproval;
     expect(() =>
-      service.confirmRequest(access.requestId, unknownApproval),
+      confirmMatching(service, access, unknownApproval),
     ).toThrowError(
       expect.objectContaining({ code: 'approval_requires_operator' }),
     );

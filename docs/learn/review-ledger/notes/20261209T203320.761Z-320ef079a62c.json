@@ -1,0 +1,9 @@
+{
+  "revision": "70105d4b03d6331a9afbbc9a671eda2ca65e8378",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Checked the linked Terminal socket operator transport. The API reference edit is confined to the device invitation section, and the Terminal transport and authorization contract still matches this design.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the linked source API and the integration evidence table. The correction to the device invitation approval mode leaves their API entry points and verification guidance accurate.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

@@ -7,6 +7,7 @@ import {
   expressionReadsCredential,
   FAST_CHECKS_JOB_TIMEOUT_MINUTES,
   findingKey,
+  legacyActionlintSources,
   PNPM_JS_SETUP_STEP,
   PNPM_SETUP_ACTION,
   PNPM_SETUP_NATIVE_GUARD,
@@ -5780,13 +5781,46 @@ describe('landing policy revision and credential binding', () => {
     return {
       file: entry.file,
       document: structuredClone(entry.document) as {
-        jobs: Record<string, { steps: ParsedWorkflowStep[] }>;
+        jobs: Record<
+          string,
+          {
+            steps: ParsedWorkflowStep[];
+            permissions?: Record<string, string>;
+            concurrency?: Record<string, string | boolean>;
+          }
+        >;
       },
     };
   }
 
   test('admits the reviewed workflow-revision checkout topology', () => {
     expect(persistentRunnerPolicyFindings([fixture()])).toEqual([]);
+  });
+
+  test('rejects granting the dequeue workflow write access to commit statuses', () => {
+    const entry = fixture();
+    const permissions = entry.document.jobs.dequeue.permissions;
+    if (!permissions) throw new Error('Expected dequeue job permissions');
+    permissions.statuses = 'write';
+    expect(persistentRunnerPolicyFindings([entry])).toContainEqual({
+      file: entry.file,
+      jobId: 'arm',
+      message:
+        'landing automation must retain its exact reviewed trusted-base credential topology',
+    });
+  });
+
+  test('refuses a dequeue concurrency change before adapting the workflow for older actionlint', () => {
+    const entry = fixture();
+    expect(legacyActionlintSources([entry])[0].source).not.toContain(
+      'queue: max',
+    );
+    const concurrency = entry.document.jobs.dequeue.concurrency;
+    if (!concurrency) throw new Error('Expected serialized dequeue workflow');
+    concurrency.group = 'separate-retry-group';
+    expect(() => legacyActionlintSources([entry])).toThrow(
+      /Unreviewed FIFO job dequeue/,
+    );
   });
 
   test.each([

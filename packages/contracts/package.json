@@ -27,6 +27,7 @@
   "exports": {
     "./delegation-group": "./src/delegation-group.ts",
     "./ensemble": "./src/ensemble.ts",
+    "./setup-bundle": "./src/setup-bundle.ts",
     "./peer-chat": "./src/peer-chat.ts",
     "./managed-policy": "./src/managed-policy.ts",
     "./managed-policy-engines": "./src/managed-policy-engines.ts",
@@ -152,6 +153,7 @@
     "./live-activity": "./src/live-activity.ts",
     "./live-surface": "./src/live-surface.ts",
     "./managed-model-binding": "./src/managed-model-binding.ts",
+    "./match-number-display": "./src/match-number-display.ts",
     "./mcp-app-display-mode": "./src/mcp-app-display-mode.ts",
     "./model-inventory": "./src/model-inventory.ts",
     "./notification": "./src/notification.ts",
@@ -224,6 +226,7 @@
     "./provider": "./src/provider.ts",
     "./orchestration": "./src/orchestration.ts",
     "./scheduler": "./src/scheduler.ts",
+    "./standing-agents": "./src/standing-agents.ts",
     "./task-graph": "./src/task-graph.ts",
     "./task-resume": "./src/task-resume.ts",
     "./tenancy": "./src/tenancy.ts",

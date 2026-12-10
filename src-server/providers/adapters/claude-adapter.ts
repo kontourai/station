@@ -45,6 +45,7 @@ import {
   SYSTEM_PROMPT_CAPABILITY_ID,
 } from '@kontourai/station-contracts/provider';
 import {
+  AGENT_STATION_TOOLS_UNAVAILABLE_CODE,
   CONFINED_FULL_ACCESS_UNAVAILABLE_CODE,
   CONFINED_NETWORK_DENIED_CODE,
 } from '@kontourai/station-contracts/provider-failure';
@@ -883,6 +884,8 @@ type ClaudeSessionRecord = {
   coordinatorControlState?: 'pending' | 'ready' | 'uncertain';
   coordinatorControlExpected?: readonly string[];
   coordinatorControlGeneration?: number;
+  /** Station tools from chat: a failed live add is not retried in this Session. */
+  agentStationControlState?: 'adding' | 'failed';
   coordinatorKnowledgeGeneration?: number;
   stationControlBuiltin: boolean;
   /** #4769: the start's plan restricted the network. */
@@ -1302,6 +1305,13 @@ export interface ClaudeAdapterOptions {
   coordinatorGenerationForSession?: (threadId: string) => number;
   /** Re-resolve the designated Agent's selected, canonical Station Control server. */
   resolveCoordinatorStationControl?: (
+    threadId: string,
+  ) => Promise<ResolvedAgentToolServer | undefined>;
+  /**
+   * Station tools from chat: the Station Control server a person's running
+   * Session should gain because its Agent now attaches it, or undefined.
+   */
+  resolveAgentStationControl?: (
     threadId: string,
   ) => Promise<ResolvedAgentToolServer | undefined>;
   /** Separate, designation-scoped in-process credential for a live refresh. */
@@ -3334,6 +3344,12 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     if (this.options.isCoordinatorSession?.(input.threadId)) {
       await this.ensureCoordinatorControl(record);
       this.refuseSendWhileTurnOwed(record);
+    } else if (
+      this.options.resolveAgentStationControl &&
+      !record.mcpServers['station-control']
+    ) {
+      await this.ensureAgentStationControl(record);
+      this.refuseSendWhileTurnOwed(record);
     }
     return this.dispatchTurn(record, input, crypto.randomUUID());
   }
@@ -3475,6 +3491,120 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       throw refuse();
     if (!this.options.isCoordinatorSession?.(threadId)) throw refuse();
     record.coordinatorControlState = 'ready';
+    this.publishStationControlDelivered(record);
+  }
+
+  /**
+   * Station tools from chat: before a turn, a person's Session whose Agent
+   * now attaches Station Control gains it in place, through the same SDK
+   * server swap the coordinator refresh uses and the same per-Session
+   * credential a start creates. Unlike the coordinator, this never refuses the
+   * send: a live add that cannot be confirmed leaves the Session as it was,
+   * says so once, and is not tried again; a new chat starts with the tools.
+   */
+  private async ensureAgentStationControl(
+    record: ClaudeSessionRecord,
+  ): Promise<void> {
+    const threadId = record.session.threadId;
+    const resolve = this.options.resolveAgentStationControl;
+    if (
+      !resolve ||
+      record.agentStationControlState ||
+      record.mcpServers['station-control']
+    )
+      return;
+    if (
+      typeof record.query.setMcpServers !== 'function' ||
+      typeof record.query.mcpServerStatus !== 'function'
+    )
+      return;
+    let control: ResolvedAgentToolServer | undefined;
+    try {
+      control = await coordinatorMcpDeadline(resolve(threadId));
+    } catch {
+      return;
+    }
+    if (
+      !control ||
+      builtinStationApiServerId(control.id, toPassthroughToolDef(control)) !==
+        'station-control' ||
+      record.mcpServers['station-control'] ||
+      record.agentStationControlState
+    )
+      return;
+    // Fence concurrent turns before the first SDK request.
+    record.agentStationControlState = 'adding';
+    const fail = () => {
+      record.agentStationControlState = 'failed';
+      this.publish({
+        eventId: crypto.randomUUID(),
+        provider: this.provider,
+        threadId,
+        createdAt: new Date().toISOString(),
+        method: 'runtime.warning',
+        severity: 'warning',
+        code: AGENT_STATION_TOOLS_UNAVAILABLE_CODE,
+        message:
+          'Station could not add Station tools to this chat. A new chat with this Agent starts with them.',
+      });
+    };
+    try {
+      const existing = await coordinatorMcpDeadline(
+        record.query.mcpServerStatus(),
+      );
+      // A same-named server from another configuration source is not ours.
+      if (existing.some((entry) => entry.name === 'station-control'))
+        return fail();
+      const agentSelected = control.disabledTools?.length
+        ? (control.allowedTools ?? control.toolNames ?? []).filter(
+            (name) => !control.disabledTools!.includes(name),
+          )
+        : control.allowedTools;
+      // #4769: as at the start, a restricted session keeps its narrow set.
+      const selected = record.networkRestricted
+        ? restrictedNetworkStationControlTools(agentSelected)
+        : agentSelected;
+      const instance = this.options.createInProcessStationControl?.(
+        threadId,
+        record.tenantExecutionContext,
+        selected,
+      );
+      if (!instance) return fail();
+      const next = {
+        ...record.mcpServers,
+        'station-control': {
+          type: 'sdk' as const,
+          name: 'station-control',
+          instance: instance as never,
+        },
+      };
+      const result = await coordinatorMcpDeadline(
+        record.query.setMcpServers(next),
+      );
+      if (
+        Object.keys(result.errors).length ||
+        result.removed.length ||
+        !result.added.includes('station-control')
+      )
+        return fail();
+      record.mcpServers = next;
+      record.stationControlBuiltin = true;
+      const status = await coordinatorMcpDeadline(
+        record.query.mcpServerStatus(),
+      );
+      const server = status.find((entry) => entry.name === 'station-control');
+      if (server?.source !== 'sdk' || server.status !== 'connected')
+        return fail();
+    } catch {
+      return fail();
+    }
+    record.agentStationControlState = undefined;
+    this.publishStationControlDelivered(record);
+  }
+
+  /** Record, on the Session's configuration, that Station Control was delivered. */
+  private publishStationControlDelivered(record: ClaudeSessionRecord): void {
+    const threadId = record.session.threadId;
     const previous = record.configuredMetadata?.[
       SESSION_CAPABILITY_DELIVERY_METADATA_KEY
     ] as

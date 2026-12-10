@@ -424,7 +424,11 @@
 
     "src-server/services/automation/automation-intent.ts",
 
-    "src-server/services/automation/__tests__/automation-intent.test.ts"
+    "src-server/services/automation/__tests__/automation-intent.test.ts",
+
+    "packages/contracts/src/setup-bundle.ts",
+
+    "packages/contracts/src/__tests__/setup-bundle.test.ts"
   ],
 
   "checks": [

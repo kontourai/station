@@ -7,6 +7,7 @@ import {
   ResponsiveSurfaceActions,
 } from '../../components/ResponsiveDialogSurface';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
+import type { AppPlacement } from './appPlacement';
 import { InstallPluginModal } from './InstallPluginModal';
 import { InstallPreviewExtensionAccess } from './InstallPreviewExtensionAccess';
 import { InstallPreviewModal } from './InstallPreviewModal';
@@ -93,7 +94,11 @@ export function PluginModalStack({
   onCloseFolderPicker: () => void;
   onClosePreview: () => void;
   onToggleSkip: (key: string) => void;
-  onConfirmInstall: (dataPolicy?: 'preserve' | 'retain-and-reset') => void;
+  onConfirmInstall: (
+    dataPolicy?: 'preserve' | 'retain-and-reset',
+    agentEngines?: Record<string, string | null>,
+    placement?: AppPlacement,
+  ) => void;
   onCancelRemove: () => void;
   onConfirmRemove: (name: string) => void;
   onCloseLayoutAssignment: () => void;

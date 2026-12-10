@@ -11,6 +11,7 @@ import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
 import {
   allocateLiveStation,
+  requestGuestBrowserAccess,
   startStation,
   stationRootForLiveHome,
   stopStation,
@@ -144,7 +145,7 @@ test.describe
         await guest
           .getByRole('button', { name: 'Request access for this browser' })
           .click();
-        await guest.getByRole('button', { name: 'Request access' }).click();
+        const pairingRequest = await requestGuestBrowserAccess(guest);
 
         const deadline = Date.now() + 15_000;
         let requestId = '';
@@ -167,13 +168,16 @@ test.describe
           if (!requestId)
             await new Promise((resolve) => setTimeout(resolve, 100));
         }
-        expect(requestId).not.toBe('');
+        expect(requestId).toBe(pairingRequest.requestId);
         const confirmation = await fetch(
           `${live.api}/api/pairing/requests/${encodeURIComponent(requestId)}/confirm`,
           {
             method: 'POST',
             headers: operatorHeaders,
-            body: JSON.stringify({ bindAccountIdentity: true }),
+            body: JSON.stringify({
+              bindAccountIdentity: true,
+              matchNumber: pairingRequest.matchNumber,
+            }),
           },
         );
         expect(confirmation.status).toBe(200);

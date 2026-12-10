@@ -6,7 +6,14 @@ import {
   useNotificationActionMutation,
   useNotificationsQuery,
 } from '@kontourai/station-sdk';
-import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
 
 /** How long a dismissed row stays undoable before it commits. */
@@ -622,7 +629,9 @@ function useClickOutside(
   dropdownRef: RefObject<HTMLDivElement | null>,
   onClose: () => void,
 ) {
-  useEffect(() => {
+  // A lazy reveal can paint before passive effects run. Arm dismissal
+  // before that paint so the first outside press is handled.
+  useLayoutEffect(() => {
     if (!isOpen) return;
     const handleClickOutside = (event: MouseEvent) => {
       if (

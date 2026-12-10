@@ -3,6 +3,7 @@ import type { ChatHostImageSource } from './chat-host-images.js';
 import type { ChildWorkDelta } from './child-work.js';
 import type { ClaudeArtifactLink } from './claude-artifact.js';
 import type { ClientOrigin } from './client-origin.js';
+import type { CoordinatorForegroundTurnContext } from './coordinator.js';
 import type { CustomAppearanceProposalReference } from './custom-appearance.js';
 import type { HtmlReplyReference } from './html-reply.js';
 import type { PrincipalRef } from './principal.js';
@@ -530,7 +531,9 @@ export function turnResourceAdmissionIntent(event: {
     : 'queued_background';
 }
 
-export interface TurnStartedEvent extends CanonicalRuntimeEventBase {
+export interface TurnStartedEvent
+  extends CanonicalRuntimeEventBase,
+    CoordinatorForegroundTurnContext {
   method: 'turn.started';
   turnId: string;
   prompt?: SpillableText;

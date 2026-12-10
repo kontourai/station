@@ -445,6 +445,7 @@ const SURFACE_COMMANDS = [
   'notifications',
   'monitoring',
   'schedule',
+  'setup-bundle',
   'automation',
   'runs',
   'review',
@@ -1086,6 +1087,7 @@ function buildProgram(
       });
     }
     await start({
+      safeMode: args.includes('--safe-mode'),
       serverPort: lifecycleArgs.serverPort,
       uiPort: lifecycleArgs.uiPort,
       consentPort: lifecycleArgs.consentPort,

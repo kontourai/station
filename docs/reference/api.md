@@ -123,23 +123,90 @@ The transcript is never edited. See
 
 ## Worktree output settlement
 
+### Kept Project worktrees
+
+`GET /api/projects/:slug/worktrees` uses Project and Session read authority.
+A paired device needs `orchestration:read`. A signed-in Project member can
+read their chat worktrees on an account-bound device. Agents and Station
+Control callers receive a 404. The response is
+`{success: true, data: {kept, unrecorded, repositories, inventoryLimited, unrecordedLimited?}}`.
+
+- `kept` contains `conversationId`, `title`, `branch`, `path`,
+  `lastActivityAt`, `turnRunning`, `folderState`, `discardPending`, and
+  `canDiscard`. The latter reflects the caller's Session mutation authority
+  and operate scope. Account-bound devices have read access to this view.
+  The folder state is `present`, `missing`, `unread`, or
+  `not-checked` when Station reached the Git listing cap or could not find
+  the recorded repository.
+  It is newest first. Stopped Sessions still appear while their worktrees are
+  kept. Task-owned, isolated delegated writer, and settled worktrees are excluded.
+- `unrecorded` contains `path`, `folderName`, and a nullable `branch` and
+  `removeCommand`. Only the owner of a personal Station receives these rows.
+  Station excludes the main checkout, Project folders and their nested
+  checkouts, checkouts containing a chat's recorded working folder, and
+  checkouts containing the Station home or process working folder. It also
+  excludes names used for reviews or provisioned worktrees. Both command
+  paths must use only letters, combining marks, decimal digits, spaces,
+  `. _ + @ , = ~ : / -`, or backslashes on Windows. Other paths appear
+  without a copyable command.
+- `repositories` gives each checked repository's `path`, `truncated` flag,
+  and `unread` flag. Station checks up to 256 Git entries per repository. One
+  failed repository read leaves its affected rows unreadable and the rest visible.
+- `inventoryLimited` marks an incomplete kept list. When present,
+  `unrecordedLimited` means Station withheld other linked checkouts because
+  it could not check all protected folders.
+
+Use the Session settlement route to inspect or discard a recorded worktree.
+
+### Session worktree settlement
+
 `GET /api/orchestration/sessions/:threadId/worktree-settlement` returns
-`{success:true, data:{settlement}}`: the Session's one
+`{success:true, data:{settlement, worktree}}`: the one
 [`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts),
-or `null`. It uses Session read authority and the orchestration read scope.
+or `null`, and the worktree the conversation holds (`{path, branch, baseRef,
+createdAt}`), or `null` when it has none of its own. It uses Session read
+authority and the orchestration read scope. With `?inspect=1`, for a person
+and while no settlement is settled (none, or a discard that did not finish),
+`data.inspection` says what a discard would lose now
+(`WorktreeDiscardInspection`): `missing`, `left-behind` for a folder still on
+disk after a failed discard, `unreadable` with a detail, or
+`present` with the branch `head`, `uncommittedChanges`, `ignoredFiles` (the
+ignored paths a removal deletes), `commitsNotOnBase` (`null` when the branch
+has commits and the base names no branch to compare with), `baseBranch`,
+`turnRunning` and `branchCheckedOutElsewhere`. That read runs Git, one at a
+time for a Session; the plain read does not. When Git holds submodule data for
+the worktree, inspection returns `containsSubmodules: true` and a
+server-authored `blockedDetail`. A running turn or a branch checked out
+elsewhere also has a `blockedDetail`. When the folder itself is gone,
+`missing` includes `folderMissing: true` and the branch `head` if available.
+Use that head as `expectedHead` when confirming or finishing a discard.
+`nothingLeftToDiscard: true` means the folder, its Git record, and the
+branch are absent and there is no pending discard to finish.
+
+A conversation's worktree belongs to its first Session, whose id is the
+conversation's. Any Session of the conversation names it in the path: a later
+Session's id resolves to that owner, the record is kept under the owner, and
+the caller needs authority over both.
 
 `POST` to the same path settles it once. It requires an authenticated person
 with Session mutation authority and the orchestration operate scope; agent
 callers are refused. The strict body is one of
-`{requestKey, outcome:'discarded', acceptUncommittedLoss?}`,
+`{requestKey, outcome:'discarded', acceptUncommittedLoss?, expectedHead?}`,
 `{requestKey, outcome:'kept'}` or
 `{requestKey, outcome:'released', pullRequest:{provider, host, repository:{owner, name}, ref}}`.
 `requestKey` is 1–128 characters of `A-Z a-z 0-9 . _ : -`. A body that names
-an `actor` is refused with 400: the actor is the request's principal. The
+an `actor` is refused with 400: the actor is the request's principal.
+`expectedHead` is the commit id the person was shown; a branch whose head is
+another commit is refused with `branch-moved` and nothing is removed. The
 Session must have started in a worktree of its own, and no turn may be running
 in it. A discard removes files the repository ignores without
 `acceptUncommittedLoss`; the record counts the ignored paths `git status`
-listed (`ignoredEntries`). A discard is refused while the branch has moved on
+listed (`ignoredEntries`). When the folder is already gone at inspection,
+the record carries `folderAlreadyMissing: true`; its last uncommitted state
+and ignored files could not be read. If Git still lists the worktree,
+Station clears that entry with `git worktree remove`. A worktree with
+submodule data is refused even when the folder is missing or
+`acceptUncommittedLoss` is true. A discard is refused while the branch has moved on
 or another checkout has it; only when it completes an earlier discard whose
 worktree is already gone does it keep the branch in those cases, and the
 record says so (`branchKept`). A `kept` base must name a local or
@@ -149,20 +216,34 @@ detached checkout, a tag or a commit id is refused. The cleanup record's
 `afterCleanup` reports what was observed gone afterwards, not who removed it.
 
 A new record answers 201 with `data:{status:'recorded', settlement}`; a replay
-of the same request key and request, or a discard that completed an earlier
-half-done one, answers 200 with `status:'existing'`. Session authority is
+of the same request key and request, a discard that completed an earlier
+half-done one, or a discard requested after another person already recorded
+it, answers 200 with `status:'existing'`. Session authority is
 checked again after Station's Git and forge reads, immediately before anything
 is recorded or removed. A refusal answers 409 (404 for a Session without its
 own worktree, or `authority-changed`) with a `code` such as
 `already-settled`, `request-key-mismatch`, `settlement-pending`,
-`session-running`, `uncommitted-changes`, `branch-checked-out-elsewhere`,
-`branch-moved`, `worktree-path-not-a-directory`, `worktree-replaced`,
+`session-running`, `uncommitted-changes`, `worktree-has-submodules`,
+`branch-checked-out-elsewhere`,
+`branch-moved`, `removal-failed`, `folder-left-behind`,
+`worktree-path-not-a-directory`, `worktree-replaced`,
 `repository-missing`, `base-detached`, `base-is-session-branch`,
 `base-does-not-contain-head`, `no-new-commits`, `pull-request-mismatch` or
 `task-owned-worktree`, and the record in the way when there is one. A refusal
-records and removes nothing. Outcomes, evidence and crash behavior are described in
+records and removes nothing, with one exception. Discard refusals with
+`details.kind: 'worktree-discard-refusal'` have a host-authored sentence for
+display in the dialog. With `removal-failed`,
+Git refused, could not finish, or was interrupted by a signal. The reply
+describes what happened and the discard stays pending. Git can drop its
+record while files remain, or delete the folder while its record remains.
+If the folder is still on disk and Git no longer lists it, the next
+inspection reports `left-behind` and the discard answers `folder-left-behind`.
+The inspection reports a missing folder as `missing`, and a discard can
+finish it. Unhandled failures return 500.
+Outcomes, evidence and crash behavior are described in
 [worktree output settlement](../design/isolated-agent-runs.md#worktree-output-settlement).
-No SDK or CLI command calls this route yet.
+The SDK's `worktree-settlement` client reads this route and sends a discard;
+no CLI command calls it.
 
 This reference explains selected HTTP route families and their current owners.
 It is not a complete endpoint inventory. Request examples use illustrative IDs;
@@ -304,6 +385,18 @@ does not execute HTML on the app origin. Deleting the publishing Session removes
 its page bytes. See [visual replies](../user/html-replies.md) for limits,
 engine approval behavior and physical-deletion semantics.
 
+With the default-off `html-reply-choices` Feature Preview enabled, render
+accepts an optional `choices` array of `{id, label, summary?}` records. A
+page read returns `interactive: true`, any retained choices in `data.choices`,
+and the artifact destinations available to the requester in `actions`. The
+existing `POST /api/board/pin` accepts `{reference, htmlReply}`; the existing
+`POST /api/tasks/:taskId/outputs` accepts `{htmlReply}`. In both, `htmlReply`
+is the publishing Session and page reference, and the server rechecks the
+source and destination. Ordinary widget pins reject names beginning with
+`html-reply:`. With the preview off, the new write forms answer
+404 with `feature_preview_disabled`. Kept Task outputs download as
+attachments. See the [sandbox decision](../decisions/html-replies.md).
+
 ## Personal preferences
 
 `GET /api/me/preferences` reads the verified person's preferences on this
@@ -410,8 +503,17 @@ member admitted to the Project reads it too, with only their own values,
 because the start applies the same approval layer to their chats; any other
 caller gets 404. A member's composer does not see the Project's model fields,
 so for a member `fixed` means the Agent's own model chain; `last-used` still
-uses the member's own recorded model. The composer only displays this view
-("Set when the chat starts" until it is read) and never waits for it to send.
+uses the member's own recorded model. The composer shows “Set when the chat
+starts” until it reads the approval default. The first send can resolve
+approval even without a cached answer.
+
+For Projects that resolve to worktree mode, `worktreeBase` is `commit` when
+HEAD resolves to a commit and `no-commits` when it does not, as with a new
+repository or an orphan branch. `unchecked` covers a folder without a
+repository, a read that is refused or fails, a busy repository, and a read
+that reaches its deadline. Shared workspace mode and shared member reads
+omit the field. The composer blocks Start on `no-commits` when the draft runs
+on this Station and rechecks while the blocked composer is visible.
 
 The person's personal per-engine approval default is queued for a chat's
 first send as before (with its account namespace, so offline replay and
@@ -2491,6 +2593,10 @@ is never execution or resource-read authority.
 `{success: true}`. The handler saves the definition disabled; creation does not
 automatically connect or enable it. Submitted `env` values enter the service's
 secret-environment write path instead of being echoed as ordinary read data.
+The id `station-browser` is reserved for the built-in browser tools: creating
+an integration with it, or changing one through `PUT /integrations/:id`, returns
+400 with an error that names the reserved id
+([browser tools](browser-and-devices.md#agent-authority-and-human-input)).
 
 ### Get Integration
 
@@ -2661,9 +2767,16 @@ POST /agents/:slug/tools
 **Request Body**:
 ```json
 {
-  "toolId": "files"
+  "toolId": "files",
+  "mcpLoading": "on-demand"
 }
 ```
+
+`mcpLoading` is optional (`"on-demand"` or `"always"`). It sets the Agent's
+`tools.mcpLoading` only when the Agent has none yet; a preference the Agent
+already chose is kept, and any other value is a 400. The chat's **Add Station
+tools** action sends `station-control` with `"on-demand"`. A host older than
+this field ignores it and only attaches the server.
 
 **Response**:
 ```json
@@ -2859,6 +2972,32 @@ A pane whose every mode needs a project, task or other context answers 400 with
 `code: "feature_preview_disabled"` and writes nothing. Hosts that serve it
 advertise the `pluginPaneApps` capability flag.
 
+### Add a plugin layout as an app
+
+```http
+POST /api/me/layouts/from-plugin-layout
+```
+
+```json
+{ "plugin": "enterprise-layout", "layoutSlug": "enterprise" }
+```
+
+Creates the caller's own Board from an installed plugin's layout (#5462). The
+Board keeps the layout's name, icon, tabs, default and available agents,
+required providers and skills, and records `plugin` and `pluginLayout` in its
+config. `layoutSlug` is optional and picks one of the plugin's layouts; without
+it the plugin's first layout is used. It answers `201` with the Board, or `200`
+with the Board the caller already has for that plugin and layout, so adding
+twice, or adding after a rename, makes one Board. A slug another Board uses is
+numbered past (`enterprise-2`).
+
+A plugin the caller cannot see and a layout that is not installed share one
+404. A layout that needs a repository answers 400 with
+`code: "layout_needs_project"`: add it to a project instead. Extra body fields
+answer 400. While the `pane-apps` Feature Preview is off, the route answers 404
+with `code: "feature_preview_disabled"` and writes nothing. Hosts that serve it
+advertise the `pluginLayoutApps` capability flag.
+
 ### Promote a Board into a project
 
 ```http
@@ -2964,6 +3103,13 @@ marked `(draft)`; the saved dashboard remains unchanged for an existing Board.
 Agent-originated requests cannot use PUT or DELETE to publish/dismiss; the
 `propose_personal_board` tool reaches only the proposal endpoint. The principal
 is never a body field.
+
+Pass `?inspect=surface` on the Board GET to include the accepted surface and
+field-level validation issues for the saved definition and pending proposal.
+An invalid stored definition is returned as null in the parsed view, with
+issues in `inspection.issues`. Add `&revision=<expected>` to report whether that
+revision is current or stale. Inspection uses the same owner check as the
+ordinary read and leaves the Board's revision unchanged.
 
 Definitions have version 1, name, description and at most 24 sections. Live
 sources are Tasks, attention, recent work and Projects; notes and safe HTTP/HTTPS
@@ -5868,6 +6014,13 @@ listed provider declaration are not proof that its runtime contribution is
 active. The [list handler](../../src-server/routes/plugins/plugin-install-routes.ts)
 shows the complete current projection.
 
+A row can also carry `app`, the same `RegistryAppFacts` Apps › Discover reads
+for a catalogue entry (tab names, panes, where it can open, what it brings),
+derived from the installed manifest and layouts, and `capabilities`, the
+manifest's declared capabilities (#5462). Each is absent when the manifest
+declares none or Station could not read it; an older host sends neither, and a
+client treats the absent field as unknown, so neither needs a capability flag.
+
 Each valid row also carries `registryTrust`, read from the selected
 generation's activation plan: `{state: "verified", revision, receipt}` with the
 persisted `RegistryAcquisitionReceipt` (registry entry, registry key digest,
@@ -6110,7 +6263,7 @@ it is not proof that every possible response path was executed.
 
 | Surface | Current disposition |
 | --- | --- |
-| `/api/plugins`, plugin command admission, Project Pane catalog, layout pickers, Registry layouts, Home-role candidates/holder | Projected for the calling principal |
+| `/api/plugins`, plugin command admission, Project Pane catalog, layout pickers, Registry layouts, Home-role candidates/holder, adding a plugin pane or layout to your apps | Projected for the calling principal |
 | Project layout list/detail | Projected with retained user-record text |
 | Plugin update checks/reload, command-effect withdrawal and uncaptured-effect reads, Registry plugin available/installed lists, Registry Agent/integration installed lists | Instance operator only |
 
@@ -6197,6 +6350,18 @@ cover preserve/reset and the observed installed generation. Do not construct
 fake revisions or reuse a preview after its source changes; use the
 [SDK install flow](sdk.md).
 
+Optional `agentEngines` maps a contributed Agent's slug to the engine
+connection it runs on (`null`: Station's own engine). It applies while the
+`plugin-agent-engine-choice` Feature Preview is on, and only to an Agent the
+preview marked with `engine: { defaultConnectionId }`: one whose definition
+names no engine and that has no engine choice recorded. Such an Agent without
+an entry gets `defaultConnectionId`, the engine Station's default Agent uses;
+when that is `null` it stays on Station's engine as before. A connection id
+that is not an enabled engine connection returns 400 before anything is
+installed. The choice is recorded like an engine picked on the Agents page, so
+updates keep it. Clients send the field only when the host advertises the
+`pluginAgentEngines` capability; an older host ignores it.
+
 This route uses the [person-approval predicate](../../src-server/routes/plugins/plugin-person-approval.ts):
 internal agent tools and unconfirmed person-device callers cannot install
 directly. An Agent can propose work for a person to complete. Normal request
@@ -6272,6 +6437,12 @@ install does: 409 `plugin-install-trust-refused` or `plugin-trust-record-newer`,
 and 503 `plugin-trust-records-unavailable`. A registry update answers registry
 refusals as install does too, such as 409 `agent-catalog-ambiguous` or 503
 `agent-catalog-unavailable`.
+
+The update takes no engine choice. With the `plugin-agent-engine-choice`
+Feature Preview on, it gives an Agent that the new version adds, and whose
+definition names no engine, the engine Station's default Agent uses, recorded
+as at [install](#install-plugin). Agents the previous version declared are left
+as they were, and a recorded engine choice is never replaced.
 
 The legacy path can still use git/registry update with a backup and restoration
 on failure. Before either path it runs the install trust migration (#2998); when
@@ -6637,6 +6808,15 @@ Install trust refusals keep the direct install's status and `code` (409
 `plugin-trust-records-unavailable`); this route's text is in `message`. The same
 holds when `POST /api/registry/agents/install` resolves a plugin.
 
+Optional `agentEngines` works as on [install](#install-plugin): with the
+`plugin-agent-engine-choice` Feature Preview on, it picks the engine for each
+contributed Agent the preview (`POST /api/plugins/preview` with `registryId`)
+marked with `engine`, and an Agent without an entry gets `defaultConnectionId`.
+An unknown connection id returns 400 with the reason in `message` before
+anything is installed. Clients send it only when the host advertises
+`pluginRegistryAgentEngines`; a host with only `pluginAgentEngines` drops it
+here.
+
 ### Uninstall Plugin from Registry
 
 `DELETE /api/registry/plugins/:id` resolves installed identity and uses the full
@@ -6991,6 +7171,18 @@ no longer read reads as none, and PUT replaces it without `replace`. Replacing
 or removing a designation withdraws the wakes still queued for the old
 conversation and revokes its designation-derived Station Control and Knowledge
 credentials. Independently authored Agent or Project grants remain separate.
+
+For a person's enabled local coordinator, `POST /api/orchestration/chat` and
+`POST /api/orchestration/chat/:conversationId/continue` accept an optional
+`clientObservation`. It contains the client-reported capture time, omitted
+count, visible Tasks, open approval count and IDs, active runs, visible Boards,
+and route. A malformed snapshot or one exceeding 16 KiB of serialized UTF-8
+JSON returns 400 with `invalid_client_observation`. The snapshot accompanies
+the model input as untrusted context and is recorded on `turn.started`; ordinary
+read and execution authorization still applies. Other turns ignore this field.
+Retrying with the same `clientTurnId` requires the original snapshot.
+Observation-bearing sends use live foreground dispatch, so a busy reply may
+need to be resent after the current turn finishes.
 
 The default-off coordinator-picture preview, which also needs
 `coordinator-session`, adds
@@ -8540,6 +8732,10 @@ follows the same rule.
 The optional `history` contains bounded hourly observations for the selected
 profile. Its `status: unavailable` reports a persistence failure.
 
+`GET /api/connections/:id/quota` reports the engine's active-account quota
+snapshot. It requires `access:manage` before starting the read and before
+returning the result. A caller refused at admission never starts the engine.
+
 Claude and Codex account rows can include a `providerAllowance` object with an
 opaque account key, provider, notice, notice revision, and enabled state. The
 operator can send `providerAllowanceReceipts: { "<account-key>": "<notice-revision>" }`
@@ -9096,10 +9292,10 @@ The daemon resolver checks this node's own Serve configuration against the
 Station API/UI-proxy port. This is configuration evidence, not phone reachability
 or approval; it does not enumerate other tailnet nodes, use allowed origins as
 mapping evidence or change Tailscale settings. The **Connect a device** step lists the
-HTTPS routes below and these Serve origins, and opens a pre-approved code on the
-first one. A pairing code carries a secret and the phone's decoder accepts only
-HTTPS, so cleartext LAN or Tailscale IP routes and loopback are never offered,
-although the offer service itself accepts private-network HTTP.
+HTTPS routes below and these Serve origins, and opens a code for request-time
+approval on the first one. A pairing code carries a secret and the phone's
+decoder accepts only HTTPS, so cleartext LAN or Tailscale IP routes and loopback
+are never offered. The offer service itself accepts private-network HTTP.
 
 `GET /api/system/routes` is a read-tier leaf any paired device may call. It
 answers `{ "environmentId": string, "routes": [{ "kind": "lan" | "tailscale" |
@@ -9113,12 +9309,45 @@ saved Station and still checks each against the public handshake before use
 ([Station routes](../design/station-routes.md),
 [service](../../src-server/services/connections/station-routes.ts)).
 
+Behind the `host-reachability` Feature Preview (otherwise a typed `404`; removal
+stays available while it is off), three pairing leaves explain and fix a
+missing HTTPS route
+([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device),
+[service](../../src-server/services/connections/tailscale-serve-exposure.ts)).
+They carry the authority of creating an invitation: the operator credential, or
+a current credential held on this computer (the desktop local grant or a
+`station open` browser), never an agent; any other caller is `403`.
+
+- `GET /api/pairing/reachability` answers `StationReachability`: `code`
+  (`reachable`, `no-tailscale`, `magicdns-off`, `serve-elsewhere`,
+  `not-published` or `lan-http-only`), an optional `detail`, `listener`
+  (`loopback` or `network`), `tailnetHost`, this Station's `published` Serve
+  origins and `canPublish`. Under managed policy it answers
+  `managedPolicy: true, canPublish: false` without running Tailscale.
+- `POST /api/pairing/reachability/tailnet` maps the first free HTTPS Serve port
+  (443, 8443, 8444, …) to the API port, or reuses a mapping that already proxies
+  to it, then waits until `/.well-known/station/v1` at the new origin reports
+  this `environmentId` (dialling this node's Tailscale address under its
+  MagicDNS name). It answers `201` (or `200` when reused) with
+  `{ origin, configured }`. It never changes a mapping that proxies elsewhere,
+  never enables Funnel, and removes its own mapping when the probe fails.
+  Refusals: `managed_policy` (403); `tailscale_unavailable`, `magicdns_off`,
+  `no_free_port`, `port_taken` and `probe_mismatch` (409); `serve_failed`,
+  `serve_unverified` and `remove_failed` (502); `probe_unreachable` (504). The
+  last two of the 502s mean the address may still be shared and carry
+  `origin` and `teardown`, the command that removes it by hand.
+- `POST /api/pairing/reachability/tailnet/remove` with `{ origin }` turns off a
+  Serve listener that proxies to this Station (`{ status: "removed", origin }`);
+  any other origin is 409 `not_owned`, and a removal Tailscale refuses is 502
+  `remove_failed` with `origin` and `teardown`.
+
 
 `POST /api/pairing/offers` accepts `endpoint`, optional `scope`, and optional
-`approval: "on-create" | "on-request"`. The host CLI and pairing panel send
-`on-create`: creating the invitation approves the selected access, and its
-first recipient can request and exchange it once before expiry without another
-approval. The returned offer retains its existing wire shape; the approval
+`approval: "on-create" | "on-request"`. **Connect a device** sends
+`on-request`, including for a newly published tailnet address. Its recipient
+shows the matching number for the approver to type. The host CLI can send
+`on-create` to approve the selected access at creation. Its first recipient can
+then request and exchange it once before expiry. The returned offer retains its existing wire shape; the approval
 record is private server state. `DELETE /api/pairing/offers/:offerId` cancels it.
 
 The default is `on-request` for older callers and the desktop SSH flow. Public
@@ -9160,7 +9389,22 @@ not admit other Device-management routes or verified-person/account binding.
 Ordinary Device presets do not include the promotion.
 
 Each listed request carries the `scope` the device asked for (or its offer
-carried). A device's public access request
+carried). An authorized approver also sees `numberEntry` with `here` for a
+direct decision or `passkey-page` for entry on the consent origin.
+
+New clients send `"showsMatchNumber": true` on a public access request or a
+claim of a waiting pairing-code offer. A pre-approved offer can still be
+claimed without the declaration. A waiting request without it gets
+`400 update_required`. The requesting device receives a six-digit
+`matchNumber` in the 202 response with `Cache-Control: no-store`.
+
+For direct approval, submit the device's six digits as the string
+`matchNumber` in the `confirm` body. Missing or malformed values leave the
+request pending. A wrong six-digit value ends the request with
+`409 match_number_mismatch`. The requester can read
+`reason: "match_mismatch"` only in the denial for an exchange with that exact
+request's proof. An operator session stages the decision without a number.
+Enter it on the consent origin and confirm with a fresh passkey. A device's public access request
 (`POST /.well-known/station/v1/pairing/access-request`) may name `scope`:
 exactly one of `orchestration:read` (Read-only) or `orchestration:read
 orchestration:operate terminal:operate` (Standard), plus optionally
@@ -9337,7 +9581,7 @@ POST /api/pairing/requests/:requestId/confirm
 ```
 
 ```json
-{ "bindVerifiedIdentity": true }
+{ "bindVerifiedIdentity": true, "matchNumber": "482913" }
 ```
 
 This explicitly approves a **verified Tailscale-person binding** for a pending
@@ -9350,17 +9594,19 @@ Tailnet identity. The server chooses the subject; the body cannot supply one.
 Invalid fields/types return 400 and insufficient authority returns 403. This
 verified-person binding is unavailable in hosted mode (409
 `person_binding_unavailable`). Ordinary personal Device requests can still be
-approved without a body and remain device-only. Account/relay enrollment that
+approved with a matching number and remain device-only. Account/relay enrollment that
 requires an account binding cannot use that ordinary path. The separate
 `bindAccountIdentity` option is mutually exclusive with `bindVerifiedIdentity`.
 
 For browser account binding, `POST /api/pairing/requests/:requestId/account-consent`
 accepts an empty object and requires a current Device-bound operator session.
 It returns `202 step_up_required` with a transaction and consent review URL;
-the POST itself grants nothing. A fresh user-verified passkey on the consent
-origin commits the pinned request and account only after rechecking their state
-and the operator session. The existing `confirm` endpoint remains the host CLI
-path for `bindAccountIdentity`; ordinary unbound approvals are unchanged.
+the POST itself grants nothing. Enter the number on the consent origin and
+confirm with a fresh user-verified passkey. The server commits the pinned
+request and account after rechecking their state and the operator session.
+The `confirm` endpoint remains the host CLI path for `bindAccountIdentity`
+with the matching number. The dedicated provider-verified relay path can
+confirm its own server-marked enrollment without a number.
 
 Host `POST .../confirm` returns `personBindingApproved: true` and the binding
 receipt. The browser's consent decision returns `status: 'approved'`; the
@@ -9884,3 +10130,20 @@ Setup/review/grant JSON fields and failure limits are described in
 A refused/ambiguous operation is not a successful external effect. After review,
 read the artifact again for `review.id`; after an uncertain response, inspect
 retained state instead of creating another publication attempt.
+
+## Portable setup bundles
+
+Personal Station operator API behind **Portable setup bundles**. The routes
+require a current operator principal and return the standard
+`feature_preview_disabled` 404 while the preview is off.
+
+| Method and path | JSON request | Response data |
+| --- | --- | --- |
+| `POST /api/setup-bundles/export` | `{ name, description?, projects?, agents?, skills?, schedules? }` with arrays of names | Portable v1 bundle |
+| `POST /api/setup-bundles/preview` | `{ bundle, conflictPolicy? }` | `digest`, ordered `entries`, and `warnings` |
+| `POST /api/setup-bundles/import` | `{ bundle, conflictPolicy?, expectedPlanDigest? }` | The current plan, `completed` writes, and `complete` |
+
+The request limit is 1 MiB. `conflictPolicy` defaults to `skip`. An import
+with plan conflicts, a mismatched expected digest, or an interrupted batch
+reports `complete: false`. See
+[Setup Bundles](cli.md#setup-bundle).

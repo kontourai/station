@@ -1,0 +1,7 @@
+{
+  "revision": "848c8f857dae08d0dd60ef8ebc5d1cb6ceba1c9b",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Inspected the regenerated Project tool defaults topic. It names the LSP service owner, requires an authorized native Project workspace, and points to the existing configuration reference. The introductory manual and the other shipped topics retain their reviewed text.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

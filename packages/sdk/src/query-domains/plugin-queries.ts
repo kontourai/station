@@ -1,5 +1,6 @@
 import type { PluginLifecycleProposal } from '@kontourai/station-contracts/plugin';
 import { _getApiBase } from '../api';
+import { hasCapability } from '../capability';
 import {
   checkPluginUpdates,
   type InstalledPluginRecord,
@@ -8,6 +9,7 @@ import {
   type PluginUpdateCheckResult,
   previewPluginRecovery,
 } from '../client/plugins';
+import { readPublicStationCapabilities } from '../client/publicStationCapabilities';
 import type { QueryConfig } from '../query-core';
 import { useApiQuery } from '../query-core';
 import type {
@@ -409,5 +411,43 @@ export function usePluginRecoveryPreviewQuery(
       ...config,
       enabled: !!name && (config?.enabled ?? true),
     },
+  );
+}
+
+/**
+ * #5995: whether the host installs a plugin's Agents on the engine chosen in
+ * the install preview (`pluginAgentEngines`). `null`: its handshake could not
+ * be read. An older host ignores the choice, so a client offers it only here.
+ */
+export function usePluginAgentEnginesCapability(enabled = true) {
+  return useApiQuery(
+    ['plugins', 'agent-engines', 'capability'],
+    async () => {
+      const handshake = await readPublicStationCapabilities(
+        await _getApiBase(),
+      );
+      return handshake ? hasCapability(handshake, 'pluginAgentEngines') : null;
+    },
+    { staleTime: 5 * 60_000, retry: false, enabled },
+  );
+}
+
+/**
+ * #6085: whether a registry install (`POST /api/registry/plugins/install`)
+ * applies the engine chosen in the preview (`pluginRegistryAgentEngines`).
+ * `null`: its handshake could not be read.
+ */
+export function usePluginRegistryAgentEnginesCapability(enabled = true) {
+  return useApiQuery(
+    ['plugins', 'registry-agent-engines', 'capability'],
+    async () => {
+      const handshake = await readPublicStationCapabilities(
+        await _getApiBase(),
+      );
+      return handshake
+        ? hasCapability(handshake, 'pluginRegistryAgentEngines')
+        : null;
+    },
+    { staleTime: 5 * 60_000, retry: false, enabled },
   );
 }

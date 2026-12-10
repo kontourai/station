@@ -19,7 +19,6 @@ import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { StatusSummary } from '../../components/StatusSummary';
 import { SkeletonBlock } from '../../components/state';
-import { ReleaseNotes } from '../../components/updates/ReleaseNotes';
 import {
   clearUpdateNotice,
   publishUpdateNotice,
@@ -81,7 +80,7 @@ export function CoreUpdateCheck({
   alerts,
   details,
   downloadPolicy,
-  showReleaseNotes = false,
+  compact = false,
 }: {
   active?: boolean;
   apiBase: string;
@@ -109,7 +108,12 @@ export function CoreUpdateCheck({
   /** Identity and install facts, folded into Details with the card's own. */
   details?: ReactNode;
   downloadPolicy?: ReactNode;
-  showReleaseNotes?: boolean;
+  /**
+   * The Updates dialog's card: a one-row header, and `details` (only the
+   * developer source disclosure there) shown as is instead of folded with
+   * this card's identity facts, which the dialog copies as diagnostics.
+   */
+  compact?: boolean;
 }) {
   const scopeKey = coreUpdateScopeFromContext(context);
   const [confirmApplyScope, setConfirmApplyScope] = useState<string | null>(
@@ -701,6 +705,7 @@ export function CoreUpdateCheck({
   return (
     <div className="server-update content-stack">
       <StatusSummary
+        compact={compact}
         title={title}
         headingId={headingId}
         badge={badge}
@@ -879,45 +884,31 @@ export function CoreUpdateCheck({
           />
         )}
       {hasStagedUpdateCapability && downloadPolicy}
-      {showReleaseNotes &&
-        status?.currentVersion &&
-        identityMatches &&
-        !comparisonSuperseded && (
-          <ReleaseNotes
-            title={`Installed server ${status.currentVersion}`}
-            key={`installed-${status.currentVersion}`}
-            version={status.currentVersion}
-            active={active}
-          />
-        )}
-      {showReleaseNotes && targetVersion && (
-        <ReleaseNotes
-          key={targetVersion}
-          version={targetVersion}
-          active={active}
-        />
+      {compact ? (
+        details
+      ) : (
+        <details className="settings__update-technical server-update__details">
+          <summary>Details</summary>
+          {details}
+          {status && <UpdateChannelRow status={status} />}
+          {detailMetadata.length > 0 && (
+            <div className="settings__update-meta">
+              {detailMetadata.map(({ label, value }, index) => (
+                <span key={`${label}-${value}`}>
+                  {index > 0 && '· '}
+                  {label}: {value}
+                </span>
+              ))}
+            </div>
+          )}
+          {progressHistory && serviceProgressLine && (
+            <p className="settings__field-hint">{serviceProgressLine.text}</p>
+          )}
+          {!manifestUnavailable && (
+            <p className="settings__field-hint">{methodHint}</p>
+          )}
+        </details>
       )}
-      <details className="settings__update-technical server-update__details">
-        <summary>Details</summary>
-        {details}
-        {status && <UpdateChannelRow status={status} />}
-        {detailMetadata.length > 0 && (
-          <div className="settings__update-meta">
-            {detailMetadata.map(({ label, value }, index) => (
-              <span key={`${label}-${value}`}>
-                {index > 0 && '· '}
-                {label}: {value}
-              </span>
-            ))}
-          </div>
-        )}
-        {progressHistory && serviceProgressLine && (
-          <p className="settings__field-hint">{serviceProgressLine.text}</p>
-        )}
-        {!manifestUnavailable && (
-          <p className="settings__field-hint">{methodHint}</p>
-        )}
-      </details>
     </div>
   );
 }

@@ -20,6 +20,7 @@ import {
   seedOrchestrationRoutes,
 } from './helpers/orchestration';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 // Seed a connected server so the app skips onboarding
 const SEED_STORAGE = () => {
@@ -138,6 +139,7 @@ test.describe('Voice Providers — Settings UI', () => {
         body: '{"agents":[],"plugins":[]}',
       });
     });
+    await mockShellRecoveryStatus(page);
     // Specific routes registered AFTER catch-all so they take priority
     await page.route('**/api/system/status', (r) =>
       r.fulfill({
@@ -264,6 +266,7 @@ test.describe('Voice Providers — server capability discovery', () => {
     await page.route('**/api/**', (r) => {
       r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     });
+    await mockShellRecoveryStatus(page);
     await page.route('**/api/system/status', (r) =>
       r.fulfill({
         status: 200,
@@ -337,6 +340,7 @@ test.describe('Voice Providers — global floating mic', () => {
         body: '{"agents":[],"plugins":[]}',
       });
     });
+    await mockShellRecoveryStatus(page);
     await page.route('**/api/system/status', (r) =>
       r.fulfill({
         status: 200,

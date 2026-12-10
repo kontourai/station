@@ -1,0 +1,227 @@
+{
+  "revision": "7ca8f3514133c98ba3ed7f526fb4c882a20851fd",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Checked the glossary boundary between a Device grant and a Station peer grant. The matching number proves the attended request before approval and leaves those grants distinct.","inputs":["CONTEXT-MAP.md","docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Checked the shared Device and Station terms against the new glossary entry. Both continue to describe authority after approval; the matching number belongs to the waiting request.","inputs":["CONTEXT.md","docs/glossary.md"]},
+
+    {"path":"README.md","note":"Checked the CLI entry points against the reference. Installation, setup and the link to the full command reference remain applicable; approve syntax lives in that reference.","inputs":["README.md","docs/guides/deployment.md","docs/reference/cli.md"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked the public-ingress smoke procedure. Owner-approved pairing still establishes the test Device; the TLS, Project write refusal and SSE observations are independent of the number entry.","inputs":["deploy/public-ingress/README.md","packages/cli/src/commands/environment.ts","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"deployment/telemetry/README.md","note":"Checked deployment defaults against the deployment guide. The edited first-browser bootstrap requires typed entry and leaves telemetry configuration and admission alone.","inputs":["deployment/telemetry/README.md","docs/guides/deployment.md"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Checked the dated sidecar launch observations against the changed native tray dispatch. The new pending-request handler does not rewrite historical startup evidence.","inputs":["docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","docs/guides/native-shell-verification.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Checked the CLI help delta. Access request and approval help changed; the frozen Skills activation decision and CLI entries remain applicable.","inputs":["docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","packages/cli/src/help.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the runtime composition delta. The new pairing admission and confirmation paths leave the historical Browser preview host decision intact.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the pairing attention changes against SSE ownership. The request projection can change its labels and approval affordances while keeping event stream replay under the existing transport.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked runtime route registration. Pairing changes do not change the Browser Pane host choice or its adapter boundary.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Checked the pairing contract against mixed-version admission. The handshake stays reachable and the waiting-request display capability adds a refusal after protocol admission for incompatible clients.","inputs":["docs/adr/0020-distribution-two-trains-channels-as-pointers.md","packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked route composition and contract exports. Matching number display adds a contracts subpath and pairing routes stay in the runtime composition described here.","inputs":["docs/architecture.md","packages/contracts/package.json#/exports","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the cited CLI command contract. Approval now supplies the request number through its existing command; the composition and packaged-versus-checkout boundaries remain accurate.","inputs":["docs/architecture/abstraction-review.md","docs/guides/deployment.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the pairing receipt through Connect, runtime pairing, consent, and the native notification feed. Match generation lives in the pairing service, request review crosses the existing consent origin, and tray review navigates on the captured request target.","inputs":["docs/architecture/module-map.md","packages/connect/src/core/devicePairing.ts","packages/connect/src/core/pendingPairingCompletion.ts","src-desktop/src/lib.rs","src-desktop/src/notification_feed.rs","src-server/runtime/consent/consent-listener.ts","src-server/runtime/routes/__tests__/runtime-routes-project-sharing-step-up.test.ts","src-server/services/consent/consent-transactions.ts","src-server/services/ssh/device-pairing-service.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked runtime changes against the service and ingress descriptions. Account binding still needs provider and Device provenance; the new number applies at the waiting pairing decision.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Updated the passkey boundary to describe number entry for ordinary and account-bound Device approval and comparison after assertion authentication.","inputs":["docs/architecture/modules/identity-and-access.md","src-server/services/ssh/device-pairing-service.ts","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked runtime registration and the attention boundary. The new pairing review state belongs to identity and access and leaves operation dispatch and command receipts with their existing owners.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked sharing admission against the pairing handshake contract. The setup prompt uses the number-bearing request; sharing permissions and permalink target authorization are separate.","inputs":["docs/design/answer-share-permalinks.md","packages/contracts/src/environment-security.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the threat-model addition. Matching numbers apply to Device approvals and peer enrollment; automation scopes, activation and execution authority stay in the automation design.","inputs":["docs/design/automations.md","docs/guides/deployment.md","docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked the pairing route changes against the historical Browser host spike. Browser preview transport, host locality and evidence limits are unchanged by the pairing decision.","inputs":["docs/design/browser-preview-host-spike.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked native IPC and server registration. The tray review handler opens Devices with access; it has no Browser-pane route or navigation authority.","inputs":["docs/design/browser-preview-pane-mvp.md","src-desktop/src/lib.rs","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked pairing service and route changes against channel-home authorization. Peer enrollment acquires a credential via typed approval before a send; the credential still cannot substitute for home authority.","inputs":["docs/design/channel-home-authority.md","src-server/services/ssh/device-pairing-service.ts","packages/contracts/src/environment-security.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the header and wait-state wording. Pairing countdowns still use the persisted expiry, with a separate number display, and the chat composer stays outside the ceremony.","inputs":["docs/design/chat-composer.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the CLI reference changes. The access command now prompts for six digits; triage output, runtime selection and support evidence retain their existing contract.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked receiver proof and installed acceptance sources. The fixture now requests a match number and verifies refusal receipts through native IPC; broker trust and Device/account key custody are unchanged.","inputs":["docs/design/connection-broker.md","docs/guides/native-shell-verification.md","src-desktop/src/lib.rs","src-server/runtime/routes/__tests__/runtime-routes-native-device-proof-pilot.test.ts","tests/tauri-shell/native-project-acceptance-webview.ts","tests/tauri-shell/native-project-acceptance.e2e.ts","tests/tauri-shell/native-project-runtime-fixture.ts"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Checked native startup hooks against saved connection recovery. Tray navigation receives a pending request target and does not change native saved-Station restoration.","inputs":["docs/design/connection-list-recovery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the onboarding gate and first-run record. The request path now shows the number while waiting; the existing Station selection, code entry and consent boundaries still own the workflow.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked app shell composition. Pairing review can enter through the app shell; Developer surface registration and its scoped controls are unchanged.","inputs":["docs/design/developer-surface.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Checked native tray handler against instance ownership. Review is tied to the request's observed local Station and verifies the current target before navigation; instance registration lifecycle remains separate.","inputs":["docs/design/instance-registry.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked the launcher branch of the runtime pairing diff. A launcher-issued grant is minted through its scoped issuance path and is not a human confirm request.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Checked native handler changes. The new tray action is a desktop route to review; native credential custody and mobile authority selection do not move into the WebView.","inputs":["docs/design/mobile-credential-authority.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the gallery delta. New pairing frames exercise viewport and theme states and continue to use the existing capture and animation settlement paths.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked tray watch and app-shell onboarding. Review passes an exact Station and request target while credentials stay in native transport; platform negotiation and capability boundaries are unchanged.","inputs":["docs/design/native-capabilities.md","src-desktop/src/lib.rs","src-desktop/src/local_access_watch.rs","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked tray watcher, native feed and shared UI notification projection. Tray Review is an exact navigation action and Deny stays a direct decision; safe request labels and counts remain in notifications.","inputs":["docs/design/notification-delivery.md","src-desktop/src/lib.rs","src-desktop/src/local_access_watch.rs","src-desktop/src/notification_feed.rs","src-server/services/ssh/device-pairing-service.ts","src-ui/src/components/notifications/NotificationContainer.tsx","src-ui/src/contexts/ToastContext.tsx"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the current addendum against transaction staging, consent nonce and session admission, fresh assertion, pending target recheck and scope choice. Historical rollout phases retain their dated meanings.","inputs":["docs/design/operator-device-access.md","packages/connect/src/react/DevicePairingPanel.tsx","packages/sdk/src/query-domains/devicePairingRequests.ts","src-server/runtime/consent/__tests__/operator-sessions.test.ts","src-server/services/ssh/device-pairing-service.ts","tests/operator-sessions.spec.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r2b-evidence.md","note":"Checked the R2b consent fixture against the listener changes. Device pairing supplies its number in fixture setup; outside-client consent still receives its own targets and nonce and does not collect a Device number.","inputs":["docs/design/outside-agent-mcp-r2b-evidence.md","src-server/__test-utils__/outside-agent-consent-fixture.ts","src-server/routes/outside-agent/__tests__/consent-routes.test.ts","src-server/runtime/consent/consent-listener.ts","src-server/services/consent/consent-transactions.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"Checked pairing setup in the MCP audience fixture. The number is consumed in Device enrollment; tokens still derive authority from the MCP audience and client grants exercised in the dated record.","inputs":["docs/design/outside-agent-mcp-r4a-evidence.md","src-server/routes/outside-agent/__tests__/mcp-audience.test.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp.md","note":"Checked outside-client review through the shared registrar. Pairing actions carry an additional form field; outside-client actions keep their own labelled content and release guard.","inputs":["docs/design/outside-agent-mcp.md","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the app-level pairing reconciliation and tray route. They use existing navigation without changing the placement system or pane ownership.","inputs":["docs/design/placement.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked account-bound Device approval against route membership checks. The typed number belongs to pairing, while provider identity and accepted membership still gate the Project.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Checked sender enrollment and portable receiver fixture changes. Typed approval authorizes the peer credential before delegation; preparation receipts and execution offers remain distinct.","inputs":["docs/design/remote-execution-preparation.md","tests/portable-receiver-live-proof.spec.ts","src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Checked native tray wiring against the SSH launcher path. Local pairing review opens Station Devices while SSH launch, registry and environment selection remain separately owned.","inputs":["docs/design/ssh-launched-environments.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Checked the historical same-origin flow and current peer enrollment path. The current receiver demands a number on pending approval; retained historical authority decisions and directional peer credentials still apply.","inputs":["docs/design/station-peer-pairing.md","packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked route registration against the survey flow. Pairing route changes do not affect survey eligibility, dismissal or storage.","inputs":["docs/design/survey-flow-review.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked attention projection and contract exports. Agent requests keep their tool-scope inspector and decision receipts; pairing Review uses a separate Device action.","inputs":["docs/design/task-room-agent-requests.md","packages/contracts/package.json#/exports","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked runtime and API diffs. Once pairing succeeds, terminal admission still uses its separately granted scope and ticket; the matching number does not travel in terminal requests.","inputs":["docs/design/terminal.md","src-server/runtime/routes/runtime-routes.ts","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the matching number definition against requester 202 responses and confirmation. The receiver assigns the digits, and a complete wrong entry ends the request.","inputs":["docs/glossary.md","docs/reference/connect.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked connection drawer and attention routing. Pairing Review opens a Device action; Agent configuration and Agent-request authority remain distinct.","inputs":["docs/guides/agent-configuration.md","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx","src-server/services/projects/attention-projection.ts","src-ui/src/components/attention/AttentionCard.css","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked native source changes against Android build ownership. The changed tray controls apply to desktop and leave Android targets and packaging as described.","inputs":["docs/guides/android-build.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Checked the CLI help edits. The changes cover access request commands and leave Skill authoring and approval semantics unchanged.","inputs":["docs/guides/authoring-skill-experiences.md","packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked runtime route changes against Browser workspace admission and replay. The number is consumed at pairing, while browser work still uses the resulting Device with its existing scope.","inputs":["docs/guides/browser-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Updated both Device and delegation waiting states, requester number and expiry, and where a direct or passkey approver enters the digits.","inputs":["docs/guides/connections.md","packages/connect/src/__tests__/DevicePairingPanel.test.tsx","packages/connect/src/react/connection-manager-modal-utils.ts","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx","src-desktop/src/lib.rs","src-server/services/peers/__tests__/peer-enrollment-routes.test.ts","src-server/services/peers/peer-enrollment-service.ts","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/components/OnboardingGate.tsx","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/platform/native/__tests__/pairingTransport.test.ts","src-ui/src/platform/native/pairingTransport.ts","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked runtime changes against attempt claims. A number belongs to peer enrollment up front; the delivery attempt identifier and receiver admission remain independent.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked request origin, compatibility and approval changes against the authentication inventory. The same public routes remain bounded; presentation capability and number validation are additional handshake conditions.","inputs":["docs/guides/deployment-authentication.md","src-server/services/identity/__tests__/application-session-service.test.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Fixed interactive Compose and SSH bootstrap instructions. Interactive approval prompts for the Device's six digits and scripts need both number and force.","inputs":["docs/guides/deployment.md","packages/cli/src/commands/environment.ts","src-server/services/ssh/device-pairing-service.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the tray action replacement against desktop build and resource paths. It lives in the existing native shell and adds no package targets or build prerequisites.","inputs":["docs/guides/desktop-build.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the cited browser fixture edits. Confirmation now consumes that fixture's pending-request number; existing connect and recovery scenarios stay in their assigned browser suites.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-modal.spec.ts","tests/connect-reconnect-banner.spec.ts","tests/connect-remote-auth-recovery.spec.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked peer enrollment, route and contract changes against transfer. Receiver approval of a peer grant uses a number before transfer; home transfer authority and transfer receipts remain separate.","inputs":["docs/guides/home-transfer-controller.md","src-server/services/ssh/device-pairing-service.ts","packages/contracts/src/environment-security.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked example API and CLI integration boundaries. Pairing clients declare display capability and ask the approver to supply the number when applicable; established SDK routes continue to accept their scoped credentials.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment.md","docs/reference/cli.md","docs/reference/sdk.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked account and native harness changes. They retain private local providers and per-fixture credentials, now consuming requester numbers for Device approvals as part of setup.","inputs":["docs/guides/local-collaboration-lab.md","docs/guides/native-shell-verification.md","scripts/lib/local-collaboration-relay-account.ts","src-desktop/src/lib.rs","tests/tauri-shell/native-project-acceptance-webview.ts","tests/tauri-shell/native-project-acceptance.e2e.ts","tests/tauri-shell/native-project-runtime-fixture.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Updated the operator-session Device approval step to describe typed entry on the consent origin while keeping Device and Station authority distinct.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md","src-server/routes/environments/peer-credential-routes.ts","src-server/services/peers/peer-enrollment-service.ts","src-ui/src/views/connections-hub/ConnectStationDialog.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked runtime pairing and app onboarding. The requester can complete a pending match before using the workspace; workspace routes and local engine authority are unchanged.","inputs":["docs/guides/mobile-device-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked native entry changes. The tray Review dispatch is on the desktop path and does not affect mobile archive or store steps.","inputs":["docs/guides/mobile-release.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked SDK pairing reads and principal fixtures. Approval surfaces expose request status and affordances without digits; monitoring attribution starts from the approved principal.","inputs":["docs/guides/monitoring.md","packages/sdk/src/query-domains/devicePairingRequests.ts","src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked native tray changes against release channels. The UI action changes no channel selector, signature, installation path or release evidence requirement.","inputs":["docs/guides/native-releases.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the Windows nearby discovery procedure and the Mac Project proof owners against the harnesses. Nearby approval now needs the observed request's number; native Project fixture adds exact denial and wrong-proof observations.","inputs":["docs/guides/native-shell-verification.md","scripts/lib/local-collaboration-relay-account.ts","src-desktop/src/lib.rs","src-server/runtime/routes/__tests__/runtime-routes-native-device-proof-pilot.test.ts","src-ui/src/components/OnboardingGate.tsx","tests/tauri-shell/native-project-acceptance-webview.ts","tests/tauri-shell/native-project-acceptance.e2e.ts","tests/tauri-shell/native-project-runtime-fixture.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked native entry delta against the Nightly lifecycle. Pending Device review can navigate inside the shell and does not change Nightly install, identity or verification requirements.","inputs":["docs/guides/nightly.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked pairing staging, typed entry, assertion and receipt paths. Enrollment still has its own comparison ceremony and ordinary/account approval gets the number from the waiting Device.","inputs":["docs/guides/operator-passkeys.md","packages/connect/src/react/DevicePairingPanel.tsx","packages/sdk/src/query-domains/devicePairingRequests.ts","src-server/runtime/consent/__tests__/operator-sessions.test.ts","src-server/services/ssh/device-pairing-service.ts","tests/operator-sessions.spec.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the changed tray use of selected local targets. Review validates the captured Station identity; release channel port assignments are unchanged.","inputs":["docs/guides/release-channel-ports.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked native changes against channel identity. Pairing review belongs to the shell after startup and does not move artifacts between release rings.","inputs":["docs/guides/release-rings.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked Stations manager rendering against Agent setup. Waiting pairing rows can expose a requester number; Agent selections and authoring remain under their own manager.","inputs":["docs/guides/self-configuring-agent.md","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the fixture changes against broker ownership. Device and account evidence remains tied to the approved native tuple; pairing refusal receipts cover bootstrap rather than broker release.","inputs":["docs/guides/self-hosted-broker.md","docs/guides/native-shell-verification.md","src-desktop/src/lib.rs","tests/tauri-shell/native-project-acceptance-webview.ts","tests/tauri-shell/native-project-acceptance.e2e.ts","tests/tauri-shell/native-project-runtime-fixture.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked notification inspection and saved-Task flow against the request and test-helper deltas. Pairing cards now use Review; the guide's Agent request opens the separate tool-scope inspector.","inputs":["docs/guides/starter-work.md","src-server/routes/orchestration/attention.ts","src-ui/src/pages/NotificationsPage.tsx","tests/helpers/live-station-task.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Checked tray change against native store entry. It takes place after access admission and does not change store-entry prerequisites, install or launch identity.","inputs":["docs/guides/store-entry.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Checked native changes against listing claims. Tray review changes an approval action in the installed shell without altering permission disclosures or store qualification.","inputs":["docs/guides/store-listing.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked browser screenshot and native acceptance lane changes against this command guide. The test runners, verification tiers and evidence boundaries remain applicable.","inputs":["docs/guides/testing.md","docs/guides/native-shell-verification.md","tests/tauri-shell/native-project-acceptance-webview.ts","tests/tauri-shell/native-project-acceptance.e2e.ts","tests/tauri-shell/native-project-runtime-fixture.ts","tests/screenshots.spec.ts","scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked the walkthrough links against changed runtime ownership. New Device approval entry is separate from the saved-work and Agent-request walkthroughs routed here.","inputs":["docs/guides/walkthroughs.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked pairing notification dispatch and resolution. The number is private to the requester; push subscription, labels and delivery still carry only the request and safe viewer-facing metadata.","inputs":["docs/guides/web-push-notifications.md","packages/connect/src/react/ConnectionManagerModalContent.tsx","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx","src-server/runtime/__tests__/push-routes.test.ts","src-server/services/projects/attention-projection.ts","src-server/services/ssh/device-pairing-service.ts","src-ui/src/App.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked where runtime pairing ends and Work Board admission begins. Matching numbers approve a Device request and confer no additional Board mutation capability.","inputs":["docs/guides/work-board-security.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the saved-Task and Inspect request claims. The Task fixture only changes upstream pairing, and the inspected request remains an Agent action with its original one-request approval.","inputs":["docs/learn/walkthroughs.md","src-server/routes/orchestration/attention.ts","src-ui/src/pages/NotificationsPage.tsx","tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked requester capability, number exposure, decision body, authority and refusal contracts against runtime route and service implementations. Consent staging sends no number until the separate review.","inputs":["docs/reference/api.md","packages/connect/src/react/DevicePairingPanel.tsx","src-server/services/ssh/device-pairing-service.ts","packages/contracts/src/environment-security.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked runtime and pairing service changes against configuration. Pairing match capability and timeout derive from the protocol and request lifetime; no configuration keys or defaults were added.","inputs":["docs/reference/config.md","src-server/services/ssh/device-pairing-service.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Updated approval-required offers and passkey instructions to state exactly where to enter the displayed number. Preapproved invitation exchange still works through its existing path.","inputs":["docs/reference/connect.md","packages/connect/src/react/DevicePairingPanel.tsx","src-server/services/ssh/__tests__/environment-security-service.test.ts","src-server/services/ssh/device-pairing-service.ts","src-ui/src/__tests__/ConnectStationDialog.test.tsx","packages/contracts/src/environment-security.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the environment-security and attention exports. The pairing result and safe approval affordance have distinct fields; display formatting comes from the new subpath.","inputs":["docs/reference/contracts.md","packages/contracts/package.json","packages/contracts/package.json#/exports","packages/contracts/src/attention.ts","src-server/runtime/consent/consent-listener.ts","src-server/services/consent/consent-transactions.ts","src-server/services/ssh/device-pairing-service.ts","packages/contracts/src/environment-security.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked route and service changes for runtime environment dependencies. The new request match uses existing pairing storage, authenticated consent origin and local authority, with no environment knob.","inputs":["docs/reference/env-vars.md","src-server/runtime/consent/consent-listener.ts","src-server/services/consent/consent-transactions.ts","src-server/services/ssh/device-pairing-service.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked shared consent transaction changes against outside-client actions. These retain their own transaction targets and guard; the Device matching field is gated to pairing actions.","inputs":["docs/reference/outside-agent-oauth.md","src-server/routes/outside-agent/__tests__/mcp-audience.test.ts","src-server/services/consent/consent-transactions.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the live helper delta. Test Devices are established by typed approval before the rooms open; shared Task authority and replication checks still use the obtained credentials.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Updated the peer enrollment contract to identify the pending requester-only matchNumber and its receiving-Station approval role.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/devicePairingRequests.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked runtime and attention changes against session reads, event and approval routes. Pairing requests have a separate decision path and do not modify session approval semantics.","inputs":["docs/reference/session-api.md","src-server/services/projects/attention-projection.ts","src-ui/src/components/attention/AttentionCard.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked gallery changes against shared display ownership. Number formatting and pairing copy are contracts/Connect components; the generic shared APIs described here remain unchanged.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped Corpus bundle from the reviewed architecture and guide inputs and checked its generator output. Tool inputs and topic lookup behavior did not change.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the telemetry fixtures and runtime delta. The mismatch audit records a bounded local outcome; its number and exchange proof are absent from usage telemetry.","inputs":["docs/reference/usage-telemetry.md","src-server/routes/system/__tests__/config-telemetry-paired.routes.test.ts","src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts","src-ui/src/components/OnboardingGate.tsx","src-server/runtime/routes/runtime-routes.ts","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Checked the manager content change against this dated review. Waiting pairing copy now includes a number; historical sidebar focus observations remain attached to their original revision.","inputs":["docs/reviews/sidebar-focus-20261107/README.md","packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked the changed Manager row and header actions. A waiting row can expose a requester number without changing the dated audit's trigger and focus observations.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","packages/connect/src/react/ConnectionManagerModalContent.tsx","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the threat-model addition against requester attestation, no-store 202 delivery, authority-before-compare, mismatch denial and proof-bound exchange. The number is a ceremony check within authenticated transport assumptions.","inputs":["docs/security/remote-access-threat-model.md","src-server/services/ssh/device-pairing-service.ts","packages/contracts/src/environment-security.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked smoke spec fixture changes. Connect and recovery fixtures now deliver numbers to the requester and retain their route and interaction requirements.","inputs":["docs/testing/browser-smoke.md","tests/connect-modal.spec.ts","tests/connect-remote-auth-recovery.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Updated the nearby onboarding instructions to tell the reader to type the number shown on the phone when approving on the computer.","inputs":["docs/user/getting-started.md","src-server/routes/orchestration/attention.ts","src-ui/src/pages/NotificationsPage.tsx","tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked tray Review against the native recovery guide. The action uses the current verified local target; recovery choices remain owned by native lifecycle and saved data.","inputs":["docs/user/native-recovery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked route registration scope. The Device pairing decision is independent of the pull request guidance and its feedback routes.","inputs":["docs/user/pull-request-guides.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked route composition changes. Pairing stays upstream of workspace checkpoint access and does not affect checkpoint creation, inspection or restoration.","inputs":["docs/user/workspace-checkpoints.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked runtime delta against the example's UI and tool path. Device matching remains outside the example's MCP UI manifest or declared permissions.","inputs":["examples/mcp-ui-demo/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked manager list changes against example setup. The request entry displays a number during Device setup, while this example uses existing Operator and Agent configuration.","inputs":["examples/self-configuring-agent/README.md","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked runtime pairing changes against session MCP admission. A pending Device number is not required on established session MCP requests, which use scoped credentials.","inputs":["examples/station-sessions-mcp/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Updated packaged setup to say the operator types the waiting CLI's number; bearer custody through the credential store remains as documented.","inputs":["packages/cli/README.md","docs/reference/cli.md","packages/cli/src/commands/environment.ts","packages/cli/src/help.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked the manager, transport and root exports. The new waiting and review components use the existing Connect workflow and preserve native credential custody.","inputs":["packages/connect/README.md","packages/connect/src/index.ts","packages/connect/src/react/ConnectionManagerModal.tsx","packages/connect/src/react/ConnectionManagerModalContent.tsx","packages/connect/src/react/connection-manager-modal-utils.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the package export delta against the contract scope instructions. The added match display subpath is source-owned and creates no runtime authority helper in the contracts package.","inputs":["packages/contracts/AGENTS.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"Checked the shared contract exports against the package entry-point explanation. Match-number display formatting and environment-security shapes belong to this package.","inputs":["packages/contracts/README.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK docs and new confirm input shape against SDK conventions. Direct confirmation carries a number and staged confirmation stays literal and distinct from caller transport authority.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Checked native entry change against the android keyring patch. Tray review wiring touches neither Android keyring identity nor the patched storage behavior.","inputs":["patches/android-native-keyring-store/README.md","src-desktop/src/lib.rs"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"Checked the cited native shell guide. Its updated nearby procedure still requires separate platform evidence and real request/Station identity.","inputs":["src-desktop/AGENTS.md","docs/guides/native-shell-verification.md"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Checked native routing against the Go connector. The new tray dispatch and acceptance fixture retain the existing Pion transport and module build ownership.","inputs":["src-server/services/connections/pion-peer/README.md","src-desktop/src/lib.rs"]}
+  ]
+}

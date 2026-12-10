@@ -14,12 +14,16 @@
  * its path segment for the same reason (#2060).
  */
 import { randomUUID } from 'node:crypto';
+import type { ResolvedCatalogLayout } from '@kontourai/station-contracts/distribution';
 import type {
   LayoutConfig,
   LayoutOwner,
   LayoutReadView,
 } from '@kontourai/station-contracts/layout';
-import { layoutSubject } from '@kontourai/station-contracts/layout';
+import {
+  layoutSubject,
+  layoutUsesRepositoryWorkspace,
+} from '@kontourai/station-contracts/layout';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import type { AgentOwnershipRef } from '@kontourai/station-contracts/project-reference-integrity';
 import { isWorkspacePaneAppScreen } from '@kontourai/station-contracts/workspace-pane';
@@ -154,9 +158,22 @@ export interface PersonalLayoutRouteDeps {
    * preview refusal and writes nothing.
    */
   paneAppsEnabled?: () => boolean;
+  /**
+   * An installed, enabled plugin's layout, read per request.
+   * `POST /layouts/from-plugin-layout` adds it as the caller's own app
+   * (#5462). Absent, or `undefined` for a plugin with no such layout: no
+   * plugin layout can be added.
+   */
+  resolvePluginLayout?: (
+    plugin: string,
+    layoutSlug?: string,
+  ) => ResolvedCatalogLayout | undefined;
 }
 
-/** The typed refusal `POST /layouts/from-plugin-pane` answers while its preview is off. */
+/**
+ * The typed refusal `POST /layouts/from-plugin-pane` and
+ * `POST /layouts/from-plugin-layout` answer while their preview is off.
+ */
 const PANE_APPS_PREVIEW_DISABLED = {
   success: false,
   error: 'Enable Plugin apps in Settings → Advanced → Feature previews.',
@@ -168,6 +185,28 @@ const PANE_APPS_PREVIEW_DISABLED = {
 const paneAppSchema = z
   .object({ plugin: z.string().min(1), paneId: z.string().min(1) })
   .strict();
+
+const layoutAppSchema = z
+  .object({
+    plugin: z.string().min(1),
+    layoutSlug: z.string().min(1).optional(),
+  })
+  .strict();
+
+/**
+ * Whether a stored Board is the app a plugin layout was added as. The
+ * layout's slug is recorded in `config.pluginLayout` when it is added, so a
+ * rename or a reordered tab list is still the same app.
+ */
+function isLayoutApp(
+  layout: LayoutConfig,
+  plugin: string,
+  layoutSlug: string,
+): boolean {
+  return (
+    layout.config.plugin === plugin && layout.config.pluginLayout === layoutSlug
+  );
+}
 
 /** Whether a stored Board is the app a plugin pane was added as. */
 function isPaneApp(
@@ -346,7 +385,15 @@ export function createPersonalLayoutRoutes(
       const slug = addressableSlug(c);
       return slug === undefined
         ? noSuchBoard(c)
-        : boardAction(c, () => authoring.get(owner, slug));
+        : boardAction(c, () =>
+            authoring.get(
+              owner,
+              slug,
+              c.req.query('inspect') === 'surface'
+                ? { expectedRevision: c.req.query('revision') }
+                : undefined,
+            ),
+          );
     }),
   );
   app.post(
@@ -535,6 +582,98 @@ export function createPersonalLayoutRoutes(
                   component: { kind: 'plugin-component', name: componentName },
                 },
               ],
+            },
+          });
+          return c.json({ success: true, data: readView(created) }, 201);
+        } catch (error) {
+          if (!(error instanceof PersonalLayoutConflictError)) throw error;
+        }
+      }
+      return c.json(
+        { success: false, error: 'Could not add this app. Try again.' },
+        409,
+      );
+    }),
+  );
+
+  /**
+   * Add an installed plugin's layout as the caller's own app (#5462): a
+   * Board with the layout's tabs, agents and providers and no Project, so it
+   * is an Apps row in the sidebar. A layout that works on a project's files
+   * cannot open on its own and is refused. Adding the same layout again
+   * answers the Board it already has (200) rather than a second one (201).
+   */
+  app.post(
+    '/layouts/from-plugin-layout',
+    validate(layoutAppSchema),
+    withOwner(async (c, owner) => {
+      if (deps.paneAppsEnabled?.() !== true)
+        return c.json(PANE_APPS_PREVIEW_DISABLED, 404);
+      const { plugin, layoutSlug } = getBody(c);
+      const notFound = () =>
+        c.json({ success: false, error: 'Plugin layout not found' }, 404);
+      // A plugin this person cannot see answers exactly like one that is not
+      // installed (#2067), before anything about its layouts is read.
+      if (deps.canSeePlugin && !deps.canSeePlugin(c, plugin)) return notFound();
+      const resolved = deps.resolvePluginLayout?.(plugin, layoutSlug);
+      if (!resolved || resolved.pluginName !== plugin) return notFound();
+      const { definition } = resolved;
+      if (
+        layoutUsesRepositoryWorkspace({
+          type: definition.type,
+          workspaceBinding: definition.workspaceBinding,
+        })
+      )
+        return c.json(
+          {
+            success: false,
+            error: 'This layout opens inside a project, not on its own.',
+            code: 'layout_needs_project',
+          },
+          400,
+        );
+      const existing = () =>
+        service
+          .list(owner)
+          .map((item) => service.get(owner, item.slug))
+          .find(
+            (layout): layout is LayoutConfig =>
+              layout !== undefined &&
+              isLayoutApp(layout, plugin, definition.slug),
+          );
+      // Two attempts: a concurrent add of the same layout can take the slug
+      // between the scan and the create, and then the scan finds its Board.
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const found = existing();
+        if (found) return c.json({ success: true, data: readView(found) });
+        const slug = paneAppSlug(
+          definition.slug,
+          new Set(service.list(owner).map((item) => item.slug)),
+        );
+        try {
+          const created = await service.create(owner, {
+            slug,
+            name: definition.name,
+            ...(definition.icon ? { icon: definition.icon } : {}),
+            ...(definition.description
+              ? { description: definition.description }
+              : {}),
+            config: {
+              plugin,
+              pluginLayout: definition.slug,
+              tabs: definition.tabs,
+              ...(definition.defaultAgent
+                ? { defaultAgent: definition.defaultAgent }
+                : {}),
+              ...(definition.availableAgents
+                ? { availableAgents: definition.availableAgents }
+                : {}),
+              ...(definition.requiredProviders
+                ? { requiredProviders: definition.requiredProviders }
+                : {}),
+              ...(definition.globalSkills
+                ? { globalSkills: definition.globalSkills }
+                : {}),
             },
           });
           return c.json({ success: true, data: readView(created) }, 201);

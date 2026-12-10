@@ -10,15 +10,10 @@ import {
 } from '../ResponsiveDialogSurface';
 import { InboxPullRequestFilter, type useInboxScope } from './InboxScopeFilter';
 
-export const INBOX_STATUSES = [
-  'All statuses',
-  'Needs attention',
-  'Running',
-  'Waiting',
-  'Open',
-  'Finished',
-] as const;
-export type InboxStatusFilter = (typeof INBOX_STATUSES)[number];
+import {
+  INBOX_STATUSES,
+  type InboxStatusFilter,
+} from './useInboxPanelController';
 
 export function MobileInboxTools({
   scope,
@@ -26,6 +21,7 @@ export function MobileInboxTools({
   onStatus,
   onSearch,
   searchOpen,
+  searchHasPopup,
   onSelect,
   onRefresh,
   onArrange,
@@ -34,8 +30,9 @@ export function MobileInboxTools({
   scope: ReturnType<typeof useInboxScope>;
   status: InboxStatusFilter;
   onStatus(value: InboxStatusFilter): void;
-  onSearch(): void;
+  onSearch(trigger: HTMLElement): void;
   searchOpen: boolean;
+  searchHasPopup?: 'dialog';
   onSelect(): void;
   onRefresh?: () => void;
   onArrange(): void;
@@ -95,7 +92,8 @@ export function MobileInboxTools({
             className="app-toolbar__icon-btn mobile-inbox__direct-tool"
             aria-label="Search chats"
             aria-expanded={searchOpen}
-            onClick={onSearch}
+            aria-haspopup={searchHasPopup}
+            onClick={(event) => onSearch(event.currentTarget)}
           >
             <SearchGlyph />
           </Button>
@@ -121,7 +119,12 @@ export function MobileInboxTools({
         label="Actions for Chats"
         triggerClassName="app-toolbar__icon-btn mobile-inbox__more"
         actions={[
-          { key: 'search', label: 'Search chats', onSelect: onSearch },
+          {
+            key: 'search',
+            label: 'Search chats',
+            haspopup: searchHasPopup,
+            onSelect: onSearch,
+          },
           { key: 'filters', label: 'Filter chats', onSelect: openFilters },
           { key: 'select', label: 'Select conversations', onSelect: onSelect },
           { key: 'arrange', label: 'Arrange sections', onSelect: onArrange },

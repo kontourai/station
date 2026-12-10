@@ -661,6 +661,7 @@ export function useNewChatSelectionModel({
     selectedProjectConfig,
     /** The selected Project's new-chat defaults; absent for No project. */
     projectChatDefaults: selectedProjectSlug ? projectChatDefaults : undefined,
+    refetchProjectChatDefaults: projectChatDefaultsQuery.refetch,
     /** A Project is selected and its new-chat defaults could not be read. */
     projectChatDefaultsUnavailable:
       !!selectedProjectSlug && projectChatDefaultsQuery.data === undefined,

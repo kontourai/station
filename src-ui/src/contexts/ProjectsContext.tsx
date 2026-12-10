@@ -144,6 +144,7 @@ export function useScopedProjectChatDefaultsQuery(
     isFetching: boolean;
     /** No answer and no error yet (a disabled read stays pending). */
     isPending: boolean;
+    refetch: ReturnType<typeof useProjectChatDefaultsQuery>['refetch'];
   };
 }
 

@@ -1,0 +1,9 @@
+{
+  "revision": "6aa60a98801e5203a095e527fa900a8a829449e3",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Adds the chat-station-tools preview row; feature-previews.md and agent-efficiency.md remain accurate (agent-efficiency's Claude On demand description is what the action sets).","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Adds the chat-station-tools preview row; feature-previews.md and agent-efficiency.md remain accurate (agent-efficiency's Claude On demand description is what the action sets).","inputs":["docs/user/settings.md"]}
+  ]
+}

@@ -1189,18 +1189,18 @@ describe('Connection Routes', () => {
         windows: [{ id: 'primary', usedPercent: 42 }],
       },
     });
-    const response = await createConnectionRoutes(service as any).request(
-      '/claude/quota',
-    );
+    const response = await createConnectionRoutes(service as any, {
+      requestCurrent: () => true,
+    }).request('/claude/quota');
     expect(response.status).toBe(200);
     expect(await json(response)).toMatchObject({ kind: 'snapshot' });
   });
 
   test('GET /:id/quota returns typed unsupported-provider unavailability', async () => {
     const service = createMockConnectionService();
-    const response = await createConnectionRoutes(service as any).request(
-      '/claude/quota',
-    );
+    const response = await createConnectionRoutes(service as any, {
+      requestCurrent: () => true,
+    }).request('/claude/quota');
     expect(response.status).toBe(200);
     expect(await json(response)).toEqual({
       kind: 'unavailable',

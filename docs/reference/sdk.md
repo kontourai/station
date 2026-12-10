@@ -12,6 +12,14 @@ entry point. Exports select TypeScript/TSX source and host components may also
 need CSS, React and a Query Client. See the [package README](../../packages/sdk/README.md)
 for source distribution and a checked authoring example.
 
+Use the root for documented host hooks and `/workspace-pane` for opt-in Pane
+composition. The `/coding-file-mentions-query` and `/developer-runtime`
+subpaths retain first-party app compatibility. Plugin authors can import
+`useCodingFileMentionCandidatesQuery` from the root. See the
+[export audit](../design/extensibility-audit.md#sdk-export-audit) for the full
+inventory and the [plugin guide](../guides/plugins.md#directory-structure) for
+package structure.
+
 The React-free client exports `mutateBinary(url, method, options, blob)` for
 binary requests. Pass a captured `requestScope` to bind dispatch and response
 reads to that Station authority; the helper sends `application/octet-stream`.
@@ -1088,6 +1096,12 @@ The optional scoped configuration is used by Station's output review surface;
 legacy unscoped callers keep their existing behavior. See the
 [review HTTP contract](api.md#review-an-immutable-task-output) for authority,
 idempotency, compatibility and the meaning of reviewer acceptance.
+
+On a Station offering **Visual reply actions**, the React-free client accepts
+`createTaskOutputClient(apiBase, taskId, {htmlReply}, options?)` to keep the
+published page as a Task output with an `html-reply` source. `pinBoardWidget(apiBase, {reference, htmlReply},
+options?)` pins a reference to the same page. Both calls use the captured
+request scope and the Station checks current access to the page and destination.
 
 ### Task room attachments
 
@@ -2166,6 +2180,10 @@ explicit captured scope. The generic wrapper does not add authority, validate a
 response, or partition an arbitrary caller-supplied key. Follow each operation's
 scope contract rather than assuming every SDK query is interchangeable.
 
+The outbound peer inventory (`usePeerCredentialsQuery`) uses the configured
+Station. A refused HTTP response carries its status in `StationHttpError`.
+For remote callers, this inventory requires the `access:manage` grant.
+
 ### Remote session history
 
 `fetchRemoteSessionHistory(environmentId, threadId, { cursor?, turnLimit? },
@@ -2291,6 +2309,17 @@ was added before. It invalidates `['me', 'layouts']`. The server refuses a pane
 that needs a project, a plugin the caller cannot see, and every call while the
 `pane-apps` Feature Preview is off. `isWorkspacePaneAppScreen` from the Pane
 subpath says which panes qualify.
+
+### `usePluginLayoutAppsCapability(enabled?)` and `useAddPluginLayoutAppMutation(options?)`
+
+`usePluginLayoutAppsCapability()` reads whether the host advertises
+`pluginLayoutApps`, with the same `null` meaning as above.
+`useAddPluginLayoutAppMutation()` posts `{ plugin, layoutSlug? }` to
+`/api/me/layouts/from-plugin-layout` (client: `addPluginLayoutApp`) and
+answers the caller's Board made from that plugin layout, the one it already
+made when the layout was added before. It invalidates `['me', 'layouts']`. The
+server refuses a layout that needs a repository, a plugin the caller cannot
+see, and every call while the `pane-apps` Feature Preview is off.
 
 ### `useConversationsQuery(agentSlug: string | undefined, config?)`
 
@@ -3937,6 +3966,12 @@ Fetches provider override state for a plugin. Disabled when `pluginName` is unde
 
 Installs a plugin from a source URL. Invalidates plugins, layouts, and agents caches on success.
 
+Optional `agentEngines` names the engine connection each contributed Agent
+runs on (`null`: Station's own engine), for Agents whose preview component
+carries `engine`. Send it only when `usePluginAgentEnginesCapability()`
+returns `true`: `false` is a host without the field, `null` an unreadable
+handshake. See [install](api.md#install-plugin).
+
 For verified registry acquisitions, carry the preview's optional
 `registryTrustRevision` in root and dependency consent. The normal SDK/CLI/UI
 paths forward it as an opaque precondition. A preview dependency's
@@ -4146,6 +4181,11 @@ const { mutate } = usePluginRegistryInstallMutation();
 mutate({ id: 'my-plugin', action: 'install', consent: reviewedConsent, skip: reviewedSkips });
 ```
 
+Optional `agentEngines` works as on `usePluginInstallMutation()`. Send it only
+when `usePluginRegistryAgentEnginesCapability()` returns `true` (`false`: a
+host whose registry install drops it; `null`: an unreadable handshake). See
+[registry install](api.md#install-plugin-from-registry).
+
 ### `useReloadPluginsMutation()`
 
 Triggers `/api/plugins/reload` and invalidates plugin, layout, agent, and project caches.
@@ -4208,6 +4248,10 @@ choose authority or retry requests. Consumers need the shared `@kontourai/ui`
 token stylesheet; the imported control CSS handles its own reduced-motion state.
 The `@kontourai/station-sdk/action-control.css` entry exposes the same stylesheet
 for shells that must style legacy class-based actions before any lazy component loads.
+
+Import `@kontourai/station-sdk/choice-tile.css` for full-row radio targets.
+Apply `choice-tile` to the label with its native radio as a direct child. The
+host supplies the row layout and the `--touch-target-min` token.
 
 ### `Pill`
 
@@ -6344,6 +6388,10 @@ own these stages.
 
 ## Package lifecycle results
 
+`listPlugins` reports `browserDisabled: true` for an installed plugin whose
+browser code was disabled in [Safe mode](../guides/plugins.md#safe-mode).
+`hasBundle` describes the installed artifact.
+
 `listPlugins` also reports optional `installationReadiness`: `ready`,
 `pending` (with `recovery: "review"`: the plugin is not active), or `unavailable`.
 A row also carries `activationInFlight: true` while this server is still
@@ -6804,6 +6852,31 @@ it changes nothing in what the read returns (see the [API reference](api.md#keep
 The [client](../../packages/sdk/src/client/conversation-pull-request-links.ts)
 and [route/store boundary](../../src-server/routes/pull-requests/conversation-pull-request-links.ts)
 own explicit links separately from provider-derived or Task-kept references.
+
+## Worktree settlement
+
+`@kontourai/station-sdk/project-worktrees` exports
+`getProjectWorktrees(apiBase, slug, options?)`. It reads a Project's kept chat
+worktrees, which ones the caller may discard, the other linked checkouts the
+caller may see, and whether the repository checks were complete.
+See the [client](../../packages/sdk/src/client/project-worktrees.ts).
+
+`@kontourai/station-sdk/worktree-settlement` reads the worktree a chat holds
+and discards it. `getSessionWorktreeSettlement(apiBase, sessionId, options)`
+returns `{settlement, worktree}`; with `inspect: true` it also returns
+`inspection`, what a discard would lose now, which makes Station run Git.
+`containsSubmodules` means the host blocks the discard and returns
+`blockedDetail` for display. When a folder is already missing, use the
+inspection's `head` if present and show that its uncommitted state is unknown.
+`discardSessionWorktree(apiBase, sessionId, {requestKey, expectedHead,
+acceptUncommittedLoss})` removes the folder and the branch; only a signed-in
+person may, a retry reuses its `requestKey`, and a host with submodule data
+refuses with `worktree-has-submodules`. Use `discardRefusalMessage(error)`
+to show the sentence only when a verified Station reply marked it for display.
+Any Session of the chat names
+the worktree. Pass the captured `requestScope` in the request options. See
+[Session worktree settlement](api.md#session-worktree-settlement) and the
+[client](../../packages/sdk/src/client/worktree-settlement.ts).
 
 ## Pull request agent feedback
 
@@ -7285,13 +7358,18 @@ The [query owner](../../packages/sdk/src/query-domains/peerEnrollments.ts) expor
 `usePeerEnrollmentQuery(apiBase, id, requestScope?, config?)` and
 `useStartPeerEnrollmentMutation`, `useCompletePeerEnrollmentMutation`, and
 `useCancelPeerEnrollmentMutation`, each taking `(apiBase, requestScope?)`.
+The detail query's `config.refetchInterval` accepts milliseconds, `false`, or a
+React Query callback that reads the current `PeerEnrollment` and chooses when
+to poll again.
 Query/cache identity includes the controlling base, authority key and enrollment
 ID. Mutations do not retry automatically; callers choose how to observe or
 reconcile their retained request. A connected result invalidates peer inventory.
 All endpoints retain operator authorization, and HTTP refusals preserve their
 status for the host's remedy. These hooks confer no operator or Project grant.
 
-Server proofs and bearers never appear in `PeerEnrollment`. Status distinguishes
+Server proofs and bearers never appear in `PeerEnrollment`. A pending enrollment
+can carry the six-digit `matchNumber` for the requester to display. The receiving
+Station’s approver must enter it to approve the exact request. Status distinguishes
 pending, connected, denied, expired, unavailable, identity-changed, failed,
 outcome-unknown, persistence-failed and cancelled. Connected means the peer
 credential was saved, not that a Project checkout, Agent or execution offer is
@@ -7405,6 +7483,12 @@ The client barrel exports `getPersonalBoard`, `proposePersonalBoard`,
 under `/api/me/boards/:slug`; ownership comes from authenticated request identity,
 never a supplied user ID. A returned `PersonalBoardDocument` contains the Layout,
 its saved definition, optional proposal and opaque whole-record revision.
+
+`getPersonalBoard` takes `inspectSurface: true` in its request options to
+include the accepted surface and definition or proposal validation issues.
+Pass `expectedRevision` with that option to check whether a previously read
+revision is stale. Station Control's `get_personal_board` also accepts a
+`candidate` definition for dry-run validation of an edit or a new Board.
 
 A proposal uses `POST /proposal`, `{revision, definition}`. Null revision creates
 a new draft-only Board; editing an existing one requires its current revision.

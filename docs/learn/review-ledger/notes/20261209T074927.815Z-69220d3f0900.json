@@ -1,0 +1,7 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"connect.md changed only the desktop provider paragraph (Windows and macOS register; Linux does not). Checked citing pages: glossary definitions are unaffected.","inputs":["docs/reference/connect.md"]}
+  ]
+}

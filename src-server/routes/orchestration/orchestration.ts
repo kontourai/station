@@ -32,6 +32,13 @@ import type {
   ConversationContextBoundaryProjection,
   ConversationContextBoundaryRequest,
 } from '@kontourai/station-contracts/conversation-context-boundary';
+import {
+  COORDINATOR_CLIENT_OBSERVATION_INVALID_CODE,
+  COORDINATOR_CLIENT_OBSERVATION_MAX_BYTES,
+  type CoordinatorClientObservation,
+  type CoordinatorForegroundTurnContext,
+  coordinatorObservationFits,
+} from '@kontourai/station-contracts/coordinator';
 import type {
   CliSessionGroupListPage,
   CliSessionGroupView,
@@ -54,6 +61,7 @@ import {
 import { MANAGED_POLICY_ENGINE_REFUSED_CODE } from '@kontourai/station-contracts/managed-policy-engines';
 import type {
   OrchestrationEngineStartWaitFrame,
+  OrchestrationSequencedEvent,
   TerminalProcessDetail,
   TerminalProcessSummary,
   TurnDeliveryInspection,
@@ -88,6 +96,7 @@ import { RESOURCE_ENGINE_START_CAPACITY_CODE } from '@kontourai/station-contract
 import { isRuntimeEventContentDigest } from '@kontourai/station-contracts/runtime-event-content';
 import {
   ATTACHED_SESSION_CONTINUATION_REFRESH,
+  type CanonicalRuntimeEvent,
   ENGINE_MCP_SERVER_NAME_MAX_CHARS,
   isDeferredRetriableTurnError,
   ORCHESTRATION_STREAM_ACTIVITY_EVENT,
@@ -171,6 +180,7 @@ import {
   runForegroundCreateClaim,
 } from '../../services/orchestration/create-request-claims.js';
 import { assertInheritedDelegationToolPolicy } from '../../services/orchestration/delegation-tool-policy.js';
+import { redactInputRequestLinksForReader } from '../../services/orchestration/input-request-link-redaction.js';
 
 /** #3483: an authenticated request that is not a station-control (internal) call. */
 function isPersonRequest(request: Request): boolean {
@@ -1146,6 +1156,77 @@ export const foregroundMessageObjectSchema = z.object({
   personalApprovalDefault: z.enum(['ask', 'auto', 'never']).optional(),
 });
 
+const observationId = z.string().min(1).max(512);
+const observationTitle = z.string().max(512).optional();
+const observationStatus = z.string().min(1).max(80);
+const observationCount = z.number().int().nonnegative().safe();
+const observationItemsMax = COORDINATOR_CLIENT_OBSERVATION_MAX_BYTES;
+const clientObservationSchema = z
+  .object({
+    capturedAt: z.string().max(40).datetime({ offset: true }),
+    omittedCount: observationCount,
+    visibleTasks: z
+      .array(
+        z
+          .object({
+            id: observationId,
+            projectSlug: observationId.optional(),
+            title: observationTitle,
+            status: observationStatus,
+          })
+          .strict(),
+      )
+      .max(observationItemsMax),
+    openApprovals: z
+      .object({
+        count: observationCount,
+        ids: z.array(observationId).max(observationItemsMax),
+      })
+      .strict(),
+    activeRuns: z
+      .array(
+        z
+          .object({
+            id: observationId,
+            sessionId: observationId.optional(),
+            projectSlug: observationId.optional(),
+            status: observationStatus,
+          })
+          .strict(),
+      )
+      .max(observationItemsMax),
+    visibleBoards: z
+      .array(
+        z
+          .object({
+            slug: observationId,
+            title: observationTitle,
+          })
+          .strict(),
+      )
+      .max(observationItemsMax),
+    route: z
+      .object({
+        path: z.string().min(1).max(2048).startsWith('/'),
+        projectSlug: observationId.optional(),
+      })
+      .strict(),
+  })
+  .strict()
+  .refine(
+    ({ openApprovals }) => openApprovals.ids.length <= openApprovals.count,
+  )
+  .refine(coordinatorObservationFits);
+
+class InvalidClientObservation extends Error {
+  readonly code = COORDINATOR_CLIENT_OBSERVATION_INVALID_CODE;
+  constructor() {
+    super(
+      'clientObservation must be a valid Coordinator UI snapshot of at most 16 KiB.',
+    );
+  }
+}
+
 /**
  * #3568: the follow-up a `/chat` send hands to its conversation's inbox when
  * the conversation is busy, or undefined when this send cannot be held there.
@@ -1272,7 +1353,10 @@ function requireForegroundBody(
 // takes `whenBusy`. An older Station strips the unknown key and refuses a busy
 // send as it always did, so the client keeps holding the message.
 export const foregroundMessageSchema = foregroundMessageObjectSchema
-  .extend({ whenBusy: z.literal('queue').optional() })
+  .extend({
+    whenBusy: z.literal('queue').optional(),
+    clientObservation: z.unknown().optional(),
+  })
   .superRefine(requireForegroundBody);
 const delegatedForegroundMessageSchema = foregroundMessageObjectSchema
   .extend({
@@ -1293,6 +1377,7 @@ export const continueForegroundMessageSchema = foregroundMessageObjectSchema
     conversationId: true,
   })
   .extend({
+    clientObservation: z.unknown().optional(),
     // A continuation is remote-capable. Never silently strip a current-host
     // reference: that would hide a cross-host byte dispatch from the caller.
     attachmentRefs: z.never().optional(),
@@ -1573,7 +1658,7 @@ interface DelegateTaskRequest {
   delegationAttemptCaller?: { readonly deviceId: string };
 }
 
-interface ForegroundMessageRequest {
+interface ForegroundMessageRequest extends CoordinatorForegroundTurnContext {
   /** #4827: see `ForegroundMessageInput.personAuthored`. */
   personAuthored?: true;
   skillExperience?: SkillExperienceStartInputV1;
@@ -1623,7 +1708,8 @@ interface ForegroundMessageRequest {
   personalApprovalDefault?: ApprovalMode;
 }
 
-interface ContinueForegroundMessageRequest {
+interface ContinueForegroundMessageRequest
+  extends CoordinatorForegroundTurnContext {
   conversationId: string;
   /** #3568: stops only a same-key retry's join wait (`ForegroundMessageInput.joinWaitSignal`). */
   joinWaitSignal?: AbortSignal;
@@ -2550,6 +2636,7 @@ export function createOrchestrationRoutes(
     ) => boolean;
     /** Revalidates protected point-read publication at its response boundary. */
     isRequestPrincipalCurrent?: (request: Request) => boolean;
+    mayRespondToInputRequest?: (request: Request) => boolean;
     /**
      * Clears the sending person's own settled record for `conversationId`
      * (Open and Settled inbox). Called only for a send or steer the route
@@ -2631,9 +2718,26 @@ export function createOrchestrationRoutes(
   type StreamFrame = {
     event: string;
     data: string;
+    readerData?: string;
     id?: string;
     threadId?: string;
     isAuthorized?: () => boolean;
+  };
+  const eventFrame = (
+    payload: { event: CanonicalRuntimeEvent } & Record<string, unknown>,
+    globalSequence?: number,
+  ): StreamFrame => {
+    const { event } = payload;
+    const readerEvent = redactInputRequestLinksForReader(event, false);
+    return {
+      event: SERVER_EVENTS.ORCHESTRATION_EVENT,
+      data: JSON.stringify(payload),
+      ...(readerEvent !== event
+        ? { readerData: JSON.stringify({ ...payload, event: readerEvent }) }
+        : {}),
+      threadId: event.threadId,
+      ...(globalSequence !== undefined ? { id: String(globalSequence) } : {}),
+    };
   };
   // EventBus hands the same envelope to every subscriber synchronously.
   const liveFrames = new WeakMap<
@@ -2643,31 +2747,25 @@ export function createOrchestrationRoutes(
   const prepareLiveFrame = (evt: { data?: Record<string, unknown> }) => {
     const cached = liveFrames.get(evt);
     if (cached) return cached;
-    const event = evt.data?.event as {
-      threadId: string;
-      eventId?: string;
-      method?: string;
-      namespace?: string;
-      type?: string;
-    };
+    const { globalSequence: sequence, ...payload } = evt.data ?? {};
+    const event = payload.event as CanonicalRuntimeEvent;
     const globalSequence =
-      typeof evt.data?.globalSequence === 'number'
-        ? evt.data.globalSequence
+      typeof sequence === 'number'
+        ? sequence
         : event.eventId
           ? orchestrationService.readEventGlobalSequence(event.eventId)
           : undefined;
     const conversation = orchestrationService.conversationStreamBinding(event);
-    const { globalSequence: _sequence, ...payload } = evt.data ?? {};
-    const frame: StreamFrame = {
-      event: SERVER_EVENTS.ORCHESTRATION_EVENT,
-      data: JSON.stringify({ ...payload, conversation }),
-      threadId: event.threadId,
-      ...(globalSequence !== undefined ? { id: String(globalSequence) } : {}),
-    };
+    const frame = eventFrame(
+      { ...payload, event, conversation },
+      globalSequence,
+    );
     const prepared = {
       frame,
       hasBinding: conversation !== undefined,
-      bytes: Buffer.byteLength(frame.data),
+      bytes:
+        Buffer.byteLength(frame.data) +
+        Buffer.byteLength(frame.readerData ?? ''),
     };
     liveFrames.set(evt, prepared);
     return prepared;
@@ -2683,6 +2781,26 @@ export function createOrchestrationRoutes(
       getTenantRequestContext(c.req.raw),
       deps.hostedTenantRegistry,
     );
+  const readClientObservation = (
+    c: Context,
+    raw: unknown,
+    conversationId: string | undefined,
+  ): CoordinatorClientObservation | undefined => {
+    if (raw === undefined || !conversationId || requestMayBeAnAgent(c.req.raw))
+      return undefined;
+    const authority = readAuthorityFor(c);
+    if (
+      authority.mode !== 'personal' ||
+      !orchestrationService.isCoordinatorForPerson(
+        conversationId,
+        authority.userId,
+      )
+    )
+      return undefined;
+    const parsed = clientObservationSchema.safeParse(raw);
+    if (!parsed.success) throw new InvalidClientObservation();
+    return parsed.data;
+  };
   const mutationIdentity = (c: PrincipalResolutionContext) => {
     const { userId } = resolveActorPrincipal(deps, c);
     const tenant = getTenantRequestContext(c.req.raw);
@@ -2690,6 +2808,48 @@ export function createOrchestrationRoutes(
       userId,
       tenant: tenantExecutionContextForRequest(c.req.raw),
       ownerKey: JSON.stringify([userId, tenant?.tenantId ?? null]),
+    };
+  };
+  const mayAnswerInputRequest = (
+    c: PrincipalResolutionContext,
+    threadId: string,
+  ) => {
+    const request = c.req.raw;
+    if (
+      deps.isRequestPrincipalCurrent?.(request) !== true ||
+      deps.mayRespondToInputRequest?.(request) !== true
+    )
+      return false;
+    const { userId, tenant } = mutationIdentity(c);
+    return (
+      orchestrationService.canUserMutateSession(threadId, userId, tenant) &&
+      !orchestrationService.isReadOnlyAttachedSession(threadId)
+    );
+  };
+  const projectEventsFor = (c: Context) => {
+    c.header('Cache-Control', 'private, no-store');
+    const allowedBySession = new Map<string, boolean>();
+    return (event: CanonicalRuntimeEvent): CanonicalRuntimeEvent => {
+      const redacted = redactInputRequestLinksForReader(event, false);
+      if (redacted === event) return event;
+      let allowed = allowedBySession.get(event.threadId);
+      if (allowed === undefined) {
+        allowed = mayAnswerInputRequest(c, event.threadId);
+        allowedBySession.set(event.threadId, allowed);
+      }
+      return allowed ? event : redacted;
+    };
+  };
+  const projectEventPage = <
+    T extends { events: OrchestrationSequencedEvent[] },
+  >(
+    c: Context,
+    data: T,
+  ): T => {
+    const project = projectEventsFor(c);
+    return {
+      ...data,
+      events: data.events.map((row) => ({ ...row, event: project(row.event) })),
     };
   };
   const delegationConversationIsLocal = async (
@@ -2799,6 +2959,7 @@ export function createOrchestrationRoutes(
     const data = orchestrationService.inspectInputReplyContext(
       parsed.data,
       readAuthorityFor(c),
+      { mayAnswer: mayAnswerInputRequest(c, parsed.data.threadId) },
     );
     if (deps.isRequestPrincipalCurrent?.(c.req.raw) !== true)
       return c.json(
@@ -3130,12 +3291,14 @@ export function createOrchestrationRoutes(
       const {
         delegation: claimedDelegation,
         delegationAttestation,
+        clientObservation: rawObservation,
         ...body
       } = getBody(c) as z.infer<typeof foregroundMessageObjectSchema> & {
         delegation?: z.infer<typeof agentDelegationContextSchema>;
         delegationAttestation?: string;
         automaticBackground?: true;
         whenBusy?: 'queue';
+        clientObservation?: unknown;
       };
       if (!body.clientTurnId)
         return c.json(
@@ -3280,6 +3443,10 @@ export function createOrchestrationRoutes(
 
       const { principal, userId, ownerAttribution, fullAccessGrant } =
         resolveDispatchActor(deps, c);
+      const clientObservation =
+        route.composer && resolvedTarget.environment.kind === 'current'
+          ? readClientObservation(c, rawObservation, body.conversationId)
+          : undefined;
       const keyHeld = await inboxKeyHeldRefusal(
         c,
         body.conversationId,
@@ -3369,6 +3536,7 @@ export function createOrchestrationRoutes(
       let stagedBinding: AttachmentTurnBinding | undefined;
       const foregroundRequest = {
         ...body,
+        ...(clientObservation ? { clientObservation } : {}),
         ...(verifiedMcpPromptOrigin
           ? { mcpPromptOrigin: verifiedMcpPromptOrigin }
           : {}),
@@ -3482,20 +3650,21 @@ export function createOrchestrationRoutes(
       // whose body names exactly the binding the inbox will continue through,
       // and whom placement would accept (`submit` refuses anyone else); any
       // other send goes on to the dispatch, which answers it as before.
-      const followUp = deps.threadInbox
-        ? inboxFollowUpOf(body, {
-            delegated: Boolean(claimedDelegation || delegation),
-            remote: resolvedTarget.environment.kind !== 'current',
-            filesQueueable: Boolean(
-              deps.storeQueuedAttachment &&
-                (!stagedAttachments?.length ||
-                  (principal &&
-                    deps.hydrateStagedAttachments &&
-                    deps.acceptStagedAttachments &&
-                    deps.releaseStagedAttachments)),
-            ),
-          })
-        : undefined;
+      const followUp =
+        deps.threadInbox && !clientObservation
+          ? inboxFollowUpOf(body, {
+              delegated: Boolean(claimedDelegation || delegation),
+              remote: resolvedTarget.environment.kind !== 'current',
+              filesQueueable: Boolean(
+                deps.storeQueuedAttachment &&
+                  (!stagedAttachments?.length ||
+                    (principal &&
+                      deps.hydrateStagedAttachments &&
+                      deps.acceptStagedAttachments &&
+                      deps.releaseStagedAttachments)),
+              ),
+            })
+          : undefined;
       const followUpBinding =
         followUp &&
         (await orchestrationService.hasReadableSession(
@@ -4666,7 +4835,13 @@ export function createOrchestrationRoutes(
         );
       }
       try {
-        const body = getBody(c);
+        const {
+          clientObservation: rawObservation,
+          environment,
+          attachments,
+          ...body
+        } = getBody(c) as z.infer<typeof continueForegroundMessageSchema>;
+        const conversationId = param(c, 'conversationId');
         if (!body.clientTurnId)
           return c.json(
             {
@@ -4678,11 +4853,8 @@ export function createOrchestrationRoutes(
           );
         if (
           deps.resolveInboundDeviceKind?.(c) === 'delegation' &&
-          (body.environment?.kind !== 'current' ||
-            !(await delegationConversationIsLocal(
-              c,
-              param(c, 'conversationId'),
-            )))
+          (environment?.kind !== 'current' ||
+            !(await delegationConversationIsLocal(c, conversationId)))
         )
           return c.json(
             { success: false, error: 'Receiver-local conversation required' },
@@ -4723,41 +4895,48 @@ export function createOrchestrationRoutes(
           deps.stationControlDispatchScope,
           () => ({
             kind: 'conversation',
-            conversationId: param(c, 'conversationId'),
-            remote: namesAnotherStation(body.environment),
+            conversationId,
+            remote: namesAnotherStation(environment),
           }),
         );
         if (scopeRefused) return scopeRefused;
         const { principal, userId, ownerAttribution, fullAccessGrant } =
           resolveDispatchActor(deps, c);
+        const clientObservation = namesAnotherStation(environment)
+          ? undefined
+          : readClientObservation(c, rawObservation, conversationId);
         const keyHeld = await inboxKeyHeldRefusal(
           c,
-          param(c, 'conversationId'),
+          conversationId,
           body.clientTurnId,
           userId,
         );
         if (keyHeld) return keyHeld;
         const keyRefused = await inboxKeyDeliveryRefusal(
           c,
-          param(c, 'conversationId'),
+          conversationId,
           body.clientTurnId,
           userId,
         );
         if (keyRefused) return keyRefused;
         const data = await deps.continueForegroundMessage({
           ...body,
-          ...(body.environment
+          ...(attachments
+            ? { attachments: attachments as ChatAttachmentInput[] }
+            : {}),
+          ...(clientObservation ? { clientObservation } : {}),
+          ...(environment
             ? {
                 environment:
-                  body.environment.kind === 'saved'
+                  environment.kind === 'saved'
                     ? {
                         kind: 'saved' as const,
-                        id: environmentId(body.environment.id),
+                        id: environmentId(environment.id),
                       }
                     : { kind: 'current' as const },
               }
             : {}),
-          conversationId: param(c, 'conversationId'),
+          conversationId,
           userId,
           // archive#4075 stage 2 review round 1 (F1, HIGH): this is the
           // PRIMARY send path after session start (the composer's own
@@ -7235,7 +7414,10 @@ export function createOrchestrationRoutes(
     if (!detail) {
       return c.json({ success: false, error: 'Session not found' }, 404);
     }
-    return c.json({ success: true, data: detail.events });
+    return c.json({
+      success: true,
+      data: detail.events.map(projectEventsFor(c)),
+    });
   });
 
   app.get('/sessions/:threadId/event-page', async (c) => {
@@ -7259,7 +7441,7 @@ export function createOrchestrationRoutes(
     if (!data) {
       return c.json({ success: false, error: 'Session not found' }, 404);
     }
-    return c.json({ success: true, data });
+    return c.json({ success: true, data: projectEventPage(c, data) });
   });
 
   app.get('/sessions/:threadId/event-window', async (c) => {
@@ -7276,7 +7458,7 @@ export function createOrchestrationRoutes(
     );
     if (!data)
       return c.json({ success: false, error: 'Session not found' }, 404);
-    return c.json({ success: true, data });
+    return c.json({ success: true, data: projectEventPage(c, data) });
   });
 
   /**
@@ -7341,7 +7523,13 @@ export function createOrchestrationRoutes(
     );
     if (!binding)
       return c.json({ success: false, error: 'Request not found' }, 404);
-    return c.json({ success: true, data: binding });
+    return c.json({
+      success: true,
+      data: {
+        ...binding,
+        request: projectEventsFor(c)(binding.request),
+      },
+    });
   });
 
   app.get('/conversations/:conversationId/event-window', async (c) => {
@@ -7364,7 +7552,7 @@ export function createOrchestrationRoutes(
     return c.json({
       success: true,
       data: {
-        ...data,
+        ...projectEventPage(c, data),
         ...(eligibility
           ? {
               memoryContinuation: {
@@ -8315,7 +8503,7 @@ export function createOrchestrationRoutes(
       );
       if (!data)
         return c.json({ success: false, error: 'Session not found' }, 404);
-      return c.json({ success: true, data });
+      return c.json({ success: true, data: projectEventPage(c, data) });
     }
     const data = await orchestrationService.readSession(
       param(c, 'threadId'),
@@ -8324,7 +8512,10 @@ export function createOrchestrationRoutes(
     if (!data) {
       return c.json({ success: false, error: 'Session not found' }, 404);
     }
-    return c.json({ success: true, data });
+    return c.json({
+      success: true,
+      data: { ...data, events: data.events.map(projectEventsFor(c)) },
+    });
   });
 
   app.get('/processes/terminals', async (c) => {
@@ -8971,11 +9162,17 @@ export function createOrchestrationRoutes(
                 )
           ) {
             const {
-              threadId: _threadId,
+              threadId: frameThreadId,
               isAuthorized: _isAuthorized,
+              readerData,
               ...wire
             } = frame;
-            await stream.writeSSE(wire);
+            const data =
+              readerData !== undefined &&
+              (!frameThreadId || !mayAnswerInputRequest(c, frameThreadId))
+                ? readerData
+                : wire.data;
+            await stream.writeSSE({ ...wire, data });
             framesWritten++;
           }
           if (frame.id !== undefined)
@@ -9032,17 +9229,17 @@ export function createOrchestrationRoutes(
                       authority,
                     );
                     for (const persisted of page.events)
-                      await writeAuthorized({
-                        event: SERVER_EVENTS.ORCHESTRATION_EVENT,
-                        data: JSON.stringify({
-                          event: persisted.payload,
-                          ...orchestrationService.replayTurnProvenanceSidecar(
-                            persisted.payload,
-                          ),
-                        }),
-                        id: String(persisted.globalSequence),
-                        threadId: persisted.threadId,
-                      });
+                      await writeAuthorized(
+                        eventFrame(
+                          {
+                            event: persisted.payload,
+                            ...orchestrationService.replayTurnProvenanceSidecar(
+                              persisted.payload,
+                            ),
+                          },
+                          persisted.globalSequence,
+                        ),
+                      );
                     deliveredSequence = Math.max(
                       deliveredSequence,
                       page.scannedThrough,
@@ -9411,25 +9608,19 @@ export function createOrchestrationRoutes(
               },
               authority,
             );
-            for (const persisted of replayed) {
-              const data = JSON.stringify({
-                event: persisted.payload,
-                ...orchestrationService.replayTurnProvenanceSidecar(
-                  persisted.payload,
+            // Replayed completions carry the same provenance sidecar as live frames.
+            for (const persisted of replayed)
+              await writeAuthorized(
+                eventFrame(
+                  {
+                    event: persisted.payload,
+                    ...orchestrationService.replayTurnProvenanceSidecar(
+                      persisted.payload,
+                    ),
+                  },
+                  persisted.globalSequence,
                 ),
-              });
-              await writeAuthorized({
-                event: SERVER_EVENTS.ORCHESTRATION_EVENT,
-                // archive#1410 (D2): a turn that completed while this client
-                // was disconnected is delivered ONLY here — the live publish
-                // already happened, and nothing on this path triggers a REST
-                // refetch — so the replayed frame must carry the same
-                // provenance sibling the live frame did, or that turn's card
-                // stays missing until the next remount.
-                data,
-                id: String(persisted.globalSequence),
-              });
-            }
+              );
             // The replay carries historical events only. A binding computed
             // now would attach today's child and activity to an old frame.
             // Reconcile present-tense side effects once, after the replay.

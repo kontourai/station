@@ -111,6 +111,10 @@ import {
   operatorOnly,
   type PluginPrincipalResolution,
 } from './plugin-identity-enumeration.js';
+import {
+  installAgentEngineChoice,
+  type PluginAgentEngineChoiceDeps,
+} from './plugin-install-routes.js';
 import { pluginInstallTrustErrorResponse } from './plugin-install-trust-errors.js';
 import { loadPluginProviders } from './plugin-loader.js';
 import { personOnly } from './plugin-person-approval.js';
@@ -120,6 +124,11 @@ import {
 } from './plugin-proposal-routes.js';
 
 interface PluginLifecycleRouteDeps {
+  /**
+   * #6085: the engine an update gives each Agent it adds that names none, as
+   * an install does (#5995). Agents already installed keep theirs.
+   */
+  agentEngineChoice?: PluginAgentEngineChoiceDeps;
   onTelemetryRemoval?: (
     publisher: TelemetryPublisherId,
     reason?: TelemetryFeedbackReason,
@@ -647,6 +656,25 @@ export function registerPluginLifecycleRoutes(
         },
         409,
       );
+    // #6085: an Agent the update adds gets the install default. Update has
+    // no review step, so nothing is requested and an unknown engine cannot
+    // be named here.
+    let agentEngineFor: Awaited<
+      ReturnType<typeof installAgentEngineChoice>
+    >['engineFor'];
+    try {
+      ({ engineFor: agentEngineFor } = await installAgentEngineChoice(
+        deps.agentEngineChoice,
+        undefined,
+      ));
+    } catch (error) {
+      // The default engine is a convenience: the update still runs, and an
+      // added Agent stays on Station's engine as before.
+      logger.warn('Plugin update could not resolve the default Agent engine', {
+        plugin: installedPluginName,
+        error: errorMessage(error),
+      });
+    }
     const installedRoot = updateTarget.root;
     if (installedRoot?.kind === 'incarnation') {
       try {
@@ -732,6 +760,9 @@ export function registerPluginLifecycleRoutes(
                 dataPolicy: 'preserve',
                 expectedPluginName: installedPluginName,
                 expectedInstallation,
+                ...(agentEngineFor
+                  ? { agentEngineFor, agentEngineForAddedAgentsOnly: true }
+                  : {}),
               },
             ),
           { rediscoverSkills: true },
@@ -951,6 +982,12 @@ export function registerPluginLifecycleRoutes(
                     previousManifest: originalManifest,
                     logger,
                     persistedOwnership: persistedAgentOwnership,
+                    ...(agentEngineFor
+                      ? {
+                          engineFor: agentEngineFor,
+                          engineForAddedAgentsOnly: true,
+                        }
+                      : {}),
                   });
 
                   await buildPlugin(pluginDir, originalIdentity);

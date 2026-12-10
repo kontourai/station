@@ -35,6 +35,7 @@ export {
   ConnectionCandidateProviderError,
   connectionCandidateProviderCount,
   connectionCandidateProviderRevision,
+  countAvailableConnectionCandidateProviders,
   discoverConnectionCandidates,
   registerConnectionCandidateProvider,
   subscribeConnectionCandidateProviders,
@@ -80,14 +81,15 @@ export {
   encodeDevicePairingPayload,
   exchangeDevicePairing,
   isTransportFailure,
+  knownOperatorCli,
   loadPendingExchange,
   observePendingPairingApproval,
+  PENDING_EXCHANGE_CHANGE_EVENT,
   requestCurrentStationAccess,
   requestDevicePairing,
   retirePendingExchangeAfterReview,
   savePendingExchange,
   setNativePairingExchangeTransport,
-  stationAddressForDisplay,
 } from './core/devicePairing';
 export type {
   EndpointCompatibility,
@@ -119,6 +121,7 @@ export {
   retryLocalSelfProvisionAfterRejection,
 } from './core/localSelfProvision';
 export type {
+  PairingCodeReading,
   PairingDeepLinkChannel,
   PairingDeepLinkParseResult,
 } from './core/pairingDeepLink';
@@ -128,7 +131,12 @@ export {
   PAIRING_LINK_REMEDY,
   pairingDeepLinkScheme,
   parsePairingDeepLink,
+  readPairingCode,
 } from './core/pairingDeepLink';
+export {
+  describeAccessRequestFailure,
+  stationAddressForDisplay,
+} from './core/pairingFailureCopy';
 export type {
   CompletePaired,
   CompletePendingPairingOptions,
@@ -227,6 +235,9 @@ export {
   describeDeviceGrant,
   elevatedLabels,
   keptScopeForApproval,
+  MatchNumber,
+  MatchNumberApprovalLocations,
+  MatchNumberField,
   RequestedScopeChecklist,
   requestedScopeTokens,
 } from './react/RequestedAccess';
@@ -235,7 +246,10 @@ export {
   type RequestAuthorityScopeOptions,
   requestAuthorityScopeFromCredentialEvidence,
 } from './react/request-authority';
-export type { UseConnectionCandidatesResult } from './react/useConnectionCandidates';
+export type {
+  UseConnectionCandidatesOptions,
+  UseConnectionCandidatesResult,
+} from './react/useConnectionCandidates';
 export { useConnectionCandidates } from './react/useConnectionCandidates';
 export type {
   ConnectionStatusResult,

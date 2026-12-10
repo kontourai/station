@@ -958,7 +958,12 @@ test('real runtime admission hides an outside registration without a passkey cer
     source: 'pairing-code',
     requesterPosition: 'unproven',
   });
-  pairing.confirmRequest(pending.requestId, { kind: 'local-grant' });
+  pairing.confirmRequest(
+    pending.requestId,
+    { kind: 'presented-credential' },
+    undefined,
+    { matchNumber: pending.matchNumber, mayDeny: true },
+  );
   const { credential } = pairing.exchange({
     offerId: offer.offerId,
     proof: offer.challenge,

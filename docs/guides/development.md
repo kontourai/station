@@ -1114,6 +1114,19 @@ gh api repos/kontourai/station/rules/branches/main
   cover native inputs only; a change confined to the rest of `src-ui/` or
   the bundled packages gets its iOS build from the main push, and a red one
   opens a `Main pipeline red: PR: iOS build` tracker.
+- **Retry an iOS runner-acquisition failure.** When GitHub removes a PR
+  because the required `build-ios-verification` job could not acquire a hosted
+  macOS runner, landing automation can return the same human-enqueued head to
+  the queue. It checks the job record and GitHub's acquisition annotation.
+  An actual failure in another check blocks retry. A still-running required
+  check or one cancelled at or after the removal can run on the next candidate.
+  App-armed (`station-autoland`) PRs receive no automatic iOS retries.
+  The dequeue report records each automatic attempt, up to two per head.
+  Convert the PR to draft to opt out. Automation can wait once for up to
+  90 seconds for another candidate's iOS classification. It skips the retry
+  for that removal if the other iOS build is active, its classification is
+  still unresolved, or the app already has a queue entry. Read the report
+  before requeuing manually.
 - **Push once per fix round.** Every push restarts the PR's checks and
   cancels the run in progress. On 2026-11-16 one branch pushed 8 heads a
   median of about 9 minutes apart: a newer push cancelled all eight of its
@@ -1235,14 +1248,17 @@ Station's wrapper:
 node scripts/run-veritas-readiness.mjs --changed-from origin/main --changed-to HEAD
 ```
 
-Veritas diffs `--changed-from A --changed-to B` as the two-point range `A..B`.
-Once `origin/main` moves past the branch's base, that range includes files
-from newer `main` that the worktree doesn't have, and readiness fails with
-`ENOENT`. The wrapper replaces a `--changed-from` ref that is not an ancestor
-of `--changed-to` with their `git merge-base` (the `A...B` base) and passes an
-ancestor such as an explicit base SHA through unchanged. Calling
-`npx --no @kontourai/veritas readiness --changed-from origin/main` directly
-skips that step, so pass `$(git merge-base origin/main HEAD)` there instead.
+Veritas uses the two-point range `A..B` for `--changed-from A --changed-to B`.
+If `origin/main` advances beyond the branch's base, that range can include
+changes from newer `main` that the branch never made. The wrapper uses the
+merge base when the two refs have diverged and passes an ancestor such as an
+explicit base SHA through unchanged. When invoking Veritas directly, pass
+`--changed-from "$(git merge-base origin/main HEAD)"`.
+
+Veritas 1.12.4 handles deleted paths during readiness even when a directory
+replaces a deleted file or a file replaces the parent directory of a deleted
+child. Readiness keeps those deletions in scope for boundary checks and
+continues scanning new or modified files for content rules.
 
 `npm run ci:fast` runs affected tests
 against `STATION_CI_FAST_BASE` first, then fixed runtime, lockfile, workflow,
