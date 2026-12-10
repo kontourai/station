@@ -834,8 +834,12 @@ describe('interruption and snooze preferences', () => {
       Array.from({ length: 32 }, (_, index) => [`kind-${index}`, 'bell']),
     );
     expect((await f.call({ interruptions })).status).toBe(200);
-    expect((await f.call({ interruptions: { mention: 'off' } })).status).toBe(
-      400,
+    expect(
+      (await f.call({ interruptions: { mention: 'off' }, theme: 'dark' }))
+        .status,
+    ).toBe(400);
+    expect((await (await f.call()).json()).data.values).not.toHaveProperty(
+      'theme',
     );
     expect((await (await f.call()).json()).data.values.interruptions).toEqual(
       interruptions,

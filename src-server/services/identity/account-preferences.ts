@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { mkdir } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import {
   type AccountPreferencesPatch,
   type AccountPreferencesView,
@@ -24,8 +25,10 @@ import {
 } from '@kontourai/station-contracts/interruptions';
 import {
   mutateJsonFile,
+  publishJsonFileWithOwnedLock,
   readJsonFile,
 } from '@kontourai/station-shared/json-file-storage';
+import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { z } from 'zod/v3';
 
 const list = z.array(z.string().min(1).max(1024)).max(512);
@@ -399,16 +402,70 @@ export class AccountPreferencesStore {
       (chatDefaultSendMode !== undefined || Object.keys(patch).length > 0)
     )
       throw new InvalidAccountPreferencesError();
+    const { interruptions, snoozeShortcuts, ...existingPatch } = patch;
+    const persist = (values: z.infer<typeof interruptionsDocument>['values']) =>
+      this.patchDocuments(
+        owner,
+        { ...existingPatch, customizePinOp, chatDefaultSendMode },
+        values,
+        onlyMissing,
+        expectedRevision,
+      );
+    if (interruptions === undefined && snoozeShortcuts === undefined)
+      return persist(this.readInterruptions(owner).values);
+
+    const path = this.path(owner, '.interruptions');
+    await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+    // The sibling's lock spans the merge validation and publication. A patch
+    // that hits the kind limit cannot save a companion field first.
+    const release = await acquireFileMutationLockAsync(`${path}.mutation`);
+    try {
+      const { values: current } = this.readInterruptions(owner);
+      const changes: StoredValues = {};
+      if (snoozeShortcuts !== undefined)
+        changes.snoozeShortcuts = snoozeShortcuts;
+      if (interruptions === null) changes.interruptions = null;
+      else if (
+        interruptions &&
+        !(onlyMissing && Object.hasOwn(current, 'interruptions'))
+      ) {
+        const merged = mergeInterruptionChoices(
+          current.interruptions,
+          interruptions,
+        );
+        if (!isInterruptionChoices(merged))
+          throw new InvalidAccountPreferencesError();
+        changes.interruptions = Object.keys(merged).length ? merged : null;
+      }
+      const next = interruptionsDocument.parse({
+        schemaVersion: 1,
+        values: applyPatch(current, changes, onlyMissing),
+      });
+      const view = await persist(next.values);
+      await publishJsonFileWithOwnedLock(path, next, limits);
+      return view;
+    } finally {
+      await release();
+    }
+  }
+
+  private async patchDocuments(
+    owner: Owner,
+    {
+      customizePinOp,
+      chatDefaultSendMode,
+      ...patch
+    }: Omit<AccountPreferencesPatch, 'interruptions' | 'snoozeShortcuts'>,
+    interruptions: z.infer<typeof interruptionsDocument>['values'],
+    onlyMissing: boolean,
+    expectedRevision?: string,
+  ): Promise<AccountPreferencesView> {
     const mainPatch: Record<string, unknown> = {};
     const appearancePatch: Record<string, unknown> = {};
     const approvalPatch: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(patch)) {
       if (key === 'interactiveApprovalDefault') approvalPatch[key] = value;
-      else if (
-        key !== 'interactiveApprovalModes' &&
-        key !== 'interruptions' &&
-        key !== 'snoozeShortcuts'
-      )
+      else if (key !== 'interactiveApprovalModes')
         (isAppearanceKey(key) ? appearancePatch : mainPatch)[key] = value;
     }
     const modes = patch.interactiveApprovalModes;
@@ -424,21 +481,6 @@ export class AccountPreferencesStore {
         mainPatch.interactiveApprovalModes = legacy;
       if (Object.keys(additional).length > 0)
         approvalPatch.interactiveApprovalModes = additional;
-    }
-    if (
-      patch.interruptions &&
-      Object.keys(patch).some(
-        (key) => key !== 'interruptions' && key !== 'snoozeShortcuts',
-      )
-    ) {
-      const current = this.readInterruptions(owner).values.interruptions;
-      if (
-        !(onlyMissing && current) &&
-        !isInterruptionChoices(
-          mergeInterruptionChoices(current, patch.interruptions),
-        )
-      )
-        throw new InvalidAccountPreferencesError();
     }
     // Each document is mutated under its own lock, and only when the patch
     // names one of its keys; a read-only side is read, never rewritten.
@@ -460,39 +502,6 @@ export class AccountPreferencesStore {
               return mainDocument.parse({
                 schemaVersion: 1,
                 values: applyPatch(current.values, mainPatch, onlyMissing),
-              });
-            },
-            limits,
-          );
-    const interruptions =
-      patch.interruptions === undefined && patch.snoozeShortcuts === undefined
-        ? this.readInterruptions(owner)
-        : await mutateJsonFile(
-            this.path(owner, '.interruptions'),
-            EMPTY as { schemaVersion: 1; values: StoredValues },
-            (raw) => {
-              const { values: current } = interruptionsDocument.parse(raw);
-              const changes: StoredValues = {};
-              if (patch.snoozeShortcuts !== undefined)
-                changes.snoozeShortcuts = patch.snoozeShortcuts;
-              if (patch.interruptions === null) changes.interruptions = null;
-              else if (
-                patch.interruptions &&
-                !(onlyMissing && Object.hasOwn(current, 'interruptions'))
-              ) {
-                const merged = mergeInterruptionChoices(
-                  current.interruptions,
-                  patch.interruptions,
-                );
-                if (!isInterruptionChoices(merged))
-                  throw new InvalidAccountPreferencesError();
-                changes.interruptions = Object.keys(merged).length
-                  ? merged
-                  : null;
-              }
-              return interruptionsDocument.parse({
-                schemaVersion: 1,
-                values: applyPatch(current, changes, onlyMissing),
               });
             },
             limits,
@@ -588,7 +597,7 @@ export class AccountPreferencesStore {
       approval.values,
       chat.values,
       pins.values,
-      interruptions.values,
+      interruptions,
     );
   }
 }
