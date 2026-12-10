@@ -990,9 +990,6 @@
     "src-ui/src/components/engine-sign-in/EngineAccountSignInSheet.tsx": {
       "retired-button:variant=\"link\"": 1
     },
-    "src-ui/src/components/engine-sign-in/EngineHostAuthSection.tsx": {
-      "raw-select:select": 1
-    },
     "src-ui/src/components/engine-sign-in/EngineSignInPanel.tsx": {
       "alert-with-action:p": 1
     },
@@ -1186,18 +1183,16 @@
       "legacy-token:--font-mono": 1
     },
     "src-ui/src/components/notifications/NotificationContainer.tsx": {
-      "bespoke-action:\"toast-card__action toast-card__action--primary\"": 2,
-      "bespoke-action:\"toast-card__action toast-card__action--danger\"": 1
+      "bespoke-action:\"toast-card__action toast-card__action--primary\"": 1
     },
     "src-ui/src/components/notifications/NotificationHistory.css": {
       "legacy-token:--space-3": 1
     },
     "src-ui/src/components/page-frame/page-frame.css": {
       "legacy-token:--font-sans": 4,
-      "legacy-token:--font-mono": 1,
-      "legacy-token:--accent-primary": 3,
       "legacy-token:--text-primary": 2,
       "legacy-token:--text-muted": 2,
+      "legacy-token:--accent-primary": 2,
       "legacy-token:--text-on-accent": 1,
       "legacy-token:--bg-secondary": 1,
       "legacy-token:--border-primary": 1,
@@ -1557,8 +1552,7 @@
     },
     "src-ui/src/views/EngineAccountOverview.tsx": {
       "alert-with-action:div": 1,
-      "alert-with-action:p": 2,
-      "raw-select:select": 2
+      "alert-with-action:p": 2
     },
     "src-ui/src/views/HomeView.css": {
       "legacy-token:--radius-md": 2,
@@ -1571,8 +1565,6 @@
       "legacy-token:--text-primary": 2,
       "legacy-token:--bg-hover": 2,
       "legacy-token:--text-tertiary": 1,
-      "legacy-token:--text-lg": 1,
-      "legacy-token:--text-base": 1,
       "legacy-token:--space-5": 1,
       "legacy-token:--space-2": 1,
       "legacy-token:--warning-primary": 1
@@ -1652,27 +1644,18 @@
       "legacy-token:--text-sm": 1
     },
     "src-ui/src/views/ProjectPage.css": {
-      "legacy-token:--text-6xl": 1,
-      "legacy-token:--text-4xl": 1,
-      "legacy-token:--text-primary": 21,
-      "legacy-token:--text-md": 10,
-      "legacy-token:--text-muted": 38,
-      "legacy-token:--text-base": 17,
-      "legacy-token:--border-primary": 27,
-      "legacy-token:--bg-primary": 6,
+      "legacy-token:--text-primary": 19,
+      "legacy-token:--text-muted": 37,
+      "legacy-token:--border-primary": 24,
+      "legacy-token:--bg-primary": 4,
       "legacy-token:--font-mono": 11,
       "legacy-token:--accent-primary": 35,
       "legacy-token:--error-text": 6,
       "legacy-token:--text-on-accent": 4,
       "legacy-token:--bg-secondary": 15,
-      "legacy-token:--text-5xl": 2,
-      "legacy-token:--text-15": 2,
       "legacy-token:--bg-tertiary": 12,
       "legacy-token:--border-secondary": 2,
       "legacy-token:--success-text": 2,
-      "legacy-token:--text-xl": 2,
-      "legacy-token:--text-lg": 2,
-      "legacy-token:--text-sm": 2,
       "legacy-token:--text-secondary": 4,
       "legacy-token:--accent-yellow": 2,
       "legacy-token:--space-2": 2,
@@ -1707,14 +1690,13 @@
       "legacy-token:--border-primary": 9,
       "legacy-token:--bg-tertiary": 1,
       "legacy-token:--text-primary": 8,
-      "legacy-token:--text-base": 1,
       "legacy-token:--text-secondary": 5,
       "legacy-token:--bg-secondary": 3,
       "legacy-token:--accent-primary": 13,
       "legacy-token:--text-muted": 9,
       "legacy-token:--font-sans": 1,
       "legacy-token:--border-secondary": 1,
-      "legacy-token:--font-mono": 3,
+      "legacy-token:--font-mono": 2,
       "legacy-token:--error-text": 8,
       "legacy-token:--bg-input": 1,
       "legacy-token:--bg-highlight": 1,
@@ -2025,9 +2007,6 @@
     "src-ui/src/views/project-page/ProjectKnowledgeRulesEditor.tsx": {
       "bespoke-action:\"project-page__add-btn project-page__add-btn--primary\"": 1
     },
-    "src-ui/src/views/project-page/ProjectKnowledgeScanModal.tsx": {
-      "bespoke-action:\"project-page__add-btn project-page__add-btn--primary\"": 1
-    },
     "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx": {
       "bespoke-action:\"project-page__add-btn project-page__add-btn--danger\"": 1
     },
@@ -2077,9 +2056,6 @@
     },
     "src-ui/src/views/project-settings/RoomCoordinatorSection.tsx": {
       "raw-select:select": 2
-    },
-    "src-ui/src/views/provider-settings/ProviderConnectionForm.tsx": {
-      "raw-select:select": 6
     },
     "src-ui/src/views/providers/AddProviderPage.css": {
       "kit-accent-fill:--k-action": 1
