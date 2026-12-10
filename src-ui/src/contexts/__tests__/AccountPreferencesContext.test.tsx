@@ -348,7 +348,7 @@ test.each(['local recovery', 'another control'] as const)(
           ),
       );
       expect(screen.getByRole('alert').textContent).toContain(
-        'Couldn’t load your account preferences.',
+        "Couldn't load account preferences",
       );
       const pending = screen.getByRole('button', {
         name: 'Loading preferences…',

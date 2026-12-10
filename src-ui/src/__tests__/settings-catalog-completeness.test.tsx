@@ -1974,16 +1974,15 @@ describe('settings catalog completeness', () => {
       expect(target?.pathname).toBe('/settings');
       navigationStore.navigate(target!.pathname, target!.params);
       await waitFor(() => {
-        const target = container.querySelector(
-          '#section-system .page-section__title',
+        expect(
+          container
+            .querySelector(`#${id}`)
+            ?.classList.contains('settings__highlight-pulse'),
+        ).toBe(true);
+        expect(document.activeElement).toBe(
+          container.querySelector('#section-system .page-section__title'),
         );
-        expect(document.activeElement).toBe(target);
       });
-      expect(
-        container
-          .querySelector(`#${id}`)
-          ?.classList.contains('settings__highlight-pulse'),
-      ).toBe(true);
     }
     await waitFor(() => expect(window.location.search).toBe('?view=system'));
   });

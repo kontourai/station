@@ -1,8 +1,6 @@
+import { Button } from '../../components/Button';
+import { Dialog } from '../../components/Dialog';
 import { FolderGlyph, WarningGlyph } from '../../components/icons/Glyph';
-import {
-  ResponsiveDialogSurface,
-  ResponsiveSurfaceActions,
-} from '../../components/ResponsiveDialogSurface';
 import { describeReadFailure, ErrorState } from '../../components/state';
 
 interface ProjectKnowledgeScanModalProps {
@@ -32,19 +30,23 @@ export function ProjectKnowledgeScanModal({
   onScanExcludeChange,
 }: ProjectKnowledgeScanModalProps) {
   return (
-    <ResponsiveDialogSurface
-      layer="dialog"
+    <Dialog
+      title="Index working directory"
+      closeLabel="Close index working directory"
       onClose={onClose}
-      ariaLabelledBy="project-knowledge-scan-title"
-      overlayClassName="project-page__modal-overlay"
-      panelClassName="project-page__modal"
+      size="sm"
+      dismissible={!scanning}
+      footer={
+        <>
+          <Button onClick={onClose} disabled={scanning}>
+            Cancel
+          </Button>
+          <Button variant="primary" pending={scanning} onClick={onScan}>
+            Index files
+          </Button>
+        </>
+      }
     >
-      <h3
-        id="project-knowledge-scan-title"
-        className="project-page__modal-title"
-      >
-        Index Working Directory
-      </h3>
       <div className="project-page__scan-warning">
         <WarningGlyph /> Station reads the files in your working directory and
         adds them to this project&apos;s knowledge. It leaves out hidden files
@@ -94,24 +96,6 @@ export function ProjectKnowledgeScanModal({
           description={describeReadFailure(scanFailure)}
         />
       )}
-      <ResponsiveSurfaceActions className="project-page__scan-actions">
-        <button
-          type="button"
-          className="project-page__add-btn"
-          onClick={onClose}
-          disabled={scanning}
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          className="project-page__add-btn project-page__add-btn--primary"
-          onClick={onScan}
-          disabled={scanning}
-        >
-          {scanning ? 'Indexing…' : 'Index Files'}
-        </button>
-      </ResponsiveSurfaceActions>
-    </ResponsiveDialogSurface>
+    </Dialog>
   );
 }

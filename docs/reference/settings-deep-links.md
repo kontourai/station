@@ -116,8 +116,8 @@ unavailable announcement and removes `highlight`. For a supported target,
 Settings clears its local search filter, opens the current section, and waits
 up to five seconds for the row to mount. A missing row produces a timeout
 announcement. A successful reveal opens an enclosing disclosure, scrolls to
-the row, and pulses it for 1.4 seconds; it focuses an editable control or the
-row only if the user has not moved focus elsewhere. Each outcome removes
+the row and pulses it for 1.4 seconds. It focuses the section heading if
+the user has not moved focus elsewhere. Each outcome removes
 `highlight`, so copy the catalog route when sharing the link.
 
 ## `GET /api/settings/registry`

@@ -129,7 +129,6 @@ export function SshComputerCreatorDialog({
 
   return (
     <Dialog
-      eyebrow="Add a computer"
       title="Run work on another computer over SSH"
       subtitle="Station signs in over SSH and runs delegated tasks there, using that computer's own agents and files."
       closeLabel="Close SSH computer setup"

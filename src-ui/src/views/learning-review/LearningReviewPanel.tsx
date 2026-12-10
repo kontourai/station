@@ -43,9 +43,12 @@ import { errorText } from '../../utils/errorText';
 import './LearningReviewPanel.css';
 import { StatusChip } from '../../components/StatusChip';
 
+import { LearningSourceView } from './LearningSourceDialog';
+
 type Available = Extract<LearningReviewDetail, { state: 'available' }>;
 const refKey = (ref: LearningReviewRevisionRef) =>
   JSON.stringify([ref.authority, ref.kind, ref.id, ref.revision]);
+
 const gapLabels: Record<string, string> = {
   'not-captured': 'Not captured',
   restricted: 'Restricted',
@@ -1222,12 +1225,7 @@ function LearningEvidenceDialog({
   const { formatDate } = useLocale();
   const failure = useRetainedReadFailure(query);
   return (
-    <Dialog
-      title="Learning source"
-      closeLabel="Close learning source"
-      onClose={onClose}
-      size="lg"
-    >
+    <LearningSourceView onClose={onClose}>
       {query.isLoading ? (
         <SkeletonBlock label="Reading exact source revision" />
       ) : failure ? (
@@ -1259,6 +1257,6 @@ function LearningEvidenceDialog({
       ) : (
         <Empty label={gapLabel(data?.state ?? 'unavailable')} />
       )}
-    </Dialog>
+    </LearningSourceView>
   );
 }

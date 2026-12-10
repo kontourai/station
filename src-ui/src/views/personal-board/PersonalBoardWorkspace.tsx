@@ -214,7 +214,7 @@ function BoardWorkspace({
           (projects.isError ? (
             <ErrorState
               variant="compact"
-              title="Could not load Projects"
+              title="Couldn't load projects"
               action={
                 <Button
                   className="personal-board__retry-projects"

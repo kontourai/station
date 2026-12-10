@@ -1177,17 +1177,9 @@ describe('RelayRouteProfiles', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Check approval' }));
     await screen.findByText(
-      'The Station operator has not completed approval yet.',
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Continue after approval' }),
-    );
-    await screen.findByText(
       'Operator approval is still pending. You can check again later.',
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Continue after approval' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Check approval' }));
     await screen.findByRole('region', { name: 'Device delivery staged' });
     expect(
       mocks.enrollmentInvoke.mock.calls.some(

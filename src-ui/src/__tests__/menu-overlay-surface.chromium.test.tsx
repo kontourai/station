@@ -75,8 +75,6 @@ const NOT_A_SURFACE: Readonly<Record<string, string>> = {
     'a frame around SessionModelPicker, which paints the surface itself',
   'composer-popover-panel chat-input__model-popover-panel':
     'the same frame, opted out in control-surfaces.css so the picker is not ringed twice',
-  'project-page__modal':
-    'delivery-owned (ProjectPage.css): handed to the delivery lane with the project page',
 };
 
 // Panels that are overlays but depart from the recipe in named properties only.

@@ -9,10 +9,8 @@ import { describe, expect, test } from 'vitest';
  * category nobody asked for, so the eyebrow is for a child page that names its
  * parent, never for a dialog.
  *
- * The files below still pass one and are not this change's to edit: the
- * connections hub belongs to the delivery program, and the device reproduction
- * picker's line is a description ("Includes a screenshot and app logs"), which
- * has no other slot yet. The list only shrinks: add no file to it.
+ * The device reproduction picker uses the remaining eyebrow as a description.
+ * The list only shrinks.
  *
  * A child page's section eyebrow (`PageSection`, a page spec) is allowed: the
  * ratchet looks only at the attributes of a dialog's own JSX tag.
@@ -20,12 +18,6 @@ import { describe, expect, test } from 'vitest';
 const SRC = resolve(import.meta.dirname, '..');
 const DIALOG_TAGS = new Set(['Dialog', 'ConfirmModal', 'TaskPicker']);
 const STILL_PASSING = new Set([
-  'views/connections-hub/AddMachineModal.tsx',
-  'views/connections-hub/BrowserRelayEnrollmentDialog.tsx',
-  'views/connections-hub/BrowserRelayRoutes.tsx',
-  'views/connections-hub/RelayOperatorPanel.tsx',
-  'views/connections-hub/RelayRouteProfileDialog.tsx',
-  'views/connections-hub/SshComputerCreatorDialog.tsx',
   // The shared Task picker only forwards the prop its one remaining caller sets.
   'components/chat/TaskPicker.tsx',
   'workspace-panes/device/DeviceReproductionPicker.tsx',

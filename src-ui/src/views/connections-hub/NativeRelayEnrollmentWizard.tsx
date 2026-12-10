@@ -798,17 +798,10 @@ export function NativeRelayEnrollmentWizard({
               <p>Waiting for the Station operator to approve this device.</p>
               <Button
                 disabled={busy}
-                pending={checkStatus.isPending}
-                onClick={() => checkStatus.mutate()}
-              >
-                Check approval
-              </Button>
-              <Button
-                disabled={busy}
                 pending={finalize.isPending}
                 onClick={() => finalize.mutate()}
               >
-                Continue after approval
+                Check approval
               </Button>
             </section>
           ) : phase === 'staged' ? (

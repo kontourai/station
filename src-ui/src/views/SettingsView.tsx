@@ -528,30 +528,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     let pulsedTarget: HTMLElement | undefined;
     let done = false;
     const focusOwner = document.activeElement;
-    const focusTarget = (target: HTMLElement) => {
-      // Leaf controls are preferred when they are editable. Buttons are
-      // intentionally excluded: a deep link must not choose a destructive or
-      // otherwise surprising action merely because it is first in a row.
-      const control = [
-        ...target.querySelectorAll<HTMLElement>(
-          'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"]',
-        ),
-      ].find(
-        (candidate) =>
-          !candidate.hidden &&
-          candidate.getAttribute('aria-hidden') !== 'true' &&
-          !(
-            candidate instanceof HTMLInputElement && candidate.type === 'hidden'
-          ),
-      );
-      const destination = control ?? target;
-      destination.focus({ preventScroll: true });
-      // Browsers may reject a focus target that has become hidden/disabled
-      // during the reveal. The labeled catalog row is always the safe fallback.
-      if (document.activeElement !== destination) {
-        target.focus({ preventScroll: true });
-      }
-    };
     const reveal = () => {
       const target = document.getElementById(highlight);
       if (!target || done) return false;
@@ -575,7 +551,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         document.activeElement === document.body ||
         document.activeElement?.id === `section-${entry.section}`
       ) {
-        focusTarget(target);
+        const heading = target
+          .closest('[data-page-section]')
+          ?.querySelector<HTMLElement>('.page-section__title');
+        if (heading) {
+          heading.tabIndex = -1;
+          heading.focus({ preventScroll: true });
+        } else {
+          target.focus({ preventScroll: true });
+        }
       }
       setHighlightAnnouncement(
         formatSettingsMessage('revealed', locale, {
@@ -1119,7 +1103,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 */}
             {configError ? (
               <ErrorState
-                title="Unable to load settings"
+                title="Couldn't load settings"
                 description={describeReadFailure(configError)}
                 action={
                   <Button size="sm" onClick={retryConfigRead}>

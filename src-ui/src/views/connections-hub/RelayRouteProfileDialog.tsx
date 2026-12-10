@@ -181,7 +181,6 @@ export function RelayRouteProfileDialog({
 
   return (
     <Dialog
-      eyebrow="Station"
       panelClassName="native-relay-setup"
       title={
         initialRoute

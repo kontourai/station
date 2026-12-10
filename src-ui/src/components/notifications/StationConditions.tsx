@@ -10,6 +10,7 @@ import {
   useActiveStationName,
   useCachedStationStatus,
 } from '../../hooks/useActiveStationName';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   OPEN_CONNECTIONS_MODAL_EVENT,
   openConnectionsModal,
@@ -38,10 +39,32 @@ export function useStationConditions() {
 function Condition({
   item,
   onLeaveDetails,
+  foldActions = false,
 }: {
   item: BannerItem;
   onLeaveDetails?: () => void;
+  foldActions?: boolean;
 }) {
+  const actions = item.actions?.map((action, index) =>
+    action.href ? (
+      <a key={index} href={action.href}>
+        {action.label}
+      </a>
+    ) : (
+      <Button
+        key={index}
+        variant={action.variant === 'danger' ? 'danger' : 'secondary'}
+        aria-label={action.ariaLabel}
+        onClick={() => {
+          if (action.closesDetails) onLeaveDetails?.();
+          action.onClick?.();
+        }}
+        onBlur={action.onBlur}
+      >
+        {action.label}
+      </Button>
+    ),
+  );
   return (
     <section
       className="station-condition"
@@ -51,27 +74,20 @@ function Condition({
       {item.detail && (
         <p className="station-condition__detail">{item.detail}</p>
       )}
-      {item.actions?.length ? (
+      {actions?.length ? (
         <div className="station-condition__actions">
-          {item.actions.map((action, index) =>
-            action.href ? (
-              <a key={index} href={action.href}>
-                {action.label}
-              </a>
-            ) : (
-              <Button
-                key={index}
-                variant={action.variant === 'danger' ? 'danger' : 'secondary'}
-                aria-label={action.ariaLabel}
-                onClick={() => {
-                  if (action.closesDetails) onLeaveDetails?.();
-                  action.onClick?.();
-                }}
-                onBlur={action.onBlur}
-              >
-                {action.label}
-              </Button>
-            ),
+          {foldActions && actions.length > 1 ? (
+            <>
+              {actions[0]}
+              <details className="station-condition__more">
+                <summary>Details</summary>
+                <div className="station-condition__actions">
+                  {actions.slice(1)}
+                </div>
+              </details>
+            </>
+          ) : (
+            actions
           )}
         </div>
       ) : null}
@@ -165,6 +181,7 @@ export function WorkspaceStationState() {
 }
 
 export function SetupReturnNotice() {
+  const phone = useIsMobile();
   const items = useBanners().filter((item) =>
     item.id.startsWith('chrome:new-chat:setup-return:'),
   );
@@ -172,7 +189,7 @@ export function SetupReturnNotice() {
   return (
     <div className="setup-return-notice">
       {items.map((item) => (
-        <Condition key={item.id} item={item} />
+        <Condition key={item.id} item={item} foldActions={phone} />
       ))}
     </div>
   );

@@ -502,7 +502,6 @@ function InviteDeviceDialog({
     );
   return (
     <Dialog
-      eyebrow={`Step ${step} of 3`}
       title={
         step === 1
           ? 'Send the app link'

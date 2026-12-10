@@ -189,7 +189,6 @@ export function BrowserRelayEnrollmentDialog({
 
   return (
     <Dialog
-      eyebrow="Station access"
       title={`Verify account on ${connection.name}`}
       subtitle="The Station's operator must approve this device."
       closeLabel="Close account verification"

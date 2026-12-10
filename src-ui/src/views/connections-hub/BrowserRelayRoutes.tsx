@@ -544,7 +544,6 @@ export function BrowserRelayRoutes({
       </details>
       {configuringTurn && (
         <Dialog
-          eyebrow="Browser route"
           title={`Configure TURN for ${configuringTurn.name}`}
           subtitle="For when a direct WebRTC connection fails. Content stays encrypted end to end. Saving reconnects an active route."
           closeLabel="Close TURN settings"

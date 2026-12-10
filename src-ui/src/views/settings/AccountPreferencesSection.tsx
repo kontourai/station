@@ -273,7 +273,7 @@ export function AccountPreferencesSection() {
             variant="compact"
             title={
               account.status === 'error'
-                ? 'Couldn’t load your account preferences.'
+                ? "Couldn't load account preferences"
                 : account.conflict
                   ? 'Changed on another device. Reload before trying again.'
                   : 'Couldn’t confirm the save.'

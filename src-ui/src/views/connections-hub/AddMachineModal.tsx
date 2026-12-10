@@ -105,7 +105,6 @@ export function AddMachineModal({
 
   return (
     <Dialog
-      eyebrow="Add a computer"
       title="What do you want to do?"
       closeLabel="Close add a computer"
       onClose={close}

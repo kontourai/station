@@ -683,54 +683,6 @@
 
 /* ── Document Viewer Modal ── */
 
-.project-page__doc-viewer {
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: 12px;
-  width: 90%;
-  max-width: 720px;
-  max-height: 80vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.project-page__doc-viewer-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--border-primary);
-  flex-shrink: 0;
-}
-
-.project-page__doc-viewer-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.project-page__doc-viewer-icon {
-  font-size: var(--st-heading);
-  flex-shrink: 0;
-}
-
-.project-page__doc-viewer-name {
-  font-size: var(--st-prose);
-  font-weight: 600;
-  color: var(--text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.project-page__doc-viewer-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px 18px;
-}
-
 .project-page__doc-viewer-content {
   font-family: var(--font-mono);
   font-size: var(--st-body);
@@ -793,13 +745,6 @@
 .project-page__doc-viewer-markdown pre code {
   padding: 0;
   background: none;
-}
-
-.project-page__doc-viewer-empty {
-  font-size: var(--st-body);
-  color: var(--text-muted);
-  text-align: center;
-  padding: 32px 0;
 }
 
 /* ── Collapsible document groups ────────────────────────────────── */
@@ -1027,12 +972,6 @@
 
 .project-page__scan-input:focus {
   border-color: var(--accent-primary);
-}
-
-.project-page__scan-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
 }
 
 /* ── Recent Conversations ───────────────────────────────────────── */
@@ -1303,52 +1242,7 @@
 
 /* ── Modals ─────────────────────────────────────────────────────── */
 
-.project-page__modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--overlay-modal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--layer-dialog);
-}
-
-.project-page__modal {
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: 12px;
-  padding: 24px;
-  width: 90%;
-  max-width: 480px;
-  max-height: 70vh;
-  overflow-y: auto;
-}
-
-.project-page__modal-title {
-  font-size: var(--st-heading);
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.project-page__modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.project-page__modal-cancel {
-  margin-top: 14px;
-  text-align: right;
-}
-
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .project-page__doc-viewer-header {
-    padding: 8px 12px;
-  }
-
   .project-page__header-action,
   .project-page__add-btn,
   .project-page__ns-tab,
