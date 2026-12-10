@@ -1839,6 +1839,29 @@ git -C "/path/to/repository" worktree remove --force "/path/to/worktree"
 
 Open **Discard** again to remove the chat's branch and record the discard.
 
+While the folder is present, **Kept worktrees** labels a worktree
+**Kept for submodules** if cleanup preserved its submodule repositories.
+
+Task dispatch can refuse when the previous folder is gone but Git still has
+its submodule repositories or the worktree is locked. **Project Tasks → List
+→ Details** shows the previous worktree path after a refused dispatch. If Git
+holds submodule data, save it before using the removal command above. If the
+worktree is locked, reconnect its drive. Otherwise, if you are ready to remove
+its Git record, unlock it with `git worktree unlock` using the shown path.
+Then dispatch the Task again.
+
+A complete checkout can still be used while it is locked in Git. Discard
+shows the lock and any reason Git recorded. Unlock with
+`git worktree unlock` before discarding the checkout.
+
+If Git did not finish creating the Task's worktree, Station leaves it in place.
+Check the folder for anything you want to keep. When you are ready, remove it
+with Git and dispatch again. Use the worktree path shown in Details.
+
+```bash
+git -C "/path/to/repository" worktree remove --force --force "/path/to/worktree"
+```
+
 You can also open **Project settings → Chat workspace → Kept worktrees** to
 see which chats have kept folders. Turn on **Kept worktree sizes** in
 **Settings → Advanced → Feature previews** to see the size of each folder

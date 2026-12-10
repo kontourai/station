@@ -9,7 +9,7 @@ import type {
 import { expect } from '@playwright/test';
 import { EventStore } from '../src-server/services/orchestration/event-store';
 import { seedMobileTaskSwitcher } from './helpers/chat-shell-fixture';
-import { test } from './helpers/fixture-audit';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { seedActiveChats } from './helpers/orchestration';
 
 // The shell is a browser fixture; history data comes from the real SQLite
@@ -21,6 +21,7 @@ test('cold mobile history shows the complete reply before paging through a noisy
   const store = new EventStore(join(directory, 'events.sqlite'));
   try {
     const id = 'conv-running';
+    const prompt = 'Restore this answer after reopening.';
     const fields = {
       provider: 'codex' as const,
       threadId: id,
@@ -32,7 +33,7 @@ test('cold mobile history shows the complete reply before paging through a noisy
       ...fields,
       eventId: 'cold-start',
       method: 'turn.started',
-      prompt: 'Restore this answer after reopening.',
+      prompt,
     });
     for (let i = 0; i < 2000; i++)
       store.appendEvent({
@@ -72,6 +73,66 @@ test('cold mobile history shows the complete reply before paging through a noisy
     };
     await page.setViewportSize({ width: 390, height: 844 });
     await seedMobileTaskSwitcher(page);
+    await page.route(`**/api/orchestration/agent-schedule/${id}`, (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: {
+              success: true,
+              data: { wakeUps: [], jobProposals: [], jobs: [] },
+            },
+          })
+        : rejectUnexpectedFixtureRequest(route),
+    );
+    await page.route('**/api/projects/default/chat-defaults', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            status: 404,
+            json: { success: false, error: 'Not found' },
+          })
+        : rejectUnexpectedFixtureRequest(route),
+    );
+    await page.route(
+      (url) =>
+        url.pathname === '/api/terminal/runs' &&
+        url.searchParams.get('conversationId') === id,
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({ json: { success: true, data: { runs: [] } } })
+          : rejectUnexpectedFixtureRequest(route),
+    );
+    await page.route(
+      (url) =>
+        url.pathname ===
+        `/api/orchestration/session-reads/${id}/turn-directory`,
+      (route) => {
+        const request = route.request();
+        const { searchParams } = new URL(request.url());
+        if (request.method() !== 'GET' || searchParams.has('cursor'))
+          return rejectUnexpectedFixtureRequest(route);
+        return route.fulfill({
+          json: {
+            success: true,
+            data: {
+              session: {
+                conversationId: id,
+                ...(searchParams.get('includeCount') !== 'false'
+                  ? { turnCount: 1 }
+                  : {}),
+              },
+              turns: [
+                {
+                  turnId: fields.turnId,
+                  startedAt: fields.createdAt,
+                  request: prompt,
+                  outcome: 'completed',
+                },
+              ],
+              nextCursor: null,
+            },
+          },
+        });
+      },
+    );
     await seedActiveChats(page, [
       {
         sessionId: 'chat-running',

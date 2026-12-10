@@ -1,0 +1,17 @@
+{
+  "revision": "ece207c94ef8c8a1828d9c6aa49b2b8fb6a17418",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked Task retry, interrupted add and live-checkout adoption against the Git list, initializing lock, and index checks. POSIX timeout cleanup and the manual recovery command match the Git probes.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/routes/orchestration/worktree-output-settlement.ts","src-server/services/projects/__tests__/worktree-output-settlement.test.ts","src-server/services/projects/__tests__/worktree-provisioning-service.test.ts","src-server/services/projects/worktree-output-settlement-service.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the linked API reference after the discard lock reason was added. Task and chat workspace checks remain separate from the terminal transport and grant design.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API reference and worktree contract links against the present and missing lock projection. The caller authority and integration route are the same.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked live and missing lock projections through the Session inspection route. Both carry the lock flag and host copy. Git's reason is a separate optional field.","inputs":["docs/reference/api.md","src-server/routes/orchestration/worktree-output-settlement.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the worktree discard inspection contract and SDK read consumer after adding the optional lock reason. The existing marker and worktree settlement scope still apply.","inputs":["docs/reference/contracts.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked that a healthy locked checkout can be used and that discard presents the unlock instruction and Git's reason before confirmation.","inputs":["docs/user/getting-started.md"]}
+  ]
+}
