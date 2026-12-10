@@ -19,19 +19,16 @@ function discardLosses(
   blocked: boolean;
 } {
   if (!inspection) return { lines: [], blocked: true };
-  // Station deletes no folder Git will not vouch for: the person does.
-  if (inspection.state === 'left-behind')
-    return {
-      lines: [
-        'Part of the folder is still on disk, and Git no longer lists it as this chat’s worktree.',
-        'Unless you use that folder for something else, delete it, then discard again.',
-      ],
-      blocked: true,
-    };
+  if (
+    inspection.state === 'left-behind' ||
+    inspection.state === 'different-checkout'
+  )
+    return { lines: [], blocked: true };
   if (inspection.state === 'unreadable')
     return { lines: [inspection.detail], blocked: true };
   if (
     inspection.blockedDetail ||
+    inspection.locked ||
     inspection.containsSubmodules ||
     inspection.turnRunning ||
     inspection.branchCheckedOutElsewhere
@@ -47,7 +44,7 @@ function discardLosses(
           ],
           blocked: !missingHead,
         }
-      : { lines: ['The folder or its branch is already gone.'], blocked: true };
+      : { lines: [], blocked: true };
   const lines = [
     ...(inspection.uncommittedChanges
       ? ['Changes that are not committed']
@@ -95,9 +92,16 @@ export function WorktreeDiscardControl({
   const missing =
     read?.state === 'missing' && (read.folderMissing || missingHead);
   const blockedDetail =
+    read && 'blockedDetail' in read ? read.blockedDetail : undefined;
+  const lockReason =
     read?.state === 'present' || read?.state === 'missing'
-      ? read.blockedDetail
+      ? read.lockReason
       : undefined;
+  const genericBlocked = losses.blocked
+    ? inspection.isPending
+      ? 'Station is checking what this discard would remove.'
+      : 'Station cannot discard this worktree right now.'
+    : undefined;
   const close = () => {
     setDeciding(false);
     forget();
@@ -120,9 +124,10 @@ export function WorktreeDiscardControl({
           blockedDetail ??
           (read?.state === 'missing' && read.nothingLeftToDiscard
             ? 'The folder and its branch are already gone. There is nothing left to discard.'
-            : missing
-              ? 'Discarding can remove commits that exist only on this branch. The chat cannot continue afterwards.'
-              : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.')
+            : (genericBlocked ??
+              (missing
+                ? 'Discarding can remove commits that exist only on this branch. The chat cannot continue afterwards.'
+                : 'Station removes this chat’s folder and branch. The chat cannot continue afterwards.')))
         }
         details={
           inspection.isPending ? (
@@ -139,6 +144,14 @@ export function WorktreeDiscardControl({
                     <li key={line}>{line}</li>
                   ))}
                 </ul>
+              ) : null}
+              {lockReason ? (
+                <dl className="worktree-discard__lock-reason">
+                  <dt>Lock reason</dt>
+                  <dd>
+                    <bdi>{lockReason}</bdi>
+                  </dd>
+                </dl>
               ) : null}
               {read?.state === 'left-behind' ? (
                 <p className="worktree-discard__left-behind">

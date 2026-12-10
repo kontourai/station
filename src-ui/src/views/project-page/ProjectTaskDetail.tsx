@@ -176,6 +176,7 @@ export function LocalTaskDetail({
   workflowMatch,
   links,
   dispatchPending,
+  dispatchFailure,
   onDispatch,
   onCloseDetails,
 }: {
@@ -187,6 +188,7 @@ export function LocalTaskDetail({
   workflowMatch: WorkflowTaskJoinResult<WorkflowTaskSummaryVM> | undefined;
   links: RelationGraphLink[];
   dispatchPending: boolean;
+  dispatchFailure?: { message: string; path?: string };
   onDispatch: () => void;
   /** Offered where the pane is a drill-in the reader can leave. */
   onCloseDetails?: () => void;
@@ -292,6 +294,18 @@ export function LocalTaskDetail({
             matchKind: workflowMatch.kind,
           }}
         />
+      )}
+      {dispatchFailure && (
+        <div className="project-page__task-dispatch-error" role="alert">
+          {dispatchFailure.path ? (
+            <>
+              <div>{dispatchFailure.message}</div>
+              <code dir="ltr">{dispatchFailure.path}</code>
+            </>
+          ) : (
+            dispatchFailure.message
+          )}
+        </div>
       )}
       <Fold label="Details">
         <dl className="project-page__task-binding">

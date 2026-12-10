@@ -24,6 +24,7 @@ import {
   useWorkItemClaimQuery,
   useWorkItemsQuery,
 } from '@kontourai/station-sdk';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
@@ -41,6 +42,7 @@ import {
   Empty,
   ErrorState,
   HeldReadNote,
+  READ_FAILURE_FALLBACK,
   readFailureRetryable,
   SkeletonBlock,
   SkeletonList,
@@ -132,6 +134,30 @@ function externalProviderItems(
         // GitHub refs compare case-insensitively (#4003 review F5).
         !localWorkItemRefs.has(workItemRefKey(item.workItemRef)),
     );
+}
+
+function taskWorktreeDispatchFailure(error: unknown) {
+  if (
+    !(error instanceof StationHttpError) ||
+    !error.code?.startsWith('task-worktree-')
+  )
+    return undefined;
+  const details = error.details;
+  const path =
+    details &&
+    typeof details === 'object' &&
+    'worktreePath' in details &&
+    typeof details.worktreePath === 'string'
+      ? details.worktreePath
+      : undefined;
+  return { path, message: error.message };
+}
+
+function taskDispatchErrorMessage(error: unknown): string {
+  const worktree = taskWorktreeDispatchFailure(error);
+  if (worktree) return worktree.message;
+  const detail = describeReadFailure(error);
+  return detail === READ_FAILURE_FALLBACK ? 'Couldn’t start the Task.' : detail;
 }
 
 export function ProjectTasksSection({
@@ -479,12 +505,44 @@ export function ProjectTasksSection({
       : [],
   );
 
+  const selectedDispatchError =
+    dispatchTaskMutation.variables?.taskId === selectedTask?.id
+      ? dispatchTaskMutation.error
+      : undefined;
+  const selectedDispatchFailure = selectedDispatchError
+    ? (taskWorktreeDispatchFailure(selectedDispatchError) ?? {
+        message: taskDispatchErrorMessage(selectedDispatchError),
+      })
+    : undefined;
+  const visibleTaskDetails = useRef<string | undefined>(undefined);
+  visibleTaskDetails.current =
+    presentation === 'list' && showRecordDetails && !selectedProviderItem
+      ? selectedTask?.id
+      : undefined;
+
+  function showDispatchFailure(taskId: string, error: unknown) {
+    if (visibleTaskDetails.current === taskId) return;
+    toastStore.show(
+      taskWorktreeDispatchFailure(error)?.path
+        ? 'Couldn’t start the Task. Open Details for the worktree path.'
+        : taskDispatchErrorMessage(error),
+    );
+  }
+
+  async function dispatchTask(target: TaskRecord & { agentId: string }) {
+    try {
+      return await dispatchTaskMutation.mutateAsync(dispatchInput(target));
+    } catch (error) {
+      showDispatchFailure(target.id, error);
+      return undefined;
+    }
+  }
+
   async function dispatchSelectedTask() {
     const target = selectedTask && dispatchable(selectedTask);
     if (!target) return;
-    const result = await dispatchTaskMutation.mutateAsync(
-      dispatchInput(target),
-    );
+    const result = await dispatchTask(target);
+    if (!result) return;
     selectLocalTask(result.task.id);
     await invalidateTasks(result.task.id);
   }
@@ -533,21 +591,18 @@ export function ProjectTasksSection({
               status: 'done',
             });
           else {
-            // The pending mark above is this action's own; a second Dispatch
-            // is the only thing it must not count against itself.
-            const target = dispatchTarget(
-              task,
-              task.id === selectedTaskId ? taskClaim : undefined,
-              dispatchTaskMutation.isPending,
-            );
-            if (target)
-              await dispatchTaskMutation.mutateAsync(dispatchInput(target));
+            const target = dispatchable(task);
+            if (!target || !(await dispatchTask(target))) return;
           }
           await invalidateTasks(taskId);
         } catch (error) {
-          toastStore.show(
-            `${action.kind === 'mark-done' ? 'Couldn’t mark the Task done.' : 'Couldn’t start the Task.'} ${describeReadFailure(error)}`,
-          );
+          if (action.kind === 'dispatch') {
+            showDispatchFailure(taskId, error);
+          } else {
+            toastStore.show(
+              `Couldn’t mark the Task done. ${describeReadFailure(error)}`,
+            );
+          }
         } finally {
           setPendingTaskIds((ids) => {
             const next = new Set(ids);
@@ -1077,7 +1132,11 @@ export function ProjectTasksSection({
                 }
                 workflowMatch={workflowMatch}
                 links={links}
-                dispatchPending={dispatchTaskMutation.isPending}
+                dispatchPending={
+                  dispatchTaskMutation.isPending ||
+                  pendingTaskIds.has(selectedTask.id)
+                }
+                dispatchFailure={selectedDispatchFailure}
                 onDispatch={dispatchSelectedTask}
                 onCloseDetails={
                   presentation === 'list' && showRecordDetails
