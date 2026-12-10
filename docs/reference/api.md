@@ -3672,6 +3672,27 @@ deleted stays recorded; the composer passes over an Agent that cannot start and
 keeps the record. `PUT /config/app` refuses `newChatDefault` with 400. Hosts
 that serve the route advertise the `newChatDefault` capability flag.
 
+### Use this network for the Wi-Fi listener
+
+```http
+POST /config/lan-listener/network
+```
+
+The [route](../../src-server/routes/system/config.ts) answers **Use this
+network** for the opt-in
+[Wi-Fi listener](../guides/connections.md#accept-connections-from-this-wi-fi)
+(`lanListenerEnabled`). It takes no body, records the network this computer is
+on now (default-route interface, subnet and gateway MAC address), and answers
+`{ success: true, data: lanListenerStatus }`; a listener `paused` on another
+network opens there. Only the operator in person on this computer (a
+home-possession credential) may call it, never an agent: any other caller, the
+owner's own paired device included, gets `403`. A managed policy without
+`remote` clients answers `403` `managed-policy-remote-clients`, the preview
+being off the typed `404` (`previewId: "lan-listener"`), and the setting being
+off, or a network that cannot be used (none, a VPN or virtual default route, an
+unidentified gateway), `409` with a sentence. A client offers it only for a
+`paused` `lanListenerStatus`, which only a host serving this route reports.
+
 ### Broker restore publication policy
 
 The standalone broker's offline `--fence-managed-restore` command supports
@@ -5801,8 +5822,8 @@ same `code` and message as a turn refusal (`permission_denied`).
 `{ "error": "managed-policy-remote-clients" }` (a pairing code finds no
 offer to match); relay setup
 approvals and invitations answer `403` with that `code` and the policy's
-sentence as `message`; turning on `lanDiscoveryEnabled` through
-`PUT /config/app` answers `403` with that `code`; and credentials of devices
+sentence as `message`; turning on `lanDiscoveryEnabled` or
+`lanListenerEnabled` through `PUT /config/app` answers `403` with that `code`; and credentials of devices
 paired earlier answer as unknown. `GET /api/pairing/devices` still lists
 those devices, each with `suspended: { "by": "managed-policy",
 "organization": "<organization>" }` beside an unchanged `revocation`, and
