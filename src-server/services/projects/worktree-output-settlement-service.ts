@@ -525,7 +525,7 @@ export class WorktreeOutputSettlementService {
       );
     const chooseLeaveFolder =
       !sameKey && input.request.leaveFolder && !record.evidence.leftFolder;
-    if (!sameKey && (input.request.expectedHead || chooseLeaveFolder)) {
+    if (!sameKey && (input.request.expectedHead || input.request.leaveFolder)) {
       const head = await this.deps.worktrees.readSessionBranchHead(
         input.metadata,
       );

@@ -167,14 +167,14 @@ Use the Session settlement route to inspect or discard a recorded worktree.
 read authority and the orchestration read scope. The response data contains
 a [`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts)
 or `null`. It also contains `worktree` with `path`, `branch`, `baseRef`, and
-`createdAt`, or `null` if the conversation has no worktree of its own. With `?inspect=1`, for a person
-and while no settlement is settled (none, or a discard that did not finish),
-`data.inspection` says what a discard would lose now
-(`WorktreeDiscardInspection`). `folder-not-worktree` means something other than
-the chat's worktree occupies the recorded path. The response gives the branch
-head (or `null`), the kind of path, and whether an unfinished discard likely
-left it there. Older hosts can return `left-behind` or `different-checkout`.
-Other states are `missing`, `unreadable` with a detail, and `present`.
+`createdAt`, or `null` if the conversation has no worktree of its own.
+
+A person can request `?inspect=1` while the worktree is open to a decision.
+This adds `data.inspection` (`WorktreeDiscardInspection`). The state
+`folder-not-worktree` means something other than the chat's worktree is there.
+It gives the branch head (or `null`), the kind of path, and whether an unfinished
+discard likely left it there. Older hosts can return `left-behind` or
+`different-checkout`. Other states are `missing`, `unreadable`, and `present`.
 
 A `present` inspection has `head`, `uncommittedChanges`, and `ignoredFiles`.
 It also has `commitsNotOnBase`, `baseBranch`, `turnRunning`, and
@@ -213,14 +213,15 @@ in it. A discard removes files the repository ignores without
 `acceptUncommittedLoss`; the record counts the ignored paths `git status`
 listed (`ignoredEntries`). When the folder is already gone at inspection,
 the record carries `folderAlreadyMissing: true`; its last uncommitted state
-and ignored files could not be read. If Git still lists the worktree,
-Station clears that entry with `git worktree remove`. A worktree with
+and ignored files could not be read. If Git still lists that path on the
+chat's branch, Station removes the entry with `git worktree remove`. A worktree with
 submodule data is refused even when the folder is missing or
 `acceptUncommittedLoss` is true. A discard is refused while the branch has moved on
 or another checkout has it; only when it completes an earlier discard whose
 worktree is already gone does it keep the branch in those cases, and the
 record says so (`branchKept`). When a checkout starts during ref deletion,
-Station restores the ref at the recorded head if it is still absent.
+Station restores the ref at the recorded head if it is still absent. A branch
+used for a rebase is kept even if its checkout folder is offline.
 
 Send `leaveFolder: true` with `expectedHead` from a `folder-not-worktree`
 inspection. Omit `expectedHead` if that inspection has `head: null`.
@@ -264,10 +265,11 @@ display in the dialog. With `removal-failed`,
 Git refused, could not finish, or was interrupted by a signal. The reply
 describes what happened and the discard stays pending. Git can drop its
 record while files remain, or delete the folder while its record remains.
-If the folder is still on disk and Git no longer lists it, the next
-inspection reports `left-behind` and the discard answers `folder-left-behind`.
-The inspection reports a missing folder as `missing`, and a discard can
-finish it. Unhandled failures return 500.
+If a partial removal left files, the next inspection reports
+`folder-not-worktree` with `leftByDiscard: true`. A plain discard can answer
+`folder-left-behind`; the `leaveFolder` choice can finish it.
+A missing folder is `missing`. A discard can finish it when the remaining
+Git state permits removal. Unhandled failures return 500.
 Outcomes, evidence and crash behavior are described in
 [worktree output settlement](../design/isolated-agent-runs.md#worktree-output-settlement).
 The SDK's `worktree-settlement` client reads this route and sends a discard;

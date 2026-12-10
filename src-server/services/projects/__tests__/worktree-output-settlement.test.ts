@@ -798,7 +798,9 @@ describe('discard through the Session route (#6049)', () => {
           checkout === 'other-branch'
             ? 'worktree-other-branch'
             : 'worktree-detached',
-        error: expect.stringMatching(/^Git lists (?:a different branch name|this folder with no branch checked out)/),
+        error: expect.stringMatching(
+          /^Git lists (?:a different branch name|this folder with no branch checked out)/,
+        ),
       });
       expect(readFileSync(join(a.metadata.path, 'README.md'))).toEqual(before);
       expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(head);
@@ -1709,6 +1711,42 @@ describe('a crash between the Git effect and the record converges (#4771)', () =
       birth: birth ?? exact.start,
     };
   };
+
+  test('pending branch-only discard refuses a branch recreated after a headless inspection', async () => {
+    const { repo, store, service } = fixture();
+    const a = await sessionWorktree(repo, 'session-a');
+    git(repo, 'worktree', 'remove', a.metadata.path);
+    const ref = `refs/heads/${a.metadata.branch}`;
+    git(repo, 'update-ref', '-d', ref, a.head);
+    writeFileSync(a.metadata.path, 'keep my file');
+    const previous = thisProcess('a-process-long-gone');
+    intentBy(store, a, previous);
+    const pending = store.read('session-a');
+    if (!pending) throw new Error('No pending discard');
+    expect(
+      store.choosePendingLeaveFolder(pending, OTHER, previous),
+    ).toBeDefined();
+    const route = settlementRoute(service, a.metadata);
+    expect(await route.inspect()).toMatchObject({
+      state: 'folder-not-worktree',
+      leftByDiscard: true,
+      head: null,
+    });
+    git(repo, 'update-ref', ref, a.head, '');
+    const refusal = await route.discard(
+      'retry-recreated',
+      undefined,
+      undefined,
+      {
+        leaveFolder: true,
+      },
+    );
+    expect(refusal.status).toBe(409);
+    expect(await refusal.json()).toMatchObject({ code: 'branch-moved' });
+    expect(git(repo, 'rev-parse', ref)).toBe(a.head);
+    expect(readFileSync(a.metadata.path, 'utf8')).toBe('keep my file');
+    expect(store.read('session-a')?.record.state).toBe('pending');
+  });
 
   test('retrying an older discard preserves submodule storage after its folder was deleted', async () => {
     const { parent, repo, store, service } = fixture();
@@ -3202,6 +3240,41 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
     expect(await refusal.json()).toMatchObject({ code: 'discard-not-empty' });
     expect(service.read('session-a')).toBeUndefined();
     expect(git(repo, 'rev-parse', ref)).toBe(a.head);
+  });
+
+  test('keeps the branch when the offline checkout is in a detached rebase', async () => {
+    const { repo, parent, service } = fixture();
+    const a = await sessionWorktree(repo, 'session-a');
+    writeFileSync(join(a.metadata.path, 'README.md'), 'local content\n');
+    git(a.metadata.path, 'commit', '-am', 'local changes');
+    const head = git(a.metadata.path, 'rev-parse', 'HEAD');
+    writeFileSync(join(repo, 'README.md'), 'conflicting content\n');
+    git(repo, 'commit', '-am', 'upstream changes');
+    expect(() => git(a.metadata.path, 'rebase', 'main')).toThrow();
+    const admin = git(a.metadata.path, 'rev-parse', '--absolute-git-dir');
+    const headName = join(admin, 'rebase-merge', 'head-name');
+    const storedBranch = readFileSync(headName, 'utf8');
+    expect(storedBranch.trim()).toBe(`refs/heads/${a.metadata.branch}`);
+    renameSync(a.metadata.path, join(parent, 'offline-checkout'));
+    const list = git(repo, 'worktree', 'list', '--porcelain');
+    expect(list).toContain('detached');
+    expect(list).not.toContain(`branch refs/heads/${a.metadata.branch}`);
+    const route = settlementRoute(service, a.metadata);
+    expect(await route.inspect()).toMatchObject({
+      state: 'missing',
+      folderMissing: true,
+      head,
+    });
+    const result = await route.discard('offline', head);
+    expect(result.status).toBe(201);
+    expect(branchExists(repo, a.metadata.branch)).toBe(true);
+    expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(head);
+    expect(readFileSync(headName, 'utf8')).toBe(storedBranch);
+    expect(service.read('session-a')?.evidence).toMatchObject({
+      removedWorktree: false,
+      removedBranch: false,
+      branchKept: 'rebase-in-progress',
+    });
   });
 
   test('restores the recorded branch when another checkout appears at deletion', async () => {

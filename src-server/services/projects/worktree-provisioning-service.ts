@@ -13,6 +13,7 @@ import type {
   WorktreeCleanupPolicy,
   WorktreeCleanupPreservedReason,
   WorktreeIsolationPolicy,
+  WorktreeOutputSettlementEvidence,
   WorktreeSessionMetadata,
   WorktreeTaskOwner,
 } from '@kontourai/station-contracts/workspace-isolation';
@@ -192,6 +193,7 @@ const SHAPE_DETAIL: Record<SessionWorktreeShapeRefusal, string> = {
 };
 
 type DifferentCheckout = 'worktree-other-branch' | 'worktree-detached';
+type BranchKept = NonNullable<WorktreeOutputSettlementEvidence['branchKept']>;
 
 function differentCheckout(entry: WorktreeListEntry): DifferentCheckout {
   return entry.branch ? 'worktree-other-branch' : 'worktree-detached';
@@ -245,7 +247,7 @@ export type SessionWorktreeDiscard =
       removedWorktree: boolean;
       removedBranch: boolean;
       /** Why the branch was kept, when it was. */
-      branchKept?: 'moved' | 'checked-out-elsewhere';
+      branchKept?: BranchKept;
       hadUncommittedChanges?: boolean;
       ignoredEntries?: number;
       leftFolder?: boolean;
@@ -305,16 +307,24 @@ function worktreeRecordFolder(gitDir: string, pointer: string): string {
   return canonicalizePath(dirname(resolve(gitDir, pointer.trim())));
 }
 
+async function worktreeRecordDirectories(commonDir: string): Promise<string[]> {
+  const records = join(commonDir, 'worktrees');
+  const stats = lstatOrMissing(records);
+  if (!stats) return [];
+  if (!stats.isDirectory())
+    throw new Error('The Git worktree records are not a directory.');
+  return (await readdir(records, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => join(records, entry.name));
+}
+
 async function registeredWorktreeRecords(
   commonDir: string,
   folder: string,
 ): Promise<string[]> {
-  const records = join(commonDir, 'worktrees');
   const expected = canonicalizePath(folder);
   const matched: string[] = [];
-  for (const entry of await readdir(records, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const gitDir = join(records, entry.name);
+  for (const gitDir of await worktreeRecordDirectories(commonDir)) {
     const pointer = await readSmallRegularFile(
       join(gitDir, 'gitdir'),
       8 * 1024,
@@ -331,13 +341,40 @@ async function registeredWorktreeRecords(
   return matched;
 }
 
-async function registeredWorktreeContainsSubmodules(
+export async function registeredWorktreeContainsSubmodules(
   commonDir: string,
   folder: string,
 ): Promise<boolean> {
   return (await registeredWorktreeRecords(commonDir, folder)).some(
     recordContainsSubmodules,
   );
+}
+
+/** Git stores the branch name here while a rebase has detached HEAD. */
+async function branchIsRebasing(
+  repository: LiveRepository,
+  ref: string,
+): Promise<boolean> {
+  const linked = await worktreeRecordDirectories(repository.commonDir);
+  for (const gitDir of new Set([
+    repository.gitDir,
+    repository.commonDir,
+    ...linked,
+  ])) {
+    for (const state of ['rebase-merge', 'rebase-apply']) {
+      const path = join(gitDir, state);
+      const stats = lstatOrMissing(path);
+      if (!stats) continue;
+      if (!stats.isDirectory())
+        throw new Error('The Git rebase state is not a directory.');
+      const head = await readSmallRegularFile(
+        join(path, 'head-name'),
+        8 * 1024,
+      );
+      if (head?.toString('utf8').trimEnd() === ref) return true;
+    }
+  }
+  return false;
 }
 
 /** #4771: why a discard keeps the Session's branch, or `undefined`. */
@@ -1364,7 +1401,9 @@ export class WorktreeProvisioningService {
           detail:
             branch.kept === 'moved'
               ? 'The worktree was removed. Its branch changed during cleanup and was kept.'
-              : 'The worktree was removed. Its branch was kept because another folder has it checked out.',
+              : branch.kept === 'rebase-in-progress'
+                ? 'The worktree was removed. Git kept the branch for a rebase in progress.'
+                : 'The worktree was removed. Its branch was kept because another folder has it checked out.',
         };
     } finally {
       await worktree.dispose();
@@ -1992,11 +2031,13 @@ export class WorktreeProvisioningService {
     tip: string,
   ): Promise<
     | { removed: true }
-    | { removed: false; kept: 'moved' | 'checked-out-elsewhere' }
+    | { removed: false; kept: BranchKept }
     | { removed: false; failure: string }
   > {
     const gitDir = ['--git-dir', repository.commonDir];
     const ref = `refs/heads/${metadata.branch}`;
+    if (await branchIsRebasing(repository, ref))
+      return { removed: false, kept: 'rebase-in-progress' };
     const deleted = await this.git.run(
       [...gitDir, 'update-ref', '--no-deref', '-d', ref, tip],
       { allowCodes: [0, 1, 128] },
@@ -2011,13 +2052,7 @@ export class WorktreeProvisioningService {
         failure: `git update-ref failed: ${deleted.stderr.trim() || 'Git gave no reason.'}`,
       };
     }
-    const checkouts = await this.branchCheckouts(metadata, true);
-    // A stale record for a foreign folder can still name this branch.
-    if (
-      checkouts.elsewhere ||
-      (checkouts.registered &&
-        (await this.sessionWorktreeLocation(metadata)).shape === 'directory')
-    ) {
+    const restoreIfAbsent = async () => {
       const restored = await this.git.run(
         [...gitDir, 'update-ref', '--no-deref', ref, tip, ''],
         { allowCodes: [0, 1, 128] },
@@ -2031,7 +2066,27 @@ export class WorktreeProvisioningService {
         throw new Error(
           `git update-ref could not restore the branch: ${restored.stderr.trim()}`,
         );
-      return { removed: false, kept: 'checked-out-elsewhere' };
+    };
+    let kept: BranchKept | undefined;
+    try {
+      const checkouts = await this.branchCheckouts(metadata, true);
+      // A stale record for a foreign folder can still name this branch.
+      if (
+        checkouts.elsewhere ||
+        (checkouts.registered &&
+          (await this.sessionWorktreeLocation(metadata)).shape === 'directory')
+      ) {
+        kept = 'checked-out-elsewhere';
+      } else if (await branchIsRebasing(repository, ref)) {
+        kept = 'rebase-in-progress';
+      }
+    } catch (error) {
+      await restoreIfAbsent();
+      throw error;
+    }
+    if (kept) {
+      await restoreIfAbsent();
+      return { removed: false, kept };
     }
     const remaining = await this.ownBranchTip(
       repository,

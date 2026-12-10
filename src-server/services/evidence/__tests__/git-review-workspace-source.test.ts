@@ -1,14 +1,16 @@
+import { execFileSync } from 'node:child_process';
 import {
   mkdir,
   mkdtemp,
   readFile,
+  realpath,
   rm,
   symlink,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { basename, join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execGit } from '../../../utils/git-exec.js';
 import {
   GitReviewWorkspaceSource,
@@ -89,6 +91,191 @@ describe('GitReviewWorkspaceSource', () => {
       code: 'ENOENT',
     });
   }, 15_000);
+
+  it.each(['locked', 'uncommitted'] as const)(
+    'keeps the review folder and Git record when close is refused (%s)',
+    async (state) => {
+      const repo = await repository();
+      const coordination = join(repo.root, '..', `review-close-${Date.now()}`);
+      roots.push(coordination);
+      const source = new GitReviewWorkspaceSource(
+        { workspace: () => repo.root },
+        coordination,
+      );
+      const workspace = await source.open({
+        kind: 'git-range',
+        projectSlug: 'station',
+        baseRevision: repo.base,
+        headRevision: repo.head,
+      });
+      const uncommitted = join(workspace.root, 'local-notes.txt');
+      if (state === 'locked')
+        await execGit([
+          '-C',
+          repo.root,
+          'worktree',
+          'lock',
+          '--reason',
+          'In use',
+          workspace.root,
+        ]);
+      else await writeFile(uncommitted, 'notes to keep\n');
+      const before = (
+        await execGit([
+          '-C',
+          repo.root,
+          'worktree',
+          'list',
+          '--porcelain',
+          '-z',
+        ])
+      ).stdout;
+      await expect(workspace.close()).rejects.toThrow(
+        /locked|modified or untracked/,
+      );
+      await expect(
+        readFile(join(workspace.root, 'module.ts'), 'utf8'),
+      ).resolves.toContain('value = 2');
+      if (state === 'uncommitted')
+        await expect(readFile(uncommitted, 'utf8')).resolves.toBe(
+          'notes to keep\n',
+        );
+      expect(
+        (
+          await execGit([
+            '-C',
+            repo.root,
+            'worktree',
+            'list',
+            '--porcelain',
+            '-z',
+          ])
+        ).stdout,
+      ).toBe(before);
+    },
+    15_000,
+  );
+
+  it('preserves a submodule branch when the review folder is already missing', async () => {
+    const repo = await repository();
+    const submodule = await repository();
+    const coordination = join(
+      repo.root,
+      '..',
+      `review-submodule-${Date.now()}`,
+    );
+    roots.push(coordination);
+    const git = (path: string, ...args: string[]) =>
+      execFileSync('git', ['-C', path, ...args], { encoding: 'utf8' }).trim();
+    git(
+      repo.root,
+      '-c',
+      'protocol.file.allow=always',
+      'submodule',
+      'add',
+      submodule.root,
+      'dependency',
+    );
+    git(repo.root, 'commit', '-m', 'add dependency');
+    const source = new GitReviewWorkspaceSource(
+      { workspace: () => repo.root },
+      coordination,
+    );
+    const workspace = await source.open({
+      kind: 'git-range',
+      projectSlug: 'station',
+      baseRevision: repo.base,
+      headRevision: git(repo.root, 'rev-parse', 'HEAD'),
+    });
+    git(
+      workspace.root,
+      '-c',
+      'protocol.file.allow=always',
+      'submodule',
+      'update',
+      '--init',
+    );
+    const path = join(workspace.root, 'dependency');
+    git(path, 'branch', 'keepme');
+    const head = git(path, 'rev-parse', 'keepme');
+    const gitDir = git(path, 'rev-parse', '--absolute-git-dir');
+    await rm(workspace.root, { recursive: true });
+    await expect(workspace.close()).rejects.toThrow(
+      'Git keeps submodule repositories',
+    );
+    expect(
+      git(repo.root, `--git-dir=${gitDir}`, 'rev-parse', 'refs/heads/keepme'),
+    ).toBe(head);
+  }, 15_000);
+
+  it.skipIf(process.platform === 'win32')(
+    'leaves an independently occupied path when Git refuses the review checkout',
+    async () => {
+      const repo = await repository();
+      const coordination = join(
+        repo.root,
+        '..',
+        `review-collision-${Date.now()}`,
+      );
+      const bin = join(repo.root, '..', `review-git-bin-${Date.now()}`);
+      roots.push(coordination, bin);
+      await mkdir(bin);
+      const realGit = execFileSync('/bin/sh', ['-c', 'command -v git'], {
+        encoding: 'utf8',
+      }).trim();
+      await writeFile(
+        join(bin, 'git'),
+        `#!/bin/sh
+case " $* " in
+  *" worktree add --detach "*)
+    (
+      while [ "$1" != "--detach" ]; do shift; done
+      case "$2" in
+        "$STATION_TEST_REVIEW_BASE"/review-*)
+          mkdir "$2" && printf 'keep this folder' > "$2/sentinel.txt" &&
+            printf '%s' "$2" > "$STATION_TEST_REVIEW_PATH" ;;
+        *) exit 70 ;;
+      esac
+    ) || exit "$?"
+    ;;
+esac
+exec "$STATION_TEST_REVIEW_GIT" "$@"
+`,
+        { mode: 0o755 },
+      );
+      const marker = join(bin, 'created-path');
+      vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+      vi.stubEnv('STATION_TEST_REVIEW_GIT', realGit);
+      vi.stubEnv(
+        'STATION_TEST_REVIEW_BASE',
+        await realpath(join(repo.root, '..')).then((path) =>
+          join(path, basename(coordination)),
+        ),
+      );
+      vi.stubEnv('STATION_TEST_REVIEW_PATH', marker);
+      const source = new GitReviewWorkspaceSource(
+        { workspace: () => repo.root },
+        coordination,
+      );
+      try {
+        await expect(
+          source.open({
+            kind: 'git-range',
+            projectSlug: 'station',
+            baseRevision: repo.base,
+            headRevision: repo.head,
+          }),
+        ).rejects.toThrow(/already exists|not an empty directory/);
+        const path = await readFile(marker, 'utf8');
+        await expect(
+          readFile(join(path, 'sentinel.txt'), 'utf8'),
+        ).resolves.toBe('keep this folder');
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+    15_000,
+  );
 
   it('refuses an empty range before provisioning a reviewer workspace', async () => {
     const repo = await repository();

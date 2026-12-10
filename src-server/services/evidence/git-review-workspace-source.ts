@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readdir, rm } from 'node:fs/promises';
-import { join, relative, resolve, sep } from 'node:path';
+import { lstat, mkdir, readdir, realpath } from 'node:fs/promises';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { normalizeGitOrigin } from '@kontourai/station-contracts/git-remote-identity';
 import type {
   IndependentReviewRequest,
@@ -9,12 +9,15 @@ import type {
 } from '@kontourai/station-contracts/review-evidence';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { execGit } from '../../utils/git-exec.js';
+import { locateGitDirectories } from '../projects/git-directory-confinement.js';
 import {
   type LiveRepository,
   ownRepositoryGitArgs,
   RepositoryConfigRefusedError,
   requireLiveRepository,
 } from '../projects/git-read-repository.js';
+import { parseWorktreeList } from '../projects/worktree-list-porcelain.js';
+import { registeredWorktreeContainsSubmodules } from '../projects/worktree-provisioning-service.js';
 import type {
   ReadOnlyReviewWorkspace,
   ReviewWorkspaceSource,
@@ -84,12 +87,13 @@ export class GitReviewWorkspaceSource implements ReviewWorkspaceSource {
     const inspection = await inspectGitReviewRange(canonicalRepoRoot, input);
     const { target } = inspection;
 
-    const canonicalBase = resolve(this.workspaceBaseDir);
-    await mkdir(canonicalBase, { recursive: true, mode: 0o700 });
+    await mkdir(this.workspaceBaseDir, { recursive: true, mode: 0o700 });
+    const canonicalBase = await realpath(this.workspaceBaseDir);
     const workspaceRoot = join(canonicalBase, `review-${randomUUID()}`);
     assertContained(canonicalBase, workspaceRoot);
     const lockPath = join(canonicalBase, '.workspaces.mutation');
     const releaseAdmission = await acquireFileMutationLockAsync(lockPath);
+    let ownerCommonDir: string;
     try {
       const retained = (await readdir(canonicalBase)).filter((name) =>
         name.startsWith('review-'),
@@ -127,22 +131,19 @@ export class GitReviewWorkspaceSource implements ReviewWorkspaceSource {
             'Review target repository changed while it was checked.',
           );
         }
-        try {
-          await execGit(
-            [
-              ...live.repoArgs,
-              'worktree',
-              'add',
-              '--detach',
-              workspaceRoot,
-              target.headSha,
-            ],
-            { cwd: live.top, env: live.env, timeout: GIT_MUTATION_TIMEOUT_MS },
-          );
-        } catch (error) {
-          await rm(workspaceRoot, { recursive: true, force: true });
-          throw error;
-        }
+        ownerCommonDir = live.commonDir;
+        // execGit gives Git SIGTERM first on a timeout so it can clean up.
+        await execGit(
+          [
+            ...live.repoArgs,
+            'worktree',
+            'add',
+            '--detach',
+            workspaceRoot,
+            target.headSha,
+          ],
+          { cwd: live.top, env: live.env, timeout: GIT_MUTATION_TIMEOUT_MS },
+        );
         try {
           await live.settleCreatedWorktree(workspaceRoot);
         } catch (error) {
@@ -168,24 +169,93 @@ export class GitReviewWorkspaceSource implements ReviewWorkspaceSource {
         const releaseCleanup = await acquireFileMutationLockAsync(lockPath);
         try {
           if (closed) return;
-          let removalError: unknown;
+          const current = await requireLiveRepository(
+            configuredWorkspace,
+            configuredWorkspace,
+            { newWorktree: true },
+          );
           try {
-            await execGit(
-              [
-                ...repository.args,
-                'worktree',
-                'remove',
-                '--force',
-                workspaceRoot,
-              ],
-              { timeout: GIT_MUTATION_TIMEOUT_MS },
+            if (
+              current.top !== canonicalRepoRoot ||
+              current.commonDir !== ownerCommonDir
+            )
+              throw new Error(
+                'The review repository changed. Its worktree was kept.',
+              );
+            const gitOptions = {
+              cwd: current.top,
+              env: { ...current.env, GIT_NO_REPLACE_OBJECTS: '1' },
+              timeout: GIT_MUTATION_TIMEOUT_MS,
+            };
+            const listed = parseWorktreeList(
+              (
+                await execGit(
+                  [
+                    ...current.repoArgs,
+                    'worktree',
+                    'list',
+                    '--porcelain',
+                    '-z',
+                  ],
+                  gitOptions,
+                )
+              ).stdout,
+            ).find((entry) => entry.path === workspaceRoot);
+            const folder = await lstat(workspaceRoot).catch(
+              (error: NodeJS.ErrnoException) => {
+                if (error.code === 'ENOENT') return undefined;
+                throw error;
+              },
             );
-          } catch (error) {
-            removalError = error;
+            if (!folder && !listed) {
+              closed = true;
+              return;
+            }
+            if (
+              !listed ||
+              listed.head !== target.headSha ||
+              listed.branch ||
+              (folder && !folder.isDirectory())
+            )
+              throw new Error(
+                'The review worktree changed. Its folder was kept.',
+              );
+            if (folder) {
+              const dotGit = join(workspaceRoot, '.git');
+              const dotGitEntry = await lstat(dotGit, { bigint: true });
+              const layout = dotGitEntry.isFile()
+                ? await locateGitDirectories(workspaceRoot, dotGit, dotGitEntry)
+                : null;
+              if (
+                !layout ||
+                layout.commonDir !== current.commonDir ||
+                dirname(layout.gitDir) !== join(current.commonDir, 'worktrees')
+              )
+                throw new Error(
+                  'The review worktree changed. Its folder was kept.',
+                );
+            }
+            if (
+              await registeredWorktreeContainsSubmodules(
+                current.commonDir,
+                workspaceRoot,
+              )
+            )
+              throw new Error(
+                'Git keeps submodule repositories for this review worktree. Its Git record was kept.',
+              );
+            if (!(await current.unchanged()))
+              throw new Error(
+                'The review repository changed. Its worktree was kept.',
+              );
+            await execGit(
+              [...current.repoArgs, 'worktree', 'remove', workspaceRoot],
+              gitOptions,
+            );
+            closed = true;
+          } finally {
+            await current.dispose();
           }
-          await rm(workspaceRoot, { recursive: true, force: true });
-          if (removalError !== undefined) throw removalError;
-          closed = true;
         } finally {
           await releaseCleanup();
         }
