@@ -1,0 +1,7 @@
+{
+  "revision": "69600bdc6140759e7c94579f2a015e7c3c8e0ce2",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"After merging matching-number pairing, verified the current Station manager at 390px in both notice states. A browser with no camera API opens manual entry directly, and a present camera API that reports no device announces its manual fallback. The separate guest cannot edit or delete check still passes using the actual matching number.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]}
+  ]
+}
