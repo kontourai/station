@@ -5,7 +5,12 @@ export const SETTINGS_PAGES = [
   {
     id: 'general',
     title: 'General',
-    sections: ['account-preferences', 'permissions', 'agent-runs'],
+    sections: ['account-preferences', 'agent-runs'],
+  },
+  {
+    id: 'permissions',
+    title: 'Permissions and safety',
+    sections: ['permissions'],
   },
   { id: 'appearance', title: 'Appearance', sections: ['appearance'] },
   { id: 'chat', title: 'Chat', sections: ['chat'] },

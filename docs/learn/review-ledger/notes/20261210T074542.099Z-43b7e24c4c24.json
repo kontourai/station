@@ -1,0 +1,13 @@
+{
+  "revision": "8ae65b212a3c75c58a7c3e2104514f59cb435850",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Permissions component input in SettingsView. Operator Project metadata carries its working-directory indicator and saved approval fields. Narrow member entries stay out of the operator exception list. Persistence, navigation and unrelated config rows keep their existing owners.","inputs":["docs/architecture/module-map.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the Permissions component input in SettingsView. Operator Project metadata carries its working-directory indicator and saved approval fields. Narrow member entries stay out of the operator exception list. Persistence, navigation and unrelated config rows keep their existing owners.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the Permissions component input in SettingsView. Operator Project metadata carries its working-directory indicator and saved approval fields. Narrow member entries stay out of the operator exception list. Persistence, navigation and unrelated config rows keep their existing owners.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the Permissions component input in SettingsView. Operator Project metadata carries its working-directory indicator and saved approval fields. Narrow member entries stay out of the operator exception list. Persistence, navigation and unrelated config rows keep their existing owners.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]}
+  ]
+}

@@ -1,9 +1,18 @@
 import {
+  AUTOPILOT_MAX_DURATION_SECONDS,
+  AUTOPILOT_MIN_DURATION_SECONDS,
+} from '@kontourai/station-contracts/autopilot';
+import {
   type ApprovalMode,
   isApprovalMode,
 } from '@kontourai/station-contracts/provider';
 import { isRecord } from '../utils/isRecord';
 import type { NewChatModelChoice } from '../utils/modelCapabilities';
+
+export interface StartAutopilot {
+  stationKey: string;
+  seconds: number;
+}
 
 export const OPEN_NEW_CHAT_EVENT = 'station:open-new-chat';
 
@@ -19,6 +28,7 @@ export interface NewChatStartSelection {
   model?: NewChatModelChoice;
   /** The Permissions chip's pick, queued on the chat that starts. */
   approvalMode?: ApprovalMode;
+  autopilot?: StartAutopilot;
 }
 
 /**
@@ -326,7 +336,24 @@ function optionalString(value: unknown): string | undefined | null {
 /** A malformed selection is refused whole, never partly applied. */
 function readSelection(value: unknown): NewChatStartSelection | undefined {
   if (!isRecord(value)) return undefined;
-  const { context, agentSlug, model, approvalMode } = value;
+  const { context, agentSlug, model, approvalMode, autopilot } = value;
+  let startAutopilot: StartAutopilot | undefined;
+  if (autopilot !== undefined) {
+    if (
+      !isRecord(autopilot) ||
+      typeof autopilot.stationKey !== 'string' ||
+      !autopilot.stationKey ||
+      typeof autopilot.seconds !== 'number' ||
+      !Number.isInteger(autopilot.seconds) ||
+      autopilot.seconds < AUTOPILOT_MIN_DURATION_SECONDS ||
+      autopilot.seconds > AUTOPILOT_MAX_DURATION_SECONDS
+    )
+      return undefined;
+    startAutopilot = {
+      stationKey: autopilot.stationKey,
+      seconds: autopilot.seconds,
+    };
+  }
   if (typeof context !== 'string' || !context) return undefined;
   if (approvalMode !== undefined && !isApprovalMode(approvalMode))
     return undefined;
@@ -369,6 +396,7 @@ function readSelection(value: unknown): NewChatStartSelection | undefined {
     ...(slug ? { agentSlug: slug } : {}),
     ...(choice ? { model: choice } : {}),
     ...(approvalMode !== undefined ? { approvalMode } : {}),
+    ...(startAutopilot ? { autopilot: startAutopilot } : {}),
   };
 }
 
