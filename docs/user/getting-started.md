@@ -1826,6 +1826,10 @@ worktree is locked, reconnect its drive. Otherwise, if you are ready to remove
 its Git record, unlock it with `git worktree unlock` using the shown path.
 Then dispatch the Task again.
 
+If the Project folder has uncommitted changes, **Details** lists up to three
+changed files and how many more there are. Commit or discard the changes in
+Git, then dispatch again.
+
 A complete checkout can still be used while it is locked in Git. Discard
 shows the lock and any reason Git recorded. Unlock with
 `git worktree unlock` before discarding the checkout.

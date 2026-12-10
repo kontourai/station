@@ -1168,12 +1168,12 @@ worktree was not removed (`policy`, `uncommitted`, `unpushed`,
 `session-running` or `failed`). See [Task dispatch](../design/task-dispatcher.md#workspace-isolation)
 (#4507).
 
-`POST /api/tasks/:taskId/dispatch` returns 400 for a Task worktree refusal.
-A previous worktree blocked by `task-worktree-locked`,
-`task-worktree-has-submodules`, or `task-worktree-create-unfinished` has a
-separate `details.worktreePath` field. The board-intent route returns 409
-with the same code and details for these refusals. Station can also report
-`task-worktree-project-dirty`, `task-worktree-path-occupied`,
+The Task dispatch and board-intent routes return 409 for a Task worktree
+refusal. `task-worktree-locked`, `task-worktree-has-submodules` and
+`task-worktree-create-unfinished` carry `details.worktreePath`.
+`task-worktree-project-dirty` carries up to three filenames in
+`details.changedPaths` and a `details.remainingChangedPathCount`.
+Station can also report `task-worktree-path-occupied`,
 `task-worktree-branch-in-use`, `task-worktree-base-unavailable`, or
 `task-worktree-repository-config` when preparing the checkout.
 

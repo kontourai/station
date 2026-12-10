@@ -589,7 +589,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
     const taskRecord = join(home, 'task-worktrees.json');
     const priorTaskRecord = recordedPath ? readFileSync(taskRecord) : undefined;
     const second = await post();
-    expect(second.status).toBe(400);
+    expect(second.status).toBe(409);
     expect(await second.json()).toMatchObject({
       code: 'task-worktree-create-unfinished',
       details: { worktreePath: interruptedPath },
@@ -604,6 +604,31 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
     expect(recordBytes()).toEqual(gitRecord);
     if (priorTaskRecord)
       expect(readFileSync(taskRecord)).toEqual(priorTaskRecord);
+  });
+
+  test('a dirty Project refuses Task dispatch and reports three changed paths', async () => {
+    installCurrentStation(workspace, 'worktree');
+    const { app, claude } = compose();
+    const taskId = await createTask(app, 'Task with a dirty Project');
+    for (const path of ['a.txt', 'b.txt', 'c.txt', 'd.txt', 'e.txt'])
+      writeFileSync(join(workspace, path), 'uncommitted fixture');
+    const response = await app.request(`/${taskId}/dispatch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        agentId: 'task-lead',
+        sourceSurface: 'project-page',
+      }),
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: 'task-worktree-project-dirty',
+      details: {
+        changedPaths: ['a.txt', 'b.txt', 'c.txt'],
+        remainingChangedPathCount: 2,
+      },
+    });
+    expect(claude.startSession).not.toHaveBeenCalled();
   });
 
   test('a Task dispatch reports the old worktree path when Git holds submodule data', async () => {
@@ -658,7 +683,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
         sourceSurface: 'project-page',
       }),
     });
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({
       code: 'task-worktree-has-submodules',
       error: expect.stringContaining('Git still holds submodule data'),
@@ -702,7 +727,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
         sourceSurface: 'project-page',
       }),
     });
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({
       code: 'task-worktree-locked',
       error: expect.stringContaining('Reconnect its drive'),
@@ -800,7 +825,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
         }),
       });
       if (locked) {
-        expect(response.status).toBe(400);
+        expect(response.status).toBe(409);
         expect(await response.json()).toMatchObject({
           code: 'task-worktree-locked',
           details: { worktreePath: path },

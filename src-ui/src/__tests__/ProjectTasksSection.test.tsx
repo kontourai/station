@@ -991,7 +991,7 @@ describe('ProjectTasksSection', () => {
     async (code, message) => {
       const path = '/workspace/disconnected-drive/task-a';
       dispatchTask.mockRejectedValueOnce(
-        new StationHttpError(400, message, {
+        new StationHttpError(409, message, {
           code,
           details: { worktreePath: path },
         }),
@@ -1013,6 +1013,35 @@ describe('ProjectTasksSection', () => {
       expect(showToast).not.toHaveBeenCalled();
     },
   );
+
+  test('shows changed Project files in Task Details after a refused dispatch', async () => {
+    const message =
+      'The Project folder has uncommitted changes. Commit or discard them in Git, then dispatch again.';
+    const changedPaths = ['a.txt', 'b.txt', '<draft>.txt'];
+    dispatchTask.mockRejectedValueOnce(
+      new StationHttpError(409, message, {
+        code: 'task-worktree-project-dirty',
+        details: { changedPaths, remainingChangedPathCount: 2 },
+      }),
+    );
+    render(
+      <ProjectTasksSection
+        slug="project-alpha"
+        projectId="project-alpha"
+        agents={['agent-one']}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Details for Existing task' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Dispatch' }));
+    const alert = within(await screen.findByRole('alert'));
+    expect(alert.getByText(message)).toBeTruthy();
+    for (const path of changedPaths)
+      expect(alert.getByText(path, { selector: 'code' })).toBeTruthy();
+    expect(alert.getByText('2 more')).toBeTruthy();
+    expect(showToast).not.toHaveBeenCalled();
+  });
 
   test('shows a compact workflow line, tagged "matched by title", on a title-heuristic match', async () => {
     workflowTasks = [

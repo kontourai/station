@@ -113,22 +113,31 @@ const DIRTY_PATHS_SHOWN = 3;
  * output, one line per path; the paths are the Project's own, which the
  * caller could already read.
  */
-function dirtyRepositoryRefusal(changed: readonly string[]): string {
+function dirtyRepositoryRefusal(
+  changed: readonly string[],
+): WorktreePreparationError {
   const shown = changed.slice(0, DIRTY_PATHS_SHOWN).map((line) =>
     line
       .slice(3)
       .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
       .trim(),
   );
-  const more =
-    changed.length > DIRTY_PATHS_SHOWN
-      ? `, and ${changed.length - DIRTY_PATHS_SHOWN} more`
-      : '';
+  const remainingChangedPathCount = changed.length - shown.length;
+  const more = remainingChangedPathCount
+    ? `, and ${remainingChangedPathCount} more`
+    : '';
   const count =
     changed.length === 1
       ? '1 uncommitted change'
       : `${changed.length} uncommitted changes`;
-  return `Cannot provision isolated worktree from a dirty repository: the Project folder has ${count} (${shown.join(', ')}${more}). A new worktree starts from a commit and would not include them; commit or discard them, then start again.`;
+  return new WorktreePreparationError(
+    {
+      code: 'task-worktree-project-dirty',
+      changedPaths: shown,
+      remainingChangedPathCount,
+    },
+    `Cannot provision isolated worktree from a dirty repository: the Project folder has ${count} (${shown.join(', ')}${more}). A new worktree starts from a commit and would not include them; commit or discard them, then start again.`,
+  );
 }
 
 /**
@@ -431,6 +440,8 @@ const TASK_WORKTREE_REFUSALS = {
 export interface TaskWorktreeRefusal {
   code: keyof typeof TASK_WORKTREE_REFUSALS;
   worktreePath?: string;
+  changedPaths?: readonly string[];
+  remainingChangedPathCount?: number;
 }
 
 export class WorktreePreparationError extends Error {
@@ -2415,17 +2426,6 @@ export class WorktreeProvisioningService {
   }
 
   /**
-   * Whether git registers this exact path on this exact branch in the
-   * metadata's own repository. Throws for metadata whose repository or path
-   * shape is not Station's; answers `false` only for "not registered".
-   */
-  private async cleanupTargetRegistered(
-    metadata: WorktreeSessionMetadata,
-  ): Promise<boolean> {
-    return (await this.branchCheckouts(metadata)).registered;
-  }
-
-  /**
    * #4771: where git has the metadata's branch checked out: at its own path
    * (`registered`), and whether at any other path too (`elsewhere`), the
    * repository's main checkout included. Same checks as cleanup.
@@ -2710,10 +2710,7 @@ export class WorktreeProvisioningService {
         worktreeConflictPreventedTotal.add(1, {
           detection_source: 'dirty_repo',
         });
-        throw new WorktreePreparationError(
-          { code: 'task-worktree-project-dirty' },
-          dirtyRepositoryRefusal(changed),
-        );
+        throw dirtyRepositoryRefusal(changed);
       }
 
       const branch = buildWorktreeBranchName({
