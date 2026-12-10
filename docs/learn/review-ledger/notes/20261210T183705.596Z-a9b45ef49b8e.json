@@ -1,0 +1,25 @@
+{
+  "revision": "43f2627b68eb4dc5793f88725feaadfa46f535ef",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced the dock reader and Inbox Check after moving their imports. Reply, draft, send and recovery still use the documented owners; the delivery flag retains the same text, scoped lookup and check action.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Reviewed the event reader and the relocated delivery flag. Focus and pointer dwell still warm the same authority-keyed transcript cache; delivery Check still uses the device outbox identifiers and the existing settlement path.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/hooks/orchestration/useSessionEventWindow.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the dock import change against host and pane relationships. Prefetch still receives its existing authority target from the dock and sends no new Pane descriptor or region demand.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked that moving the transcript prefetch provider within its reader module leaves the dock mounting, routing and placement conditions unchanged.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the dock and moved Inbox flag against the responsive rules. Import placement changes no CSS or breakpoints. The flag retains its button, focus handoff and existing mobile layout.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the work through the existing conversation-window SDK call and the existing delivery Check. Endpoint, request scope, options and response contracts are unchanged.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the dock prefetch import. Its authority, save-data condition and cache freshness do not introduce a configuration field or change any documented default.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked Inbox delivery and transcript reopen behavior against the relocated shared code. The attention lane, status, outbox Check, cached-reading and authority behavior still use their existing controls.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/hooks/orchestration/useSessionEventWindow.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked navigation from Home and the dock and reading an existing conversation. The source move keeps the same entry points, check control and draft behavior.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the dock changes against the Personal Boards journey. The transcript provider import does not alter the Boards library, placement, project authority or pin actions.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}
