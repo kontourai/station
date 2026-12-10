@@ -9,6 +9,7 @@ import {
 } from '../../components/conversation/SharedTaskHistoryList';
 import { displayableProjectIcon } from '../../components/icons/ProjectIcon';
 import { LazyBoundary } from '../../components/LazyBoundary';
+import { PageSection } from '../../components/PageSection';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -202,80 +203,81 @@ export function MemberProjectPage({
                     Agents and tools
                   </Button>
                 ))}
-              <section
-                hidden={!tasks}
-                className="member-project-shared-work"
-                aria-labelledby="member-project-shared-work-title"
-              >
-                {tasks && (
-                  <div className="member-project-shared-work__header">
-                    <h2 id="member-project-shared-work-title">Shared work</h2>
+              <div hidden={!tasks}>
+                <PageSection
+                  title="Shared work"
+                  region
+                  bodyClassName="member-project-shared-work"
+                  actions={
                     <Button
                       onClick={refreshSharedWork}
                       disabled={refreshDisabled}
                     >
                       Refresh shared work
                     </Button>
-                  </div>
-                )}
-                {sharedWork.isPending ? (
-                  <SkeletonBlock count={2} label="Loading shared work" />
-                ) : sharedWork.isError ? (
-                  <ErrorState
-                    title="Shared work is unavailable"
-                    description={
-                      sharedWork.error instanceof Error &&
-                      'status' in sharedWork.error &&
-                      [401, 403, 404].includes(Number(sharedWork.error.status))
-                        ? 'Your access may have changed. Refresh the Project to check again.'
-                        : "Couldn't load the work shared with this account."
-                    }
-                    action={
-                      <Button
-                        onClick={refreshSharedWork}
-                        disabled={refreshDisabled}
-                      >
-                        Retry
-                      </Button>
-                    }
-                  />
-                ) : sharedWork.data.length === 0 ? (
-                  <Empty
-                    variant="compact"
-                    label="There is no shared work in this Project yet."
-                  />
-                ) : (
-                  <ul aria-label="Shared work items">
-                    {sharedWork.data.map((item) => (
-                      <li key={`${item.shareId}:${item.task.id}`}>
-                        <strong>{item.task.title}</strong>
-                        <StatusChip tone="neutral">
-                          {taskStatusLabel(item.task.status)}
-                        </StatusChip>
+                  }
+                >
+                  {sharedWork.isPending ? (
+                    <SkeletonBlock count={2} label="Loading shared work" />
+                  ) : sharedWork.isError ? (
+                    <ErrorState
+                      title="Shared work is unavailable"
+                      description={
+                        sharedWork.error instanceof Error &&
+                        'status' in sharedWork.error &&
+                        [401, 403, 404].includes(
+                          Number(sharedWork.error.status),
+                        )
+                          ? 'Your access may have changed. Refresh the Project to check again.'
+                          : "Couldn't load the work shared with this account."
+                      }
+                      action={
                         <Button
-                          aria-expanded={selectedShareId === item.shareId}
-                          onClick={() =>
-                            setSelectedShareId((current) =>
-                              current === item.shareId ? null : item.shareId,
-                            )
-                          }
+                          onClick={refreshSharedWork}
+                          disabled={refreshDisabled}
                         >
-                          {selectedShareId === item.shareId
-                            ? 'Hide shared item details'
-                            : `Read shared item: ${item.task.title}`}
+                          Retry
                         </Button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {selectedWork ? (
-                  <SharedWorkDetails
-                    project={project}
-                    sharedTask={selectedWork}
-                    requestScope={requestScope}
-                  />
-                ) : null}
-              </section>
+                      }
+                    />
+                  ) : sharedWork.data.length === 0 ? (
+                    <Empty
+                      variant="compact"
+                      label="There is no shared work in this Project yet."
+                    />
+                  ) : (
+                    <ul aria-label="Shared work items">
+                      {sharedWork.data.map((item) => (
+                        <li key={`${item.shareId}:${item.task.id}`}>
+                          <strong>{item.task.title}</strong>
+                          <StatusChip tone="neutral">
+                            {taskStatusLabel(item.task.status)}
+                          </StatusChip>
+                          <Button
+                            aria-expanded={selectedShareId === item.shareId}
+                            onClick={() =>
+                              setSelectedShareId((current) =>
+                                current === item.shareId ? null : item.shareId,
+                              )
+                            }
+                          >
+                            {selectedShareId === item.shareId
+                              ? 'Hide shared item details'
+                              : `Read shared item: ${item.task.title}`}
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {selectedWork ? (
+                    <SharedWorkDetails
+                      project={project}
+                      sharedTask={selectedWork}
+                      requestScope={requestScope}
+                    />
+                  ) : null}
+                </PageSection>
+              </div>
             </section>
           </div>
         </div>
