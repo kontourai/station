@@ -109,7 +109,7 @@ const ANONYMOUS_ITEM_POLL_INTERVAL_MS = 15 * 60_000;
  * settings: its interval, and at least 15 minutes for a new item stream
  * without a credential. A changed interval applies at once.
  */
-export function pollStreamSpacingMs(
+function pollStreamSpacingMs(
   source: GitHubPollAutomationSource,
   stream: AutomationPollStream,
 ): number {

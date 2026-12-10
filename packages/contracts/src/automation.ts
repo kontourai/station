@@ -123,8 +123,7 @@ export const GITHUB_AUTOMATION_EVENT_ALLOWLIST = {
 
 /** SDK consumers compile contracts for ES2020, which lacks `Object.hasOwn`. */
 function hasOwnKey(value: object, key: string): boolean {
-  // biome-ignore lint/suspicious/noPrototypeBuiltins: SDK consumers target ES2020, which lacks Object.hasOwn.
-  return Object.prototype.hasOwnProperty.call(value, key);
+  return Object.getOwnPropertyDescriptor(value, key) !== undefined;
 }
 
 /** Normalized events accepted by Station, including poll-only events. */
