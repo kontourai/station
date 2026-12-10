@@ -391,6 +391,9 @@ describe('managed limit without remote clients at real server startup', () => {
         body: JSON.stringify({
           deviceName: 'Phone',
           clientInstanceId: randomUUID(),
+          // #6075: a requester that cannot show a matching number is told
+          // to update before the policy answers.
+          showsMatchNumber: true,
         }),
       },
     );
