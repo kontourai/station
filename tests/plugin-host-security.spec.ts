@@ -492,12 +492,12 @@ test.describe('isolated remote plugin host security', () => {
       .poll(() => observedExports)
       .toContainEqual(['undeclared-export']);
     const failure = page.getByTestId('toast-card').filter({
-      has: page.getByText(
-        `Warning: Couldn't load extensions: ${PLUGIN_NAME}.`,
-        { exact: true },
-      ),
+      has: page.getByText(`Couldn't load extensions: ${PLUGIN_NAME}.`, {
+        exact: true,
+      }),
     });
     await expect(failure).toBeVisible({ timeout: 20_000 });
+    await expect(failure.getByRole('img', { name: 'Warning' })).toBeVisible();
     await expect(
       failure.getByRole('button', { name: 'Open Apps', exact: true }),
     ).toBeVisible();
