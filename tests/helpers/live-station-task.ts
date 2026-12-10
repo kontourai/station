@@ -717,19 +717,11 @@ export async function createTaskFromProject(
     success: true,
     data: { isRepo: true, branch },
   });
-  const workspace = page.locator('details.project-page__workspace');
-  if ((await workspace.getAttribute('open')) === null)
-    await workspace.locator('summary').click();
-  const branchLabel = page.locator(
-    '.project-page__git-section .project-page__section-label',
-  );
-  await expect(branchLabel).toBeVisible({ timeout: 15_000 });
-  // The branch icon is an SVG, not part of the label's text contract.
-  const escapedBranch = branch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  await expect(branchLabel).toHaveText(
-    new RegExp(`^\\s*${escapedBranch}(?:\\s*·.*)?\\s*$`),
-    { timeout: 15_000 },
-  );
+  await expect(
+    page
+      .getByRole('region', { name: 'Folder', exact: true })
+      .getByText(branch, { exact: true }),
+  ).toBeVisible({ timeout: 15_000 });
   // The default Project flow shapes Tasks conversationally; the start-task
   // starter still has a title form. This lifecycle fixture creates through
   // the public API, labelled as an API origin, then opens the Task in the UI.

@@ -211,7 +211,7 @@ test.describe
       await operator.goto(
         `${live.ui}/tasks/${encodeURIComponent(sharedTask.id)}`,
       );
-      await operator.getByText('Share · Private', { exact: true }).click();
+      await operator.getByText('Share', { exact: true }).click();
       await operator
         .getByRole('button', { name: 'Share Task', exact: true })
         .click();
