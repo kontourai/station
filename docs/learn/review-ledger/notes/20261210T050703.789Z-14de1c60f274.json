@@ -1,0 +1,31 @@
+{
+  "revision": "20d0871e40d4b867264defce998582e08b01ed2f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Project workspace route ownership after sharing the legacy Project path parser. The Review deep link still hands through to the project-scoped evidence view.","inputs":["docs/architecture/module-map.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the legacy Coding handoff and the shared Project path parser. Scoped Chats still resolves to the Project dock with the preview off, and the shell shows the destination breadcrumb during replacement.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/App.tsx","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked the Developer allowlist and storage, MCP and config redirects after the Project-only parser change. The Developer address contract stays the same.","inputs":["docs/design/developer-surface.md","src-ui/src/App.tsx","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/modality-ladder.md","note":"Checked the Project create route and existing modal address handling. Sharing Project legacy redirects leaves the create journey, dirty-form navigation and close history as documented.","inputs":["docs/design/modality-ladder.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"Reviewed the retirement table and preserved Back behavior. Old Coding uses a history replacement, and old Review item URLs still retain their selectors.","inputs":["docs/design/pane-or-shell.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the address-driven shell during the preview-off Coding fallback. Project chrome uses the target slug while the outlet is pending, and the existing dock and region rules still apply.","inputs":["docs/design/placement.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked Agent destination handling against the shared legacy parser. The new parser only handles Project addresses and the Agent editing and management routes retain their documented scope.","inputs":["docs/guides/agent-configuration.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Connections and Computers redirects below the Project parser. The matched Customize and Computers destinations and the project relay sign-in entry remain as documented.","inputs":["docs/guides/connections.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked Customize and Agent routing after the Project parser consolidation. Opening the example configuration and its Agent setup routes still follows the documented addresses.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the project Review receipt link. The shared legacy parser keeps addresses carrying a receipt, review or change selector for the pending detail route.","inputs":["docs/guides/starter-work.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the scoped dock link against the preview-off Coding handoff. Notification navigation still uses the documented project and chat targets and independent dock query.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the domain parser's old Project cases, containment, and browser History replacement. The Agent and other route ownership stays as described.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the example's configuration paths and the Agent route boundary. Only the Project retirement matcher and its scoped dock fallback changed.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/app-shell/routing.ts"]}
+  ]
+}
