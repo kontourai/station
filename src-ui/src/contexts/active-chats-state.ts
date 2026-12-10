@@ -1084,7 +1084,8 @@ export type BackendTimestampMessage = {
 
 export type ActiveChatsStoreOptions = {
   storageKey?: string;
-  storage?: Pick<Storage, 'getItem' | 'setItem'>;
+  storage?: Pick<Storage, 'getItem' | 'setItem'> &
+    Partial<Pick<Storage, 'removeItem'>>;
   getBackendMessages?: (
     agentSlug: string,
     conversationId: string,
