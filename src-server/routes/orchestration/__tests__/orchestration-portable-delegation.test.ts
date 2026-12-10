@@ -1863,7 +1863,13 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
                   pendingRequest: {
                     id: 'request-1',
                     allowedDecisions: [
-                      { decision: 'accept', label: 'Allow once' },
+                      {
+                        id: 'allow-once',
+                        label: 'Allow once',
+                        effect: 'allow',
+                        scope: 'once',
+                        decision: 'accept',
+                      },
                     ],
                   },
                 },
