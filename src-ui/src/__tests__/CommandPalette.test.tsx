@@ -2359,44 +2359,53 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
   });
 
-  test('Ask Station appears only for no matches and opens a new chat draft', async () => {
-    const { OPEN_NEW_CHAT_EVENT } = await import('../lib/newChatIntent');
-    const received: Array<{ initialPrompt?: string }> = [];
-    const listener = (event: Event) => {
-      received.push((event as CustomEvent).detail);
-      event.preventDefault();
-    };
-    window.addEventListener(OPEN_NEW_CHAT_EVENT, listener);
-    try {
-      await renderCommandPalette();
-      open();
-      expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
+  test.each([true, false])(
+    'Ask Station honors Chat workspace (%s) and opens a new chat draft',
+    async (chatWorkspace) => {
+      const { OPEN_NEW_CHAT_EVENT } = await import('../lib/newChatIntent');
+      const received: Array<{ initialPrompt?: string }> = [];
+      const listener = (event: Event) => {
+        received.push((event as CustomEvent).detail);
+        event.preventDefault();
+      };
+      window.addEventListener(OPEN_NEW_CHAT_EVENT, listener);
+      try {
+        await renderCommandPalette({ chatWorkspace });
+        open();
+        expect(
+          screen.queryByRole('option', { name: /^Ask Station/ }),
+        ).toBeNull();
 
-      await typeQuery('p');
-      await screen.findByRole('option', {
-        name: /^Settings: Default approval mode/,
-      });
-      expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
+        await typeQuery('p');
+        await screen.findByRole('option', {
+          name: /^Settings: Default approval mode/,
+        });
+        expect(
+          Boolean(screen.queryByRole('option', { name: /^Ask Station/ })),
+        ).toBe(!chatWorkspace);
 
-      fireEvent.change(screen.getByRole('combobox'), {
-        target: { value: 'why is my engine offline' },
-      });
-      const ask = await screen.findByRole('option', {
-        name: 'Ask Station about “why is my engine offline”',
-      });
-      expect(screen.getAllByRole('option')).toEqual([ask]);
-      fireEvent.click(ask);
+        fireEvent.change(screen.getByRole('combobox'), {
+          target: { value: 'why is my engine offline' },
+        });
+        const ask = await screen.findByRole('option', {
+          name: 'Ask Station about “why is my engine offline”',
+        });
+        expect(screen.getAllByRole('option')).toEqual([ask]);
+        fireEvent.click(ask);
 
-      expect(received).toEqual([
-        expect.objectContaining({ initialPrompt: 'why is my engine offline' }),
-      ]);
-      expect(screen.queryByRole('dialog')).toBeNull();
-      // Asking is not a command the palette remembers.
-      expect(commandFrecencyStorage.read()).toEqual([]);
-    } finally {
-      window.removeEventListener(OPEN_NEW_CHAT_EVENT, listener);
-    }
-  });
+        expect(received).toEqual([
+          expect.objectContaining({
+            initialPrompt: 'why is my engine offline',
+          }),
+        ]);
+        expect(screen.queryByRole('dialog')).toBeNull();
+        // Asking is not a command the palette remembers.
+        expect(commandFrecencyStorage.read()).toEqual([]);
+      } finally {
+        window.removeEventListener(OPEN_NEW_CHAT_EVENT, listener);
+      }
+    },
+  );
 
   // Change 6: ⌘Enter opens beside, where a row can.
   test.each([false, true])(
@@ -2521,7 +2530,8 @@ test('permission search finds the Settings page and opens the active chat’s ex
     title: 'Permission search chat',
     conversationId,
   });
-  navigationStore.setActiveChat(conversationId);
+  const previousPath = navigationStore.getSnapshot().pathname;
+  navigationStore.navigate(`/chats/${conversationId}`, { chat: null });
   try {
     await renderCommandPalette({
       chatWorkspace: true,
@@ -2537,6 +2547,11 @@ test('permission search finds the Settings page and opens the active chat’s ex
     open();
     await typeQuery('permis');
     expect(screen.getByRole('option', { name: /^Permissions/ })).toBeTruthy();
+    expect(
+      screen.queryByRole('option', {
+        name: /Haptic feedback|Desktop app updates|Keep terminal history/i,
+      }),
+    ).toBeNull();
     fireEvent.click(
       screen.getByRole('option', {
         name: /Change this chat’s permission mode/,
@@ -2547,7 +2562,7 @@ test('permission search finds the Settings page and opens the active chat’s ex
     expect(onChange).toHaveBeenCalledExactlyOnceWith('auto');
   } finally {
     unmountChatSurface();
-    navigationStore.setActiveChat(null);
+    navigationStore.navigate(previousPath, { chat: null });
     activeChatsStore.removeChat(chatId);
   }
 });

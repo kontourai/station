@@ -1081,6 +1081,7 @@ export function CommandPalette() {
           ? settingsLocaleFormatter.formatMessage('paletteGroup', locale)
           : 'Settings',
         keywords: [...setting.keywords],
+        matchContiguous: chatWorkspace,
         icon:
           setting.view === 'permissions' ? <ShieldGlyph /> : <SettingsGlyph />,
         detail: !setting.highlight
@@ -1391,7 +1392,7 @@ export function CommandPalette() {
       id: ASK_COMMAND_ID,
       label: `Ask Station about “${askText}”`,
       group: ASK_GROUP,
-      icon: <SparkleGlyph />,
+      icon: chatWorkspace ? <SparkleGlyph /> : undefined,
       // A draft in a new chat, never a sent turn: the person reads it first.
       run: () => {
         void openNewChatDraft({ initialPrompt: askText }, () =>
@@ -1399,7 +1400,7 @@ export function CommandPalette() {
         );
       },
     };
-  }, [actionsOnly, askText, setDockState]);
+  }, [actionsOnly, askText, chatWorkspace, setDockState]);
   const canOfferAsk =
     settingsCatalogLoadState !== 'failed' &&
     !!settingsCatalog &&
@@ -1411,12 +1412,20 @@ export function CommandPalette() {
       {
         label: actionsOnly ? ACTIONS_GROUP : '',
         commands:
-          ask && listed.length === 0 && canOfferAsk
-            ? [{ ...ask, score: 0 }]
+          ask && (!chatWorkspace || (listed.length === 0 && canOfferAsk))
+            ? [...listed, { ...ask, score: 0 }]
             : listed,
       },
     ];
-  }, [isEmptyQuery, commands, listed, actionsOnly, ask, canOfferAsk]);
+  }, [
+    isEmptyQuery,
+    commands,
+    listed,
+    actionsOnly,
+    ask,
+    canOfferAsk,
+    chatWorkspace,
+  ]);
   // The rows in the order they are drawn. Arrow keys, Enter and the
   // announced option all index this list, so the highlighted row is the one
   // that runs even when grouping reorders the ranked results.

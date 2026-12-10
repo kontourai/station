@@ -395,6 +395,11 @@ export function shouldIgnoreShortcut(
   if (desktopQuit && event.isComposing) return true;
   if (editingChordOwnsKey(shortcut, targetElement, ownerDocument)) return true;
   if (
+    (shortcut.id === 'chats.previous' || shortcut.id === 'chats.next') &&
+    isTextEntryTarget(targetElement)
+  )
+    return true;
+  if (
     !desktopQuit &&
     targetElement?.closest('[data-live-surface-keyboard]') &&
     shortcut.id !== 'browser.screenshot'

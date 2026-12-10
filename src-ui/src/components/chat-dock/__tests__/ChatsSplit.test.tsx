@@ -56,6 +56,7 @@ function Workspace() {
       <article aria-label="Open chat">
         {items.find(({ id }) => id === chat)?.title}
       </article>
+      <textarea aria-label="Message" defaultValue={'First line\nSecond line'} />
     </KeyboardShortcutsProvider>
   );
 }
@@ -67,6 +68,13 @@ test('Option arrows follow the displayed chats and Command J advances through th
   const list = within(screen.getByRole('complementary', { name: 'Chats' }));
   expect(list.getByText('First decision')).toBeTruthy();
   expect(open()).toBe('Working chat');
+  const draft = screen.getByRole('textbox', { name: 'Message' });
+  draft.focus();
+  for (const key of ['ArrowDown', 'ArrowUp']) {
+    expect(fireEvent.keyDown(draft, { key, altKey: true })).toBe(true);
+    expect(open()).toBe('Working chat');
+  }
+  draft.blur();
   fireEvent.keyDown(document.body, { key: 'ArrowDown', altKey: true });
   await waitFor(() => expect(open()).toBe('Idle chat'));
   fireEvent.keyDown(document.body, { key: 'ArrowUp', altKey: true });

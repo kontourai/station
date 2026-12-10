@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import {
   useKeyboardShortcut,
   useShortcutDisplay,
@@ -80,6 +81,7 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
     'Show or hide Chats',
     toggle,
   );
+  const showKeys = !useCoarsePointer();
   const previous = useShortcutDisplay('chats.previous');
   const next = useShortcutDisplay('chats.next');
   const needsYou = useShortcutDisplay('chats.nextNeedsYou');
@@ -91,12 +93,12 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
         <ChatDockInboxPanel {...props} />
       </div>
       <div className="chats-split__footer">
-        {open && previous && next && (
+        {showKeys && open && previous && next && (
           <span>
             <kbd>{previous}</kbd> <kbd>{next}</kbd> Move between chats
           </span>
         )}
-        {open && needsYou && (
+        {showKeys && open && needsYou && (
           <span>
             <kbd>{needsYou}</kbd> Next that needs you
           </span>
@@ -109,7 +111,7 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
           onClick={toggle}
         >
           {open ? 'Hide chats' : 'Show chats'}{' '}
-          {shortcut && <kbd>{shortcut}</kbd>}
+          {showKeys && shortcut && <kbd>{shortcut}</kbd>}
         </Button>
       </div>
     </div>
