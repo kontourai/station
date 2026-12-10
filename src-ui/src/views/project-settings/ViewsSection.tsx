@@ -129,6 +129,7 @@ export default function ViewsSection({
             return (
               <div key={row.slug} ref={reorder.registerRow}>
                 <PageRow
+                  className="page-row--control-inline"
                   title={
                     mobile && canUpdateViews ? (
                       <Button
@@ -170,8 +171,7 @@ export default function ViewsSection({
                             const hidden = (preferences?.hidden ?? []).filter(
                               (viewSlug) => viewSlug !== row.slug,
                             );
-                            if (!checked && hidden.length < 64)
-                              hidden.push(row.slug);
+                            if (!checked) hidden.push(row.slug);
                             onChange({ ...preferences, hidden });
                           }}
                         />

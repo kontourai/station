@@ -387,8 +387,11 @@ function ProjectSettingsEditor({
     ? 'Enter a project name.'
     : form.goal.length > PROJECT_GOAL_MAX_CHARS
       ? 'Shorten the goal to 200 characters.'
-      : (form.views?.order?.length ?? 0) > 64
-        ? 'Keep at most 64 views in the saved order.'
+      : Math.max(
+            form.views?.order?.length ?? 0,
+            form.views?.hidden?.length ?? 0,
+          ) > 64
+        ? 'Keep at most 64 views in each list.'
         : form.icon !== savedForm.icon
           ? projectIconInputProblem(form.icon ?? '')
           : undefined;

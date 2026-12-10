@@ -432,7 +432,15 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
   await expect(page).toHaveURL(/\/projects\/demo\/files$/);
   const addPane = page.getByRole('button', { name: 'Browse files' });
   await expect(addPane).toBeVisible();
-  expect((await addPane.boundingBox())?.x).toBeGreaterThanOrEqual(16);
+  const panels = page
+    .getByRole('region', { name: 'Files', exact: true })
+    .locator(':scope > [data-page-section]');
+  await expect(panels.first()).toBeVisible();
+  const bounds = await panels.first().boundingBox();
+  expect(bounds?.x).toBeGreaterThanOrEqual(16);
+  await expect(
+    page.getByRole('button', { name: 'Import documents', exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.locator('.app-toolbar__breadcrumb--project').getByText('Demo Project'),
   ).toBeVisible();
@@ -440,7 +448,11 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
   await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
   await page.getByRole('link', { name: 'General Demo Project' }).click();
   await expect(page).toHaveURL(/section=general$/);
-  await page.getByRole('link', { name: 'Back to settings' }).click();
+  const back = page.getByRole('link', { name: 'Back to settings' });
+  expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(
+    MIN_TOUCH_TARGET_PX,
+  );
+  await back.click();
   await expect(
     page.getByRole('link', { name: 'General Demo Project' }),
   ).toBeVisible();
@@ -694,6 +706,13 @@ test('phone Views keeps the switch tappable and opens reorder and remove actions
   await expect(page.getByText('Unsaved changes')).toBeVisible();
   await page.getByRole('button', { name: 'Notes', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Notes' });
+  await expect(sheet).toBeVisible();
+  await expect
+    .poll(async () => {
+      const panel = await sheet.boundingBox();
+      return panel ? Math.round(panel.y + panel.height) : 0;
+    })
+    .toBe(844);
   await expect(sheet.getByRole('button', { name: 'Move up' })).toBeEnabled();
   await expect(sheet.getByRole('button', { name: 'Move down' })).toBeDisabled();
   await expect(sheet.getByRole('button', { name: 'Remove' })).toBeEnabled();
@@ -755,6 +774,7 @@ test('Workspace Runs on saves the chosen computer with the project draft', async
 test('Workspace resolves the Station mode and disables worktrees for a non-Git folder', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await seedProjectRoutes(page);
   await page.route('**/api/coding/git/status?**', (route) =>
     route.fulfill(json({ success: true, data: { isRepo: false } })),
@@ -774,4 +794,11 @@ test('Workspace resolves the Station mode and disables worktrees for a non-Git f
     modes.getByRole('radio', { name: 'A Git worktree per chat' }),
   ).toBeDisabled();
   await expect(modes.getByText('Needs a Git repository')).toBeVisible();
+  const shared = modes.getByText('Work in the folder', { exact: true });
+  const target = await shared.locator('xpath=ancestor::label').boundingBox();
+  expect(target?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  await shared.click();
+  await expect(
+    modes.getByRole('radio', { name: 'Work in the folder' }),
+  ).toBeChecked();
 });

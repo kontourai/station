@@ -65,11 +65,7 @@ const projectViewSlugs = z
       .string()
       .refine(
         (slug) =>
-          isSafePathSegment(slug) &&
-          slug !== '.' &&
-          slug !== '.' &&
-          slug !== 'overview' &&
-          slug !== 'files',
+          isSafePathSegment(slug) && slug !== 'overview' && slug !== 'files',
         'Invalid project view slug',
       ),
   )

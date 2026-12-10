@@ -11,7 +11,7 @@ import {
   rmdir,
   unlink,
 } from 'node:fs/promises';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import {
   PROJECT_LIBRARY_LIST_MAX_UPLOADS,
   PROJECT_LIBRARY_MAX_UPLOAD_BYTES,
@@ -140,7 +140,7 @@ export class ProjectLibraryUploads {
       if (isCurrent && !(await isCurrent())) return undefined;
       const target = join(folder, ...path.split('/'));
       const parent = dirname(target);
-      await this.assertDirectories(parent);
+      const previousParent = (await this.assertDirectories(parent)).at(-1);
       const existing = await this.statIfPresent(target);
       if (existing && !existing.isFile())
         throw new ProjectLibraryPathError('Upload path is not a file');
@@ -154,6 +154,9 @@ export class ProjectLibraryUploads {
           PROJECT_LIBRARY_MAX_UPLOAD_BYTES
       )
         throw new ProjectLibraryFullError();
+      await this.assertDirectories(parent);
+      if (previousParent)
+        await this.assertIdentity(previousParent.path, previousParent.identity);
       await mkdir(parent, { recursive: true });
       await this.assertDirectories(parent);
       await this.assertInside(folder, parent, true);
@@ -265,23 +268,25 @@ export class ProjectLibraryUploads {
     return this.writes.run(projectId, async () => {
       if (!(await isCurrent())) return false;
       const target = join(folder, ...path.split('/'));
-      await this.assertDirectories(dirname(target));
+      const parents = await this.assertDirectories(dirname(target));
       const info = await this.statIfPresent(target);
       if (!info?.isFile())
         throw new ProjectLibraryNotFoundError('Library file not found');
       await this.assertInside(folder, target, false);
       await this.assertDirectories(dirname(target));
+      const parent = parents.at(-1);
+      if (parent) await this.assertIdentity(parent.path, parent.identity);
       await this.assertIdentity(target, info);
       await unlink(target);
-      // Folders a removal emptied go too, up to (not including) the Library.
-      let directory = dirname(target);
-      while (directory !== folder && directory.startsWith(`${folder}${sep}`)) {
+      for (const directory of parents.reverse()) {
+        if (directory.path === folder) break;
         try {
-          await rmdir(directory);
+          await this.assertDirectories(dirname(directory.path));
+          await this.assertIdentity(directory.path, directory.identity);
+          await rmdir(directory.path);
         } catch {
           break;
         }
-        directory = dirname(directory);
       }
       return true;
     });
@@ -344,16 +349,19 @@ export class ProjectLibraryUploads {
       throw new ProjectLibraryPathError('Library path changed');
   }
 
-  private async assertDirectories(parent: string): Promise<void> {
+  private async assertDirectories(parent: string) {
+    const checked: { path: string; identity: Stats }[] = [];
     const directories = [parent];
     while (directories[0] !== this.root)
       directories.unshift(dirname(directories[0]));
     for (const directory of directories) {
       const info = await this.statIfPresent(directory);
-      if (!info) return;
+      if (!info) break;
       if (!info.isDirectory())
         throw new ProjectLibraryPathError('Library path is not a directory');
+      checked.push({ path: directory, identity: info });
     }
+    return checked;
   }
 
   private async assertInside(

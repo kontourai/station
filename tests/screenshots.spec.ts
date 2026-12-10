@@ -6251,6 +6251,7 @@ function projectLibraryScreens(): Screen[] {
     'library',
     'library-empty',
     'library-error',
+    'library-recovered',
     'library-full',
     'files-top',
   ] as const;
@@ -6266,6 +6267,7 @@ function projectLibraryStateScreens(state: string): Screen[] {
       const slug = `gallery-${state}-${theme}-${device.width}`;
       let request: ReturnType<typeof createAuthenticatedE2ERequest>;
       let createdProjectSlug: string | undefined;
+      let recovered = false;
       const cleanups: (() => Promise<void>)[] = [];
       const screen: Screen = {
         name: `project-${state}-${theme}-${width}`,
@@ -6311,7 +6313,10 @@ function projectLibraryStateScreens(state: string): Screen[] {
               async (route) => {
                 if (route.request().method() !== 'GET')
                   return rejectUnexpectedFixtureRequest(route);
-                if (state === 'library-error') {
+                if (
+                  state === 'library-error' ||
+                  (state === 'library-recovered' && !recovered)
+                ) {
                   return route.fulfill({
                     status: 503,
                     json: { success: false, error: 'Library unavailable.' },
@@ -6409,7 +6414,10 @@ function projectLibraryStateScreens(state: string): Screen[] {
             name: 'Folder and repositories',
           });
           await expect(folder).toBeVisible();
-          const gutter = await folder.boundingBox();
+          const gutter = await files
+            .locator(':scope > [data-page-section]')
+            .first()
+            .boundingBox();
           expect(gutter?.x).toBeGreaterThanOrEqual(16);
           await expect(
             files.getByRole('button', {
@@ -6426,13 +6434,21 @@ function projectLibraryStateScreens(state: string): Screen[] {
             ).toBeVisible();
             return;
           }
-          if (state === 'library-error') {
+          if (state === 'library-error' || state === 'library-recovered') {
             const failure = files.getByText("Couldn't load the Library");
             await expect(failure).toBeVisible();
             await failure.scrollIntoViewIfNeeded();
-            await expect(
-              files.getByRole('button', { name: 'Retry', exact: true }).first(),
-            ).toBeVisible();
+            const retry = files
+              .getByRole('button', { name: 'Retry', exact: true })
+              .first();
+            await expect(retry).toBeVisible();
+            if (state === 'library-recovered') {
+              recovered = true;
+              await retry.click();
+              await expect(
+                files.getByText('This Library is empty', { exact: true }),
+              ).toBeVisible();
+            }
             return;
           }
           if (state === 'library-empty' || state === 'library-full') {
@@ -7214,6 +7230,7 @@ function projectCoordinationScreens(): Screen[] {
     'usage',
     'workspace',
     'views',
+    'views-remove',
     'settings-list',
     'add-view',
     'draft',
@@ -7240,7 +7257,9 @@ function projectCoordinationScreens(): Screen[] {
               : section === 'pull-requests-unavailable' ||
                   section === 'partial-save'
                 ? 'pull-requests'
-                : section;
+                : section === 'views-remove'
+                  ? 'views'
+                  : section;
         let request: ReturnType<typeof createAuthenticatedE2ERequest>;
         const cleanups: (() => Promise<void>)[] = [];
         let created = false;
@@ -7419,7 +7438,7 @@ function projectCoordinationScreens(): Screen[] {
                     data: {
                       ...project,
                       workingDirectory: '/work/export',
-                      ...(section === 'views'
+                      ...(settingsSection === 'views'
                         ? { views: { hidden: ['notes'] } }
                         : {}),
                     },
@@ -7427,7 +7446,7 @@ function projectCoordinationScreens(): Screen[] {
                 });
               }),
             );
-            if (section === 'views') {
+            if (settingsSection === 'views') {
               cleanups.push(
                 await withRoute(
                   page,
@@ -7686,7 +7705,7 @@ function projectCoordinationScreens(): Screen[] {
               await expect(
                 body.getByRole('textbox', { name: 'Folder' }),
               ).toBeVisible();
-            } else if (section === 'views') {
+            } else if (settingsSection === 'views') {
               await expect(
                 body.getByRole('button', { name: 'Add one of your apps' }),
               ).toBeVisible();
@@ -7700,6 +7719,35 @@ function projectCoordinationScreens(): Screen[] {
                   name: 'Show Release notes as a tab',
                 }),
               ).not.toBeChecked();
+              if (section === 'views-remove') {
+                if (size === 'mobile') {
+                  await body
+                    .getByRole('button', { name: 'Release notes', exact: true })
+                    .click();
+                  const actions = page.getByRole('dialog', {
+                    name: 'Release notes',
+                  });
+                  await expect(actions).toBeVisible();
+                  await expect
+                    .poll(async () => {
+                      const panel = await actions.boundingBox();
+                      return panel ? Math.round(panel.y + panel.height) : 0;
+                    })
+                    .toBe(viewport.height);
+                  await actions
+                    .getByRole('button', { name: 'Remove', exact: true })
+                    .click();
+                } else {
+                  await body
+                    .getByRole('button', { name: 'Remove', exact: true })
+                    .click();
+                }
+                await expect(
+                  page.getByRole('heading', {
+                    name: 'Remove Release notes from Export redesign?',
+                  }),
+                ).toBeVisible();
+              }
             } else if (section === 'settings-list') {
               await expect(
                 page.getByRole('navigation', {
