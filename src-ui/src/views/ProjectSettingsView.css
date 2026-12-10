@@ -200,6 +200,9 @@
   text-overflow: ellipsis;
   direction: rtl;
 }
+.project-settings__identity-path .station-path__value wbr {
+  display: none;
+}
 
 .page-section.knowledge-section {
   padding: 0;
