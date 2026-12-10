@@ -101,8 +101,10 @@ retain their member-execution gate. Explicit Project Room Agent requests
 separately require current Project execution authority, transport permission,
 host execution permission and the selected execution root. These source paths
 do not by themselves qualify provider execution. The engine picker includes
-managed **Station** alongside installed engines. Station Agents keep no external
-engine binding; editing and saving preserves that choice and its tool approvals.
+managed **Station** alongside enabled external connections. Connections that
+still need setup appear with their status and cannot be newly selected. For an
+unavailable saved binding, use **Set up engine** to review the connection.
+Station Agents keep their managed choice and tool approvals when edited and saved.
 
 Explicit Room Agent requests capture only Task summaries already shared to the
 Project, even for an operator. The immutable snapshot includes Task/share
