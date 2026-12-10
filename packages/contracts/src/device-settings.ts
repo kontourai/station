@@ -422,6 +422,7 @@ export interface DeviceSettings {
   inboxStatus: InboxStatusFilter;
   inboxOpen: boolean;
   inboxSections: InboxSectionsState;
+  chatDetailsCollapsed: Partial<Record<'setup' | 'usage' | 'work', boolean>>;
   /** archive#3314: sidebar "Open chats"/"Drafts" collapse + removal state. */
   sidebarSections: SidebarSectionsState;
   projectSidebarCollapsed: boolean;
@@ -1042,6 +1043,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: DEFAULT_INBOX_SECTIONS,
   }),
   defineDeviceSetting({
+    key: 'chatDetailsCollapsed',
+    scope: 'device',
+    descriptor: { kind: 'composite' },
+    label: 'Chat Details sections',
+    help: 'Setup, Usage and Work reopen as you left them on this device.',
+    description: 'Collapsed sections in chat Details.',
+    defaultValue: {},
+  }),
+  defineDeviceSetting({
     key: 'sidebarSections',
     scope: 'device',
     descriptor: { kind: 'composite' },
@@ -1479,6 +1489,7 @@ export const DIRECT_MANIPULATION_DEVICE_KEYS = [
   'inboxScope',
   'inboxOpen',
   'inboxSections',
+  'chatDetailsCollapsed',
   'projectSidebarCollapsed',
   'projectSidebarWidth',
   'deviceFoldBentView',
