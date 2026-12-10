@@ -1,0 +1,7 @@
+{
+  "revision": "6d9c67ea1a00437353420136ae246889d17d7064",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Automations coverage row after the shared output dialog title changed. The cold run link still selects the same run and exercises the exact output reference and report text.","inputs":["tests/schedule-runs.spec.ts"]}
+  ]
+}
