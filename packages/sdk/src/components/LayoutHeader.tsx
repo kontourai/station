@@ -26,6 +26,11 @@ interface LayoutPrompt {
 
 interface LayoutHeaderProps {
   layoutName?: string;
+  /**
+   * #5463: the app this header belongs to, shown before its tabs as the app
+   * bar's identity. Absent: the header shows only the tabs, as before.
+   */
+  identity?: { name: string; icon?: string };
   tabs?: LayoutTab[];
   activeTabId?: string;
   onTabChange?: (tabId: string) => void;
@@ -130,6 +135,7 @@ export function ActionButton({
 
 export function LayoutHeader({
   layoutName: _layoutName,
+  identity,
   tabs,
   activeTabId,
   onTabChange,
@@ -168,8 +174,23 @@ export function LayoutHeader({
 
   return (
     <>
-      {(tabs && tabs.length > 0) || hasActions ? (
+      {(tabs && tabs.length > 0) || hasActions || identity ? (
         <div className="workspace-tabs__header">
+          {identity && (
+            <span className="workspace-tabs__identity">
+              {identity.icon && (
+                <span
+                  aria-hidden="true"
+                  className="workspace-tabs__identity-icon"
+                >
+                  {identity.icon}
+                </span>
+              )}
+              <span className="workspace-tabs__identity-name">
+                {identity.name}
+              </span>
+            </span>
+          )}
           {tabs && tabs.length > 0 && (
             <div className="workspace-tabs__container">
               {tabs.map((tab) => (
