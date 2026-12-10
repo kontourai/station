@@ -401,7 +401,6 @@ interface ChatInputAreaProps {
   onClearAttachments: () => void;
   modelAgentControl?: React.ReactNode;
   newChatDefaultModel?: string;
-  onModelNewChat?: () => void;
   onModelOpenEngines?: () => void;
   onModelSelect: (model: SelectableModel, keepPickerOpen?: boolean) => void;
   onModelReset: () => void;
@@ -769,7 +768,6 @@ export function ChatInputArea({
   onClearAttachments,
   modelAgentControl,
   newChatDefaultModel,
-  onModelNewChat,
   onModelOpenEngines,
   onModelSelect,
   onModelReset,
@@ -827,13 +825,14 @@ export function ChatInputArea({
     onModelClose?.();
   };
   const selectModel = (model: SelectableModel) => {
-    if (!chatWorkspace) {
-      if (isMobile && model.executionAgentId !== currentExecutionAgentId)
-        runSetupClose.current?.();
+    const switchesEngine = model.executionAgentId !== currentExecutionAgentId;
+    if (!chatWorkspace || switchesEngine) {
+      if (isMobile && switchesEngine) runSetupClose.current?.();
       restoreModelDraft();
+      onModelSelect?.(model);
+    } else {
+      onModelSelect?.(model, true);
     }
-    if (chatWorkspace) onModelSelect?.(model, true);
-    else onModelSelect?.(model);
   };
   const resetModel = () => {
     if (isMobile && currentExecutionAgentId) runSetupClose.current?.();
@@ -1619,13 +1618,6 @@ export function ChatInputArea({
                 !modelResetDisabledReason
                   ? resetModel
                   : undefined
-              }
-              onNewChat={
-                onModelNewChat &&
-                (() => {
-                  onModelNewChat();
-                  closeModel();
-                })
               }
               onOpenEngines={
                 onModelOpenEngines &&

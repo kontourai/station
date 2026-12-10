@@ -44,6 +44,9 @@ interface ChatDockContentAreaProps {
   transcriptSnapshotRef?: ComponentProps<
     typeof ChatDockBody
   >['transcriptSnapshotRef'];
+  onLatestForkSource?: ComponentProps<
+    typeof ChatDockBody
+  >['onLatestForkSource'];
   connection?: import('../../connections/station-connection').StationConnection;
   workingDirectory?: string | null;
   /**
@@ -131,6 +134,7 @@ interface ChatDockContentAreaProps {
 function ChatDockContentAreaImpl({
   activeSession,
   transcriptSnapshotRef,
+  onLatestForkSource,
   connection,
   workingDirectory,
   activeOrchestrationSession,
@@ -287,6 +291,7 @@ function ChatDockContentAreaImpl({
               activeSession={activeSession}
               readerPositionProject={projectScope?.slug ?? null}
               transcriptSnapshotRef={transcriptSnapshotRef}
+              onLatestForkSource={onLatestForkSource}
               workingDirectory={workingDirectory}
               activeOrchestrationSession={activeOrchestrationSession}
               activeOrchestrationSessionRead={activeOrchestrationSessionRead}

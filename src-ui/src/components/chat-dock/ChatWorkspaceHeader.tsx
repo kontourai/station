@@ -13,19 +13,23 @@ import { regionLabel } from '../../regions/region-model';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import {
+  AgentGlyph,
   ArrowDownGlyph,
   ArrowLeftGlyph,
   BoardGlyph,
   BrainGlyph,
   BranchGlyph,
+  CheckGlyph,
   CloseGlyph,
   CodeGlyph,
   DiffGlyph,
+  DocumentGlyph,
   EditGlyph,
   ExpandGlyph,
   InboxGlyph,
   InfoGlyph,
   NewChatGlyph,
+  RefreshGlyph,
   RestoreGlyph,
   SettingsGlyph,
   SidebarGlyph,
@@ -79,6 +83,10 @@ const glyphs: Record<string, typeof InfoGlyph> = {
   'tool-details': CodeGlyph,
   reasoning: BrainGlyph,
   'close-chat': CloseGlyph,
+  summary: DocumentGlyph,
+  'switch-agent': AgentGlyph,
+  'fresh-context': RefreshGlyph,
+  'mark-done': CheckGlyph,
 };
 
 function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
