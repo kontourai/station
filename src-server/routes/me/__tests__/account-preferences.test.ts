@@ -757,6 +757,14 @@ describe('account preference HTTP persistence', () => {
 });
 
 describe('interruption and snooze preferences', () => {
+  const responseShape = z.object({
+    data: z.object({ values: z.record(z.unknown()) }),
+  });
+  async function readValues(response: Response) {
+    expect(response.status).toBe(200);
+    return responseShape.parse(await response.json()).data.values;
+  }
+
   test('two devices can change different kinds and reset only the kind they name', async () => {
     const f = await fixture();
     const responses = await Promise.all([
@@ -770,7 +778,7 @@ describe('interruption and snooze preferences', () => {
       ),
     ]);
     expect(responses.map((response) => response.status)).toEqual([200, 200]);
-    expect((await (await f.call()).json()).data.values.interruptions).toEqual({
+    expect((await readValues(await f.call())).interruptions).toEqual({
       'chat-finished': 'popup',
       'future-kind': 'off',
     });
@@ -778,15 +786,13 @@ describe('interruption and snooze preferences', () => {
       interruptions: { 'chat-finished': null },
     });
     expect(memberReset.status).toBe(200);
-    expect((await memberReset.json()).data.values.interruptions).toEqual({
+    expect((await readValues(memberReset)).interruptions).toEqual({
       'future-kind': 'off',
     });
 
     const reset = await f.call({ interruptions: null });
     expect(reset.status).toBe(200);
-    expect((await reset.json()).data.values).not.toHaveProperty(
-      'interruptions',
-    );
+    expect(await readValues(reset)).not.toHaveProperty('interruptions');
   });
 
   test.each([
@@ -822,7 +828,7 @@ describe('interruption and snooze preferences', () => {
       ).status,
     ).toBe(200);
     expect((await f.call(patch)).status).toBe(400);
-    expect((await (await f.call()).json()).data.values).toMatchObject({
+    expect(await readValues(await f.call())).toMatchObject({
       interruptions: { mention: 'off' },
       snoozeShortcuts: ['this-weekend'],
     });
@@ -838,10 +844,8 @@ describe('interruption and snooze preferences', () => {
       (await f.call({ interruptions: { mention: 'off' }, theme: 'dark' }))
         .status,
     ).toBe(400);
-    expect((await (await f.call()).json()).data.values).not.toHaveProperty(
-      'theme',
-    );
-    expect((await (await f.call()).json()).data.values.interruptions).toEqual(
+    expect(await readValues(await f.call())).not.toHaveProperty('theme');
+    expect((await readValues(await f.call())).interruptions).toEqual(
       interruptions,
     );
   });
@@ -861,7 +865,7 @@ describe('interruption and snooze preferences', () => {
       { 'If-Match': 'stale' },
     );
     expect(response.status).toBe(409);
-    expect((await (await f.call()).json()).data.values).not.toHaveProperty(
+    expect(await readValues(await f.call())).not.toHaveProperty(
       'interruptions',
     );
   });
@@ -889,7 +893,7 @@ describe('interruption and snooze preferences', () => {
       interruptions: { 'monitor-result': 'popup' },
       snoozeShortcuts: ['tomorrow-morning', 'future-shortcut'],
     };
-    expect((await response.json()).data.values).toMatchObject(values);
+    expect(await readValues(response)).toMatchObject(values);
 
     const mainBytes = await readFile(mainPath, 'utf8');
     expect(mainBytes).toBe(before);
@@ -912,10 +916,10 @@ describe('interruption and snooze preferences', () => {
     ).toEqual({ schemaVersion: 1, values });
     const reset = await f.call({ snoozeShortcuts: null });
     expect(reset.status).toBe(200);
-    expect((await reset.json()).data.values).toMatchObject({
+    expect(await readValues(reset)).toMatchObject({
       interruptions: values.interruptions,
     });
-    expect((await (await f.call()).json()).data.values).not.toHaveProperty(
+    expect(await readValues(await f.call())).not.toHaveProperty(
       'snoozeShortcuts',
     );
   });
