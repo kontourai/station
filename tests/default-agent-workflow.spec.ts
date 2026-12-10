@@ -13,6 +13,7 @@ import {
 } from './helpers/orchestration';
 import { dragDockTo } from './helpers/region-placement';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
+import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 
 const DEFAULT_PROJECT = {
   id: 'p-default',
@@ -921,14 +922,17 @@ test.describe('Default agent workflow', () => {
     ]);
   });
 
-  test('renders a persisted [SYSTEM_EVENT][CHAT_ERROR] marker with the same translated copy shown live (#191 R2 persistence-gap fix)', async ({
+  test('renders one safe failure card when a persisted Station turn is reopened', async ({
     page,
   }) => {
+    const conversationId = 'conv-failed';
+    const failure = 'The Station agent could not finish this turn.';
     await seedDefaultAgentRoutes(page, {
+      inventorySource: 'runtime',
       initialConversations: [
         {
-          id: 'conv-failed',
-          resourceId: 'default',
+          id: conversationId,
+          resourceId: 'station',
           userId: 'casey',
           title: 'Failed Chat',
           createdAt: '2026-04-12T00:00:00Z',
@@ -936,7 +940,7 @@ test.describe('Default agent workflow', () => {
         },
       ],
       initialMessagesByConversation: {
-        'conv-failed': [
+        [conversationId]: [
           {
             role: 'user',
             parts: [{ type: 'text', text: 'trigger failure' }],
@@ -946,15 +950,69 @@ test.describe('Default agent workflow', () => {
             parts: [
               {
                 type: 'text',
-                text:
-                  '[SYSTEM_EVENT] [CHAT_ERROR] AccessDeniedException: ' +
-                  'User is not authorized to perform: bedrock:InvokeModel',
+                text: `[SYSTEM_EVENT] [CHAT_ERROR] ${failure}`,
               },
             ],
           },
         ],
       },
     });
+    const event = {
+      provider: 'station-agent',
+      threadId: conversationId,
+      turnId: 'failed-bedrock-turn',
+    };
+    await mockRuntimeConversation(page, {
+      id: conversationId,
+      agentSlug: 'station',
+      title: 'Failed Chat',
+      projectSlug: 'default',
+      provider: 'station-agent',
+      model: DEFAULT_AGENT.model,
+      canContinue: true,
+      turns: () => [
+        [
+          {
+            ...event,
+            eventId: 'bedrock-started',
+            method: 'turn.started',
+            createdAt: '2026-04-12T00:00:00Z',
+            prompt: 'trigger failure',
+          },
+          {
+            ...event,
+            eventId: 'bedrock-error',
+            method: 'runtime.error',
+            createdAt: '2026-04-12T00:00:10Z',
+            severity: 'error',
+            code: 'station_agent_turn_failed',
+            message: failure,
+          },
+        ],
+      ],
+    });
+    await page.route('**/api/orchestration/sessions/read-model', (route) =>
+      route.fulfill(
+        json({
+          success: true,
+          data: [
+            {
+              threadId: conversationId,
+              provider: 'station-agent',
+              status: 'failed',
+              lifecycleState: 'idle',
+              controlMode: 'station-owned',
+              answerability: { answerable: true },
+              isLoaded: true,
+              isPersisted: true,
+              eventCount: 2,
+              createdAt: '2026-04-12T00:00:00Z',
+              updatedAt: '2026-04-12T00:00:10Z',
+            },
+          ],
+        }),
+      ),
+    );
     await page.addInitScript(() => {
       localStorage.setItem(
         'station-connect-connections',
@@ -972,28 +1030,30 @@ test.describe('Default agent workflow', () => {
       localStorage.removeItem('recentAgents');
     });
     await page.goto('/?dock=open');
-    await expect(
-      page.getByRole('button', { name: 'History', exact: true }),
-    ).toBeVisible({
-      timeout: 15_000,
+    await page.getByRole('button', { name: /^More dock actions/ }).click();
+    await page.getByRole('menuitem', { name: /^Open chat…/ }).press('Enter');
+    const picker = page.getByRole('dialog', { name: 'Open chat', exact: true });
+    const row = picker.getByRole('button', { name: /^Failed Chat\b/ });
+    await expect(row).toBeVisible();
+    await row.click();
+
+    const transcript = page.getByRole('log', {
+      name: 'Conversation transcript',
     });
-
-    await page.getByRole('button', { name: 'History', exact: true }).click();
-    await expect(page.locator('.conversation-history')).toContainText(
-      'Failed Chat',
-    );
-    await page
-      .locator('.session-item__content', { hasText: 'Failed Chat' })
-      .click();
-
-    // A reload/reopen of a conversation whose turn failed with zero output
-    // shows the same translated copy the live SSE path would have shown —
-    // never the raw exception text, and never a silent swallow of the
-    // failure (the plan's persistence-gap Stop-short risk).
-    await expect(page.locator('body')).toContainText(
-      'Model is not enabled for this account/region',
-    );
-    await expect(page.locator('body')).toContainText('AWS Bedrock console');
+    await expect(transcript).toContainText('trigger failure');
+    await expect(
+      transcript.getByText('This turn did not complete', { exact: true }),
+    ).toHaveCount(1);
+    await expect(transcript.getByText(failure, { exact: true })).toBeVisible();
+    await expect(
+      transcript.getByRole('button', { name: 'Send again', exact: true }),
+    ).toBeVisible();
+    await expect(
+      transcript.getByRole('button', {
+        name: 'Troubleshoot this',
+        exact: true,
+      }),
+    ).toBeVisible();
     await expect(page.locator('body')).not.toContainText(
       'AccessDeniedException',
     );
