@@ -1,0 +1,35 @@
+{
+  "revision": "40669d17ab288fad428678bb135a4a3548602e5f",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The desktop Changed files panel returns keyboard focus to its opener, including the Branch action after the context card remounts. The current mobile sheet keeps its launcher handoff.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The desktop Changed files panel returns keyboard focus to its opener, including the Branch action after the context card remounts. The current mobile sheet keeps its launcher handoff.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The desktop Changed files panel returns keyboard focus to its opener, including the Branch action after the context card remounts. The current mobile sheet keeps its launcher handoff.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The web shell owns the offline announcement for unread Projects and Apps. The sidebar retains its existing navigation, rows and reconnect reads.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/__tests__/ProjectSidebar.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The web shell owns the offline announcement for unread Projects and Apps. The sidebar retains its existing navigation, rows and reconnect reads.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The desktop Changed files panel returns keyboard focus to its opener, including the Branch action after the context card remounts. The current mobile sheet keeps its launcher handoff.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The desktop Changed files panel returns keyboard focus to its opener, including the Branch action after the context card remounts. The current mobile sheet keeps its launcher handoff. The Runs table filters by recorded job identity, and a same-name replacement keeps a separate history. The kept-run Output action still reads through its recorded run reference.","inputs":["docs/reference/api.md","src-ui/src/components/scheduler/JobDetail.tsx","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"The desktop Changed files panel returns keyboard focus to its opener, including the Branch action after the context card remounts. The current mobile sheet keeps its launcher handoff.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"The web shell owns the offline announcement for unread Projects and Apps. The sidebar retains its existing navigation, rows and reconnect reads.","inputs":["docs/reviews/sidebar-focus-20261107/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"The web shell owns the offline announcement for unread Projects and Apps. The sidebar retains its existing navigation, rows and reconnect reads.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"The web shell owns the offline announcement for unread Projects and Apps. The sidebar retains its existing navigation, rows and reconnect reads.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The desktop Changed files panel returns keyboard focus to its opener, including the Branch action after the context card remounts. The current mobile sheet keeps its launcher handoff.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The desktop Changed files panel returns keyboard focus to its opener, including the Branch action after the context card remounts. The current mobile sheet keeps its launcher handoff.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The desktop Changed files panel returns keyboard focus to its opener, including the Branch action after the context card remounts. The current mobile sheet keeps its launcher handoff. The web shell owns the offline announcement for unread Projects and Apps. The sidebar retains its existing navigation, rows and reconnect reads.","inputs":["docs/user/personal-boards.md","src-ui/src/__tests__/ProjectSidebarBoards.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"The web shell owns the offline announcement for unread Projects and Apps. The sidebar retains its existing navigation, rows and reconnect reads.","inputs":["examples/custom-branding/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]}
+  ]
+}
