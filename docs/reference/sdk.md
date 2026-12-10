@@ -1620,6 +1620,9 @@ Use this when you need provider readiness, editable provider config, or provider
 #### `useEngineConnectionsQuery()`
 
 The returned `config.envConfigured` lists saved environment variable names.
+The optional `config.binaryPath` reports the engine's selected program on the
+Station host. See [Connections](api.md#connections) for whole-config writes,
+credential retention and the command permission.
 Send the desired list on an update to keep those saved values and use `config.env`
 for replacements.
 
@@ -2365,6 +2368,16 @@ Fetches app configuration.
 [`POST /config/new-chat-default`](api.md#default-for-new-chats) and refreshes
 the config read. It resolves `{ recorded, newChatDefault }`: `recorded: false`
 is the host keeping the default that already stood (its 409), not a failure.
+
+### `useConfirmLanListenerNetworkMutation()`
+
+Posts [`POST /config/lan-listener/network`](api.md#use-this-network-for-the-wi-fi-listener)
+("Use this network" for the Wi-Fi listener) and refreshes the config read. It
+resolves the listener's `LanListenerStatus`. A refusal rejects with an `Error`
+whose message is the route's sentence and whose `status` is `403` (not the
+local operator, or a managed policy, with its `code`), `404` (the preview is
+off) or `409` (the setting is off, or no usable network).
+`confirmLanListenerNetwork()` is the same call without React Query.
 
 ### `useStatsQuery(agentSlug, conversationId, config?)`
 

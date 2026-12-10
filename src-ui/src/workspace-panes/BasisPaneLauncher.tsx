@@ -107,8 +107,7 @@ export function useBasisPaneLauncher(): {
   const fallbackSurface = fallbackState ? (
     <Dialog
       // The dialog owns this surface's name; the embedded inventory leaves
-      // its own title out (#4176). Its category moves here as the eyebrow.
-      eyebrow={fallbackTitle === 'Chat inventory' ? 'Basis' : undefined}
+      // its own title out (#4176).
       title={fallbackTitle}
       closeLabel={`Close ${fallbackTitle}`}
       size="lg"

@@ -105,6 +105,17 @@ export interface ListenerLink {
    * request handler.
    */
   upgraded(socket: Socket): void;
+  /**
+   * Starts `server` listening on `address` as a listener the supervisor does
+   * not hold: one that comes and goes while Station runs (a Wi-Fi listener
+   * that follows the network). A drain stops it and waits for its requests
+   * like every other listener, but its socket is not handed to the next
+   * generation, which binds its own. Refused while draining.
+   */
+  listenUnheld?(
+    server: NetServer,
+    address: ListenAddress & { host: string },
+  ): Promise<{ port: number }>;
 }
 
 /** The parts of `process` the link uses; tests inject a fake. */
@@ -272,19 +283,24 @@ export function closeStableListener(server: NetServer): Promise<void> {
   return new Promise((resolve) => server.close(() => resolve()));
 }
 
+/** Binds `server` on `address` directly, with no supervisor involved. */
+export async function listenDirect(
+  server: NetServer,
+  address: ListenAddress,
+): Promise<{ port: number }> {
+  await listenOn(server, (target) => target.listen(address.port, address.host));
+  return { port: boundPort(server, address.port) };
+}
+
 /** Binds directly; the link of every unsupervised process. */
 export const DIRECT_LISTENER_LINK: ListenerLink = Object.freeze({
   supervised: false,
-  async listen(
+  listen: (
     _name: SupervisorListenerName,
     server: NetServer,
     address: ListenAddress,
-  ) {
-    await listenOn(server, (target) =>
-      target.listen(address.port, address.host),
-    );
-    return { port: boundPort(server, address.port) };
-  },
+  ) => listenDirect(server, address),
+  listenUnheld: listenDirect,
   upgraded() {},
 });
 
@@ -482,6 +498,32 @@ export class SupervisorLink implements ListenerLink {
     const raw: unknown = Reflect.get(server, '_handle');
     this.send({ type: 'listener.bound', name, port }, raw);
     return { port };
+  }
+
+  async listenUnheld(
+    server: NetServer,
+    address: ListenAddress & { host: string },
+  ): Promise<{ port: number }> {
+    if (this.draining) {
+      throw new Error(
+        `refusing to start a listener on ${address.host}: this generation is draining`,
+      );
+    }
+    await listenOn(server, (target) =>
+      target.listen(address.port, address.host),
+    );
+    // A drain that began while this bound has already closed the listeners.
+    if (this.draining) {
+      NetServer.prototype.close.call(server);
+      throw new Error(
+        `refusing to start a listener on ${address.host}: this generation is draining`,
+      );
+    }
+    // Tracked only once listening, so a refused bind leaves nothing to drain;
+    // forgotten once closed, since these come and go.
+    this.track(server);
+    server.once('close', () => this.servers.delete(server));
+    return { port: boundPort(server, address.port) };
   }
 
   /** Sends `ready` once every listener started so far has settled. */

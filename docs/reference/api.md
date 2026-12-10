@@ -3699,6 +3699,27 @@ deleted stays recorded; the composer passes over an Agent that cannot start and
 keeps the record. `PUT /config/app` refuses `newChatDefault` with 400. Hosts
 that serve the route advertise the `newChatDefault` capability flag.
 
+### Use this network for the Wi-Fi listener
+
+```http
+POST /config/lan-listener/network
+```
+
+The [route](../../src-server/routes/system/config.ts) answers **Use this
+network** for the opt-in
+[Wi-Fi listener](../guides/connections.md#accept-connections-from-this-wi-fi)
+(`lanListenerEnabled`). It takes no body, records the network this computer is
+on now (default-route interface, subnet and gateway MAC address), and answers
+`{ success: true, data: lanListenerStatus }`; a listener `paused` on another
+network opens there. Only the operator in person on this computer (a
+home-possession credential) may call it, never an agent: any other caller, the
+owner's own paired device included, gets `403`. A managed policy without
+`remote` clients answers `403` `managed-policy-remote-clients`, the preview
+being off the typed `404` (`previewId: "lan-listener"`), and the setting being
+off, or a network that cannot be used (none, a VPN or virtual default route, an
+unidentified gateway), `409` with a sentence. A client offers it only for a
+`paused` `lanListenerStatus`, which only a host serving this route reports.
+
 ### Broker restore publication policy
 
 The standalone broker's offline `--fence-managed-restore` command supports
@@ -3929,13 +3950,36 @@ field under `agentConnections.<engine>.config`. A save may send those names
 back to retain their saved values. Entries supplied in `config.env` replace
 the corresponding values, including an empty string to mask an inherited
 variable. Omit a name from both fields to remove it. While a save retains any
-value via `envConfigured`, it may keep unchanged environment entries or remove
-entries. Adding or changing an entry, changing the engine type, or changing the
-proxy, configuration home, effective app-home selection, or a sign-in home
-selector in the environment requires supplying
-every environment value to keep. A configured name Station cannot recover
+value via `envConfigured`, it may add or replace credential-named entries
+such as `OPENAI_API_KEY` or `ANTHROPIC_AUTH_TOKEN` and remove ordinary variables.
+Other additions and replacements, routing or execution variable removals, and
+changes to the engine type, proxy, program, configuration home, effective
+app-home selection, or sign-in home selector require supplying every
+environment value to keep. A configured name Station cannot recover
 refuses the save. Changes to the sign-in namespace require engine sign-in
 permission on both write routes. The settings files store the values.
+
+Claude Code, Codex, Muse Code and GitHub Copilot SDK connections expose the
+optional `config.binaryPath` setting (or `agentConnections.<engine>.config.binaryPath`
+on the app configuration route). Send a full path on the Station host or a
+path starting with `~/`. Omit the field on a whole-connection save to clear
+it. A locked organization pin wins over the connection path, which wins over an
+unlocked pin, which wins over automatic discovery. A new path with bad syntax
+returns 400; sending back the value a read returned (including the empty value
+shown for an invalid saved path) is not a change. While the
+`engine-launch-settings` Feature Preview is off, changing or clearing the
+program on either route returns 404 `feature_preview_disabled` with the preview
+id and its Settings path, and an unchanged value still passes; environment
+writes are not part of the preview. Changing the program of an
+engine with a locked pin returns 403 `managed_setting_locked`; an unlocked pin
+does not refuse it.
+
+Setting, changing or clearing the program, adding or replacing a
+variable whose name does more than supply a credential, or removing a routing
+or execution variable requires the operator or a device with
+`coding:exec` on both `PUT /api/connections/:id` and `PUT /config/app`.
+Without that permission the write returns 403 `command-not-granted` and saves
+nothing.
 
 Saved ACP connection responses use `argsConfigured` and
 `interactiveArgsConfigured` when arguments are set. For updates, an omitted or
@@ -5828,8 +5872,8 @@ same `code` and message as a turn refusal (`permission_denied`).
 `{ "error": "managed-policy-remote-clients" }` (a pairing code finds no
 offer to match); relay setup
 approvals and invitations answer `403` with that `code` and the policy's
-sentence as `message`; turning on `lanDiscoveryEnabled` through
-`PUT /config/app` answers `403` with that `code`; and credentials of devices
+sentence as `message`; turning on `lanDiscoveryEnabled` or
+`lanListenerEnabled` through `PUT /config/app` answers `403` with that `code`; and credentials of devices
 paired earlier answer as unknown. `GET /api/pairing/devices` still lists
 those devices, each with `suspended: { "by": "managed-policy",
 "organization": "<organization>" }` beside an unchanged `revocation`, and

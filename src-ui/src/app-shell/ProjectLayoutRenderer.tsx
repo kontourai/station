@@ -47,6 +47,7 @@ import {
   useRetainedReadFailure,
 } from '../components/state';
 import { TroubleshootAction } from '../components/troubleshoot/TroubleshootAction';
+import { navigationStore } from '../contexts/navigation-store';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { LayoutRenderer } from '../layouts';
@@ -1034,6 +1035,29 @@ export function LayoutStackHost({
         paneEntry.rendererGate,
         paneEntry.rendererResolution,
       );
+      // No Git repository is a fact about the project, not a failure of the
+      // pane: one line and the one step that fixes it.
+      if (presentation.reasonCode === 'missing-git-repository') {
+        return (
+          <Empty
+            variant="compact"
+            label="This project has no Git repository"
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  navigationStore.navigate(
+                    `/projects/${encodeURIComponent(projectSlug)}?section=sources`,
+                  )
+                }
+              >
+                Add repository
+              </Button>
+            }
+          />
+        );
+      }
       return (
         <Empty
           label={`${paneEntry.descriptor.name} unavailable`}

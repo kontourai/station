@@ -127,6 +127,10 @@ interface DialogProps {
  * whichever consumer opens first, which is exactly the bug
  * `ResponsiveDialogHeader` was created to fix.
  *
+ * On a phone every dialog is the shared bottom sheet (`responsive-sheet`,
+ * `index.css`): docked to the bottom edge, edge to edge, with a rounded top.
+ * A dialog that wants another phone shape owns it in its own sheet class.
+ *
  * The classes are `station-dialog__*`, not `dialog__*`: @kontourai/ui already
  * owns a `.dialog` contract for its own Dialog primitive — one built on the
  * native `<dialog>` element, which is why Station does not consume it (no
@@ -174,7 +178,7 @@ export function Dialog({
       initialFocusRef={initialFocusRef}
       initialFocusPolicy={initialFocusPolicy}
       returnFocusTarget={returnFocusTarget}
-      overlayClassName={`station-dialog__overlay ${overlayClassName}`.trim()}
+      overlayClassName={`station-dialog__overlay responsive-sheet ${overlayClassName}`.trim()}
       panelClassName={`station-dialog station-dialog--${size} ${panelClassName}`.trim()}
     >
       <div className="station-dialog__header">

@@ -4,11 +4,15 @@ import {
   CONNECTION_ENV_NAME_PATTERN,
   CONNECTION_ENV_REFUSED_KEYS,
   CONNECTION_ENV_VALUE_MAX_LENGTH,
+  isInertCredentialEnvName,
+  isRoutingConnectionEnvName,
+  NAMESPACE_SELECTOR_ENV,
   sanitizeConnectionConfigHome,
   sanitizeConnectionEnvMap,
 } from '@kontourai/station-contracts/connection';
 import { managedEngineEnvironmentLocked } from '../../security/managed-engine-limits.js';
 import { expandTilde } from '../../utils/paths.js';
+import { connectionBinaryPath } from './engine-program.js';
 
 export {
   appHomeActive,
@@ -49,26 +53,70 @@ export function restoreConnectionEnv(
     }
     retained.push([name, saved[name]]);
   }
-  const explicitEntries =
-    env && typeof env === 'object' && !Array.isArray(env)
-      ? Object.entries(env)
-      : [];
   const next = { ...replacements, ...Object.fromEntries(retained) };
+  if (Object.keys(next).length > CONNECTION_ENV_MAX_ENTRIES)
+    throw new Error('An engine can save up to 64 environment variables.');
   const restored = Object.keys(next).length ? { ...config, env: next } : config;
   if (
     existing &&
     retained.length &&
     (loginTargetSettings(restored) !== loginTargetSettings(existing) ||
       proxyConnectionId(restored) !== proxyConnectionId(existing) ||
-      explicitEntries.some(
-        ([name, value]) => !Object.hasOwn(saved, name) || saved[name] !== value,
-      ))
+      (connectionBinaryPath(restored.binaryPath) ?? restored.binaryPath) !==
+        (connectionBinaryPath(existing.binaryPath) ?? existing.binaryPath) ||
+      hasCodeAffectingEnvEdit(env, saved) ||
+      removesRoutingEnv(saved, replacements, names))
   ) {
     throw new Error(
-      'Enter the environment values again when adding or changing environment entries or changing the launch target.',
+      'Enter the environment values again when changing routing, execution settings, or the launch target.',
     );
   }
   return restored;
+}
+
+function hasCodeAffectingEnvEdit(
+  env: unknown,
+  saved: Record<string, string>,
+): boolean {
+  return (
+    env !== null &&
+    typeof env === 'object' &&
+    !Array.isArray(env) &&
+    Object.entries(env).some(
+      ([name, value]) =>
+        !isInertCredentialEnvName(name) &&
+        (!Object.hasOwn(saved, name) || saved[name] !== value),
+    )
+  );
+}
+
+function removesRoutingEnv(
+  saved: Record<string, string>,
+  replacements: Record<string, string>,
+  names: ReadonlySet<unknown>,
+): boolean {
+  return Object.keys(saved).some(
+    (name) =>
+      isRoutingConnectionEnvName(name) &&
+      !names.has(name) &&
+      !Object.hasOwn(replacements, name),
+  );
+}
+
+export function connectionEnvChangesExecution(
+  incoming: Record<string, unknown> | undefined,
+  current: Record<string, unknown> | undefined,
+): boolean {
+  const saved = sanitizeConnectionEnvMap(current?.env);
+  const names = incoming?.envConfigured;
+  return (
+    hasCodeAffectingEnvEdit(incoming?.env, saved) ||
+    removesRoutingEnv(
+      saved,
+      sanitizeConnectionEnvMap(incoming?.env),
+      new Set(Array.isArray(names) ? names : []),
+    )
+  );
 }
 
 function proxyConnectionId(config: Record<string, unknown>): string {
@@ -76,10 +124,6 @@ function proxyConnectionId(config: Record<string, unknown>): string {
     ? config.proxyConnectionId.trim()
     : '';
 }
-
-/** The variables that name an engine's config home, wherever a connection saves them. */
-const NAMESPACE_SELECTOR_ENV =
-  /^(?:CLAUDE_CONFIG_DIR|CLAUDE_SECURESTORAGE_CONFIG_DIR|CODEX_HOME)$/i;
 
 /**
  * Every saved setting that decides which credential namespace a default-account

@@ -7,6 +7,7 @@ import {
   engineHealthInput,
   modelHealthInput,
 } from '../connection-health';
+import { connectionProblem } from '../connection-problems';
 
 /** An engine in the shape `/api/connections/agents` returns. */
 function engine(
@@ -74,6 +75,44 @@ const failedSmoke = {
 } as unknown as AgentConnectionView['readinessEvidence'];
 
 describe('deriveConnectionHealth', () => {
+  test.each(['missing', 'error'] as const)(
+    'a %s configured program raises attention and offers its engine page',
+    (status) => {
+      const health = deriveConnectionHealth(
+        engineHealthInput(
+          engine({
+            addedBy: 'station',
+            status: 'missing_prerequisites',
+            config: { binaryPath: '/custom/muse' },
+            prerequisites: [
+              {
+                ...signIn,
+                id: 'muse-cli',
+                name: 'Muse Code CLI',
+                status,
+                source: 'connection-override',
+              },
+            ],
+          }),
+        ),
+      );
+      expect(health).toMatchObject({
+        label: 'Program not found',
+        needsAttention: true,
+      });
+      expect(
+        connectionProblem(health, {
+          kind: 'engine',
+          id: 'muse',
+          name: 'Muse Code',
+          route: '/customize/engines/muse',
+        }),
+      ).toMatchObject({
+        words: "Muse Code can't find its program",
+        fix: { label: 'Change program path', route: '/customize/engines/muse' },
+      });
+    },
+  );
   test.each([undefined, 'station'] as const)(
     'a missing program rests regardless of who added it (%s)',
     (addedBy) => {

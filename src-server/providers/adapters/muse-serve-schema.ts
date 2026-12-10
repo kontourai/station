@@ -751,6 +751,7 @@ const MUSE_SCHEMA_EXPORT_ARGS = [
 /** The environment one check runs its commands under (the host's own). */
 export interface MuseSchemaCheckEnv {
   env: Record<string, string>;
+  command?: string | null;
   omitEnv?: readonly string[];
 }
 
@@ -847,7 +848,8 @@ export class MuseServeSchemaVerifier {
     museVersion: string,
     env: MuseSchemaCheckEnv,
   ): Promise<MuseServeSchemaVerdict> {
-    const command = this.deps.resolveCommand();
+    const command =
+      env.command === undefined ? this.deps.resolveCommand() : env.command;
     if (!command) throw new MuseSchemaExportError('muse was not found');
     const deadline =
       Date.now() + (this.deps.timeoutMs ?? MUSE_SERVE_SCHEMA_EXPORT_TIMEOUT_MS);

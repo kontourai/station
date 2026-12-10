@@ -42,8 +42,8 @@ export interface ConfirmModalProps {
   /** A failed confirmation stays in context and is announced in the dialog. */
   error?: string | null;
   /**
-   * Extra overlay classes, e.g. `responsive-sheet` to dock as the shared
-   * bottom sheet on a phone.
+   * Extra overlay classes. Every dialog is already the shared bottom sheet on
+   * a phone (`Dialog`), so this is for a caller's own overlay styling.
    */
   overlayClassName?: string;
 }
