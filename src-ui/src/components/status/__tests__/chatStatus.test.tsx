@@ -88,9 +88,9 @@ describe('deriveChatStatus — one status, by priority', () => {
         sendAwaitingTurnStart: true,
         activity: openTurn,
       })?.label,
-    ).toBe('Working');
+    ).toBe('Running');
   });
-  test('does not report a cached active turn as Working when its observation failed', () => {
+  test('does not report a cached active turn as Running when its observation failed', () => {
     const status = deriveChatStatus({
       ...base,
       turnLive: true,
@@ -206,7 +206,7 @@ describe('deriveChatStatus — one status, by priority', () => {
       deriveChatStatus({ ...base, turnLive: true, activity: openTurn }),
     ).toMatchObject({
       kind: 'working',
-      label: 'Working',
+      label: 'Running',
       clockFrom: Date.parse('2026-09-29T00:00:00Z'),
     });
     expect(deriveChatStatus(base)).toBeUndefined();
@@ -285,7 +285,7 @@ describe('ChatStatusPill', () => {
     act(() => {
       vi.advanceTimersByTime(CHAT_STATUS_CELEBRATE_MS + 10);
     });
-    expect(label()).toBe('Working');
+    expect(label()).toBe('Running');
   });
 
   test('the settle ends on time even when the state changes again during it', () => {
@@ -310,7 +310,7 @@ describe('ChatStatusPill', () => {
     act(() => {
       vi.advanceTimersByTime(CHAT_STATUS_CELEBRATE_MS);
     });
-    expect(label()).toBe('Working');
+    expect(label()).toBe('Running');
   });
 
   test('the ticking clock re-renders only itself, never its host', () => {
@@ -342,7 +342,7 @@ describe('ChatStatusPill', () => {
     render(<ChatStatusPill status={working} />);
     const live = screen.getByRole('status');
     expect(live.getAttribute('aria-live')).toBe('polite');
-    expect(live.textContent).toBe('Working');
+    expect(live.textContent).toBe('Running');
   });
 
   test('compact approvals announce the pending count and count changes', () => {
@@ -371,7 +371,7 @@ describe('ChatStatusPill', () => {
     ).toBeTruthy();
   });
 
-  test('long and changing tool names keep a compact Working label and announcement', () => {
+  test('shows the current tool without announcing tool or clock changes', () => {
     const running = (name: string) =>
       deriveChatStatus({
         ...base,
@@ -385,10 +385,10 @@ describe('ChatStatusPill', () => {
       });
     const view = render(<ChatStatusPill status={running('bash')} />);
     const live = () => screen.getByRole('status').textContent;
-    expect(live()).toBe('Working');
+    expect(live()).toBe('Running');
     expect(
       document.querySelector('.chat-status-pill__label')?.textContent,
-    ).toBe('Working');
+    ).toBe('Running · Bash');
     view.rerender(
       <ChatStatusPill
         status={running(
@@ -396,10 +396,10 @@ describe('ChatStatusPill', () => {
         )}
       />,
     );
-    expect(live()).toBe('Working');
+    expect(live()).toBe('Running');
     expect(
       document.querySelector('.chat-status-pill__label')?.textContent,
-    ).toBe('Working');
+    ).toBe('Running · Npm run gate:for -- a/very/long/project/path/Dockerfile');
   });
 });
 

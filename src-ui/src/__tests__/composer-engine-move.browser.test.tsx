@@ -215,9 +215,8 @@ async function mounted(source: string, fullToolbar = false) {
     () =>
       document.querySelectorAll('.chat-input__settings > .composer-run-control')
         .length === 1 &&
-      document.querySelectorAll(
-        '.composer-run-panel__choices .composer-choice, .chat-input__settings > .chat-input__model-btn--workspace',
-      ).length >= 4,
+      document.querySelectorAll('.composer-run-panel__choices .composer-choice')
+        .length >= 4,
   );
   return fixture;
 }
@@ -234,14 +233,14 @@ test('the narrow Chat workspace composer keeps Run setup and Send in separate to
     const row = page.locator('.chat-controls-row');
     const message = page.getByRole('textbox', { name: 'Message' });
     const setup = row.getByRole('button', {
-      name: /^Run setup.*Default differs/,
+      name: /Default differs/,
     });
     const send = row.getByRole('button', { name: 'Send', exact: true });
     await row.getByRole('button', { name: 'Attach files' }).waitFor();
     await row.getByRole('button', { name: 'Speak message' }).waitFor();
     await row.getByRole('button', { name: 'Composer actions' }).waitFor();
     await row.getByRole('button', { name: 'More draft options' }).waitFor();
-    await row.getByRole('button', { name: /^Engine & model:/ }).waitFor();
+    expect(await row.locator('.chat-input__settings > button').count()).toBe(1);
 
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 844 });
@@ -289,9 +288,6 @@ test('the narrow Chat workspace composer keeps Run setup and Send in separate to
             expect(button.height, scenario).toBeGreaterThanOrEqual(44);
             previousRight = button.right;
           }
-          expect(await setup.getByText('Default differs').isVisible()).toBe(
-            false,
-          );
         }
       }
     }

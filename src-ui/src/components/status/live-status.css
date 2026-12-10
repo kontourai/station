@@ -216,10 +216,8 @@ button.chat-status-pill {
 
 .chat-status-pill__clock {
   flex-shrink: 0;
-  min-width: 5ch;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
 /* The verb a resync pill performs, so the remedy is visible, not only named

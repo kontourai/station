@@ -625,9 +625,8 @@ show what **Start** will use:
   Full access, a pending or refused approval change, and a conversation override
   add a warning glyph to the combined button; open Agent & model to see the same
   glyph on the choice that raised it. When the conversation's Agent now points
-  at another engine, the button adds **Default differs**. With **Chat workspace**
-  on, a narrow composer shows this difference as a dot on **Run setup**. The
-  panel names the session engine and the Agent default. If the conversation's engine session has already
+  at another engine, the button indicates **Default differs**. The panel names
+  the session engine and the Agent default. If the conversation's engine session has already
   ended, a **Next turn starts on …** line above the message box says where the
   next turn goes instead.
   In the model picker, while a reply you sent is still running, the other
@@ -879,13 +878,13 @@ once the chat has an answer. Project chats can offer **Turn into Task**.
 With **Open and Settled inbox** enabled, **Mark done** moves the chat to
 Settled and **Reopen** brings it back.
 
-Open **Details** to expand or collapse **Setup**, **Usage**, or **Work**.
+Choose **More → Details** to expand or collapse **Setup**, **Usage**, or **Work**.
 **Setup** holds the chat's goal where supported, plus quick controls for reasoning
 and tool details. Use **More in Settings** there to reach **Settings → Chat**
 for display and device preferences.
 
-To change engines, open the composer's model picker and choose a model under
-**Switches agent**. **Switch agent** shows what carries over and what starts
+To change engines, choose the **Model** option in the composer's **Agent & model**
+panel and select a model under **Switches agent**. **Switch agent** shows what carries over and what starts
 fresh. With **Stage chat Agent changes** enabled,
 confirm the change and send your next message when you are ready. With that
 preview off, confirming starts the switch right away. Use **/model** to pick
@@ -1131,10 +1130,11 @@ which asks Station once and says what it found. It never sends the message again
 
 With **Chat workspace** enabled in Settings → Advanced → Feature previews,
 open a project in the desktop sidebar to see its chats and channels. Choose
-**Search chats** or select the chat title to open the chat palette. Use
-**Filter chats** beside the sidebar search to set the scope or status. The
-phone Chats panel keeps its status groups and uses the same saved status
-filter. The following dock list controls describe the default workspace.
+**Search chats** to open the chat palette. Use **Filter chats** beside the
+sidebar search to set the scope or status. In the dock, the Chats toggle opens
+a column beside the conversation or a full-height list in narrow spaces. Drag
+the column divider to resize it. On phones, **Back to Chats** opens the grouped
+list with the saved status filter.
 
 In **Chats**, delegated work folds under its recorded parent.
 Expand the subtask count to read the children; children that need you stay

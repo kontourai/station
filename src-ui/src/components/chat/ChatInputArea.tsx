@@ -827,7 +827,8 @@ export function ChatInputArea({
   const selectModel = (model: SelectableModel) => {
     const switchesEngine = model.executionAgentId !== currentExecutionAgentId;
     if (!chatWorkspace || switchesEngine) {
-      if (isMobile && switchesEngine) runSetupClose.current?.();
+      if (switchesEngine && (isMobile || chatWorkspace))
+        runSetupClose.current?.();
       restoreModelDraft();
       onModelSelect?.(model);
     } else {
@@ -842,9 +843,6 @@ export function ChatInputArea({
   const hasSendableDraft = Boolean(
     input.trim() || hasQuotedContext || attachments.length,
   );
-  const showQueue = Boolean(
-    chatWorkspace && turnInFlight && onQueueFollowUp && !workspaceRefused,
-  );
   const compactSendMode =
     turnInFlight &&
     onQueueFollowUp &&
@@ -852,13 +850,8 @@ export function ChatInputArea({
     !submitAction &&
     !workspaceRefused;
   const showSendMode =
-    !showQueue &&
-    turnInFlight &&
-    onQueueFollowUp &&
-    (hasSendableDraft || compactSendMode);
-  const hideMobileSubmit = showQueue
-    ? !hasSendableDraft
-    : isMobile && !hasSendableDraft && !compactSendMode;
+    turnInFlight && onQueueFollowUp && (hasSendableDraft || compactSendMode);
+  const hideMobileSubmit = isMobile && !hasSendableDraft && !compactSendMode;
   // #3290: while Station governs OpenCode (it reports running a Station
   // mode), only build and plan are offered: the server refuses the user's own
   // agents then. On OpenCode's own settings the full list stays.
@@ -902,15 +895,13 @@ export function ChatInputArea({
     busyQueueTakesFiles &&
     (attachments.length > 0 || attachmentStages.length > 0);
   const canSteer = busyFollowUp === 'steer' && !queuesFiles;
-  const steeringSelected = !showQueue && sendMode === 'steer' && canSteer;
+  const steeringSelected = sendMode === 'steer' && canSteer;
   const modeLabel = `Send mode: ${steeringSelected ? 'Steer' : 'Queue'}`;
-  const sendLabel = showQueue
-    ? 'Queue'
-    : compactSendMode
-      ? steeringSelected
-        ? 'Steer current turn'
-        : 'Queue for next turn'
-      : (submitAction?.label ?? 'Send');
+  const sendLabel = compactSendMode
+    ? steeringSelected
+      ? 'Steer current turn'
+      : 'Queue for next turn'
+    : (submitAction?.label ?? 'Send');
   useEffect(() => {
     void sessionId;
     setSendModeOverride(undefined);
@@ -1576,61 +1567,6 @@ export function ChatInputArea({
       onMouseDown={keepDraftFocus}
       onPointerDown={keepDraftFocus}
     >
-      {!childReply && modelPickerOpen && chatWorkspace && (
-        <ResponsiveDialogSurface
-          layer="popover"
-          ariaLabel="Engine & model"
-          ariaLabelledBy={modelPickerTitleId}
-          onClose={closeModel}
-          historyMode="entry"
-          returnFocusTarget={modelReturnDraft.current ?? modelButtonRef.current}
-          anchorRef={modelButtonRef}
-          overlayClassName="composer-popover-overlay composer-popover-overlay--start"
-          panelClassName="composer-popover-panel chat-model-popover"
-          initialFocusRef={modelSearchRef}
-          initialFocusPolicy="desktop"
-        >
-          <React.Suspense
-            fallback={<SkeletonList count={3} label="Loading models" />}
-          >
-            <ChatModelPopover
-              titleId={modelPickerTitleId}
-              searchRef={modelSearchRef}
-              newChatDefaultModel={newChatDefaultModel}
-              agents={modelAgentControl}
-              models={pickerModels ?? availableModels}
-              currentModel={currentModel}
-              currentProviderId={currentProviderId}
-              currentExecutionAgentId={currentExecutionAgentId}
-              engineLabel={executionEngineLabel}
-              defaultModel={agentDefaultModel}
-              runtimeOptions={modelRuntimeOptions ?? {}}
-              loading={modelsLoading}
-              stale={modelsStale}
-              selectionReason={
-                canModelSelect ? undefined : modelSelectionReason
-              }
-              onSelect={selectModel}
-              onRuntimeOptionChange={onModelRuntimeOptionChange}
-              onReset={
-                isOverride &&
-                !currentExecutionAgentId &&
-                !modelResetDisabledReason
-                  ? resetModel
-                  : undefined
-              }
-              onOpenEngines={
-                onModelOpenEngines &&
-                (() => {
-                  closeModel();
-                  onModelOpenEngines();
-                })
-              }
-              onClose={closeModel}
-            />
-          </React.Suspense>
-        </ResponsiveDialogSurface>
-      )}
       {!childReply && modelPickerOpen && !chatWorkspace && (
         <ResponsiveDialogSurface
           layer="popover"
@@ -2359,40 +2295,15 @@ export function ChatInputArea({
           {contextMeter}
           {autopilot}
           <div className="composer-choices chat-input__settings">
-            {chatWorkspace && !childReply && (
-              <ComposerChoice
-                ref={modelButtonRef}
-                className="chat-input__model-btn chat-input__model-btn--workspace"
-                icon={
-                  effectiveModelInfo ? (
-                    <ModelIcon model={effectiveModelInfo} />
-                  ) : (
-                    <EngineGlyph />
-                  )
-                }
-                onClick={() => onModelOpen()}
-                aria-haspopup="dialog"
-                aria-expanded={modelPickerOpen}
-                aria-label={modelAccessibleLabel}
-                title={modelAccessibleLabel}
-                caption={null}
-                value={modelLabel}
-                valueClassName="chat-input__model-name"
-              />
-            )}
             <ComposerRunControl
               closeHandle={runSetupClose}
               textareaRef={textareaRef}
-              label={
-                chatWorkspace
-                  ? 'Run setup'
-                  : [
-                      agentLabel ?? 'Current Agent',
-                      modelLabel !== 'Model' ? modelLabel : undefined,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')
-              }
+              label={[
+                agentLabel ?? 'Current Agent',
+                modelLabel !== 'Model' ? modelLabel : undefined,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
               effort={effortLabel}
               icon={agentIcon}
               engineId={engineId}
@@ -2513,70 +2424,66 @@ export function ChatInputArea({
                   )}
                 </div>
               )}
-              {!chatWorkspace && (
-                <ComposerChoice
-                  ref={modelButtonRef}
-                  icon={
-                    effectiveModelInfo ? (
-                      <ModelIcon model={effectiveModelInfo} />
-                    ) : (
-                      <BrandIcon
-                        name="Model"
-                        engineId={sessionEngineId ?? undefined}
-                        fallback={<EngineGlyph />}
-                      />
-                    )
-                  }
-                  changedForConversation={Boolean(
-                    currentExecutionAgentId || isOverride,
-                  )}
-                  onClick={
-                    canModelSelect
-                      ? (event) => {
-                          const textarea = textareaRef.current;
-                          modelReturnDraft.current =
-                            event.detail > 0 &&
-                            textarea === document.activeElement
-                              ? textarea
-                              : null;
-                          onModelOpen();
-                        }
-                      : undefined
-                  }
-                  aria-disabled={!canModelSelect}
-                  className={`chat-input__model-btn ${isOverride ? 'chat-input__model-btn--override' : 'chat-input__model-btn--default'}`}
-                  aria-haspopup="dialog"
-                  aria-expanded={
-                    modelQuery !== null && !input.startsWith('/model ')
-                  }
-                  aria-label={modelAccessibleLabel}
-                  title={modelAccessibleLabel}
-                  caption={
-                    <>
-                      Model
-                      {!agentEngineMove && executionEngineLabel && (
-                        <>
-                          {' · '}
-                          <span className="chat-input__chip-caption-engine">
-                            {executionEngineLabel}
-                          </span>
-                        </>
-                      )}
-                    </>
-                  }
-                  value={
-                    <>
-                      <span className="composer-run-panel__identity-name">
-                        {modelLabel}
-                      </span>
-                      {effortLabel && (
-                        <span className="composer-run-panel__effort">{` · ${effortLabel}`}</span>
-                      )}
-                    </>
-                  }
-                  valueClassName="chat-input__model-name"
-                />
-              )}
+              <ComposerChoice
+                ref={modelButtonRef}
+                icon={
+                  effectiveModelInfo ? (
+                    <ModelIcon model={effectiveModelInfo} />
+                  ) : (
+                    <BrandIcon
+                      name="Model"
+                      engineId={sessionEngineId ?? undefined}
+                      fallback={<EngineGlyph />}
+                    />
+                  )
+                }
+                changedForConversation={Boolean(
+                  currentExecutionAgentId || isOverride,
+                )}
+                onClick={
+                  chatWorkspace || canModelSelect
+                    ? (event) => {
+                        const textarea = textareaRef.current;
+                        modelReturnDraft.current =
+                          event.detail > 0 &&
+                          textarea === document.activeElement
+                            ? textarea
+                            : null;
+                        onModelOpen();
+                      }
+                    : undefined
+                }
+                aria-disabled={!chatWorkspace && !canModelSelect}
+                className={`chat-input__model-btn ${isOverride ? 'chat-input__model-btn--override' : 'chat-input__model-btn--default'}`}
+                aria-haspopup="dialog"
+                aria-expanded={modelPickerOpen}
+                aria-label={modelAccessibleLabel}
+                title={modelAccessibleLabel}
+                caption={
+                  <>
+                    Model
+                    {!agentEngineMove && executionEngineLabel && (
+                      <>
+                        {' · '}
+                        <span className="chat-input__chip-caption-engine">
+                          {executionEngineLabel}
+                        </span>
+                      </>
+                    )}
+                  </>
+                }
+                value={
+                  <>
+                    <span className="composer-run-panel__identity-name">
+                      {modelLabel}
+                    </span>
+                    {effortLabel && (
+                      <span className="composer-run-panel__effort">{` · ${effortLabel}`}</span>
+                    )}
+                  </>
+                }
+                valueClassName="chat-input__model-name"
+              />
               {/* A reset the conversation cannot take at all is not offered. While
               the reset is only temporarily blocked (any shared handoff reason:
               a turn running, queued or offline messages unresolved, or their
@@ -2584,7 +2491,7 @@ export function ChatInputArea({
               disabled, so the row does not shift every turn, and carries the
               reason as its description: the composer row has no room for the
               sentence, and the picker states the same reason as text. */}
-              {!chatWorkspace && isOverride && modelResetOffered && (
+              {isOverride && modelResetOffered && (
                 <>
                   <button
                     type="button"
@@ -2666,6 +2573,63 @@ export function ChatInputArea({
                   />
                 )
               )}
+              {modelPickerOpen && chatWorkspace && (
+                <ResponsiveDialogSurface
+                  layer="popover"
+                  ariaLabel="Engine & model"
+                  ariaLabelledBy={modelPickerTitleId}
+                  onClose={closeModel}
+                  historyMode="entry"
+                  returnFocusTarget={
+                    modelReturnDraft.current ?? modelButtonRef.current
+                  }
+                  anchorRef={modelButtonRef}
+                  overlayClassName="composer-popover-overlay composer-popover-overlay--start"
+                  panelClassName="composer-popover-panel chat-model-popover"
+                  initialFocusRef={modelSearchRef}
+                  initialFocusPolicy="desktop"
+                >
+                  <React.Suspense
+                    fallback={<SkeletonList count={3} label="Loading models" />}
+                  >
+                    <ChatModelPopover
+                      titleId={modelPickerTitleId}
+                      searchRef={modelSearchRef}
+                      newChatDefaultModel={newChatDefaultModel}
+                      agents={modelAgentControl}
+                      models={pickerModels ?? availableModels}
+                      currentModel={currentModel}
+                      currentProviderId={currentProviderId}
+                      currentExecutionAgentId={currentExecutionAgentId}
+                      engineLabel={executionEngineLabel}
+                      defaultModel={agentDefaultModel}
+                      runtimeOptions={modelRuntimeOptions ?? {}}
+                      loading={modelsLoading}
+                      stale={modelsStale}
+                      selectionReason={
+                        canModelSelect ? undefined : modelSelectionReason
+                      }
+                      onSelect={selectModel}
+                      onRuntimeOptionChange={onModelRuntimeOptionChange}
+                      onReset={
+                        isOverride &&
+                        !currentExecutionAgentId &&
+                        !modelResetDisabledReason
+                          ? resetModel
+                          : undefined
+                      }
+                      onOpenEngines={
+                        onModelOpenEngines &&
+                        (() => {
+                          closeModel();
+                          onModelOpenEngines();
+                        })
+                      }
+                      onClose={closeModel}
+                    />
+                  </React.Suspense>
+                </ResponsiveDialogSurface>
+              )}
             </ComposerRunControl>
           </div>
           {/* On a phone Send and the mode picker take no room until there is
@@ -2674,20 +2638,14 @@ export function ChatInputArea({
               picker also waits for a draft. */}
           <div
             className="chat-input__send-group"
-            data-stop-placement={
-              isMobile || chatWorkspace ? 'trailing' : undefined
-            }
+            data-stop-placement={isMobile ? 'trailing' : undefined}
           >
-            {turnInFlight &&
-              onCancel &&
-              !stopInActivity &&
-              !isMobile &&
-              !chatWorkspace && (
-                <ConversationStopControl
-                  onCancel={onCancel}
-                  stopPending={stopPending}
-                />
-              )}
+            {turnInFlight && onCancel && !stopInActivity && !isMobile && (
+              <ConversationStopControl
+                onCancel={onCancel}
+                stopPending={stopPending}
+              />
+            )}
             {queueToolbarRef && (
               <div className="chat-input__queue-slot" ref={queueToolbarRef} />
             )}
@@ -2820,21 +2778,18 @@ export function ChatInputArea({
                     : 'chat-input__send-btn--inactive'
                 }`}
               >
-                {!showQueue && <SendGlyph className="chat-input__send-glyph" />}
-                {(!compactSendMode || showQueue) && (
+                <SendGlyph className="chat-input__send-glyph" />
+                {!compactSendMode && (
                   <span className="chat-input__send-label">{sendLabel}</span>
                 )}
               </button>
             </div>
-            {turnInFlight &&
-              onCancel &&
-              !stopInActivity &&
-              (isMobile || chatWorkspace) && (
-                <ConversationStopControl
-                  onCancel={onCancel}
-                  stopPending={stopPending}
-                />
-              )}
+            {turnInFlight && onCancel && !stopInActivity && isMobile && (
+              <ConversationStopControl
+                onCancel={onCancel}
+                stopPending={stopPending}
+              />
+            )}
           </div>
           {sendModeOpen && !canSteer && showSendMode && (
             <ResponsiveDialogSurface

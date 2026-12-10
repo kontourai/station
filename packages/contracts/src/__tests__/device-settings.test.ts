@@ -228,6 +228,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'chatDockAutoHide',
         'chatDockHeight',
         'chatDockWidth',
+        'chatInboxWidth',
 
         'diffStyle',
         'diffWrap',

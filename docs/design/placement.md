@@ -2247,34 +2247,33 @@ crowded and that nothing said what belonged in it. The rule:
 ### Chat workspace preview
 
 The preview uses one header across the dock, the full-screen chat and phones.
-On desktop, the title, Chats button and **More → Chats** open the chat
-switcher. The switcher supports search and grouped chats. Section arrangement
-is available in the Chats column when the preview is off. On phones, Back
-opens the grouped Chats list. The status opens **This chat**, where you can
-see the workspace, branch, model, approvals, work and usage. The summary
-shows the chat's age with the absolute start time in a tooltip. The Changes
-button shows the visible conversation's changed-file count and opens its
-file list.
+On desktop, the Chats toggle shows the working count and unread indicator
+while the list is closed. A Chat pane at least 640 pixels wide can show the
+Chats column beside the conversation. Drag the divider or use its arrow
+keys to resize the column. Double-click the divider to reset it. Station
+remembers the width on this device. In a narrower pane, Chats fills the
+conversation area and Back returns to the conversation. Phones use the
+grouped Chats list. Ctrl+O (Command+O on Mac) opens the chat palette.
 
-While a subagent is open on desktop, a breadcrumb replaces the title:
-Back, the parent chat, then the subagent. The parent's status and Changes
-step aside because they describe the chat underneath. Back, the parent crumb,
-Escape, or choosing any chat from Chats returns to it. Phones use the dock's
-phone header for a subagent, with its "Subagent of …" line.
+The header names the conversation and shows the visible conversation’s
+changed-file count. Changes opens the file list. **More → Details** shows
+the workspace, branch, model, approvals, work and usage. While a subagent is
+open on desktop, a breadcrumb takes the title’s place and leads back to the
+parent. Phones use the dock’s phone header for the child.
 
-The title area keeps at least 40% of the header. As the header narrows, the
-file count gets shorter, Maximize moves into More, the status text becomes
-a dot, and Changes and the Chats button move into More. The title remains
-available to open the switcher. The region header is the drag handle. More
-opens as a menu on desktop and a sheet on phones. The phone header keeps the
-full file count label until Changes moves into More. The sheet omits
-keyboard shortcut hints.
+Maximize stays visible wherever the region can change size. As the header
+narrows, Changes shortens its label and then moves into More. The bar’s
+empty space resizes the dock, and the placement grab moves the whole region
+and its panes. More uses a menu on desktop and a sheet on phones.
 
-The run strip appears below the header during a turn. Stop takes the Send
-position, and Queue submits the next message when the running chat can accept
-one. Latest returns to the bottom of the transcript. Message actions appear
-on hover or focus on desktop and remain visible on touch. Event replay is
-in More under Developer when Developer tools are enabled.
+The composer’s activity pill shows the turn status, current tool and elapsed
+time above the draft. Stop sits with the status. Approvals and input requests
+take priority over progress. The Agent and model control opens the chat’s
+setup choices. During a turn, the send-mode control switches between Queue
+and Steer when the engine supports both. Latest returns to the bottom of the
+transcript. Message actions appear on hover or focus on desktop and remain
+visible on touch. Event replay is in More under Developer when Developer
+tools are enabled.
 
 The preview is off by default. Turn it on in **Settings → Advanced → Feature
 previews → Chat workspace**.

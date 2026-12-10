@@ -283,7 +283,7 @@ afterEach(() => {
 
 const pill = () => document.querySelector('[data-chat-status-pill]');
 
-test('an armed check-back waits in Working details until the live turn ends', async () => {
+test('an armed check-back waits in Running details until the live turn ends', async () => {
   scheduled.enabled = true;
   const id = 'scheduled-conversation';
   const session = buildSession({
@@ -294,7 +294,7 @@ test('an armed check-back waits in Working details until the live turn ends', as
     messages: [{ role: 'user', content: 'Check again later', timestamp: 1 }],
   });
   const working = renderDock(session);
-  const expand = await screen.findByRole('button', { name: 'Working' });
+  const expand = await screen.findByRole('button', { name: 'Running' });
   expect(screen.queryByText(/Checking back at/)).toBeNull();
   fireEvent.click(expand);
   expect(await screen.findByText(/Checking back at/)).toBeTruthy();
@@ -378,7 +378,7 @@ describe('ChatDockBody composer status pill', () => {
     await waitFor(() =>
       expect(pill()?.getAttribute('data-chat-status-pill')).toBe('working'),
     );
-    expect(pill()?.textContent).toContain('Working');
+    expect(pill()?.textContent).toContain('Running');
   });
 
   test('a request the user already answered is no longer an approval in the pill', async () => {

@@ -3529,41 +3529,39 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
   ).toBeVisible();
   await page.keyboard.press('Escape');
 
-  await more.click();
-  await page.getByRole('menuitemradio', { name: 'Move to right' }).click();
+  await dock.getByRole('button', { name: 'Move the dock' }).click();
+  await page.getByRole('menuitemradio', { name: 'Right' }).click();
   await expect(dock).toHaveClass(/chat-dock--right/);
   await expect(
     dock.getByRole('separator', { name: 'Resize chat dock' }),
   ).toBeVisible();
-  const chats = dock.getByRole('button', { name: 'Chats', exact: true });
-  const palette = page.getByRole('dialog', { name: 'Open chat' });
+  await expect(
+    dock.getByRole('button', {
+      name: /^(Maximize|Expand dock region to workspace)$/,
+      includeHidden: true,
+    }),
+  ).toHaveCount(1);
+  const chats = dock.getByRole('button', { name: /^Show chats/ });
+  const inbox = dock.getByRole('region', { name: 'Chats', exact: true });
   await chats.click();
+  await expect(inbox).toBeFocused();
+  await expect(dock.getByRole('textbox', { name: 'Message' })).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(inbox).toBeHidden();
+  await expect(chats).toBeFocused();
+
+  const palette = page.getByRole('dialog', { name: 'Open chat' });
+  const sidebarSearch = page.locator('.sidebar').getByRole('button', {
+    name: 'Search chats',
+    exact: true,
+  });
+  await sidebarSearch.click();
   await expect(
     palette.getByRole('combobox', { name: 'Search chats' }),
   ).toBeFocused();
   await expect(
     palette.getByRole('option', { name: 'Search messages' }),
   ).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(palette).toBeHidden();
-  await expect(chats).toBeFocused();
-  const title = dock.getByRole('button', { name: /^Switch chat:/ });
-  const sidebarSearch = page.locator('.sidebar').getByRole('button', {
-    name: 'Search chats',
-    exact: true,
-  });
-  for (const origin of [title, sidebarSearch]) {
-    await origin.click();
-    await expect(
-      palette.getByRole('combobox', { name: 'Search chats' }),
-    ).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(palette).toBeHidden();
-    await expect(origin).toBeFocused();
-  }
-  await more.click();
-  await page.getByRole('menuitem', { name: 'Chats', exact: true }).click();
-  await expect(palette).toBeVisible();
   await palette
     .getByRole('combobox', { name: 'Search chats' })
     .fill('Stored pricing review');

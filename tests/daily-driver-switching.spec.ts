@@ -1111,10 +1111,16 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expect(confirm).toContainText('approvals given in this chat');
     await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
 
-    const modelTrigger = page.getByRole('button', {
+    const composerSetup = page.getByTestId('run-setup-trigger');
+    const setupPanel = page.getByRole('dialog', { name: 'Agent & model' });
+    const modelTrigger = setupPanel.getByRole('button', {
       name: /^(Model|Engine & model):.*Claude/,
     });
-    await modelTrigger.click();
+    const openModelPicker = async () => {
+      if (!(await modelTrigger.isVisible())) await composerSetup.click();
+      await modelTrigger.click();
+    };
+    await openModelPicker();
     const picker = page.getByRole('dialog', { name: 'Engine & model' });
     const otherEngine = picker.getByRole('region', { name: 'Switches agent' });
     const crossEngineModel = otherEngine.getByRole('button', {
@@ -1127,10 +1133,10 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await confirm.getByRole('button', { name: 'Cancel engine change' }).click();
     await expect(confirm).toBeHidden();
     expect(handoffs).toHaveLength(0);
-    await expect(modelTrigger).toHaveAccessibleName(
+    await expect(composerSetup).toHaveAccessibleName(
       /Claude Code.*Claude Sonnet 4/,
     );
-    await modelTrigger.click();
+    await openModelPicker();
     await expect(
       picker.getByRole('button', { name: /Claude Sonnet 4/ }),
     ).toHaveAttribute('aria-pressed', 'true');

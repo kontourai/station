@@ -2,7 +2,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--k-space-2);
-  --composer-popover-width: 416px;
+  --composer-popover-width: min(
+    416px,
+    calc(
+      var(--responsive-boundary-right, 100vw) -
+      var(--responsive-boundary-left, 0px) -
+      var(--k-space-3)
+    )
+  );
   --responsive-header-padding: var(--k-space-2) var(--k-space-3);
 }
 

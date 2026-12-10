@@ -412,6 +412,7 @@ export interface DeviceSettings {
   chatDockAutoHide: boolean;
   chatDockHeight: number;
   chatDockWidth: number;
+  chatInboxWidth: number;
   diffStyle: 'unified' | 'split';
   diffWrap: boolean;
   /**
@@ -979,6 +980,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: 400,
   }),
   defineDeviceSetting({
+    key: 'chatInboxWidth',
+    scope: 'device',
+    descriptor: { kind: 'number', integer: true },
+    label: 'Chat list width',
+    help: 'The Chats column reopens at this width on this device.',
+    description: 'Last committed Chats column width in pixels.',
+    defaultValue: 300,
+  }),
+  defineDeviceSetting({
     key: 'diffStyle',
     scope: 'account',
     descriptor: { kind: 'enum', values: ['unified', 'split'] },
@@ -1482,6 +1492,7 @@ export const DEVICE_SETTINGS_PRIOR_KEYS: readonly string[] =
 export const DIRECT_MANIPULATION_DEVICE_KEYS = [
   'chatDockHeight',
   'chatDockWidth',
+  'chatInboxWidth',
   'regionArrangement',
   'layoutPanels',
   'dockSlotPlacement',

@@ -1014,8 +1014,9 @@ chord are not shown on a coarse primary pointer. A touch tablet with a hardware
 keyboard loses them too; Station has no keyboard-presence signal, and that
 limit is accepted.
 
-The pill uses compact state labels such as Sending, Starting, Working,
-Thinking, and Reconnecting; it does not expand to display tool names.
+The pill uses compact state labels such as Sending, Starting, Running,
+Thinking, and Reconnecting. During a tool call, Running includes the tool
+name and the elapsed turn time.
 **Sending** covers the chat's own send until Station's delivery lookup says it
 has the message; from then until the agent has its turn (no turn open on the
 server yet) the pill says **Starting**, and its detail uses the same words as
@@ -1559,7 +1560,7 @@ crossing-arrows icon. When steering is available, tapping it switches between
 **Queue** and **Steer** in one step. When steering is unavailable (or the draft
 holds attachments on a host that queues files), the segment opens the reason
 and leaves Queue selected. In the compact composer the split button color
-reflects the current mode. Stop remains with the Working status when that
+reflects the current mode. Stop remains with the turn status when that
 status is visible.
 
 Queue is the initial default. Signed-in users can save Queue or Steer under
@@ -1989,9 +1990,10 @@ project row still appear in a named group in the sidebar. On phones, Chats
 keeps its status groups. Both lists remember the same status filter on this
 device.
 
-Select the chat title or **Search chats**, or press Ctrl+O (Command+O on Mac),
-to open the chat palette. Type to filter chats by title, use the arrow keys to
-move, and press Enter to open. Ctrl+Enter (Command+Enter on Mac) opens the
+Select **Search chats** or press Ctrl+O (Command+O on Mac) to open the chat
+palette. Type to filter chats by title, use the arrow keys to move, and press
+Enter to open. In the dock, the Chats toggle shows the column or the full-height
+list depending on the space available. Ctrl+Enter (Command+Enter on Mac) opens the
 selected chat in the dock. The sidebar **Filter chats** menu and palette
 scope chips show the same scope, including a saved Station or project.
 Choose **Search messages** to search message contents. With **Side chats**
