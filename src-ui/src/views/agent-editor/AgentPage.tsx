@@ -25,11 +25,11 @@ import { Button } from '../../components/Button';
 import { DetailFooterActions } from '../../components/DetailHeader';
 import { AgentIcon } from '../../components/icons/AgentIcon';
 import { EditGlyph } from '../../components/icons/Glyph';
-import { PageCallout } from '../../components/PageCallout';
 import { PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
+import { ErrorState } from '../../components/state/ErrorState';
 import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
 import { Tag } from '../../components/Tag';
 import type { AgentData } from '../../contexts/AgentsContext';
@@ -242,16 +242,12 @@ export function AgentPage({
         </PageFrameActions>
       )}
       {saveRefusal && (
-        <PageCallout
-          calloutId="agent-save-refused"
+        <ErrorState
           className="agent-page__save-refusal page-measure"
-          tone="error"
-          role="alert"
-          ariaLabel="Not saved"
-          filled
-        >
-          {saveRefusal}
-        </PageCallout>
+          variant="compact"
+          mark="glyph"
+          title={saveRefusal}
+        />
       )}
       {phoneIndex ? (
         <PageGroupList>

@@ -430,32 +430,27 @@ test.each([1440, 390])(
               .getByRole('button', { name: 'Save', exact: true })
               .click();
             await page.getByText('Not saved', { exact: true }).waitFor();
-            const refusal = page.getByRole('alert', { name: 'Not saved' });
-            await refusal
-              .getByText(engineChangeRefusal, { exact: true })
-              .waitFor();
-            const [callout, form] = await Promise.all([
+            const refusal = page.getByRole('alert').filter({
+              hasText: engineChangeRefusal,
+            });
+            const reason = refusal.getByText(engineChangeRefusal, {
+              exact: true,
+            });
+            await reason.waitFor();
+            const [callout, form, reasonBox] = await Promise.all([
               refusal.boundingBox(),
               page.locator('.agent-page__panel .page-measure').boundingBox(),
+              reason.boundingBox(),
             ]);
             expect(callout?.x).toBe(form?.x);
             expect(callout?.width).toBe(form?.width);
-            const textInset = await refusal.evaluate((box) => {
-              const text = box.querySelector('.page-callout__body');
-              const main = box.querySelector('.page-callout__main');
-              const icon = box.querySelector('.page-callout__icon');
-              if (!text || !main || !icon)
-                throw new Error('Expected the refusal text and severity icon');
-              return (
-                box.getBoundingClientRect().width -
-                text.getBoundingClientRect().width -
-                icon.getBoundingClientRect().width -
-                parseFloat(getComputedStyle(main).columnGap) -
-                parseFloat(getComputedStyle(box).paddingInlineStart) -
-                parseFloat(getComputedStyle(box).paddingInlineEnd)
-              );
-            });
-            expect(Math.abs(textInset)).toBeLessThan(1);
+            expect(reasonBox!.x).toBeGreaterThan(callout!.x);
+            expect(reasonBox!.x + reasonBox!.width).toBeLessThan(
+              callout!.x + callout!.width,
+            );
+            expect(
+              await reason.evaluate((element) => element.scrollWidth),
+            ).toBeLessThanOrEqual(Math.ceil(reasonBox!.width));
             await capture('agent-engine-change-refusal');
             await page
               .getByRole('button', { name: 'Discard', exact: true })

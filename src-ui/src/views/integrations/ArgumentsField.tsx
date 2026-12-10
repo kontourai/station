@@ -8,6 +8,7 @@ import {
 import { useId, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { ErrorState } from '../../components/state/ErrorState';
 import { argumentRefusalMessage, CONFIG_MESSAGES } from './pastedSecrets';
 
 const EMPTY_ARGS: readonly string[] = [];
@@ -217,9 +218,9 @@ export function ArgumentsField({
           </p>
         )}
         {error && (
-          <p className="editor-error" id={id + '-error'} role="alert">
-            {error}
-          </p>
+          <div id={id + '-error'}>
+            <ErrorState variant="compact" mark="glyph" title={error} />
+          </div>
         )}
       </div>
       {hidden && (

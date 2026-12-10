@@ -13,7 +13,7 @@ import { MarketplaceSources } from '../../components/registry/MarketplaceSources
 import { getRegistrySkillInstallRefusal } from '../../components/registry/registryCatalogModel';
 import { SplitPaneLayout } from '../../components/SplitPaneLayout';
 import { StatusChip } from '../../components/StatusChip';
-import { SkeletonBlock } from '../../components/state';
+import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { SkillContentPreview } from './SkillContentPreview';
@@ -167,7 +167,11 @@ export function BrowseSkills() {
             {preview.isPending ? (
               <SkeletonBlock label="Loading preview" />
             ) : preview.error ? (
-              <p role="alert">Verified preview unavailable.</p>
+              <ErrorState
+                variant="compact"
+                mark="glyph"
+                title="Couldn't load the verified preview"
+              />
             ) : (
               preview.data && (
                 <SkillContentPreview
@@ -176,7 +180,9 @@ export function BrowseSkills() {
                 />
               )
             )}
-            {!removing && error && <p role="alert">{error}</p>}
+            {!removing && error && (
+              <ErrorState variant="compact" mark="glyph" title={error} />
+            )}
             {refusal && !selected.installed && <p role="status">{refusal}</p>}
             {!mobile && actions}
           </article>

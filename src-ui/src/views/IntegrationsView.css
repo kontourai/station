@@ -183,7 +183,7 @@
   gap: var(--k-space-3);
 }
 
-.tool-server-add-footer > .editor-error {
+.tool-server-add-footer__error {
   justify-self: stretch;
   margin: 0;
 }

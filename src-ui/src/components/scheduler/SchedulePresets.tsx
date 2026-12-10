@@ -2,6 +2,7 @@ import type { SchedulerSchedule } from '@kontourai/station-contracts/scheduler';
 import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import '../Segmented.css';
+import { ErrorState } from '../state/ErrorState';
 import { CronEditor } from './CronEditor';
 import {
   browserTimeZone,
@@ -322,9 +323,11 @@ export function SchedulePresets({
             </fieldset>
           )}
           {preset === 'Weekly' && selected.length === 0 && (
-            <span className="schedule__field-error" role="alert">
-              Choose at least one day.
-            </span>
+            <ErrorState
+              variant="compact"
+              mark="glyph"
+              title="Choose at least one day."
+            />
           )}
           <div className="schedule-mode-editor__time-row">
             {preset === 'Every few hours' && (

@@ -339,9 +339,12 @@ export function AddToolServerDialog({
         added || own || entry || error ? (
           <div className="tool-server-add-footer">
             {error && (
-              <p className="editor-error" role="alert">
-                {error}
-              </p>
+              <ErrorState
+                className="tool-server-add-footer__error"
+                variant="compact"
+                mark="glyph"
+                title={error}
+              />
             )}
             {added ? (
               <ActionRow
@@ -510,13 +513,13 @@ export function AddToolServerDialog({
                       />
                     </label>
                     {pasteIssue && (
-                      <p
-                        className="editor-error"
-                        id={pasteIssueId}
-                        role="alert"
-                      >
-                        {pasteIssue}
-                      </p>
+                      <div id={pasteIssueId}>
+                        <ErrorState
+                          variant="compact"
+                          mark="glyph"
+                          title={pasteIssue}
+                        />
+                      </div>
                     )}
                     <ActionRow
                       primaryFirst

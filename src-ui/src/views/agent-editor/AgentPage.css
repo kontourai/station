@@ -5,12 +5,10 @@
   outline: none;
 }
 
-.agent-page__save-refusal .page-callout__text {
-  flex: 1;
-}
-
-.agent-page__save-refusal .page-callout__body {
-  max-inline-size: none;
+.agent-page__save-refusal {
+  border-radius: var(--st-radius-card);
+  background: var(--st-danger-soft);
+  color: var(--st-on-soft);
 }
 
 .agent-page__name {

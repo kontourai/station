@@ -28,6 +28,7 @@ import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { StatusSummary } from '../StatusSummary';
 import { browserTimeZone } from '../scheduler/scheduleValue';
+import { ErrorState } from '../state/ErrorState';
 import { WriteOutcome } from '../WriteOutcome';
 
 type Receipt = SchedulerCreateResponse | ConversationScheduledJob;
@@ -73,7 +74,13 @@ export function OpenApprovedAutomation({
           </Button>
         }
       />
-      {unavailable && <p role="alert">This automation is unavailable.</p>}
+      {unavailable && (
+        <ErrorState
+          variant="compact"
+          mark="glyph"
+          title="Couldn't load this automation"
+        />
+      )}
     </>
   );
 }
@@ -381,7 +388,11 @@ export function JobProposalCard({
             }
           />
           {declineFailed && (
-            <p role="alert">Couldn’t confirm that the proposal was closed.</p>
+            <ErrorState
+              variant="compact"
+              mark="glyph"
+              title="Couldn’t confirm that the proposal was closed."
+            />
           )}
           <div className="job-proposal-card__footer">
             {outcome?.kind === 'edited-copy' ? (

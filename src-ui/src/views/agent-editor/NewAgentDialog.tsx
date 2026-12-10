@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { PageRow } from '../../components/PageRow';
+import { ErrorState } from '../../components/state/ErrorState';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { AgentRunsOnFields } from './AgentRunsOnFields';
@@ -121,9 +122,9 @@ export function NewAgentDialog({
             }}
           />
           {nameError && (
-            <span className="editor-error" id={`${nameId}-error`} role="alert">
-              {nameError}
-            </span>
+            <div id={`${nameId}-error`}>
+              <ErrorState variant="compact" mark="glyph" title={nameError} />
+            </div>
           )}
         </div>
         <div className="editor-field">
@@ -239,11 +240,7 @@ export function NewAgentDialog({
             Knowledge, Docs).
           </p>
         )}
-        {error && (
-          <p className="editor-error" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <ErrorState variant="compact" mark="glyph" title={error} />}
       </form>
     </Dialog>
   );

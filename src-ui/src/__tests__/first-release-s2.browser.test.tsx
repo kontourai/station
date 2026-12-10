@@ -841,7 +841,7 @@ test.each([1440, 390])(
           await button(/^Write release notes/).click();
           await submitScreenshot(
             'browse-preview-unavailable',
-            'Verified preview unavailable.',
+            "Couldn't load the verified preview",
           );
           await scene('base', browse);
           await button('Sources…').click();
