@@ -1882,6 +1882,15 @@ for (const [width, height] of [
  */
 async function routeHeldStaging(page: Page) {
   await page.route(
+    '**/api/orchestration/sessions/staged-attachment-thread/worktree-settlement',
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({ success: true, data: { settlement: null, worktree: null } }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
     '**/api/orchestration/conversations/staged-attachment-thread/inbox',
     async (route) => {
       if (route.request().method() !== 'GET')
