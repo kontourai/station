@@ -1,0 +1,9 @@
+{
+  "revision": "11c2da4cff66b3ba94cc582f2776644563afdb67",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked after the monitor's GitHub credential lookup became private to its module again: no page names it, and the shared credential path, its single settlement and the unauthorized answer are unchanged.","inputs":["src-server/services/scheduling/external-monitor.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked after the monitor's GitHub credential lookup became private to its module again: no page names it, and the shared credential path, its single settlement and the unauthorized answer are unchanged.","inputs":["src-server/services/scheduling/external-monitor.ts"]}
+  ]
+}

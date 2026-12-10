@@ -143,6 +143,7 @@ import {
 } from '../../security/station-control-request-authority.js';
 import { proposingTurnId } from '../../services/automation/automation-proposals.js';
 import { AutomationStore } from '../../services/automation/automation-store.js';
+import { bindGitHubNewItemsPreview } from '../../services/automation/github-poll.js';
 import {
   type BrowserProjectAuthorizer,
   createBrowserOperatorAuthorizer,
@@ -2030,6 +2031,10 @@ export function configureRuntimeRoutes(
     description:
       'Group a Project’s Tasks by what they need next, and choose per Project when Station notifies you. Checks each open pull request’s merge queue on GitHub.',
   });
+  const automationNewItemsPreview = bindGitHubNewItemsPreview(
+    context.featurePreviews,
+    isHostedTenantExecutionRequired(),
+  );
   const connectedClientPresence = new ClientConnectionPresence({
     record: (op) => connectedClientPresenceOps.add(1, { op }),
   });
@@ -8464,6 +8469,7 @@ export function configureRuntimeRoutes(
               context.projectService,
             ),
             // #5869: read at each proposal and each confirmation.
+            newItemsPreview: automationNewItemsPreview,
             stepsEnabled: () =>
               bindAutomationStepsPreview(context.featurePreviews).select({
                 enabled: () => true,
@@ -14891,6 +14897,7 @@ export function configureRuntimeRoutes(
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,
     projectOverviewPreview,
+    automationNewItemsPreview,
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }
       : {}),
@@ -15389,6 +15396,7 @@ export function configureRuntimeRoutes(
               },
               actionsUnavailable: () => automationActions?.unavailable(),
               stepsPreview: bindAutomationStepsPreview(context.featurePreviews),
+              newItemsPreview: automationNewItemsPreview,
               steppedEngine: composeSteppedEngine(context).check,
               // No action runtime (no event store): steps are unavailable.
               answerStep: async (input) =>
