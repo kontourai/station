@@ -1,14 +1,14 @@
 import type { AutopilotGrant } from '@kontourai/station-contracts/autopilot';
 import { authenticatedFetch, getJson } from '@kontourai/station-sdk/client';
 
-export const AUTOPILOT_GRANTS_PATH = '/config/autopilot-grants';
+const AUTOPILOT_GRANTS_PATH = '/config/autopilot-grants';
 
 type RequestOptions = Pick<
   NonNullable<Parameters<typeof getJson>[1]>,
   'requestScope' | 'signal'
 >;
 
-export async function createConversationAutopilot(
+async function createConversationAutopilot(
   apiBase: string,
   rootConversationId: string,
   seconds: number,
