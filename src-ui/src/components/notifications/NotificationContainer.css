@@ -5,10 +5,11 @@
      both surfaces. */
   z-index: var(--layer-notification);
   --notification-top: calc(
-    var(--app-toolbar-height, 46px) +
-    var(--safe-top, 0px) +
-    8px +
-    var(--notification-project-bar-offset, 0px)
+    max(
+      calc(var(--app-toolbar-height, 46px) + var(--safe-top, 0px)),
+      var(--notification-project-bar-edge, 0px)
+    ) +
+    8px
   );
   top: var(--notification-top);
   right: var(--toast-right-offset, 20px);
