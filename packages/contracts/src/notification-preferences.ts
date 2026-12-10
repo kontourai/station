@@ -53,9 +53,9 @@ export interface NotificationPreferencesV1 {
   schemaVersion: 1;
   agentNotifications: AgentNotificationLevel;
   /**
-   * Overrides keyed by the agent notification envelope's
-   * `source.projectId` — the exact value the router compares, and the value
-   * the inbox's "Mute this project" sends. A per-agent override wins.
+   * Agent notification overrides keyed by the envelope's `source.projectId`.
+   * The inbox action “Mute agent notifications from this project” sets that
+   * project's level to Off. A per-agent override wins.
    */
   perProject: Record<string, AgentNotificationLevel>;
   /** Overrides keyed by the envelope's `source.agent`. */

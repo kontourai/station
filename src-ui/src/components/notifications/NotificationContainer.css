@@ -4,16 +4,17 @@
      above the chat dock while dialogs and system blockers still supersede
      both surfaces. */
   z-index: var(--layer-notification);
-  top: calc(var(--app-toolbar-height, 46px) + var(--safe-top, 0px) + 8px);
+  --notification-top: calc(
+    var(--app-toolbar-height, 46px) +
+    var(--safe-top, 0px) +
+    8px +
+    var(--notification-project-bar-offset, 0px)
+  );
+  top: var(--notification-top);
   right: var(--toast-right-offset, 20px);
   display: flex;
   width: min(400px, calc(100vw - 40px));
-  max-height: calc(
-    100dvh -
-    var(--app-toolbar-height, 46px) -
-    var(--safe-top, 0px) -
-    24px
-  );
+  max-height: calc(100dvh - var(--notification-top) - 16px);
   flex-direction: column;
   gap: 8px;
   pointer-events: none;
@@ -457,12 +458,7 @@
     right: max(10px, var(--safe-right, 0px));
     left: max(10px, var(--safe-left, 0px));
     width: auto;
-    max-height: calc(
-      100dvh -
-      var(--app-toolbar-height, 46px) -
-      var(--safe-top, 0px) -
-      16px
-    );
+    max-height: calc(100dvh - var(--notification-top) - 8px);
   }
 
   /* With Inbox open, leave room for the controls and its own scrolling list. */

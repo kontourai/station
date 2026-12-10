@@ -11,11 +11,19 @@
   overflow: auto;
 }
 
+:root {
+  --project-frame-bar-height: 48px;
+}
+
+:root:has(.content-view .project-frame__bar) {
+  --notification-project-bar-offset: var(--project-frame-bar-height);
+}
+
 .project-frame__bar {
   display: flex;
   flex: none;
   align-items: center;
-  min-block-size: 48px;
+  min-block-size: var(--project-frame-bar-height);
   border-block-end: 1px solid var(--st-line);
 }
 

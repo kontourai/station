@@ -2343,7 +2343,18 @@ test.each([null, 'same-conversation'])(
   },
 );
 
-describe.skipIf(!chromiumIsInstalled(resolve('.')))(
+const chromiumAvailable = chromiumIsInstalled(resolve('.'));
+
+test.skipIf(chromiumAvailable)(
+  'CodingWorkbench requires Playwright Chromium for the Coding bar check',
+  () => {
+    throw new Error(
+      'Playwright Chromium is missing. Run `npm run install:playwright` and re-run CodingWorkbench.',
+    );
+  },
+);
+
+describe.skipIf(!chromiumAvailable)(
   'the Coding bar while a subagent chat is open (real cascade)',
   () => {
     afterEach(() => {

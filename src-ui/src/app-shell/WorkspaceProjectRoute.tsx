@@ -148,7 +148,12 @@ function ProjectSubpage({
             >
               ‹ Tasks
             </InlineLink>
-            <ReviewLayout projectSlug={slug} layoutSlug="review" config={{}} />
+            <ReviewLayout
+              projectSlug={slug}
+              projectName={query.data.name}
+              layoutSlug="review"
+              config={{}}
+            />
           </div>
         );
       } else {

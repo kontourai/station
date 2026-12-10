@@ -565,9 +565,13 @@ test.describe('Project lifecycle', () => {
       .click();
 
     await expect(page).toHaveURL(/\/projects\/git-project$/);
-    await expect(
-      page.getByText('Project created', { exact: true }),
-    ).toBeVisible();
+    const notice = page.getByText('Project created', { exact: true });
+    await expect(notice).toBeVisible();
+    await page
+      .locator('.project-frame__bar')
+      .getByRole('button', { name: 'Settings', exact: true })
+      .click({ trial: true });
+    await expect(notice).toBeVisible();
     expect(applyBodies).toEqual([]);
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);

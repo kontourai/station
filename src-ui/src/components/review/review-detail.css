@@ -246,6 +246,11 @@
   display: none;
 }
 
+.project-detail:has(.review-layout .split-pane--mobile-sheet-open)
+  > .inline-link {
+  display: none;
+}
+
 .project-detail .review-layout .split-pane__right--sheet {
   position: static;
 }

@@ -8,8 +8,10 @@ import './review-detail.css';
 
 export function IndependentReviewReceiptDetail({
   receipt,
+  projectName,
   focused = false,
 }: {
+  projectName?: string;
   receipt: IndependentReviewReceipt;
   focused?: boolean;
 }) {
@@ -29,7 +31,7 @@ export function IndependentReviewReceiptDetail({
           <p className="review-queue-detail__eyebrow">
             Independent review evidence · input only
           </p>
-          <h3>{receipt.target.projectSlug}</h3>
+          <h3>{projectName ?? receipt.target.projectSlug}</h3>
           <p>
             {receipt.target.baseSha.slice(0, 12)} →{' '}
             {receipt.target.headSha.slice(0, 12)}

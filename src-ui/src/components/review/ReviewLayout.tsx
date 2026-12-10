@@ -68,8 +68,10 @@ function deepLinkSelection(search: string): string | null {
  */
 export function ReviewLayout({
   projectSlug,
+  projectName,
 }: {
   projectSlug: string;
+  projectName?: string;
   layoutSlug: string;
   config: Record<string, unknown>;
 }) {
@@ -338,6 +340,7 @@ export function ReviewLayout({
         {selectedChange && (
           <ProposedChangeDetail
             change={selectedChange}
+            projectName={projectName}
             pending={changeDecision.pending}
             onApprove={() =>
               changeDecision.decide(selectedChange.id, 'approve')
@@ -346,11 +349,15 @@ export function ReviewLayout({
           />
         )}
         {selectedSurveyReview && (
-          <SurveyFlowReviewDetail review={selectedSurveyReview} />
+          <SurveyFlowReviewDetail
+            review={selectedSurveyReview}
+            projectName={projectName}
+          />
         )}
         {selectedReceipt && (
           <IndependentReviewReceiptDetail
             receipt={selectedReceipt}
+            projectName={projectName}
             focused={
               reviewEvidenceItemId(selectedReceipt.receiptId) === deepLink
             }

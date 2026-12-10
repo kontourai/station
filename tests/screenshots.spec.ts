@@ -4436,12 +4436,21 @@ function projectOverviewScreens(): Screen[] {
                 name: `${project.name} views`,
               });
               await expect(tabs).toBeVisible();
-              await expect(back).toBeVisible();
-              const backBox = await back.boundingBox();
-              expect(backBox?.x).toBeGreaterThanOrEqual(16);
-              expect(backBox?.y).toBeGreaterThan(
-                (await tabs.boundingBox())?.y ?? 0,
-              );
+              const phoneReviewDetail =
+                phone && surface === 'legacy-review-pending';
+              if (phoneReviewDetail) {
+                await expect(
+                  page.getByRole('button', { name: '← Back to list' }),
+                ).toBeVisible();
+                await expect(back).toBeHidden();
+              } else {
+                await expect(back).toBeVisible();
+                const backBox = await back.boundingBox();
+                expect(backBox?.x).toBeGreaterThanOrEqual(16);
+                expect(backBox?.y).toBeGreaterThan(
+                  (await tabs.boundingBox())?.y ?? 0,
+                );
+              }
               if (surface === 'legacy-review') {
                 await expect(
                   page.getByText('That review item is no longer pending.'),
@@ -4452,6 +4461,9 @@ function projectOverviewScreens(): Screen[] {
                   (await split.boundingBox())?.width,
                 );
               } else if (surface === 'legacy-review-pending') {
+                await expect(
+                  page.getByText(`Project ${project.name}`, { exact: true }),
+                ).toBeVisible();
                 await expect(
                   page.getByRole('button', { name: 'Approve', exact: true }),
                 ).toBeInViewport({ ratio: 0.9 });

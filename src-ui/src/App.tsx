@@ -505,10 +505,13 @@ function App({
   const dockProject = chatsUnavailable
     ? new URLSearchParams(window.location.search).get(PROJECT_SELECT_QUERY_KEY)
     : null;
-  const dockPath =
+  const dockProjectSlug =
     dockProject && dockProject !== '.' && dockProject !== '..'
-      ? `/projects/${encodeURIComponent(dockProject)}`
+      ? dockProject
       : null;
+  const dockPath = dockProjectSlug
+    ? `/projects/${encodeURIComponent(dockProjectSlug)}`
+    : null;
   useEffect(() => {
     if (dockPath)
       navigate(dockPath, { dock: 'open', maximize: null }, { replace: true });
@@ -516,9 +519,11 @@ function App({
   const displayCurrentView: NavigationView =
     window.location.pathname === '/'
       ? { type: 'home' }
-      : chatsUnavailable
-        ? { type: 'not-found', path: window.location.pathname }
-        : currentView;
+      : dockProjectSlug
+        ? { type: 'project', slug: dockProjectSlug }
+        : chatsUnavailable
+          ? { type: 'not-found', path: window.location.pathname }
+          : currentView;
   const isPanePopOut =
     isSecondaryWindow && displayCurrentView.type === 'workspace-pane';
   const selectedLayoutProjectSlug =

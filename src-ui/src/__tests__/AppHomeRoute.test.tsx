@@ -26,6 +26,7 @@ import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
 import { useServerEventsListener } from '../hooks/useServerEventsListener';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';
+import type { NavigationView } from '../types';
 import { flushHistoryTraversals } from './fixtures/history-traversals';
 
 const serverEventsMount = vi.hoisted(() => vi.fn(() => null));
@@ -440,9 +441,17 @@ vi.mock('../components/CommandPalette', () => ({
 // #928 C2a: the Activity shell is what `main` renders when Activity occupies
 // it. Stubbed: its content (the sessions surface) is not this route's
 // subject; WHICH shell the outlet mounts, and with which region, is.
-vi.mock('../components/header/Header', () => ({
-  Header: () => <header>Workspace toolbar</header>,
-}));
+vi.mock('../components/header/Header', async () => {
+  const { getHeaderBreadcrumb } = await import('../components/header/utils');
+  return {
+    Header: ({ currentView }: { currentView: NavigationView }) => (
+      <header>
+        Workspace toolbar
+        <span>{getHeaderBreadcrumb(currentView)?.projectSlug}</span>
+      </header>
+    ),
+  };
+});
 vi.mock('../components/notifications/ConnectionBannerSource', () => ({
   ConnectionBannerSource: () => null,
 }));
@@ -1223,6 +1232,10 @@ describe('App home route resolution', () => {
           { dock: 'open', maximize: null },
           { replace: true },
         );
+        expect(
+          within(screen.getByText('Workspace toolbar')).getByText('demo'),
+        ).toBeTruthy();
+        expect(screen.queryByTestId('app-view-content')).toBeNull();
       }
     },
   );
