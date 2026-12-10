@@ -136,7 +136,9 @@
             "disabled": false
           }
         ],
-        "reviewArtifact": "docs/learn/media/telemetry-ui-lite-notice-desktop.png"
+        "reviewArtifact": "docs/learn/media/telemetry-ui-lite-notice-desktop.png",
+        "reviewArtifactDigest": "acfd19e653ece28c5303679b8d441ca8b9dcf1898483b67917181228977dc65d",
+        "reviewArtifactNote": "Privacy mask applied at the original dimensions."
       },
       {
         "file": "telemetry-outbox-desktop.png",
@@ -250,7 +252,9 @@
             "disabled": false
           }
         ],
-        "reviewArtifact": "docs/learn/media/telemetry-ui-outbox-desktop.png"
+        "reviewArtifact": "docs/learn/media/telemetry-ui-outbox-desktop.png",
+        "reviewArtifactDigest": "66dd4149a989a95de63c0e59b8d670cce3723e7db47805c5c7f9d26e54bfa770",
+        "reviewArtifactNote": "Privacy mask applied at the original dimensions."
       },
       {
         "file": "telemetry-feedback-desktop.png",

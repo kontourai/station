@@ -82,7 +82,9 @@
     },
     {
       "path": "agent-efficiency-working-configuration.png",
-      "sha256": "5dbf31011a7d8245e8dcf2d01851cc3ccd5fce106f2fa0f265c986049022e546"
+      "sha256": "cea74783741e666dcc1b238e22c42110c536527003181fed00b64b2e197a940f",
+      "capture": "Live Project settings in an isolated Station with a synthetic repository, cropped to the Working configuration review.",
+      "capturedRevision": "51518c4c61b2e1156cb54298bcd9cbb8212f8ea1"
     },
     {
       "path": "agent-efficiency-compaction.png",

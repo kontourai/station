@@ -34,11 +34,11 @@
     {
       "path": "docs/learn/media/connections-models.png",
       "kind": "image",
-      "digest": "c104e7d0d0251a50957dc40a2f70774bb316425c806322603f1d015bc59e680c",
+      "digest": "b3273fd4b4b45d15acc479e908a54fd5be5a117699ca04d7b9496d929ed523fc",
       "alt": "The Models page shows the settings for an example local model connection.",
       "caption": "Inspect a model connection.",
       "scenario": "Connections \u2192 Models",
-      "evidence": "Actual UI with sample API responses and display name. Ready is fixture data; no connection or model test ran. Historical capture: predates current intent-first labels and the credential/charge disclosure before Create; see the current Connections guide. Capture identity retained. It does not show the guided engine proxy controls or Check connection action added later. It also predates the inset Connections tab frame and in-pane Add engine journey; it is retained as historical, not current-appearance evidence. Historical navigation chrome: captured before the Quiet tree workspace map. This illustrates the stated central feature, not current sidebar/header appearance.",
+      "evidence": "Actual UI with sample API responses and display name. Ready is fixture data; no connection or model test ran. Historical capture: predates current intent-first labels and the credential/charge disclosure before Create; see the current Connections guide. Capture identity retained. It does not show the guided engine proxy controls or Check connection action added later. It also predates the inset Connections tab frame and in-pane Add engine journey; it is retained as historical, not current-appearance evidence. Historical navigation chrome: captured before the Quiet tree workspace map. This illustrates the stated central feature, not current sidebar/header appearance. Privacy masks applied in place at the original dimensions.",
       "capturedRevision": "bb07a2df88272a983e6e1c94dd27ca2480faef51",
       "documents": [
         "docs/guides/connections.md",
@@ -132,11 +132,11 @@
     {
       "path": "docs/learn/media/new-chat-start-after.png",
       "kind": "image",
-      "digest": "a1b54b7a701fa0ba86c54a1cdce5f34c62c0b00aeb5aaba19f66d0b7cf33e7d5",
+      "digest": "71c63c580f57f7fdf4890aeaf1abc0d7413527dc6fca540ce12abc1291524565",
       "alt": "new-chat start controls after the composer redesign at phone width.",
       "caption": "New-Chat start controls, after the redesign.",
       "scenario": "Compare shared chat and Project start controls",
-      "evidence": "Actual collaborative browser at 390x844 in light theme, same isolated sample Project/home. Development preview captured after c9a03dc150. Later atomic draft protection and custom Agent purpose changes do not change this pictured resting layout. No task submitted, provider inference, paired receiver, native shell or release qualification. Retained historical composer-redesign comparison; later account approval defaults and startup permission summaries are not shown or verified by this image.",
+      "evidence": "Actual collaborative browser at 390x844 in light theme, same isolated sample Project/home. Development preview captured after c9a03dc150. Later atomic draft protection and custom Agent purpose changes do not change this pictured resting layout. No task submitted, provider inference, paired receiver, native shell or release qualification. Retained historical composer-redesign comparison; later account approval defaults and startup permission summaries are not shown or verified by this image. Privacy masks applied in place at the original dimensions.",
       "capturedRevision": "c9a03dc1502729ac4368dab0ae7222b59b486a4e",
       "documents": [
         "docs/design/chat-composer.md"
@@ -158,11 +158,11 @@
     {
       "path": "docs/learn/media/project-start-after.png",
       "kind": "image",
-      "digest": "9189c65ad2389f014d2c28a662b70ff638805ab9b8373163d7e48f6ec72e6a49",
+      "digest": "2057d79b9c2528d87c7b46b594520ccc4f261b83f20118999eadac2d9d738d2f",
       "alt": "project start controls after the composer redesign at phone width.",
       "caption": "Project start controls, after the redesign.",
       "scenario": "Compare shared chat and Project start controls",
-      "evidence": "Actual collaborative browser at 390x844 in light theme, same isolated sample Project/home. Development preview captured after c9a03dc150. Later atomic draft protection and custom Agent purpose changes do not change this pictured resting layout. No task submitted, provider inference, paired receiver, native shell or release qualification. Retained historical composer-redesign comparison; later account approval defaults and startup permission summaries are not shown or verified by this image.",
+      "evidence": "Actual collaborative browser at 390x844 in light theme, same isolated sample Project/home. Development preview captured after c9a03dc150. Later atomic draft protection and custom Agent purpose changes do not change this pictured resting layout. No task submitted, provider inference, paired receiver, native shell or release qualification. Retained historical composer-redesign comparison; later account approval defaults and startup permission summaries are not shown or verified by this image. Privacy masks applied in place at the original dimensions.",
       "capturedRevision": "c9a03dc1502729ac4368dab0ae7222b59b486a4e",
       "documents": [
         "docs/design/chat-composer.md"
@@ -600,12 +600,12 @@
     {
       "path": "docs/learn/media/agent-efficiency-working-configuration.png",
       "kind": "image",
-      "digest": "5dbf31011a7d8245e8dcf2d01851cc3ccd5fce106f2fa0f265c986049022e546",
+      "digest": "cea74783741e666dcc1b238e22c42110c536527003181fed00b64b2e197a940f",
       "alt": "Reviewed Project working configuration with rules, checks and source guidance.",
       "caption": "Controlled Project configuration fixture.",
       "scenario": "Bounded agent work review",
-      "evidence": "Local-file Chromium render of the captured components/CSS with controlled canonical owner DTOs; source bytes match committed 4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514. Inspected 390/1440 widths and both themes without horizontal overflow/page errors. Learning comparison panels compose granted/refused states of the SAME component, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
-      "capturedRevision": "4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514",
+      "evidence": "Live Project settings on an isolated Station with a synthetic repository. The Working configuration review shows the body type, instruction and check selections, and Advanced defaults. Cropped to the panel. No changes were applied, and no commands or model were run.",
+      "capturedRevision": "51518c4c61b2e1156cb54298bcd9cbb8212f8ea1",
       "documents": [
         "docs/guides/agent-efficiency.md"
       ]
@@ -704,11 +704,11 @@
     {
       "path": "docs/learn/media/updates-before-390-dark.png",
       "kind": "image",
-      "digest": "7deb95cdb471067f79967d29631ffec60869dd85bdaf6fcdbd9f668314ca9311",
+      "digest": "596d94b2d8006adfd7ebd63ee853a859d5c253e163377850a191d6cb79b24b9c",
       "alt": "Historical Updates panel before shared summaries.",
       "caption": "Historical Updates panel before shared summaries.",
       "scenario": "Updates: status hierarchy and changelogs",
-      "evidence": "Actual production React components and shipped styles in a controlled Chromium fixture at 390px, dark theme. Native updater, connection identity and query responses are controlled data. Historical comparison from base c8e900950601c2cd7913a7fe4ad9a3fcc7375608. It intentionally retains the older-server notice and missing-archive state reported by the user; it does not represent current provider state. No real download, restart, installation or native-shell qualification is claimed. The separately approved archive-only publication is evidenced by its provider readback, not this image. Retained as reviewed UI evidence until this Updates layout is superseded.",
+      "evidence": "Actual production React components and shipped styles in a controlled Chromium fixture at 390px, dark theme. Native updater, connection identity and query responses are controlled data. Historical comparison from base c8e900950601c2cd7913a7fe4ad9a3fcc7375608. It intentionally retains the older-server notice and missing-archive state reported by the user; it does not represent current provider state. No real download, restart, installation or native-shell qualification is claimed. The separately approved archive-only publication is evidenced by its provider readback, not this image. Retained as reviewed UI evidence until this Updates layout is superseded. Privacy masks applied in place at the original dimensions.",
       "capturedRevision": "c8e900950601c2cd7913a7fe4ad9a3fcc7375608",
       "documents": [
         "docs/guides/nightly.md",
@@ -732,11 +732,11 @@
     {
       "path": "docs/learn/media/updates-before-1440-light.png",
       "kind": "image",
-      "digest": "379f4b6bebd3a96170b226619591ba72a8df7637d46dca2084a6c76d5e9f8248",
+      "digest": "a18fa1d09e8c3b74e7d254e227f551fba97ab49539b8bff92d6865be3938ff7e",
       "alt": "Historical Updates panel before shared summaries.",
       "caption": "Historical Updates panel before shared summaries.",
       "scenario": "Updates: status hierarchy and changelogs",
-      "evidence": "Actual production React components and shipped styles in a controlled Chromium fixture at 1440px, light theme. Native updater, connection identity and query responses are controlled data. Historical comparison from base c8e900950601c2cd7913a7fe4ad9a3fcc7375608. It intentionally retains the older-server notice and missing-archive state reported by the user; it does not represent current provider state. No real download, restart, installation or native-shell qualification is claimed. The separately approved archive-only publication is evidenced by its provider readback, not this image. Retained as reviewed UI evidence until this Updates layout is superseded.",
+      "evidence": "Actual production React components and shipped styles in a controlled Chromium fixture at 1440px, light theme. Native updater, connection identity and query responses are controlled data. Historical comparison from base c8e900950601c2cd7913a7fe4ad9a3fcc7375608. It intentionally retains the older-server notice and missing-archive state reported by the user; it does not represent current provider state. No real download, restart, installation or native-shell qualification is claimed. The separately approved archive-only publication is evidenced by its provider readback, not this image. Retained as reviewed UI evidence until this Updates layout is superseded. Privacy masks applied in place at the original dimensions.",
       "capturedRevision": "c8e900950601c2cd7913a7fe4ad9a3fcc7375608",
       "documents": [
         "docs/guides/nightly.md",
@@ -801,11 +801,11 @@
     {
       "path": "docs/learn/media/child-tool-text-after-390-dark.png",
       "kind": "image",
-      "digest": "f8332dfe9670e56fafb49688d5b3a6cee31c0751f0d3352cf8e14796782c4ef5",
+      "digest": "3ca45707826656f49799e0207e8a31b476714554b36f2cbf6fb0f2d897e55d29",
       "alt": "Child tool result after the missing-text fix at 390px in dark theme.",
       "caption": "After the fix: the reader labels the text unavailable.",
       "scenario": "Read a child transcript with missing tool text",
-      "evidence": "Station dev instance from this revision on Windows Playwright Chromium, using tests/child-transcript-chat.spec.ts's child transcript fixture (a settled Codex subagent whose last tool result has no text) through route fixtures. The turn's tool rows fold into one summary; its call list is opened and the empty result expanded to show its label. No horizontal overflow or page errors. Fixture data only: no live provider, native shell or physical device.",
+      "evidence": "Station dev instance from this revision on Windows Playwright Chromium, using tests/child-transcript-chat.spec.ts's child transcript fixture (a settled Codex subagent whose last tool result has no text) through route fixtures. The turn's tool rows fold into one summary; its call list is opened and the empty result expanded to show its label. No horizontal overflow or page errors. Fixture data only: no live provider, native shell or physical device. Privacy masks applied in place at the original dimensions.",
       "capturedRevision": "7ded38332c5a6a5b6e38144bb8f12431e5176287",
       "documents": [
         "docs/user/getting-started.md"
@@ -827,11 +827,11 @@
     {
       "path": "docs/learn/media/child-tool-text-after-1440-light.png",
       "kind": "image",
-      "digest": "dfaf0eb0213997356618db605a0ea57ff323f88429495be387b0000d10389221",
+      "digest": "7a99dbcabd5feda03b5164d1293ff9f57a9c8b019f5afec1711e73bdca983650",
       "alt": "Child tool result after the missing-text fix at 1440px in light theme.",
       "caption": "After the fix: the reader labels the text unavailable.",
       "scenario": "Read a child transcript with missing tool text",
-      "evidence": "Station dev instance from this revision on Windows Playwright Chromium, using tests/child-transcript-chat.spec.ts's child transcript fixture (a settled Codex subagent whose last tool result has no text) through route fixtures. The turn's tool rows fold into one summary; its call list is opened and the empty result expanded to show its label. No horizontal overflow or page errors. Fixture data only: no live provider, native shell or physical device.",
+      "evidence": "Station dev instance from this revision on Windows Playwright Chromium, using tests/child-transcript-chat.spec.ts's child transcript fixture (a settled Codex subagent whose last tool result has no text) through route fixtures. The turn's tool rows fold into one summary; its call list is opened and the empty result expanded to show its label. No horizontal overflow or page errors. Fixture data only: no live provider, native shell or physical device. Privacy masks applied in place at the original dimensions.",
       "capturedRevision": "7ded38332c5a6a5b6e38144bb8f12431e5176287",
       "documents": [
         "docs/user/getting-started.md"
