@@ -2618,6 +2618,13 @@
   }
 }
 
+@media (pointer: coarse) {
+  .chat-input__activity .chat-scroll-to-bottom {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 .chat-input__activity .chat-scroll-to-bottom:hover {
   transform: none;
   box-shadow: none;
@@ -2780,12 +2787,4 @@ div.chat-input
 .chat-input__send-glyph {
   width: 18px;
   height: 18px;
-}
-.chat-scroll-to-bottom[data-labelled] {
-  display: inline-flex;
-  width: auto;
-  min-height: 44px;
-  gap: var(--k-space-1);
-  padding-inline: var(--k-space-2);
-  border-radius: var(--st-radius-pill);
 }

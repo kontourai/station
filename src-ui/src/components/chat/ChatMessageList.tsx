@@ -1233,7 +1233,7 @@ function ChatMessageListComponent({
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [syncMessageRevealHash]);
   const [approvalRevealRowId, setApprovalRevealRowId] = useState<string>();
-  const approvalRevealPending = useRef<RevealApprovalEventDetail>();
+  const approvalRevealPending = useRef<RevealApprovalEventDetail>(undefined);
   const approvalFocusTarget = useRef<HTMLElement | null>(null);
   const syncApprovalPosition = useCallback((element: HTMLElement) => {
     const away =
@@ -1270,6 +1270,17 @@ function ChatMessageListComponent({
       return true;
     },
     [releaseReaderHold, syncApprovalPosition, writeProgrammaticScroll],
+  );
+  const keepApprovalInView = useCallback(
+    (element: HTMLDivElement) => {
+      const target = approvalFocusTarget.current;
+      return (
+        !!target &&
+        document.activeElement === target &&
+        positionApprovalTarget(element, target)
+      );
+    },
+    [positionApprovalTarget],
   );
   useEffect(() => {
     const onReveal = (event: Event) => {
@@ -1833,13 +1844,7 @@ function ChatMessageListComponent({
       if (!returning && !resized) return;
       // Showing the down arrow can move the activity row into the composer,
       // shortening the viewport after the reveal already focused its button.
-      const approvalTarget = approvalFocusTarget.current;
-      if (
-        approvalTarget &&
-        document.activeElement === approvalTarget &&
-        positionApprovalTarget(el, approvalTarget)
-      )
-        return;
+      if (keepApprovalInView(el)) return;
       if (approvalRevealPending.current) return;
       if (isUserScrolledUpRef.current || readerHoldRef.current) {
         const anchor = returning
@@ -1889,8 +1894,8 @@ function ChatMessageListComponent({
     return () => observer.disconnect();
   }, [
     currentReaderBookmark,
+    keepApprovalInView,
     noteProgrammaticScroll,
-    positionApprovalTarget,
     readerPositionIsCurrent,
     readerPositionKey,
     writeProgrammaticScroll,
@@ -1915,6 +1920,7 @@ function ChatMessageListComponent({
       if (el.clientHeight === 0) return;
       // A running glide aims at the live end on every frame already.
       if (scrollAnimationRef.current || approvalRevealPending.current) return;
+      if (keepApprovalInView(el)) return;
       const held = readerHoldRef.current ? activatedRowRef.current : null;
       const toggle = held ? openHeldToggle(el, held) : null;
       if (held && toggle && toggle !== held.toggle)
@@ -2020,6 +2026,7 @@ function ChatMessageListComponent({
       children.disconnect();
     };
   }, [
+    keepApprovalInView,
     noteProgrammaticScroll,
     readerActing,
     writeProgrammaticScroll,
@@ -3155,7 +3162,6 @@ function ChatMessageListComponent({
     readingAwayFromLatest && canShowDownControls ? (
       <ScrollToBottomButton
         onClick={handleScrollToBottom}
-        labelled={chatWorkspace && touchTurnControls}
         quiet={
           chatWorkspace && !touchTurnControls && Boolean(scrollControlsTarget)
         }
