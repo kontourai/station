@@ -1079,6 +1079,8 @@ describe('EnvironmentSecurityService', () => {
       // #6048: a promoted approver neither reads reachability nor changes it.
       { method: 'GET', path: '/api/pairing/reachability' },
       { method: 'POST', path: '/api/pairing/reachability/tailnet' },
+      // Nor checks the address a code would carry: it cannot make one.
+      { method: 'POST', path: '/api/pairing/endpoint-check' },
       { method: 'GET', path: '/api/pairing/devices' },
       { method: 'DELETE', path: `/api/pairing/devices/${exchanged.device.id}` },
       // Wrong verb on an allowed path.

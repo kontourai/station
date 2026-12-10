@@ -3167,21 +3167,47 @@ or DNS record overrides are used. Interface changes are checked every five
 seconds; publication is rebuilt using the current eligible addresses.
 
 <a id="suggested-tailscale-endpoints"></a>
-When creating a pairing code, the host can suggest an existing HTTPS Tailscale
-Serve mapping. `GET /api/pairing/endpoint-suggestions` requires the existing
-pairing-management authority and revalidates the principal after lookup. It
-returns at most eight canonical endpoints, or an empty list if the daemon cannot
-establish a mapping. The existing resolver caches reads for 30 seconds and
-checks this node's MagicDNS name and Serve mappings to the Station's configured
-API or UI-proxy port. This proves daemon configuration, not reachability from a
-phone. `ALLOWED_ORIGINS` is not used as mapping evidence. Which Serve origin is
-trusted as this Station's own (see [Saved Station addresses](#saved-station-addresses))
-does not use this 30-second cache: that admission has its own single-flight
-daemon read, trusted for at most 1 second from when it started, and refused
-when a reply comes later than that, when the daemon fails, or when it
-takes more than 3 seconds. The selected address
-stays visible and an explicit edit takes precedence over a suggestion. No
-Tailscale configuration or listener binding is changed.
+Connect a device offers an existing HTTPS Tailscale Serve mapping as a route
+only when this Station owns it: every handler on that listener proxies to this
+Station's API or UI-proxy port, Funnel is off, and no raw TCP forward or
+foreground session can replace it. A listener shared with another app (for
+example `/` to Station and `/other/` to something else on port 443) is left
+out, because a page served there is refused as `Origin` and the offered
+address would then be turned away. The same rule decides what
+`GET /api/system/routes` reports as `tailscale-https`, what
+`GET /api/pairing/endpoint-suggestions` returns, and which addresses the
+**Allowed addresses** list shows as Station's own. A shared origin can still be
+allowed explicitly under **Station › Devices with access › Allowed
+addresses**. `GET /api/pairing/endpoint-suggestions` requires the existing
+pairing-management authority, revalidates the principal after lookup, and
+returns at most eight canonical endpoints, or an empty list if the daemon
+cannot establish one. The resolver caches reads for 30 seconds and checks this
+node's MagicDNS name and Serve mappings. This proves daemon configuration, not
+reachability from a phone. `ALLOWED_ORIGINS` is not used as mapping evidence.
+Which Serve origin is trusted as this Station's own (see
+[Saved Station addresses](#saved-station-addresses)) does not use this
+30-second cache: that admission has its own single-flight daemon read, trusted
+for at most 1 second from when it started, and refused when a reply comes
+later than that, when the daemon fails, or when it takes more than 3 seconds.
+No Tailscale configuration or listener binding is changed.
+
+<a id="check-a-typed-address"></a>
+An address typed into **Use another address** (or the address form) is checked
+before it goes into a code. **Create pairing code** first calls
+`POST /api/pairing/endpoint-check` with `{ "endpoint": "<https origin>" }`. The
+host, not the browser, reads `<address>/.well-known/station/v1` (no
+credentials, no redirects, 5 seconds for the whole read, 64 KiB) and compares
+the environment id with its own. A loopback or unspecified address (127/8,
+`localhost`, `0.0.0.0`, `::`, `::1` or an IPv4-mapped form) is refused before
+any check, by the same rule on both sides. An answer that arrives after the
+address was edited is dropped: nothing is shown and no code is made for it. For this node's own MagicDNS name it dials the node's Tailscale
+address, as publishing does. When a different Station answers, or nothing
+answers from this computer, the panel says so and offers **Create anyway**,
+because a phone can sometimes reach an address its host cannot. An address the
+Station already reported as a route is not checked again. A host without the
+check (an older Station's `404`) or any other refusal makes the code unchecked,
+as before. The route has the authority of creating the code and refuses agents
+([route](../../src-server/runtime/routes/pairing-endpoint-check-route.ts)).
 
 ## Make this Station reachable from Connect a device
 
@@ -3207,7 +3233,8 @@ it, instead of a blank address field:
 
 When the Station listens only on this computer, the panel also says so, since
 that is why no local-network address appears. **Use another address** keeps the
-manual address field and the [suggested Tailscale endpoints](#suggested-tailscale-endpoints).
+manual address field, and [checks a typed address](#check-a-typed-address)
+before making the code.
 When several HTTPS addresses exist, **Reach this Station through** lists each
 with a short hint.
 

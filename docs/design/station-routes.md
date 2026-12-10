@@ -82,8 +82,10 @@ LAN address first on every probe after the first failover.
   them, and the node's MagicDNS name on the same port, which survives an
   address change. The name comes from the public-ingress resolver's cached
   `tailscale status` read, so it costs no extra process.
-- **Tailscale HTTPS**: the Tailscale Serve origins that proxy to this Station,
-  from the existing public-ingress resolver. When there are none, the
+- **Tailscale HTTPS**: the Tailscale Serve origins this Station owns (every
+  handler proxies to it, no Funnel, no TCP forward), from the existing
+  public-ingress resolver. A listener shared with another app is left out,
+  because a page there is refused as `Origin`. When there are none, the
   `host-reachability` preview lets the host explain why and publish one on a
   free Serve port; publishing invalidates the resolver's cache so the next read
   reports it ([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device)).
