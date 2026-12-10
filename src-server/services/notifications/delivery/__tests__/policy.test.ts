@@ -564,7 +564,7 @@ describe('plan() — per-Project notification settings (#5072)', () => {
   ])('%s follow Station delivery with a stored project mute', (_label, env) => {
     const preferences = prefs({ perProject: { 'project-a': 'off' } });
     const muted = plan(input({ env, prefs: preferences }));
-    const defaultPlan = plan(input({ env, prefs: prefs() }));
+    const defaultPlan = plan(input({ env, prefs: prefs({}) }));
     expect(decision(defaultPlan, PHONE)).toBe('send:nothing-focused');
     expect(muted).toEqual(defaultPlan);
   });
