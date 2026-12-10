@@ -230,7 +230,9 @@ test.describe('Schedule run history', () => {
       const row = page.getByTestId('job-row-daily-report');
       // The list's own facts: the rule as a sentence, the next run, the run
       // strip and the state word.
-      await expect(row).toContainText(/Every day at 9:00 AM/);
+      await expect(
+        row.getByText('Every day at 9:00 AM, UTC', { exact: true }),
+      ).toBeVisible();
       await expect(row).toContainText(/Next: /);
       await expect(
         row.getByRole('img', { name: 'One run: 1 worked' }),
@@ -287,11 +289,17 @@ test.describe('Schedule run history', () => {
       await expect(runs).toBeVisible();
       await waitForDockToSettle(page);
       await runs.getByRole('button', { name: 'Output' }).click();
+      const output = page.getByRole('dialog', {
+        name: 'Run output',
+        exact: true,
+      });
       await expect(
-        page.getByRole('dialog', { name: 'daily-report — Run output' }),
+        output.getByText('daily-report', { exact: true }),
       ).toBeVisible();
       await expect(
-        page.getByText('Daily report output from opaque run ref'),
+        output.getByText('Daily report output from opaque run ref', {
+          exact: true,
+        }),
       ).toBeVisible();
     }
   });
@@ -308,10 +316,17 @@ test.describe('Schedule run history', () => {
     await expect(focusedRun).toBeFocused();
     await waitForDockToSettle(page);
     await focusedRun.getByRole('button', { name: 'Output' }).click();
+    const output = page.getByRole('dialog', {
+      name: 'Run output',
+      exact: true,
+    });
     await expect(
-      page
-        .getByRole('dialog', { name: 'daily-report — Run output' })
-        .getByText('Daily report output from opaque run ref', { exact: true }),
+      output.getByText('daily-report', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      output.getByText('Daily report output from opaque run ref', {
+        exact: true,
+      }),
     ).toBeVisible();
   });
 
@@ -368,25 +383,28 @@ test.describe('Schedule run history', () => {
     await row.getByRole('link', { name: 'daily-report', exact: true }).click();
     await expect(page).toHaveURL(/\/automations\/daily-report$/);
     const runs = page.getByRole('table');
-    // The cell is named by its own contents: an aria-label of just "Failed"
-    // would override them and hide the reason from assistive technology.
-    const statusCell = runs.getByRole('cell', {
-      name: 'Failed Agent connection was refused',
-      exact: true,
-    });
-    await expect(statusCell).toBeVisible();
+    const runRow = runs.locator(`[data-run-id="${runId}"]`);
     await expect(
-      statusCell.getByText('Agent connection was refused'),
+      runRow.getByRole('cell', { name: 'Failed', exact: true }),
     ).toBeVisible();
-    const output = runs.getByRole('button', { name: 'Output' });
+    await expect(
+      runRow.locator('xpath=following-sibling::tr[1]').getByRole('cell', {
+        name: 'Agent connection was refused',
+        exact: true,
+      }),
+    ).toBeVisible();
+    const output = runRow.getByRole('button', { name: 'Output', exact: true });
     await expect(output).toBeEnabled();
     await output.click();
-    // The reason is in the run history AND in the run-output dialog; this
-    // line is about the dialog (`JobDetail` names it `<name> — Run Output`).
+    const dialog = page.getByRole('dialog', {
+      name: 'Run output',
+      exact: true,
+    });
     await expect(
-      page
-        .getByRole('dialog', { name: 'daily-report — Run output' })
-        .getByText('Agent connection was refused'),
+      dialog.getByText('daily-report', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText('Agent connection was refused', { exact: true }),
     ).toBeVisible();
   });
 });

@@ -364,7 +364,9 @@ test.describe('Schedule Page', () => {
     await expect(list).not.toContainText('z-active');
     const mike = page.getByTestId('job-row-z-active');
     await expect(mike.locator('.automations-row__status')).toHaveText('Active');
-    await expect(mike).toContainText(/Every day at 9:00 AM/);
+    await expect(
+      mike.getByText('Every day at 9:00 AM, UTC', { exact: true }),
+    ).toBeVisible();
     await expect(mike).toContainText(/Next: /);
     const alpha = page.getByTestId('job-row-aa-paused');
     await expect(alpha.locator('.automations-row__status')).toHaveText(
@@ -601,25 +603,31 @@ test.describe('Schedule Page', () => {
     await expect(weekly).toBeVisible();
 
     await menu('Weekly brief', 'Edit');
-    await page
-      .getByPlaceholder('What should the agent do?')
-      .fill('Summarize weekly work and risks');
-    await expect(
-      page
-        .getByRole('dialog', { name: 'Edit: Weekly brief' })
-        .locator('.schedule__cron-time'),
-    ).not.toHaveText('...');
-    // archive#947: an Enter-submit landing during the cron editor's debounce
-    // re-render was dropped about 2 runs in 20, so the keystroke is retried;
-    // the dialog must still close, and a repeat Enter after a save is a no-op.
     const editDialog = page.getByRole('dialog', {
-      name: 'Edit: Weekly brief',
+      name: 'Edit Weekly brief',
+      exact: true,
     });
-    const saveChanges = page.getByRole('button', { name: 'Save Changes' });
-    await expect(async () => {
-      await saveChanges.press('Enter');
-      await expect(editDialog).toBeHidden({ timeout: 2_000 });
-    }).toPass({ timeout: 15_000 });
+    const instructions = 'Summarize weekly work and risks';
+    await editDialog
+      .getByRole('textbox', { name: 'Instructions', exact: true })
+      .fill(instructions);
+    await expect(editDialog.locator('.schedule__cron-time')).toHaveText(
+      /\d{1,2}:\d{2}/,
+    );
+    const saveChanges = editDialog.getByRole('button', {
+      name: 'Save Changes',
+      exact: true,
+    });
+    await expect(saveChanges).toBeEnabled();
+    const savedJob = page.waitForRequest(
+      (request) =>
+        request.method() === 'PUT' &&
+        new URL(request.url()).pathname === '/scheduler/jobs/weekly-brief',
+    );
+    await saveChanges.press('Enter');
+    expect((await savedJob).postDataJSON()).toMatchObject({
+      prompt: instructions,
+    });
     await expect(editDialog).toBeHidden();
     // The name opens the automation's own page, which shows the edited
     // instructions; the back link returns to the list.
