@@ -1049,6 +1049,7 @@ import {
 } from '../../services/projects/project-s3-sources.js';
 import type { ProjectService } from '../../services/projects/project-service.js';
 import { resolveProjectWorkspacePath } from '../../services/projects/project-workspace-path.js';
+import { createProjectWorktreeSizer } from '../../services/projects/project-worktree-sizes.js';
 import type { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
 import { orchestrationSessionWorkspaceDirectory } from '../../services/projects/session-workspace-directory.js';
 import { createTaskBasisAppReadModule } from '../../services/projects/task-basis-app-read-module.js';
@@ -1222,6 +1223,7 @@ import {
   sanitizedTransportError,
 } from '../../utils/outward-error.js';
 import { expandTilde, safeHomeDirectory } from '../../utils/paths.js';
+import { createWorktreeFilesystemBudget } from '../../utils/worktree-fs-budget.js';
 import {
   createRequestDelegationResolver,
   type RequestDelegationSources,
@@ -1703,6 +1705,7 @@ interface ConfigureRuntimeRoutesResult {
   kitLifecycleReady: Promise<void>;
   projectTaskRoomRuntime?: ProjectTaskRoomRuntime;
   projectRoomRuntime: { close(): Promise<void> };
+  stopWorktreeSizes?: () => void;
   /**
    * Where live-surface producers register (#90). Undefined on hosted or
    * multi-tenant deployments, where the routes are not mounted at all.
@@ -3158,6 +3161,7 @@ export function configureRuntimeRoutes(
     '/api/orchestration/sessions/:threadId/goal',
     '/api/orchestration/sessions/:threadId/worktree-settlement',
     '/api/projects/:slug/worktrees',
+    '/api/projects/:slug/worktrees/sizes',
     '/integrations/:serverId/ui/:toolName/initial-result',
     '/tool-approval/:approvalId',
     '/api/shares',
@@ -12798,7 +12802,43 @@ export function configureRuntimeRoutes(
     '.review-evidence-workspaces',
   );
   const projectWorktreeSettlements = context.worktreeOutputSettlements?.();
+  let stopWorktreeSizes: (() => void) | undefined;
   if (context.orchestrationEventStore && projectWorktreeSettlements) {
+    const filesystemBudget = createWorktreeFilesystemBudget();
+    const sessionId = (conversationId: string) =>
+      context.orchestrationService.currentConversationSessionId(conversationId);
+    const worktreeSizes = createProjectWorktreeSizer(filesystemBudget, (id) =>
+      context.orchestrationService.hasActiveTurn(sessionId(id)),
+    );
+    const keptWorktreeSizesPreview = context.featurePreviews.bind({
+      id: 'kept-worktree-sizes',
+      label: 'Kept worktree sizes',
+      description:
+        'Show how much disk each kept chat worktree uses. Station reads each folder to measure it.',
+    });
+    const unsubscribePreview = context.featurePreviews.subscribe(
+      (id, enabled) => {
+        if (id === 'kept-worktree-sizes' && !enabled) worktreeSizes.clear();
+      },
+    );
+    const unsubscribeTurns = context.eventBus.subscribe((frame) => {
+      if (frame.event !== SERVER_EVENTS.ORCHESTRATION_EVENT) return;
+      const event = frame.data?.event as
+        | { method?: unknown; threadId?: unknown }
+        | undefined;
+      if (
+        event?.method === 'turn.started' &&
+        typeof event.threadId === 'string'
+      ) {
+        worktreeSizes.cancelActiveTurn(event.threadId, sessionId);
+      }
+    });
+    stopWorktreeSizes = () => {
+      unsubscribePreview();
+      unsubscribeTurns();
+      worktreeSizes.stop();
+    };
+    context.orchestrationEventStore.onClosing(stopWorktreeSizes);
     context.app.route(
       '/api/projects',
       createProjectWorktreeRoutes({
@@ -12820,6 +12860,8 @@ export function configureRuntimeRoutes(
         authority: conversationReadAuthorityForRequest,
         current: isRequestPrincipalCurrent,
         canReachDiscard: (request) => !isAdmittedAccountBoundRequest(request),
+        sizesPreview: keptWorktreeSizesPreview,
+        worktreeSizes,
         canReadUnrecorded: (request) =>
           isPersonalHost &&
           conversationReadAuthorityForRequest(request).mode === 'personal' &&
@@ -12827,6 +12869,7 @@ export function configureRuntimeRoutes(
             getRuntimeAuthenticatedRequestPrincipal(request),
           ),
         readWorktrees: createProjectKeptWorktreeReader({
+          filesystemBudget,
           orchestrationService: context.orchestrationService,
           eventStore: context.orchestrationEventStore,
           settlements: projectWorktreeSettlements,
@@ -15672,6 +15715,7 @@ export function configureRuntimeRoutes(
     kitLifecycleReady,
     projectTaskRoomRuntime,
     projectRoomRuntime,
+    stopWorktreeSizes,
     liveSurfaceRegistry,
     taskRecordings,
     browserService,

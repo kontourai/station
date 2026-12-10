@@ -1806,7 +1806,18 @@ git -C "/path/to/repository" worktree remove --force "/path/to/worktree"
 Open **Discard** again to remove the chat's branch and record the discard.
 
 You can also open **Project settings → Chat workspace → Kept worktrees** to
-open a chat or discard its worktree. Other linked checkouts leave out Project
+see which chats have kept folders. Turn on **Kept worktree sizes** in
+**Settings → Advanced → Feature previews** to see the size of each folder
+Station can check. Station measures one folder in the background at a time.
+It rotates across Projects and starts with the least recently active chat in
+each. Sizes are estimates. Shared storage can change how much space removal
+frees. **At least** shows the amount Station counted before reaching a limit or
+after skipping entries. **Size unknown** means Station could not read the
+folder. Use **Retry worktree sizes** to recheck an unknown or unmeasured folder.
+A running turn pauses measurement, and the open list checks again after the
+turn ends.
+From the list you can open a chat or discard its worktree. Other linked
+checkouts leave out Project
 folders and checkouts where chats run directly. For paths with
 [safe command characters](https://github.com/kontourai/station/blob/main/docs/reference/api.md#kept-project-worktrees), the
 personal Station's owner can copy a Git command to run on the Station computer.
