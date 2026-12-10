@@ -72,7 +72,9 @@ export function ChatRowCorners({
             data-testid="inbox-row-status"
             title={workStatusText(status)}
           >
-            <InboxRowStatusGlyph rung={status.rung} />
+            <InboxRowStatusGlyph
+              rung={status.rung === 'childWork' ? 'running' : status.rung}
+            />
             <span className="sr-only">{status.word}</span>
           </span>
           {status.turnStartedAt !== undefined || quietSince !== undefined ? (

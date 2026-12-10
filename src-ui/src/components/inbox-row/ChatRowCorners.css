@@ -150,8 +150,11 @@
 }
 
 .chat-row-details-trigger.action-overflow__trigger--labelled {
-  justify-self: start;
-  min-block-size: var(--touch-target-min, var(--k-space-8));
+  align-self: flex-end;
+  min-block-size: var(
+    --touch-target-min,
+    calc(var(--k-space-6) + var(--k-space-1))
+  );
 }
 
 .chat-row-details-trigger svg {
