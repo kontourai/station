@@ -199,6 +199,7 @@ function createHarness(
     connectedClientPresence?: ClientConnectionPresence;
     clientPresenceAvailable?: boolean;
     resolvePublicIngressOrigin?: () => Promise<readonly string[] | undefined>;
+    resolveOwnedIngressOrigins?: () => Promise<readonly string[] | undefined>;
     isRequestPrincipalCurrent?: (request: Request) => boolean;
     createRelayEnrollment?: (
       pairing: DevicePairingService,
@@ -352,7 +353,7 @@ function createHarness(
           principal.credential === MASTER_CREDENTIAL
         );
       }),
-    resolvePublicIngressOrigin: options.resolvePublicIngressOrigin,
+    resolveOwnedIngressOrigins: options.resolveOwnedIngressOrigins,
     relayEnrollment,
     operatorPasskeys: options.operatorPasskeys,
   });
@@ -5502,7 +5503,7 @@ describe('operator passkey host routes in the runtime auth boundary (#3257)', ()
 describe('host HTTPS pairing endpoint suggestions', () => {
   test('requires authentication, returns daemon mappings only, and reports unavailable as empty', async () => {
     const resolver = vi.fn(async () => ['https://host.tailnet.ts.net']);
-    const h = createHarness({ resolvePublicIngressOrigin: resolver });
+    const h = createHarness({ resolveOwnedIngressOrigins: resolver });
     const denied = await h.request('/api/pairing/endpoint-suggestions');
     expect(denied.status).toBe(401);
     expect(resolver).not.toHaveBeenCalled();
@@ -5529,7 +5530,7 @@ describe('host HTTPS pairing endpoint suggestions', () => {
     let current = true;
     const h = createHarness({
       isRequestPrincipalCurrent: () => current,
-      resolvePublicIngressOrigin: async () => {
+      resolveOwnedIngressOrigins: async () => {
         current = false;
         return ['https://host.tailnet.ts.net'];
       },
