@@ -298,9 +298,7 @@ test.each([false, true])(
       const dialog = within(
         screen.getByRole('dialog', { name: 'Compact context now?' }),
       );
-      fireEvent.click(
-        dialog.getByRole('button', { name: 'Compact context', exact: true }),
-      );
+      fireEvent.click(dialog.getByRole('button', { name: 'Compact context' }));
       expect(await dialog.findByText('Try again in a moment.')).toBeTruthy();
       expect(dialog.queryByText('Provider diagnostic 1234')).toBeNull();
     } else {
