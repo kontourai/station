@@ -20,6 +20,7 @@ import {
 } from '@kontourai/station-contracts/authority-observation';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import {
+  type DevicePairingCodeRequestResponse,
   PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
   type PublicStationHandshake,
@@ -137,6 +138,7 @@ async function receiverFixture(
     environmentId,
     authentication: { scheme: 'bearer', protocolVersion: 1 },
     transports: { http: 1, sse: 1, websocket: 1 },
+    capabilities: { accessRequestMatchNumberV1: true },
     compatibility: {
       serverVersion: '0.0.0-test',
       protocolVersion: 1,
@@ -172,18 +174,22 @@ async function receiverFixture(
       request.method() === 'POST' &&
       path === PUBLIC_DEVICE_PAIRING_REQUEST_PATH
     ) {
-      const { deviceName, clientInstanceId, offerId, proof } =
+      const { deviceName, clientInstanceId, offerId, proof, showsMatchNumber } =
         request.postDataJSON() as Parameters<
           DevicePairingService['requestPairing']
-        >[0];
-      const pending = pairing.requestPairing({
-        offerId,
-        proof,
-        deviceName,
-        clientInstanceId,
-        requesterPosition: 'off-box',
-        source: 'pairing-code',
-      });
+        >[0] & { showsMatchNumber?: unknown };
+      expect(showsMatchNumber).toBe(true);
+      const pending = pairing.requestPairing(
+        {
+          offerId,
+          proof,
+          deviceName,
+          clientInstanceId,
+          requesterPosition: 'off-box',
+          source: 'pairing-code',
+        },
+        showsMatchNumber === true,
+      );
       return route.fulfill({ status: 202, json: pending });
     }
     if (
@@ -405,13 +411,27 @@ async function approveReceiverDevice(
     await consent.check();
   }
   await expect(connect).toBeEnabled();
+  const receipt = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      response.url() === origin + PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
+  );
   await connect.click();
+  const pending = (await (
+    await receipt
+  ).json()) as DevicePairingCodeRequestResponse;
+  if (pending.status !== 'pending')
+    throw new Error(
+      'Expected the requester to receive a pending pairing receipt',
+    );
   await expect.poll(() => receiver.pairing.listRequests().length).toBe(1);
   expect(receiver.pairing.listDevices()).toHaveLength(0);
-  const pending = receiver.pairing.listRequests()[0];
-  receiver.pairing.confirmRequest(pending.requestId, {
-    kind: 'presented-credential',
-  });
+  receiver.pairing.confirmRequest(
+    pending.requestId,
+    { kind: 'presented-credential' },
+    undefined,
+    { matchNumber: pending.matchNumber, mayDeny: true },
+  );
   await expect
     .poll(async () =>
       page.evaluate((address) => {

@@ -307,8 +307,17 @@ async function openPhoneAccessRequest(page: Page): Promise<void> {
 
 async function expectPhoneAwaitingApproval(page: Page): Promise<void> {
   await expect(
-    page.getByRole('dialog').getByText(/Waiting for approval on Default/),
+    page
+      .getByRole('dialog')
+      .getByRole('status')
+      .filter({ hasText: 'Waiting for approval on this Station' }),
   ).toBeVisible({ timeout: 10_000 });
+}
+
+async function numberShownOnPhone(page: Page): Promise<string> {
+  const display = page.getByRole('dialog').locator('.match-number__value');
+  await expect(display).toHaveText(/^[0-9]{3}\s[0-9]{3}$/);
+  return ((await display.textContent()) ?? '').replace(/\s/g, '');
 }
 
 async function expectPhoneDeclined(page: Page): Promise<void> {
@@ -435,10 +444,24 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
 
   await expectPhoneCanRequestAgain(phone);
   await phone.getByLabel('Name this device').fill('Phone E2E');
+  await phone.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expectPhoneAwaitingApproval(phone);
+  const shown = await numberShownOnPhone(phone);
+  const wrong = `${(Number(shown[0]) + 1) % 10}${shown.slice(1)}`;
+  await phoneRequestCard
+    .getByRole('textbox', { name: 'Number shown on the device' })
+    .fill(wrong);
+  await phoneRequestCard.getByRole('button', { name: 'Approve' }).click();
+  await expect(
+    phone.getByRole('dialog').getByText('Number didn’t match'),
+  ).toBeVisible({ timeout: 20_000 });
+  expect(
+    (await phoneContext.storageState()).cookies.filter(isDeviceSessionCookie),
+  ).toEqual(phoneSessionCookiesBeforeRequest);
   const pairingRequestResponse = phone.waitForResponse((response) =>
     new URL(response.url()).pathname.endsWith('/pairing/access-request'),
   );
-  await phone.getByRole('button', { name: 'Retry', exact: true }).click();
+  await phone.getByRole('button', { name: 'Ask again', exact: true }).click();
   const pairingRequest = (await (await pairingRequestResponse).json()) as {
     offerId: string;
     proof: string;
@@ -450,6 +473,9 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
     name: 'Approve',
   });
   await expect(confirmButton).toBeVisible();
+  await phoneRequestCard
+    .getByRole('textbox', { name: 'Number shown on the device' })
+    .fill(await numberShownOnPhone(phone));
   await confirmButton.click();
   await expect(
     host

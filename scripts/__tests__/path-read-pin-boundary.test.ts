@@ -728,6 +728,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
   // Snapshots the three coding checkouts created under trackTempDirs.
   'src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts':
     TEMP_VIA_FIXTURE,
+  'src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts':
+    'counts entries in a linked worktree under the temporary repository fixture to verify the sizes response',
   'src-server/services/plugins/__tests__/example-manifest-fields.test.ts':
     'walks examples/; its examples/** edge selects it',
   'src-server/services/projects/__tests__/plugin-publish-service.test.ts':

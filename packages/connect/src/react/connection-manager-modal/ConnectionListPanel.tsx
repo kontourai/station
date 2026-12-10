@@ -273,7 +273,12 @@ function ConnectionRow({
     !isLocalServerDown &&
     dotStatus === 'connecting' &&
     !connectionNeedsAccessRequest(connection);
-  const rawMeta = connectionCardMeta(connection, isPendingApproval);
+  const pendingApproval = usePendingPairingApproval(connection.url);
+  const rawMeta = connectionCardMeta(
+    connection,
+    isPendingApproval,
+    pendingApproval?.matchNumber,
+  );
   // A row that needs access draws the menu's triangle, not a red or green dot,
   // and its one action is Request access, in the action slot. The Station in
   // use has no action slot, so its button stays in the meta line.
@@ -282,8 +287,8 @@ function ConnectionRow({
     pageNeedsAccess && rawMeta?.action === 'request-access';
   // The page drops the failure sentence the state word already says; a line
   // that carries an action (Request access, Pair again) stays with its button.
-  const meta = onPage && rawMeta && !rawMeta.action ? null : rawMeta;
-  const pendingApproval = usePendingPairingApproval(connection.url);
+  const meta =
+    onPage && rawMeta && !rawMeta.action && !isPendingApproval ? null : rawMeta;
 
   return (
     <div

@@ -4,6 +4,7 @@
 
 import {
   ConnectionStore,
+  ConnectionsProvider,
   type PendingPairingExchange,
   type SavedConnection,
 } from '@kontourai/station-connect';
@@ -58,6 +59,7 @@ let connections: unknown[] = [];
 let renderHostConnectionDetails:
   | ((connection: SavedConnection) => ReactNode)
   | undefined;
+let renderRealConnectionManager = false;
 let configData: any;
 let bundledStatus: BundledServerStatus | null = null;
 let platformProfile = {
@@ -262,29 +264,23 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
     // The phone welcome's inline code card saves through the real connection
     // store, which this suite does not mount; its own suite covers it.
     usePairedDeviceCompletion: () => async () => null,
-    ConnectionManagerModal: ({
-      isOpen,
-      initialPanel,
-      initialPairingPayload,
-      pairingLinkError,
-      listFooterContent,
-      onRestartInjectedConnection,
-      onPairingSucceeded,
-      renderConnectionDetails,
-      onApprovalPending,
-      pairingClientChannel,
-    }: {
-      onApprovalPending?: (pending: PendingPairingExchange) => void;
-      pairingClientChannel?: string;
-      isOpen: boolean;
-      renderConnectionDetails?: (connection: SavedConnection) => ReactNode;
-      initialPanel?: string;
-      initialPairingPayload?: string;
-      pairingLinkError?: string;
-      listFooterContent?: ReactNode;
-      onRestartInjectedConnection?: () => void;
-      onPairingSucceeded?: () => void;
-    }) => {
+    ConnectionManagerModal: (
+      props: React.ComponentProps<typeof actual.ConnectionManagerModal>,
+    ) => {
+      if (renderRealConnectionManager)
+        return <actual.ConnectionManagerModal {...props} />;
+      const {
+        isOpen,
+        initialPanel,
+        initialPairingPayload,
+        pairingLinkError,
+        listFooterContent,
+        onRestartInjectedConnection,
+        onPairingSucceeded,
+        renderConnectionDetails,
+        onApprovalPending,
+        pairingClientChannel,
+      } = props;
       renderHostConnectionDetails = renderConnectionDetails;
       return isOpen ? (
         <div data-testid="connection-manager">
@@ -301,7 +297,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
             <button
               type="button"
               data-testid="cm-restart-injected"
-              onClick={() => onRestartInjectedConnection()}
+              onClick={onRestartInjectedConnection as () => void}
             >
               restart
             </button>
@@ -319,7 +315,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
             <button
               type="button"
               data-testid="cm-pairing-succeeded"
-              onClick={() => onPairingSucceeded()}
+              onClick={onPairingSucceeded as () => void}
             >
               pairing succeeded
             </button>
@@ -342,7 +338,11 @@ vi.mock('../contexts/NavigationContext', () => ({
 // running. Substituting it lets a test drive the one thing OnboardingGate
 // actually decides: what the shell shows once a request reaches a terminal
 // outcome. `null` (the default) keeps every other test's reconciler inert.
-let pairingReconcilerOutcome: { title: string; message: string } | null = null;
+let pairingReconcilerOutcome: {
+  title: string;
+  message: string;
+  reason?: 'match_mismatch';
+} | null = null;
 let pairingReconcilerSucceeded = false;
 // Opt-in: mount the REAL reconciler (and so the real pairing completion loop)
 // for the tests that prove the gate keeps an approval request polling.
@@ -379,7 +379,11 @@ vi.mock('../components/PendingPairingReconciler', async () => {
     onTerminalFailure,
     onCompleted,
   }: {
-    onTerminalFailure: (title: string, message: string) => void;
+    onTerminalFailure: (
+      title: string,
+      message: string,
+      reason?: 'match_mismatch',
+    ) => void;
     onCompleted: () => void;
   }) => {
     useEffect(() => {
@@ -391,6 +395,7 @@ vi.mock('../components/PendingPairingReconciler', async () => {
       onTerminalFailure(
         pairingReconcilerOutcome.title,
         pairingReconcilerOutcome.message,
+        pairingReconcilerOutcome.reason,
       );
       // Mount-only: one outcome per mounted request, like the real owner.
     }, []);
@@ -530,6 +535,7 @@ function createStatus(overrides: Partial<SystemStatus> = {}): SystemStatus {
 
 describe('OnboardingGate', () => {
   beforeEach(() => {
+    renderRealConnectionManager = false;
     realTelemetryDisclosure = false;
     resetUsageTelemetryDisclosureDismissal();
     bannerStore.reset();
@@ -1026,6 +1032,71 @@ describe('OnboardingGate', () => {
     );
 
     expect(screen.getByText('Connection manager: pair-device')).toBeTruthy();
+  });
+
+  test('opens only the account request named by the Connections event', async () => {
+    currentStatus = chatReadyStatus();
+    renderRealConnectionManager = true;
+    const target = {
+      requestId: 'target-request',
+      offerId: 'target-offer',
+      deviceName: 'Selected browser',
+      status: 'pending',
+      source: 'same-origin',
+      requireAccountBinding: true,
+      expiresAt: Date.now() + 60_000,
+    };
+    const fetchFixture = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input) => {
+        const path = new URL(String(input)).pathname;
+        if (path === '/api/pairing/requests')
+          return Response.json({
+            requests: [
+              {
+                ...target,
+                requestId: 'other-request',
+                deviceName: 'Other browser',
+              },
+              target,
+            ],
+          });
+        if (path === '/api/pairing/devices')
+          return Response.json({ devices: [] });
+        return Response.json(
+          { error: 'unexpected fixture request' },
+          { status: 500 },
+        );
+      });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const view = render(
+      <QueryClientProvider client={client}>
+        <ConnectionsProvider defaultUrl={activeConnectionUrl}>
+          <OnboardingGate>
+            <div>App</div>
+          </OnboardingGate>
+        </ConnectionsProvider>
+      </QueryClientProvider>,
+    );
+    try {
+      act(() =>
+        openConnectionsModal({
+          mode: 'pair-host',
+          focusRequestId: target.requestId,
+        }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      const requests = await within(dialog).findByRole('region', {
+        name: 'Device access requests',
+      });
+      expect(await within(requests).findByText(target.deviceName)).toBeTruthy();
+      expect(within(requests).queryByText('Other browser')).toBeNull();
+    } finally {
+      view.unmount();
+      fetchFixture.mockRestore();
+    }
   });
 
   test('keeps a reviewed pairing offer open with a rejected link remedy', () => {
@@ -2136,6 +2207,29 @@ describe('OnboardingGate', () => {
         /Tailnet Station declined this device/,
       );
       expect(banner.textContent).toContain('Station B');
+    });
+
+    test('names the other Station once in a matching-number refusal', async () => {
+      seedTwoStationsWithBRequesting();
+      const message =
+        'Station B turned this device down because the number typed there didn’t match. Ask for access again if that was you.';
+      pairingReconcilerOutcome = {
+        title: 'Number didn’t match',
+        message,
+        reason: 'match_mismatch',
+      };
+
+      render(
+        <OnboardingGate>
+          <div>App</div>
+          <StationDetailsSurface />
+        </OnboardingGate>,
+      );
+
+      expect(
+        (await screen.findByText(/Station B turned this device down/))
+          .textContent,
+      ).toBe(message);
     });
 
     test('does not let B’s decline pass as the active Station’s state', async () => {

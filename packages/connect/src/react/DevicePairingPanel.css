@@ -72,6 +72,11 @@
   color: var(--text-secondary, #999);
   overflow-wrap: anywhere;
 }
+.pairing-disclosure {
+  min-block-size: var(--touch-target-min, 0px);
+  align-content: center;
+  cursor: pointer;
+}
 .pairing-error {
   display: grid;
   gap: 6px;
@@ -376,13 +381,6 @@
 /* The connect screen's code form: small-caps labels, the code drawn in ten
    cells (a dash after the fifth is part of what is shown), and a Connect that
    stays in reach on a phone while the card scrolls behind it. */
-.pairing-card-label {
-  color: var(--text-secondary, #999);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
 /* One rhythm in the card: 6px inside a field group (label, field, helper),
    16px between groups, and 20px above the primary button. */
 .pairing-card-form {
@@ -404,6 +402,7 @@
 }
 .pairing-field {
   box-sizing: border-box;
+  min-block-size: var(--touch-target-min, 0px);
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--border-primary, #333);
@@ -416,7 +415,7 @@
 /* iOS zooms into any field below 16px, and a thumb needs 44px. */
 @media (pointer: coarse) {
   .pairing-field {
-    min-height: 44px;
+    min-block-size: var(--touch-target-min, 44px);
     font-size: 16px;
   }
 }
@@ -426,58 +425,6 @@
   min-height: 48px;
   width: 100%;
   margin-top: 4px;
-}
-
-/* The code: ten cells with a dash after the fifth, drawn under one real input. */
-.pairing-code-field {
-  position: relative;
-  container-type: inline-size;
-}
-.pairing-code-field__cells {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-}
-.pairing-code-field__cell {
-  flex: 1 1 0;
-  min-width: 0;
-  display: grid;
-  place-items: center;
-  height: 48px;
-  border: 1px solid var(--border-primary, #555);
-  border-radius: 8px;
-  background: var(--bg-primary, #111);
-  color: var(--text-primary, #eee);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 20px;
-}
-.pairing-code-field__dash {
-  flex: none;
-  color: var(--text-secondary, #999);
-  font-size: 16px;
-}
-.pairing-code-field:focus-within .pairing-code-field__cell[data-current] {
-  border-color: var(--accent-primary, #8b5cf6);
-  outline: 2px solid var(--accent-primary, #8b5cf6);
-  outline-offset: 1px;
-}
-/* The real input: invisible, over every cell, so typing, pasting and the
-   keyboard's one-time-code suggestion all work. It stays 16px for iOS. */
-.pairing-code-field__input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: transparent;
-  caret-color: transparent;
-  font-size: 16px;
-  opacity: 0.01;
-  cursor: text;
 }
 
 /* A refused or unanswered address: the same block either way. */

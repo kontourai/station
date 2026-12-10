@@ -67,7 +67,10 @@ export function PairingSection() {
           label="Let nearby devices find this Station"
           description="On the Station page, under Devices with access."
           control={
-            <InlineLink to={stationSectionPath('devices')}>
+            <InlineLink
+              to={stationSectionPath('devices')}
+              className="tap-target"
+            >
               Open Devices with access
             </InlineLink>
           }

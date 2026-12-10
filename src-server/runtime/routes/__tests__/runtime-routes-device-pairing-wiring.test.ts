@@ -373,7 +373,7 @@ describe('runtime routes: device pairing security wiring', () => {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
-          body: JSON.stringify({ deviceName: 'Phone' }),
+          body: JSON.stringify({ deviceName: 'Phone', showsMatchNumber: true }),
         },
         DEVICE_PEER,
       );

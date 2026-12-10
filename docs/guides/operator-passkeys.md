@@ -88,11 +88,12 @@ authority.
 
 To approve an ordinary pending Device pairing, open its review in **Needs
 attention** or the pairing panel. If asked, sign in as operator and return to
-the request. Choose **Approve**, then open **Review and confirm with passkey**
-and confirm the requested access. The request remains pending until the
-passkey confirmation succeeds; a denied, expired or changed request cannot be
-approved by an earlier review. Account-bound and delegation requests still
-require the host approval path.
+the request. Choose **Continue** and open the passkey review. On the consent
+page, type the six digits shown on the requesting device, choose **Approve**
+and confirm with your passkey. A different number turns down that request.
+An expired or already decided request, an ended session or a revoked passkey
+stops approval. Account binding also takes the number on the consent page.
+Delegation uses its host approval path.
 
 The session uses `__Host-station-operator`, a Secure, HttpOnly,
 SameSite=Strict cookie with Path=/ and no Domain. Cookies are scoped by hostname,

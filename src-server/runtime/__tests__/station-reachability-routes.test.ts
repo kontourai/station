@@ -9,8 +9,11 @@ import { join } from 'node:path';
 import type { HttpBindings } from '@hono/node-server';
 import {
   DEFAULT_GRANT_PAIRING_SCOPE,
+  type DevicePairingCodeRequestResponse,
   type DevicePairingOffer,
-  type DevicePairingRequest,
+  PAIRING_SCOPE_ORCHESTRATION_READ,
+  PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
+  PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
   PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
 } from '@kontourai/station-contracts';
 import {
@@ -22,7 +25,10 @@ import {
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
-import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
+import {
+  getRuntimeAuthenticatedRequestPrincipal,
+  runtimeRequestPrincipalMayAccessHttpRoute,
+} from '../../security/runtime-request-security.js';
 import type {
   StationEndpointProbe,
   TailscaleRunResult,
@@ -193,6 +199,8 @@ function createHarness(
   const security = {
     authorizeCredential: (credential: string) =>
       credential === MASTER_CREDENTIAL || pairing.verifyCredential(credential),
+    verifyOperatorCredential: (credential: string) =>
+      credential === MASTER_CREDENTIAL,
     resolveGrantedScope: (credential: string) =>
       credential === MASTER_CREDENTIAL
         ? DEFAULT_GRANT_PAIRING_SCOPE
@@ -202,6 +210,11 @@ function createHarness(
     verifyOperatorCredential: (credential) => credential === MASTER_CREDENTIAL,
     isApprovalCurrent: (request) =>
       isRuntimeRequestPrincipalCurrent(request, security),
+    mayDenyPairingRequest: (request, requestId) =>
+      runtimeRequestPrincipalMayAccessHttpRoute(request, security, {
+        method: 'DELETE',
+        path: `/api/pairing/requests/${encodeURIComponent(requestId)}`,
+      }),
     isRequestPrincipalCurrent: (request) => {
       const principal = getRuntimeAuthenticatedRequestPrincipal(request);
       return principal?.authority === 'operator-credential'
@@ -254,23 +267,26 @@ async function pairRemoteManager(h: ReturnType<typeof createHarness>) {
       endpoint: 'https://station.example.test',
     })
   ).json()) as DevicePairingOffer;
-  const pending = (await (
-    await h.post('/.well-known/station/v1/pairing/request', undefined, {
-      deviceName: 'Phone',
-      offerId: offer.offerId,
-      proof: offer.challenge,
-    })
-  ).json()) as DevicePairingRequest;
+  const claim = await h.post(PUBLIC_DEVICE_PAIRING_REQUEST_PATH, undefined, {
+    deviceName: 'Phone',
+    offerId: offer.offerId,
+    proof: offer.challenge,
+    showsMatchNumber: true,
+  });
+  expect(claim.status).toBe(202);
+  const pending = (await claim.json()) as DevicePairingCodeRequestResponse;
+  expect(pending.status).toBe('pending');
   expect(
     (
       await h.post(
         `/api/pairing/requests/${pending.requestId}/confirm`,
         MASTER_CREDENTIAL,
+        { matchNumber: pending.matchNumber },
       )
     ).status,
   ).toBe(200);
   const exchange = (await (
-    await h.post('/.well-known/station/v1/pairing/exchange', undefined, {
+    await h.post(PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH, undefined, {
       offerId: offer.offerId,
       proof: offer.challenge,
       requestId: pending.requestId,
@@ -310,6 +326,97 @@ const mutations = (calls: string[][]) =>
   calls.filter((args) => args[0] === 'serve' && args[1] !== 'status');
 
 describe('reachability routes', () => {
+  test('an invitation on the published address issues access only after the exact matching number', async () => {
+    const h = createHarness();
+    const published = await h.post(
+      STATION_TAILNET_PUBLISH_PATH,
+      MASTER_CREDENTIAL,
+    );
+    expect(published.status).toBe(201);
+    const { origin } = (await published.json()) as { origin: string };
+
+    const createOffer = async () => {
+      const response = await h.post('/api/pairing/offers', MASTER_CREDENTIAL, {
+        endpoint: origin,
+        scope: PAIRING_SCOPE_ORCHESTRATION_READ,
+        approval: 'on-request',
+      });
+      expect(response.status).toBe(201);
+      return (await response.json()) as DevicePairingOffer;
+    };
+    const claim = (offer: DevicePairingOffer, showsMatchNumber?: true) =>
+      h.post(`${origin}${PUBLIC_DEVICE_PAIRING_REQUEST_PATH}`, undefined, {
+        deviceName: 'Phone',
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        showsMatchNumber,
+      });
+    const pending = async (offer: DevicePairingOffer) => {
+      const response = await claim(offer, true);
+      expect(response.status).toBe(202);
+      const receipt =
+        (await response.json()) as DevicePairingCodeRequestResponse;
+      expect(receipt.status).toBe('pending');
+      expect(receipt.matchNumber).toMatch(/^[0-9]{6}$/);
+      return receipt;
+    };
+    const decide = (requestId: string, matchNumber?: string) =>
+      h.post(`/api/pairing/requests/${requestId}/confirm`, MASTER_CREDENTIAL, {
+        matchNumber,
+      });
+    const exchange = (offer: DevicePairingOffer, requestId: string) =>
+      h.post(`${origin}${PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH}`, undefined, {
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        requestId,
+      });
+
+    const offer = await createOffer();
+    const oldClient = await claim(offer);
+    expect(oldClient.status).toBe(400);
+    expect(await oldClient.json()).toMatchObject({ error: 'update_required' });
+    const first = await pending(offer);
+    const listed = await h.request('/api/pairing/requests', {
+      headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` },
+    });
+    expect(listed.status).toBe(200);
+    const listedBody = await listed.json();
+    expect(listedBody).toMatchObject({
+      requests: [{ requestId: first.requestId }],
+    });
+    expect(listedBody).not.toHaveProperty('requests.0.matchNumber');
+    const early = await exchange(offer, first.requestId);
+    expect(early.status).toBe(409);
+    expect(await early.json()).toEqual({ error: 'request_not_confirmed' });
+    const blank = await decide(first.requestId);
+    expect(blank.status).toBe(400);
+    expect(await blank.json()).toMatchObject({
+      error: 'match_number_required',
+    });
+    const wrong = first.matchNumber === '000000' ? '000001' : '000000';
+    const mismatch = await decide(first.requestId, wrong);
+    expect(mismatch.status).toBe(409);
+    expect(await mismatch.json()).toEqual({ error: 'match_number_mismatch' });
+    expect((await decide(first.requestId, first.matchNumber)).status).toBe(409);
+    const denied = await exchange(offer, first.requestId);
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toEqual({
+      error: 'request_denied',
+      reason: 'match_mismatch',
+    });
+
+    const nextOffer = await createOffer();
+    const second = await pending(nextOffer);
+    expect((await decide(second.requestId, second.matchNumber)).status).toBe(
+      200,
+    );
+    const paired = await exchange(nextOffer, second.requestId);
+    expect(paired.status).toBe(200);
+    expect(await paired.json()).toMatchObject({
+      device: { name: 'Phone', scope: PAIRING_SCOPE_ORCHESTRATION_READ },
+    });
+  });
+
   test('the operator credential publishes on the first free port and never touches the other apps', async () => {
     const h = createHarness();
     const reply = await h.post(STATION_TAILNET_PUBLISH_PATH, MASTER_CREDENTIAL);

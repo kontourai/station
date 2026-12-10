@@ -107,6 +107,7 @@ export function ConnectionManagerModalContent({
   guardConnectionChange,
   checkCompatibility,
   initialPanel = 'list',
+  focusRequestId,
   listFooterContent,
   renderConnectionDetails,
   onConnectStation,
@@ -126,6 +127,7 @@ export function ConnectionManagerModalContent({
   onPairingSucceeded,
   onApprovalPending,
   onApprovalCancelled,
+  mismatchedRequestId,
   pairingRefusal,
   presentation = 'dialog',
   onOpenStep,
@@ -201,7 +203,7 @@ export function ConnectionManagerModalContent({
     // report failure.
     initialPanel === 'request-access' && !seededRequestAccessTarget
       ? 'list'
-      : initialPanel === 'pair-host' && !hasLocalStation
+      : initialPanel === 'pair-host' && !hasLocalStation && !focusRequestId
         ? 'list'
         : initialPanel,
   );
@@ -1125,9 +1127,10 @@ export function ConnectionManagerModalContent({
             const persisted = { ...pending, ...target };
             savePendingExchange(persisted);
             onApprovalPending(persisted);
-            onCloseRef.current();
+            return persisted;
           }}
           onApprovalCancelled={onApprovalCancelled}
+          mismatchedRequestId={mismatchedRequestId}
         />
       )}
 
@@ -1152,6 +1155,7 @@ export function ConnectionManagerModalContent({
             return persisted;
           }}
           onApprovalCancelled={onApprovalCancelled}
+          mismatchedRequestId={mismatchedRequestId}
         />
       )}
 
@@ -1174,6 +1178,7 @@ export function ConnectionManagerModalContent({
             return persisted;
           }}
           onApprovalCancelled={onApprovalCancelled}
+          mismatchedRequestId={mismatchedRequestId}
         />
       )}
 
@@ -1199,7 +1204,7 @@ export function ConnectionManagerModalContent({
 
       {/* #4519: a Station that cannot pair other devices says why here,
             instead of a pairing code its server would refuse. */}
-      {panel === 'pair-host' && pairingRefusal != null && (
+      {panel === 'pair-host' && pairingRefusal != null && !focusRequestId && (
         <div className="station-connect-panel" data-testid="pairing-refusal">
           <div className="station-connect-panel__intro">{pairingRefusal}</div>
           <div className="station-connect-footer">
@@ -1221,9 +1226,10 @@ export function ConnectionManagerModalContent({
         </div>
       )}
 
-      {panel === 'pair-host' && pairingRefusal == null && (
+      {panel === 'pair-host' && (pairingRefusal == null || focusRequestId) && (
         <HostDevicePairingPanel
-          quickPair
+          quickPair={!focusRequestId}
+          focusRequestId={focusRequestId}
           initialClientChannel={pairingClientChannel}
           apiBase={activeConnection?.url ?? window.location.origin}
           publicEndpoint={activeConnection?.url ?? window.location.origin}
@@ -1234,7 +1240,7 @@ export function ConnectionManagerModalContent({
           }
           request={authenticatedRequest}
           onReconnect={onReconnectLocalService}
-          onCancel={() => go(hostPairingReturnPanel)}
+          onCancel={focusRequestId ? onClose : () => go(hostPairingReturnPanel)}
         />
       )}
 
@@ -1308,7 +1314,9 @@ export function ConnectionManagerModalContent({
               id="station-connect-modal-title"
               className="station-connect-modal-title"
             >
-              {getConnectionManagerTitle(panel, !noCameraFound)}
+              {panel === 'pair-host' && focusRequestId
+                ? 'Review access request'
+                : getConnectionManagerTitle(panel, !noCameraFound)}
             </h2>
             {/*
              * station#4513: this subtitle and the footer's
