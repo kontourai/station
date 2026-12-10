@@ -235,6 +235,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'inboxStatus',
         'inboxOpen',
         'inboxSections',
+        'chatDetailsCollapsed',
         'projectSidebarCollapsed',
         'projectSidebarWidth',
         'deviceFoldBentView',

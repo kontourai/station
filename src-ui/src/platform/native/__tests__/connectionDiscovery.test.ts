@@ -152,6 +152,33 @@ describe('native LAN provider', () => {
     },
   );
 
+  it('connects an https-transport advertisement only at its app address, never its LAN address', async () => {
+    // A computer that accepts only local connections advertises its one HTTPS
+    // app address; the SRV port is that address's port, not a LAN listener.
+    const appOrigin = 'https://office.tail123.ts.net:8460';
+    const local = { ...station, transport: 'https', port: 8460 };
+    invoke.mockResolvedValue({
+      status: 'available',
+      candidates: [
+        { ...local, appOrigin },
+        { ...local, name: 'No hint' },
+        { ...local, name: 'Bad hint', appOrigin: 'https://192.168.1.23:8460' },
+        {
+          ...local,
+          name: 'HTTP hint',
+          appOrigin: 'http://office.tail123.ts.net',
+        },
+      ],
+    });
+    const result = await discoverConnectionCandidates();
+    expect(result.candidates.map(({ name, url }) => ({ name, url }))).toEqual([
+      { name: 'Office Station', url: appOrigin },
+    ]);
+    expect(
+      result.candidates.some((candidate) => candidate.url.includes('192.168.')),
+    ).toBe(false);
+  });
+
   it('requires a valid resolved LAN endpoint even with an HTTPS app-origin hint', async () => {
     const appOrigin = 'https://office.tail123.ts.net';
     invoke.mockResolvedValue({

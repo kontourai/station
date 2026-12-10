@@ -15,6 +15,11 @@
       "exempt": "person-only",
       "reason": "A person explicitly selects Station tools for the canonical Agent; agent tools cannot grant themselves this selection."
     },
+    "host-endpoint-check": {
+      "route": "POST /api/pairing/endpoint-check",
+      "exempt": "person-only",
+      "reason": "Connect a device checks an address a person typed before making a pairing code; `station environment offer --tailscale` checks the address it publishes."
+    },
     "host-reachability-publish": {
       "route": "POST /api/pairing/reachability/tailnet",
       "exempt": "person-only",

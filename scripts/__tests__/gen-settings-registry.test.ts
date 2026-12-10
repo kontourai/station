@@ -258,6 +258,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'default-max-turns': 'station',
   'default-max-output-tokens': 'station',
   'default-chat-font-size': 'station',
+  'chat-return-behavior': 'device',
   'chat-title-model': 'station',
   'terminal-history': 'station',
   'terminal-history-location': 'station',

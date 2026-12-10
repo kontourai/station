@@ -18,6 +18,10 @@ const state = vi.hoisted(() => ({
   update: { mutate: vi.fn(), isPending: false, isError: false },
   provenance: {} as Record<string, unknown>,
 }));
+const openConnectionsModal = vi.hoisted(() => vi.fn());
+vi.mock('../../../lib/connectionModalEvents', () => ({
+  openConnectionsModal,
+}));
 vi.mock('@kontourai/station-sdk', () => ({
   useConfigQuery: () => state.query,
   useConfigProvenanceQuery: () => ({ data: state.provenance }),
@@ -42,6 +46,8 @@ it('names the Station, shows saved opt-in apart from loopback-only status, and s
     'Configure a LAN listener.',
   );
   expect(screen.getByText(/same Wi-Fi see it in their list/)).toBeTruthy();
+  // A listener reachable on the LAN shares no tailnet address.
+  expect(screen.queryByText(/tailnet address/)).toBeNull();
   fireEvent.click(toggle);
   expect(state.update.mutate).toHaveBeenCalledWith({
     lanDiscoveryEnabled: false,
@@ -103,4 +109,55 @@ it('says nothing about its status when it is Off, or On and found', () => {
   } as never;
   render(<NearbyDiscovery stationName="Studio Mac" />);
   expect(screen.queryByRole('status')).toBeNull();
+});
+
+it('says a computer that only accepts local connections can’t be reached directly, On or Off, and offers Connect a device', () => {
+  for (const lanDiscoveryEnabled of [false, true]) {
+    state.query.data = {
+      lanDiscoveryEnabled,
+      lanDiscoveryStatus: lanDiscoveryEnabled
+        ? {
+            state: 'loopback-only',
+            message: 'Server sentence.',
+            localOnly: true,
+          }
+        : { state: 'disabled', message: 'Discovery is off.', localOnly: true },
+    } as never;
+    const view = render(<NearbyDiscovery stationName="Studio Mac" />);
+    expect(screen.getByRole('status').textContent).toBe(
+      'This computer only accepts local connections, so nearby devices can’t reach it directly.',
+    );
+    // Its consent wording names what turning it on may share, and where.
+    expect(
+      screen.getByText(
+        /may share this computer’s tailnet address with the local network, on any Wi-Fi it joins\./,
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a device' }));
+    expect(openConnectionsModal).toHaveBeenLastCalledWith({
+      mode: 'pair-host',
+    });
+    view.unmount();
+  }
+  expect(openConnectionsModal).toHaveBeenCalledTimes(2);
+});
+
+it('names the HTTPS app address nearby devices are pointed to', () => {
+  state.query.data = {
+    lanDiscoveryEnabled: true,
+    lanDiscoveryStatus: {
+      state: 'published-app-origin',
+      message: 'Server sentence.',
+      appOrigin: 'https://studio.example.ts.net:8460',
+      localOnly: true,
+      serviceName: 'Studio',
+      addresses: ['192.0.2.4'],
+      port: 8460,
+    },
+  } as never;
+  render(<NearbyDiscovery stationName="Studio Mac" />);
+  expect(screen.getByRole('status').textContent).toBe(
+    'Nearby devices are pointed to https://studio.example.ts.net:8460 (they must be on your tailnet).',
+  );
+  expect(screen.queryByRole('button', { name: 'Connect a device' })).toBeNull();
 });
