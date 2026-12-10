@@ -8,7 +8,10 @@ import { Button } from '../components/Button';
 import { SkeletonList } from '../components/state';
 import { useConfig } from '../contexts/ConfigContext';
 import type { NavigationView } from '../types';
-import { RequiredSlotHost } from '../workspace-panes/RequiredSlotHost';
+import {
+  RequiredSlotDefault,
+  RequiredSlotHost,
+} from '../workspace-panes/RequiredSlotHost';
 import { WorkspacePaneFrame } from '../workspace-panes/WorkspacePaneFrame';
 import { selectClientWorkspacePaneRenderer } from '../workspace-panes/workspacePaneRendererSelection';
 import {
@@ -160,7 +163,11 @@ export function HomeView({
                     >
                       <HomeRolePane
                         grant={status.grant}
-                        builtinHome={builtinHome}
+                        builtinHome={
+                          <RequiredSlotDefault slot="home">
+                            {builtinHome}
+                          </RequiredSlotDefault>
+                        }
                         onRevoke={revoke}
                       />
                     </Suspense>

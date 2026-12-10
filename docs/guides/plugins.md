@@ -218,33 +218,27 @@ resolver returns `safeMode: true` when the default is unavailable. The
 the actual Home and Inbox/Chat modules and checks Home's built-in renderer
 selection before the plugin registry opens. A failed import or unavailable
 default opens Safe mode. Home is the working layout when a project has no
-usable layout. An empty project list is a valid Home state. Default render errors reach
-[WorkspacePaneFrame](../../src-ui/src/workspace-panes/WorkspacePaneFrame.tsx),
-which retains Retry, failure details and the pane's Close/Minimize actions.
-Home's Close returns to its continuation, or Settings when none is available.
-The [renderer diagnostic channel](../../src-ui/src/workspace-panes/requiredSlotRecovery.tsx)
-reports `{ slot, defaultFiller, reason }` for selection refusal and after
-three default boundary catches in the same pane occurrence, including render,
-layout-effect, passive-effect and update failures. Chat’s Close clears the
-conversation and remounts empty Chat; if that remount crashes it counts too.
-Home’s Close navigates away. The third catch emits once per slot and occurrence.
-Healthy renders, elapsed time, and conversation changes do not reset the count.
-Removing an occurrence from the host document, or switching the host to another
-document, prunes its history. A standalone frame retains history until that
-frame unmounts. Chat placements without a pane frame report no repeated-render
-diagnostic.
-Even after that diagnostic, the frame keeps its recovery actions.
+usable layout. An empty project list is a valid Home state. The
+[shell render boundary](../../src-ui/src/app-shell/RequiredSlotRenderRecovery.tsx)
+keeps **Retry**, failure details and available pane actions when a built-in
+surface fails. When two explicit retries of the same failure sequence fail,
+the shell reloads a clean document at `/safe-mode`. A successful render
+clears the sequence. **Close** ends the sequence. Home returns to its
+continuation or Settings, and Chat can clear the failed conversation. Other
+panes and Home overrides keep their own recovery.
 
-In-page plugins share the renderer realm. The boot check reads its own
-module and selection results independently of pane diagnostics and DOM
-events. Pane render failures, including repeated failures after mounting,
-retain their local recovery actions.
+In-page plugins share the renderer realm. The shell checks failure state
+inside the built-in boundary and counts browser-trusted activation of its
+Retry button. Window events, renderer diagnostics and scripted clicks cannot
+start, advance or reset that sequence. The clean recovery document is the
+isolation boundary.
 
 Boundary and read-through migration proof lives in
 [`required-slots.test.ts`](../../src-server/routes/plugins/__tests__/required-slots.test.ts).
-Component tests cover fallback, recovery signaling and the actual Home and
-Chat caller wiring. These tests do not qualify bundled-plugin extraction,
-independent security review or hosted release behavior.
+Component tests cover the Home and Chat caller wiring. The
+[Chromium journeys](../../tests/shell-safe-mode.spec.ts) cover the legacy
+Home grant, the live override and recovery with zero plugin bundle requests.
+Bundled Home and Inbox/Chat extraction remains tracked in #3010 and #3011.
 
 ### Safe mode
 

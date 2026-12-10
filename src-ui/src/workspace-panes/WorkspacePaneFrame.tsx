@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { RequiredSlotFailureContext } from '../app-shell/RequiredSlotRenderRecovery';
 import { RequiredSlotRecoveryFrame } from './requiredSlotRecovery';
 import {
   WorkspacePaneFailure,
@@ -188,7 +189,9 @@ export function WorkspacePaneFrame({
           return recovered;
         }}
       >
-        {children}
+        <RequiredSlotFailureContext.Provider value={readFailureContext}>
+          {children}
+        </RequiredSlotFailureContext.Provider>
       </WorkspacePaneErrorBoundary>
     </RequiredSlotRecoveryFrame>
   );

@@ -230,3 +230,19 @@ test('entering Safe mode after plugin admission replaces the document', async ()
   expect(admission.shellAdmitsPluginBundles()).toBe(false);
   expect(screen.queryByRole('heading', { name: 'Safe mode' })).toBeNull();
 });
+
+test('renderer failure diagnostics have no authority over shell admission', async () => {
+  const { reportRequiredSlotFailure } = await import(
+    '../../workspace-panes/requiredSlotRecovery'
+  );
+  renderShell();
+  const draft = await screen.findByRole('textbox', { name: 'Draft' });
+  expect(admission.shellAdmitsPluginBundles()).toBe(true);
+
+  reportRequiredSlotFailure('home', 'unavailable');
+  reportRequiredSlotFailure('chat', 'repeated-render-failure');
+
+  expect(mocks.replace).not.toHaveBeenCalled();
+  expect(screen.getByRole('textbox', { name: 'Draft' })).toBe(draft);
+  expect(admission.shellAdmitsPluginBundles()).toBe(true);
+});
