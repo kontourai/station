@@ -1961,18 +1961,17 @@ export function NewChatModal({
       handleSelect(draftAgent, { composer: true, another: true });
   };
   const shortcutRegistry = useOptionalShortcutRegistry();
-  const startAnotherShortcut = shortcutRegistry?.getDisplay(
+  const startAnotherChord = shortcutRegistry?.getDisplay(
     START_ANOTHER_SHORTCUT,
   );
-  const startAnotherAriaShortcut =
-    startAnotherShortcut && startAnotherShortcut !== 'Not set'
-      ? startAnotherShortcut
-          .replace('⌘', 'Meta+')
-          .replace('⌃', 'Control+')
-          .replace('⇧', 'Shift+')
-          .replace('⌥', 'Alt+')
-          .replace('Ctrl+', 'Control+')
-      : undefined;
+  const startAnotherShortcut =
+    startAnotherChord === 'Not set' ? undefined : startAnotherChord;
+  const startAnotherAriaShortcut = startAnotherShortcut
+    ?.replace('⌘', 'Meta+')
+    .replace('⌃', 'Control+')
+    .replace('⇧', 'Shift+')
+    .replace('⌥', 'Alt+')
+    .replace('Ctrl+', 'Control+');
   const chooseContext = (value: string) => {
     contextSelectionTouchedRef.current = true;
     setContextChosen(true);
@@ -2767,6 +2766,7 @@ export function NewChatModal({
                       key: 'start-another',
                       label: 'Send and start another',
                       shortcut: startAnotherShortcut,
+                      ariaKeyShortcuts: startAnotherAriaShortcut,
                       disabled: !canStartAnother,
                       onSelect: sendAndStartAnother,
                     },

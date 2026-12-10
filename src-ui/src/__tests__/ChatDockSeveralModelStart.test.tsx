@@ -816,6 +816,10 @@ test('the phone menu starts a chat by keyboard and waits for a tap to focus the 
   const action = await screen.findByRole('menuitem', {
     name: /Send and start another/,
   });
+  const mac = navigator.platform.toUpperCase().includes('MAC');
+  expect(action.getAttribute('aria-keyshortcuts')).toBe(
+    mac ? 'Meta+Shift+Enter' : 'Control+Shift+Enter',
+  );
   if (document.activeElement !== action) await keyboard.keyboard('{ArrowDown}');
   expect(document.activeElement).toBe(action);
   await keyboard.keyboard('{Enter}');

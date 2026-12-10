@@ -26,10 +26,13 @@ export function startEffort(options?: Record<string, unknown>) {
 }
 
 export function comparisonModelEffort(
-  chat?: Pick<ChatUIState, 'startComparison' | 'requestedProviderOptions'>,
+  chat?: Pick<
+    ChatUIState,
+    'startComparison' | 'requestedProviderOptions' | 'providerOptions'
+  >,
 ) {
   return chat?.startComparison
-    ? (startEffort(chat.requestedProviderOptions) ?? '')
+    ? (startEffort(chat.requestedProviderOptions ?? chat.providerOptions) ?? '')
     : undefined;
 }
 
