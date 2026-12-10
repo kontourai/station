@@ -2,6 +2,7 @@ import { ChatHttpError } from '@kontourai/station-sdk/client';
 import { describe, expect, test } from 'vitest';
 import {
   describeReadFailure,
+  describeReadFailureDetail,
   READ_FAILURE_FALLBACK,
   READ_FAILURE_UNREACHABLE,
   READ_FAILURE_UNREADABLE,
@@ -74,5 +75,23 @@ describe('describeReadFailure', () => {
     expect(describeReadFailure(new TypeError('agents is not iterable'))).toBe(
       READ_FAILURE_FALLBACK,
     );
+  });
+});
+
+describe('describeReadFailureDetail', () => {
+  test('says nothing when Station named no cause, so the filler is not drawn under a Retry', () => {
+    expect(
+      describeReadFailureDetail(new Error('skills read failed')),
+    ).toBeUndefined();
+    expect(describeReadFailureDetail('boom')).toBeUndefined();
+  });
+
+  test('says what Station could say, the same words describeReadFailure gives', () => {
+    const refused = new ChatHttpError(403, 'insufficient_scope');
+    expect(describeReadFailureDetail(refused)).toBe(
+      describeReadFailure(refused),
+    );
+    const outage = new TypeError('Failed to fetch');
+    expect(describeReadFailureDetail(outage)).toBe(READ_FAILURE_UNREACHABLE);
   });
 });

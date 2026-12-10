@@ -145,7 +145,7 @@ function InstallPreviewBody({
     >
       <div className="plugins__modal-header">
         <h3 id="install-preview-title" className="plugins__modal-title">
-          {reinstall ? 'Reinstall from source' : 'Install Preview'}
+          {reinstall ? 'Reinstall from source' : 'Install preview'}
         </h3>
         <ResponsiveDialogCloseButton
           onClick={onClose}
@@ -414,8 +414,8 @@ function InstallPreviewBody({
               : installPending
                 ? 'Installing…'
                 : resetData
-                  ? 'Confirm Install with New Data'
-                  : 'Confirm Install'}
+                  ? 'Install with new data'
+                  : 'Install'}
           </button>
         </ResponsiveSurfaceActions>
       </div>

@@ -52,14 +52,15 @@ Its answer arrives in the same room with the Task brief attached, and the
 
 ### 6. Answer from your phone
 
-Open the Station name at the top of the computer’s window and choose
-**Connect a device**. If the dialog offers a pairing code, scan it with the
-phone app. Otherwise open the Station’s address in the phone’s browser, choose
-**Other ways to connect**, then **Enter Station address** and **Request
-access**. Under **Notifications** on the computer, choose **Review** and
-approve the phone. Open the Task on the phone, write a reply and send it; the
-room on the computer shows it. [Connect your phone](#connect-your-phone) has
-the address options and the approval steps.
+Open the Station menu (the Station name at the top of the computer’s window)
+and choose **Connect a device**. It shows a QR code, the app it opens (for
+example **Opens Station Nightly**), and a pairing code. Scan the QR code with
+the phone’s Camera app: the Station app opens and asks you to confirm. Without
+the app, open the address shown under the code in the phone’s browser and type
+the code there. When the computer has no address a phone can reach, the dialog
+says so instead of showing a code; [Connect your phone](#connect-your-phone)
+has the address options. Open the Task on the phone, write a reply and send
+it; the room on the computer shows it.
 
 ### How a turn works
 
@@ -195,17 +196,26 @@ Your computer runs Station and the agents. Your phone connects to it to read
 replies, continue chats, and review work. Start on your computer:
 
 1. Install and launch Station there using the options below.
-2. Open the Station name at the top of the computer’s window and choose
-   **Connect a device**. Station opens straight to a pairing code on a reachable
-   HTTPS address, and lists any other HTTPS addresses to switch to.
-   **Connect a device** on the Station page (open it from **Settings →
-   Devices**) opens the same screen. Any of your own
-   paired devices with full access can do this, not only the computer. If your
-   organization's policy allows only this computer to connect, these are
-   turned off and say so.
-3. On a new phone, open Station and choose **Scan pairing QR code**. Scan the
-   invitation from the computer. **Enter a pairing code** is available if the
-   camera cannot be used. Keep the computer running.
+2. Open the Station menu (the Station name at the top of the computer’s
+   window) and choose **Connect a device**. Station opens straight to a QR
+   code and a pairing code on a reachable HTTPS address, and lists any other
+   HTTPS addresses to switch to. Under the QR code it says which phone app the
+   code opens (**Opens Station** or **Opens Station Nightly**); **Change**
+   picks the other one. A Nightly computer, and a browser on a Nightly
+   Station, start on Station Nightly. **Connect a device** on the Station page
+   (**Station menu → Manage Station → Devices with access**) opens the same
+   screen. Any of your own paired devices with full access can do this, not
+   only the computer. If your organization's policy allows only this computer
+   to connect, these are turned off and say so.
+3. On the phone, scan the QR code with the **Camera** app and tap the Station
+   link it shows. The Station app opens and asks you to confirm. A new phone's
+   welcome screen explains these steps first, then offers **Enter a pairing
+   code**: type the code and the Station address shown under the QR code.
+   Station's own scanner (**Scan a QR code**) and **Find nearby Stations** are
+   below it. Keep the computer running.
+4. The phone says what it may do on the Station. It is listed under **Devices
+   with access** on the computer (and in the desktop tray), where **Remove**
+   ends its access.
 
 Scanning a pairing code on the phone needs a reachable HTTPS address, such as
 the computer's Tailscale HTTPS address, which Station lists first when it is
@@ -262,13 +272,13 @@ TestFlight testers. Without one of those, open the Station's reachable address
 or choose **No code? Ask for access** to ask someone at the computer to approve
 this browser.
 
-A browser opened with the host's one-time sign-in link can create invitations
-and manage paired devices. Choose Read-only, Standard or Full device access
-before creating the invitation. When the phone requests access, review the
-device and type the six digits shown on the phone. The same approval applies
-when you make the Station reachable on your tailnet.
-Cancel an unused invitation to prevent it being redeemed. Revoking a paired
-device removes access it already received.
+A browser opened with the computer's one-time sign-in link can create
+invitations and manage the devices with access. Choose Read-only, Standard or
+Full device access under **More options** before creating the invitation. When
+the phone requests access, review the device and type the six digits shown on
+the phone. The same approval applies when you make the Station reachable on
+your tailnet. Cancel an unused invitation to prevent it being redeemed.
+Removing a device ends access it already received.
 
 From a terminal, run `station-nightly environment offer` on the computer
 running Station Nightly, whether the desktop app or `station-nightly start`
@@ -296,8 +306,8 @@ see [Connections](https://github.com/kontourai/station/blob/main/docs/guides/con
 for remote access. A pairing code grants access; it does not create a network route.
 
 If you have no Station yet, install and open it on your computer using the
-options below. The phone's connection manager offers QR scanning, pairing-code
-entry and **Connect a Station** for a host address. Broker route setup is a
+options below. The phone's connection manager offers **Scan a QR code**,
+**Enter a pairing code** and **Connect a Station** for a Station’s address. Broker route setup is a
 separate advanced option. You can start with an ordinary chat; custom Agents,
 remote tasks, and layouts are optional.
 
@@ -1119,7 +1129,11 @@ a chip in the dock header. The app header keeps connection health, the drawer, a
 for creating a project, including a short first-project prompt when empty.
 
 On a phone, pull down from the top of Chats, Home’s **Recent work**, or the
-Project **Tasks** list. Release when the ring fills. Use **Refresh chats** in **Actions for Chats** or the refresh button beside **Recent work** on Home. A floating status pill shows what’s refreshing.
+Project **Tasks** list. Release when the ring fills. Use **Refresh chats** in **Actions for Chats** or the refresh button beside **Recent work** on Home. The list's header says only that it is refreshing, then that it is updated. In
+the dock that status is an icon with a tooltip, and on a phone Home’s and
+Project tasks’ headers show the icon too. The header never says a failure. When
+a refresh fails, the rows stay under a note with their age and **Refresh** (**From 4:52 PM · Refresh**);
+while the device is offline the note reads **Offline · from 4:52 PM**.
 
 Each chat appears once in Chats and on Home, under the group its status puts it
 in. When this device sent a message whose delivery Station can't confirm, the
@@ -1338,7 +1352,8 @@ server; a separately installed server keeps its own update and restart steps.
 The app's download policy is in the panel; server policies remain in Settings.
 
 Toasts report short outcomes. Hovering, focusing, or opening their details pauses
-the reading time, as does leaving the app. Extra messages wait behind **View all**.
+the reading time, as does leaving the app. A desktop shows two at a time and a phone
+one; the rest wait behind one row, **{n} more · View all**, with **Dismiss all**.
 **Notifications** includes recent local messages and a clear action, separately
 from the server-backed attention inbox. Only messages explicitly approved for safe
 recall survive a reload, on this device and for the selected Station. Actions and
@@ -1805,9 +1820,10 @@ Each conversation is filed under a Project by the folder it ran in:
    repository takes that same subfolder in every worktree.
 3. Otherwise, **No project**. These conversations have no Project assignment.
 
-Rows can show **Directory · …/parent/folder** when a working folder is recorded
-without a Project label. The label provides folder context and leaves Project
-membership unchanged. A reopened delegated chat can show **CLI (reported)**
+Rows can show a folder mark and the folder's own name, or **Chat workspace** for
+a folder Station made for the chat, when a working folder is recorded without a
+Project label. The label provides folder context and leaves Project membership
+unchanged. A reopened delegated chat can show **CLI (reported)**
 when Station's accepted start receipt records a CLI caller.
 
 When a Project gives each chat its own worktree, Station keeps that worktree

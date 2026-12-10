@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { PairedDevice } from '@kontourai/station-contracts';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import {
   act,
   fireEvent,
@@ -303,9 +304,12 @@ describe('PairedDevicesPanel', () => {
     });
     renderPanel();
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Remove Pixel 9' }),
-    );
+    const remove = await screen.findByRole('button', {
+      name: 'Remove Pixel 9',
+    });
+    // The word Station › Devices with access shows too.
+    expect(remove.textContent).toBe(PAIRING_LABELS.removeDevice);
+    fireEvent.click(remove);
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));

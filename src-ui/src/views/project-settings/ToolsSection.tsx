@@ -157,7 +157,7 @@ export function ToolsSection({
         <Skeleton variant="line" />
       ) : integrations.isError ? (
         <ErrorState
-          title="Could not load tools"
+          title="Couldn't load tools"
           action={
             <Button onClick={() => void integrations.refetch()}>Retry</Button>
           }

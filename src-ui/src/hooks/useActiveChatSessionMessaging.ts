@@ -388,6 +388,10 @@ export function useSendMessage(
     namespace: experienceNamespace,
     status: experienceAuthorityStatus,
   };
+  // The preferences as the latest render holds them: a first send that waited
+  // for a save reads these, not the ones its closure was made with.
+  const accountPreferencesRef = useRef(accountPreferences);
+  accountPreferencesRef.current = accountPreferences;
   const sendMessage = useCallback(
     async (
       sessionId: string,
@@ -577,20 +581,41 @@ export function useSendMessage(
         !currentState?.conversationId &&
         !currentState?.orchestrationSessionStarted &&
         !options?.dispatch;
+      // The selected model already travels on this send. Pending picker
+      // history alone need not delay Start for the saved account settings.
+      const preferencesSaving =
+        accountPreferences.status !== 'loading' &&
+        accountPreferences.status !== 'error' &&
+        (accountPreferences.savingNonPickerPreferences ??
+          accountPreferences.saving);
+      let savedInTime = true;
+      // What this send starts from: the closure's own, unless it waited. After
+      // a wait the settled preferences and the authority as they are now decide
+      // the first dispatch, never the ones from before the save.
+      let prefs = accountPreferencesRef.current;
+      let authority = authorityRef.current;
+      if (firstInteractiveSend && !remote && preferencesSaving) {
+        savedInTime = (await accountPreferences.whenSaved?.()) ?? false;
+        prefs = accountPreferencesRef.current;
+        authority = authorityRef.current;
+        // The chat may have changed while the save settled.
+        currentState =
+          activeChatsStore.getSnapshot()[sessionId] ?? currentState;
+      }
       if (
         firstInteractiveSend &&
         !remote &&
-        (accountPreferences.status === 'loading' ||
-          accountPreferences.status === 'error' ||
-          accountPreferences.saving)
+        (prefs.status === 'loading' || prefs.status === 'error' || !savedInTime)
       ) {
         addEphemeralMessage(sessionId, {
           role: 'system',
           endsWhen: 'next-send',
           content:
-            accountPreferences.status === 'error'
-              ? 'Account preferences could not be loaded. Reload saved preferences in Settings before starting this chat.'
-              : 'Wait for account preferences to finish loading or saving before starting this chat.',
+            prefs.status === 'error'
+              ? "Couldn't load your account preferences. Reload saved preferences in Settings before starting this chat."
+              : prefs.status === 'loading'
+                ? 'Wait for account preferences to finish loading before starting this chat.'
+                : 'Station couldn’t confirm your preferences were saved yet. Start again once they are.',
         });
         return false;
       }
@@ -636,9 +661,9 @@ export function useSendMessage(
             : !experienceDraft ||
                 options.skillExperienceDraft !== experienceDraft
               ? 'Visual skill inputs changed while preparing this message. Review them and send again; your current draft has not been sent.'
-              : experienceAuthorityStatus !== 'verified' ||
-                  !experienceNamespace ||
-                  experienceDraft?.namespace !== experienceNamespace ||
+              : authority.status !== 'verified' ||
+                  !authority.namespace ||
+                  experienceDraft?.namespace !== authority.namespace ||
                   experienceDraft.apiBase !== apiBase ||
                   !options.experienceRequestScope?.isCurrent() ||
                   options.experienceRequestScope.apiBase !== apiBase
@@ -824,10 +849,7 @@ export function useSendMessage(
           options?.onAdmission?.('not-invoked');
           return false;
         }
-        if (
-          !experienceNamespace ||
-          experienceAuthorityStatus === 'unavailable'
-        ) {
+        if (!authority.namespace || authority.status === 'unavailable') {
           addEphemeralMessage(sessionId, {
             role: 'system',
             endsWhen: 'dismissed',
@@ -846,7 +868,7 @@ export function useSendMessage(
             inboxRequestScope.apiBase === apiBase
               ? inboxRequestScope
               : undefined;
-          if (experienceAuthorityStatus !== 'verified' && !usableInboxScope)
+          if (authority.status !== 'verified' && !usableInboxScope)
             throw new Error('Station authority is unavailable.');
           const requestOptions = usableInboxScope
             ? { requestScope: usableInboxScope }
@@ -854,7 +876,7 @@ export function useSendMessage(
               ? { requestScope: requestScope }
               : {};
           const authorityIsCurrent = () =>
-            authorityRef.current.namespace === experienceNamespace &&
+            authorityRef.current.namespace === authority.namespace &&
             authorityRef.current.status !== 'unavailable' &&
             (!usableInboxScope || usableInboxScope.isCurrent()) &&
             (!requestScope || requestScope.isCurrent());
@@ -1034,20 +1056,17 @@ export function useSendMessage(
         const personalDefault =
           (!agentDefault || agentDefault === 'connection-default') &&
           approvalModeKnobSupported(approvalEngine, acp?.control)
-            ? personalApprovalMode(
-                accountPreferences.data?.values,
-                approvalEngine,
-              )
+            ? personalApprovalMode(prefs.data?.values, approvalEngine)
             : undefined;
         if (personalDefault) {
           currentState = {
             ...currentState,
             queuedApprovalMode: personalDefault,
-            queuedApprovalDefaultNamespace: experienceNamespace ?? undefined,
+            queuedApprovalDefaultNamespace: authority.namespace ?? undefined,
           };
           updateChat(sessionId, {
             queuedApprovalMode: personalDefault,
-            queuedApprovalDefaultNamespace: experienceNamespace ?? undefined,
+            queuedApprovalDefaultNamespace: authority.namespace ?? undefined,
           });
         }
       }
@@ -1332,7 +1351,7 @@ export function useSendMessage(
         const carriedApprovalPick = currentState?.queuedApprovalMode;
         // Use a hint on hosts that support the personal layer. Keep the
         // carried-pick fallback for the original engine overrides on older hosts.
-        const values = accountPreferences.data?.values;
+        const values = prefs.data?.values;
         const hasExpandedApprovalDefaults =
           values?.interactiveApprovalDefault !== undefined ||
           ADDITIONAL_INTERACTIVE_APPROVAL_ENGINES.some(
@@ -1351,7 +1370,7 @@ export function useSendMessage(
                 queryClient.getQueryData(
                   projectChatDefaultsQueryKey(
                     requestScope,
-                    experienceNamespace ?? undefined,
+                    authority.namespace ?? undefined,
                     currentState.projectSlug,
                   ),
                 ) === null
@@ -2366,10 +2385,11 @@ export function useSendMessage(
     },
     [
       addEphemeralMessage,
-      accountPreferences.data,
       accountPreferences.requestScope,
       accountPreferences.status,
       accountPreferences.saving,
+      accountPreferences.savingNonPickerPreferences,
+      accountPreferences.whenSaved,
       managedCeiling,
       experienceNamespace,
       experienceAuthorityStatus,

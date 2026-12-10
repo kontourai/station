@@ -219,9 +219,11 @@ const acpFixtureRoot = new URL(
 /** Register a process through Station so readiness comes from its real ACP handshake. */
 export const testWithReadyEngine = authenticatedTest.extend<{
   readyEngine: AgentConnectionRecord;
+  readyEngineArguments: string[];
 }>({
+  readyEngineArguments: [[], { option: true }],
   readyEngine: [
-    async ({ authenticatedRequest }, use) => {
+    async ({ authenticatedRequest, readyEngineArguments }, use) => {
       const suffix = randomUUID();
       const id = `e2e-agent-engine-${suffix}`;
       const name = `E2E fixture engine ${suffix.slice(0, 8)}`;
@@ -237,6 +239,7 @@ export const testWithReadyEngine = authenticatedTest.extend<{
               fileURLToPath(
                 new URL('acp-engine-profiles/kiro.json', acpFixtureRoot),
               ),
+              ...readyEngineArguments,
             ],
           },
         });
@@ -332,15 +335,18 @@ export async function ensureChatDockOpen(page: Page): Promise<void> {
   const expand = page.getByRole('button', {
     name: /^(?:Expand chat(?: dock)?|Full screen chat|Show Chat)$/,
   });
-  const collapse = page.getByRole('button', {
-    name: /^(?:Collapse chat(?: dock)?|Hide Chat|Restore chat size)$/,
-  });
+  const openControl = page
+    .getByRole('button', {
+      name: /^(?:Collapse chat(?: dock)?|Hide Chat|Restore chat size)$/,
+    })
+    .filter({ visible: true })
+    .first();
   // One button whose name flips with the dock's state. The product can open
   // the dock itself (a chat start) after `expand` resolves and before the
   // click lands; the click then hits "Hide Chat" and closes it (#4175). So the
   // state is read again after every click instead of from one look.
   await expect(async () => {
-    if (!(await collapse.isVisible()) && (await expand.isVisible())) {
+    if (!(await openControl.isVisible()) && (await expand.isVisible())) {
       try {
         await expand.click({ timeout: 2_000 });
       } catch (error) {
@@ -348,7 +354,7 @@ export async function ensureChatDockOpen(page: Page): Promise<void> {
         if (!(error instanceof errors.TimeoutError)) throw error;
       }
     }
-    await expect(collapse).toBeVisible({ timeout: 1_000 });
+    await expect(openControl).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 10_000 });
 }
 

@@ -203,9 +203,10 @@ test.describe('ACP + Project Context', () => {
   }) => {
     await seedRoutes(page);
     await page.goto('/agents');
-    const kiroRow = page.getByRole('button', { name: /^Kiro Ready$/ });
+    const kiroRow = page.getByRole('button', { name: 'Kiro', exact: true });
     await expect(kiroRow).toBeVisible({ timeout: 5000 });
     await expect(kiroRow.getByText('Kiro', { exact: true })).toHaveCount(1);
+    await expect(kiroRow.getByText('Ready', { exact: true })).toBeVisible();
     await expect(kiroRow).not.toContainText('ACP');
   });
 
@@ -214,7 +215,7 @@ test.describe('ACP + Project Context', () => {
   }) => {
     await seedRoutes(page);
     await page.goto('/agents');
-    await page.getByRole('button', { name: /^Kiro Ready$/ }).click();
+    await page.getByRole('button', { name: 'Kiro', exact: true }).click();
     await page
       .getByRole('button', { name: 'Configure in Customize', exact: true })
       .click();

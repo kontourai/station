@@ -1022,3 +1022,106 @@ test('a pin write that fails reports false, and never true', async () => {
   );
   view.unmount();
 });
+
+function WaitProbe({ waitMs }: { waitMs?: number }) {
+  const account = useAccountPreferences();
+  const [answer, setAnswer] = useState('none');
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() =>
+          account.save({ customizePinOp: { op: 'pin', id: 'tools' } })
+        }
+      >
+        Save a pin
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          void account
+            .whenSaved?.(waitMs)
+            .then((settled) => setAnswer(String(settled)))
+        }
+      >
+        Wait for saves
+      </button>
+      <output aria-label="Waited">{answer}</output>
+      <output aria-label="Saving">{String(account.saving)}</output>
+    </>
+  );
+}
+
+function waitTree(qc: QueryClient, waitMs?: number) {
+  return (
+    <QueryClientProvider client={qc}>
+      <AccountPreferencesProvider>
+        <WaitProbe waitMs={waitMs} />
+      </AccountPreferencesProvider>
+    </QueryClientProvider>
+  );
+}
+
+test('whenSaved resolves at once when no preference write is in flight', async () => {
+  fixture.get.mockReset().mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: [] },
+  });
+  const view = render(waitTree(client()));
+  await waitFor(() => expect(screen.getByLabelText('Saving')).toBeTruthy());
+  fireEvent.click(screen.getByRole('button', { name: 'Wait for saves' }));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Waited').textContent).toBe('true'),
+  );
+  view.unmount();
+});
+
+test('whenSaved holds a caller until the write in flight settles, saved or refused', async () => {
+  fixture.get.mockReset().mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: [] },
+  });
+  let finish!: (value: AccountPreferencesView) => void;
+  fixture.patch.mockReset().mockImplementationOnce(
+    () =>
+      new Promise<AccountPreferencesView>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const view = render(waitTree(client()));
+  await waitFor(() => expect(screen.getByLabelText('Saving')).toBeTruthy());
+  fireEvent.click(screen.getByRole('button', { name: 'Save a pin' }));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Saving').textContent).toBe('true'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Wait for saves' }));
+  // Still held while the write is in flight.
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  expect(screen.getByLabelText('Waited').textContent).toBe('none');
+  await act(async () => {
+    finish({ schemaVersion: 1, values: { customizePins: ['tools'] } });
+  });
+  await waitFor(() =>
+    expect(screen.getByLabelText('Waited').textContent).toBe('true'),
+  );
+  view.unmount();
+});
+
+test('whenSaved gives up, saying so, when the write does not settle in time', async () => {
+  fixture.get.mockReset().mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: [] },
+  });
+  fixture.patch.mockReset().mockImplementationOnce(() => new Promise(() => {}));
+  const view = render(waitTree(client(), 80));
+  await waitFor(() => expect(screen.getByLabelText('Saving')).toBeTruthy());
+  fireEvent.click(screen.getByRole('button', { name: 'Save a pin' }));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Saving').textContent).toBe('true'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Wait for saves' }));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Waited').textContent).toBe('false'),
+  );
+  view.unmount();
+});

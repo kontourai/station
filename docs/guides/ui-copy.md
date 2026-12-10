@@ -49,6 +49,25 @@ of telling the user what happened.
 7. **Don't anthropomorphize system behavior.** A label for reported model
    reasoning ("Thinking…") is fine.
 
+### One phrase per read state
+
+A failed read says **Couldn't load {thing}**, with an apostrophe that is
+straight, and offers **Retry**: the shared `ReadFailure` (or `ErrorState` with
+`onRetry`) draws it, and `useRetainedReadFailure` decides whether Retry is
+offered at all. A refresh that fails over rows already held says **Couldn't
+refresh**, and the held rows say how old they are (**From 4:52 PM** · Refresh, or
+**Offline · from 4:52 PM**) in `HeldReadNote`. Do not write "Could not load",
+"Unable to load", "Failed to load" or a sentence telling the reader to try again
+in a moment: the Retry control already says it. "could not be loaded" and
+"couldn't be loaded" count as the same slip.
+
+A narrow list such as the sidebar passes `mark="glyph"` to the family
+(`ReadFailure`, `ErrorState`, `Empty`): a bare mark, no badge box, and the label
+in body type. An empty row in such a list has no mark and reads as one more
+muted line. The rule lives in `state-family.css`; a list does not write its own
+`.error-state` or `.empty` overrides. On a phone the family's Retry and the held
+note's Refresh are 44px targets.
+
 ### Keep load-bearing copy
 
 Trim it; never delete its meaning. That covers billing warnings, privacy and
@@ -69,9 +88,10 @@ and the pre-push static gates.
 | Gate | Fails when a file gains |
 | --- | --- |
 | `npm run ui-copy-length:ratchet` ([script](../../scripts/ui-copy-length.mjs)) | copy over 140 characters or over two sentences |
-| `npm run ui-copy-style:ratchet` ([script](../../scripts/ui-copy-style.mjs)) | internal vocabulary (`jargon:<word>`), an issue reference, filler or `!`, "not just", `...`, emoji, an em-dash aside, or a `title` that repeats the element's own visible text (`title-dup`) |
+| `npm run ui-copy-style:ratchet` ([script](../../scripts/ui-copy-style.mjs)) | internal vocabulary (`jargon:<word>`), an issue reference, filler or `!`, "not just", `...`, emoji, an em-dash aside, a `title` that repeats the element's own visible text (`title-dup`), a failed read worded other than "Couldn't load" (`load-variant`), "Try again in a moment" (`retry-filler`), a string that opens with "Error:" or "Warning:" (`status-prefix`: the icon and tone carry severity), "HTTP 503" in rendered text (`http-status`), or visible text that is a kebab-case id on its own (`built-in`) or an id of three or more parts inside a sentence (`Failure for built-in-coding`) (`slug`: show the name) |
+| `npm run state-primitives:ratchet` ([script](../../scripts/state-primitives-ratchet.mjs)) | a bespoke empty, loading or error treatment, and a CSS rule that frames an empty state with a dashed border (the baseline's `dashedEmptyFrameExceptions` names the one allowed rule): an empty state is a row in a list and centred text in a pane |
 | `npm run ui-css-slop:ratchet` ([script](../../scripts/ui-css-slop.mjs)) | a gradient, backdrop blur, infinite animation, literal `z-index` other than -1, 0 or 1, or a hex color outside a custom-property definition or a legacy-token `var()` fallback, which `lint:component-style` already counts (masks are exempt from the gradient and hex kinds); also a `font-weight` of 650 or more or bold, a literal `border-radius` (even beside a token) and a literal `box-shadow`, each also when it is the fallback of a `var()`, which move to the `--st-*` roles (counts start at today's and only fall). Type is stricter and has no baseline: a `px`, `rem` or viewport `font-size`, a size keyword (`x-large`, `larger`), viewport-only math (`calc(2vw + 1vh)`) and a `font-family` that is not a family token fail outright, in CSS, in a `font` shorthand, and in `.ts`/`.tsx` style objects, CSS strings, `el.style.*` assignments and `setProperty`, and `--update` cannot record them; `em` and `%` sizes are baselined and only fall ([theming](theming.md#station-roles)) |
-| `npm run lint:component-style` ([script](../../scripts/component-style-hygiene.mjs)) | a reference to a pre-`--k-*` token (`legacy-token`, now including `--health-*` and `--status-error`), the kit's `Badge`/`StatusBadge` in the shell (`state-badge`: use `StatusChip`, `Tag` or `Count`) and a retired Button variant or size (`retired-button`), among its other kinds |
+| `npm run lint:component-style` ([script](../../scripts/component-style-hygiene.mjs)) | a reference to a pre-`--k-*` token (`legacy-token`, now including `--health-*` and `--status-error`), the kit's `Badge`/`StatusBadge` in the shell (`state-badge`: use `StatusChip`, `Tag` or `Count`), a retired Button variant or size (`retired-button`), a native `<select>` (`raw-select`: use `Select`, or a `.choice-trigger` for a menu) and a solid fill that reads the kit action token instead of `--st-accent` (`kit-accent-fill`: a custom accent never reached it) and a callout whose action is a primary button or holds a second control (`callout-action`: one link), among its other kinds |
 | `npm run noun-consistency:gate` ([script](../../scripts/noun-consistency-gate.mjs)) | zero tolerance: a retired noun in UI copy |
 
 `ui-copy-length` and `ui-copy-style` read the same copy from the TypeScript
@@ -91,8 +111,11 @@ then the phrases the [first-release design](../design/first-release.md#words-tha
 retires, such as "model connection", "Chat inventory" and "Fork from here". An
 entry marked `pending` is tested but not yet enforced; deleting the flag
 enforces it. The pairing words ("Pair a device", "Pair phone", "Connect another
-device", "Approve another device") are enforced: the action is "Connect a
-device". The gate scans the Connect package's React copy owners
+device", "Approve another device", "Connect a phone or computer") are enforced:
+the action is "Connect a device". So are the phone's two ways to use a code
+("Scan pairing QR code" and "Scan code" are "Scan a QR code"; "Enter manually"
+is "Enter a pairing code") and "square code", which is "QR code". The labels
+live in `PAIRING_LABELS` in `packages/contracts/src/pairing-copy.ts`. The gate scans the Connect package's React copy owners
 (`packages/connect/src/react`) as well as the shared UI tree, so a retired
 phrase in its dialogs is caught; API and identifier terms such as `pairDevice`
 and `/api/pairing/devices` are not copy. Single words that design also retires (Connections, Plugins,

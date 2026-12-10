@@ -233,7 +233,7 @@ function OAuthClientSecretBinding({
       ) : bindings.isError || configured.isError ? (
         <ErrorState
           variant="compact"
-          title="Couldn’t load secrets"
+          title="Couldn't load secrets"
           description={userFacingErrorMessage(
             bindings.error ?? configured.error,
           )}

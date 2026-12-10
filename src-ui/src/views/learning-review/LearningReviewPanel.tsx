@@ -28,10 +28,17 @@ import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { ArrowDownGlyph } from '../../components/icons/Glyph';
-import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
+import {
+  Empty,
+  ErrorState,
+  ReadFailure,
+  SkeletonBlock,
+  useRetainedReadFailure,
+} from '../../components/state';
 import { openChatsStore } from '../../contexts/open-chats-store';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import { useLocale } from '../../i18n/LocaleContext';
 import { errorText } from '../../utils/errorText';
 import './LearningReviewPanel.css';
 import { StatusChip } from '../../components/StatusChip';
@@ -1212,6 +1219,8 @@ function LearningEvidenceDialog({
     authority,
   );
   const data = authority.isCurrent() && !query.error ? query.data : undefined;
+  const { formatDate } = useLocale();
+  const failure = useRetainedReadFailure(query);
   return (
     <Dialog
       title="Learning source"
@@ -1221,14 +1230,11 @@ function LearningEvidenceDialog({
     >
       {query.isLoading ? (
         <SkeletonBlock label="Reading exact source revision" />
-      ) : query.error ? (
-        <ErrorState
-          variant="compact"
-          title="Source unavailable"
-          description={errorText(query.error)}
-          action={
-            <Button onClick={() => void query.refetch()}>Retry source</Button>
-          }
+      ) : failure ? (
+        <ReadFailure
+          thing="the source"
+          failure={failure}
+          onRetry={() => void query.refetch()}
         />
       ) : data?.state === 'available' ? (
         <div className="learning-review">
@@ -1238,7 +1244,12 @@ function LearningEvidenceDialog({
             {data.ref.revision}
           </p>
           {data.capturedAt && (
-            <time dateTime={data.capturedAt}>{data.capturedAt}</time>
+            <time dateTime={data.capturedAt} title={data.capturedAt}>
+              {formatDate(data.capturedAt, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              })}
+            </time>
           )}
           {data.truncated && (
             <p>Source excerpt; omitted content is not shown.</p>

@@ -38,6 +38,9 @@ function add(counts, key) {
 }
 
 function addUrls(counts, path, text) {
+  // A `data:` URI is inline content, not a fetch: an inline SVG's `xmlns`
+  // names a namespace and loads nothing, so it is never an external asset.
+  if (/^\s*["']?\s*data:/i.test(text)) return;
   for (const [url] of text.matchAll(URL)) add(counts, `${path} ${url}`);
 }
 

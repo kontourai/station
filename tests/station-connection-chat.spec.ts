@@ -179,22 +179,26 @@ test('owner Device chats through a real Station delegation and keeps target refu
   streams[4]!.stream.text('The uncertain send ran exactly once.');
   streams[4]!.stream.finish();
   await page.reload();
-  const pendingMessages = page.getByRole('region', {
+  await page
+    .getByRole('button', { name: 'Queue · 1 pending', exact: true })
+    .click();
+  const queue = page.getByRole('dialog', { name: 'Queue', exact: true });
+  const pendingMessages = queue.getByRole('region', {
     name: 'Pending messages',
     exact: true,
   });
-  await pendingMessages
-    .getByRole('button', {
-      name: '1 pending message, needs review',
+  await expect(
+    pendingMessages.getByText('A pending message needs review', {
       exact: true,
-    })
-    .click();
+    }),
+  ).toBeAttached();
   await pendingMessages
     .getByRole('button', { name: 'Check', exact: true })
     .click();
   await expect(
     page.getByRole('button', { name: 'Check', exact: true }),
   ).toHaveCount(0);
+  await queue.getByRole('button', { name: 'Close queue', exact: true }).click();
   await page.evaluate(() =>
     window.stationConnectionFaults.disconnectObservation(false),
   );

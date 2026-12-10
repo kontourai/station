@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Glossary Device entry gained the pairing labels (Connect a device, Scan a QR code, Enter a pairing code, Remove) and where Revoke stays; the context map's routing to the glossary is unchanged.","inputs":["CONTEXT-MAP.md","docs/glossary.md"]}
+  ]
+}

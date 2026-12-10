@@ -305,7 +305,7 @@ export function ProfilePage() {
             <SkeletonBlock count={3} label="Loading profile" />
           ) : (pendingError || error) && !usageStats ? (
             <ErrorState
-              title="Unable to load profile"
+              title="Couldn't load profile"
               description={describeReadFailure(pendingError || error)}
               action={
                 <Button

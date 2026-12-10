@@ -601,6 +601,7 @@ test.describe('Mobile request sheet (#3331)', () => {
     test(`grouped approvals auto-open, wrap commands/errors, and reopen from status at ${width}px`, async ({
       page,
     }, testInfo) => {
+      await page.clock.install();
       const command = `printf '${'long-command-'.repeat(24)}'\nprintf 'second line'`;
       const second = {
         ...APPROVAL_EVENTS[2],
@@ -674,6 +675,8 @@ test.describe('Mobile request sheet (#3331)', () => {
           }),
         });
       });
+      // Keep background reconciliation from winning the manual check.
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 250);
       await dialog.getByRole('button', { name: 'Allow once' }).first().click();
       const error = dialog.getByRole('alert');
       await expect(error).toContainText('Delivery is not confirmed');
@@ -716,7 +719,15 @@ test.describe('Mobile request sheet (#3331)', () => {
         dialog.getByRole('button', { name: 'Allow once' }).first(),
       ).toBeDisabled();
       inspectPending = true;
+      const checked = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          new URL(response.url()).pathname ===
+            '/api/orchestration/sessions/session-1/requests/approval-1',
+      );
       await dialog.getByRole('button', { name: 'Check status' }).click();
+      expect((await checked).ok()).toBe(true);
+      await page.clock.resume();
       await expect(
         dialog.getByRole('button', { name: 'Allow once' }).first(),
       ).toBeEnabled();

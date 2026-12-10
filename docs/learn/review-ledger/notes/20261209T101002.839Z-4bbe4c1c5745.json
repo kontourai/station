@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/guides/web-push-notifications.md","note":"PairingSection note and ConnectionListPanel labels changed wording only; push notification claims unaffected.","inputs":["docs/guides/web-push-notifications.md","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx","src-ui/src/views/settings/PairingSection.tsx"]}
+  ]
+}

@@ -62,6 +62,7 @@ import {
   CopyGlyph,
   DiscardGlyph,
   EditGlyph,
+  FolderGlyph,
   MessageGlyph,
   MoreGlyph,
   PinGlyph,
@@ -785,16 +786,17 @@ function InboxRowProjectLine({
   hasUnsentDraft,
   compact = true,
   remoteProject = false,
+  folder = false,
   children,
-  showTaskPrefix = true,
 }: Pick<InboxRowProps, 'item' | 'projectIcon' | 'projectAccent' | 'compact'> & {
   statusId: string;
   contextLabel: string;
+  /** The label names the folder the chat runs in, not a project. */
+  folder?: boolean;
   stationLabel?: string;
   hasUnsentDraft?: boolean;
   remoteProject?: boolean;
   children?: ReactNode;
-  showTaskPrefix?: boolean;
 }) {
   return (
     <span
@@ -806,7 +808,6 @@ function InboxRowProjectLine({
           : undefined
       }
     >
-      {showTaskPrefix && item.kind === 'task' && 'Task · '}
       {(!compact || item.projectSlug || item.projectLabel !== 'No project') && (
         <ProjectAccentSwatch
           size={compact ? 16 : 12}
@@ -815,6 +816,9 @@ function InboxRowProjectLine({
           name={contextLabel}
           fallback={compact || remoteProject ? 'initials' : 'dot'}
         />
+      )}
+      {folder && (
+        <FolderGlyph className="inbox-row__folder-glyph" aria-hidden="true" />
       )}
       <span className="inbox-row__project">{contextLabel}</span>
       {stationLabel && (
@@ -986,11 +990,16 @@ export function InboxRow({
     unread,
   });
   // Provider identity does not establish which app originated a transcript.
-  const agentText = item.agentLabel;
+  // A Task no agent is assigned to carries the word "Task" as its agent label,
+  // which is the kind again, not an agent: the status line already says it.
+  const agentText =
+    item.kind === 'task' && item.agentLabel === 'Task'
+      ? undefined
+      : item.agentLabel;
   const directoryContext =
     !item.projectSlug && item.projectLabel === 'No project' && item.cwdLabel;
   const contextLabel = directoryContext
-    ? `Directory · ${directoryContext}`
+    ? directoryContext
     : compact &&
         !remoteProject &&
         facts?.hostDetails !== false &&
@@ -1235,6 +1244,7 @@ export function InboxRow({
       item={item}
       statusId={statusId}
       contextLabel={contextLabel}
+      folder={Boolean(directoryContext)}
       compact={summary}
       projectAccent={projectAccent}
       projectIcon={projectIcon}
@@ -1857,8 +1867,9 @@ export function InboxTaskRow({
           statusId={id}
           pinned={pinned}
         >
+          {/* The status line already says "Task · …": the kind is said once,
+              then the project, then the source. */}
           <InboxRowProjectLine
-            showTaskPrefix={!attention}
             item={item}
             statusId={id}
             contextLabel={projectName ?? item.projectLabel}
@@ -1866,7 +1877,6 @@ export function InboxTaskRow({
             projectIcon={projectIcon}
             stationLabel={facts?.station?.label ?? item.environmentLabel}
           />
-          {attention && <span className="inbox-row__task-kind">Task</span>}
         </InboxRowSummary>
       </button>
       {rowActionsEnabled && context && rowButtonRef.current && (

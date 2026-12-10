@@ -1,0 +1,7 @@
+{
+  "revision": "b797796feb0367b80dbb2b77630c4ee03928c7a7",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Checked the threat model edit (command-authority list: an unchanged program value is not a change, and the engine-launch-settings preview grants nothing). This page cites the threat model for automation ingress and amendment decisions, not for native engine launch settings, so none of its claims change.","inputs":["docs/design/automations.md","docs/security/remote-access-threat-model.md"]}
+  ]
+}

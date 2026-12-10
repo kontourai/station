@@ -1,0 +1,7 @@
+{
+  "revision": "729be3ac8bc192a3f935bd5b3eec0482f903cc9e",
+
+  "notes": [
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the shared manifest verification file and the PR browser smoke selection. The changed expectation covers only the Product execution phase for the real ACP pending queue journey. The nine PR smoke selections and their worker and retry policy retain the documented contract.","inputs":["docs/testing/browser-smoke.md","scripts/__tests__/e2e-manifest.test.ts"]}
+  ]
+}

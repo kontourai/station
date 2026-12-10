@@ -309,8 +309,8 @@ async function fillCron(
   cron: [string, string, string, string, string],
 ) {
   await page
-    .getByRole('group', { name: 'Schedule type', exact: true })
-    .getByRole('button', { name: 'Cron', exact: true })
+    .getByRole('group', { name: 'Repeats', exact: true })
+    .getByRole('button', { name: 'Custom', exact: true })
     .click();
   const labels = ['minute', 'hour', 'day', 'month', 'weekday'];
   for (const [index, value] of cron.entries()) {
@@ -393,9 +393,7 @@ test.describe('Schedule Page', () => {
     // Station-engine wording against it.
     await expect(dialog.getByLabel('Run in')).toHaveValue('dedicated');
     await expect(
-      dialog.getByText(
-        'Scheduled jobs need an agent that is set up and ready.',
-      ),
+      dialog.getByText('Automations need an agent that is set up and ready.'),
     ).toBeVisible();
     await expect(
       dialog.getByRole('button', { name: 'Create automation', exact: true }),
@@ -504,7 +502,10 @@ test.describe('Schedule Page', () => {
     await dialog
       .getByLabel('Instructions')
       .fill('Check the service without duplicating my agent');
-    await dialog.getByRole('button', { name: 'Exact interval' }).click();
+    await dialog
+      .getByRole('group', { name: 'Repeats', exact: true })
+      .getByRole('button', { name: 'Every', exact: true })
+      .click();
     await dialog.getByLabel('Interval value').fill('17');
     await dialog.getByLabel('Interval unit').selectOption('minutes');
     await dialog
@@ -513,9 +514,10 @@ test.describe('Schedule Page', () => {
     await expect(page).toHaveURL(/\/customize\/providers$/);
     await expect(dialog).not.toBeVisible();
     await page
-      .getByRole('button', { name: 'My local model', exact: true })
+      .getByRole('link', { name: 'My local model', exact: true })
       .click();
     await expect(page).toHaveURL(/\/customize\/providers\/existing-model$/);
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await page
       .getByRole('textbox', { name: 'Base URL', exact: true })
       .fill('http://127.0.0.1:11435');
@@ -603,35 +605,41 @@ test.describe('Schedule Page', () => {
     await expect(weekly).toBeVisible();
 
     await menu('Weekly brief', 'Edit');
-    await page
-      .getByPlaceholder('What should the agent do?')
-      .fill('Summarize weekly work and risks');
-    await expect(
-      page
-        .getByRole('dialog', { name: 'Edit: Weekly brief' })
-        .locator('.schedule__cron-time'),
-    ).not.toHaveText('...');
-    // archive#947: an Enter-submit landing during the cron editor's debounce
-    // re-render was dropped about 2 runs in 20, so the keystroke is retried;
-    // the dialog must still close, and a repeat Enter after a save is a no-op.
     const editDialog = page.getByRole('dialog', {
       name: 'Edit: Weekly brief',
+      exact: true,
     });
-    const saveChanges = page.getByRole('button', { name: 'Save Changes' });
-    await expect(async () => {
-      await saveChanges.press('Enter');
-      await expect(editDialog).toBeHidden({ timeout: 2_000 });
-    }).toPass({ timeout: 15_000 });
-    await expect(editDialog).toBeHidden();
+    const instructions = 'Summarize weekly work and risks';
+    await editDialog
+      .getByPlaceholder('What should the agent do?')
+      .fill(instructions);
+    await expect(editDialog.locator('.schedule__cron-time')).toHaveText(
+      /\d{1,2}:\d{2}/,
+    );
+    const saveChanges = editDialog.getByRole('button', {
+      name: 'Save Changes',
+      exact: true,
+    });
+    await expect(saveChanges).toBeEnabled();
+    const saveResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        new URL(response.url()).pathname === '/scheduler/jobs/weekly-brief',
+    );
+    await saveChanges.press('Enter');
+    const saved = await saveResponse;
+    expect(saved.ok()).toBe(true);
+    expect(saved.request().postDataJSON()).toMatchObject({
+      prompt: instructions,
+    });
+    await expect(editDialog).toBeHidden({ timeout: 15_000 });
     // The name opens the automation's own page, which shows the edited
     // instructions; the back link returns to the list.
     await weekly
       .getByRole('link', { name: 'Weekly brief', exact: true })
       .click();
     await expect(page).toHaveURL(/\/automations\/weekly-brief$/);
-    await expect(
-      page.getByText('Summarize weekly work and risks'),
-    ).toBeVisible();
+    await expect(page.getByText(instructions)).toBeVisible();
     await page
       .locator('#station-main')
       .getByRole('link', { name: 'Automations', exact: true })

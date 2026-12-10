@@ -85,7 +85,7 @@ function LoginProfiles({
   if (query.isError || !query.data)
     return (
       <div>
-        <p>Could not load sign-in profiles.</p>
+        <p>Couldn't load sign-in profiles.</p>
         <Button onClick={() => void query.refetch()}>Retry</Button>
       </div>
     );

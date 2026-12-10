@@ -36,7 +36,7 @@
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
-  box-shadow: var(--k-elevation-overlay);
+  box-shadow: var(--st-elev-2);
 }
 
 .row-menu__separator {

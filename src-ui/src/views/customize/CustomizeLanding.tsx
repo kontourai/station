@@ -426,21 +426,15 @@ function NothingCanStartBanner() {
       title="Nothing can start a chat yet."
       ariaLabel="Nothing can start a chat yet."
       action={
-        <>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => navigate('/customize/engines')}
-          >
-            Open Engines
-          </Button>
-          <InlineLink
-            to={words.providerLink.to}
-            className="customize-callout__link"
-          >
-            {words.providerLink.label}
-          </InlineLink>
-        </>
+        // One link. The other way in (a provider) stays on its own card.
+        <Button
+          variant="ghost"
+          tone="link"
+          size="sm"
+          onClick={() => navigate('/customize/engines')}
+        >
+          Open Engines
+        </Button>
       }
     >
       {words.sentence}

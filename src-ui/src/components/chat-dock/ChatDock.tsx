@@ -51,6 +51,7 @@ import type {
 } from './ChildChatNavigationContext';
 import { ChildChatOutlet } from './ChildChatNavigationContext';
 import { ContinueInProjectDialog } from './ContinueInProjectDialog';
+import { inboxRetryable, refreshInboxActionList } from './inboxRetry';
 import { reportDraftStart } from './reportDraftStart';
 import { runSeveralModelStart } from './severalModelStart';
 import '../chat/TaskShaping.css';
@@ -316,6 +317,7 @@ import type { ConversationOpenRecovery } from './conversationOpenController';
 import { conversationRefusalMessage } from './conversationRefusalCopy';
 import { publishDockNewChatDraftOpen } from './dockNewChatDraftPresence';
 import { commitForkOpenBoundary } from './forkOpenBoundary';
+import { mobileChatActionsTrigger } from './mobileChatActionsTrigger';
 import { NewChatUnavailableError } from './newChatErrors';
 import {
   activateProjectChat,
@@ -742,11 +744,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     props.placement === 'fullscreen' ? localShellChrome : props.shellChrome;
   const recoverAuth = useChatAuthRecovery();
   const requestAuth = onRequestAuth ?? recoverAuth;
-  // The composer's grouped "+" actions menu is the only persistently
-  // mounted anchor for Delegate/Commands/Files/Task-context (the menu
-  // items themselves unmount when the popover closes) — every launched
-  // surface below restores focus here on close.
   const composerMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const activeWorkPanelTriggerRef = useRef<HTMLElement | null>(null);
   const composerAgentTriggerRef = useRef<HTMLButtonElement>(null);
   const inboxTriggerRef = useRef<HTMLButtonElement>(null);
   // Get data from contexts
@@ -848,13 +847,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // — read from `chrome` (the shared ambient instance when docked, this
   // placement's own instance when full-screen) rather than a second local
   // derivation, so Chat, Home and Activity never disagree about them.
-  const {
-    isDockOpen,
-    isDockMaximized,
-    isMobile,
-    visualViewport,
-    effectiveDockSlotPlacement,
-  } = chrome;
+  const { isDockOpen, isDockMaximized, isMobile, effectiveDockSlotPlacement } =
+    chrome;
   const agents = useAgents();
   const agentsLoaded = useAgentsLoaded();
   const { projects, isConfirmedLoaded: projectsConfirmed } = useProjects();
@@ -944,6 +938,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     status: orchestrationSessionsStatus,
     isFetching: orchestrationSessionsFetching,
     isError: orchestrationSessionsFailed,
+    error: orchestrationSessionsError,
     refetch: refetchOrchestrationSessions,
     isFetchedAfterMount: orchestrationSessionsFetchedAfterMount,
   } = useOrchestrationSessionsQuery();
@@ -1032,14 +1027,31 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     inventory.isFetching ||
     durableTasks.isFetching ||
     remoteInboxSessions.isFetching;
+  // The newest answer any of the lists gave: what "From 4:52 PM" says when a
+  // later refresh fails and the rows are the ones already held.
+  const inboxHeldSince = Math.max(
+    inventory.dataUpdatedAt ?? 0,
+    durableTasks.dataUpdatedAt ?? 0,
+  );
+  // Retry is offered unless a read that failed names a refusal Retry cannot fix.
+  const inboxRetryableNow = inboxRetryable({
+    inventory: inventory.error,
+    tasks: durableTasks.error,
+    remote: remoteInboxSessions.error,
+    orchestration: orchestrationSessionsError,
+  });
   const inboxSync = useMemo(
     () => ({
+      retryable: inboxRetryableNow,
       failed: taskItemsFailed,
       pending: taskItemsPending,
       updating: inboxUpdating,
       refresh: requestAuthority ? inboxRefresh : undefined,
+      heldSince: inboxHeldSince,
     }),
     [
+      inboxRetryableNow,
+      inboxHeldSince,
       taskItemsFailed,
       taskItemsPending,
       inboxUpdating,
@@ -2581,8 +2593,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               })
       : undefined;
   const handleToggleActiveWorkPanel = useCallback(
-    (panel: ActiveWorkPanel) =>
-      setActiveWorkPanel((current) => (current === panel ? null : panel)),
+    (panel: ActiveWorkPanel, trigger?: HTMLElement) => {
+      activeWorkPanelTriggerRef.current = trigger ?? null;
+      setActiveWorkPanel((current) => (current === panel ? null : panel));
+    },
     [setActiveWorkPanel],
   );
   const desktopInboxAvailable = inboxPanelMounts({
@@ -2590,9 +2604,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     dockMode: effectiveDockSlotPlacement,
     isFullscreenPlacement,
   });
-  // Refresh the visible legacy list.
+  // Refresh the visible legacy list. Like the inline Retry, only while asking
+  // again can help: a refusal that asking again cannot change offers none.
   const refreshChats =
-    desktopInboxAvailable && workspaceShown && requestAuthority
+    desktopInboxAvailable &&
+    workspaceShown &&
+    requestAuthority &&
+    inboxRetryableNow
       ? () => inboxRefresh.run()
       : undefined;
   // "Save to Project…" drafts from this chat without sending a turn.
@@ -2661,29 +2679,32 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             group: 'chat',
             label: `Changed files${gitStatus?.isRepo && gitStatus.changes.length > 0 ? ` (${gitStatus.changes.length})` : ''}`,
             checked: activeWorkPanel === 'files',
-            onSelect: () => handleToggleActiveWorkPanel('files'),
+            onSelect: (trigger) =>
+              handleToggleActiveWorkPanel('files', trigger),
           },
           {
             key: 'panel-context',
             group: 'chat',
             label: 'Task context',
             checked: activeWorkPanel === 'context',
-            onSelect: () => handleToggleActiveWorkPanel('context'),
+            onSelect: (trigger) =>
+              handleToggleActiveWorkPanel('context', trigger),
           },
         ]
       : [];
-  const refreshInboxActions: DockMoreAction[] =
-    !chatWorkspace && refreshChats && isInboxOpen
-      ? [
-          {
-            key: 'refresh-inbox',
-            group: 'switch',
-            label: 'Refresh chats',
-            glyph: <RefreshGlyph />,
-            onSelect: refreshChats,
-          },
-        ]
-      : [];
+  const refreshInboxActions: DockMoreAction[] = refreshInboxActionList(
+    !chatWorkspace && Boolean(refreshChats) && isInboxOpen,
+    // The overflow's Refresh follows the same decision as the inline Retry: a
+    // refusal that asking again cannot change offers neither.
+    inboxRetryableNow,
+    {
+      key: 'refresh-inbox',
+      group: 'switch',
+      label: 'Refresh chats',
+      glyph: <RefreshGlyph />,
+      onSelect: () => inboxRefresh.run(),
+    },
+  );
   const dockMoreActions: DockMoreAction[] = [
     ...refreshInboxActions,
     ...(turnIntoTask
@@ -4518,10 +4539,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const previewChangesOpen = inChatsRoute
     ? inspectorTab === 'changes'
     : activeWorkPanel === 'files';
-  const openPreviewChanges = () => {
+  const openPreviewChanges = (trigger?: HTMLElement) => {
     if (inChatsRoute)
       selectInspectorTab(inspectorTab === 'changes' ? null : 'changes');
-    else handleToggleActiveWorkPanel('files');
+    else handleToggleActiveWorkPanel('files', trigger);
   };
   const revealChatInDock = (chatId: string | null) =>
     navigate('/', {
@@ -4558,14 +4579,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     : activeWorkPanel === 'files',
                   onToggle: chatWorkspace
                     ? openPreviewChanges
-                    : () => handleToggleActiveWorkPanel('files'),
+                    : (trigger) =>
+                        handleToggleActiveWorkPanel('files', trigger),
                 }
               : undefined,
           taskContext:
             activeSession?.projectSlug && conversationCanMutate
               ? {
                   checked: activeWorkPanel === 'context',
-                  onToggle: () => handleToggleActiveWorkPanel('context'),
+                  onToggle: (trigger) =>
+                    handleToggleActiveWorkPanel('context', trigger),
                 }
               : undefined,
           browseTurns:
@@ -4860,7 +4883,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       ? {
           count: previewChangeCount,
           open: previewChangesOpen,
-          onOpen: openPreviewChanges,
+          onOpen: () => openPreviewChanges(),
         }
       : undefined;
   const previewDetails =
@@ -6478,6 +6501,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             authority: requestAuthority,
                             pending: taskItemsPending,
                             loadError: taskItemsFailed,
+                            heldSince: inboxHeldSince,
+                            retryable: inboxRetryableNow,
                             updating: inboxUpdating,
                             refresh: inboxSync.refresh,
                             agents,
@@ -7072,9 +7097,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   onOpenImportedSession={
                                     openImportedSessionInPane
                                   }
-                                  onOpenConversation={
-                                    openUserSelectedConversationInScopedPane
-                                  }
+                                  onOpenConversation={openConversationForDock}
                                   onForkFromTurn={
                                     hostConversation
                                       ? handleForkFromTurn
@@ -7178,8 +7201,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   session={activeSession}
                   gitStatus={gitStatus}
                   canOpenFiles={!!sessionCodingLayout}
-                  visualViewportStyle={visualViewport.style}
-                  returnFocusTarget={composerMenuTriggerRef.current}
+                  returnFocusTarget={mobileChatActionsTrigger(
+                    activeWorkPanelTriggerRef.current ??
+                      composerMenuTriggerRef.current,
+                  )}
                   onClose={() => setActiveWorkPanel(null)}
                   onOpenFile={(file) => {
                     setActiveWorkPanel(null);

@@ -16,6 +16,7 @@
       "!!src-ui/public/color-themes",
       "!!src-ui/src/lib/*.generated.json",
       "!!docs/strategy/dogfood/**/evidence",
+      "!!docs/learn/review-ledger",
       "!!.veritas/**",
       "!!veritas.claims.json"
     ]

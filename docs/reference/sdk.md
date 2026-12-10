@@ -1620,6 +1620,9 @@ Use this when you need provider readiness, editable provider config, or provider
 #### `useEngineConnectionsQuery()`
 
 The returned `config.envConfigured` lists saved environment variable names.
+The optional `config.binaryPath` reports the engine's selected program on the
+Station host. See [Connections](api.md#connections) for whole-config writes,
+credential retention and the command permission.
 Send the desired list on an update to keep those saved values and use `config.env`
 for replacements.
 
@@ -2365,6 +2368,16 @@ Fetches app configuration.
 [`POST /config/new-chat-default`](api.md#default-for-new-chats) and refreshes
 the config read. It resolves `{ recorded, newChatDefault }`: `recorded: false`
 is the host keeping the default that already stood (its 409), not a failure.
+
+### `useConfirmLanListenerNetworkMutation()`
+
+Posts [`POST /config/lan-listener/network`](api.md#use-this-network-for-the-wi-fi-listener)
+("Use this network" for the Wi-Fi listener) and refreshes the config read. It
+resolves the listener's `LanListenerStatus`. A refusal rejects with an `Error`
+whose message is the route's sentence and whose `status` is `403` (not the
+local operator, or a managed policy, with its `code`), `404` (the preview is
+off) or `409` (the setting is off, or no usable network).
+`confirmLanListenerNetwork()` is the same call without React Query.
 
 ### `useStatsQuery(agentSlug, conversationId, config?)`
 
@@ -4329,6 +4342,37 @@ Additional props include `tipMessages`, `label`, `action` and optional
 indeterminate. `action` is host-supplied UI, such as a recovery button; the
 component does not perform recovery itself.
 
+### `ErrorState`
+
+The one failed-read state: a warning mark, a title, an optional description and
+one Retry. It wraps the kit's `Empty` in a `role="alert"` element.
+
+```tsx
+interface ErrorStateProps {
+  /** "Couldn't load {thing}": one phrase for every failed read. */
+  title: string;
+  description?: ReactNode;
+  action?: ReactNode;
+  onRetry?: () => void;
+  retrying?: boolean;
+  retryingLabel?: string;
+  variant?: 'default' | 'prominent' | 'compact'; // the kit Empty's variants
+  mark?: 'badge' | 'glyph';
+  className?: string;
+}
+```
+
+`onRetry` renders the Retry: a ghost link-tone button labelled **Retry**. Pass it
+only when trying again can help (not for a refusal such as a denied or missing
+authority). While `retrying` is true the button is disabled and shows a spinner;
+it keeps the word **Retry** unless `retryingLabel` gives other words. A caller
+whose recovery is not a retry passes `action` instead, and `action` wins if both
+are given; pass at most one. `variant` defaults to `prominent` (a centred pane
+state); use `compact` for a row inside a list. `mark="glyph"` draws the mark
+bare, with no badge box, and the title in body type, for a narrow list such as a
+sidebar; the host's stylesheet owns that rule. Neither variant draws a dashed
+frame.
+
 ### `AutoSelectModal`
 
 Keyboard-navigable search/select modal.
@@ -4369,6 +4413,10 @@ interface AutoSelectModalProps<T = any> {
   onClose={() => setOpen(false)}
 />
 ```
+
+`emptyMessage` is shown only when the source has no items. When `items` is not
+empty and the search matches none of them, the modal says **Nothing matches this
+search** with a **Clear search** action instead.
 
 Keyboard: `↑`/`↓` to navigate, `Enter` to select, `Escape` to close.
 
@@ -5783,10 +5831,19 @@ class StationHttpError extends Error {
   readonly status: number;        // the observed HTTP status
   readonly code?: string;         // the envelope's machine code
   readonly details?: unknown;     // the envelope's `details`, as sent
+  readonly data?: unknown;        // the envelope's `data`, as sent
   readonly retryAfterMs?: number; // `Retry-After`, delta-seconds only
   readonly persisted?: false;     // a write route's own "stored nothing"
 }
 ```
+
+`StationHttpError` also keeps the envelope's `data`, exactly as sent, when a
+refusal carries structured facts beside its sentence (a taken project name's
+`{ takenSlug, suggestedSlug }`): branch on `error.data`, never on the words of
+`message`. `persisted` is `false` only when the route said it refused before
+storing; `code` is the envelope's machine code. `updateFeaturePreview` (and
+`useUpdateFeaturePreviewMutation`) rejects with a `StationHttpError`, so a
+preview refused before it stored anything carries `persisted: false`.
 
 The integration, review and workspace pane host-action catalog/preparation
 fetchers (built on `readEnvelopeOrThrow`), plus the scheduler, skills, knowledge,
@@ -5856,6 +5913,18 @@ job does not transfer its earlier conversation's history to the new target.
 Older runs without a recorded target require the creator and current-target
 read access, except creatorless, untargeted jobs remain readable by the local
 operator. An agent can read only its own conversation's runs.
+`runJob(apiBase, target, opts?, requestKey?, jobId?)`: the request key is the
+**fourth** argument, after the `ClientRequestOptions`, and the job's id is the
+fifth; both go in the run's body. `useRunJob()` takes either the job name or
+`{ target, requestKey, jobId? }`. `useSchedulerProviders()` rows list
+`capabilities`; send a create or run again only when the provider lists
+`request-key-replay`, and a run only while the first press is younger than the
+row's `requestKeyReplayMs` less one hour (never when the row has no
+`requestKeyReplayMs`). `SchedulerProviderInfo.requestKeyReplayMs?: number` is
+the row's type; a provider implementing `ISchedulerProvider` states it with
+`readonly requestKeyReplayMs?: number`, and one that does not is read as stating
+no window. A run that ended in failure rejects with `SchedulerRunFailedError`
+(its `receipt.runId` is the run to open), never `SchedulerRunIndeterminateError`.
 `readFollowUpAttachmentsCapability(apiBase)` (from `@kontourai/station-sdk/client`)
 reads `followUpAttachments`: `true` when the host holds a busy follow-up with
 its files, `false` otherwise, including an unreadable handshake.

@@ -460,6 +460,7 @@ type StoredChat = {
   sessionId: string;
   /** Absent for a client-only draft chat that has not been sent to. */
   conversationId?: string;
+  currentSessionId?: string;
   agentSlug: string;
   title?: string;
   model?: string;

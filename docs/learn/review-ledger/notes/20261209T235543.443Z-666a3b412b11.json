@@ -1,0 +1,9 @@
+{
+  "revision": "b7f8b566e4d19499c5fc6f809975800fd4320586",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the current phone dock restore and active Task composer. A new full-screen chat returns to Half with the same draft, both tested widths retain the rotated snap, and the command launcher sends the exact staged attachment after confirmation.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the current phone dock restore and active Task composer. A new full-screen chat returns to Half with the same draft, both tested widths retain the rotated snap, and the command launcher sends the exact staged attachment after confirmation.","inputs":["tests/task-first-home.spec.ts"]}
+  ]
+}

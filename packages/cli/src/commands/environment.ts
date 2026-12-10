@@ -1340,6 +1340,49 @@ function pairingErrorSignal(error: unknown): {
   return {};
 }
 
+/** The longest the back-off grows to when a host gives no Retry-After. */
+const PAIRING_BACKOFF_CEILING_MS = 30_000;
+
+/**
+ * How long to wait after a "slow down" answer. The host's own Retry-After wins
+ * (carried as `retryAfterMs`, or `retryAfterSeconds`, on the error); when it
+ * sent none, back off from the poll interval, doubling per consecutive answer.
+ */
+function rateLimitWaitMs(
+  error: unknown,
+  consecutive: number,
+  intervalMs: number,
+): number {
+  const hint = error as {
+    retryAfterMs?: unknown;
+    retryAfterSeconds?: unknown;
+  } | null;
+  if (typeof hint?.retryAfterMs === 'number' && hint.retryAfterMs > 0)
+    return hint.retryAfterMs;
+  if (typeof hint?.retryAfterSeconds === 'number' && hint.retryAfterSeconds > 0)
+    return hint.retryAfterSeconds * 1000;
+  return Math.min(
+    intervalMs * 2 ** (consecutive + 1),
+    PAIRING_BACKOFF_CEILING_MS,
+  );
+}
+
+/**
+ * The host-local selector to print beside an approve command. Approving runs
+ * on the Station's own host, where a saved default Station could otherwise
+ * decide which Station answers, so the command names its target. A loopback
+ * origin is already the address the host uses. Any other origin this CLI will
+ * pair with is https, whose port is a proxy's (a Tailscale serve port, say),
+ * not the one the Station listens on, and the host does not advertise that:
+ * there is no command to print, so this returns null and the caller points to
+ * the approval in Station on the host instead.
+ */
+function hostLocalSelector(origin: string): string | null {
+  return isLoopbackApiBase(origin)
+    ? `--api-base=${new URL(origin).origin}`
+    : null;
+}
+
 function defaultDeviceName(resolveHostname: () => string): string {
   const base = `${resolveHostname()} CLI`.trim() || 'Station CLI';
   return Array.from(base).slice(0, 64).join('');
@@ -1472,6 +1515,7 @@ export async function pairSavedStation(
       `Unexpected access-request response from ${origin}: missing pending-exchange fields (offerId/proof/requestId).`,
     );
   }
+  const selector = hostLocalSelector(origin);
   if (
     typeof matchNumber !== 'string' ||
     !MATCH_NUMBER_PATTERN.test(matchNumber)
@@ -1489,7 +1533,9 @@ export async function pairSavedStation(
       `Your number: ${formatMatchNumber(matchNumber).visual}`,
       `${pairingApprovalCopy.numberNote} On that Station, open Notifications or`,
       'Station › Devices with access, or run there:',
-      `  ${knownOperatorCli(access.operatorCli) ?? 'station'} environment access approve ${requestId}`,
+      // On loopback the command names this Station, so a host with another
+      // saved default cannot answer instead; off loopback the port is unknown.
+      `  ${knownOperatorCli(access.operatorCli) ?? 'station'} environment access approve ${requestId}${selector ? ` ${selector}` : ''}`,
       'It asks for the number.',
       `Waiting for approval…${expiry}`,
     ].join('\n'),
@@ -1499,7 +1545,23 @@ export async function pairSavedStation(
   const intervalMs = PAIRING_POLL_INTERVAL_SECONDS * 1000;
   const started = now();
   let result: Awaited<ReturnType<typeof exchangeDevicePairing>> | undefined;
+  // Consecutive "slow down" answers: the back-off grows with each, and a
+  // pending answer starts it over.
+  let rateLimited = 0;
+  const timedOut = () => {
+    const retry = input.name
+      ? `station stations pair ${input.name}`
+      : `station environment access request --api-base=${origin}`;
+    return new Error(
+      `Timed out after ${timeoutSeconds}s waiting for the host to approve request ${requestId}. ` +
+        `Approve it on the host, then rerun: ${retry}.`,
+    );
+  };
+  let asked = false;
   while (result === undefined) {
+    // No request goes out once the budget is spent, whatever slept it away.
+    if (asked && now() - started >= timeoutMs) throw timedOut();
+    asked = true;
     try {
       result = await exchange({ endpoint: origin, offerId, proof, requestId });
     } catch (error) {
@@ -1512,6 +1574,24 @@ export async function pairSavedStation(
         const copy = pairingStateCopy('mismatch-access-request', origin);
         throw new Error(`${copy.title}. ${copy.message}`);
       }
+      if (code === 'rate_limited' || status === 429) {
+        // The host asked for fewer checks. That is not a refusal: wait as long
+        // as it said (its Retry-After), or back off when it said nothing, but
+        // never past the deadline the person set.
+        const remainingMs = timeoutMs - (now() - started);
+        if (remainingMs <= 0) throw timedOut();
+        const waitMs = Math.min(
+          rateLimitWaitMs(error, rateLimited, intervalMs),
+          remainingMs,
+        );
+        rateLimited += 1;
+        stdout(
+          `The host is limiting how often pairing is checked. Checking again in ${Math.ceil(waitMs / 1000)}s.`,
+        );
+        await sleep(waitMs);
+        continue;
+      }
+      rateLimited = 0;
       if (code === 'request_denied' || status === 403) {
         throw new Error(`${origin} turned this request down (${requestId}).`);
       }
@@ -1528,16 +1608,9 @@ export async function pairSavedStation(
           )}`,
         );
       }
-      if (now() - started >= timeoutMs) {
-        const retry = input.name
-          ? `station stations pair ${input.name}`
-          : `station environment access request --api-base=${origin}`;
-        throw new Error(
-          `Timed out after ${timeoutSeconds}s waiting for the host to approve request ${requestId}. ` +
-            `Approve it on the host, then rerun: ${retry}.`,
-        );
-      }
-      await sleep(intervalMs);
+      const remaining = timeoutMs - (now() - started);
+      if (remaining <= 0) throw timedOut();
+      await sleep(Math.min(intervalMs, remaining));
     }
   }
   if (!result.credential) {
@@ -2401,7 +2474,10 @@ async function runLocalAccessCommand(
           ? ` --station=${parsed.flags.station}`
           : typeof parsed.flags['api-base'] === 'string'
             ? ` --api-base=${parsed.flags['api-base']}`
-            : '';
+            : // No target was named, so this run used the listener found in
+              // this home. Name it: a host with a saved default Station would
+              // otherwise rerun against that one.
+              ` --api-base=${apiBase}`;
       throw new Error(
         `${action === 'approve' ? 'Approving' : 'Denying'} device access requires --force when stdin is non-interactive, ` +
           `so a script can never silently grant a stranger's device access to this Station without a human confirming ` +

@@ -843,6 +843,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/test-temp-dir-ratchet.test.ts',
   'scripts/__tests__/architecture-ratchet.test.ts',
   'scripts/__tests__/source-size-ratchet.test.ts',
+  // Runs `git init` and the repository's Biome once per case in a scratch
+  // repository, so the ledger exclusion is proven against the real config.
+  // Bounded single-shot children per case.
+  'scripts/__tests__/biome-ledger-scope.test.ts',
   // #2176: its real-tree half, split out for the repo-scans job; same
   // `git ls-files`/child-process shape as the file above.
   'scripts/__tests__/test-temp-dir-ratchet.scan.test.ts',
@@ -1921,6 +1925,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // fix tied on specificity with a rule 90 lines below it and lost on source
   // order while the declaration read correct.
   'src-ui/src/__tests__/menu-primitive.cascade.test.tsx',
+  // Launches a real Chromium and walks src-ui/src for every dialog panel class,
+  // to read each one's computed overlay surface in both themes.
+  'src-ui/src/__tests__/menu-overlay-surface.chromium.test.tsx',
   // #3045: same shape — loads small fixtures and the real ActionRow into one
   // Chromium to prove the rendered action count rejects a row of three and
   // follows the cascade rather than the markup.

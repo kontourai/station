@@ -369,7 +369,7 @@ export function useChatInput({
       // visible.
       const noticeHasVisibleSurface = hasSessionContext && isChatVisible;
       if (showSendFailureToast && !noticeHasVisibleSurface) {
-        showToast(`Error: ${describeStationFailure(error).body}`, 'error');
+        showToast(describeStationFailure(error).body, 'error');
       }
     },
     slashCommandHandler,

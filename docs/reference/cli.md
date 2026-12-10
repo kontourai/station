@@ -962,7 +962,8 @@ installed managed policy's locks and defaults applied and the same managed
 note (`config get --offline` reads it this way directly); that is not a
 reading of the unavailable target Station's configuration.
 Every read mode shows the names of saved engine environment variables in
-`envConfigured` and keeps their values private.
+`envConfigured` and keeps their values private. Engines with a selected
+program return the Station-host path in `config.binaryPath`.
 
 A mistyped action is a failure, not a listing: `station config sett` exits
 non-zero and names the valid actions.
@@ -3616,7 +3617,17 @@ station environment peers remove <environment-id>
   secret-free saved Station (`--station=<name>` chooses the name). Afterwards
   `station chat --station=<name>` authenticates with no further flags.
   `--force` re-pairs an already-paired endpoint instead of reporting it
-  already paired.
+  already paired. It prints the six-digit number and the approve command,
+  which asks the operator for that number. For a loopback origin the command
+  carries an explicit `--api-base` of that address, so a host whose saved
+  default is another Station cannot answer it; for any other origin (a proxied
+  https address whose port is not the Station's own) it names no port, and
+  the host's Notifications or Station › Devices with access approve it too.
+  While waiting, a host that answers `429 rate_limited` is
+  not a refusal: the CLI waits as long as the host's `Retry-After` says, or
+  backs off (4 s, 8 s, 16 s, then 30 s) when it sent none, says when it will
+  check again, and never waits past `--timeout`: once the budget is spent no
+  further request is sent.
 - `access list`/`approve`/`deny` are the host side and always require a
   loopback target — pass either an explicit loopback `--api-base`, or
   `--station=<name>` for a saved Station whose endpoint is loopback AND that

@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
+import { Button } from '../Button';
 import { Empty } from './Empty';
-import './FilteredEmpty.css';
 
 export function FilteredEmpty({
   query,
   noun = 'items',
   title,
-  description = 'Clear the filter to see everything again.',
+  // The action says it ("Clear filter"); a line repeating it is a second
+  // statement of one step.
+  description = '',
   icon,
   variant = 'compact',
   onClear,
@@ -29,13 +31,9 @@ export function FilteredEmpty({
       label={title ?? `Nothing in ${noun} matches “${visibleQuery}”`}
       description={description}
       action={
-        <button
-          type="button"
-          className="filtered-empty__clear"
-          onClick={onClear}
-        >
+        <Button variant="ghost" tone="link" size="sm" onClick={onClear}>
           {clearLabel}
-        </button>
+        </Button>
       }
     />
   );

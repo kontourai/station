@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"StationDevices empty text and Connect a device label now come from PAIRING_LABELS; device inventory, removal and authority claims are unchanged.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/station/StationDevices.tsx"]}
+  ]
+}

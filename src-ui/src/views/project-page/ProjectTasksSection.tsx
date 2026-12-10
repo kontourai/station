@@ -1,5 +1,4 @@
 import type { StartTaskStarterLaunchResult } from '@kontourai/station-contracts/starter-work';
-import { taskWorkingDirectory } from '@kontourai/station-contracts/task-graph';
 import type {
   TaskLaneDerivation,
   TaskNextAction,
@@ -9,7 +8,6 @@ import { resolveWorkflowTaskMatch } from '@kontourai/station-contracts/workflow'
 import {
   type GitStatusResult,
   type ProviderWorkItem,
-  type RelationGraphLink,
   type TaskListRecord,
   type TaskRecord,
   taskQueries,
@@ -28,9 +26,8 @@ import {
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import type { FormEvent } from 'react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
-import { WorkflowStatusLine } from '../../components/flow/WorkflowStatusLine';
 import { PageSection } from '../../components/PageSection';
 import { ProjectTaskBoard } from '../../components/ProjectTaskBoard';
 import {
@@ -44,7 +41,9 @@ import {
   describeReadFailure,
   Empty,
   ErrorState,
+  HeldReadNote,
   READ_FAILURE_FALLBACK,
+  readFailureRetryable,
   SkeletonBlock,
   SkeletonList,
 } from '../../components/state';
@@ -62,11 +61,16 @@ import { requestTaskShaping } from '../../lib/task-shaping';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { openSessionFromSummary } from '../../utils/openSession';
 import { absoluteTime } from '../../utils/relativeTime';
-import { ProjectTaskSharingControl } from './ProjectTaskSharingControl';
+import {
+  LocalTaskDetail,
+  ProviderItemDetail,
+  TaskDetailPane,
+} from './ProjectTaskDetail';
 import {
   ProjectPullRequestRollup,
   TaskPullRequestRollup,
 } from './TaskPullRequestRollup';
+import { dispatchTarget } from './taskDispatch';
 import {
   TASK_TONE,
   type TaskStatusPresentation,
@@ -76,40 +80,9 @@ import '../ProjectPage.css';
 import './ProjectTasksSection.css';
 import { StatusChip } from '../../components/StatusChip';
 
-/** Human-readable label for a claim actor (roadmap archive#584, part of epic
- * archive#580, S4) — used by both the local-task guard and the provider-item badge. */
-function actorLabel(actor: {
-  runtime: string;
-  sessionId: string;
-  human?: string | null;
-}): string {
-  if (actor.human) return actor.human;
-  return `${actor.runtime}:${actor.sessionId}`;
-}
-
-function relationLabel(link: RelationGraphLink): string {
-  const target =
-    link.targetType === 'session'
-      ? link.targetId.replace(/^task-/, '')
-      : link.targetId;
-  return `${link.relationType.replaceAll('_', ' ')} · ${link.targetType}:${target}`;
-}
-
 function sortTasks(tasks: TaskListRecord[]): TaskListRecord[] {
   return [...tasks].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
-
-const KEPT_REASON_TEXT: Record<
-  NonNullable<NonNullable<TaskRecord['taskWorktree']>['kept']>['reason'],
-  string
-> = {
-  policy: 'the Project keeps Task worktrees',
-  uncommitted: 'it has uncommitted changes',
-  unpushed: 'it has unpushed commits',
-  'session-running': 'a run in it was still working',
-  'unsafe-config': 'its repository config names a program git would run',
-  failed: 'cleaning it up failed',
-};
 
 const starterWorkOperations = browserStarterWorkOperationStore();
 
@@ -211,7 +184,6 @@ export function ProjectTasksSection({
   const showSurface = useShowSurface();
   const openPullRequest = useOpenPullRequestInRegion();
   const agentSummaries = useAgents();
-  const dispatchReasonId = useId();
   const starterId =
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('starter')
@@ -238,6 +210,7 @@ export function ProjectTasksSection({
     refetch: refetchTasks,
     isLoading: tasksLoading,
     isFetching: tasksFetching,
+    dataUpdatedAt: tasksUpdatedAt = 0,
   } = useTasksQuery(slug);
   const tasksAccessRefused = isStationReadAccessRefusal(tasksError);
   const tasks = tasksAccessRefused ? [] : (tasksData ?? []);
@@ -524,13 +497,31 @@ export function ProjectTasksSection({
       ? selectedTask?.id
       : undefined;
 
+  /** Dispatch for a Task, or null: the one eligibility decision. */
+  function dispatchable(task: TaskRecord) {
+    return dispatchTarget(
+      task,
+      // The claim is read for the selected Task only; the server decides the rest.
+      task.id === selectedTaskId ? taskClaim : undefined,
+      dispatchTaskMutation.isPending || pendingTaskIds.has(task.id),
+    );
+  }
+
+  // The claim is read for the selected Task only. Where it is known and the
+  // one decision refuses, the card's Start is shown blocked, not offered and
+  // then refused by the handler.
+  const startBlockedTaskIds: ReadonlySet<string> = new Set(
+    selectedTask && taskClaim && !dispatchable(selectedTask)
+      ? [selectedTask.id]
+      : [],
+  );
+
   async function dispatchSelectedTask() {
-    if (!selectedTask?.agentId?.trim()) return;
+    const target = selectedTask && dispatchable(selectedTask);
+    if (!target) return;
     let result: Awaited<ReturnType<typeof dispatchTaskMutation.mutateAsync>>;
     try {
-      result = await dispatchTaskMutation.mutateAsync(
-        dispatchInput({ ...selectedTask, agentId: selectedTask.agentId }),
-      );
+      result = await dispatchTaskMutation.mutateAsync(dispatchInput(target));
     } catch {
       return; // The selected Task displays the mutation's refusal below.
     }
@@ -581,10 +572,17 @@ export function ProjectTasksSection({
               taskId,
               status: 'done',
             });
-          else if (task.agentId?.trim())
-            await dispatchTaskMutation.mutateAsync(
-              dispatchInput({ ...task, agentId: task.agentId }),
+          else {
+            // The pending mark above is this action's own; a second Dispatch
+            // is the only thing it must not count against itself.
+            const target = dispatchTarget(
+              task,
+              task.id === selectedTaskId ? taskClaim : undefined,
+              dispatchTaskMutation.isPending,
             );
+            if (target)
+              await dispatchTaskMutation.mutateAsync(dispatchInput(target));
+          }
           await invalidateTasks(taskId);
         } catch (error) {
           if (action.kind === 'dispatch') {
@@ -671,7 +669,6 @@ export function ProjectTasksSection({
   }
 
   const links = taskGraph?.links ?? [];
-  const binding = selectedTask?.workspaceBinding;
 
   return (
     <PageSection
@@ -703,11 +700,24 @@ export function ProjectTasksSection({
             </fieldset>
           ) : null}
           {presentation === 'list' ? (
-            <ListRefreshActions
-              label="Task list actions"
-              refreshLabel="Refresh tasks"
-              refresh={taskListRefresh}
-            />
+            <>
+              <ListRefreshStatus
+                compact="phone"
+                activity="Refreshing tasks…"
+                phase={taskListRefresh.phase}
+                updating={
+                  !tasksLoading &&
+                  (tasksFetching ||
+                    board.sessions.fetching ||
+                    workItemsFetching)
+                }
+              />
+              <ListRefreshActions
+                label="Task list actions"
+                refreshLabel="Refresh tasks"
+                refresh={taskListRefresh}
+              />
+            </>
           ) : (
             <Button onClick={() => void refetchTasks()}>Refresh Tasks</Button>
           )}
@@ -716,7 +726,10 @@ export function ProjectTasksSection({
           {(starterId !== 'start-task' ||
             starterLaunchProblem === 'retry-state-corrupt') && (
             <Button
-              variant="primary"
+              // The starter's own Add task is the primary while its form is
+              // open; New Task is the way forward only when that record is
+              // unreadable.
+              variant={starterId === 'start-task' ? 'secondary' : 'primary'}
               onClick={() => requestTaskShaping({ projectSlug: slug })}
             >
               New Task
@@ -759,9 +772,9 @@ export function ProjectTasksSection({
             placeholder="What should the agent work on?"
             aria-label="Task title"
           />
-          <button
-            className="project-page__add-btn project-page__add-btn--primary"
+          <Button
             type="submit"
+            variant="primary"
             disabled={
               !title.trim() ||
               createTaskMutation.isPending ||
@@ -769,7 +782,7 @@ export function ProjectTasksSection({
             }
           >
             Add task
-          </button>
+          </Button>
         </form>
       )}
       {/*
@@ -843,17 +856,18 @@ export function ProjectTasksSection({
             surfaceRef={tasksListRef}
             refresh={presentation === 'list' ? taskListRefresh : undefined}
           >
-            {presentation === 'list' && tasksError && !taskReadFailed && (
-              <ErrorState
-                variant="compact"
-                title="Showing last known results"
-                action={
-                  <Button
-                    size="sm"
-                    onClick={() => void taskListRefresh.run(true)}
-                  >
-                    Retry
-                  </Button>
+            {/* Rows held from an earlier answer say how old they are: the
+                shared note ("From {time} · Refresh"), or "Offline · from
+                {time}" with no action while there is no network. */}
+            {presentation === 'list' && !taskReadFailed && (
+              <HeldReadNote
+                since={tasksUpdatedAt}
+                failed={Boolean(tasksError)}
+                retrying={tasksFetching}
+                onRefresh={
+                  readFailureRetryable(tasksError)
+                    ? () => void taskListRefresh.run(true)
+                    : undefined
                 }
               />
             )}
@@ -871,7 +885,7 @@ export function ProjectTasksSection({
             {taskReadFailed ? (
               <ErrorState
                 variant="compact"
-                title="Unable to load tasks"
+                title="Couldn't load tasks"
                 description={describeReadFailure(tasksError)}
                 action={
                   <Button
@@ -950,6 +964,7 @@ export function ProjectTasksSection({
                           gitStatus?.isRepo ? gitStatus.branch : undefined
                         }
                         pendingTaskIds={pendingTaskIds}
+                        startBlockedTaskIds={startBlockedTaskIds}
                         notice={
                           board.pullRequests.checking ? (
                             <SkeletonBlock
@@ -1072,16 +1087,6 @@ export function ProjectTasksSection({
                 </button>
               ))}
           </ListRefreshPull>
-          {presentation === 'list' && (
-            <ListRefreshStatus
-              activity="Refreshing tasks…"
-              phase={taskListRefresh.phase}
-              updating={
-                !tasksLoading &&
-                (tasksFetching || board.sessions.fetching || workItemsFetching)
-              }
-            />
-          )}
         </div>
 
         <div
@@ -1092,274 +1097,60 @@ export function ProjectTasksSection({
               : !showRecordDetails && !selectedProviderItem
           }
         >
-          {presentation === 'list' &&
-            showRecordDetails &&
-            !selectedProviderItem && (
-              <Button size="sm" onClick={() => setShowRecordDetails(false)}>
-                Close details
-              </Button>
-            )}
-          {selectedProviderItem ? (
-            <>
-              <div className="project-page__task-detail-header">
-                <div>
-                  <div className="project-page__task-detail-title">
-                    {selectedProviderItem.title}
-                  </div>
-                  <div className="project-page__task-detail-meta">
-                    <span
-                      className="project-page__task-row-chip"
-                      data-testid="source-chip-detail"
-                    >
-                      {selectedProviderItem.provider.label}
-                    </span>{' '}
-                    {selectedProviderItem.status} · read-only
-                  </div>
-                  {selectedProviderItem.url && (
-                    <div className="project-page__task-detail-meta">
-                      <a
-                        href={selectedProviderItem.url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {selectedProviderItem.url}
-                      </a>
-                    </div>
-                  )}
-                  {providerItemClaim?.state === 'claimed' &&
-                    providerItemClaim.actor && (
-                      <div
-                        className="project-page__task-detail-meta"
-                        data-testid="provider-claim-badge"
-                      >
-                        Claimed by {actorLabel(providerItemClaim.actor)}
-                      </div>
-                    )}
-                </div>
-                {selectedProviderItem.workItemRef ? (
-                  <div className="project-page__task-detail-actions project-page__task-detail-actions--start">
-                    <Button
-                      className="project-page__start-task"
-                      variant="primary"
-                      pending={startFromWorkItemMutation.isPending}
-                      pendingLabel="Starting…"
-                      onClick={() =>
-                        void startTaskFromProviderItem(selectedProviderItem)
-                      }
-                    >
-                      Start Task
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-              {startFromWorkItemError ? (
-                <p className="project-page__task-detail-meta" role="alert">
-                  Couldn’t start a Task from this item. {startFromWorkItemError}
-                </p>
-              ) : (
-                <div className="project-page__task-empty">
-                  {selectedProviderItem.workItemRef
-                    ? 'Start Task copies this item’s description and latest comments into a new Task, or opens the item’s open Task.'
-                    : 'This item has no tracker reference, so a Task can’t be started from it.'}
-                </div>
-              )}
-            </>
-          ) : selectedTask ? (
-            <>
-              <div className="project-page__task-detail-header">
-                <div>
-                  <div className="project-page__task-detail-title">
-                    {selectedTask.title}
-                  </div>
-                  <div className="project-page__task-detail-meta">
-                    {selectedTask.sessionId ? 'Run linked' : 'No session yet'}
-                  </div>
-                  {taskClaim?.state === 'claimed-by-me' && (
-                    <div
-                      className="project-page__task-detail-meta"
-                      data-testid="task-claim-badge"
-                    >
-                      Claimed by you
-                    </div>
-                  )}
-                  {taskClaim?.state === 'claimed-by-other' &&
-                    taskClaim.actor && (
-                      <div
-                        className="project-page__task-detail-meta"
-                        data-testid="task-claim-badge"
-                      >
-                        Claimed by {actorLabel(taskClaim.actor)}
-                      </div>
-                    )}
-                  {!selectedTask.agentId?.trim() && (
-                    <div
-                      className="project-page__task-detail-meta"
-                      role="status"
-                      id={dispatchReasonId}
-                    >
-                      Dispatch needs an agent, and this Task has none. See{' '}
-                      <a
-                        href={`/projects/${encodeURIComponent(slug)}/edit?section=agents`}
-                        onClick={(event) => {
-                          if (!isPlainLeftClick(event)) return;
-                          event.preventDefault();
-                          navigate(
-                            `/projects/${encodeURIComponent(slug)}/edit`,
-                            {
-                              section: 'agents',
-                            },
-                          );
-                        }}
-                      >
-                        Project settings › Agents
-                      </a>
-                      .
-                    </div>
-                  )}
-                  {workflowMatch && (
-                    <WorkflowStatusLine
-                      entry={{
-                        taskSlug: workflowMatch.match.taskSlug,
-                        status: workflowMatch.match.status,
-                        phase: workflowMatch.match.phase,
-                        currentStep: workflowMatch.match.flowRun?.current_step,
-                        openGateIds: workflowMatch.match.flowRun?.open_gate_ids,
-                        matchKind: workflowMatch.kind,
-                      }}
-                    />
-                  )}
-                </div>
-                <div className="project-page__task-detail-actions">
-                  <button
-                    className="project-page__add-btn"
-                    type="button"
-                    onClick={() =>
-                      navigate(`/tasks/${encodeURIComponent(selectedTask.id)}`)
-                    }
-                  >
-                    Open Task
-                  </button>
-                  <button
-                    className="project-page__add-btn"
-                    type="button"
-                    aria-describedby={
-                      !selectedTask.agentId?.trim()
-                        ? dispatchReasonId
-                        : undefined
-                    }
-                    disabled={
-                      !selectedTask.agentId?.trim() ||
-                      dispatchTaskMutation.isPending ||
-                      selectedTask.status === 'done' ||
-                      selectedTask.status === 'canceled' ||
-                      taskClaim?.state === 'claimed-by-other'
-                    }
-                    onClick={dispatchSelectedTask}
-                  >
-                    {taskClaim?.state === 'claimed-by-other'
-                      ? 'Claimed by another actor'
-                      : 'Dispatch'}
-                  </button>
-                </div>
-              </div>
-              {selectedDispatchError && (
-                <div className="project-page__task-dispatch-error" role="alert">
-                  {previousWorktree?.path ? (
-                    <>
-                      <div>{previousWorktree.message}</div>
-                      <code dir="ltr">{previousWorktree.path}</code>
-                    </>
-                  ) : (
-                    taskDispatchErrorMessage(selectedDispatchError)
-                  )}
-                </div>
-              )}
-              <details className="project-page__task-record-details">
-                <summary>Details</summary>
-                <dl className="project-page__task-binding">
-                  {selectedTask.sessionId && (
-                    <div>
-                      <dt>Session</dt>
-                      <dd>{selectedTask.sessionId}</dd>
-                    </div>
-                  )}
-                  <div>
-                    <dt>Working directory</dt>
-                    <dd>
-                      {taskWorkingDirectory(selectedTask) ?? 'Unavailable'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Project Git top-level</dt>
-                    <dd>{binding?.repoRoot ?? 'Unavailable'}</dd>
-                  </div>
-                  <div>
-                    <dt>Worktree</dt>
-                    <dd>
-                      {selectedTask.taskWorktreeUnknown
-                        ? 'Unknown (worktree record unreadable)'
-                        : (selectedTask.taskWorktree?.path ??
-                          binding?.worktreePath ??
-                          'Unavailable')}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Branch</dt>
-                    <dd>
-                      {selectedTask.taskWorktreeUnknown
-                        ? 'Unknown (worktree record unreadable)'
-                        : (selectedTask.taskWorktree?.branch ??
-                          binding?.branch ??
-                          'Unavailable')}
-                    </dd>
-                  </div>
-                  {selectedTask.taskWorktree?.kept ? (
-                    <div>
-                      <dt>Kept</dt>
-                      <dd>
-                        {selectedTask.taskWorktree.kept.detail ??
-                          KEPT_REASON_TEXT[
-                            selectedTask.taskWorktree.kept.reason
-                          ]}
-                      </dd>
-                    </div>
-                  ) : null}
-                  <div>
-                    <dt>Agent</dt>
-                    <dd>{selectedTask.agentId ?? 'Unavailable'}</dd>
-                  </div>
-                </dl>
-              </details>
-              <ProjectTaskSharingControl
+          <TaskDetailPane>
+            {selectedProviderItem ? (
+              <ProviderItemDetail
+                item={selectedProviderItem}
+                claimed={providerItemClaim?.state === 'claimed'}
+                claimActor={
+                  providerItemClaim?.state === 'claimed'
+                    ? (providerItemClaim.actor ?? undefined)
+                    : undefined
+                }
+                startPending={startFromWorkItemMutation.isPending}
+                startError={startFromWorkItemError}
+                onStart={() =>
+                  void startTaskFromProviderItem(selectedProviderItem)
+                }
+              />
+            ) : selectedTask ? (
+              <LocalTaskDetail
+                task={selectedTask}
+                dispatchError={
+                  selectedDispatchError ? (
+                    previousWorktree?.path ? (
+                      <>
+                        <div>{previousWorktree.message}</div>
+                        <code dir="ltr">{previousWorktree.path}</code>
+                      </>
+                    ) : (
+                      taskDispatchErrorMessage(selectedDispatchError)
+                    )
+                  ) : undefined
+                }
                 slug={slug}
                 projectId={projectId}
-                task={{
-                  id: selectedTask.id,
-                  createdAt: selectedTask.createdAt,
-                }}
+                claim={taskClaim}
+                claimActor={
+                  taskClaim?.state === 'claimed-by-other'
+                    ? (taskClaim.actor ?? undefined)
+                    : undefined
+                }
+                workflowMatch={workflowMatch}
+                links={links}
+                dispatchPending={dispatchTaskMutation.isPending}
+                onDispatch={dispatchSelectedTask}
+                onCloseDetails={
+                  presentation === 'list' && showRecordDetails
+                    ? () => setShowRecordDetails(false)
+                    : undefined
+                }
               />
-              <details className="project-page__task-record-details">
-                <summary>References</summary>
-                <div className="project-page__relation-timeline">
-                  {links.length === 0 ? (
-                    <div className="project-page__task-empty">
-                      No relations recorded.
-                    </div>
-                  ) : (
-                    links.map((link) => (
-                      <div className="project-page__relation-row" key={link.id}>
-                        <span className="project-page__relation-dot" />
-                        <span>{relationLabel(link)}</span>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </details>
-            </>
-          ) : (
-            /* empty-state action: task selection list is adjacent */
-            <Empty variant="compact" label="Nothing selected" />
-          )}
+            ) : (
+              /* empty-state action: task selection list is adjacent */
+              <Empty variant="compact" label="Nothing selected" />
+            )}
+          </TaskDetailPane>
         </div>
       </div>
     </PageSection>

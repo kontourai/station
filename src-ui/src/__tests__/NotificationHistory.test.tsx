@@ -600,6 +600,33 @@ describe('NotificationHistory keeps the Arrow keys it never asked for', () => {
   });
 });
 
+describe('NotificationHistory dismisses on Escape (SH-07)', () => {
+  test('Escape from a row control closes the desktop bell once', () => {
+    notifications = [
+      {
+        id: 'notif-1',
+        source: 'approval-inbox',
+        category: 'approval-request',
+        title: 'Approval needed',
+        body: 'Workspace Agent wants to use fs.read.',
+        priority: 'high',
+        status: 'delivered',
+        actions: [{ id: 'allow', label: 'Allow' }],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ];
+    const onClose = vi.fn();
+    render(
+      <NotificationHistory isOpen onClose={onClose} onViewAll={vi.fn()} />,
+    );
+    const allow = screen.getByRole('button', { name: 'Allow' });
+    allow.focus();
+    fireEvent.keyDown(allow, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('NotificationHistory attention section agrees with the badge', () => {
   const stamp = '2026-08-18T09:00:00.000Z';
 
@@ -1075,7 +1102,7 @@ describe('NotificationHistory error state (Review H1)', () => {
     );
 
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getByText('Unable to load notifications')).toBeTruthy();
+    expect(screen.getByText("Couldn't load notifications")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('All caught up')).toBeNull();
   });
@@ -1090,7 +1117,7 @@ describe('NotificationHistory error state (Review H1)', () => {
     );
 
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getByText('Unable to load notifications')).toBeTruthy();
+    expect(screen.getByText("Couldn't load notifications")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('All caught up')).toBeNull();
   });

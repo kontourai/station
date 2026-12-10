@@ -410,7 +410,7 @@ test.describe('Project Sidebar', () => {
     await workspace
       .getByRole('button', { name: '+ Add layout', exact: true })
       .click();
-    const dialog = page.getByRole('dialog', { name: 'Add Layout' });
+    const dialog = page.getByRole('dialog', { name: 'Add layout' });
     await expect(dialog).toBeVisible();
     const projectUrl = page.url();
 
@@ -439,7 +439,7 @@ test.describe('Project Sidebar', () => {
       .getByRole('button', { name: '+ Add layout', exact: true })
       .click();
 
-    const dialog = page.getByRole('dialog', { name: 'Add Layout' });
+    const dialog = page.getByRole('dialog', { name: 'Add layout' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: /Coding/ })).toHaveCount(0);
     await expect(
@@ -475,7 +475,7 @@ test.describe('Project Sidebar', () => {
           .getByRole('button', { name: '+ Add layout', exact: true })
           .click();
       }
-      const dialog = page.getByRole('dialog', { name: 'Add Layout' });
+      const dialog = page.getByRole('dialog', { name: 'Add layout' });
       await expect(dialog.getByRole('button', { name: /Coding/ })).toHaveCount(
         0,
       );
@@ -494,7 +494,7 @@ test.describe('Project Sidebar', () => {
       ).toBeLessThanOrEqual(width);
     }
 
-    const dialog = page.getByRole('dialog', { name: 'Add Layout' });
+    const dialog = page.getByRole('dialog', { name: 'Add layout' });
     expect(catalogRequests).toBe(4);
     catalogAvailable = true;
     await dialog.getByRole('button', { name: 'Retry now' }).click();
@@ -548,14 +548,14 @@ test.describe('Project Sidebar', () => {
       .getByRole('button', { name: '+ Add layout', exact: true })
       .click();
     await page
-      .getByRole('dialog', { name: 'Add Layout' })
+      .getByRole('dialog', { name: 'Add layout' })
       .getByRole('button', { name: /Coding/ })
       .click();
 
     await expect
       .poll(() => appliedLayoutBody)
       .toMatchObject({ layoutId: 'builtin:coding' });
-    await expect(page.getByRole('dialog', { name: 'Add Layout' })).toHaveCount(
+    await expect(page.getByRole('dialog', { name: 'Add layout' })).toHaveCount(
       0,
     );
   });

@@ -18,8 +18,14 @@ test('browser route acceptance requires independently approved Station identity'
   await expect(
     page.getByRole('heading', { name: 'Computers', level: 1 }),
   ).toBeVisible();
+  await page
+    .getByRole('region', { name: 'Browser broker routes' })
+    .getByText('Advanced: broker setup', { exact: true })
+    .click();
   await expect(
-    page.getByRole('heading', { name: 'Broker routes' }),
+    page
+      .getByRole('region', { name: 'Browser broker routes' })
+      .getByRole('button', { name: 'Accept route', exact: true }),
   ).toBeVisible();
 
   const applicationOrigin = 'https://station.route-test.invalid';
@@ -53,7 +59,7 @@ test('browser route acceptance requires independently approved Station identity'
   await page.getByRole('button', { name: 'Accept route' }).click();
 
   await expect(page.locator('.connections-computers__alert')).toContainText(
-    'Approve this Station’s signing key independently before accepting its broker invitation.',
+    'Approve this Station’s signing key from the operator’s separate key report before accepting its broker invitation.',
   );
   await expect(
     page.getByText('Local relay Station', { exact: true }),

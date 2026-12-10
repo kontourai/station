@@ -302,7 +302,7 @@ async function responseData(response: Response): Promise<Disclosure> {
     );
   if (response.status === 503) throw new UsageTelemetryNotReadyError();
   if (!response.ok)
-    throw new Error('Usage telemetry disclosure could not be loaded.');
+    throw new Error("Couldn't load the usage telemetry disclosure.");
   return (await response.json()).data;
 }
 
@@ -1451,7 +1451,6 @@ export function UsageTelemetryDisclosure({
         // dialog reads as a selection, not as "press this".
         initialFocusRef={keepRef}
         initialFocusPolicy="always"
-        eyebrow="Usage telemetry"
         title="What Station sends"
         size="lg"
         panelClassName="usage-telemetry-disclosure"

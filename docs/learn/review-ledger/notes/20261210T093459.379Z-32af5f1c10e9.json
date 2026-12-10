@@ -1,0 +1,7 @@
+{
+  "revision": "d852c3a317d312e4f84e53537c850f6218fad94e",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the related-pane browser fixture and SDK frame path. Building the isolated Station before launch does not change the sandboxed frame or the open, replace, focus and close assertions. The combined browser revision completed that journey with an owned Station start and stop.","inputs":["docs/design/pane-relationships.md","tests/related-panes-frame.spec.ts"]}
+  ]
+}

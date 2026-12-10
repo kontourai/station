@@ -309,6 +309,7 @@ test.describe('compatibility-aware reconnect', () => {
     // The chip opens the Station menu, which leads with Retry while the
     // Station cannot connect. This fixture has no notice, so there is no
     // "Review N Station notices" row to look for.
+    const requestsBeforeOpening = state.identityRequests ?? 0;
     await connection.click();
     // The menu's own Retry: the page has other Retry buttons.
     const menu = page.locator('.app-toolbar__station-switcher');
@@ -317,25 +318,16 @@ test.describe('compatibility-aware reconnect', () => {
     await expect(
       menu.getByRole('button', { name: /^Review \d+ Station notices?$/ }),
     ).toHaveCount(0);
-    // The menu is a lazy chunk and is up. Freeze the page's timers so the
-    // automatic ladder cannot probe on its own, then let whatever the jump
-    // fired finish. Opening a failed Station's menu checks it again, so that
-    // probe finishes before Retry is judged: a probe after the click can then
-    // only be Retry's.
-    await page.clock.pauseAt(Date.now() + 60_000);
-    let lastCount = -1;
+    // Opening a failed Station's menu checks it again. Finish that probe
+    // before attributing a later probe to the menu's Retry.
     await expect
-      .poll(
-        () => {
-          const settled = state.identityRequests === lastCount;
-          lastCount = state.identityRequests ?? 0;
-          return settled;
-        },
-        { intervals: [500] },
-      )
-      .toBe(true);
+      .poll(() => state.identityRequests ?? 0)
+      .toBeGreaterThan(requestsBeforeOpening);
+    await expect.poll(() => state.inFlight).toBe(0);
     await expect(connection).toHaveAttribute('aria-label', /Can't connect/);
     await expect(retry).toBeVisible();
+    // Pause the automatic ladder without fast-forwarding a transport deadline.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 250);
     // The click's own read is held, so it is seen to be the one that recovers.
     const requestsBeforeRetry = state.identityRequests ?? 0;
     let release!: () => void;
@@ -1415,7 +1407,7 @@ test.describe('compatibility-aware reconnect', () => {
                 .tap();
               await expect(
                 page.getByRole('heading', {
-                  name: 'Connect a phone or computer',
+                  name: 'Connect a device',
                   exact: true,
                 }),
               ).toBeVisible();
@@ -2329,7 +2321,7 @@ test.describe('compatibility-aware reconnect', () => {
                 name: 'Enter a pairing code',
               });
               await expect(
-                enter.getByRole('button', { name: 'Enter manually' }),
+                enter.getByRole('button', { name: 'Enter a pairing code' }),
               ).toHaveAttribute('aria-pressed', 'true');
               await expect(
                 enter.getByRole('button', { name: 'Connect', exact: true }),
@@ -2375,7 +2367,7 @@ test.describe('compatibility-aware reconnect', () => {
               await expect(fallback.getByLabel('Pairing code')).toBeVisible();
               await expect(
                 fallback.getByRole('button', {
-                  name: 'Scan code',
+                  name: 'Scan a QR code',
                   exact: true,
                 }),
               ).toHaveCount(0);
@@ -2432,7 +2424,7 @@ test.describe('compatibility-aware reconnect', () => {
                 })
                 .tap();
               const invite = page.getByRole('dialog', {
-                name: 'Connect a phone or computer',
+                name: 'Connect a device',
               });
               await expect(invite).toBeVisible();
               await invite

@@ -981,7 +981,11 @@ releases them. Other conversations and Station authorities remain independent. H
 Retry refreshes the capability observation before reloading. The desktop
 inbox overflow offers Refresh, which reconnects the same stream and re-reads the
 session list and conversation inventory; a failed read shows a direct retry
-and says the rows are the last known list.
+beside the rows already held, only when trying again can help (a refusal such
+as a denied or missing authority offers none, and the overflow's Refresh and the
+phone's pull to refresh follow the same rule). While the device is offline the
+list says **Offline** instead of a failure, with **from {time}** only when rows
+are held.
 
 A conversation's pane offers only what this caller can do there, as the
 server's open read for that conversation reports it. When it says this caller
@@ -1473,7 +1477,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   account preference on this Station when signed in, with a device-local fallback.
   Pending actions compose locally; a stale composite replacement is refused
   rather than dropping another device’s favorites. Provider details and the
-  picker use the same preference owner.
+  picker use the same preference owner. Start uses the draft's selected model
+  while picker history saves. A first local turn still waits for account
+  preferences to load and for pending approval defaults to save.
 - Compact value pickers use the shared `.choice-trigger` / `.choice-caret` styles
   and `ArrowDownGlyph`, also used by the layout switcher and scheduler agent picker.
   Standard actions continue to use `Button`.
@@ -1494,6 +1500,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   apply to new interactive chats; saving a future default is explicit.
 - New-chat and running-chat selectors use `ComposerChoice` for the caption,
   value, optional Agent icon, and chevron; picker behavior stays with each caller.
+  In the tool row a chip is one 28px line (44px on touch): the caption is in the
+  accessible name and is not drawn.
   Agent, Model, and approval mode share control geometry and chevrons. Values size
   naturally and truncate with an ellipsis before the chevron, never under it;
   Model does not stretch into unused space. Both composers share the horizontal
@@ -1648,7 +1656,9 @@ retained local messages. A matching server-held copy replaces the local row.
 Waiting rows appear in send order with the next item highlighted. Pending
 steers appear in the transcript. Reads are silent: polling, turn-fact
 invalidation and focus or reconnect update the list. If the inbox cannot be
-read, the list offers Retry.
+read, the list offers Retry (none after a refusal retrying cannot change). A
+list with no chats says **No chats yet**; a filter that hides every chat says
+**Nothing matches this filter** with **Show all**.
 
 Server-held actions use the original message identity and Station's placement
 and authority checks. The sender can edit a waiting message, swap it with an
@@ -1938,14 +1948,16 @@ the person's idea as the visible message. The answer/input **Add to Task**
 picker offers **New Task from this** even with an empty Task catalog.
 
 In a chat, **Browse all conversations** opens the saved conversation list
-with rename and delete actions. **History** opens the current conversation's
+with rename and delete actions. Choose a saved chat to open its transcript
+and make it the current chat under its saved title. The list stays visible
+while Station resolves the chat. **History** opens the current conversation's
 read-only timeline. Chat actions also keeps background tasks, connection
 management where needed, and chat settings. Its geometry action is **Full screen**
 or **Exit full screen**; the open phone bar also shows the same switch as a
 44px **Full screen chat** / **Restore chat size** control (#4391). Restore
-returns the chat to where it rested before it went full screen: its bar, or
-the size it was left at. Collapsing a chat that is not full screen stays on the
-header control. No resize or navigation action requires a gesture;
+returns the chat to its last open size. A new chat opened full from Home
+restores to Half. The header control collapses an open chat. Resize and
+navigation also work through the labelled controls. See
 [phone dock sizes](../guides/responsive-ui.md#phone-dock-sizes) lists the
 sizes a dragged bar rests on.
 

@@ -135,8 +135,10 @@ async function mountProbe(
 test.describe('neutral text ramp contrast', () => {
   test.beforeEach(async ({ page }) => {
     await mockReady(page);
-    await page.goto('/');
-    await expect(page.locator('#root')).toBeAttached();
+    await page.goto('/agents/new');
+    await expect(
+      page.getByRole('heading', { name: 'New agent', exact: true }),
+    ).toBeVisible();
     // Colour and background transitions mean a reading taken on the frame
     // after a theme flip reports the previous theme's surface. Same instrument
     // as status-token-contrast.spec.ts.

@@ -7,6 +7,7 @@ import { usePendingRouteSurfaceId } from '../../app-shell/useRoutePending';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { useShowSurfacePage } from '../../contexts/useShowSurface';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { NavRow } from '../NavRow';
 import { destinationIcon } from './nav-items';
 
 interface ProjectSidebarNavProps {
@@ -62,14 +63,13 @@ export function ProjectSidebarNav({
     // nothing at all.
     const isPending = pendingSurfaceId === destination.id;
     return (
-      <button
+      <NavRow
         key={destination.id}
-        type="button"
-        className={`sidebar__nav-btn${
-          isCurrent ? ' sidebar__nav-btn--active' : ''
-        }${isPending ? ' sidebar__nav-btn--pending' : ''}`}
+        className={`sidebar__nav-btn${isPending ? ' sidebar__nav-btn--pending' : ''}`}
+        icon={destination.icon ? destinationIcon(destination.icon) : null}
+        label={label}
+        current={isCurrent}
         aria-busy={isPending || undefined}
-        aria-current={isCurrent ? 'page' : undefined}
         onClick={() => {
           // Pressing the current page again is a no-op placement: the model
           // re-selects the surface already in `main` and `/` is already the
@@ -81,13 +81,12 @@ export function ProjectSidebarNav({
         }}
         title={collapsed ? label : undefined}
         aria-label={label}
-      >
-        {destination.icon ? destinationIcon(destination.icon) : null}
-        <span className="sidebar__nav-label">{label}</span>
-        {isPending ? (
-          <span className="sidebar__nav-spinner" aria-hidden="true" />
-        ) : null}
-      </button>
+        trailing={
+          isPending ? (
+            <span className="sidebar__nav-spinner" aria-hidden="true" />
+          ) : null
+        }
+      />
     );
   };
 

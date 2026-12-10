@@ -421,9 +421,13 @@ export async function executeSchedulerJobAttempt({
       }),
     );
 
+    // The run row above says `failed` only for a turn that ran and ended in
+    // failure. The answer says the same, so a manual Run now gets its started,
+    // failed run back instead of an "outcome unknown" that invites a retry.
     return {
       logId: id,
-      outcome: 'indeterminate',
+      outcome:
+        error instanceof SchedulerTurnFailedError ? 'failed' : 'indeterminate',
       success: false,
       outputPath: outFile,
       error: errorMessage,

@@ -103,6 +103,11 @@ JSON layout was reformatted in an intermediate commit. It retains that record's
 source links rather than dropping them. This tolerance belongs only to the
 advisory impact report: current records, default historical reads, capture
 reviews and append-only note hashes still require their canonical bytes.
+
+Ledger files are generated, and a note's canonical bytes are hashed, so
+formatting one breaks its record. `biome.json` excludes
+`docs/learn/review-ledger` from every Biome run, including a changed-file
+format or lint pass; never reformat a note by hand or with a tool.
 Malformed JSON, unknown fields, misplaced records and invalid source bindings
 remain errors. Collecting an old dependency never approves a current claim or
 refreshes a review hash.

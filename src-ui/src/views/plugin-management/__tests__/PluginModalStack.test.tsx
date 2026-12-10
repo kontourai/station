@@ -228,7 +228,7 @@ test.each([
       expect(install).not.toHaveBeenCalled();
     } else expect(review).toBeNull();
     expect(
-      screen.getByRole('dialog', { name: 'Install Preview' }),
+      screen.getByRole('dialog', { name: 'Install preview' }),
     ).toBeTruthy();
   },
 );

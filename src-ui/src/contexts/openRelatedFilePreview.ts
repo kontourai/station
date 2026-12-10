@@ -54,8 +54,7 @@ const RELATION_REFUSAL_SENTENCES: Record<
     'The Station changed while the preview was opening, so it was not opened.',
   'lock-unavailable':
     'This browser cannot coordinate previews between windows, so the preview was not opened.',
-  contended:
-    'Another Station window is updating previews. Try again in a moment.',
+  contended: 'Another Station window is updating previews.',
   'unsupported-record':
     'A newer Station build saved these previews, so this build will not change them.',
   capacity:

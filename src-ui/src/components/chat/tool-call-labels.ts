@@ -247,6 +247,75 @@ export function toolCallPhase(part: ToolCallPhaseInput): ToolCallPhase {
 }
 
 /**
+ * How a call's outcome is worded and toned: the ONE place both are decided.
+ * The collapsed row's flag and the expanded status line read these, so one
+ * outcome is never two phrases. `negative` is a failure or a refusal by a
+ * person, `caution` a refusal by Station's own gate, `neutral` an outcome that
+ * is simply not known.
+ */
+export const TOOL_CALL_OUTCOME_WORDS = {
+  failed: 'Failed',
+  cancelled: 'Cancelled',
+  noResult: 'No result recorded',
+  userDenied: 'User denied',
+  blocked: 'Blocked by Station',
+  truncated: 'Output truncated',
+  success: 'Success',
+} as const;
+
+export type ToolCallOutcomeTone = 'negative' | 'caution' | 'neutral';
+
+export interface ToolCallOutcome {
+  word: (typeof TOOL_CALL_OUTCOME_WORDS)[keyof typeof TOOL_CALL_OUTCOME_WORDS];
+  tone: ToolCallOutcomeTone;
+}
+
+/**
+ * The flags a call's row shows beside its label, in order. A completed or
+ * running call has none: its verb is its outcome. More than one can apply
+ * (a cancelled call that was also denied), and each says one thing.
+ */
+export function toolCallOutcomes(
+  part: ToolCallPhaseInput & { outputTruncated?: boolean },
+): ToolCallOutcome[] {
+  const error = part.error ?? part.errorText;
+  const failed = Boolean(error) || part.state === 'error';
+  const cancelled = part.cancelled === true || part.state === 'cancelled';
+  const sessionUnresolved = part.state === 'unresolved';
+  const userDenied = part.approvalStatus === 'user-denied';
+  const policyDenied = part.approvalStatus === 'policy-denied';
+  const outcomes: ToolCallOutcome[] = [];
+  if (failed && !userDenied && !policyDenied)
+    outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.failed, tone: 'negative' });
+  if (cancelled && !failed)
+    outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.cancelled, tone: 'neutral' });
+  // Reported by the engine (the session ended with the call open), or only
+  // noticed (a call that started and never ended): one phrase for both.
+  // A call a person or Station refused is not "no result": the refusal is
+  // its outcome, whether the engine then closed it open, failed or not at all.
+  const noResult =
+    !userDenied &&
+    !policyDenied &&
+    ((sessionUnresolved && !failed && !cancelled) ||
+      (toolCallPhase(part) === 'unresolved' &&
+        !failed &&
+        !cancelled &&
+        !sessionUnresolved));
+  if (noResult)
+    outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.noResult, tone: 'neutral' });
+  if (userDenied)
+    outcomes.push({
+      word: TOOL_CALL_OUTCOME_WORDS.userDenied,
+      tone: 'negative',
+    });
+  if (policyDenied)
+    outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.blocked, tone: 'caution' });
+  if (part.outputTruncated === true)
+    outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.truncated, tone: 'caution' });
+  return outcomes;
+}
+
+/**
  * Whether a batch containing this call must not claim flight or completion.
  * Proposed, session-unresolved, denied, and cancelled suppress the live
  * headline. A plain failure does not — its `failedCount` badge is the

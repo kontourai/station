@@ -133,6 +133,12 @@
 .guided-connect__steps strong {
   color: var(--k-text);
 }
+.guided-connect__aside {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  line-height: 1.5;
+}
 
 /* The quieter ways in: a row each, chevron or external-link mark at the end. */
 .guided-connect__rows {
