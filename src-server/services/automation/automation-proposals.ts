@@ -41,6 +41,7 @@ import {
   GITHUB_NEW_ITEM_EVENTS,
   GITHUB_TRUSTED_AUTHOR_ASSOCIATIONS,
   isGitHubNewItemEventType,
+  isOutsideGitHubAuthor,
 } from '@kontourai/station-contracts/automation';
 import { z } from 'zod';
 import type { StationControlPolicyCaller } from '../../tools/station-control-policy.js';
@@ -682,6 +683,50 @@ export function automationProposalForSurface<T extends AutomationProposal>(
   return { ...proposal, description };
 }
 
+/** GitHub's author associations, as a proposal card names them. */
+const GITHUB_ASSOCIATION_WORDS: Readonly<Record<string, string>> = {
+  OWNER: 'the repository’s owner',
+  MEMBER: 'organization members',
+  COLLABORATOR: 'collaborators',
+  CONTRIBUTOR: 'past contributors',
+  FIRST_TIME_CONTRIBUTOR: 'first-time contributors',
+  FIRST_TIMER: 'people new to GitHub',
+  MANNEQUIN: 'placeholder accounts',
+  NONE: 'people with no tie to the repository',
+};
+
+function listOf(words: readonly string[]): string {
+  return words.length < 2
+    ? (words[0] ?? '')
+    : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
+/**
+ * #5869: who outside the repository can start a new item rule, in words,
+ * or nothing when only people inside it can.
+ */
+function outsideAuthorsWarning(
+  type: string,
+  where: Readonly<Record<string, unknown>>,
+): string | undefined {
+  if (!isGitHubNewItemEventType(type)) return undefined;
+  if (!admitsOutsideGitHubAuthors(type, where)) return undefined;
+  const field = where[GITHUB_NEW_ITEM_EVENTS[type].associationField];
+  const who =
+    field === undefined
+      ? 'anyone on GitHub'
+      : listOf(
+          (Array.isArray(field) ? field : [field])
+            .filter(isOutsideGitHubAuthor)
+            .map((value) =>
+              typeof value === 'string'
+                ? (GITHUB_ASSOCIATION_WORDS[value] ?? value)
+                : String(value),
+            ),
+        );
+  return `People outside the repository can start this: ${who}. Each run starts marked as having read untrusted content.`;
+}
+
 /** What a new item rule's card calls its item; absent for workflow runs. */
 const NEW_ITEM_WORDS: Readonly<Partial<Record<string, string>>> = {
   'github.issue.opened': 'issue',
@@ -710,9 +755,10 @@ function describeRuleProposal(
   // #5869: a new issue or pull request rule says so, and says when people
   // outside the repository can start it. A workflow-run rule reads as before.
   const item = NEW_ITEM_WORDS[rule.match.type];
-  const outside = admitsOutsideGitHubAuthors(rule.match.type, rule.match.where)
-    ? ' People outside the repository can start this: each run starts marked as having read untrusted content.'
-    : '';
+  const outsideAuthors = outsideAuthorsWarning(
+    rule.match.type,
+    rule.match.where,
+  );
   return {
     title: item
       ? `Open a Task when a matching ${item} is opened`
@@ -727,12 +773,13 @@ function describeRuleProposal(
     // nothing to act with. That sentence is its own field, shown in place
     // of `authority` only while the steps preview is on; `authority` is
     // what the same rule without steps says.
-    authority: `Asks before acting (approval mode ask) and never has full access.${outside} ${limits}`,
+    authority: `Asks before acting (approval mode ask) and never has full access. ${limits}`,
     ...(steps
       ? {
           authoritySteps: `Answers in text and cannot use tools: it has no approval mode and never has full access. ${limits}`,
         }
       : {}),
+    ...(outsideAuthors ? { outsideAuthors } : {}),
     startsAs:
       'Created observing: it records what it would have done for each matching run but never starts a Task.',
     ifEnabled:

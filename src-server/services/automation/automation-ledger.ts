@@ -490,18 +490,31 @@ type TaskObservation = {
 };
 
 /**
+ * How a failed look is stored beyond the published outcome: `not_found`,
+ * GitHub answered 404 (no such repository, or the credential cannot see
+ * it); `credential_unresolved`, the source's credential binding could not
+ * be resolved, so no request was sent.
+ */
+type FailedLookOutcome = 'not_found' | 'credential_unresolved';
+
+/** The workflow-run stream's stored outcome. */
+export type WorkflowPollOutcome = AutomationPollOutcome | FailedLookOutcome;
+
+/**
  * A new-item stream's last look: Telltale's step outcome; `not_yet` when
  * Station stopped before an item dated after its own clock; `clock_behind`
- * when it refused one dated beyond the tolerated skew; `rate_limited` or
- * `forbidden` when the look failed on a 403 or 429 that Station's own fetch
- * wrapper told apart (Telltale answers both `unavailable`).
+ * when it refused one dated beyond the tolerated skew; `rate_limited`,
+ * `forbidden` or `not_found` when the look failed on a 403, 404 or 429 that
+ * Station's own fetch wrapper told apart (Telltale answers each
+ * `unavailable`); `credential_unresolved` when no request was sent.
  */
 export type CreatedPollOutcome =
   | GitHubCreatedPollStep['outcome']
   | 'not_yet'
   | 'clock_behind'
   | 'rate_limited'
-  | 'forbidden';
+  | 'forbidden'
+  | FailedLookOutcome;
 
 type CreatedPollState = Readonly<{
   cursor: GitHubCreatedPollCursor | undefined;
@@ -534,11 +547,13 @@ function createdPollRecord(outcome: string): {
     case 'clock_behind':
       return { lastOutcome: 'partial', reason: outcome };
     case 'unauthorized':
-      return { lastOutcome: 'unauthorized', reason: 'unauthorized' };
+    case 'credential_unresolved':
+      return { lastOutcome: 'unauthorized', reason: outcome };
     case 'invalid_cursor':
     case 'repository_changed':
     case 'rate_limited':
     case 'forbidden':
+    case 'not_found':
       return { lastOutcome: 'unavailable', reason: outcome };
     default:
       return { lastOutcome: 'unavailable', reason: 'unavailable' };
@@ -546,16 +561,23 @@ function createdPollRecord(outcome: string): {
 }
 
 /** The workflow-run stream's stored outcome as a published outcome and reason. */
-function workflowPollRecord(outcome: AutomationPollOutcome): {
+function workflowPollRecord(outcome: string): {
   lastOutcome: AutomationPollOutcome;
   reason?: AutomationPollStreamReason;
 } {
-  return outcome === 'ok'
-    ? { lastOutcome: 'ok' }
-    : {
-        lastOutcome: outcome,
-        reason: outcome === 'partial' ? 'incomplete' : outcome,
-      };
+  switch (outcome) {
+    case 'ok':
+      return { lastOutcome: 'ok' };
+    case 'partial':
+      return { lastOutcome: 'partial', reason: 'incomplete' };
+    case 'unauthorized':
+    case 'credential_unresolved':
+      return { lastOutcome: 'unauthorized', reason: outcome };
+    case 'not_found':
+      return { lastOutcome: 'unavailable', reason: outcome };
+    default:
+      return { lastOutcome: 'unavailable', reason: 'unavailable' };
+  }
 }
 
 type CreatedPollStream = Readonly<{
@@ -794,7 +816,7 @@ export interface AutomationLedger {
   recordPoll(input: {
     sourceId: string;
     polledAt: number;
-    outcome: AutomationPollOutcome;
+    outcome: WorkflowPollOutcome;
     cursorMs?: number;
   }): void;
   close(): void;
@@ -996,7 +1018,7 @@ interface PollStateRow {
   source_id: string;
   last_polled_ms: number;
   cursor_ms: number | null;
-  last_outcome: AutomationPollOutcome;
+  last_outcome: string;
 }
 
 interface DeliveryRow {
@@ -2944,7 +2966,7 @@ class SqliteAutomationLedger implements AutomationLedger {
             sourceId: row.source_id,
             lastPolledAt: row.last_polled_ms,
             ...(row.cursor_ms === null ? {} : { cursorMs: row.cursor_ms }),
-            lastOutcome: row.last_outcome,
+            lastOutcome: workflowPollRecord(row.last_outcome).lastOutcome,
           }
         : undefined;
     });
@@ -2953,7 +2975,7 @@ class SqliteAutomationLedger implements AutomationLedger {
   recordPoll(input: {
     sourceId: string;
     polledAt: number;
-    outcome: AutomationPollOutcome;
+    outcome: WorkflowPollOutcome;
     cursorMs?: number;
   }): void {
     const cursor =

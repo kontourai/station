@@ -14,7 +14,7 @@ import {
   useAutomationSources,
   useRetryAutomationEpisode,
 } from '@kontourai/station-sdk';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import {
   AutomationStepList,
   WhenAutomationSteps,
@@ -26,8 +26,10 @@ import { errorText } from '../../utils/errorText';
 import './AutomationsSection.css';
 import { StatusChip } from '../../components/StatusChip';
 import {
+  AUTOMATION_STREAM_REFRESH_MS,
   AutomationStreamRows,
   sourceHealth,
+  sourceIsOn,
   streamStates,
 } from './AutomationStreams';
 import {
@@ -209,7 +211,8 @@ function EpisodeRow({
 
 /**
  * #5869: a source row's streams and health, with the new item triggers
- * preview on. Health counts only the streams armed now.
+ * preview on. Health counts only the streams armed now. A source that is
+ * off looks at nothing, so its row's own status says all there is.
  */
 function SourceStreams({
   source,
@@ -220,7 +223,7 @@ function SourceStreams({
   rules: readonly AutomationRule[];
   polls: readonly AutomationPollRecord[] | undefined;
 }) {
-  if (source.kind !== 'github-poll') return null;
+  if (source.kind !== 'github-poll' || !sourceIsOn(source)) return null;
   const states = streamStates(
     source,
     rules,
@@ -244,6 +247,16 @@ export function AutomationsSection() {
   const episodes = useAutomationEpisodes();
   const deliveries = useAutomationDeliveries();
   const reads = [sources, rules, episodes, deliveries];
+  // #5869: the stream rows report what the poller did since; read it again
+  // while this section is on screen and the page is visible.
+  const refetchDeliveries = deliveries.refetch;
+  useEffect(() => {
+    if (!newItems) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refetchDeliveries();
+    }, AUTOMATION_STREAM_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [newItems, refetchDeliveries]);
   const previewOff = reads.some(
     (read) => read.isError && errorCode(read.error) === PREVIEW_DISABLED,
   );

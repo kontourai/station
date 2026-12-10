@@ -3,6 +3,7 @@ import { type ComponentProps, memo } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import type { NewChatIntent } from '../../lib/newChatIntent';
 import type { ChatSession, FileAttachment } from '../../types';
+import { useAutomationChatHeld } from '../automationNewItems';
 import type {
   ForkTurnSource,
   MessageResendRequest,
@@ -184,6 +185,7 @@ function ChatDockContentAreaImpl({
   onRetryConversationOpen,
   onOpenBackgroundTasks,
 }: ChatDockContentAreaProps) {
+  const automationChatHeld = useAutomationChatHeld();
   if (activeSession?.peerChat || activeSession?.peerChatInvalid)
     return (
       <LazyBoundary
@@ -320,7 +322,10 @@ function ChatDockContentAreaImpl({
               agentHandoffTriggerRef={agentHandoffTriggerRef}
               setShowStatsPanel={onToggleStatsPanel}
               onOpenBackgroundTasks={onOpenBackgroundTasks}
-              onNewChat={onNewChat}
+              // #5869: a new chat from a held chat's message would carry its
+              // content out of the one conversation the rule's approval
+              // covers.
+              onNewChat={automationChatHeld ? undefined : onNewChat}
               onRetryConversationOpen={onRetryConversationOpen}
               onForkFromTurn={onForkFromTurn}
               onResendFromMessage={onResendFromMessage}

@@ -820,6 +820,7 @@ import {
   UnattendedGrantStore,
 } from '../../services/agents/unattended-grant-store.js';
 import { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
+import { createAutomationChatHold } from '../../services/automation/automation-chat-hold.js';
 import {
   projectAutomationEpisode,
   readAutomationTaskProjection,
@@ -6544,6 +6545,24 @@ export function configureRuntimeRoutes(
         events: context.orchestrationEventStore,
       })
     : undefined;
+  // #5869: one reader for every route that would copy a chat elsewhere, and
+  // for the narrow read that keeps the chat's menus to what it allows.
+  const automationEventStore = context.orchestrationEventStore;
+  const automationChatHold = automationEventStore
+    ? createAutomationChatHold({
+        conversationForSession: (sessionId) =>
+          automationEventStore.conversationForSession(sessionId),
+        conversationSessions: (conversationId) =>
+          automationEventStore.conversationSessions(conversationId),
+        readProjectTaskRoomExecutionBinding: (sessionId) =>
+          automationEventStore.readProjectTaskRoomExecutionBinding(sessionId),
+        readTask: (taskId) => context.taskGraphService.readTask(taskId),
+        isMarked: (...ids) => {
+          const marks = sharedUntrustedContentLedger.durableMarks;
+          return marks ? marks.isMarked(...ids) : true;
+        },
+      })
+    : undefined;
   // #4511: bound below, once the Automation ledger is composed.
   let readAutomationTask:
     | ((task: TaskRecord) => TaskRecord['automation'])
@@ -6551,6 +6570,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/tasks',
     createTaskRoutes(context.taskGraphService, {
+      automationChatHold,
       // #5064: reopening on the Project Overview is part of its preview.
       overviewPreview: projectOverviewPreview,
       // Read per request: pull request feedback is composed after these
@@ -8887,6 +8907,7 @@ export function configureRuntimeRoutes(
           checkpointRefStore,
           threadId,
         ),
+      automationChatHold,
       workspaceCollisionWarnings: async (threadId, authority) => {
         requireParallelWorktreePreview();
         const warnings =
@@ -12801,6 +12822,7 @@ export function configureRuntimeRoutes(
     '/api/shares',
     createAnswerShareRoutes(answerShareService, {
       readAuthorityForRequest: conversationReadAuthorityForRequest,
+      automationChatHold,
     }),
   );
   const reviewWorkspaceDirectory = join(
@@ -14531,6 +14553,7 @@ export function configureRuntimeRoutes(
       ),
       isCurrentConversationPerson,
       sideChatsPreview,
+      automationChatHold,
     ),
   );
   // The bytes behind a transcript's attachment chips. Separate from

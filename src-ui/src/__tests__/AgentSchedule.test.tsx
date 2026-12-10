@@ -571,6 +571,44 @@ describe('an Automation proposal waits for the person (#4830)', () => {
     expect(screen.queryByTestId('automation-step-list')).toBeNull();
   });
 
+  test.each([
+    ['on', ['automation-steps']],
+    ['off', []],
+  ])(
+    'with the steps preview %s, a rule outside authors can start says who, as a warning (#5869)',
+    async (_label, flags) => {
+      const OUTSIDE =
+        'People outside the repository can start this: past contributors and first-time contributors. Each run starts marked as having read untrusted content.';
+      previewFlags.on = new Set(flags);
+      try {
+        schedule = {
+          ...schedule,
+          automationProposals: [
+            {
+              ...ruleProposal,
+              untrustedContent: false,
+              untrustedContentNow: false,
+              description: {
+                ...ruleProposal.description,
+                authority: AUTHORITY_WITHOUT_STEPS,
+                authoritySteps: AUTHORITY_STEPS,
+                outsideAuthors: OUTSIDE,
+              },
+            },
+          ],
+        };
+        mount(
+          <AgentScheduleNotes conversationId={CONVERSATION} refreshKey="1" />,
+        );
+        const note = await screen.findByRole('note');
+        expect(note.textContent).toBe(OUTSIDE);
+        expect(note.className).toBe('agent-schedule-card__untrusted');
+      } finally {
+        previewFlags.on = new Set(['automation-steps']);
+      }
+    },
+  );
+
   test('a chat marked after the agent proposed shows the since-then warning', async () => {
     schedule = { ...schedule, automationProposals: [ruleProposal] };
     mount(<AgentScheduleNotes conversationId={CONVERSATION} refreshKey="1" />);

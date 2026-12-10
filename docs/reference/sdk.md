@@ -5621,6 +5621,14 @@ options)` from `@kontourai/station-sdk/client` reads the overlapping paths and
 other Session IDs visible to the current request. Both reads require the
 same preview.
 
+`readSessionAutomationHold(apiBase, threadId, request)` from
+`@kontourai/station-sdk/client` reads `{ ruleStarted, held }` for a Session the
+caller can read: whether an automation rule started its Task, and whether the
+chat is held in place. A held chat cannot be forked, opened as a side chat, or
+turned into a new chat or Task, because the rule's approval and budget apply
+to that one conversation; offer none of those actions for it. A host from
+before this read answers 404, which the client returns as neither.
+
 ## Feedback analysis
 
 Use `useFeedbackRatingsQuery`, `useFeedbackGuidelinesQuery`, and

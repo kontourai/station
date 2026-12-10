@@ -66,6 +66,7 @@ import type {
   AutomationLedger,
   CreatedPollOutcome,
   SharedAutomationLedger,
+  WorkflowPollOutcome,
 } from './automation-ledger.js';
 import type { AutomationStore } from './automation-store.js';
 import {
@@ -120,38 +121,52 @@ function pollStreamSpacingMs(
 }
 
 /**
- * The poll records with each stream's next look, worked out from the
- * current configuration as the poller decides it. A stopped stream, or a
- * source no longer configured, has none.
- */
-/**
- * What a GitHub 403 or 429 says, read in Station's own fetch wrapper
- * because Telltale's item listings answer both `unavailable`. GitHub
+ * What a GitHub 403, 404 or 429 says, read in Station's own fetch wrapper
+ * because Telltale's item listings answer each `unavailable`. GitHub
  * documents a used-up allowance as 403 or 429 with `x-ratelimit-remaining: 0`
  * (wait for `x-ratelimit-reset`, epoch seconds) or with `retry-after`
- * (seconds); a secondary limit can come as a 403 with neither header and
- * only its message ("secondary rate limit"). Any other 403 is `forbidden`.
- * A 429 is always a rate limit. Undefined for every other status.
+ * (whole seconds); a secondary limit can come as a 403 with neither header
+ * and only its message ("secondary rate limit", or the older "abuse
+ * detection mechanism"). Any other 403 is `forbidden`. A 429 is always a rate
+ * limit. A 404 is `not_found`: GitHub answers it both for a repository that
+ * does not exist and for one the credential cannot see. Undefined for every
+ * other status.
  */
 type GitHubRefusal =
   | Readonly<{ reason: 'rate_limited'; retryAt?: number }>
-  | Readonly<{ reason: 'forbidden' }>;
+  | Readonly<{ reason: 'forbidden' }>
+  | Readonly<{ reason: 'not_found' }>;
 
 const MAX_REFUSAL_BODY_CHARS = 4_096;
+
+/** However long GitHub asks for, a stream waits at most this long. */
+const GITHUB_RATE_LIMIT_MAX_WAIT_MS = 60 * 60_000;
+
+const RATE_LIMIT_MESSAGE = /rate limit|abuse detection/i;
+
+/** A header of whole, non-negative seconds; anything else is no answer. */
+function headerSeconds(value: string | null): number | undefined {
+  const text = value?.trim();
+  return text && /^\d+$/.test(text) ? Number(text) : undefined;
+}
 
 async function githubRefusal(
   response: Response,
   now: number,
 ): Promise<GitHubRefusal | undefined> {
+  if (response.status === 404) return { reason: 'not_found' };
   if (response.status !== 403 && response.status !== 429) return undefined;
+  const capped = (retryAt: number): GitHubRefusal => ({
+    reason: 'rate_limited',
+    retryAt: Math.min(retryAt, now + GITHUB_RATE_LIMIT_MAX_WAIT_MS),
+  });
   const headers = response.headers;
-  const retryAfter = Number(headers.get('retry-after') ?? Number.NaN);
-  if (Number.isFinite(retryAfter) && retryAfter >= 0)
-    return { reason: 'rate_limited', retryAt: now + retryAfter * 1000 };
-  if (headers.get('x-ratelimit-remaining') === '0') {
-    const reset = Number(headers.get('x-ratelimit-reset') ?? Number.NaN);
-    return Number.isFinite(reset) && reset > 0
-      ? { reason: 'rate_limited', retryAt: reset * 1000 }
+  const retryAfter = headerSeconds(headers.get('retry-after'));
+  if (retryAfter !== undefined) return capped(now + retryAfter * 1000);
+  if (headers.get('x-ratelimit-remaining')?.trim() === '0') {
+    const reset = headerSeconds(headers.get('x-ratelimit-reset'));
+    return reset !== undefined && reset > 0
+      ? capped(reset * 1000)
       : { reason: 'rate_limited' };
   }
   if (response.status === 429) return { reason: 'rate_limited' };
@@ -161,11 +176,16 @@ async function githubRefusal(
   } catch {
     message = '';
   }
-  return /rate limit/i.test(message)
+  return RATE_LIMIT_MESSAGE.test(message)
     ? { reason: 'rate_limited' }
     : { reason: 'forbidden' };
 }
 
+/**
+ * The poll records with each stream's next look, worked out from the
+ * current configuration as the poller decides it. A stopped stream, or a
+ * source no longer configured, has none.
+ */
 export function withNextPollTimes(
   polls: readonly AutomationPollRecord[],
   sources: readonly AutomationSource[],
@@ -575,6 +595,18 @@ export class GitHubPollAutomationPoller {
 
     const files = pinnedWorkflowFiles(rules);
     const listings: GitHubWorkflowRunListing[] = [];
+    // What each listing sent and GitHub last answered, so a failed listing
+    // can tell an unresolved credential (nothing sent) and a 404 apart.
+    const sent: { requests: number; lastStatus?: number }[] = [];
+    let requests = 0;
+    let lastStatus: number | undefined;
+    const baseFetcher = this.options.fetcher ?? globalThis.fetch;
+    const fetcher: typeof baseFetcher = async (url, init) => {
+      requests += 1;
+      const response = await baseFetcher(url, init);
+      lastStatus = response.status;
+      return response;
+    };
     for (const workflowFile of files ?? [undefined]) {
       const refusal = this.pollRefusal(
         source,
@@ -593,12 +625,16 @@ export class GitHubPollAutomationPoller {
             perPage: GITHUB_POLL_RUNS_PER_PAGE,
             signal: input.signal,
           },
-          this.options.fetcher,
+          fetcher,
           this.options.integrationSecretResolver,
         ),
       );
+      sent.push({ requests, lastStatus });
+      requests = 0;
+      lastStatus = undefined;
     }
-    const failed = listings.find((listing) => listing.kind === 'failed');
+    const failedAt = listings.findIndex((listing) => listing.kind === 'failed');
+    const failed = listings[failedAt];
     const refusal = this.pollRefusal(
       source,
       input.signal,
@@ -610,8 +646,16 @@ export class GitHubPollAutomationPoller {
       .filter((rule) => rule.match.type === WORKFLOW_RUN_COMPLETED);
     const observedAt = Date.now();
     if (failed?.kind === 'failed') {
-      const outcome =
-        failed.outcome === 'unauthorized' ? 'unauthorized' : 'unavailable';
+      const look = sent[failedAt];
+      // Nothing sent, with a binding to resolve: the binding failed.
+      const outcome: WorkflowPollOutcome =
+        look?.requests === 0 && source.credentialSecretBinding !== undefined
+          ? 'credential_unresolved'
+          : failed.outcome === 'unauthorized'
+            ? 'unauthorized'
+            : look?.lastStatus === 404
+              ? 'not_found'
+              : 'unavailable';
       ledger.recordPoll({
         sourceId: source.id,
         polledAt: input.now,
@@ -619,10 +663,12 @@ export class GitHubPollAutomationPoller {
       });
       this.options.logger?.warn('Automation GitHub poll unavailable', {
         sourceId: source.id,
-        outcome: failed.outcome,
+        outcome,
         detail: failed.detail,
       });
-      return outcome;
+      return outcome === 'unauthorized' || outcome === 'credential_unresolved'
+        ? 'unauthorized'
+        : 'unavailable';
     }
 
     // Telltale orders observations oldest first so an episode opens on the
@@ -686,12 +732,11 @@ export class GitHubPollAutomationPoller {
     )
       return 'skipped-not-due';
 
-    const { listing, refusal: githubAnswer } = await this.listCreated(
-      source,
-      stream,
-      state?.cursor,
-      input.signal,
-    );
+    const {
+      listing,
+      refusal: githubAnswer,
+      credentialUnresolved,
+    } = await this.listCreated(source, stream, state?.cursor, input.signal);
     // A source or rule changed during the listing: nothing it found counts.
     const superseded = this.pollRefusal(source, input.signal, type);
     if (superseded) return superseded;
@@ -774,9 +819,11 @@ export class GitHubPollAutomationPoller {
         ? 'clock_behind'
         : completed && notYet
           ? 'not_yet'
-          : step.outcome === 'unavailable' && githubAnswer
-            ? githubAnswer.reason
-            : step.outcome;
+          : credentialUnresolved
+            ? 'credential_unresolved'
+            : step.outcome === 'unavailable' && githubAnswer
+              ? githubAnswer.reason
+              : step.outcome;
     const stopped =
       outcome === 'invalid_cursor' || outcome === 'repository_changed';
     // The stream row is also its poll record. Trailing non-items are covered
@@ -799,7 +846,11 @@ export class GitHubPollAutomationPoller {
       () => undefined,
     );
     if (outcome === 'not_yet' || outcome === 'clock_behind') return 'partial';
-    return stopped || outcome === 'rate_limited' || outcome === 'forbidden'
+    if (outcome === 'credential_unresolved') return 'unauthorized';
+    return stopped ||
+      outcome === 'rate_limited' ||
+      outcome === 'forbidden' ||
+      outcome === 'not_found'
       ? 'unavailable'
       : outcome;
   }
@@ -809,12 +860,23 @@ export class GitHubPollAutomationPoller {
     stream: CreatedStream,
     cursor: GitHubCreatedPollCursor | undefined,
     signal: AbortSignal,
-  ): Promise<{ listing: GitHubItemListing; refusal?: GitHubRefusal }> {
+  ): Promise<{
+    listing: GitHubItemListing;
+    refusal?: GitHubRefusal;
+    /** The credential binding could not be resolved; nothing was sent. */
+    credentialUnresolved?: true;
+  }> {
     const failed = (
       outcome: 'unauthorized' | 'unavailable',
       detail: string,
     ): GitHubItemListing => ({ kind: 'failed', outcome, detail });
-    // The last 403 or 429 GitHub answered during this listing, if any.
+    const unresolved = () =>
+      failed('unauthorized', 'GitHub credential binding is unavailable.');
+    let requests = 0;
+    // What GitHub's latest failed answer in this listing refused, if it
+    // did: a later failure replaces an earlier refusal, so a 404 Telltale
+    // read as an absent item and went past does not stand for a look that
+    // failed on something else. A later success leaves it as it was.
     let refusal: GitHubRefusal | undefined;
     const listing = await (async () => {
       try {
@@ -827,11 +889,7 @@ export class GitHubPollAutomationPoller {
           },
           async (secret) => {
             const token = secret?.environment.GITHUB_TOKEN;
-            if (source.credentialSecretBinding && !token)
-              return failed(
-                'unauthorized',
-                'GitHub credential binding is unavailable.',
-              );
+            if (source.credentialSecretBinding && !token) return unresolved();
             const fetcher = this.options.fetcher ?? globalThis.fetch;
             // Before and after each request: the previews and the scheduler
             // only. The source and its rules are checked around the listing.
@@ -844,9 +902,10 @@ export class GitHubPollAutomationPoller {
               fetch: async (url, init) => {
                 if (disarmed())
                   throw new Error('GitHub item polling is disarmed');
+                requests += 1;
                 const response = await fetcher(url, init);
-                refusal =
-                  (await githubRefusal(response, Date.now())) ?? refusal;
+                if (!response.ok)
+                  refusal = await githubRefusal(response, Date.now());
                 if (!disarmed()) return response;
                 void response.body?.cancel().catch(() => undefined);
                 throw new Error('GitHub item polling is disarmed');
@@ -858,17 +917,23 @@ export class GitHubPollAutomationPoller {
               listing.kind === 'items' &&
               listing.stopped !== 'unavailable' &&
               listing.stopped !== 'unauthorized',
-            unauthorized: () =>
-              failed(
-                'unauthorized',
-                'GitHub credential binding is unavailable.',
-              ),
+            unauthorized: unresolved,
           },
         );
       } catch {
         return failed('unavailable', 'GitHub item poll failed.');
       }
     })();
-    return refusal ? { listing, refusal } : { listing };
+    // A failed look that sent nothing, with a binding to resolve, failed on
+    // the binding: refused, missing its token, or not answering in time.
+    const credentialUnresolved =
+      listing.kind === 'failed' &&
+      requests === 0 &&
+      source.credentialSecretBinding !== undefined;
+    return {
+      listing,
+      ...(refusal ? { refusal } : {}),
+      ...(credentialUnresolved ? { credentialUnresolved: true as const } : {}),
+    };
   }
 }

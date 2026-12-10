@@ -1787,6 +1787,7 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
     );
     expect(memberCard.watches).toMatch(/^New issues in acme\/widgets, /);
     expect(memberCard.authority).not.toContain('outside the repository');
+    expect(memberCard).not.toHaveProperty('outsideAuthors');
 
     const anyone = await agent(
       'bound',
@@ -1800,11 +1801,37 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
     expect(proposal.description.authority).toContain(
       'Asks before acting (approval mode ask)',
     );
-    expect(proposal.description.authority).toContain(
-      'People outside the repository can start this',
+    // Its own warning, with the associations in words, not inside the
+    // authority sentence a rule in steps replaces.
+    expect(proposal.description.outsideAuthors).toBe(
+      'People outside the repository can start this: people with no tie to the repository. Each run starts marked as having read untrusted content.',
+    );
+    expect(proposal.description.authority).not.toContain(
+      'outside the repository',
     );
     // Proposed rules never state a mode, so they run as ask.
     expect(proposal.rule.action.approvalMode).toBeUndefined();
+
+    // A rule in steps that outside authors can start keeps the warning: it
+    // is not part of the authority sentence its steps replace.
+    facts.stepsEnabled = true;
+    const stepped = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item(
+        {
+          'issue.author_association': ['CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR'],
+        },
+        { name: 'Outside issues in steps', action: action({ steps: STEPS }) },
+      ),
+    );
+    expect(stepped.status, JSON.stringify(stepped.body)).toBe(200);
+    expect(stepped.body.data.description.authoritySteps).toBeDefined();
+    expect(stepped.body.data.description.outsideAuthors).toBe(
+      'People outside the repository can start this: past contributors and first-time contributors. Each run starts marked as having read untrusted content.',
+    );
   });
 
   test('with the preview off, steps are refused exactly as an unknown action field is, and the same rule without them is proposed', async () => {

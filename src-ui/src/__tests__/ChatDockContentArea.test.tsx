@@ -3,6 +3,7 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
+import { AutomationChatHeldContext } from '../components/automationNewItems';
 import { ChatDockContentArea } from '../components/chat-dock/ChatDockContentArea';
 import type { ChatSession } from '../types';
 // The migration suite owns recovery interactions; this route test uses its real cached module.
@@ -19,8 +20,14 @@ vi.mock('../components/chat/ConversationHistory', () => ({
   },
 }));
 
+const body = vi.hoisted(() => ({
+  props: null as null | { onNewChat?: unknown },
+}));
 vi.mock('../components/chat-dock/ChatDockBody', () => ({
-  ChatDockBody: () => <div>Chat body</div>,
+  ChatDockBody: (props: { onNewChat?: unknown }) => {
+    body.props = props;
+    return <div>Chat body</div>;
+  },
 }));
 
 describe('ChatDockContentArea', () => {
@@ -52,6 +59,29 @@ describe('ChatDockContentArea', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
     expect(onNewChat).toHaveBeenCalledOnce();
   });
+
+  // #5869: "New chat from this message" carries a message into a new chat;
+  // a chat an automation rule started keeps its content while held.
+  test.each([
+    [true, 'undefined'],
+    [false, 'function'],
+  ])(
+    'a chat whose held flag is %s hands its body a new-chat action of type %s',
+    (held, type) => {
+      const onNewChat = vi.fn();
+      render(
+        <AutomationChatHeldContext.Provider value={held}>
+          <ContentArea
+            activeSession={openChat}
+            onNewChat={onNewChat}
+            isHistoryOpen={false}
+          />
+        </AutomationChatHeldContext.Provider>,
+      );
+      expect(screen.getByText('Chat body')).toBeTruthy();
+      expect(typeof body.props?.onNewChat).toBe(type);
+    },
+  );
 
   test('says there are no Agents when none exist', () => {
     renderContentArea(vi.fn(), vi.fn(), false, null, true);
@@ -158,6 +188,22 @@ describe('ChatDockContentArea', () => {
   });
 });
 
+const openChat = {
+  id: 'chat-1',
+  agentSlug: agentId('codex'),
+  agentName: 'Codex',
+  title: 'Open chat',
+  source: 'manual',
+  messages: [],
+  input: '',
+  attachments: [],
+  queuedMessages: [],
+  status: 'idle',
+  inputHistory: [],
+  createdAt: 1,
+  updatedAt: 1,
+} as ChatSession;
+
 function renderContentArea(
   onCloseHistory = vi.fn(),
   onNewChat = vi.fn(),
@@ -166,6 +212,30 @@ function renderContentArea(
   noAgentReady = false,
 ) {
   return render(
+    <ContentArea
+      onCloseHistory={onCloseHistory}
+      onNewChat={onNewChat}
+      isHistoryOpen={isHistoryOpen}
+      activeSession={activeSession}
+      noAgentReady={noAgentReady}
+    />,
+  );
+}
+
+function ContentArea({
+  onCloseHistory = vi.fn(),
+  onNewChat,
+  isHistoryOpen,
+  activeSession,
+  noAgentReady = false,
+}: {
+  onCloseHistory?: () => void;
+  onNewChat: () => void;
+  isHistoryOpen: boolean;
+  activeSession: ChatSession | null;
+  noAgentReady?: boolean;
+}) {
+  return (
     <ChatDockContentArea
       activeSession={activeSession}
       noAgentReady={noAgentReady}
@@ -195,6 +265,6 @@ function renderContentArea(
       onFocusSession={vi.fn()}
       onOpenConversation={vi.fn()}
       onNewChat={onNewChat}
-    />,
+    />
   );
 }

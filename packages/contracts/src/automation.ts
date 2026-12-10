@@ -223,6 +223,26 @@ export function admitsOutsideGitHubAuthors(
   );
 }
 
+/**
+ * #5869: what Station knows about a chat an automation rule started. A rule's
+ * approval and budget apply to the one conversation it started, so while the
+ * conversation is held (its rule admits outside authors and no person has
+ * cleared that), nothing copies it into another chat, Task or share link.
+ */
+export interface AutomationChatHold {
+  /** The chat belongs to a Task an automation rule started. */
+  ruleStarted: boolean;
+  /** Its content may not be copied into another chat, Task or share link. */
+  held: boolean;
+}
+
+/** The refusal code of a request that would copy a held chat elsewhere. */
+export const AUTOMATION_CHAT_HELD_CODE = 'automation_chat_held' as const;
+
+/** The refusal's sentence, the same on every route that gives it. */
+export const AUTOMATION_CHAT_HELD_MESSAGE =
+  'An automation rule started this chat, and its approval applies only here, so it can’t be copied.';
+
 /** The fields an event of this new item type must carry. */
 export function githubNewItemRequiredFields(
   type: GitHubNewItemEventType,
@@ -973,8 +993,7 @@ export function armedAutomationPollStreams(
 }
 
 /**
- * Why a stream's last look was not `ok`: `unauthorized` and `unavailable`,
- * a request failed; `incomplete`, the look ended before the newest (more
+ * Why a stream's last look was not `ok`: `unavailable`, a request failed; `incomplete`, the look ended before the newest (more
  * runs than one page, or the request allowance ran out); `not_yet`, an item
  * is dated after Station's clock and waits for it; `clock_behind`, an item
  * was dated so far after Station's clock that it was refused and passed,
@@ -985,10 +1004,16 @@ export function armedAutomationPollStreams(
  * 429: `rate_limited` when the answer said the request allowance was used up
  * (`x-ratelimit-remaining: 0`, a `retry-after` header, or a 403 whose message
  * names a rate limit), otherwise `forbidden`, which usually means the
- * credential cannot read the repository's issues or pull requests.
+ * credential cannot read the repository's issues or pull requests;
+ * `not_found`, GitHub answered 404: the repository does not exist, or the
+ * credential cannot see it; `unauthorized`, GitHub refused the credential,
+ * and `credential_unresolved`, the source's credential binding could not be
+ * resolved, so no request was sent.
  */
 export const AUTOMATION_POLL_STREAM_REASONS = [
   'unauthorized',
+  'credential_unresolved',
+  'not_found',
   'unavailable',
   'rate_limited',
   'forbidden',
@@ -1462,6 +1487,13 @@ export type AutomationProposalDescription = Readonly<{
   /** What confirming with `enable: true` would do instead. */
   ifEnabled: string;
   untrusted?: string;
+  /**
+   * #5869: for a new item rule whose conditions admit people outside the
+   * repository, who can start it, in words, and that each run starts marked
+   * as having read untrusted content. A surface shows it as a warning,
+   * whatever else the card shows.
+   */
+  outsideAuthors?: string;
 }>;
 
 type AutomationProposalBase = Readonly<{

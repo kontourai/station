@@ -1,5 +1,5 @@
 {
-  "_comment": "GitHub REST refusals in the shapes GitHub documents (docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api and troubleshooting-the-rest-api), with header names lowercased as fetch returns them. Reset times are epoch seconds; tests read them relative to their own clock.",
+  "_comment": "GitHub REST refusals in the shapes GitHub documents (docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api and troubleshooting-the-rest-api), with header names lowercased as fetch returns them. Reset times are epoch seconds; tests read them relative to their own clock. abuseDetection is GitHub's older wording for a secondary limit; forbiddenEmptyRetryAfter carries an empty retry-after header, which is no answer.",
   "primaryRateLimit": {
     "status": 403,
     "headers": {
@@ -52,6 +52,44 @@
       "message": "Resource not accessible by personal access token",
       "documentation_url": "https://docs.github.com/rest/issues/issues#list-repository-issues",
       "status": "403"
+    }
+  },
+  "abuseDetection": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "x-ratelimit-limit": "5000",
+      "x-ratelimit-remaining": "4321"
+    },
+    "body": {
+      "message": "You have triggered an abuse detection mechanism. Please wait a few minutes before you try again.",
+      "documentation_url": "https://docs.github.com/rest/overview/resources-in-the-rest-api#abuse-rate-limits"
+    }
+  },
+  "forbiddenEmptyRetryAfter": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "retry-after": "",
+      "x-ratelimit-limit": "5000",
+      "x-ratelimit-remaining": "4321"
+    },
+    "body": {
+      "message": "Resource not accessible by personal access token",
+      "documentation_url": "https://docs.github.com/rest/issues/issues#list-repository-issues"
+    }
+  },
+  "notFound": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "x-ratelimit-limit": "5000",
+      "x-ratelimit-remaining": "4321"
+    },
+    "body": {
+      "message": "Not Found",
+      "documentation_url": "https://docs.github.com/rest/issues/issues#list-repository-issues",
+      "status": "404"
     }
   }
 }

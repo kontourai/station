@@ -475,7 +475,13 @@ repository start the rule. Such a rule:
 
 A Task opened by an outside author shows **Untrusted content** under
 **Details → Started by automation**, with the item's repository, number, link
-and author, and for a pull request whether it is a draft and from a fork.
+and author, and for a pull request whether it is a draft and from a fork. The
+same marker shows on the chat's approval prompts and on its approval rows in
+the inbox, for as long as the chat is marked.
+
+The card for a proposed item rule says, in its warning style, who outside the
+repository can start it, and that each run starts marked as having read
+untrusted content.
 
 An Agent can propose an item rule, but the proposal must name the author
 association. A proposal without it is refused with the field to add. An
@@ -483,15 +489,21 @@ Agent's proposal never sets automatic approval.
 
 ### A Task an automation started stays in its chat
 
-The Task's work continues only in the chat its rule started. While this
-preview is on:
+The Task's work continues only in the chat its rule started, because the
+rule's approval and budget apply to that one conversation.
 
 - **Continue with another agent**, **Reset agent context** and the engine
   choices are disabled, and say why.
-- Fork, edit and resend, side chat, **New Task from this** and **Save to
-  Project** are not offered.
 - The Task's **Dispatch** button is disabled and says why. Its board card
   offers **Open Task** instead of **Start**.
+
+While the chat is marked as having read untrusted content, it cannot be
+forked, opened as a side chat, or turned into a new chat or Task. Fork, edit
+and resend, side chat, **New chat from this message**, **New Task from this**,
+**Add to Task**, **Share** and **Save to Project** are not offered, and Station
+refuses them if asked directly. These hold whether or not the preview is on.
+A chat started by a rule that admits only `OWNER`, `MEMBER` and `COLLABORATOR`
+is not marked, and keeps these actions.
 
 ### Request cost
 
@@ -510,32 +522,42 @@ requests for a pull request rule.
 
 In **Settings → GitHub automations**, each GitHub source lists its streams:
 workflow runs, new issues and new pull requests. Each stream shows its state,
-when Station last looked and when it looks next. A stream is armed only while
-a rule that is not off uses it and the source grants that rule's action. The
-source's chip (**Working**, **Needs a look** or **Needs you**) counts armed
-streams only.
+when Station last looked and when it looks next, and reads **Overdue** once
+the next look is more than one interval late. The list refreshes every minute
+while it is on screen. A stream is armed only while a rule that is not off
+uses it and the source grants that rule's action. A stream that is not armed
+and has never looked is not listed, and a source that is off shows no
+streams. The source's chip counts armed streams only: **Needs you** when one
+needs you to act, **Needs a look** when one is limited, behind or unavailable,
+**Working** when one looked completely, and otherwise the shared state, such
+as **First look soon**.
 
 | State | What it means | What to do |
 | --- | --- | --- |
 | Working | The last look was complete. | Nothing. |
 | First look soon | Station hasn't looked yet. The first look starts from the newest item; earlier items start nothing. | Nothing. |
-| No rule | No rule that is on uses this stream. | Nothing, or add a rule. |
-| Off | The source is off. | Turn the source on to use it. |
+| No rule | No rule that is on uses this stream any more. | Nothing, or add a rule. |
 | Waiting | An item is dated after this Station's clock. It is delivered once the clock reaches it. | Nothing. If it lasts, check the clock. |
 | Behind | The last look ended before the newest item. The next look goes on from there. | Nothing. A credential helps it catch up. |
 | Clock behind | An item was dated far after this Station's clock and was passed. | Set this computer's clock. |
 | Rate limited | GitHub's request allowance is used up. Station waits until it resets, at the time shown. | Nothing, or give the source a credential. |
 | No access | GitHub answered 403: the credential can't read the repository's issues or pull requests. | Give the credential read access to them. |
-| Unauthorized | GitHub refused the credential. | Replace the credential. |
+| Credential refused | GitHub refused the credential. | Replace the credential. |
+| No credential | Station couldn't read the source's saved credential, so it sent nothing. | Check the source's saved secret. |
+| Not found | GitHub answered 404: there is no such repository, or the credential can't see it. | Check the repository name and the credential's access. |
 | Unavailable | GitHub couldn't be reached or answered with an error. | Nothing. Station tries again. |
 | Stopped | The stream's saved place can't be read, or the repository was replaced. | Start it again from now. |
 
 Station tells **Rate limited** from **No access** by GitHub's answer. A 429,
 `x-ratelimit-remaining: 0` or a `retry-after` header means a rate limit. A
-403 with none of those counts as a rate limit only when its message says so,
-and as **No access** otherwise. GitHub documents some secondary limits only by
-that message, so Station may read a secondary limit as **No access** if
-GitHub changes the message.
+403 with none of those counts as a rate limit only when its message says so
+(a secondary rate limit, or GitHub's older abuse-detection wording), and as
+**No access** otherwise. An empty `retry-after` is no answer. Station waits at
+most one hour for a reset, however long GitHub asks for. GitHub documents some
+secondary limits only by their message, so Station may read a secondary limit
+as **No access** if GitHub changes the message. The state follows GitHub's
+last error in the look, so a refusal that a later request got past does not
+stand.
 
 **Start again from now** on a stopped stream asks first, then starts the
 stream from the newest item. Items opened while it was stopped never start

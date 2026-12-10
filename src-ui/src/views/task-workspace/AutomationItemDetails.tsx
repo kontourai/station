@@ -2,9 +2,7 @@ import {
   type AutomationTaskMandate,
   GITHUB_NEW_ITEM_EVENTS,
   isGitHubNewItemEventType,
-  isOutsideGitHubAuthor,
 } from '@kontourai/station-contracts/automation';
-import { StatusChip } from '../../components/StatusChip';
 
 /**
  * #5869: what a Task started by a new issue or pull request rule shows in
@@ -13,34 +11,6 @@ import { StatusChip } from '../../components/StatusChip';
  * whether it comes from a fork. Only allow-listed event fields are read;
  * the item's title and body never reach this view.
  */
-
-/** Whether the item's author is outside the repository. */
-export function automationOutsideAuthor(
-  mandate: AutomationTaskMandate,
-): boolean {
-  const { type, fields } = mandate.event;
-  return (
-    isGitHubNewItemEventType(type) &&
-    isOutsideGitHubAuthor(fields[GITHUB_NEW_ITEM_EVENTS[type].associationField])
-  );
-}
-
-/**
- * The marker for a run started by someone outside the repository: its chat
- * read their text, so a person approves each of the Agent's tool calls.
- */
-export function AutomationOutsideAuthorNote() {
-  return (
-    <p
-      className="task-workspace__work-item-note"
-      data-testid="automation-outside-author"
-    >
-      <StatusChip tone="caution">Untrusted content</StatusChip> Opened by
-      someone outside the repository. You approve each of the Agent’s tool
-      calls.
-    </p>
-  );
-}
 
 const ASSOCIATION_WORDS: Readonly<Record<string, string>> = {
   OWNER: 'Owner',

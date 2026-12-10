@@ -502,12 +502,12 @@ function validateAction(
 }
 
 /**
- * The two-keys rule: the rule's own action must also be granted by its
+ * Whether a source's stored grants name a rule's action, enabled or not: the
+ * two-keys rule, where the rule's own action must also be granted by its
  * source, by a grant naming the same Project and Agent. This structural check
  * ignores revocation so that revoking a source never invalidates the stored
  * file; {@link sourceGrantsRuleAction} is the run-time answer.
  */
-/** Whether a source's stored grants name a rule's action, enabled or not. */
 function grantsAction(source: AutomationSource, rule: AutomationRule): boolean {
   return sourceGrantsRuleAction(
     { ...source, enabled: true, revokedAt: undefined },

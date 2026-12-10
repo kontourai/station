@@ -2026,6 +2026,11 @@ export const CONVERSATION_FORK_REFUSAL_CODES = Object.freeze({
   sideChatLimit: 'conversation_fork_side_chat_limit',
   /** A side chat names a Project other than its source's (409). */
   sideChatOtherProject: 'conversation_fork_side_chat_other_project',
+  /**
+   * #5869: the source is a chat an automation rule started whose content
+   * stays in it (403).
+   */
+  automationHeld: 'conversation_fork_automation_held',
 } as const);
 export type ConversationForkRefusalCode =
   (typeof CONVERSATION_FORK_REFUSAL_CODES)[keyof typeof CONVERSATION_FORK_REFUSAL_CODES];

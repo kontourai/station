@@ -18,7 +18,12 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { act } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  AUTOMATION_STREAM_CLOCK_MS,
+  AUTOMATION_STREAM_REFRESH_MS,
+} from '../AutomationStreams';
 import { AutomationsSection } from '../AutomationsSection';
 
 const PREVIEW = 'github-automation-new-items';
@@ -63,6 +68,7 @@ const stream = (
 });
 
 type World = {
+  source?: object;
   previews: string[];
   rules: object[];
   streams: AutomationPollStreamRecord[];
@@ -123,7 +129,7 @@ beforeEach(() => {
       if (path.endsWith('/automations/sources'))
         return respond({
           configurationFingerprint: 'f'.repeat(64),
-          sources: [SOURCE],
+          sources: [world.source ?? SOURCE],
         });
       if (path.endsWith('/automations/rules'))
         return respond({
@@ -173,7 +179,9 @@ const health = () => {
   const row = sourceRow();
   const streams = within(row).getByRole('list', { name: 'Streams of Main' });
   return within(row)
-    .queryAllByText(/^(Working|Needs you|Needs a look)$/)
+    .queryAllByText(
+      /^(Working|Needs you|Needs a look|Waiting|First look soon)$/,
+    )
     .filter((chip) => !streams.contains(chip))
     .map((chip) => chip.textContent);
 };
@@ -184,18 +192,115 @@ const sourceRow = () =>
     'listitem',
   )[0] as HTMLElement;
 
-test('each stream says whether it is armed, when it looked and when it looks next', async () => {
+test('each armed stream says when it looked and when it looks next; one with no rule and no record is not listed', async () => {
   mount();
   const streams = await screen.findByRole('list', { name: 'Streams of Main' });
-  expect(within(streams).getAllByRole('listitem')).toHaveLength(3);
+  expect(within(streams).getAllByRole('listitem')).toHaveLength(2);
   expect(streamRow('workflow_run').textContent).toContain('Workflow runs');
   expect(streamRow('workflow_run').textContent).toContain('Working');
   expect(streamRow('workflow_run').textContent).toMatch(
     /Looked 5m ago · next \d{1,2}:\d{2}/,
   );
   expect(streamRow('issue').textContent).toContain('Working');
-  // No rule names pull requests, so that stream is not armed.
-  expect(streamRow('pull_request').textContent).toContain('No rule');
+  // No rule names pull requests and it has never looked: nothing to say.
+  expect(
+    screen.queryByTestId('automation-stream-source-1-pull_request'),
+  ).toBeNull();
+});
+
+test('a source that is off is one line: no stream rows and no health', async () => {
+  world.source = { ...SOURCE, enabled: false };
+  mount();
+  await within(
+    await screen.findByRole('region', { name: /^Sources/ }),
+  ).findByText('disabled');
+  expect(screen.queryByRole('list', { name: 'Streams of Main' })).toBeNull();
+  expect(screen.queryByText(/^(Working|Needs you|Needs a look)$/)).toBeNull();
+});
+
+test('GitHub out of reach is something to watch, not something a person must fix', async () => {
+  world.streams = [
+    stream('workflow_run'),
+    stream('issue', { reason: 'unavailable' }),
+  ];
+  mount();
+  await screen.findByRole('list', { name: 'Streams of Main' });
+  await waitFor(() =>
+    expect(streamRow('issue').textContent).toContain('Unavailable'),
+  );
+  expect(health()).toEqual(['Needs a look']);
+});
+
+test('streams that have not looked yet roll up to that neutral state, never to Working', async () => {
+  world.streams = [];
+  mount();
+  await screen.findByRole('list', { name: 'Streams of Main' });
+  await waitFor(() =>
+    expect(streamRow('issue').textContent).toContain('First look soon'),
+  );
+  expect(health()).toEqual(['First look soon']);
+});
+
+/** Fakes the clock and the intervals; React Query's own timeouts stay real. */
+function fakeIntervals() {
+  vi.useRealTimers();
+  vi.useFakeTimers({
+    now: NOW,
+    toFake: ['Date', 'setInterval', 'clearInterval'],
+  });
+}
+
+test('a look more than one interval late reads Overdue as the clock moves on', async () => {
+  fakeIntervals();
+  // Due four minutes ago; the source looks every five minutes by default.
+  world.streams = [
+    stream('workflow_run'),
+    stream('issue', { nextDueAt: new Date(NOW - 4 * 60_000).toISOString() }),
+  ];
+  mount();
+  await screen.findByRole('list', { name: 'Streams of Main' });
+  await waitFor(() =>
+    expect(streamRow('issue').textContent).toContain('next now'),
+  );
+  // One clock tick: four and a half minutes late, still within one interval.
+  await act(async () => vi.advanceTimersByTime(AUTOMATION_STREAM_CLOCK_MS));
+  expect(streamRow('issue').textContent).toContain('next now');
+  // Two more ticks: five and a half minutes late.
+  await act(async () => vi.advanceTimersByTime(2 * AUTOMATION_STREAM_CLOCK_MS));
+  await waitFor(() =>
+    expect(streamRow('issue').textContent).toContain('Overdue'),
+  );
+  expect(streamRow('issue').textContent).not.toContain('next now');
+  expect(streamRow('workflow_run').textContent).not.toContain('Overdue');
+});
+
+test('the streams are read again every minute while the page is visible, and not while it is hidden', async () => {
+  fakeIntervals();
+  const reads = () =>
+    requests.filter((r) => r.path.endsWith('/automations/deliveries')).length;
+  mount();
+  await screen.findByRole('list', { name: 'Streams of Main' });
+  const first = reads();
+  await act(async () => vi.advanceTimersByTime(AUTOMATION_STREAM_REFRESH_MS));
+  await waitFor(() => expect(reads()).toBe(first + 1));
+
+  const visibility = vi
+    .spyOn(document, 'visibilityState', 'get')
+    .mockReturnValue('hidden');
+  await act(async () =>
+    vi.advanceTimersByTime(2 * AUTOMATION_STREAM_REFRESH_MS),
+  );
+  expect(reads()).toBe(first + 1);
+  visibility.mockRestore();
+  await act(async () => vi.advanceTimersByTime(AUTOMATION_STREAM_REFRESH_MS));
+  await waitFor(() => expect(reads()).toBe(first + 2));
+
+  // Unmounted, nothing reads.
+  cleanup();
+  await act(async () =>
+    vi.advanceTimersByTime(2 * AUTOMATION_STREAM_REFRESH_MS),
+  );
+  expect(reads()).toBe(first + 2);
 });
 
 test.each(AUTOMATION_POLL_STREAM_REASONS)(

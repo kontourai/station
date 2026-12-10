@@ -144,6 +144,7 @@ const pluginsResult: {
   data: Array<{ enabled?: boolean; manifest?: { capabilities?: string[] } }>;
 } = { data: [] };
 const bindStarterWork = vi.hoisted(() => vi.fn());
+const chatHold = vi.hoisted(() => ({ held: false, reads: [] as string[] }));
 const answerAutomationStep = vi.hoisted(() => vi.fn());
 const roomCommand = vi.hoisted(() =>
   vi.fn(async () => ({
@@ -158,6 +159,7 @@ const starterQueryClient = vi.hoisted(() => ({
   invalidateQueries: vi.fn(async () => {}),
 }));
 vi.mock('@kontourai/station-sdk', () => ({
+  resolveApiBase: async (apiBase?: string) => apiBase ?? '',
   useFeaturePreviewsQuery: () => ({ data: featurePreviews }),
   // #5066: the Task's pull request watch panel; this host does not serve it.
   usePullRequestFeedbackCapability: () => ({ data: false }),
@@ -281,6 +283,11 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
   downloadTaskOutputContent: (...args: unknown[]) =>
     downloadOutputContent(...args),
+  // #5869: what the Task chat's Station says about its mark.
+  readSessionAutomationHold: async (_apiBase: string, sessionId: string) => {
+    chatHold.reads.push(sessionId);
+    return { ruleStarted: chatHold.held, held: chatHold.held };
+  },
 }));
 vi.mock('@kontourai/station-sdk/task-outputs', () => ({
   downloadTaskOutputContent: (...args: unknown[]) =>
@@ -631,6 +638,8 @@ function bindDownloadedVersion(bytes: Uint8Array) {
 
 describe('TaskWorkspaceView', () => {
   beforeEach(() => {
+    chatHold.held = false;
+    chatHold.reads = [];
     featurePreviews = [];
     flowPreview = false;
     taskReviewView = undefined;
@@ -1400,8 +1409,9 @@ describe('TaskWorkspaceView', () => {
     within(block).getByText(label, { selector: 'dt' }).nextElementSibling
       ?.textContent;
 
-  test('a new pull request Task shows its number, link, author, draft and fork, and marks an outside author (#5869)', () => {
+  test('a new pull request Task shows its number, link, author, draft and fork, and its chat’s mark (#5869)', async () => {
     featurePreviews = [{ id: 'github-automation-new-items', enabled: true }];
+    chatHold.held = true;
     queryResult.data = pullRequestTask('FIRST_TIME_CONTRIBUTOR');
     render(<TaskWorkspaceView taskId="task-alpha" />);
     const block = screen.getByRole('region', { name: 'Started by automation' });
@@ -1419,20 +1429,40 @@ describe('TaskWorkspaceView', () => {
     expect(
       within(block).queryByText('Workflow', { selector: 'dt' }),
     ).toBeNull();
-    const marker = within(block).getByTestId('automation-outside-author');
+    const marker = await within(block).findByTestId(
+      'automation-untrusted-marker',
+    );
     expect(within(marker).getByText('Untrusted content')).toBeTruthy();
-    expect(marker.textContent).toContain('You approve each of the Agent’s');
+    expect(marker.textContent).toContain(
+      'It is marked as having read untrusted content.',
+    );
+    expect(marker.textContent).not.toContain('approve');
     // A rule that states no approval mode asks, as the runtime reads it.
     expect(detail(block, 'Approval')).toBe('Asks before acting');
   });
 
-  test('a pull request from a member carries no outside-author marker (#5869)', () => {
+  test('a Task whose chat is not marked carries no marker, whoever opened the item (#5869)', async () => {
     featurePreviews = [{ id: 'github-automation-new-items', enabled: true }];
+    queryResult.data = pullRequestTask('NONE');
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    const block = screen.getByRole('region', { name: 'Started by automation' });
+    expect(detail(block, 'Author')).toBe('No association (outside)');
+    await waitFor(() => expect(chatHold.reads.length).toBeGreaterThan(0));
+    await act(async () => {});
+    expect(
+      within(block).queryByTestId('automation-untrusted-marker'),
+    ).toBeNull();
+  });
+
+  test('a Task whose chat is marked shows the marker with the preview off too (#5869)', async () => {
+    featurePreviews = [];
+    chatHold.held = true;
     queryResult.data = pullRequestTask('MEMBER');
     render(<TaskWorkspaceView taskId="task-alpha" />);
     const block = screen.getByRole('region', { name: 'Started by automation' });
-    expect(detail(block, 'Author')).toBe('Member');
-    expect(within(block).queryByTestId('automation-outside-author')).toBeNull();
+    expect(
+      await within(block).findByTestId('automation-untrusted-marker'),
+    ).toBeTruthy();
   });
 
   test('with the new item preview off, an item Task shows none of its item rows or marker (#5869)', () => {
@@ -1440,7 +1470,9 @@ describe('TaskWorkspaceView', () => {
     queryResult.data = pullRequestTask('NONE');
     render(<TaskWorkspaceView taskId="task-alpha" />);
     const block = screen.getByRole('region', { name: 'Started by automation' });
-    expect(within(block).queryByTestId('automation-outside-author')).toBeNull();
+    expect(
+      within(block).queryByTestId('automation-untrusted-marker'),
+    ).toBeNull();
     expect(
       within(block).queryByText('Pull request', { selector: 'dt' }),
     ).toBeNull();

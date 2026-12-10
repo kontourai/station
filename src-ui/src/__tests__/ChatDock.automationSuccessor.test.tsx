@@ -2,34 +2,26 @@
 
 /**
  * #5869: a chat of a Task an automation rule started offers nothing that
- * continues its work in another conversation. With the new item triggers
- * preview on, the dock withholds continuing with another Agent, the context
- * reset, the engine change, forking from a turn and editing and resending a
- * message, and names why. A chat of a Task a person started, or any chat
- * with the preview off, is as before.
+ * continues its work in another conversation: no other Agent, context reset
+ * or engine change, and the dock names why. While the rule's mark stands the
+ * chat's content also stays in it: no fork, edit and resend, new chat from a
+ * message, new Task, Save to Project, Add to Task or share link. Both facts
+ * come from one read of the chat's own Session, whatever the new item
+ * triggers preview says, never from the Task list.
  *
  * The REAL pane and the REAL boundary-dialog hook run; only the content area
- * is replaced so the props it receives are observable, and the view model is
- * fixed to one active conversation. The Task list and the previews are the
- * only reads this test chooses.
- */
-
-/**
- * The engine switch ("Change engine for this chat") is offered only
- * when the server's open resolution lets this caller change the
- * conversation. `ChatWorkspacePane` owns that gate: it hands the content
- * area `onExecutionModelSelect` only while `conversationCanMutate` holds, the
- * same gate that offers the composer menu's Agent change. Without the
- * callback the picker lists no engine switch (ChatDockBody, covered in
- * `ChatDockBody.engineSwitchEntry.test.tsx`).
- *
- * The REAL pane and the REAL boundary-dialog hook run; only the content area
- * is replaced so the prop it receives is observable, and the view model is
- * fixed to one active conversation whose open resolution the test chooses.
+ * is replaced so the props and the held flag it receives are observable, and
+ * the view model is fixed to one active conversation.
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ChatWorkspacePane } from '../components/chat-dock/ChatDock';
 import { DockShell } from '../components/chat-dock/DockShell';
@@ -48,15 +40,34 @@ type AreaProps = {
     handoffDisabledReason?: string;
   };
 };
-const contentArea = vi.hoisted(() => ({ props: null as null | AreaProps }));
-const tasks = vi.hoisted(() => ({ current: [] as object[] }));
+const contentArea = vi.hoisted(() => ({
+  props: null as null | AreaProps,
+  held: undefined as boolean | undefined,
+}));
 const previews = vi.hoisted(() => ({ ids: [] as string[] }));
 const viewSession = vi.hoisted(() => ({ current: null as unknown }));
+const hold = vi.hoisted(() => ({
+  current: { ruleStarted: false, held: false },
+  reads: [] as string[],
+}));
 
-vi.mock('../components/chat-dock/ChatDockContentArea', () => ({
-  ChatDockContentArea: (props: AreaProps) => {
-    contentArea.props = props;
-    return <div data-testid="content-area" />;
+vi.mock('../components/chat-dock/ChatDockContentArea', async () => {
+  const { useAutomationChatHeld } = await import(
+    '../components/automationNewItems'
+  );
+  return {
+    ChatDockContentArea: (props: AreaProps) => {
+      contentArea.props = props;
+      contentArea.held = useAutomationChatHeld();
+      return <div data-testid="content-area" />;
+    },
+  };
+});
+vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
+  readSessionAutomationHold: async (_apiBase: string, sessionId: string) => {
+    hold.reads.push(sessionId);
+    return hold.current;
   },
 }));
 
@@ -233,8 +244,10 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     useFeaturePreviewsQuery: () => ({
       data: previews.ids.map((id) => ({ id, enabled: true })),
     }),
+    // The inbox reads the Tasks list; it holds no Task here, so the hold
+    // can only come from the chat's own read.
     useTasksQuery: () => ({
-      data: tasks.current,
+      data: [],
       isPending: false,
       isError: false,
       refetch: () => {},
@@ -269,18 +282,6 @@ function session(): ChatSession {
     updatedAt: 1,
   } as unknown as ChatSession;
 }
-
-const task = (createdBy: string) => ({
-  id: 'task-auto',
-  projectId: 'project-alpha',
-  title: 'Triage issue #17',
-  status: 'in_progress',
-  priority: 'normal',
-  createdBy,
-  sessionId: 'chat-auto',
-  createdAt: '2026-11-06T00:00:00.000Z',
-  updatedAt: '2026-11-06T00:00:00.000Z',
-});
 
 async function renderPane(): Promise<AreaProps> {
   viewSession.current = session();
@@ -322,8 +323,10 @@ async function moreMenuLabels(): Promise<string[]> {
 }
 
 beforeEach(() => {
-  previews.ids = ['github-automation-new-items'];
-  tasks.current = [];
+  previews.ids = ['github-automation-new-items', 'continue-in-project'];
+  hold.current = { ruleStarted: false, held: false };
+  hold.reads = [];
+  contentArea.held = undefined;
   window.localStorage.clear();
   window.history.replaceState({}, '', '/?dock=open');
   navigationStore.navigate('/', { dock: 'open', maximize: null });
@@ -337,32 +340,60 @@ afterEach(() => {
   navigationStore.navigate('/', { dock: null, maximize: null });
 });
 
-describe('a chat of a Task an automation started', () => {
-  test('offers no other Agent, reset, engine change, fork or resend, and says why', async () => {
-    tasks.current = [task('automation-rule')];
-    const props = await renderPane();
-    expect(props.secondaryActions?.handoffDisabled).toBe(true);
-    expect(props.secondaryActions?.handoffDisabledReason).toBe(REASON);
-    expect(props.onOpenAgentHandoff).toBeUndefined();
-    expect(props.onForkFromTurn).toBeUndefined();
-    expect(props.onResendFromMessage).toBeUndefined();
-    // Nor a new Task built from it, nor saving it to a Project.
-    const labels = await moreMenuLabels();
-    expect(labels.some((label) => label.includes('New Task from this'))).toBe(
-      false,
-    );
-    expect(labels.some((label) => label.includes('Save to Project'))).toBe(
-      false,
-    );
-  });
+/** Renders the pane and waits until the chat's own Session has been read. */
+async function renderAfterHoldRead(): Promise<AreaProps> {
+  await renderPane();
+  await waitFor(() => expect(hold.reads).toContain('session-auto'));
+  await waitFor(() => expect(contentArea.held).toBe(hold.current.held));
+  return contentArea.props!;
+}
 
-  test('a Task a person started keeps every action', async () => {
-    tasks.current = [task('user')];
-    const props = await renderPane();
-    expect(props.secondaryActions?.handoffDisabledReason).not.toBe(REASON);
-    expect(typeof props.onOpenAgentHandoff).toBe('function');
+const PREVIEW_STATES = [
+  ['on', ['github-automation-new-items', 'continue-in-project']],
+  ['off', ['continue-in-project']],
+] as const;
+
+describe('a chat of a Task an automation started', () => {
+  test.each(PREVIEW_STATES)(
+    'with the preview %s, a held chat offers nothing that continues or copies it, and says why',
+    async (_label, ids) => {
+      previews.ids = [...ids];
+      hold.current = { ruleStarted: true, held: true };
+      await renderAfterHoldRead();
+      await waitFor(() =>
+        expect(contentArea.props?.onForkFromTurn).toBeUndefined(),
+      );
+      const props = contentArea.props!;
+      expect(props.secondaryActions?.handoffDisabled).toBe(true);
+      expect(props.secondaryActions?.handoffDisabledReason).toBe(REASON);
+      expect(props.onOpenAgentHandoff).toBeUndefined();
+      expect(props.onResendFromMessage).toBeUndefined();
+      // The message actions (Add to Task, Share, New chat from this message)
+      // read the held flag the pane hands down.
+      expect(contentArea.held).toBe(true);
+      const labels = await moreMenuLabels();
+      expect(labels.some((label) => label.includes('New Task from this'))).toBe(
+        false,
+      );
+      expect(labels.some((label) => label.includes('Save to Project'))).toBe(
+        false,
+      );
+    },
+  );
+
+  test('a rule-started chat with no mark keeps its own work but may still be copied', async () => {
+    hold.current = { ruleStarted: true, held: false };
+    await renderAfterHoldRead();
+    await waitFor(() =>
+      expect(contentArea.props?.secondaryActions?.handoffDisabledReason).toBe(
+        REASON,
+      ),
+    );
+    const props = contentArea.props!;
+    expect(props.onOpenAgentHandoff).toBeUndefined();
     expect(typeof props.onForkFromTurn).toBe('function');
     expect(typeof props.onResendFromMessage).toBe('function');
+    expect(contentArea.held).toBe(false);
     expect(
       (await moreMenuLabels()).some((label) =>
         label.includes('New Task from this'),
@@ -370,13 +401,23 @@ describe('a chat of a Task an automation started', () => {
     ).toBe(true);
   });
 
-  test('with the new item triggers preview off, the same chat keeps every action', async () => {
-    previews.ids = [];
-    tasks.current = [task('automation-rule')];
-    const props = await renderPane();
-    expect(props.secondaryActions?.handoffDisabledReason).not.toBe(REASON);
-    expect(typeof props.onOpenAgentHandoff).toBe('function');
-    expect(typeof props.onForkFromTurn).toBe('function');
-    expect(typeof props.onResendFromMessage).toBe('function');
-  });
+  test.each(PREVIEW_STATES)(
+    'with the preview %s, any other chat keeps every action',
+    async (_label, ids) => {
+      previews.ids = [...ids];
+      const props = await renderAfterHoldRead();
+      expect(props.secondaryActions?.handoffDisabledReason).not.toBe(REASON);
+      expect(typeof props.onOpenAgentHandoff).toBe('function');
+      expect(typeof props.onForkFromTurn).toBe('function');
+      expect(typeof props.onResendFromMessage).toBe('function');
+      expect(contentArea.held).toBe(false);
+      const labels = await moreMenuLabels();
+      expect(labels.some((label) => label.includes('New Task from this'))).toBe(
+        true,
+      );
+      expect(labels.some((label) => label.includes('Save to Project'))).toBe(
+        true,
+      );
+    },
+  );
 });

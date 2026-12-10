@@ -1,8 +1,11 @@
+import type { AutomationChatHold } from '@kontourai/station-contracts/automation';
+import { resolveApiBase } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
-  useFeaturePreviewsQuery,
-  useTasksQuery,
-} from '@kontourai/station-sdk';
+  readSessionAutomationHold,
+} from '@kontourai/station-sdk/client';
+import { useQuery } from '@tanstack/react-query';
+import { createContext, useContext } from 'react';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 
 /** The Station-wide preview for new issue and pull request triggers. */
@@ -20,64 +23,53 @@ export function useAutomationNewItemsEnabled(): boolean {
 /**
  * #5869: why a chat of a Task an automation rule started offers nothing
  * that continues its work in another conversation (another Agent, another
- * engine, a reset, a fork, a resend or a side chat): the rule's mandate
- * belongs to the chat it started.
+ * engine or a reset): the rule's approval and budget apply to the chat it
+ * started.
  */
 export const AUTOMATION_TASK_SUCCESSOR_REASON =
   'An automation started this Task, so its work stays in this chat.';
 
-/** Whether a chat belongs to a Task that an automation rule started. */
-function isAutomationRuleTaskChat(
-  tasks:
-    | readonly Readonly<{
-        id: string;
-        createdBy?: string;
-        sessionId?: string;
-      }>[]
-    | undefined,
-  chat: Readonly<{
-    sessionIds: readonly (string | undefined)[];
-    taskId?: string;
-  }>,
-): boolean {
-  return (tasks ?? []).some(
-    (task) =>
-      task.createdBy === 'automation-rule' &&
-      ((chat.taskId !== undefined && task.id === chat.taskId) ||
-        (task.sessionId !== undefined &&
-          chat.sessionIds.includes(task.sessionId))),
-  );
+const NEITHER: AutomationChatHold = { ruleStarted: false, held: false };
+
+/**
+ * #5869: what the chat's own Station says about one of its Sessions: whether
+ * an automation rule started its Task (`ruleStarted`: no other Agent,
+ * engine, reset or successor chat), and whether its content stays in it
+ * (`held`: no fork, side chat, resend, new chat, new Task, Add to Task, Save
+ * to Project or share link). The server refuses the same actions whatever
+ * any preview says; this read only keeps the menus to what it allows. Until
+ * it answers, or if it fails, nothing is withheld and the server's refusal
+ * explains itself.
+ */
+export function useAutomationChatHold(
+  sessionId: string | undefined,
+  connection: { apiBase?: string; requestScope?: ApiRequestScope },
+): AutomationChatHold {
+  const { apiBase, requestScope } = connection;
+  const hold = useQuery({
+    queryKey: [
+      'automation-chat-hold',
+      apiBase ?? 'default',
+      requestScope?.authorityKey ?? null,
+      sessionId,
+    ],
+    enabled: sessionId !== undefined,
+    staleTime: 60_000,
+    queryFn: async ({ signal }) =>
+      readSessionAutomationHold(await resolveApiBase(apiBase), sessionId!, {
+        ...(requestScope ? { requestScope } : {}),
+        signal,
+      }),
+  });
+  return hold.data ?? NEITHER;
 }
 
 /**
- * #5869: whether a chat belongs to a Task an automation rule started, with
- * the new item preview on. Every surface that offers to continue a chat in
- * another conversation asks this before offering it. A chat on another
- * Station passes its connection, so both reads go to that Station.
+ * #5869: whether the chat on screen holds its content. A message's own
+ * actions (Add to Task, Share) read it, so the chat decides once.
  */
-export function useAutomationRuleTaskChat(
-  chat: {
-    sessionIds: readonly (string | undefined)[];
-    taskId?: string;
-  },
-  connection?: { apiBase: string; requestScope?: ApiRequestScope },
-): boolean {
-  // Same cache entry as the Settings switch for this Station: the local one
-  // without a scope, the chat's own Station with one.
-  const scope = connection?.requestScope;
-  const previews = useFeaturePreviewsQuery(
-    scope ? connection?.apiBase : undefined,
-    undefined,
-    scope,
-  );
-  const enabled =
-    previews.data?.some(
-      (preview) =>
-        preview.id === GITHUB_AUTOMATION_NEW_ITEMS_PREVIEW && preview.enabled,
-    ) === true;
-  const tasks = useTasksQuery(undefined, {
-    enabled,
-    ...(scope ? { requestScope: scope } : {}),
-  });
-  return enabled && isAutomationRuleTaskChat(tasks.data, chat);
+export const AutomationChatHeldContext = createContext(false);
+
+export function useAutomationChatHeld(): boolean {
+  return useContext(AutomationChatHeldContext);
 }

@@ -1,4 +1,5 @@
 import {
+  AUTOMATION_EXECUTION_LIMITS,
   AUTOMATION_POLL_STREAMS,
   type AutomationPollRecord,
   type AutomationPollStream,
@@ -13,6 +14,7 @@ import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { StatusChip } from '../../components/StatusChip';
+import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { errorText } from '../../utils/errorText';
 import { clockTime, relativeTimeAgoFromIso } from '../../utils/relativeTime';
 import {
@@ -41,76 +43,97 @@ type StreamState = Readonly<{
   stopped: boolean;
 }>;
 
+/** Whether a source is looked at at all: on, and not revoked. */
+export function sourceIsOn(source: AutomationSourceProjection): boolean {
+  return source.enabled && source.revokedAt === undefined;
+}
+
+/**
+ * The rows a source shows: a stream that is armed, or that has a record to
+ * report. A stream with neither says nothing a person needs.
+ */
 export function streamStates(
   source: AutomationSourceProjection,
   rules: readonly AutomationRule[],
   poll: AutomationPollRecord | undefined,
 ): StreamState[] {
   const armed = armedAutomationPollStreams(source, rules, true);
-  return AUTOMATION_POLL_STREAMS.map((stream) => {
+  return AUTOMATION_POLL_STREAMS.flatMap((stream) => {
     const record = poll?.streams?.find((entry) => entry.stream === stream);
     const isArmed = armed.includes(stream);
     const stopped =
       record?.reason === 'invalid_cursor' ||
       record?.reason === 'repository_changed';
-    const words: StreamStateWords =
-      !source.enabled || source.revokedAt !== undefined
-        ? AUTOMATION_STREAM_IDLE_WORDS.sourceOff
-        : !isArmed
-          ? AUTOMATION_STREAM_IDLE_WORDS.noRule
-          : !record
-            ? AUTOMATION_STREAM_IDLE_WORDS.firstLook
-            : record.reason
-              ? AUTOMATION_STREAM_REASON_WORDS[record.reason]
-              : AUTOMATION_STREAM_IDLE_WORDS.working;
-    return {
-      stream,
-      armed: isArmed,
-      words,
-      ...(record ? { record } : {}),
-      stopped: isArmed && stopped,
-    };
+    if (!isArmed && !record) return [];
+    const words: StreamStateWords = !sourceIsOn(source)
+      ? AUTOMATION_STREAM_IDLE_WORDS.sourceOff
+      : !isArmed
+        ? AUTOMATION_STREAM_IDLE_WORDS.noRule
+        : !record
+          ? AUTOMATION_STREAM_IDLE_WORDS.firstLook
+          : record.reason
+            ? AUTOMATION_STREAM_REASON_WORDS[record.reason]
+            : AUTOMATION_STREAM_IDLE_WORDS.working;
+    return [
+      {
+        stream,
+        armed: isArmed,
+        words,
+        ...(record ? { record } : {}),
+        stopped: isArmed && stopped,
+      },
+    ];
   });
 }
 
-const TONE_RANK = { negative: 3, caution: 2 } as const;
-
 /**
- * The source's health from its armed streams only: the worst of them, or
- * nothing when none is armed.
+ * The source's health from its armed streams only, or nothing when none is
+ * armed: a person must act ("Needs you"), something to watch ("Needs a
+ * look"), at least one stream working, or, when every armed stream is
+ * neutral (not looked at yet, waiting), that neutral state.
  */
 export function sourceHealth(
   states: readonly StreamState[],
 ): StreamStateWords | undefined {
   const armed = states.filter((state) => state.armed);
   if (armed.length === 0) return undefined;
-  const worst = armed.reduce((a, b) =>
-    (TONE_RANK[b.words.tone as keyof typeof TONE_RANK] ?? 0) >
-    (TONE_RANK[a.words.tone as keyof typeof TONE_RANK] ?? 0)
-      ? b
-      : a,
-  );
-  return worst.words.tone === 'negative'
-    ? { label: 'Needs you', tone: 'negative' }
-    : worst.words.tone === 'caution'
-      ? { label: 'Needs a look', tone: 'caution' }
-      : { label: 'Working', tone: 'positive' };
+  const tones = new Set(armed.map((state) => state.words.tone));
+  if (tones.has('negative')) return { label: 'Needs you', tone: 'negative' };
+  if (tones.has('caution')) return { label: 'Needs a look', tone: 'caution' };
+  if (tones.has('positive')) return { label: 'Working', tone: 'positive' };
+  const labels = new Set(armed.map((state) => state.words.label));
+  return {
+    label: labels.size === 1 ? armed[0].words.label : 'Waiting',
+    tone: 'neutral',
+  };
 }
 
-function lookTimes(state: StreamState, now: number): string | undefined {
+/** How often the rows' relative times move on. */
+export const AUTOMATION_STREAM_CLOCK_MS = 30_000;
+
+/** How often the section reads the streams' records again while shown. */
+export const AUTOMATION_STREAM_REFRESH_MS = 60_000;
+
+function lookTimes(
+  state: StreamState,
+  now: number,
+  intervalMs: number,
+): string | undefined {
   const record = state.record;
   if (!record) return undefined;
   const last = `Looked ${relativeTimeAgoFromIso(record.lastPolledAt, now)}`;
   if (!state.armed || !record.nextDueAt) return last;
   const next = Date.parse(record.nextDueAt);
+  // A look more than one interval late has not happened as planned.
+  if (now - next > intervalMs) return `${last} · Overdue`;
   return `${last} · next ${next <= now ? 'now' : clockTime(next, now)}`;
 }
 
-function detailOf(state: StreamState): string | undefined {
+function detailOf(state: StreamState, now: number): string | undefined {
   if (state.record?.reason === 'incomplete')
     return behindWords(state.record.behind) ?? state.words.detail;
   if (state.record?.reason === 'rate_limited' && state.record.retryAt)
-    return `GitHub’s request allowance is used up until ${clockTime(Date.parse(state.record.retryAt), Date.now())}.`;
+    return `GitHub’s request allowance is used up until ${clockTime(Date.parse(state.record.retryAt), now)}.`;
   return state.words.detail;
 }
 
@@ -123,7 +146,12 @@ export function AutomationStreamRows({
 }) {
   const reset = useResetAutomationPollStream();
   const [confirming, setConfirming] = useState<GitHubNewItemResource>();
-  const now = Date.now();
+  const now = useCoarseNow(undefined, {
+    intervalMs: AUTOMATION_STREAM_CLOCK_MS,
+  });
+  const intervalMs =
+    (source.kind === 'github-poll' ? source.pollIntervalMs : undefined) ??
+    AUTOMATION_EXECUTION_LIMITS.defaultPollIntervalMs;
   const label = confirming ? AUTOMATION_STREAM_LABELS[confirming] : '';
   return (
     <>
@@ -132,8 +160,8 @@ export function AutomationStreamRows({
         aria-label={`Streams of ${source.name}`}
       >
         {states.map((state) => {
-          const times = lookTimes(state, now);
-          const detail = detailOf(state);
+          const times = lookTimes(state, now, intervalMs);
+          const detail = detailOf(state, now);
           return (
             <li
               key={state.stream}

@@ -25,6 +25,7 @@ import type { OwnerAttribution } from '../../utils/ownerAttribution';
 import { absoluteTime, messageTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
 import type { OverflowMenuHandle } from '../ActionOverflowMenu';
+import { useAutomationChatHeld } from '../automationNewItems';
 import { Button } from '../Button';
 import { useDockDeliveryPort } from '../chat-dock/useDockDeliveryPort';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
@@ -305,7 +306,11 @@ function MessageBubbleComponent({
   const chatWorkspace = useChatWorkspacePreview().enabled;
   const isMobile = useIsMobile();
   const connection = useOptionalConversationConnection();
+  // #5869: a held chat's content stays in it, so its messages offer no
+  // Add to Task and no share link.
+  const automationChatHeld = useAutomationChatHeld();
   const hostTaskActions =
+    !automationChatHeld &&
     !connection?.record &&
     (!connection?.station || connection.station.routeKind === 'host');
   const textContent = typeof msg.content === 'string' ? msg.content : '';
@@ -971,7 +976,7 @@ function MessageBubbleComponent({
                         modelIdentity.claims.length > 0,
                     },
                     accountableHuman,
-                    shareContent: (
+                    shareContent: automationChatHeld ? undefined : (
                       <LazyBoundary
                         load={loadShareAnswerButton}
                         componentProps={{ provenance: msg.provenance }}

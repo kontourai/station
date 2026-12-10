@@ -122,11 +122,22 @@ and items opened while it was stopped never start runs; any other stream is
 refused with `automation_stream_not_stopped`. A 403 or 429 from GitHub in a
 new item listing is recorded as `rate_limited` when the answer says the
 allowance is used up (`x-ratelimit-remaining: 0`, `retry-after`, a 429, or a
-403 whose message names a rate limit), with `retryAt` from `x-ratelimit-reset`
-or `retry-after`, and the stream does not look again before it. Any other 403
-is `forbidden`, usually a credential that cannot read issues or pull
-requests. GitHub documents some secondary limits only by their message, so a
-changed message would read as `forbidden`. The source's poll record lists each stream's last
+403 whose message names a rate limit or GitHub's older abuse detection), with
+`retryAt` from `x-ratelimit-reset` or `retry-after`, and the stream does not
+look again before it. Only whole seconds count: an empty or malformed header
+is no answer. `retryAt` is at most one hour after the look. Any other 403 is
+`forbidden`, usually a credential that cannot read issues or pull requests.
+GitHub documents some secondary limits only by their message, so a changed
+message would read as `forbidden`. A 404 is `not_found`: GitHub answers it
+both for a missing repository and for one the credential cannot see. The
+reason is read from GitHub's latest failed answer in the look, so a refusal
+a later request got past (Telltale reads a 404 for one numbered item as an
+absent item and goes on) does not stand for a look that then failed on
+something else. A look that sends no request
+because the source's credential binding could not be resolved records
+`credential_unresolved`, published as `unauthorized`; GitHub refusing the
+credential stays `unauthorized`. Workflow-run looks record `not_found` and
+`credential_unresolved` the same way. The source's poll record lists each stream's last
 look (workflow runs, issues, pull requests) with a typed reason when it was not
 complete, when it is next due, and, for an incomplete new item stream, how
 many numbers were still to be classified. Its overall outcome is the most
@@ -171,12 +182,26 @@ cannot take the next turn) has its own thread id, and the mark does not follow
 it. No turn runs there: a step never continues in a successor, and a successor
 inherits the Task's binding, so every turn sent to it, a person's included,
 finds no intent for that Session and is refused. A person who wants to go on
-starts new work instead. With this preview on, the chat surfaces withhold
-every action that continues an automation Task's work in another
-conversation (another Agent, a context reset, an engine change, a fork, an
-edit and resend, a side chat, a new Task built from the chat) and the Task's
-Dispatch and board Start, and
-the Settings source row counts only the streams armed now, never the
+starts new work instead. The chat surfaces withhold the actions that would
+continue an automation Task's work in another conversation (another Agent, a
+context reset, an engine change) and the Task's Dispatch and board Start,
+because the rule's approval and budget apply to that one conversation.
+
+A chat started by an automation rule cannot be forked, opened as a side chat,
+or turned into a new chat or Task while it is marked as having read
+untrusted content. A rule that admits only inside authors starts unmarked
+chats, which keep these actions, and a person who clears the mark restores
+them. Station refuses each such copy itself, whatever the preview state and
+whatever the client: the conversation fork route answers 403
+`conversation_fork_automation_held` (which also covers edit and resend and
+side chats); Task shaping from the chat, adding a reference to it to another
+Task, and minting a share link for it answer 403 `automation_chat_held`. A
+reference to the rule's own Task is allowed. `GET
+/api/orchestration/sessions/:threadId/automation-hold` returns `{ ruleStarted,
+held }` for a Session the caller can read, and the chat menus, message
+actions and Details follow it. **New chat from this message** is withheld only
+in the client, because it sends nothing that names the source conversation.
+The Settings source row counts only the streams armed now, never the
 source-wide outcome.
 
 Before running an older Station, delete every new issue and pull request rule

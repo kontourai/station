@@ -1125,6 +1125,23 @@ assistant turn in the same Project (or a conversation without a Project), parses
 same source returns the existing Task; acceptance leaves `sessionId` and `agentId` unset. The user-sourced link records `shapingTurnId`, and `proposalBriefSaved: true` only after successful seeding. Changing its destination Project is
 refused. This is Station proposal acceptance, not a Builder Kit gate receipt. Seeding uses the room runtime's human edit-plan/batch authority. A transient seed failure returns 503 with a recovery message after the Task and Session link have persisted; retrying the same source reuses that Task and seeds only an empty document. Concurrent accepts that commit the matching brief both succeed. A successful response is returned after seeding. This is recoverable creation across the graph and document stores, not a cross-store transaction.
 
+### A chat an automation rule started
+
+A chat started by an automation rule cannot be forked, opened as a side chat,
+or turned into a new chat or Task while it is marked as having read untrusted
+content, because the rule's approval and budget apply to that one
+conversation. Station refuses these whatever the Feature Preview state:
+`shapingSource` naming such a chat, a Task reference to it on any Task but the
+rule's own, and a share link for one of its answers each answer 403
+`{ success: false, code: "automation_chat_held", error }`. A caller who
+cannot read the chat gets the route's own answer instead. A chat from a rule
+that admits only inside authors is not held.
+
+`GET /api/orchestration/sessions/:threadId/automation-hold` returns
+`{ ruleStarted, held }` for a Session the caller can read and 404 otherwise.
+`ruleStarted` says an automation rule started the Session's Task; `held` says
+the copies above are refused.
+
 ## A Task's worktree
 
 `GET /api/tasks/:taskId` answers the opened Task. When its Project isolates
@@ -3350,7 +3367,10 @@ anything is read or saved, and an agent credential that sends it is refused 403
 for every caller. A source that is itself a side chat is refused 409
 `conversation_fork_side_chat_of_side_chat`, after the source has been read as the
 caller; a conversation with 50 side chats refuses the next 409
-`conversation_fork_side_chat_limit`. Fork provenance carries the marker on the
+`conversation_fork_side_chat_limit`. A source that an automation rule
+started and that is marked as having read untrusted content is refused 403
+`conversation_fork_automation_held`, for a fork, a side chat and an edit and
+resend alike, whatever the preview state. Fork provenance carries the marker on the
 conversation list rows and in the conversation point read, and only while the
 preview is on; `read_conversation` and every other read return an ordinary
 fork's provenance and never the marker. With the preview off those two reads do
@@ -7313,7 +7333,12 @@ stream's `nextDueAt` is worked out when the record is read, from the last look
 and the source's current interval, so a changed interval shows at once; a
 stopped stream has none. A new item stream's `rate_limited` reason carries
 `retryAt` when GitHub named a reset time, and its `nextDueAt` is not before
-it; `forbidden` is any other 403. A delivery
+it, at most one hour after the look; `forbidden` is any other 403, and
+`not_found` a 404. `credential_unresolved` (published with `lastOutcome:
+"unauthorized"`) means Station could not resolve the source's credential and
+sent nothing, while `unauthorized` means GitHub refused the credential. The
+workflow-run stream reports `not_found` and `credential_unresolved` the same
+way. A delivery
 whose action is held by a limit reads `suppressed` with that reason. `outcome`
 is one of `AUTOMATION_DELIVERY_OUTCOMES`; `stopped` means a person stopped
 the turn the delivery started, while the wall budget, an engine failure, a

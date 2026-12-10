@@ -255,7 +255,10 @@ describe('GitHubPollAutomationPoller', () => {
     vi.useRealTimers();
   });
 
-  function poller(fetcher: (url: string) => Promise<Response>) {
+  function poller(
+    fetcher: (url: string) => Promise<Response>,
+    secrets: ReturnType<typeof resolver> = resolver(),
+  ) {
     const instance = new GitHubPollAutomationPoller({
       preview: enabledPreview,
       store: new AutomationStore(home),
@@ -265,7 +268,7 @@ describe('GitHubPollAutomationPoller', () => {
         close: () => undefined,
       },
       fetcher,
-      integrationSecretResolver: resolver() as never,
+      integrationSecretResolver: secrets as never,
     });
     return {
       poll: (input: Parameters<GitHubPollAutomationPoller['poll']>[0]) => {
@@ -750,6 +753,52 @@ describe('GitHubPollAutomationPoller', () => {
       sourceId: 'source-1',
       lastPolledAt: T0,
       lastOutcome: 'unauthorized',
+    });
+  });
+
+  /** The workflow-run stream's published record. */
+  const workflowStream = () =>
+    ledger
+      .listPolls()
+      .find(({ sourceId }) => sourceId === 'source-1')
+      ?.streams?.find(({ stream }) => stream === 'workflow_run');
+
+  test('GitHub refusing the credential reads as unauthorized', async () => {
+    const subject = poller(vi.fn(async () => listing([], 401)));
+    await subject.poll({ now: T0, signal });
+    expect(workflowStream()).toMatchObject({
+      lastOutcome: 'unauthorized',
+      reason: 'unauthorized',
+    });
+  });
+
+  test('a binding Station cannot resolve sends nothing and reads as credential_unresolved', async () => {
+    const fetcher = vi.fn(async () => listing([]));
+    const secrets = resolver();
+    secrets.resolveForIntegration.mockRejectedValue(
+      new Error('secret store locked'),
+    );
+    const subject = poller(fetcher, secrets);
+    expect(await subject.poll({ now: T0, signal })).toEqual([
+      expect.objectContaining({ outcome: 'unauthorized' }),
+    ]);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(workflowStream()).toMatchObject({
+      lastOutcome: 'unauthorized',
+      reason: 'credential_unresolved',
+    });
+  });
+
+  test('a 404 for the repository reads as not_found', async () => {
+    const subject = poller(
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    expect(await subject.poll({ now: T0, signal })).toEqual([
+      expect.objectContaining({ outcome: 'unavailable' }),
+    ]);
+    expect(workflowStream()).toMatchObject({
+      lastOutcome: 'unavailable',
+      reason: 'not_found',
     });
   });
 
@@ -1841,6 +1890,111 @@ describe('new GitHub items through the poller and ledger', () => {
         nextDueAt: new Date(now + INTERVAL).toISOString(),
       });
       expect(shared.get().listActionIntents()).toEqual([]);
+    });
+
+    test('GitHub’s older abuse-detection wording is a rate limit', async () => {
+      await tick(T0);
+      const now = T0 + INTERVAL;
+      respond = (url) =>
+        url.includes('/issues?') ? recorded('abuseDetection') : undefined;
+      await tick(now);
+      const stream = issueStream();
+      expect(stream).toMatchObject({
+        lastOutcome: 'unavailable',
+        reason: 'rate_limited',
+      });
+      expect(stream).not.toHaveProperty('retryAt');
+    });
+
+    test('an empty retry-after is no answer: the 403 is forbidden', async () => {
+      await tick(T0);
+      const now = T0 + INTERVAL;
+      respond = (url) =>
+        url.includes('/issues?')
+          ? recorded('forbiddenEmptyRetryAfter')
+          : undefined;
+      await tick(now);
+      const stream = issueStream();
+      expect(stream).toMatchObject({
+        lastOutcome: 'unavailable',
+        reason: 'forbidden',
+        nextDueAt: new Date(now + INTERVAL).toISOString(),
+      });
+      expect(stream).not.toHaveProperty('retryAt');
+    });
+
+    test('a reset hours away is waited for at most one hour', async () => {
+      await tick(T0);
+      const now = T0 + INTERVAL;
+      respond = (url) =>
+        url.includes('/issues?')
+          ? recorded('primaryRateLimit', now + 3 * 60 * 60_000)
+          : undefined;
+      await tick(now);
+      expect(issueStream()).toMatchObject({
+        reason: 'rate_limited',
+        retryAt: new Date(now + 60 * 60_000).toISOString(),
+        nextDueAt: new Date(now + 60 * 60_000).toISOString(),
+      });
+    });
+
+    test('a 404 for the listing is not_found', async () => {
+      await tick(T0);
+      const now = T0 + INTERVAL;
+      respond = (url) =>
+        url.includes('/issues?') ? recorded('notFound') : undefined;
+      expect(await tick(now)).toEqual([
+        expect.objectContaining({ outcome: 'unavailable' }),
+      ]);
+      expect(issueStream()).toMatchObject({
+        lastOutcome: 'unavailable',
+        reason: 'not_found',
+      });
+    });
+
+    test('a refusal GitHub later answered past does not stand for the look', async () => {
+      await tick(T0);
+      const now = T0 + INTERVAL;
+      // Issues 10 and 11 are missing from the listing, so each is asked for
+      // by number: the first answers 404 (no such issue, and the look goes
+      // on), the next fails outright.
+      items = [githubIssue(12, iso(now - 1_000)), ...items];
+      const singles: string[] = [];
+      respond = (url) => {
+        if (!/\/issues\/\d+$/.test(url)) return undefined;
+        singles.push(url);
+        return singles.length === 1
+          ? recorded('notFound')
+          : new Response('upstream', { status: 502 });
+      };
+      await tick(now);
+      expect(singles.length).toBeGreaterThan(1);
+      expect(issueStream()).toMatchObject({
+        lastOutcome: 'unavailable',
+        reason: 'unavailable',
+      });
+    });
+  });
+
+  test('a binding Station cannot resolve is credential_unresolved, and nothing is sent', async () => {
+    credentials.resolveForIntegration.mockRejectedValueOnce(
+      new Error('secret store locked'),
+    );
+    await tick(T0);
+    expect(
+      fetcher.mock.calls.filter(([url]) => url.includes('/issues')),
+    ).toEqual([]);
+    expect(shared.get().createdPollState(issueKey)).toMatchObject({
+      lastOutcome: 'credential_unresolved',
+    });
+    expect(
+      withNextPollTimes(
+        shared.get().listPolls(),
+        new AutomationStore(home).read().sources,
+      )[0]?.streams?.find(({ stream }) => stream === 'issue'),
+    ).toMatchObject({
+      lastOutcome: 'unauthorized',
+      reason: 'credential_unresolved',
     });
   });
 

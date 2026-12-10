@@ -1,5 +1,9 @@
 import type { AnswerShareViewResult } from '@kontourai/station-contracts/answer-share';
 import {
+  AUTOMATION_CHAT_HELD_CODE,
+  AUTOMATION_CHAT_HELD_MESSAGE,
+} from '@kontourai/station-contracts/automation';
+import {
   parseHostedTenantRegistry,
   sessionReadAuthorityFromRequest,
   tenantId,
@@ -110,6 +114,33 @@ describe('createAnswerShareRoutes', () => {
         tenantExecutionContext: { tenantId: 'alpha', source: 'request' },
       }),
     );
+  });
+
+  it('refuses to share an answer from a chat an automation rule started while its content stays in it (#5869)', async () => {
+    const mint = vi.fn(async () => ({ share: SUMMARY, token: 'the-token' }));
+    const forSession = vi.fn((sessionId: string) =>
+      sessionId === 'held'
+        ? { ruleStarted: true, held: true, taskId: 'task-1' }
+        : sessionId === 'workflow-run'
+          ? { ruleStarted: true, held: false, taskId: 'task-2' }
+          : undefined,
+    );
+    const app = createAnswerShareRoutes(mockService({ mint }), {
+      automationChatHold: { forSession },
+    });
+    const refused = await post(app, { sessionId: 'held', turnId: 'turn-1' });
+    expect(refused.status).toBe(403);
+    expect(await json(refused)).toEqual({
+      success: false,
+      code: AUTOMATION_CHAT_HELD_CODE,
+      error: AUTOMATION_CHAT_HELD_MESSAGE,
+    });
+    expect(mint).not.toHaveBeenCalled();
+    for (const sessionId of ['workflow-run', 'ordinary']) {
+      const response = await post(app, { sessionId, turnId: 'turn-1' });
+      expect(response.status).toBe(201);
+    }
+    expect(mint).toHaveBeenCalledTimes(2);
   });
 
   it('refuses a hosted mint the hosted view could never open (#2561)', async () => {

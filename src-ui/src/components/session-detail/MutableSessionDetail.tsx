@@ -35,7 +35,7 @@ import {
   sessionProjectLabel,
   sidecarWriteProvenance,
 } from '../../utils/sessionDisplay';
-import { useAutomationRuleTaskChat } from '../automationNewItems';
+import { useAutomationChatHold } from '../automationNewItems';
 import { Button } from '../Button';
 import { DelegationLauncher } from '../chat-dock/DelegationLauncher';
 import { ConversationBody } from '../conversation/ConversationBody';
@@ -311,17 +311,17 @@ export function MutableSessionDetail({
     Number.isFinite(createdAtMs) ? relativeTime(createdAtMs, Date.now()) : null,
   ];
 
-  // #5869: a Task an automation rule started keeps its work in its chat, so
-  // its record offers no new Task built from it.
-  const automationTaskChat = useAutomationRuleTaskChat(
-    { sessionIds: [session.threadId], taskId: session.inputOrigin?.taskId },
+  // #5869: a held chat's content stays in it, so its record offers no new
+  // Task built from it.
+  const automationChatHeld = useAutomationChatHold(
+    session.threadId,
     connection,
-  );
+  ).held;
   const parentTaskId = session.delegation?.taskId ?? threadId;
   const delegationProjectSlug =
     session.delegation?.projectSlug ?? session.projectSlug;
   const menuActions = [
-    ...(chatOpenTarget && !automationTaskChat
+    ...(chatOpenTarget && !automationChatHeld
       ? [
           {
             key: 'turn-into-task',

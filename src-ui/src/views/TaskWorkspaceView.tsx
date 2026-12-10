@@ -39,7 +39,11 @@ import {
   AutomationStepList,
   WhenAutomationSteps,
 } from '../components/AutomationStepList';
-import { useAutomationNewItemsEnabled } from '../components/automationNewItems';
+import { AutomationUntrustedMarker } from '../components/AutomationUntrustedMarker';
+import {
+  useAutomationChatHold,
+  useAutomationNewItemsEnabled,
+} from '../components/automationNewItems';
 import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
@@ -85,11 +89,7 @@ import {
   resolveTaskExperiences,
   type TaskExperienceId,
 } from './task-experiences';
-import {
-  AutomationOutsideAuthorNote,
-  automationItemRows,
-  automationOutsideAuthor,
-} from './task-workspace/AutomationItemDetails';
+import { automationItemRows } from './task-workspace/AutomationItemDetails';
 import { AutomationStepChoices } from './task-workspace/AutomationStepChoices';
 import { TaskCapabilityPath } from './task-workspace/TaskCapabilityPath';
 import { TaskLearningPanel } from './task-workspace/TaskLearningPanel';
@@ -930,7 +930,10 @@ function TaskWorkspaceContent({
         {/* #4511: why an automation started (and stopped) this Task is shown
           outright, not folded into the record details. */}
         {graph.task.automation ? (
-          <AutomationMandateSection automation={graph.task.automation} />
+          <AutomationMandateSection
+            automation={graph.task.automation}
+            sessionId={graph.task.sessionId}
+          />
         ) : null}
         <details className="task-workspace__record-details">
           <summary>Task identity and workspace</summary>
@@ -1469,10 +1472,19 @@ function TaskIdentitySection({ task }: { task: TaskRecord }) {
  */
 function AutomationMandateSection({
   automation,
+  sessionId,
 }: {
   automation: NonNullable<TaskRecord['automation']>;
+  sessionId?: string;
 }) {
   const { mandate } = automation;
+  // #5869: the chat's own mark, read from its Station.
+  const { apiBase } = useApiBase();
+  const requestScope = useHostRequestAuthorityScope();
+  const { held } = useAutomationChatHold(sessionId, {
+    apiBase,
+    ...(requestScope ? { requestScope } : {}),
+  });
   const fields = mandate.event.fields;
   const action = mandate.action;
   const runUrl = fields['run.html_url'];
@@ -1500,9 +1512,7 @@ function AutomationMandateSection({
           A person took over this Task’s chat using their own permissions.
         </p>
       ) : null}
-      {newItems && automationOutsideAuthor(mandate) ? (
-        <AutomationOutsideAuthorNote />
-      ) : null}
+      <AutomationUntrustedMarker held={held} />
       {automation.steps ? (
         <AutomationStepChoices steps={automation.steps} showQuestion />
       ) : null}
@@ -1520,18 +1530,11 @@ function AutomationMandateSection({
         {itemRows ? (
           itemRows.map((row) =>
             row.link ? (
-              <div key={row.label} className="task-workspace__detail">
-                <dt>{row.label}</dt>
-                <dd>
-                  {row.href ? (
-                    <a href={row.href} target="_blank" rel="noreferrer">
-                      {row.href}
-                    </a>
-                  ) : (
-                    unavailable(undefined)
-                  )}
-                </dd>
-              </div>
+              <TaskDetailLink
+                key={row.label}
+                label={row.label}
+                href={row.href}
+              />
             ) : (
               <TaskDetail key={row.label} label={row.label} value={row.value} />
             ),
@@ -1542,18 +1545,13 @@ function AutomationMandateSection({
             <TaskDetail label="Workflow" value={fields['workflow.path']} />
             <TaskDetail label="Run" value={fields['run.id']} />
             <TaskDetail label="Conclusion" value={fields['run.conclusion']} />
-            <div className="task-workspace__detail">
-              <dt>Run link</dt>
-              <dd>
-                {runUrl?.startsWith('https://github.com/') ? (
-                  <a href={runUrl} target="_blank" rel="noreferrer">
-                    {runUrl}
-                  </a>
-                ) : (
-                  unavailable(runUrl)
-                )}
-              </dd>
-            </div>
+            <TaskDetailLink
+              label="Run link"
+              href={
+                runUrl?.startsWith('https://github.com/') ? runUrl : undefined
+              }
+              shown={runUrl}
+            />
           </>
         )}
         <TaskDetail
@@ -2036,6 +2034,35 @@ function TaskDetail({ label, value }: { label: string; value?: string }) {
     <div className="task-workspace__detail">
       <dt>{label}</dt>
       <dd>{unavailable(value)}</dd>
+    </div>
+  );
+}
+
+/**
+ * A detail row whose value is a GitHub link; without one, `shown` as plain
+ * text, or "Unavailable".
+ */
+function TaskDetailLink({
+  label,
+  href,
+  shown,
+}: {
+  label: string;
+  href?: string;
+  shown?: string;
+}) {
+  return (
+    <div className="task-workspace__detail">
+      <dt>{label}</dt>
+      <dd>
+        {href ? (
+          <a href={href} target="_blank" rel="noreferrer">
+            {href}
+          </a>
+        ) : (
+          unavailable(shown)
+        )}
+      </dd>
     </div>
   );
 }

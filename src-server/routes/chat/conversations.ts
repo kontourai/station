@@ -9,6 +9,7 @@ import {
   type OutputFormat,
 } from '@kontourai/ferry';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { AUTOMATION_CHAT_HELD_MESSAGE } from '@kontourai/station-contracts/automation';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { ConversationContextBoundaryPolicy } from '@kontourai/station-contracts/conversation-context-boundary';
 import { CONVERSATION_INTENT_SUMMARY_MAX_ITEMS } from '@kontourai/station-contracts/conversation-intent-summary';
@@ -56,6 +57,7 @@ import {
   publicAgentIdFromRuntimeKey,
   runtimeAgentKey,
 } from '../../services/agents/runtime-agent-identity.js';
+import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { actionOperationActorForRequest } from '../../services/operations/action-operation-authority.js';
@@ -735,6 +737,12 @@ export function createConversationRoutes(
    * (a narrow composition), that request is refused like an off preview.
    */
   sideChatsPreview?: FeaturePreviewSelector,
+  /**
+   * #5869: a chat an automation rule started whose content stays in it is
+   * never forked, as a fork, a side chat or an edit and resend. Absent (a
+   * narrow composition), no chat is held.
+   */
+  automationChatHold?: Pick<AutomationChatHoldReader, 'forConversation'>,
 ) {
   const app = new Hono();
   const sessionSummaries =
@@ -1164,6 +1172,13 @@ export function createConversationRoutes(
           'view',
         );
         if (sourceRefused) return sourceRefused;
+        if (automationChatHold?.forConversation(sourceConversationId)?.held)
+          return forkRefusal(
+            c,
+            403,
+            CONVERSATION_FORK_REFUSAL_CODES.automationHeld,
+            AUTOMATION_CHAT_HELD_MESSAGE,
+          );
         const body = getBody(c);
         const relation =
           body.relation === 'side-chat' ? ('side-chat' as const) : undefined;

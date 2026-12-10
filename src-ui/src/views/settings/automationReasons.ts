@@ -106,9 +106,20 @@ export const AUTOMATION_STREAM_REASON_WORDS: Readonly<
   Record<AutomationPollStreamReason, StreamStateWords>
 > = {
   unauthorized: {
-    label: 'Unauthorized',
+    label: 'Credential refused',
     tone: 'negative',
     detail: 'GitHub refused the source’s credential. Replace the credential.',
+  },
+  credential_unresolved: {
+    label: 'No credential',
+    tone: 'negative',
+    detail:
+      'Station couldn’t read the source’s credential. Check its saved secret.',
+  },
+  not_found: {
+    label: 'Not found',
+    tone: 'negative',
+    detail: 'GitHub found no such repository, or this credential can’t see it.',
   },
   forbidden: {
     label: 'No access',
@@ -124,7 +135,8 @@ export const AUTOMATION_STREAM_REASON_WORDS: Readonly<
   },
   unavailable: {
     label: 'Unavailable',
-    tone: 'negative',
+    // Station tries again by itself; nothing waits on a person.
+    tone: 'caution',
     detail:
       'GitHub couldn’t be reached or answered with an error. Station tries again.',
   },

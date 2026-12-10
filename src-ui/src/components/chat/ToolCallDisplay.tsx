@@ -40,6 +40,8 @@ import { useRevealOnce } from '../../hooks/useRevealOnce';
 import { formatBytes } from '../../utils/formatBytes';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { attentionWord } from '../../views/home/work-status';
+import { AutomationUntrustedMarker } from '../AutomationUntrustedMarker';
+import { useAutomationChatHeld } from '../automationNewItems';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import {
@@ -951,6 +953,9 @@ function ToolApprovalControls({
         }
       : undefined;
   const check = approvalSheet ? () => approvalSheet.check(request) : undefined;
+  // #5869: a held chat's approval says so where it is answered.
+  const automationChatHeld = useAutomationChatHeld();
+  const marker = <AutomationUntrustedMarker held={automationChatHeld} />;
   if (approvalSheet?.insideSheet)
     return (
       <ToolApprovalSheet
@@ -963,17 +968,22 @@ function ToolApprovalControls({
         grouped
       />
     );
-  return isMobile ? (
-    <ToolApprovalSheet
-      {...props}
-      reference={reference}
-      onCheck={check}
-      summary={summary}
-      details={details}
-      openGrouped={() => approvalSheet?.show(request) ?? false}
-    />
-  ) : (
-    <ToolApprovalButtons {...props} reference={reference} onCheck={check} />
+  return (
+    <>
+      {marker}
+      {isMobile ? (
+        <ToolApprovalSheet
+          {...props}
+          reference={reference}
+          onCheck={check}
+          summary={summary}
+          details={details}
+          openGrouped={() => approvalSheet?.show(request) ?? false}
+        />
+      ) : (
+        <ToolApprovalButtons {...props} reference={reference} onCheck={check} />
+      )}
+    </>
   );
 }
 

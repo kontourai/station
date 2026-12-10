@@ -52,6 +52,9 @@ vi.mock('../components/chat/ConnectedAnswerBasisAffordance', () => ({
 }));
 
 const { MessageBubble } = await import('../components/chat/MessageBubble');
+const { AutomationChatHeldContext } = await import(
+  '../components/automationNewItems'
+);
 
 /**
  * archive#1423 added a share affordance to the assistant row, and it mints
@@ -234,6 +237,49 @@ describe('MessageBubble turn provenance (station#1410, #2211)', () => {
       }),
     ).toBeTruthy();
     expect(document.querySelector('.turn-footer [disabled]')).toBeNull();
+  });
+
+  // #5869: a chat an automation rule started keeps its content while held,
+  // so its answers go to no other Task and to no share link.
+  it('in a held chat, the answer lists neither Add to Task nor a share link', async () => {
+    render(
+      withQueryClient(
+        <AutomationChatHeldContext.Provider value={true}>
+          <MessageBubble
+            msg={{
+              role: 'assistant',
+              content: 'Here is the answer.',
+              turnId: 'turn-7',
+              answerEligible: true,
+              provenance: envelope,
+            }}
+            idx={0}
+            activeSession={{
+              id: 'thread-1',
+              agentSlug: 'agent',
+              messageCount: 1,
+            }}
+            agents={[]}
+            chatFontSize={14}
+            showReasoning={false}
+            showToolDetails={false}
+            onCopy={() => {}}
+          />
+        </AutomationChatHeldContext.Provider>,
+      ),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'More answer actions' }),
+    );
+    expect(
+      await screen.findByRole('menuitem', { name: 'Answer details' }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('menuitem', { name: /Add to Task: answer/ }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Answer details' }));
+    await screen.findByLabelText('Answer provenance for turn turn-7');
+    expect(screen.queryByRole('button', { name: /Share answer/ })).toBeNull();
   });
 
   it('offers no share affordance on a row with no readable envelope', () => {
