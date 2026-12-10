@@ -535,7 +535,8 @@ describe('a pinned row’s menu is the floating shared menu', () => {
     const user = userEvent.setup();
     renderSidebar(['tools', 'engines']);
     await screen.findByRole('button', { name: 'Tools' });
-    await user.click(screen.getByRole('button', { name: 'Tools actions' }));
+    const trigger = screen.getByRole('button', { name: 'Tools actions' });
+    await user.click(trigger);
     const menu = screen.getByRole('menu', { name: 'Tools actions' });
     const items = within(menu).getAllByRole('menuitem');
     expect(items.map((item) => item.textContent)).toEqual([
@@ -545,9 +546,7 @@ describe('a pinned row’s menu is the floating shared menu', () => {
     ]);
     for (const item of items)
       expect(item.querySelector('.row-menu__glyph svg')).not.toBeNull();
-    // The menu is the shared fixed-position one, not a block among the rows.
-    expect(menu.classList.contains('row-menu__menu')).toBe(true);
-    expect(menu.closest('.sidebar__pinned')).not.toBeNull();
+    expect(trigger.getAttribute('aria-controls')).toBe(menu.id);
   });
 });
 

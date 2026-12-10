@@ -132,6 +132,7 @@ export function HomeView({
         instanceId={WORKSPACE_HOME_PANE_INSTANCE.instanceId}
         paneName="Home"
         readFailureContext={() => ({
+          preferRetry: true,
           back: {
             label: 'Close Home',
             onBack: closeHome,

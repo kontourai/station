@@ -36,6 +36,8 @@ export interface WorkspacePaneFailureContext {
    * after running it, so the pane remounts on the new state.
    */
   back?: { label: string; onBack: () => void };
+  /** Keep Retry as the main recovery when Back leaves the current surface. */
+  preferRetry?: boolean;
   /**
    * The pane's own chrome goes with its renderer, so an owner whose chrome
    * could minimize it offers that here instead (e.g. collapse the chat dock).
@@ -111,6 +113,7 @@ export function WorkspacePaneFailure({
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle');
   const text = detailText(paneName, detail);
   const back = context?.back;
+  const primaryBack = context?.preferRetry ? undefined : back;
   const subject = context?.subject;
   return (
     <section
@@ -146,11 +149,14 @@ export function WorkspacePaneFailure({
             )
           }
           action={
-            <Button variant="primary" onClick={back?.onBack ?? onRetry}>
-              {back?.label ?? 'Retry'}
+            <Button variant="primary" onClick={primaryBack?.onBack ?? onRetry}>
+              {primaryBack?.label ?? 'Retry'}
             </Button>
           }
         />
+        {context?.preferRetry && back && (
+          <Button onClick={back.onBack}>{back.label}</Button>
+        )}
         {/* Inside the card, under its actions: the raw error belongs to
             this failure, not to the page around it. */}
         <details className="workspace-pane-failure__details">
