@@ -1,0 +1,7 @@
+{
+  "revision": "5a4f4a0500ff2c0e87bbb18b959df65414b71f4a",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the Settings Fleet row, preview gating guidance, and linked agent efficiency and UX campaign guidance against the merged Station route. The mounted fixture serves Attention separately from the peer inventory, so the non-owner test checks for requests to the protected peer endpoint. The six focused files passed, including the Fleet layout fixture in Chromium at 390 and 1440 pixels in both themes.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]}
+  ]
+}
