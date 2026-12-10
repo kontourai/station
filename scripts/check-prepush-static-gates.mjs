@@ -61,6 +61,7 @@ export const PREPUSH_STATIC_GATES = Object.freeze([
   'noun-consistency-gate',
   'check-provider-protocol-schemas',
   'architecture-ratchet',
+  'source-size-ratchet',
   // 'rename-inventory' retired at the 2026-08-28 public reset: a denylist in
   // a public repo publishes its own denylist. The competitor-name policy
   // lives in docs/cape.md; no replacement name gate by design.
