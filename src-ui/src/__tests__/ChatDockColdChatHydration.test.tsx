@@ -373,7 +373,7 @@ function ChatsRoute() {
   return (
     <ChatWorkspacePreviewContext.Provider
       value={{
-        enabled: true,
+        enabled: preview.enabled,
         foldLeft: false,
         foldRight: false,
         foldSidebar: false,
