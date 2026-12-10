@@ -3958,9 +3958,7 @@ describe('side chats', () => {
       await screen.findByRole('button', { name: 'Back to Pulse chat' });
       expect(navigationStore.getSnapshot().activeChat).toBe(SIDE);
 
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Close chat', exact: true }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Close chat' }));
       await waitFor(() => {
         expect(activeChatsStore.getSnapshot()['side-tab']).toBeUndefined();
         expect(activeChatsStore.getSnapshot()['chat-a']).toBeDefined();
