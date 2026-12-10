@@ -20,8 +20,12 @@ export type ChatWorkspaceAction = Omit<DockMoreAction, 'group'> & {
  */
 export interface ChatActionsInput {
   /** Changed files and Task context: panel toggles, checked while shown. */
-  changedFiles?: { count: number; checked: boolean; onToggle: () => void };
-  taskContext?: { checked: boolean; onToggle: () => void };
+  changedFiles?: {
+    count: number;
+    checked: boolean;
+    onToggle: (trigger: HTMLElement) => void;
+  };
+  taskContext?: { checked: boolean; onToggle: (trigger: HTMLElement) => void };
   browseTurns?: () => void;
   sideChat?: SideChatMenuAction;
   history?: () => void;
