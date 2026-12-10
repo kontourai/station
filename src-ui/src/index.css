@@ -2034,11 +2034,14 @@ button:hover:where(:not(:disabled)) {
    control chooses above/below and bounds height before paint; side and
    maximized headers cannot use the bottom dock's upward-only assumption.
    Visual treatment remains owned by the shared menu surface. */
-.dock-placement-menu {
+.dock-placement-menu:not(.anchored-menu__panel) {
   position: absolute;
   z-index: var(--layer-popover);
   bottom: calc(100% + var(--space-1));
   left: var(--space-2);
+}
+
+.dock-placement-menu {
   min-width: 9rem;
   /* This one opens UPWARD (see the note above), so it keeps the upward-casting
      `--shadow-md` the family's downward default replaces. */

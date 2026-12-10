@@ -75,6 +75,34 @@ test('Escape dismisses a nested menu and leaves the parent open', () => {
   expect(document.activeElement).toBe(trigger);
 });
 
+function Drawer() {
+  const [open, setOpen] = useState(true);
+  return open ? (
+    <nav
+      aria-label="Drawer"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setOpen(false);
+      }}
+    >
+      <MenuFixture />
+    </nav>
+  ) : null;
+}
+
+test('Escape dismisses a portalled menu before its drawer handles the key', () => {
+  render(<Drawer />);
+  const trigger = screen.getByRole('button', { name: 'Actions' });
+  fireEvent.click(trigger);
+  const item = screen.getByRole('menuitem', { name: 'First' });
+  expect(document.activeElement).toBe(item);
+  fireEvent.keyDown(item, { key: 'Escape' });
+  expect(screen.queryByRole('menu')).toBeNull();
+  expect(screen.getByRole('navigation', { name: 'Drawer' })).toBeTruthy();
+  expect(document.activeElement).toBe(trigger);
+  fireEvent.keyDown(trigger, { key: 'Escape' });
+  expect(screen.queryByRole('navigation')).toBeNull();
+});
+
 test('outside press dismisses only the top menu', () => {
   render(<MenuFixture />);
   fireEvent.click(screen.getByRole('button', { name: 'Actions' }));

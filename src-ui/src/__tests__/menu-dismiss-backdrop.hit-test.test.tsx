@@ -505,11 +505,11 @@ const SHAPES: readonly Shape[] = [
 
 function buildFixtureCss(): string {
   const css = [
+    resolveCssImports(ANCHORED_MENU_CSS_PATH),
     resolveCssImports(INDEX_CSS_PATH),
     resolveCssImports(CONTROL_CSS_PATH),
     resolveCssImports(CHAT_CSS_PATH),
     resolveCssImports(HEADER_MENU_CSS_PATH),
-    resolveCssImports(ANCHORED_MENU_CSS_PATH),
     resolveCssImports(REGION_CHOOSER_CSS_PATH),
     resolveCssImports(SIDEBAR_CSS_PATH),
     resolveCssImports(SIDEBAR_FOOTER_CSS_PATH),
@@ -856,6 +856,41 @@ describe.skipIf(!chromiumAvailable)(
         await page.close();
       }
     }
+
+    test.each(
+      SHAPES.filter(({ menu }) => menu === 'dock-more' || menu === 'bar-move'),
+    )(
+      '$name keeps its viewport position when the document is scrolled',
+      async (shape) => {
+        const geometry = await measureTrigger(shape);
+        const markup = await renderShellMarkup(shape, geometry);
+        const page = await browser.newPage({ viewport: shape.viewport });
+        try {
+          await page.setContent(fixtureHtml(markup));
+          await applyViewportVars(page, shape.viewport);
+          const position = await page
+            .locator('.anchored-menu__panel.dock-placement-menu')
+            .evaluate((panel) => {
+              document.documentElement.style.overflow = 'auto';
+              document.body.style.overflow = 'visible';
+              document.body.style.minHeight = '200vh';
+              const initialTop = panel.getBoundingClientRect().top;
+              window.scrollTo(0, 120);
+              return {
+                scrollY: window.scrollY,
+                initialTop,
+                scrolledTop: panel.getBoundingClientRect().top,
+              };
+            });
+          expect(position.scrollY).toBe(120);
+          expect(position.initialTop).toBeGreaterThanOrEqual(0);
+          expect(position.initialTop).toBeLessThan(shape.viewport.height);
+          expect(position.scrolledTop).toBeCloseTo(position.initialTop);
+        } finally {
+          await page.close();
+        }
+      },
+    );
 
     /** Pass 2: the same shell with the shape's menu open, hit-tested. */
     async function measure(shape: Shape): Promise<Measured> {

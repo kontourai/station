@@ -73,13 +73,18 @@ export function AnchoredMenu({
     () => anchorRef ?? { current: anchor ?? null },
     [anchorRef, anchor],
   );
-  const menuRef = useMenuFocus(open, onClose, panelRef, {
-    anchorRef: opener,
-    retainAnchorFocus,
-    returnFocusTarget,
-    focusOnOpen: role !== 'tooltip',
-    dismissOnOutsidePress: !backdropLabel,
-  });
+  const { containerRef: menuRef, dismissOnEscape } = useMenuFocus(
+    open,
+    onClose,
+    panelRef,
+    {
+      anchorRef: opener,
+      retainAnchorFocus,
+      returnFocusTarget,
+      focusOnOpen: role !== 'tooltip',
+      dismissOnOutsidePress: !backdropLabel,
+    },
+  );
   const pressedBackdrop = useRef<number | null>(null);
   const parent = useContext(OverlayLayerContext);
   const overlay = useMemo(
@@ -243,6 +248,34 @@ export function AnchoredMenu({
               ...style,
               ...((placement || at) && position),
               zIndex: raisedLayer ?? `var(${layer})`,
+            }}
+            onKeyDown={dismissOnEscape}
+            onClickCapture={(event) => {
+              const target = event.target;
+              const item =
+                target instanceof Element &&
+                target.closest(
+                  '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]',
+                );
+              const trigger = returnFocusTarget ?? opener.current;
+              const panel = event.currentTarget;
+              if (
+                !(item instanceof HTMLElement) ||
+                !trigger ||
+                !panel.contains(item) ||
+                item.matches(':disabled, [aria-disabled="true"]')
+              )
+                return;
+              // The next surface captures focus before the menu's cleanup runs.
+              trigger.focus({ preventScroll: true });
+              queueMicrotask(() => {
+                if (
+                  document.activeElement === trigger &&
+                  panel.contains(item) &&
+                  !panel.closest('[hidden]')
+                )
+                  item.focus({ preventScroll: true });
+              });
             }}
             onMouseDown={(event) => {
               // A portalled submenu is still inside its host menu. Keep

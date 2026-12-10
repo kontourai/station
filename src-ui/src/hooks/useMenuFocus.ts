@@ -21,13 +21,15 @@ import { FOCUSABLE_SELECTOR } from '../utils/focusable';
  * returning it to whatever was focused before means dismissing the menu does
  * not strand the user at the top of the page.
  *
- * Attach the returned ref to the menu container, or pass one the caller
+ * Attach `containerRef` to the menu container, or pass one the caller
  * already holds. The container needs `tabIndex={-1}` so it can receive focus
  * when the menu has no focusable content of its own.
  *
  * Escape closes the menu (the newest open menu, when one is nested in
  * another) wherever focus sits, unless something nearer already handled the
  * key: a dialog opened over the menu, or a menu that marked it handled.
+ * Use `dismissOnEscape` on the React panel to consume the key before it
+ * reaches an ancestor of the portal.
  *
  * Focus entry, focusout dismissal and focus return apply to every consumer.
  * Arrow-key roving focus applies only to a container that declares
@@ -87,22 +89,36 @@ export function useMenuFocus<T extends HTMLElement>(
     if (by === 'dismiss') dismissedAt.current = Date.now();
     onCloseRef.current?.();
   }, []);
+  const dismissOnEscape = useCallback(
+    (
+      event: Pick<
+        KeyboardEvent,
+        'key' | 'defaultPrevented' | 'preventDefault' | 'stopPropagation'
+      >,
+    ) => {
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        !dismissLayer.current?.isTop()
+      )
+        return false;
+      event.preventDefault();
+      event.stopPropagation();
+      askClose('dismiss');
+      return true;
+    },
+    [askClose],
+  );
   useEffect(() => {
     if (!isOpen || !dismissible) return;
     dismissedAt.current = 0;
     const container = containerRef.current;
     const layer = enterDismissLayer(() => container);
     dismissLayer.current = layer;
-    // Bubble phase: a surface nearer the key has already marked it handled.
-    // Only the newest open surface closes, so a menu inside a dialog closes
-    // first whichever listener runs first.
+    // The document listener also covers Escape from outside the panel.
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (!layer.isTop()) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (!focusOnOpen) event.stopImmediatePropagation();
-      askClose('dismiss');
+      if (dismissOnEscape(event) && !focusOnOpen)
+        event.stopImmediatePropagation();
     };
     document.addEventListener('keydown', onKeyDown, !focusOnOpen);
     return () => {
@@ -110,7 +126,7 @@ export function useMenuFocus<T extends HTMLElement>(
       layer.leave();
       dismissLayer.current = null;
     };
-  }, [isOpen, dismissible, askClose, containerRef, focusOnOpen]);
+  }, [isOpen, dismissible, dismissOnEscape, containerRef, focusOnOpen]);
 
   useEffect(() => {
     if (!isOpen || !dismissible || !dismissOnOutsidePress) return;
@@ -375,5 +391,5 @@ export function useMenuFocus<T extends HTMLElement>(
     return () => container.removeEventListener('keydown', onKeyDown);
   }, [isOpen, containerRef]);
 
-  return containerRef;
+  return { containerRef, dismissOnEscape };
 }

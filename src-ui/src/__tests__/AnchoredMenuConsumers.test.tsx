@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -15,6 +16,7 @@ import { ContextMenu } from '../components/ContextMenu';
 import TurnActionsMenu, {
   UserMessageActionsMenu,
 } from '../components/chat/TurnActionsMenu';
+import { Dialog } from '../components/Dialog';
 import { SessionDetailMoreMenu } from '../components/session-detail/SessionDetailMoreMenu';
 
 afterEach(cleanup);
@@ -204,4 +206,45 @@ test('pressing a row action stays inside its pointer-dismiss boundary', async ()
     document.removeEventListener('mousedown', documentDismiss);
     cleanup();
   }
+});
+
+function SessionActions() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <SessionDetailMoreMenu
+        actions={[
+          {
+            key: 'delegate',
+            label: 'Delegate subtask',
+            onSelect: () => setOpen(true),
+          },
+        ]}
+      />
+      {open && (
+        <Dialog
+          title="Delegate subtask"
+          closeLabel="Close delegate subtask"
+          onClose={() => setOpen(false)}
+        >
+          <button type="button" onClick={() => setOpen(false)}>
+            Cancel
+          </button>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+test('closing a dialog opened from a session action returns focus to its menu trigger', async () => {
+  const user = userEvent.setup();
+  render(<SessionActions />);
+  const trigger = screen.getByRole('button', { name: 'More session actions' });
+  await user.click(trigger);
+  await user.keyboard('{Enter}');
+  expect(screen.queryByRole('menu')).toBeNull();
+  const dialog = screen.getByRole('dialog', { name: 'Delegate subtask' });
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
 });

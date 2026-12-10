@@ -267,6 +267,7 @@ export function PaneOverflowMenu({
         id={menuId}
         label={list ? list.label : label}
         className="menu-surface pane-menu"
+        layer="--layer-surface-popover"
         backdropLabel="Close menu"
         backdropClassName="pane-menu__backdrop"
         style={style}
