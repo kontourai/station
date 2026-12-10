@@ -337,9 +337,15 @@ describe('CommandPalette empty query (navigation-22)', () => {
       expect(results.getAllByRole('option')[0]).toBe(
         results.getByRole('option', { name: /^Alpha/ }),
       );
-      expect(
-        Boolean(results.queryByRole('option', { name: /^Ask Station/ })),
-      ).toBe(!chatWorkspace);
+      if (chatWorkspace) {
+        expect(
+          results.queryByRole('option', { name: /^Ask Station/ }),
+        ).toBeNull();
+      } else {
+        expect(results.getAllByRole('option').at(-1)?.textContent).toBe(
+          'Ask Station about “alpha”',
+        );
+      }
       expect(sectionLabels()).toEqual([]);
       expect(
         document.querySelector('.command-palette__group-rows--columns'),

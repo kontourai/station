@@ -488,12 +488,14 @@ export function CommandPalette() {
     enabled: open && chatWorkspace,
   });
   const approvalCount =
-    attention?.items?.filter(
-      (item) =>
-        item.kind === 'approval' &&
-        isPendingAttentionItem(item) &&
-        isApprovalLivePending(item),
-    ).length ?? 0;
+    open && chatWorkspace
+      ? (attention?.items ?? []).filter(
+          (item) =>
+            item.kind === 'approval' &&
+            isPendingAttentionItem(item) &&
+            isApprovalLivePending(item),
+        ).length
+      : 0;
   // Captured once per render for the plugin command effect coordinator
   // (station#1418/#1419 review round 2, HIGH): a settlement retried after a
   // Station switch must authenticate for the SAME Station its admission was

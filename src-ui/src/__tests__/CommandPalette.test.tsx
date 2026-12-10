@@ -442,6 +442,24 @@ test('opens the command palette when cached attention has no items field', async
   ).toBeNull();
 });
 
+test.each([false, true])(
+  'reads cached attention only in an open palette with Chat workspace %s',
+  async (chatWorkspace) => {
+    const readItems = vi.fn(() => []);
+    attentionProjection = {
+      get items() {
+        return readItems();
+      },
+    };
+    await renderCommandPalette({ chatWorkspace });
+    expect(readItems).not.toHaveBeenCalled();
+
+    open();
+    expect(screen.getByRole('option', { name: /^New chat/ })).toBeTruthy();
+    expect(readItems.mock.calls.length > 0).toBe(chatWorkspace);
+  },
+);
+
 test('runs the desktop quit command from the command palette', async () => {
   inDesktopApp = true;
   await renderCommandPalette();
