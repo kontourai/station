@@ -80,7 +80,7 @@ export function coreUpdateScopeFromContext(c) {
 }
 `;
 
-/** Controls SDK, connection, chat and navigation inputs; renders real components. */
+/** Controls SDK, connection and navigation inputs; renders real components. */
 const stubSeams: Plugin = {
   name: 'server-older-banner-seams',
   setup(builder) {
@@ -92,10 +92,6 @@ const stubSeams: Plugin = {
       { filter: /hooks\/useConnectedServerUpdateContext$/ },
       () => ({ path: 'context', namespace: 'stub' }),
     );
-    builder.onResolve({ filter: /contexts\/ActiveChatsContext$/ }, () => ({
-      path: 'chats',
-      namespace: 'stub',
-    }));
     builder.onResolve({ filter: /contexts\/NavigationContext$/ }, () => ({
       path: 'navigation',
       namespace: 'stub',
@@ -106,9 +102,7 @@ const stubSeams: Plugin = {
           ? STUB_SDK
           : args.path === 'context'
             ? STUB_CONTEXT
-            : args.path === 'chats'
-              ? 'export function useActiveChatIds() { return []; }'
-              : 'export function useNavigationActions() { return { navigate() {} }; }\nexport function useNavigation() { return { navigate() {} }; }',
+            : 'export function useNavigationActions() { return { navigate() {} }; }\nexport function useNavigation() { return { navigate() {} }; }',
       loader: 'js',
       resolveDir: REPO_ROOT,
     }));
