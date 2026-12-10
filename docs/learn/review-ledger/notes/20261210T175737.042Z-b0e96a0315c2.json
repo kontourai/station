@@ -1,0 +1,11 @@
+{
+  "revision": "b7dbf0275fea6c3c70b5020af6156c825f59e60d",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Traced the Browse apps button through the lazy preview and shared dialog. Closing Apps after the editor returns to the original launcher in the expanded desktop sidebar or phone drawer. The collapsed rail, Board creation and launch paths, preview, inventory and plugin permissions follow their existing owners.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Traced the Browse apps button through the lazy preview and shared dialog. Closing Apps after the editor returns to the original launcher in the expanded desktop sidebar or phone drawer. The collapsed rail, Board creation and launch paths, preview, inventory and plugin permissions follow their existing owners.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Traced the Browse apps button through the lazy preview and shared dialog. Closing Apps after the editor returns to the original launcher in the expanded desktop sidebar or phone drawer. The collapsed rail, Board creation and launch paths, preview, inventory and plugin permissions follow their existing owners.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]}
+  ]
+}
