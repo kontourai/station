@@ -2217,7 +2217,7 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
                 );
                 return observeDelegatedTask(
                   {
-                    taskId: 'task:1',
+                    taskId: 'task:observed',
                     environmentId: PEER_ENV,
                     userId: 'user-1',
                   },
@@ -2250,10 +2250,24 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
                 );
               }),
             ]);
-            // Each call reached the peer: the refusal is the peer's answer.
-            expect(
-              fetchCalls.filter((call) => call.includes(PEER_API)),
-            ).toHaveLength(4);
+            // The response reads its current choice before sending the answer.
+            // All four operations receive a refusal from the peer.
+            const peerCalls = fetchCalls.filter((call) =>
+              call.includes(PEER_API),
+            );
+            expect(peerCalls).toHaveLength(5);
+            const choiceRead = peerCalls.findIndex((call) =>
+              call.startsWith(
+                `GET ${PEER_API}/api/orchestration/delegations/task%3A1`,
+              ),
+            );
+            const answer = peerCalls.findIndex((call) =>
+              call.startsWith(
+                `POST ${PEER_API}/api/orchestration/delegations/task%3A1/respond`,
+              ),
+            );
+            expect(choiceRead).toBeGreaterThanOrEqual(0);
+            expect(answer).toBeGreaterThan(choiceRead);
             for (const result of results) {
               expect(result.isError).toBe(true);
               const envelope = JSON.parse(result.content[0]!.text) as Record<
