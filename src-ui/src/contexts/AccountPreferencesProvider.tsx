@@ -350,9 +350,6 @@ export function AccountPreferencesProvider({
               ? 'account'
               : 'loading',
         saving: pending.size > 0,
-        savingNonPickerPreferences: [...pending.values()].some(({ patch }) =>
-          Object.keys(patch).some((key) => key !== 'modelPickerPreferences'),
-        ),
         retrying: eligible && query.fetchStatus !== 'idle',
         waitingForConnection:
           pending.size > 0 && mutation.isPaused && !onlineManager.isOnline(),

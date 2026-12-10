@@ -1456,9 +1456,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   account preference on this Station when signed in, with a device-local fallback.
   Pending actions compose locally; a stale composite replacement is refused
   rather than dropping another device’s favorites. Provider details and the
-  picker use the same preference owner. Start uses the draft’s selected model
-  while picker history saves. The first local turn still waits for account
-  preferences to load and for pending approval defaults to save.
+  picker use the same preference owner.
 - Compact value pickers use the shared `.choice-trigger` / `.choice-caret` styles
   and `ArrowDownGlyph`, also used by the layout switcher and scheduler agent picker.
   Standard actions continue to use `Button`.

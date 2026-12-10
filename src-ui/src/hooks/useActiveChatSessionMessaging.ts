@@ -581,13 +581,13 @@ export function useSendMessage(
         !currentState?.conversationId &&
         !currentState?.orchestrationSessionStarted &&
         !options?.dispatch;
-      // The selected model already travels on this send. Pending picker
-      // history alone need not delay Start for the saved account settings.
+      // A preference save still going when Start is pressed is waited for, not
+      // refused: the prompt starts the chat once the save has settled, and
+      // stays in the composer if it does not settle.
       const preferencesSaving =
         accountPreferences.status !== 'loading' &&
         accountPreferences.status !== 'error' &&
-        (accountPreferences.savingNonPickerPreferences ??
-          accountPreferences.saving);
+        accountPreferences.saving;
       let savedInTime = true;
       // What this send starts from: the closure's own, unless it waited. After
       // a wait the settled preferences and the authority as they are now decide
@@ -2389,7 +2389,6 @@ export function useSendMessage(
       accountPreferences.requestScope,
       accountPreferences.status,
       accountPreferences.saving,
-      accountPreferences.savingNonPickerPreferences,
       accountPreferences.whenSaved,
       managedCeiling,
       experienceNamespace,

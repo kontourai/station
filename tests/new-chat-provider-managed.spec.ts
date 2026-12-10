@@ -1,4 +1,4 @@
-import { expect, type Page, type Request, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { contrastRatio } from './helpers/color-contrast';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
@@ -1109,9 +1109,6 @@ test('OpenCode chooses its model where the chat starts, and says it is fixed aft
   await page.goto('/?dock=open');
   await openNewChatForViewport(page);
   await selectNoWorkspace(page);
-  await startComposer(page)
-    .getByRole('textbox', { name: 'What would you like done?' })
-    .fill('Plan the change');
   const agents = await openAgentList(page);
   await agents.getByPlaceholder('Search agents…').fill('OpenCode');
   await expect(agents).not.toContainText('Live catalog');
@@ -1131,64 +1128,48 @@ test('OpenCode chooses its model where the chat starts, and says it is fixed aft
   await expect(rowModel).not.toContainText('runtime');
   await rowModel.click();
   const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
-  const isModelPreferenceWrite = (request: Request) =>
-    request.method() === 'PATCH' &&
-    new URL(request.url()).pathname === '/api/me/preferences' &&
-    Object.hasOwn(request.postDataJSON(), 'modelPickerPreferences');
-  let releaseModelPreference!: () => void;
-  const preferenceGate = new Promise<void>((resolve) => {
-    releaseModelPreference = resolve;
-  });
-  let savingModelPreference = false;
-  await page.route('**/api/me/preferences', async (route) => {
-    if (isModelPreferenceWrite(route.request())) {
-      savingModelPreference = true;
-      await preferenceGate;
-    }
-    await route.fallback();
-  });
-  const savedModelPreference = page.waitForResponse((response) =>
-    isModelPreferenceWrite(response.request()),
+  const savedModelPreference = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === '/api/me/preferences',
   );
-  try {
-    await picker.getByRole('button', { name: /^GPT-5.5/ }).click();
-    // Choosing the Model closes the picker; nothing is left to dismiss.
-    await expect(picker).toBeHidden();
-    const chip = await runSetupControl(startComposer(page), (panel) =>
-      panel.getByRole('button', { name: /^Agent: / }),
-    );
-    await expect(chip).toHaveAccessibleName('Agent: OpenCode · GPT-5.5');
-
-    // Start carries the chosen model to the engine.
-    const sent: Record<string, unknown>[] = [];
-    await page.route('**/api/orchestration/chat{,/background}', (route) => {
-      sent.push(route.request().postDataJSON() as Record<string, unknown>);
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          foregroundMessageReceiptEnvelope({
-            conversationId: 'opencode-conversation',
-            agent: 'agent:opencode',
-          }),
-        ),
-      });
-    });
-    await closeRunSetup(page);
-    await expect.poll(() => savingModelPreference).toBe(true);
-    await startComposer(page)
-      .getByRole('button', { name: 'Start', exact: true })
-      .click();
-    await expect.poll(() => sent.length).toBe(1);
-    expect(sent[0]).toMatchObject({
-      target: { model: { override: 'opencode/gpt-5.5' } },
-    });
-  } finally {
-    releaseModelPreference();
-  }
+  await picker.getByRole('button', { name: /^GPT-5.5/ }).click();
   const savedPreferences = await savedModelPreference;
   expect(savedPreferences.ok()).toBe(true);
   expect(await savedPreferences.json()).toMatchObject({ success: true });
+  // Choosing the Model closes the picker; nothing is left to dismiss.
+  await expect(picker).toBeHidden();
+  const chip = await runSetupControl(startComposer(page), (panel) =>
+    panel.getByRole('button', { name: /^Agent: / }),
+  );
+  await expect(chip).toHaveAccessibleName('Agent: OpenCode · GPT-5.5');
+
+  // Start carries the chosen model to the engine.
+  const sent: Record<string, unknown>[] = [];
+  await page.route('**/api/orchestration/chat{,/background}', (route) => {
+    sent.push(route.request().postDataJSON() as Record<string, unknown>);
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(
+        foregroundMessageReceiptEnvelope({
+          conversationId: 'opencode-conversation',
+          agent: 'agent:opencode',
+        }),
+      ),
+    });
+  });
+  await closeRunSetup(page);
+  await startComposer(page)
+    .getByRole('textbox', { name: 'What would you like done?' })
+    .fill('Plan the change');
+  await startComposer(page)
+    .getByRole('button', { name: 'Start', exact: true })
+    .click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({
+    target: { model: { override: 'opencode/gpt-5.5' } },
+  });
 
   // In the started chat the model is named and honestly not changeable:
   // the engine cannot switch it inside a conversation.
