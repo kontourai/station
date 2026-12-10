@@ -417,7 +417,7 @@ describe('ProjectTasksSection', () => {
     ).toBeTruthy();
   });
 
-  test('Mark done on a merged card moves the Task to done', async () => {
+  test('Mark done on a merged card confirms a scoped write and refreshes Tasks', async () => {
     tasks[0] = { ...tasks[0], status: 'in_progress', sessionId: 'run-1' };
     sessions = [summary('run-1', { lifecycleState: 'completed' })];
     pullRequestFacts = {
@@ -453,7 +453,10 @@ describe('ProjectTasksSection', () => {
       }),
     );
     expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: ['tasks', 'project-alpha'],
+      queryKey: ['tasks'],
+    });
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['task-graph', 'task-1'],
     });
   });
 
