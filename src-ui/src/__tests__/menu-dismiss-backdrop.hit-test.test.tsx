@@ -857,6 +857,40 @@ describe.skipIf(!chromiumAvailable)(
       }
     }
 
+    test.each(SHAPES.filter(({ menu }) => menu === 'overflow'))(
+      'keeps the header navigation menu above the fixed mobile chrome',
+      async (shape) => {
+        const geometry = await measureTrigger(shape);
+        const markup = await renderShellMarkup(shape, geometry);
+        const page = await browser.newPage({ viewport: shape.viewport });
+        try {
+          await page.setContent(fixtureHtml(markup));
+          await applyViewportVars(page, shape.viewport);
+          const layers = await page
+            .getByRole('group', { name: 'More actions' })
+            .evaluate((panel, backdropLabel) => {
+              const backdrop = document.querySelector(
+                `button[aria-label="${backdropLabel}"]`,
+              )!;
+              const dock = document.querySelector('.chat-dock')!;
+              return {
+                panel: Number(getComputedStyle(panel).zIndex),
+                backdrop: Number(getComputedStyle(backdrop).zIndex),
+                dock: Number(getComputedStyle(dock).zIndex),
+              };
+            }, shape.backdropLabel);
+          expect(layers.backdrop).toBeGreaterThan(layers.dock);
+          expect(layers.panel).toBeGreaterThan(layers.backdrop);
+          // The panel wins the browser hit test too, even with the backdrop open.
+          await page
+            .getByRole('button', { name: 'Connections' })
+            .click({ trial: true });
+        } finally {
+          await page.close();
+        }
+      },
+    );
+
     test.each(
       SHAPES.filter(({ menu }) => menu === 'dock-more' || menu === 'bar-move'),
     )(
@@ -877,11 +911,13 @@ describe.skipIf(!chromiumAvailable)(
               const initialTop = panel.getBoundingClientRect().top;
               window.scrollTo(0, 120);
               return {
+                cssPosition: getComputedStyle(panel).position,
                 scrollY: window.scrollY,
                 initialTop,
                 scrolledTop: panel.getBoundingClientRect().top,
               };
             });
+          expect(position.cssPosition).toBe('fixed');
           expect(position.scrollY).toBe(120);
           expect(position.initialTop).toBeGreaterThanOrEqual(0);
           expect(position.initialTop).toBeLessThan(shape.viewport.height);

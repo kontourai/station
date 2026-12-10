@@ -976,15 +976,6 @@ button:hover:where(:not(:disabled)) {
   background: var(--overlay-modal);
 }
 
-.station-dialog {
-  display: flex;
-  flex-direction: column;
-  width: min(560px, 100%);
-  /* The body scrolls, not the panel: header and footer stay put, so the
-     commit action can never fall below the fold on a long form. */
-  max-height: min(92vh, 880px);
-}
-
 .station-dialog,
 .engine-picker__panel,
 .new-chat-modal__context-sheet {
@@ -992,6 +983,15 @@ button:hover:where(:not(:disabled)) {
   border: 1px solid var(--st-line);
   border-radius: var(--st-radius-card);
   box-shadow: var(--st-elev-2);
+}
+
+.station-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  /* The body scrolls, not the panel: header and footer stay put, so the
+     commit action can never fall below the fold on a long form. */
+  max-height: min(92vh, 880px);
 }
 
 /* On a phone the dialog is the shared bottom sheet (`responsive-sheet`, below):
@@ -8800,25 +8800,30 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
    approval controls' hit area. */
 @media (max-width: 600px) and (max-height: 600px) {
   .chat-messages--empty
-    .empty-state:not([data-testid="chat-empty-state-unconfigured"]) {
+    .chat-empty-state:has(.chat-empty-state__hint):not(
+      [data-testid="chat-empty-state-unconfigured"]
+    ) {
     flex: 0 0 auto;
     min-height: 0;
     padding: var(--space-1) var(--space-2);
   }
 
   .chat-messages--empty
-    .empty-state:not([data-testid="chat-empty-state-unconfigured"])
-    > h3,
+    .chat-empty-state:has(.chat-empty-state__hint):not(
+      [data-testid="chat-empty-state-unconfigured"]
+    )
+    > .empty__label,
   .chat-messages--empty
-    .empty-state:not([data-testid="chat-empty-state-unconfigured"])
-    > p:last-child {
+    .chat-empty-state:not([data-testid="chat-empty-state-unconfigured"])
+    .chat-empty-state__hint {
     display: none;
   }
 
   .chat-messages--empty
-    .empty-state:not([data-testid="chat-empty-state-unconfigured"])
-    > h3
-    + p {
+    .chat-empty-state:has(.chat-empty-state__hint):not(
+      [data-testid="chat-empty-state-unconfigured"]
+    )
+    > .empty__description {
     max-width: 100%;
     margin: 0;
     overflow: hidden;
