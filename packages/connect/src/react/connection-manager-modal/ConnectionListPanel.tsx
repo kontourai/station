@@ -1,3 +1,4 @@
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
 import {
   type KeyboardEvent,
@@ -861,10 +862,10 @@ export function ConnectionListPanel({
                       : 'Remote access credential'}
                   {connection.credentialState === 'device-session' ? (
                     <span className="station-connect-edit__hint">
-                      This browser keeps its paired-device credential in a
-                      secure, HttpOnly cookie. Use the host's paired-device list
-                      to revoke it. Enter an operator credential below only as
-                      another direct connection method.
+                      This browser keeps its device credential in a secure,
+                      HttpOnly cookie. To end its access, remove it under
+                      Devices with access on the Station. Enter an operator
+                      credential below only as another direct connection method.
                     </span>
                   ) : connection.credentialState !== 'saved' ? (
                     <span className="station-connect-edit__hint">
@@ -1015,7 +1016,7 @@ export function ConnectionListPanel({
                 onClick={onScanQr}
                 className="station-connect-btn station-connect-btn--secondary"
               >
-                Scan a QR code
+                {PAIRING_LABELS.scanQrCode}
               </button>
             )}
             <button
@@ -1024,7 +1025,7 @@ export function ConnectionListPanel({
               onClick={onEnterPairingCode}
               className="station-connect-btn station-connect-btn--secondary"
             >
-              Enter a pairing code
+              {PAIRING_LABELS.enterPairingCode}
             </button>
             {discoveryAvailable && (
               <button

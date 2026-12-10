@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"ui-copy.md gained the new enforced pairing terms; src-ui AGENTS routing to ui-copy is unchanged.","inputs":["src-ui/AGENTS.md","docs/guides/ui-copy.md"]}
+  ]
+}

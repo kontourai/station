@@ -727,15 +727,18 @@ server address: the phone needs a reachable HTTPS address, not localhost.
 The panel warns when the address is a loopback one, and remembers the last
 reachable address an offer was created with for that Station, offering it back
 as the field's starting value the next time (#2228).
-Scan the code with the phone camera to open the selected installed Station
-channel. The receiving Station assigns a matching number when the phone
-requests access. Review the request on the receiving Station and type the
-six digits shown on the phone. This applies to a published tailnet address
-and to an address you enter yourself. If the digits do not match, Station
-ends the request. Create a new pairing code on the receiving Station and
-enter it on the phone. Station’s in-app scanner reads
-that same QR (the app link of any channel), so **Scanner inside Station** under
-**More options**, which shows the raw payload instead, is optional.
+Scan the code with the phone's Camera app to open the selected
+installed Station channel. Under the code the panel says which app it opens
+(**Opens Station** or **Opens Station Nightly**), and **Change** opens **More
+options** at **Station app on your phone**. The receiving Station assigns a
+matching number when the phone requests access. Review the request on the
+receiving Station and type the six digits shown on the phone. This applies to a
+published tailnet address and to an address you enter yourself. If the digits
+do not match, Station ends the request. Create a new pairing code on the
+receiving Station and enter it on the phone. Station’s in-app scanner (**Scan a
+QR code** on the phone) reads that same QR (the app link of any channel), so
+**Scan with → Station app: Scan a QR code** under **More options**, which shows
+the raw payload instead, is optional.
 **Devices with access → Connect a device** also opens the invitation panel. The step
 ends with **Done**, and says new devices appear in **Devices with access** once
 approved; on a phone it is a full-height sheet.
@@ -1010,6 +1013,7 @@ import { ConnectionsProvider } from '@kontourai/station-connect';
 |---|---|---|---|
 | `defaultUrl` | `string` | `'http://localhost:3141'` | Fallback URL when no connections are saved |
 | `store` | `ConnectionStore` | module singleton | Custom store instance |
+| `onActiveConnectionSelected` | `({ previousId, id }) => void` | — | Called synchronously when a selection through the provider (`setActiveConnection`, `setApiBase`, `resetToDefault`) commits a different active connection, before the selecting caller resumes. Not called when the store settles on another connection by itself (an injected connection appearing or going, a removal, another tab's selection). |
 | `children` | `ReactNode` | — | — |
 
 ---
@@ -1451,7 +1455,10 @@ shows the error as an alert, with **Enter the pairing code manually** when
 granted camera whose video fails to play shows its error whatever the error
 name. `JoinDevicePairingPanel` opens on code entry without mounting the scanner
 when there is no camera API, and drops the scanner when capture reports no
-camera; either way the cursor goes to the first empty field. `hasCameraApi()`
+camera; either way the cursor goes to the first empty field. A screen that
+opens straight on code entry below other content passes `focusOnOpen={false}`
+(the phone welcome does), so the panel opens without moving the cursor; a
+later switch to typing still does. `hasCameraApi()`
 reports whether the browser exposes the capture API at all; it does not prove a
 camera exists.
 

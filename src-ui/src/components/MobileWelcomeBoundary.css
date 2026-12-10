@@ -36,13 +36,31 @@
 .mobile-welcome .button {
   min-height: 44px;
 }
-.mobile-welcome__steps {
-  border-top: 1px solid var(--k-line);
-  padding-top: var(--k-space-5);
+/* The two ways in, a card each: the Camera app steps, then the code. */
+.mobile-welcome__card {
+  display: grid;
+  gap: var(--k-space-3);
+  min-width: 0;
+  padding: var(--k-space-4);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--st-radius-card);
+  background: var(--k-panel);
 }
 .mobile-welcome h2 {
   font-size: var(--k-text-md);
-  margin: 0 0 var(--k-space-3);
+  line-height: var(--k-leading-tight);
+  margin: 0;
+}
+.mobile-welcome__aside {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  line-height: var(--k-leading-normal);
+}
+.mobile-welcome__notice {
+  padding: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--st-radius-card);
+  background: var(--k-panel);
 }
 .mobile-welcome ol {
   margin: 0;

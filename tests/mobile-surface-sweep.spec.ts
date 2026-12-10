@@ -243,7 +243,10 @@ test.describe('Mobile surface sweep at 390x844', () => {
       .getByRole('button', { name: /^Change access for / })
       .first()
       .tap();
-    await page.getByRole('button', { name: 'Remove device' }).tap();
+    await page
+      .locator('.station-access-editor__actions')
+      .getByRole('button', { name: /^Remove / })
+      .tap();
     const removal = page.getByRole('alertdialog');
     await expect(removal).toBeVisible();
     await expect(
