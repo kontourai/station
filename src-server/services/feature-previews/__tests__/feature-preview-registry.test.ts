@@ -102,6 +102,7 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'visual-skills', enabled: false }),
+      expect.objectContaining({ id: 'usage-views', enabled: false }),
       expect.objectContaining({
         id: 'integration-content-trust',
         enabled: false,
@@ -139,6 +140,7 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'visual-skills', enabled: false }),
+      expect.objectContaining({ id: 'usage-views', enabled: false }),
       expect.objectContaining({
         id: 'integration-content-trust',
         enabled: false,
@@ -227,6 +229,7 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'visual-skills', enabled: false }),
+      expect.objectContaining({ id: 'usage-views', enabled: false }),
       expect.objectContaining({
         id: 'integration-content-trust',
         enabled: false,

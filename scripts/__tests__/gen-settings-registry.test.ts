@@ -319,6 +319,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'smooth-answer-reveal': 'account',
   'chat-show-reasoning': 'account',
   'chat-show-tool-details': 'account',
+  'show-estimated-costs': 'device',
   'checkout-stale-after-commits': 'station',
   'checkout-stale-after-days': 'station',
   'chat-dock-auto-hide': 'account',

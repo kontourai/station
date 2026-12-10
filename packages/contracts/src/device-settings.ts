@@ -1544,6 +1544,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'modelPickerPreferences',
   'chatShowReasoning',
   'chatShowToolDetails',
+  'showEstimatedCosts',
   'chatFontSize',
   'chatAnswerWidth',
   'chatReturnBehavior',

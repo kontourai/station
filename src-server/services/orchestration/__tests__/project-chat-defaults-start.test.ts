@@ -18,17 +18,21 @@ import type {
   ProviderSessionStartInput,
 } from '@kontourai/station-contracts/provider';
 import { describe, expect, test, vi } from 'vitest';
+import { confinementProvidersForTests } from '../../../__test-utils__/confinement-providers.js';
 import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { ConfigLoader } from '../../../domain/config-loader.js';
 import type { ProviderAdapterMetadata } from '../../../providers/adapter-shape.js';
+import { createConfigRoutes } from '../../../routes/system/config.js';
 import {
   type FullAccessGrant,
   fullAccessGrantFor,
 } from '../../../security/coding-authority.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { createLogger } from '../../../utils/logger.js';
 import { ProjectChatDefaultsService } from '../../projects/project-chat-defaults.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
@@ -97,6 +101,7 @@ function createHarness(input: {
   project: Partial<ProjectConfig>;
   stationDefault?: ApprovalMode;
   autopilot?: boolean;
+  autopilotOwner?: string;
 }) {
   const root = makeTempDir('station-project-chat-defaults-');
   const project: ProjectConfig = {
@@ -119,6 +124,7 @@ function createHarness(input: {
     adapterRegistry: createGateTestRegistry(adapter),
     eventBus: new EventBus(),
     eventStore: store,
+    confinementProviders: confinementProvidersForTests(),
     resolveSessionAgent: async (start) => ({
       ...start,
       agent: { slug: 'claude' },
@@ -141,7 +147,7 @@ function createHarness(input: {
             createdAt: Date.now(),
             expiresAt: Date.now() + 3600_000,
             createdBy: 'operator',
-            ownerPrincipalId: USER,
+            ownerPrincipalId: input.autopilotOwner ?? USER,
           },
         ],
         { ...target, now: Date.now() },
@@ -253,11 +259,60 @@ describe('Project new-chat defaults at session start', () => {
       stationDefault: 'ask',
       autopilot: true,
     });
-    expect((await h.start({ projectSlug: null })).status).toBe('accepted');
+    expect(await h.start({ projectSlug: null })).toMatchObject({
+      status: 'accepted',
+    });
     expect(h.adapter.lastStartPosture()).toBe('never');
     expect(h.adapter.starts[0].confinement).toBe('workspace');
     expect((await h.start({ projectSlug: null })).status).toBe('accepted');
     expect(h.adapter.lastStartPosture()).toBe('ask');
+  });
+
+  test('a Member can start with their own pre-armed grant while Station safety writes are refused', async () => {
+    const member = { userId: 'member-principal', deviceId: 'member-device' };
+    const h = createHarness({
+      project: {},
+      autopilot: true,
+      autopilotOwner: member.userId,
+    });
+    const config = new ConfigLoader({ projectHomeDir: h.root });
+    const app = createConfigRoutes(
+      config,
+      createLogger({ name: 'member-start' }),
+    );
+    const change = new Request('http://station.test/app', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ defaultApprovalMode: 'auto' }),
+    });
+    setRuntimeAuthenticatedRequestPrincipal(change, {
+      credential: 'member-test-credential',
+      authority: 'device-credential',
+      source: 'bearer',
+      deviceId: member.deviceId,
+    });
+
+    const refused = await app.fetch(change);
+    expect(refused.status).toBe(403);
+    await expect(refused.json()).resolves.toMatchObject({
+      error:
+        'Only this Station’s owner can change its permissions and safety settings.',
+      persisted: false,
+    });
+    expect((await config.loadAppConfig()).defaultApprovalMode).toBeUndefined();
+    expect(
+      await h.start({
+        projectSlug: null,
+        userId: member.userId,
+        clientOrigin: {
+          ...OPERATOR_ORIGIN,
+          actor: { kind: 'device', deviceId: member.deviceId },
+        },
+      }),
+    ).toMatchObject({ status: 'accepted' });
+    expect(h.adapter.starts).toMatchObject([
+      { confinement: 'workspace', modelOptions: { approvalMode: 'never' } },
+    ]);
   });
 
   test('a background start cannot use a pre-armed conversation grant', async () => {

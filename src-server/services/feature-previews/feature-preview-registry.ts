@@ -127,11 +127,6 @@ export class FeaturePreviewRegistry {
       description: 'Show member names and presence in shared Task rooms.',
     });
     this.rememberConsumer({
-      id: 'usage-views',
-      label: 'Usage views',
-      description: 'Chart recorded usage and save custom views on this device.',
-    });
-    this.rememberConsumer({
       id: 'station-fleet-dashboard',
       label: 'Station Fleet',
       description:
@@ -175,6 +170,11 @@ export class FeaturePreviewRegistry {
       label: 'Visual skills',
       description:
         'Offer installed visual skills when starting a chat: guided question rounds and optional plugin panes around a bundled Skill.',
+    });
+    this.rememberConsumer({
+      id: 'usage-views',
+      label: 'Usage views',
+      description: 'Chart recorded usage and save custom views on this device.',
     });
     this.rememberConsumer({
       id: 'integration-content-trust',
