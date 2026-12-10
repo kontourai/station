@@ -115,6 +115,7 @@ vi.mock('@kontourai/station-sdk', async () => {
       isPending: false,
     }),
     usePairedDevicesQuery: () => ({ data: [] }),
+    useAgentsQuery: () => ({ data: [] }),
     useAutomationSources: () => ({
       data: { configurationFingerprint: 'f'.repeat(64), sources: [] },
     }),
@@ -826,8 +827,7 @@ describe('settings catalog completeness', () => {
       [
         station,
         {
-          'Permissions and safety':
-            'permissions&highlight=default-approval-mode',
+          'Permissions and safety': 'permissions',
           Workspaces: 'agent-runs&highlight=default-workspace-isolation',
           'Privacy and data': 'telemetry&highlight=usage-telemetry',
           Memory: 'knowledge&highlight=knowledge-conversation-history',
@@ -844,9 +844,7 @@ describe('settings catalog completeness', () => {
     fireEvent.click(
       station.getByRole('link', { name: 'Permissions and safety' }),
     );
-    expect(navigateMock).toHaveBeenCalledWith(
-      '/settings?view=permissions&highlight=default-approval-mode',
-    );
+    expect(navigateMock).toHaveBeenCalledWith('/settings?view=permissions');
   });
 
   test('a Member can view the current approval mode but cannot edit or save it', async () => {

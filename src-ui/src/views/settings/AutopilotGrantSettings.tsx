@@ -1,5 +1,6 @@
 import {
   AUTOPILOT_DEFAULT_DURATION_SECONDS,
+  AUTOPILOT_MAX_DURATION_SECONDS,
   AUTOPILOT_PREVIEW_ID,
   type AutopilotGrant,
   type AutopilotPosture,
@@ -54,6 +55,26 @@ function useAutopilotPreviewEnabled(): boolean {
   );
 }
 
+export function useAutopilotStatus() {
+  const authority = useHostRequestAuthorityScope();
+  const grants = useQuery({
+    enabled: Boolean(authority),
+    queryKey: ['autopilot-grants', authority?.apiBase, authority?.authorityKey],
+    queryFn: ({ signal }) =>
+      readAutopilotPayload<AutopilotListPayload>(
+        getJson(`${authority?.apiBase}${PATH}`, {
+          requestScope: authority,
+          signal,
+        }),
+      ),
+    retry: false,
+  });
+  if (!authority || grants.isError) return 'Unavailable';
+  if (!grants.data) return 'Loading…';
+  if (grants.data.managedBlocked) return 'Managed';
+  return grants.data.data.length > 0 ? 'On' : 'Off';
+}
+
 function formatExpiry(expiresAt: number | null): string {
   if (expiresAt === null) return 'Until restart';
   return `Ends ${new Date(expiresAt).toLocaleTimeString()}`;
@@ -64,8 +85,27 @@ const CHAT_DURATION_OPTIONS = [
   { seconds: 3600, label: '1 hour' },
   { seconds: 14_400, label: '4 hours' },
   { seconds: 21_600, label: '6 hours' },
-  { seconds: 86_400, label: '24 hours' },
+  { seconds: AUTOPILOT_MAX_DURATION_SECONDS, label: '24 hours' },
 ] as const;
+
+const AUTOPILOT_DESCRIPTION =
+  'Full access for a while, then back to your mode.';
+const CHAT_AUTOPILOT_SCOPE =
+  'This chat and the work it starts. Safety limits stay on.';
+
+export function DraftAutopilotSection() {
+  const previewEnabled = useAutopilotPreviewEnabled();
+  if (!previewEnabled) return null;
+  return (
+    <div className="composer-mode-sheet__notes">
+      <strong>Autopilot</strong>
+      <span>
+        {AUTOPILOT_DESCRIPTION} {CHAT_AUTOPILOT_SCOPE}
+      </span>
+      <span>Choose 1 to 24 hours after the chat starts.</span>
+    </div>
+  );
+}
 
 function formatRemaining(expiresAt: number | null, now: number): string {
   if (expiresAt === null) return 'until restart';
@@ -86,10 +126,12 @@ export function AutopilotPostureControl({
   apiBase,
   sessionId,
   conversationId,
+  inline = false,
 }: {
   apiBase: string;
   sessionId?: string;
   conversationId?: string;
+  inline?: boolean;
 }) {
   const host = useHostRequestAuthorityScope();
   const previewEnabled = useAutopilotPreviewEnabled();
@@ -162,18 +204,28 @@ export function AutopilotPostureControl({
     },
   });
 
-  if (
-    !authority ||
-    !previewEnabled ||
-    !targetId ||
-    query.isError ||
-    !query.data
-  )
-    return null;
+  if (!authority || !previewEnabled || !targetId) return null;
+  if (query.isError) {
+    return inline ? (
+      <ErrorState
+        variant="compact"
+        title="Couldn’t read Autopilot"
+        action={<Button onClick={() => void query.refetch()}>Retry</Button>}
+      />
+    ) : null;
+  }
+  if (!query.data)
+    return inline ? <SkeletonBlock label="Reading Autopilot" /> : null;
 
   const posture = query.data.data;
   const rootId = conversationId ?? sessionId;
-  if (!posture.active && (query.data.managedBlocked || !rootId)) return null;
+  if (!posture.active && query.data.managedBlocked) {
+    return inline ? (
+      <p className="composer-mode-sheet__notes">
+        Managed policy blocks Autopilot.
+      </p>
+    ) : null;
+  }
 
   const close = () => {
     setOpen(false);
@@ -187,6 +239,84 @@ export function AutopilotPostureControl({
       ? 'All chats'
       : 'This chat & spawned work'
     : undefined;
+
+  const controls = (
+    <>
+      <div className="composer-mode-sheet__notes autopilot-menu__notes">
+        {inline && (
+          <strong>
+            {posture.active ? `Autopilot · ${remaining}` : 'Autopilot'}
+          </strong>
+        )}
+        {posture.active ? (
+          <>
+            <span>{scopeLabel}</span>
+            <span>{`${formatExpiry(posture.expiresAt)} · ${remaining}`}</span>
+          </>
+        ) : (
+          <span>
+            {AUTOPILOT_DESCRIPTION} {CHAT_AUTOPILOT_SCOPE}
+          </span>
+        )}
+      </div>
+      <div
+        className="composer-actions-menu__list"
+        role="menu"
+        aria-label="Autopilot"
+      >
+        {posture.active ? (
+          <button
+            type="button"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            data-tone="danger"
+            disabled={toggle.isPending}
+            onClick={() =>
+              toggle.mutate({ kind: 'revoke', grantId: posture.grantId })
+            }
+          >
+            Stop autopilot
+          </button>
+        ) : (
+          rootId &&
+          CHAT_DURATION_OPTIONS.map((option) => (
+            <button
+              key={option.seconds}
+              type="button"
+              role="menuitem"
+              className="composer-actions-menu__item"
+              aria-label={`Turn on autopilot for ${option.label}`}
+              disabled={toggle.isPending}
+              onClick={() =>
+                toggle.mutate({
+                  kind: 'enable',
+                  rootConversationId: rootId,
+                  seconds: option.seconds,
+                })
+              }
+            >
+              <span aria-hidden="true">{`For ${option.label}`}</span>
+              {option.seconds === AUTOPILOT_DEFAULT_DURATION_SECONDS && (
+                <span
+                  className="composer-actions-menu__item-hint"
+                  aria-hidden="true"
+                >
+                  Default
+                </span>
+              )}
+            </button>
+          ))
+        )}
+      </div>
+      {toggle.isError && (
+        <ErrorState
+          variant="compact"
+          title={userFacingErrorMessage(toggle.error)}
+        />
+      )}
+    </>
+  );
+  if (inline) return controls;
 
   return (
     <>
@@ -235,74 +365,7 @@ export function AutopilotPostureControl({
             closeLabel="Close autopilot menu"
             onClose={close}
           />
-          <div className="composer-mode-sheet__notes autopilot-menu__notes">
-            {posture.active ? (
-              <>
-                <span>{scopeLabel}</span>
-                <span>{`${formatExpiry(posture.expiresAt)} · ${remaining}`}</span>
-              </>
-            ) : (
-              <span>
-                Auto-allows routine prompts in this chat and the work it starts.
-                The workspace sandbox stays on.
-              </span>
-            )}
-          </div>
-          <div
-            className="composer-actions-menu__list"
-            role="menu"
-            aria-label="Autopilot"
-          >
-            {posture.active ? (
-              <button
-                type="button"
-                role="menuitem"
-                className="composer-actions-menu__item"
-                data-tone="danger"
-                disabled={toggle.isPending}
-                onClick={() =>
-                  toggle.mutate({ kind: 'revoke', grantId: posture.grantId })
-                }
-              >
-                Stop autopilot
-              </button>
-            ) : (
-              rootId &&
-              CHAT_DURATION_OPTIONS.map((option) => (
-                <button
-                  key={option.seconds}
-                  type="button"
-                  role="menuitem"
-                  className="composer-actions-menu__item"
-                  aria-label={`Turn on autopilot for ${option.label}`}
-                  disabled={toggle.isPending}
-                  onClick={() =>
-                    toggle.mutate({
-                      kind: 'enable',
-                      rootConversationId: rootId,
-                      seconds: option.seconds,
-                    })
-                  }
-                >
-                  <span aria-hidden="true">{`For ${option.label}`}</span>
-                  {option.seconds === AUTOPILOT_DEFAULT_DURATION_SECONDS && (
-                    <span
-                      className="composer-actions-menu__item-hint"
-                      aria-hidden="true"
-                    >
-                      Default
-                    </span>
-                  )}
-                </button>
-              ))
-            )}
-          </div>
-          {toggle.isError && (
-            <ErrorState
-              variant="compact"
-              title={userFacingErrorMessage(toggle.error)}
-            />
-          )}
+          {controls}
         </ResponsiveDialogSurface>
       )}
     </>

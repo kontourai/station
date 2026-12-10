@@ -75,11 +75,11 @@ describe('ApprovalModeChip', () => {
       'Codex approval reviewer: Unknown. Sandbox escalations may be reviewed automatically.',
     );
     await openSheet();
+    expect(option(/^Ask first/)).toHaveProperty('checked', true);
+    fireEvent.click(screen.getByText('Codex permissions'));
     expect(
-      option(
-        /Ask first.*untrusted commands.*reviewer may approve sandbox escalations automatically/i,
-      ),
-    ).toHaveProperty('checked', true);
+      screen.getByText(/Codex asks about untrusted commands/),
+    ).toBeTruthy();
     fireEvent.click(option(/^Auto/));
     expect(onChange).toHaveBeenCalledExactlyOnceWith('auto');
 
@@ -94,7 +94,9 @@ describe('ApprovalModeChip', () => {
       'Codex approval reviewer',
     );
     await openSheet();
-    expect(option(/Ask first.*Claude asks/i)).toBeTruthy();
+    expect(option(/^Ask first/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Claude Code permissions'));
+    expect(screen.getByText(/Claude asks before tool calls/)).toBeTruthy();
     expect(screen.queryByText(/configured reviewer may approve/i)).toBeNull();
   });
 
@@ -354,11 +356,10 @@ describe('ApprovalModeChip', () => {
     await openSheet();
     const defaultOption = option(/^Default/);
     expect(defaultOption.getAttribute('aria-checked')).toBe('true');
-    // Says what the engine default concretely is for Codex, not only that
-    // Station has not confirmed a mode.
-    expect(defaultOption.closest('label')?.textContent).toContain(
-      'Codex settings apply until you pick one. If unset, it asks to go online or write outside temp and the chat’s own folder.',
-    );
+    fireEvent.click(screen.getByText('Codex permissions'));
+    expect(
+      screen.getByText(/Codex settings apply until you pick one/),
+    ).toBeTruthy();
   });
 
   test('selecting a non-escalating value emits the override immediately, with no confirm step', async () => {
@@ -699,20 +700,12 @@ describe('ApprovalModeChip', () => {
     );
 
     await openSheet();
-    // The description is visible text in the sheet now, not an <option> title —
-    // it was previously reachable only by hovering a native select option.
-    const autoDescription =
-      "Agent requests approval at its own discretion; Codex's configured reviewer may approve sandbox escalations automatically. File writes stay sandboxed to the workspace.";
-    expect(screen.getByText(autoDescription)).toBeTruthy();
-    // `option` now resolves the native `<input type="radio">` itself (real
-    // radio semantics, archive#996) — a leaf element with no text-node
-    // children of its own; the visible label/description text lives in
-    // sibling `<span>`s inside the same `<label>` row. `.closest('label')`
-    // is the equivalent "same option row" scope the original `.textContent`
-    // check on the (then content-bearing) `<button>` was expressing.
-    const autoRow = option(/^Auto/).closest('label')?.textContent ?? '';
-    expect(autoRow).toContain(autoDescription);
-    expect(autoRow.toLowerCase()).not.toContain('safe');
+    fireEvent.click(screen.getByText('Codex permissions'));
+    const engineNote = screen.getByText(
+      /File writes stay sandboxed to the workspace/,
+    );
+    expect(engineNote).toBeTruthy();
+    expect(engineNote.textContent?.toLowerCase()).not.toContain('safe');
   });
 
   test('renders nothing when no engineConnectionId is known at all', () => {

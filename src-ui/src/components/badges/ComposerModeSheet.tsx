@@ -1,6 +1,7 @@
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { QueryClientContext } from '@tanstack/react-query';
 import type { ReactNode, RefObject } from 'react';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
 import { interactiveApprovalEngine } from '../../lib/account-preference-values';
@@ -10,6 +11,7 @@ import {
   type ApprovalMode,
   approvalModeDescription,
 } from '../../utils/approvalMode';
+import { DraftAutopilotSection } from '../../views/settings/AutopilotGrantSettings';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
 import {
@@ -53,6 +55,7 @@ interface ComposerModeSheetProps {
   /** The selected mode is this chat's own pick, not an inherited default. */
   chatOverride?: boolean;
   isNewSession?: boolean;
+  autopilot?: ReactNode;
   /**
    * `dialog` when the trigger sits in a dialog (the dock's New chat), so the
    * picker opens above it, as that dialog's other menus do.
@@ -98,6 +101,7 @@ function ComposerModeSheetContent({
   activeMode,
   chatOverride,
   isNewSession,
+  autopilot,
   layer = 'popover',
 }: ComposerModeSheetProps) {
   // #4390: the engine's product name, never its raw id.
@@ -105,6 +109,7 @@ function ComposerModeSheetContent({
     ? engineDisplayLabel(engineConnectionId)
     : null;
   const account = useAccountPreferences();
+  const queryClient = useContext(QueryClientContext);
   const target = useOptionalConversationConnection();
   const personalDefaults =
     !target?.station ||
@@ -154,7 +159,7 @@ function ComposerModeSheetContent({
     >
       <ResponsiveDialogHeader
         title="Approval mode"
-        subtitle="How much this agent decides on its own"
+        subtitle="What the agent may do without asking"
         closeLabel="Close mode picker"
         onClose={onClose}
       />
@@ -279,10 +284,8 @@ function ComposerModeSheetContent({
                         <Tag>Managed</Tag>
                       </>
                     ) : null}
-                  </strong>
-                  <small>
-                    {approvalModeDescription(option.value, engineConnectionId)}
-                  </small>
+                  </strong>{' '}
+                  <small>{option.description}</small>
                 </span>
                 <span
                   className="composer-mode-sheet__option-mark"
@@ -292,6 +295,39 @@ function ComposerModeSheetContent({
             );
           })}
         </div>
+      )}
+      {!pendingEscalation && (
+        <>
+          {autopilot ??
+            (isNewSession &&
+              queryClient &&
+              (!target?.station || target.station.routeKind === 'host') && (
+                <DraftAutopilotSection />
+              ))}
+          {engineConnectionId && (
+            <details className="composer-mode-sheet__notes">
+              <summary>{engineProduct} permissions</summary>
+              {APPROVAL_MODE_OPTIONS.map(({ value, label, description }) => {
+                const detail = approvalModeDescription(
+                  value,
+                  engineConnectionId,
+                );
+                return detail === description ? null : (
+                  <p key={value}>
+                    <strong>{label}.</strong> {detail}
+                  </p>
+                );
+              })}
+            </details>
+          )}
+          {(!target?.station || target.station.routeKind === 'host') && (
+            <div className="composer-mode-sheet__notes">
+              <a href="/settings?view=permissions">
+                Permissions and safety settings
+              </a>
+            </div>
+          )}
+        </>
       )}
     </ResponsiveDialogSurface>
   );

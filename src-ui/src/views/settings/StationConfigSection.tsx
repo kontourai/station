@@ -87,7 +87,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'otelTelemetryKeyRef',
   ],
   // What agents may do without asking.
-  permissions: ['approvalGuardian', 'defaultApprovalMode'],
+  permissions: ['defaultApprovalMode', 'approvalGuardian'],
   // What a run starts with and what bounds it.
   'agent-runs': [
     'builtinAgentEngineConnectionId',
@@ -176,6 +176,7 @@ const OVERRIDABLE: ReadonlySet<string> = new Set(
 
 export function StationConfigSection({
   section,
+  settingKeys = STATION_SETTING_KEYS_BY_SECTION[section],
   config,
   provenance,
   onChange,
@@ -197,6 +198,7 @@ export function StationConfigSection({
 }: {
   /** Which section's keys to render; see `STATION_SETTING_KEYS_BY_SECTION`. */
   section: StationSettingsSectionId;
+  settingKeys?: readonly string[];
   config: AppConfig;
   provenance?: Record<string, SettingProvenanceEntry>;
   onChange: (config: AppConfig) => void;
@@ -238,9 +240,7 @@ export function StationConfigSection({
 }) {
   const developerFeatures = useDeveloperFeatures();
   const { developerToolsEnabled: developerTools } = useDeviceSettings();
-  const rows = (
-    STATION_SETTING_KEYS_BY_SECTION[section] as readonly (keyof AppConfig)[]
-  ).map((key) => {
+  const rows = (settingKeys as readonly (keyof AppConfig)[]).map((key) => {
     if (key === 'surfaceTrustFromVeritasEvidence' && !developerFeatures.trust)
       return null;
     if (key === 'telemetryTier') return null;

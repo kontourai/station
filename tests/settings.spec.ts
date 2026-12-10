@@ -295,7 +295,10 @@ test.describe('Settings', () => {
       page.getByRole('heading', { name: 'Agent runs', exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Permissions', exact: true }),
+      page.getByRole('heading', {
+        name: 'Permissions and safety',
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(page.locator('#section-system')).toHaveCount(0);
     await expect(page.locator('#section-appearance')).toHaveCount(0);

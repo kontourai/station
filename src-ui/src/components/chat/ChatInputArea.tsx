@@ -191,6 +191,7 @@ interface ChatInputAreaProps {
    * state no longer takes a strip and a full-width button above the composer.
    */
   autopilot?: React.ReactNode;
+  approvalAutopilot?: React.ReactNode;
   // Session info
   /**
    * The active chat session's stable identity (thread id) — used only to
@@ -674,6 +675,7 @@ export function ChatInputArea({
   layoutReservationRef,
   contextMeter,
   autopilot,
+  approvalAutopilot,
   sessionId,
   activeConversationId,
   input,
@@ -873,6 +875,11 @@ export function ChatInputArea({
   const approvalEngineId = acpApproval
     ? acpApproval.engineId
     : nonAcpApprovalEngine(agentConnectionId);
+  const showApprovalMode =
+    !childReply &&
+    executionMode === EXECUTION_MODE.EXTERNAL &&
+    acpApproval?.control !== 'engine' &&
+    approvalModeKnobSupported(approvalEngineId, acpApproval?.control);
   // Steering takes text only (`steerTurn` carries an input string). A host
   // with `followUpAttachments` queues a draft's files with it; on any other
   // the mid-turn queue holds text only, so a draft with files cannot join a
@@ -2357,7 +2364,8 @@ export function ChatInputArea({
           )}
           <span className="chat-controls-row__spacer" />
           {contextMeter}
-          {autopilot}
+          {(!approvalAutopilot || !showApprovalMode || !onApprovalModeChange) &&
+            autopilot}
           <div className="composer-choices chat-input__settings">
             {chatWorkspace && !childReply && (
               <ComposerChoice
@@ -2631,12 +2639,7 @@ export function ChatInputArea({
                   engineHasModes={acpSessionModes.length > 0}
                 />
               ) : (
-                !childReply &&
-                executionMode === EXECUTION_MODE.EXTERNAL &&
-                approvalModeKnobSupported(
-                  approvalEngineId,
-                  acpApproval?.control,
-                ) && (
+                showApprovalMode && (
                   <ApprovalModeChip
                     // Structural reset (not blur-dependent) for the chip's local
                     // confirm state when the active session changes — this
@@ -2662,6 +2665,7 @@ export function ChatInputArea({
                     stationDefault={approvalModeStationDefault}
                     lastAppliedApprovalMode={lastAppliedApprovalMode}
                     reportedApprovalReviewer={reportedApprovalReviewer}
+                    autopilot={approvalAutopilot}
                     onChange={onApprovalModeChange}
                   />
                 )

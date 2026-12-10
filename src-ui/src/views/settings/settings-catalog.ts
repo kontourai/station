@@ -148,11 +148,7 @@ export const SETTINGS_SECTIONS = [
   // row. The id stays `telemetry`.
   { id: 'telemetry', title: 'Privacy & sharing', group: 'this-station' },
   { id: 'diagnostics', title: 'Diagnostics', group: 'this-station' },
-  // #2182: what agents may do without asking. Two rows, and that is the
-  // whole of it today — the epic's other permissions ideas have no consumer
-  // yet, and a section padded to look substantial would be the same lie as
-  // the card this one came out of.
-  { id: 'permissions', title: 'Permissions', group: 'control' },
+  { id: 'permissions', title: 'Permissions and safety', group: 'control' },
   { id: 'agent-runs', title: 'Agent runs', group: 'control' },
   { id: 'appearance', title: 'Appearance', group: 'you' },
   // #2144 decision 2: chat behaviour is per-device, so it sits beside the
@@ -651,17 +647,22 @@ const SETTINGS_CATALOG_SOURCE = [
   // screener rather than a fallback, which is why the Control group's caption
   // has to name both kinds of rule.
   {
+    id: 'default-approval-mode',
+    title: 'Default approval mode',
+    section: 'permissions',
+    keywords: [
+      'approval',
+      'permissions and safety',
+      'auto approve',
+      'ask first',
+    ],
+    configKeys: ['defaultApprovalMode'],
+  },
+  {
     id: 'approval-guardian',
     title: 'Approval guardian',
     section: 'permissions',
     configKeys: ['approvalGuardian'],
-  },
-  {
-    id: 'default-approval-mode',
-    title: 'Default approval mode',
-    section: 'permissions',
-    keywords: ['approval', 'permissions', 'auto approve', 'ask first'],
-    configKeys: ['defaultApprovalMode'],
   },
   {
     id: 'default-model',
