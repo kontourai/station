@@ -126,7 +126,7 @@ export function AnchoredMenuActions({
         label={label}
         className="row-menu__menu"
         placement={beside ? 'beside' : 'end'}
-        gap={beside ? 8 : 4}
+        gap={4}
         layer="--layer-dialog"
         onClose={() => setOpen(false)}
       >
