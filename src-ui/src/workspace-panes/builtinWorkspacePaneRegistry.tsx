@@ -345,7 +345,7 @@ function CodingLayoutReadFailure({
   return (
     <ErrorState
       variant="compact"
-      title="Unable to load this Project's layout"
+      title="Couldn't load this Project's layout"
       description={describeReadFailure(error)}
       action={
         <Button size="sm" onClick={onRetry}>

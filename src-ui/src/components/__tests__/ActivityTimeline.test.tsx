@@ -47,7 +47,7 @@ describe('ActivityTimeline (#771)', () => {
 
     render(<ActivityTimeline />);
 
-    expect(screen.getByText('Could not load activity')).toBeTruthy();
+    expect(screen.getByText("Couldn't load activity")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

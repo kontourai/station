@@ -75,7 +75,7 @@
   right: 2px;
   min-height: 6px;
   border-radius: var(--k-radius-sm);
-  background: color-mix(in srgb, var(--k-action) 16%, transparent);
+  background: color-mix(in srgb, var(--st-accent) 16%, transparent);
   pointer-events: none;
 }
 
@@ -116,7 +116,7 @@
 
 .transcript-turn-rail__tick[data-in-view] {
   width: 12px;
-  background: var(--k-action);
+  background: var(--st-accent);
 }
 
 .transcript-turn-rail__tick[aria-current="location"] {
@@ -263,7 +263,7 @@
 
 .transcript-turn-rail-host[data-touch-controls] .transcript-turn-rail__step {
   background: var(--k-panel-raised);
-  box-shadow: var(--k-elevation-overlay);
+  box-shadow: var(--st-elev-2);
 }
 
 .transcript-turn-rail-host[data-touch-controls]:has(
@@ -293,13 +293,13 @@
 }
 .transcript-turn-rail__tick[data-in-view] {
   width: 8px;
-  background: color-mix(in srgb, var(--k-action) 55%, var(--k-text-faint));
+  background: color-mix(in srgb, var(--st-accent) 55%, var(--k-text-faint));
   opacity: 0.7;
 }
 .transcript-turn-rail__tick[aria-current="location"] {
   height: 4px;
   width: 12px;
-  background: var(--k-action);
+  background: var(--st-accent);
   opacity: 1;
 }
 /* A failed or subagent marker stays legible at rest. */

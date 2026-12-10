@@ -224,7 +224,7 @@ export function TaskPicker<TTarget>({
               {adapter.error ? (
                 <ErrorState
                   variant="compact"
-                  title="Unable to load Tasks"
+                  title="Couldn't load Tasks"
                   description="Task choices are unavailable."
                   action={
                     adapter.refetch ? (

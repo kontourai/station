@@ -16,10 +16,13 @@ export default function HelpMenuController({
   currentView,
   onClose,
   launch,
+  returnFocusTarget,
 }: {
   isOpen: boolean;
   currentView?: NavigationView;
   onClose: () => void;
+  /** Where focus goes on close, when the control that opened Help is gone. */
+  returnFocusTarget?: HTMLElement | null;
   launch: {
     useEngineConnections: () => ConnectionConfig[] | undefined;
     selectTarget: typeof selectHelpPromptTarget;
@@ -69,6 +72,7 @@ export default function HelpMenuController({
       onClose={onClose}
       prompts={getHelpPrompts(currentView)}
       onSelectPrompt={handleHelpPrompt}
+      returnFocusTarget={returnFocusTarget}
     />
   );
 }

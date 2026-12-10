@@ -183,6 +183,8 @@ export const addJobSchema = z
      * then records the proposal approved. Never passed to the scheduler.
      */
     proposalId: z.string().min(1).max(100).optional(),
+    /** See `AddJobOpts.requestKey`. */
+    requestKey: z.string().min(8).max(100).optional(),
   })
   .superRefine(rejectAmbiguousSchedule)
   .superRefine(rejectTargetConflicts)

@@ -23,7 +23,7 @@ import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
-import { Empty, SkeletonBlock } from '../state';
+import { Empty, ErrorState, SkeletonBlock } from '../state';
 import './PersonalInsights.css';
 import { AnalyticsSourceSetup } from './AnalyticsSourceSetup';
 
@@ -130,13 +130,12 @@ function OutcomeWindowResult({
         not full reliability or error rates.
       </p>
       {result.error ? (
-        <>
-          <p role="alert">
-            {errorText(result.error)} Older results stay hidden until this
-            source refreshes.
-          </p>
-          <Button onClick={() => void result.refetch()}>Retry outcomes</Button>
-        </>
+        <ErrorState
+          variant="compact"
+          title="Couldn't load outcomes"
+          description={`${errorText(result.error)} Older results stay hidden until this source refreshes.`}
+          onRetry={() => void result.refetch()}
+        />
       ) : !data ? (
         <SkeletonBlock count={1} label="Private terminal outcomes" />
       ) : (

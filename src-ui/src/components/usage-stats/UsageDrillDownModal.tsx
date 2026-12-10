@@ -190,7 +190,7 @@ export function UsageDrillDownModal({
                 </div>
               )}
               <div>
-                <strong>Display Name:</strong> {displayName}
+                <strong>Display name:</strong> {displayName}
               </div>
               {modelInfo?.inputCostPer1kTokens && (
                 <div>
@@ -325,7 +325,7 @@ export function UsageDrillDownModal({
                 <strong>Agent ID:</strong> {id}
               </div>
               <div>
-                <strong>Display Name:</strong> {agentName}
+                <strong>Display name:</strong> {agentName}
               </div>
               {agent?.model && (
                 <div>

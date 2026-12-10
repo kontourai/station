@@ -268,13 +268,13 @@ describe('FilePreviewPane', () => {
           }),
         ),
       );
-      await screen.findByText('Unable to load this Project file preview.');
+      await screen.findByText("Couldn't load this Project file preview.");
       expect(marks).not.toContainEqual(failedCommit);
       read.mockResolvedValue(data);
       fireEvent.click(screen.getByRole('button', { name: 'Retry preview' }));
       await waitFor(() =>
         expect(
-          screen.queryByText('Unable to load this Project file preview.'),
+          screen.queryByText("Couldn't load this Project file preview."),
         ).toBeNull(),
       );
       expect(marks).not.toContainEqual(failedCommit);
@@ -1037,6 +1037,9 @@ describe('FilePreviewPane', () => {
     expect(status.textContent).toContain(
       'Station has not produced a preview for this file.',
     );
+    // The sole body of a pane: centred, not a list row.
+    expect(status.querySelector('.empty--prominent')).not.toBeNull();
+    expect(status.querySelector('.empty--compact')).toBeNull();
   });
 
   test('offers an executable retry for a transport error', () => {

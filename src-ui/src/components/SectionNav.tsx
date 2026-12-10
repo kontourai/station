@@ -2,6 +2,7 @@ import { Fragment, forwardRef } from 'react';
 // Self-imported for the same reason `components/Tabs.tsx` self-imports it —
 // see that file's comment (archive#3306).
 import '../views/page-layout.css';
+import './NavRow.css';
 
 /**
  * The shared scroll-spy / URL-section navigation primitive (archive#4463).

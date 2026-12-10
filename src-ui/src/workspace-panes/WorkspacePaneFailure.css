@@ -11,22 +11,24 @@
   overflow-y: auto;
 }
 
-/* One card, everything inside it, one reading width: heading, what failed,
-   why, the actions, and the raw details under them. */
+/* One card, one reading width: the state family's error, its actions, and the
+   raw details under them. */
 .workspace-pane-failure__card {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--k-space-2);
   width: 100%;
   max-width: 40rem;
   margin-inline: auto;
-  padding: var(--k-space-4);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel);
-  text-align: center;
+  padding: var(--st-card-pad);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-surface);
+}
+
+.workspace-pane-failure__card > .error-state {
+  width: 100%;
 }
 
 .workspace-pane-failure__dismiss {
@@ -49,19 +51,6 @@
   outline-offset: 2px;
 }
 
-.workspace-pane-failure__icon {
-  color: var(--color-error, var(--k-negative));
-  font-size: var(--st-title);
-  line-height: 1;
-}
-
-.workspace-pane-failure__title {
-  margin: 0;
-  color: var(--k-text);
-  font-size: var(--k-text-lg);
-  font-weight: 600;
-}
-
 /* What failed, secondary to the heading: a small caption over the plain-text
    name, clamped to two lines. */
 .workspace-pane-failure__subject {
@@ -70,7 +59,7 @@
   align-items: center;
   gap: 2px;
   max-width: 100%;
-  margin: 0;
+  margin: 0 0 var(--st-space-label);
 }
 
 .workspace-pane-failure__subject-label {
@@ -90,20 +79,6 @@
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-
-.workspace-pane-failure__reason {
-  margin: 0;
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-}
-
-.workspace-pane-failure__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--k-space-2);
-  margin-top: var(--k-space-2);
 }
 
 .workspace-pane-failure__details {

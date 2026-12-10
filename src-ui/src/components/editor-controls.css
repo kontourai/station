@@ -69,21 +69,34 @@
 .editor-select {
   box-sizing: border-box;
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--border-primary);
-  border-radius: 6px;
+  min-height: var(--st-control-h);
+  padding: var(--k-space-1) var(--k-space-3);
+  border: 1px solid var(--st-line-strong);
+  border-radius: var(--st-radius-control);
   outline: none;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
+  background-color: var(--st-surface);
+  color: var(--st-text);
   font-family: inherit;
-  font-size: var(--st-prose);
+  font-size: var(--st-body);
   transition: border-color var(--motion-fast) var(--ease-standard);
 }
 
 .editor-input:focus,
 .editor-textarea:focus,
 .editor-select:focus {
-  border-color: var(--accent-primary);
+  border-color: var(--st-accent);
+  box-shadow: var(--st-focus-ring);
+}
+
+/* THE TONE OF A FIXABLE ERROR, decided once for every form: an error that
+   blocks the next step and that the person can fix on the spot is the danger
+   tone, on the field's border here and on its message and chip beside it. The
+   warning tone is for what does not block (an advisory, a "heads up"). A red
+   border beside an amber chip said two things about one problem. */
+:is(.editor-input, .editor-textarea, .editor-select)[aria-invalid="true"] {
+  border-color: var(--st-danger);
+  outline: 1px solid var(--st-danger);
+  outline-offset: -2px;
 }
 
 .editor-input::placeholder,
@@ -107,7 +120,7 @@
 .editor-select:disabled,
 .editor-textarea:disabled {
   cursor: not-allowed;
-  background: var(--bg-tertiary, var(--bg-secondary));
+  background-color: var(--bg-tertiary, var(--bg-secondary));
   opacity: 0.5;
 }
 
@@ -126,10 +139,9 @@
   font-size: var(--st-body);
 }
 
+/* The chevron and the end padding are the one select look (index.css). */
 .editor-select {
-  padding-right: 28px;
   cursor: pointer;
-  appearance: auto;
 }
 
 .editor-icon-row {

@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   ALREADY_CANONICAL_EXCLUSIONS,
   applyPreShellLoadingExclusions,
   blankComments,
+  classifyDashedEmptyFrames,
   collectModalFamilies,
   fileHasLiveEmptyClass,
   fileRendersUnguardedEmpty,
@@ -13,6 +15,7 @@ import {
   scanAdHocNoX,
   scanAdHocNoXFile,
   scanBespokeButtonsFile,
+  scanDashedEmptyFramesFile,
   scanFabricatedLoadingFile,
   scanLoadingStrings,
   scanLoadingStringsFile,
@@ -674,5 +677,99 @@ describe('state-primitives-ratchet', () => {
       // hatch, so taking it has to cost a deliberate, reviewable test edit.
       expect(S4_DEFERRED_EXCLUSIONS).toEqual([]);
     });
+  });
+});
+
+describe('dashed empty-state frame exceptions', () => {
+  const exception = {
+    file: 'src-ui/src/views/ProjectPage.css',
+    selector: '.project-page__empty-card',
+  };
+  const frame = (file: string, snippet: string) => ({ file, line: 1, snippet });
+
+  it('passes when only the pinned frame exists', () => {
+    const r = classifyDashedEmptyFrames(
+      [frame(exception.file, exception.selector)],
+      [exception],
+    );
+    expect(r).toEqual({ unlisted: [], stale: [] });
+  });
+
+  it('a new dashed frame elsewhere fails even when the old one is gone', () => {
+    const r = classifyDashedEmptyFrames(
+      [frame('src-ui/src/views/Other.css', '.other__empty')],
+      [exception],
+    );
+    expect(r.unlisted.map((f: { snippet: string }) => f.snippet)).toEqual([
+      '.other__empty',
+    ]);
+    // The exception no longer matches anything, so it must be removed too.
+    expect(r.stale).toEqual([exception]);
+  });
+
+  it('a second frame in the pinned file but another selector is not covered', () => {
+    const r = classifyDashedEmptyFrames(
+      [
+        frame(exception.file, exception.selector),
+        frame(exception.file, '.project-page__another-empty'),
+      ],
+      [exception],
+    );
+    expect(r.unlisted.map((f: { snippet: string }) => f.snippet)).toEqual([
+      '.project-page__another-empty',
+    ]);
+  });
+});
+
+describe('dashed empty-state frames', () => {
+  const rule = (selector: string, body: string) => `${selector} {\n${body}\n}`;
+
+  it('rejects a view that frames its own empty state with a dashed border', () => {
+    const found = scanDashedEmptyFramesFile(
+      'src-ui/src/views/X.css',
+      [
+        rule('.x__empty', '  border: 1px dashed var(--st-line);'),
+        rule('.x__empty-card:hover', '  border-style: dashed;'),
+        rule('.empty--compact', '  border: 2px dashed gray;'),
+      ].join('\n'),
+    );
+    expect(found.map((f) => f.snippet)).toEqual([
+      '.x__empty',
+      '.x__empty-card:hover',
+      '.empty--compact',
+    ]);
+  });
+
+  it('names the line of the rule so the failure is actionable', () => {
+    const [finding] = scanDashedEmptyFramesFile(
+      'a.css',
+      `.ok { color: red; }\n\n.x__empty {\n  border: 1px dashed red;\n}\n`,
+    );
+    expect(finding.line).toBe(3);
+  });
+
+  it('allows a dashed drop zone, a solid empty state and a comment about dashes', () => {
+    expect(
+      scanDashedEmptyFramesFile(
+        'a.css',
+        [
+          rule('.x__dropzone', '  border: 1px dashed var(--st-line);'),
+          rule('.x__empty', '  border: 1px solid var(--st-line);'),
+          '/* .x__empty { border: 1px dashed red; } */',
+          rule('.emptyish-name', '  border: 1px dashed red;'),
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('keeps the state family itself frame-free: the kit draws a dashed card and this stylesheet removes it', () => {
+    const css = readFileSync(
+      'src-ui/src/components/state/state-family.css',
+      'utf8',
+    );
+    expect(scanDashedEmptyFramesFile('state-family.css', css)).toEqual([]);
+    expect(css).toMatch(
+      /\.empty\.empty--compact,\s*\.empty\.empty--prominent\s*\{[^}]*border:\s*0/,
+    );
   });
 });

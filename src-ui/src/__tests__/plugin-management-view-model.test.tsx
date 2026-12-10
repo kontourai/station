@@ -1986,7 +1986,7 @@ describe('InstallPreviewModal', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: 'Confirm Install',
+          name: 'Install',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -2039,7 +2039,7 @@ describe('InstallPreviewModal', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: 'Confirm Install',
+          name: 'Install',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);
@@ -2081,7 +2081,7 @@ describe('InstallPreviewModal', () => {
     fireEvent.change(screen.getByLabelText('A project, as a view'), {
       target: { value: 'demo' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
     await waitFor(() =>
       expect(onConfirm).toHaveBeenLastCalledWith('preserve', undefined, {
         sidebar: { kind: 'layout', layoutSlug: 'enterprise' },
@@ -2114,7 +2114,7 @@ describe('InstallPreviewModal', () => {
       />,
     );
     expect(screen.queryByRole('heading', { name: 'Where it goes' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
     expect(onConfirm).toHaveBeenLastCalledWith('preserve');
   });
 

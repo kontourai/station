@@ -444,6 +444,31 @@ describe('a reason is readable in full on every surface', () => {
     expect(describedText()).toBe(FAILED.terminalAttribution.detail);
   });
 
+  it('a chat that runs in a folder names the folder, with a folder mark, so it never reads as a project', () => {
+    const { container } = renderRow(
+      rowFor({ projectSlug: undefined, cwd: '/work/notes-folder' }),
+    );
+    expect(container.querySelector('.inbox-row__project')?.textContent).toBe(
+      'notes-folder',
+    );
+    expect(container.querySelector('.inbox-row__folder-glyph')).not.toBeNull();
+    expect(container.textContent).not.toContain('Directory');
+  });
+
+  it('a folder Station made for the chat reads Chat workspace, never its hash path', () => {
+    const { container } = renderRow(
+      rowFor({
+        projectSlug: undefined,
+        cwd: '/station-home/scratch/7d4a21fd9c0e4b1a',
+        cwdManagedWorkspace: true,
+      }),
+    );
+    expect(container.querySelector('.inbox-row__project')?.textContent).toBe(
+      'Chat workspace',
+    );
+    expect(container.textContent).not.toContain('7d4a21fd');
+  });
+
   it('touch chrome opens the card as a sheet holding every fact the row leaves off', async () => {
     const row = rowFor({
       ...FAILED,
@@ -465,7 +490,9 @@ describe('a reason is readable in full on every surface', () => {
     // The whole reason, the model and the folder.
     expect(sheet.textContent).toContain(FAILED.terminalAttribution.detail);
     expect(sheet.textContent).toContain(row.item.modelLabel);
-    expect(sheet.textContent).toContain('…/kontourai/station');
+    // The folder by its own name, not a shortened path.
+    expect(sheet.textContent).toContain('station');
+    expect(sheet.textContent).not.toContain('…/');
     expect(sheet.textContent).toContain('Failed');
     fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
     expect(screen.queryByTestId('inbox-row-details')).toBeNull();

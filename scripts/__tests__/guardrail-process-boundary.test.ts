@@ -1215,6 +1215,7 @@ describe('a11y:ratchet rejects a new accessibility violation', () => {
     'scripts/run-biome.mjs',
     'scripts/lib/biome-cli.mjs',
     'scripts/lib/slot-holder-exec.mjs',
+    'scripts/lib/liveness-scale.mjs',
     'scripts/lib/typecheck-host-slots.mjs',
     'scripts/lib/owned-process.mjs',
     'scripts/lib/windows-owned-guard-build.mjs',

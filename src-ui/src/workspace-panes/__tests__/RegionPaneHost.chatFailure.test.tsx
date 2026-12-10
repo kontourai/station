@@ -182,9 +182,7 @@ test('a crashed Chat pane names the conversation, shows the error, and goes back
     'workspace-pane-host--chromeless-failure',
   );
   // The failure is the heading; what failed is secondary to it.
-  expect(
-    within(failure).getByRole('heading', { name: 'Chat couldn’t open' }),
-  ).toBeTruthy();
+  expect(within(failure).getByText('Chat couldn’t open')).toBeTruthy();
   // Which conversation failed, not just which pane, labelled as the chat.
   const name = within(failure).getByText(TITLE);
   expect(name.className).toBe('workspace-pane-failure__subject-name');

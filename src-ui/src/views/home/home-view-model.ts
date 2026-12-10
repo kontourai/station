@@ -105,7 +105,7 @@ export interface HomeWorkItem {
    * per engine; `provider` remains the current execution's engine.
    */
   executionProviders?: readonly EngineId[];
-  /** Compact display-only working-directory hint for orchestration rows. */
+  /** The folder's name (or "Chat workspace"), display-only, for orchestration rows. */
   cwdLabel?: string;
   /**
    * archive#4054: copied verbatim from the server's watchdog projection.

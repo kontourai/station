@@ -1,16 +1,3 @@
-.share-target-picker {
-  width: min(480px, 100%);
-  max-height: min(70vh, 640px);
-  display: flex;
-  flex-direction: column;
-}
-
-.share-target-picker__subtitle {
-  margin: 4px 0 0;
-  font-size: var(--st-body);
-  color: var(--text-muted);
-}
-
 .share-target-picker__body {
   display: flex;
   flex-direction: column;

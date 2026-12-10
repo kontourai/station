@@ -94,8 +94,10 @@ function resolveColour(
 export interface StateToneColours {
   /** The dot or icon colour. */
   tone: string;
-  /** The text colour on the tone's own soft fill. */
+  /** The tone's ink: its text colour on its own soft fill. */
   ink: string;
+  /** The page's text colour on a soft fill (`--st-on-soft`, a callout body). */
+  onSoft: string;
   /** The soft fill composited over a surface, as the browser paints it. */
   softOn: (surface: string) => string;
 }
@@ -119,6 +121,7 @@ export function stateToneColours(
   return {
     tone: resolveColour(declaration(`--st-${tone}`), palette),
     ink: resolveColour(declaration(`--st-${tone}-ink`), palette),
+    onSoft: resolveColour(declaration('--st-on-soft'), palette),
     softOn: (surface) => mixSrgb(fill, surface, alpha),
   };
 }

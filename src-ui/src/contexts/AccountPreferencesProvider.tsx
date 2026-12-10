@@ -17,6 +17,7 @@ import {
 import {
   type ReactNode,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useReducer,
@@ -33,6 +34,9 @@ import { useApiBase, useHostRequestAuthorityScope } from './ApiBaseContext';
 import { useAuthorityPersistence } from './AuthorityPersistenceContext';
 import { activeChatsStore } from './active-chats-store';
 import { toastStore } from './ToastContext';
+
+/** How long a caller waits on the preference writes in flight. */
+const SAVE_WAIT_MS = 8_000;
 
 /**
  * The Stations that refused a pin operation as a preference they do not know,
@@ -167,6 +171,33 @@ export function AccountPreferencesProvider({
     },
   });
   const mutate = mutation.mutate;
+  // Callers waiting for the writes in flight to settle (`whenSaved`).
+  const waiters = useRef(new Set<() => void>());
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pendingVersion marks the queue changing in place.
+  useEffect(() => {
+    if (pending.size > 0) return;
+    for (const resolve of [...waiters.current]) resolve();
+  }, [pending, pendingVersion]);
+  const whenSaved = useCallback(
+    (waitMs = SAVE_WAIT_MS) =>
+      new Promise<boolean>((resolve) => {
+        if (pending.size === 0) {
+          resolve(true);
+          return;
+        }
+        const settled = () => {
+          clearTimeout(timer);
+          waiters.current.delete(settled);
+          resolve(true);
+        };
+        const timer = setTimeout(() => {
+          waiters.current.delete(settled);
+          resolve(false);
+        }, waitMs);
+        waiters.current.add(settled);
+      }),
+    [pending],
+  );
   const available = eligible && query.isSuccess && query.isFetchedAfterMount;
   const save = useCallback(
     (
@@ -330,6 +361,7 @@ export function AccountPreferencesProvider({
         data: available ? projected : undefined,
         pinsRefused: stationsRefusingPins.has(apiBase),
         save,
+        whenSaved,
         requestScope: scope,
         retry: () => {
           mutation.reset();

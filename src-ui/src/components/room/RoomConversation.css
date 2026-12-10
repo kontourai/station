@@ -315,7 +315,7 @@ a.room-attachments__file:focus-visible {
   border: var(--k-border-thin) solid var(--k-line-strong);
   border-radius: var(--k-radius-sm);
   background: var(--k-panel-raised);
-  box-shadow: var(--k-elevation-overlay, var(--k-shadow));
+  box-shadow: var(--st-elev-2);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--motion-fast) var(--k-ease);
@@ -471,7 +471,7 @@ a.room-attachments__file:focus-visible {
   border-color: var(--k-line-strong);
   border-radius: var(--k-radius-sm);
   background: var(--k-panel-raised);
-  box-shadow: var(--k-elevation-overlay, var(--k-shadow));
+  box-shadow: var(--st-elev-2);
   color: var(--k-text);
   font-weight: 600;
   white-space: nowrap;

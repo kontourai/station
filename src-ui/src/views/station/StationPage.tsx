@@ -119,7 +119,7 @@ export function StationPage({ section }: { section: StationSection }) {
           ) : fleetEnabled === undefined && previews.isError ? (
             <ErrorState
               variant="compact"
-              title="Feature previews could not be loaded"
+              title="Couldn't load feature previews"
               action={
                 <Button onClick={() => void previews.refetch()}>Retry</Button>
               }

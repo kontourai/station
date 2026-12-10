@@ -219,7 +219,7 @@ test("the run output's title names the job by its display name", async () => {
   renderWithRuns([{ ...makeRun('failed', 'r-title'), failureMessage: 'x' }]);
   fireEvent.click(screen.getByRole('button', { name: 'Output' }));
   expect(
-    await screen.findByRole('dialog', { name: 'Nightly sync — Run Output' }),
+    await screen.findByRole('dialog', { name: 'Nightly sync — Run output' }),
   ).toBeTruthy();
 });
 

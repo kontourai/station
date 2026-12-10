@@ -1,4 +1,5 @@
 import { apiErrorMessage } from '../api-core';
+import { envelopeError } from '../client/api-error-message';
 import { type ApiRequestScope, authenticatedFetch } from '../client/http';
 import {
   type QueryConfig,
@@ -58,7 +59,9 @@ export async function updateFeaturePreview(
     error?: string;
   };
   if (!response.ok || !result.success || !result.data) {
-    throw new Error(apiErrorMessage(result, `HTTP ${response.status}`));
+    // The failure keeps its status and the route's `persisted: false`, so a
+    // caller can tell a refusal from an answer that never came.
+    throw envelopeError(response, result, `HTTP ${response.status}`);
   }
   return result.data;
 }

@@ -226,7 +226,7 @@ function RegistryCatalogState({
       {loading && <SkeletonList count={4} label="Loading catalog" />}
       {!loading && error && (
         <ErrorState
-          title={`Could not load ${getRegistryTabCopy(tab).noun} right now.`}
+          title={`Couldn't load ${getRegistryTabCopy(tab).noun} right now.`}
           description={describeStationFailure(error).body}
           action={<Button onClick={onRetryCatalog}>Retry catalog</Button>}
         />

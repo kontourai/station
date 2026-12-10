@@ -40,7 +40,7 @@ describe.skipIf(!chromiumAvailable)(
   'tone fills in a real engine, in both themes',
   () => {
     test.each(['light', 'dark'] as const)(
-      'a filled callout body holds 4.5:1, an unfilled one is unchanged, and the neutral pill is visible (%s)',
+      'a callout body holds 4.5:1 on its soft fill with no border, and the neutral pill is visible (%s)',
       async (theme) => {
         assertNoImportsSurvive(CSS);
         const browser = await chromium.launch();
@@ -111,12 +111,13 @@ describe.skipIf(!chromiumAvailable)(
             return {
               warnBody: text('#warn .page-callout__body'),
               posBody: text('#pos .page-callout__body'),
-              warnColor: getComputedStyle(
-                document.querySelector('#warn .page-callout__body') as Element,
-              ).color,
-              plainColor: getComputedStyle(
-                document.querySelector('#plain .page-callout__body') as Element,
-              ).color,
+              plainBody: text('#plain .page-callout__body'),
+              plainBorder: getComputedStyle(
+                document.querySelector('#plain') as Element,
+              ).borderTopWidth,
+              warnBorder: getComputedStyle(
+                document.querySelector('#warn') as Element,
+              ).borderTopWidth,
               neutralFill: fill('#neutral'),
               positiveFill: fill('#positive'),
               neutralText: text('#neutral'),
@@ -163,9 +164,13 @@ describe.skipIf(!chromiumAvailable)(
             result.negativeText,
             'negative pill text',
           ).toBeGreaterThanOrEqual(4.5);
-          // The rule belongs to the filled callout only: an unfilled one keeps
-          // its muted body.
-          expect(result.plainColor).not.toBe(result.warnColor);
+          // Every callout is a soft fill with no border, and its body holds the
+          // same 4.5:1, whether or not the caller passes `filled`.
+          expect(result.plainBody, 'info fill body').toBeGreaterThanOrEqual(
+            4.5,
+          );
+          expect(result.plainBorder).toBe('0px');
+          expect(result.warnBorder).toBe('0px');
         } finally {
           await browser.close();
         }

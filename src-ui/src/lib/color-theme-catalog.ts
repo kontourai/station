@@ -56,19 +56,6 @@ export type ColorThemeRoleProperty =
   (typeof COLOR_THEME_ROLE_PROPERTIES)[number];
 
 export const COLOR_THEME_VARIABLE_PROPERTIES = [
-  '--error-bg',
-  '--error-border',
-  '--error-text',
-  '--success-bg',
-  '--success-border',
-  '--success-text',
-  '--warning-bg',
-  '--warning-border',
-  '--warning-text',
-  '--warning-primary',
-  '--health-success',
-  '--health-error',
-  '--health-warning',
   '--event-agent-start',
   '--event-agent-complete',
   '--event-tool-call',
@@ -173,19 +160,6 @@ const CATALOG: readonly CatalogFamily[] = [
         '--k-active': ['#145deb', '#1e66f5'], // blue, L 0.559→0.531
       },
       variables: {
-        '--error-bg': '#eddfe6', // red 8% into base
-        '--error-border': '#e8bbc8', // red 24% into base
-        '--error-text': ['#b1002c', '#d20f39'], // red, L 0.550→0.481
-        '--success-bg': '#e1ebe5', // green 8% into base
-        '--success-border': '#c5dec5', // green 24% into base
-        '--success-text': ['#196900', '#40a02b'], // green, L 0.625→0.455
-        '--warning-bg': '#eee9e4', // yellow 8% into base
-        '--warning-border': '#ebd9c1', // yellow 24% into base
-        '--warning-text': ['#834f00', '#df8e1d'], // yellow, L 0.714→0.477
-        '--warning-primary': ['#db5400', '#fe640b'], // peach, L 0.692→0.617
-        '--health-success': ['#309218', '#40a02b'], // green, L 0.625→0.580
-        '--health-error': '#d20f39', // red
-        '--health-warning': ['#b46f00', '#df8e1d'], // yellow, L 0.714→0.603
         '--event-agent-start': '#1e66f5', // blue
         '--event-agent-complete': '#8839ef', // mauve
         '--event-tool-call': ['#db5400', '#fe640b'], // peach, L 0.692→0.617
@@ -256,19 +230,6 @@ const CATALOG: readonly CatalogFamily[] = [
           '--k-active': '#8caaee', // blue
         },
         variables: {
-          '--error-bg': '#4d4050', // red 16% into base
-          '--error-border': '#6b4d5a', // red 32% into base
-          '--error-text': ['#fe9698', '#e78284'], // red, L 0.717→0.782
-          '--success-bg': '#434d51', // green 16% into base
-          '--success-border': '#56665b', // green 32% into base
-          '--success-text': '#a6d189', // green
-          '--warning-bg': '#4d4c52', // yellow 16% into base
-          '--warning-border': '#6a635e', // yellow 32% into base
-          '--warning-text': '#e5c890', // yellow
-          '--warning-primary': '#ef9f76', // peach
-          '--health-success': '#a6d189', // green
-          '--health-error': '#e78284', // red
-          '--health-warning': '#e5c890', // yellow
           '--event-agent-start': '#8caaee', // blue
           '--event-agent-complete': '#ca9ee6', // mauve
           '--event-tool-call': '#ef9f76', // peach
@@ -338,19 +299,6 @@ const CATALOG: readonly CatalogFamily[] = [
           '--k-active': '#8aadf4', // blue
         },
         variables: {
-          '--error-bg': '#443649', // red 16% into base
-          '--error-border': '#644657', // red 32% into base
-          '--error-text': '#ed8796', // red
-          '--success-bg': '#394449', // green 16% into base
-          '--success-border': '#4e6057', // green 32% into base
-          '--success-text': '#a6da95', // green
-          '--warning-bg': '#44434a', // yellow 16% into base
-          '--warning-border': '#655e5a', // yellow 32% into base
-          '--warning-text': '#eed49f', // yellow
-          '--warning-primary': '#f5a97f', // peach
-          '--health-success': '#a6da95', // green
-          '--health-error': '#ed8796', // red
-          '--health-warning': '#eed49f', // yellow
           '--event-agent-start': '#8aadf4', // blue
           '--event-agent-complete': '#c6a0f6', // mauve
           '--event-tool-call': '#f5a97f', // peach
@@ -420,19 +368,6 @@ const CATALOG: readonly CatalogFamily[] = [
           '--k-active': '#89b4fa', // blue
         },
         variables: {
-          '--error-bg': '#402f42', // red 16% into base
-          '--error-border': '#624155', // red 32% into base
-          '--error-text': '#f38ba8', // red
-          '--success-bg': '#343e40', // green 16% into base
-          '--success-border': '#4a5d53', // green 32% into base
-          '--success-text': '#a6e3a1', // green
-          '--warning-bg': '#413d43', // yellow 16% into base
-          '--warning-border': '#645d57', // yellow 32% into base
-          '--warning-text': '#f9e2af', // yellow
-          '--warning-primary': '#fab387', // peach
-          '--health-success': '#a6e3a1', // green
-          '--health-error': '#f38ba8', // red
-          '--health-warning': '#f9e2af', // yellow
           '--event-agent-start': '#89b4fa', // blue
           '--event-agent-complete': '#cba6f7', // mauve
           '--event-tool-call': '#fab387', // peach
@@ -519,19 +454,6 @@ const CATALOG: readonly CatalogFamily[] = [
         '--k-active': ['#3b7984', '#56949f'], // foam, L 0.629→0.539
       },
       variables: {
-        '--error-bg': '#f9eee9', // love 8% into surface
-        '--error-border': '#edd6d6', // love 24% into surface
-        '--error-text': ['#974a61', '#b4637a'], // love, L 0.599→0.512
-        '--success-bg': '#f3f1eb', // leaf 8% into surface
-        '--success-border': '#dce0da', // leaf 24% into surface
-        '--success-text': ['#486963', '#6d8f89'], // leaf, L 0.623→0.493
-        '--warning-bg': '#fdf3e4', // gold 8% into surface
-        '--warning-border': '#fae4c5', // gold 24% into surface
-        '--warning-text': ['#8a5600', '#ea9d34'], // gold, L 0.755→0.500
-        '--warning-primary': ['#c26f6c', '#d7827e'], // rose, L 0.696→0.633
-        '--health-success': ['#6c8d88', '#6d8f89'], // leaf, L 0.623→0.617
-        '--health-error': '#b4637a', // love
-        '--health-warning': ['#bc7700', '#ea9d34'], // gold, L 0.755→0.628
         '--event-agent-start': ['#52909b', '#56949f'], // foam, L 0.629→0.616
         '--event-agent-complete': '#907aa9', // iris
         '--event-tool-call': ['#c26f6c', '#d7827e'], // rose, L 0.696→0.633
@@ -594,19 +516,6 @@ const CATALOG: readonly CatalogFamily[] = [
           '--k-active': '#9ccfd8', // foam
         },
         variables: {
-          '--error-bg': '#402a3e', // love 16% into surface
-          '--error-border': '#60374e', // love 32% into surface
-          '--error-text': ['#ec7093', '#eb6f92'], // love, L 0.698→0.701
-          '--success-bg': '#323542', // leaf 16% into surface
-          '--success-border': '#454c56', // leaf 32% into surface
-          '--success-text': '#95b1ac', // leaf
-          '--warning-bg': '#41373a', // gold 16% into surface
-          '--warning-border': '#645145', // gold 32% into surface
-          '--warning-text': '#f6c177', // gold
-          '--warning-primary': '#ebbcba', // rose
-          '--health-success': '#95b1ac', // leaf
-          '--health-error': '#eb6f92', // love
-          '--health-warning': '#f6c177', // gold
           '--event-agent-start': '#9ccfd8', // foam
           '--event-agent-complete': '#c4a7e7', // iris
           '--event-tool-call': '#ebbcba', // rose
@@ -668,19 +577,6 @@ const CATALOG: readonly CatalogFamily[] = [
           '--k-active': '#9ccfd8', // foam
         },
         variables: {
-          '--error-bg': '#49334c', // love 16% into surface
-          '--error-border': '#683e5a', // love 32% into surface
-          '--error-text': ['#f97c9e', '#eb6f92'], // love, L 0.698→0.738
-          '--success-bg': '#3b3d50', // leaf 16% into surface
-          '--success-border': '#4c5362', // leaf 32% into surface
-          '--success-text': '#95b1ac', // leaf
-          '--warning-bg': '#4b4048', // gold 16% into surface
-          '--warning-border': '#6b5851', // gold 32% into surface
-          '--warning-text': '#f6c177', // gold
-          '--warning-primary': '#ea9a97', // rose
-          '--health-success': '#95b1ac', // leaf
-          '--health-error': '#eb6f92', // love
-          '--health-warning': '#f6c177', // gold
           '--event-agent-start': '#9ccfd8', // foam
           '--event-agent-complete': '#c4a7e7', // iris
           '--event-tool-call': '#ea9a97', // rose
@@ -759,19 +655,6 @@ const CATALOG: readonly CatalogFamily[] = [
         '--k-active': '#076678', // faded_blue
       },
       variables: {
-        '--error-bg': '#f3deb8', // faded_red 8% into light0
-        '--error-border': '#e4b799', // faded_red 24% into light0
-        '--error-text': '#9d0006', // faded_red
-        '--success-bg': '#f1e7b8', // faded_green 8% into light0
-        '--success-border': '#dcd39b', // faded_green 24% into light0
-        '--success-text': ['#605b00', '#79740e'], // faded_green, L 0.546→0.461
-        '--warning-bg': '#f5e7b9', // faded_yellow 8% into light0
-        '--warning-border': '#ead39c', // faded_yellow 24% into light0
-        '--warning-text': ['#7e4f00', '#b57614'], // faded_yellow, L 0.618→0.470
-        '--warning-primary': '#af3a03', // faded_orange
-        '--health-success': '#79740e', // faded_green
-        '--health-error': '#9d0006', // faded_red
-        '--health-warning': ['#ae6f03', '#b57614'], // faded_yellow, L 0.618→0.595
         '--event-agent-start': '#076678', // faded_blue
         '--event-agent-complete': '#8f3f71', // faded_purple
         '--event-tool-call': '#af3a03', // faded_orange
@@ -835,19 +718,6 @@ const CATALOG: readonly CatalogFamily[] = [
           '--k-active': '#83a598', // bright_blue
         },
         variables: {
-          '--error-bg': '#4a2d2a', // bright_red 16% into dark0
-          '--error-border': '#6c332c', // bright_red 32% into dark0
-          '--error-text': ['#ff7965', '#fb4934'], // bright_red, L 0.660→0.729
-          '--success-bg': '#3f4028', // bright_green 16% into dark0
-          '--success-border': '#565727', // bright_green 32% into dark0
-          '--success-text': '#b8bb26', // bright_green
-          '--warning-bg': '#4a4029', // bright_yellow 16% into dark0
-          '--warning-border': '#6b582a', // bright_yellow 32% into dark0
-          '--warning-text': '#fabd2f', // bright_yellow
-          '--warning-primary': '#fe8019', // bright_orange
-          '--health-success': '#b8bb26', // bright_green
-          '--health-error': '#fb4934', // bright_red
-          '--health-warning': '#fabd2f', // bright_yellow
           '--event-agent-start': '#83a598', // bright_blue
           '--event-agent-complete': '#d3869b', // bright_purple
           '--event-tool-call': '#fe8019', // bright_orange
@@ -930,19 +800,6 @@ const CATALOG: readonly CatalogFamily[] = [
         '--k-active': ['#496b95', '#5e81ac'], // nord10, L 0.594→0.520
       },
       variables: {
-        '--error-bg': '#e8e4e9', // nord11 8% into nord6
-        '--error-border': '#e1cdd3', // nord11 24% into nord6
-        '--error-text': ['#973d48', '#bf616a'], // nord11, L 0.606→0.485
-        '--success-bg': '#e6ebec', // nord14 8% into nord6
-        '--success-border': '#dae3db', // nord14 24% into nord6
-        '--success-text': ['#4b6234', '#a3be8c'], // nord14, L 0.768→0.465
-        '--warning-bg': '#ececec', // nord13 8% into nord6
-        '--warning-border': '#ece6db', // nord13 24% into nord6
-        '--warning-text': ['#735612', '#ebcb8b'], // nord13, L 0.855→0.471
-        '--warning-primary': ['#b26c56', '#d08770'], // nord12, L 0.693→0.603
-        '--health-success': ['#6c8556', '#a3be8c'], // nord14, L 0.768→0.585
-        '--health-error': '#bf616a', // nord11
-        '--health-warning': ['#97793a', '#ebcb8b'], // nord13, L 0.855→0.592
         '--event-agent-start': ['#5d80ab', '#5e81ac'], // nord10, L 0.594→0.591
         '--event-agent-complete': ['#977290', '#b48ead'], // nord15, L 0.692→0.599
         '--event-tool-call': ['#b26c56', '#d08770'], // nord12, L 0.693→0.603
@@ -1008,19 +865,6 @@ const CATALOG: readonly CatalogFamily[] = [
           '--k-active': ['#90b1d1', '#81a1c1'], // nord9, L 0.697→0.747
         },
         variables: {
-          '--error-bg': '#504756', // nord11 16% into nord1
-          '--error-border': '#654c5a', // nord11 32% into nord1
-          '--error-text': ['#ffa2a8', '#bf616a'], // nord11, L 0.606→0.807
-          '--success-bg': '#4c565b', // nord14 16% into nord1
-          '--success-border': '#5c6a65', // nord14 32% into nord1
-          '--success-text': ['#b5d19e', '#a3be8c'], // nord14, L 0.768→0.827
-          '--warning-bg': '#57585b', // nord13 16% into nord1
-          '--warning-border': '#736e64', // nord13 32% into nord1
-          '--warning-text': '#ebcb8b', // nord13
-          '--warning-primary': '#d08770', // nord12
-          '--health-success': '#a3be8c', // nord14
-          '--health-error': ['#de7c84', '#bf616a'], // nord11, L 0.606→0.696
-          '--health-warning': '#ebcb8b', // nord13
           '--event-agent-start': '#81a1c1', // nord9
           '--event-agent-complete': '#b48ead', // nord15
           '--event-tool-call': '#d08770', // nord12
@@ -1105,19 +949,6 @@ const CATALOG: readonly CatalogFamily[] = [
         '--k-active': ['#0059be', '#2e7de9'], // Tokyo Night blue #2e7de9, OKLCH L 0.600→0.483: status text AA on page and panel, and status-contrast text on the fill
       },
       variables: {
-        '--error-bg': '#e3d3dd', // red 8% into bg
-        '--error-border': '#e6b6c8', // red 24% into bg
-        '--error-text': ['#990038', '#f52a65'], // Tokyo Night red #f52a65, OKLCH L 0.634→0.436: self-tint
-        '--success-bg': '#d6d9d9', // green 8% into bg
-        '--success-border': '#c0c8bd', // green 24% into bg
-        '--success-text': ['#3c571b', '#587539'], // Tokyo Night green #587539, OKLCH L 0.525→0.421: self-tint
-        '--warning-bg': '#dad9d9', // yellow 8% into bg
-        '--warning-border': '#cdc6be', // yellow 24% into bg
-        '--warning-text': ['#68491a', '#8c6c3e'], // Tokyo Night yellow #8c6c3e, OKLCH L 0.553→0.430: self-tint
-        '--warning-primary': ['#ac5900', '#b15c00'], // Tokyo Night orange #b15c00, OKLCH L 0.565→0.553: non-text 3:1 on page, panel and raised panel
-        '--health-success': '#587539', // green
-        '--health-error': ['#dc0054', '#f52a65'], // Tokyo Night red #f52a65, OKLCH L 0.634→0.571: non-text 3:1 on page, panel and raised panel
-        '--health-warning': ['#89693b', '#8c6c3e'], // Tokyo Night yellow #8c6c3e, OKLCH L 0.553→0.543: non-text 3:1 on page, panel and raised panel
         '--event-agent-start': ['#1b6cd7', '#2e7de9'], // Tokyo Night blue #2e7de9, OKLCH L 0.600→0.547: non-text 3:1 on page, panel and raised panel
         '--event-agent-complete': '#7847bd', // purple
         '--event-tool-call': ['#ac5900', '#b15c00'], // Tokyo Night orange #b15c00, OKLCH L 0.565→0.553: non-text 3:1 on page, panel and raised panel
@@ -1183,19 +1014,6 @@ const CATALOG: readonly CatalogFamily[] = [
           '--k-active': '#7aa2f7', // blue
         },
         variables: {
-          '--error-bg': '#3d2a37', // red 16% into bg
-          '--error-border': '#613847', // red 32% into bg
-          '--error-text': '#f7768e', // red
-          '--success-bg': '#2f3831', // green 16% into bg
-          '--success-border': '#44543c', // green 32% into bg
-          '--success-text': '#9ece6a', // green
-          '--warning-bg': '#3a3331', // yellow 16% into bg
-          '--warning-border': '#594a3b', // yellow 32% into bg
-          '--warning-text': '#e0af68', // yellow
-          '--warning-primary': '#ff9e64', // orange
-          '--health-success': '#9ece6a', // green
-          '--health-error': '#f7768e', // red
-          '--health-warning': '#e0af68', // yellow
           '--event-agent-start': '#7aa2f7', // blue
           '--event-agent-complete': '#9d7cd8', // purple
           '--event-tool-call': '#ff9e64', // orange
@@ -1260,19 +1078,6 @@ const CATALOG: readonly CatalogFamily[] = [
           '--k-active': '#7aa2f7', // blue
         },
         variables: {
-          '--error-bg': '#463448', // red 16% into bg
-          '--error-border': '#684156', // red 32% into bg
-          '--error-text': ['#fc7b93', '#f7768e'], // Tokyo Night red #f7768e, OKLCH L 0.723→0.738: self-tint
-          '--success-bg': '#384343', // green 16% into bg
-          '--success-border': '#4b5d4a', // green 32% into bg
-          '--success-text': '#9ece6a', // green
-          '--warning-bg': '#423e42', // yellow 16% into bg
-          '--warning-border': '#605349', // yellow 32% into bg
-          '--warning-text': '#e0af68', // yellow
-          '--warning-primary': '#ff9e64', // orange
-          '--health-success': '#9ece6a', // green
-          '--health-error': '#f7768e', // red
-          '--health-warning': '#e0af68', // yellow
           '--event-agent-start': '#7aa2f7', // blue
           '--event-agent-complete': '#9d7cd8', // purple
           '--event-tool-call': '#ff9e64', // orange

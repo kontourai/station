@@ -53,9 +53,7 @@ test.describe('Plugin Preview Modal (UI)', () => {
     ).toBeGreaterThan(0);
 
     // Should have confirm and cancel buttons
-    await expect(
-      page.locator('.plugins__modal >> text=Confirm Install'),
-    ).toBeVisible();
+    await expect(page.locator('.plugins__modal >> text=Install')).toBeVisible();
 
     // Take screenshot of the preview modal
     await page.screenshot({

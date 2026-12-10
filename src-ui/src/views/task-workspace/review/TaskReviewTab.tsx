@@ -135,7 +135,7 @@ function ThreadDetails({
     return (
       <ErrorState
         variant="compact"
-        title={`Couldn’t load thread ${summary.ordinal}.`}
+        title={`Couldn't load thread ${summary.ordinal}.`}
         action={
           <Button size="sm" onClick={() => void detail.refetch()}>
             Retry thread
@@ -282,7 +282,7 @@ function CapturePicker({
             (deviceSessions.error || projects.error || !projectSlug) ? (
             <ErrorState
               variant="compact"
-              title="Couldn’t load capture sessions."
+              title="Couldn't load capture sessions."
             />
           ) : choices.length === 0 ? (
             <p>Open a Browser or Device session in this Project first.</p>
@@ -316,7 +316,7 @@ function CapturePicker({
             (projects.isSuccess && !projectSlug)) && (
             <ErrorState
               variant="compact"
-              title="Some capture sessions could not be loaded."
+              title="Couldn't load some capture sessions."
             />
           )}
           <Button
@@ -373,7 +373,7 @@ function CaptureImage({
     return (
       <ErrorState
         variant="compact"
-        title="Couldn’t load this Screen."
+        title="Couldn't load this Screen."
         action={
           <Button size="sm" onClick={() => void content.refetch()}>
             Retry Screen
@@ -663,7 +663,7 @@ export function TaskReviewTab({
           ) : item.error ? (
             <ErrorState
               variant="compact"
-              title="Couldn’t load this item."
+              title="Couldn't load this item."
               action={
                 <Button size="sm" onClick={() => void item.refetch()}>
                   Retry item

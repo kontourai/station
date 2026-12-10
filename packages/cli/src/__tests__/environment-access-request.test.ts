@@ -285,6 +285,186 @@ describe('environment access pairing', () => {
     expect(pairingDependencies.sleep).toHaveBeenCalledTimes(2);
   });
 
+  describe('the approve command printed for the host', () => {
+    const printed = async (endpoint: string) => {
+      const stdout = vi.fn();
+      await runEnvironmentCommand(
+        ['access', 'request', `--api-base=${endpoint}`],
+        {
+          projectHome: '/tmp/home',
+          stdout,
+          stderr: vi.fn(),
+          isInteractive: false,
+          pairing: pairing(credentialStore()),
+        },
+      );
+      return stdout.mock.calls
+        .map((call) => String(call[0]))
+        .join(String.fromCharCode(10));
+    };
+
+    test('names the Station it approves, so a saved default cannot answer instead', async () => {
+      // Already loopback: as given.
+      const text = await printed('http://127.0.0.1:4051');
+      expect(text).toContain(
+        'environment access approve req-42 --api-base=http://127.0.0.1:4051',
+      );
+      // Approving asks for the number; nothing skips that.
+      expect(text).not.toContain('--force');
+    });
+
+    test('off loopback it names no Station it cannot know the port of', async () => {
+      const text = await printed(API_BASE);
+      expect(text).toContain('Station › Devices with access, or run there:');
+      expect(text).toContain('environment access approve req-42');
+      // A command the requester cannot know the port of would fail as printed.
+      expect(text).not.toContain('<station-port>');
+      expect(text).not.toContain('--api-base');
+      expect(text).not.toContain('--force');
+    });
+  });
+
+  describe('a host that asks for fewer pairing checks', () => {
+    const slowDown = (extra: Record<string, unknown> = {}) =>
+      Object.assign(new Error('rate_limited'), {
+        code: 'rate_limited',
+        status: 429,
+        ...extra,
+      });
+    const pending = Object.assign(new Error('pending'), {
+      code: 'request_not_confirmed',
+      status: 409,
+    });
+    const run = async (
+      exchange: Parameters<typeof pairing>[1],
+      options: { timeoutSeconds?: number; clock?: () => number } = {},
+    ) => {
+      const dependencies = pairing(credentialStore(), exchange);
+      const stdout = vi.fn();
+      const result = pairSavedStation(
+        { endpoint: API_BASE, timeoutSeconds: options.timeoutSeconds ?? 90 },
+        {
+          ...dependencies,
+          ...(options.clock ? { now: options.clock } : {}),
+          stdout,
+        },
+      );
+      return { dependencies, stdout, result };
+    };
+
+    test('waits as long as the host said, then pairs, instead of failing on the 429', async () => {
+      const exchange = vi
+        .fn()
+        .mockRejectedValueOnce(slowDown({ retryAfterMs: 7_000 }))
+        .mockResolvedValueOnce(ISSUED);
+      const { dependencies, stdout, result } = await run(exchange);
+      await expect(result).resolves.toMatchObject({ alreadyPaired: false });
+      expect(dependencies.sleep).toHaveBeenCalledWith(7_000);
+      expect(
+        stdout.mock.calls.some((call) =>
+          String(call[0]).includes('Checking again in 7s'),
+        ),
+      ).toBe(true);
+    });
+
+    test('with no Retry-After it backs off, growing while the host keeps asking, and says when', async () => {
+      const exchange = vi
+        .fn()
+        .mockRejectedValueOnce(slowDown())
+        .mockRejectedValueOnce(slowDown())
+        .mockRejectedValueOnce(slowDown())
+        .mockResolvedValueOnce(ISSUED);
+      const { dependencies, stdout, result } = await run(exchange);
+      await result;
+      expect(dependencies.sleep.mock.calls.map((call) => call[0])).toEqual([
+        4_000, 8_000, 16_000,
+      ]);
+      expect(
+        stdout.mock.calls.filter((call) =>
+          String(call[0]).includes('Checking again in'),
+        ),
+      ).toHaveLength(3);
+    });
+
+    test('a pending answer starts the back-off over', async () => {
+      const exchange = vi
+        .fn()
+        .mockRejectedValueOnce(slowDown())
+        .mockRejectedValueOnce(slowDown())
+        .mockRejectedValueOnce(pending)
+        .mockRejectedValueOnce(slowDown())
+        .mockResolvedValueOnce(ISSUED);
+      const { dependencies, result } = await run(exchange);
+      await result;
+      expect(dependencies.sleep.mock.calls.map((call) => call[0])).toEqual([
+        4_000, 8_000, 2_000, 4_000,
+      ]);
+    });
+
+    test('never waits past the deadline: the wait is cut to what is left, then it times out', async () => {
+      let elapsed = 0;
+      const exchange = vi
+        .fn()
+        .mockRejectedValue(slowDown({ retryAfterMs: 60_000 }));
+      const { dependencies, result } = await run(exchange, {
+        timeoutSeconds: 10,
+        clock: () => elapsed,
+      });
+      dependencies.sleep.mockImplementation(async (ms: number) => {
+        elapsed += ms;
+      });
+      await expect(result).rejects.toThrow(
+        /Timed out after 10s waiting for the host to approve request req-42/,
+      );
+      expect(dependencies.sleep).toHaveBeenCalledWith(10_000);
+      // The budget is spent by that wait, so no further request goes out.
+      expect(exchange).toHaveBeenCalledTimes(1);
+    });
+
+    test('pending answers: once the budget is slept away, no further request is sent', async () => {
+      let elapsed = 0;
+      const exchange = vi.fn().mockRejectedValue(pending);
+      const { dependencies, result } = await run(exchange, {
+        timeoutSeconds: 6,
+        clock: () => elapsed,
+      });
+      dependencies.sleep.mockImplementation(async (ms: number) => {
+        elapsed += ms;
+      });
+      await expect(result).rejects.toThrow(/Timed out after 6s/);
+      expect(exchange).toHaveBeenCalledTimes(3);
+      expect(dependencies.sleep.mock.calls.map((call) => call[0])).toEqual([
+        2_000, 2_000, 2_000,
+      ]);
+    });
+
+    test('a poll interval longer than what is left is cut to what is left', async () => {
+      let elapsed = 0;
+      const exchange = vi.fn().mockRejectedValue(pending);
+      const { dependencies, result } = await run(exchange, {
+        timeoutSeconds: 3,
+        clock: () => elapsed,
+      });
+      dependencies.sleep.mockImplementation(async (ms: number) => {
+        elapsed += ms;
+      });
+      await expect(result).rejects.toThrow(/Timed out after 3s/);
+      expect(dependencies.sleep.mock.calls.map((call) => call[0])).toEqual([
+        2_000, 1_000,
+      ]);
+      expect(exchange).toHaveBeenCalledTimes(2);
+    });
+
+    test('a refusal is still a refusal, not a rate limit', async () => {
+      const denied = Object.assign(new Error('denied'), {
+        code: 'request_denied',
+        status: 403,
+      });
+      const { result } = await run(vi.fn().mockRejectedValue(denied));
+      await expect(result).rejects.toThrow(/turned this request down/);
+    });
+  });
+
   test('selects the requested default through the already-paired shortcut without network or keyring writes', async () => {
     const store = credentialStore();
     const credentialRef = { kind: 'station-bearer' as const, id: 'paired-ref' };
@@ -689,7 +869,8 @@ describe('environment access pairing', () => {
         },
       ),
     ).rejects.toThrow(/Timed out after 1s/);
-    expect(dependencies.exchangePairing).toHaveBeenCalledTimes(2);
+    // The one poll slept the whole budget away, so no second request goes out.
+    expect(dependencies.exchangePairing).toHaveBeenCalledTimes(1);
     expect(store.values).toEqual(new Map());
   });
 

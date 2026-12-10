@@ -410,7 +410,7 @@ describe('a fresh Station', () => {
       ),
     ).toBeTruthy();
     expect(markedCards()).toEqual([]);
-    expect(container.querySelector('.customize-item__dot')).toBeNull();
+    expect(container.querySelector('.nav-row__dot')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Start a chat' }));
     expect(newChatIntent).toHaveBeenCalled();
   });
@@ -727,21 +727,15 @@ describe('before every read has answered', () => {
       }),
     ).toBeTruthy();
     expect(markedCards()).toEqual([]);
-    expect(container.querySelector('.customize-item__dot')).toBeNull();
+    expect(container.querySelector('.nav-row__dot')).toBeNull();
     fireEvent.click(
       within(banner).getByRole('button', { name: 'Open Engines' }),
     );
     expect(navigate).toHaveBeenCalledWith('/customize/engines');
-    // A real link: it has an href (new tab, copy link) and opens in place on a
-    // plain click, and not on a modified one.
-    const addProvider = within(banner).getByRole('link', {
-      name: 'Add a provider',
-    });
-    expect(addProvider.getAttribute('href')).toBe('/customize/providers/new');
-    fireEvent.click(addProvider, { ctrlKey: true });
-    expect(navigate).not.toHaveBeenCalledWith('/customize/providers/new');
-    fireEvent.click(addProvider);
-    expect(navigate).toHaveBeenCalledWith('/customize/providers/new');
+    // One control in the callout: the other way in (a provider) stays on its
+    // own card, so the banner does not carry a second link.
+    expect(within(banner).queryAllByRole('link')).toEqual([]);
+    expect(within(banner).getAllByRole('button')).toHaveLength(1);
   });
 
   test('says nothing about starting a chat while the reads are still settling', () => {
@@ -913,9 +907,7 @@ describe('every recorded failure, through the banner, the card and the roll-up',
     return within(nav)
       .getAllByRole('link')
       .filter((link) => link.textContent?.includes('needs attention'))
-      .map(
-        (link) => link.querySelector('.customize-item__label')!.textContent!,
-      );
+      .map((link) => link.querySelector('.nav-row__label')!.textContent!);
   }
 
   const failedSmoke = {
@@ -1405,11 +1397,11 @@ describe('every engine turned off', () => {
         "Turn an engine on. Station's own engine runs once a provider passes its check.",
       ),
     ).toBeTruthy();
+    // One link: Engines, where the engine is turned on.
+    expect(within(banner).queryAllByRole('link')).toEqual([]);
     expect(
-      within(banner)
-        .getByRole('link', { name: 'Open Providers' })
-        .getAttribute('href'),
-    ).toBe('/customize/providers');
+      within(banner).getByRole('button', { name: 'Open Engines' }),
+    ).toBeTruthy();
     // Neither the banner nor the Station row asks for another provider. (The
     // Providers card keeps its own standing "Add a provider" link, as every
     // card keeps its add link; it is not part of this state's words.)
@@ -1700,7 +1692,7 @@ describe.skipIf(!chromiumAvailable)(
       }
     }, 120_000);
 
-    test('in the bare callout, Add a provider and Open Engines are each tappable at 44px with every tested point reaching them (rounded cut-outs not checked, an edge strip of up to 0.55px not seen)', async () => {
+    test('in the bare callout, the callout link Open Engines and the Providers card link Add a provider are each tappable at 44px with every tested point reaching them (rounded cut-outs not checked, an edge strip of up to 0.55px not seen)', async () => {
       freshStation();
       state.engines = [];
       state.agents = [];

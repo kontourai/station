@@ -479,16 +479,28 @@ export async function deleteJob(
   );
 }
 
-/** `POST /scheduler/jobs/:target/run` — run a job immediately. */
+/**
+ * `POST /scheduler/jobs/:target/run` — run a job immediately. With a
+ * `requestKey` (the fourth argument, after the request options), a Station
+ * that replays keys answers a second request under the same key with the
+ * first run, and starts no other. `jobId`, the job's immutable id, makes the
+ * Station refuse the key (409 `request_key_job_mismatch`, `persisted: false`)
+ * when the name now belongs to another job.
+ */
 export async function runJob(
   apiBase: string,
   target: string,
   opts?: ClientRequestOptions,
+  requestKey?: string,
+  jobId?: string,
 ): Promise<unknown> {
   const response = await mutateJson(
     `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}/run`,
     'POST',
     opts,
+    requestKey === undefined
+      ? undefined
+      : { requestKey, ...(jobId === undefined ? {} : { jobId }) },
   );
   return unwrapSchedulerResponse<unknown>(response);
 }

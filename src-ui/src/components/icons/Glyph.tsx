@@ -88,6 +88,10 @@ export const CameraGlyph = /* @__PURE__ */ glyph(
 export const ChartGlyph = /* @__PURE__ */ glyph(
   'M3 13V8m5 5V3m5 10V6M2 13.5h12',
 );
+/** A list with ticks: a Tasks view. `CheckGlyph` stays for done and selected. */
+export const ChecklistGlyph = /* @__PURE__ */ glyph(
+  'M2.5 4.5l1 1 2-2M2.5 9l1 1 2-2M7.5 4.5h6M7.5 9h6M7.5 12.5h6',
+);
 export const CheckGlyph = /* @__PURE__ */ glyph('m3 8 3.2 3.2L13 4.5');
 export const TrashGlyph = /* @__PURE__ */ glyph(
   'M2 4h12M6 4V2h4v2M3.33 4l.67 10h8l.67-10M6.67 6.67v4.66M9.33 6.67v4.66',

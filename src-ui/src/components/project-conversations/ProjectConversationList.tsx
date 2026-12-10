@@ -200,6 +200,9 @@ export function ProjectConversationList({
   // A page section is a real heading; inside the sidebar's navigation the
   // labels name their groups without adding to the page outline.
   const Heading = variant === 'page' ? 'h2' : 'span';
+  // The sidebar is narrow: its failures are the bare glyph row, as the
+  // sidebar's other lists say theirs, so the label keeps its words whole.
+  const failureMark = variant === 'sidebar' ? 'glyph' : undefined;
   const headingId = (section: string) =>
     `conversation-list-${variant}-${project.slug}-${section}`;
   return (
@@ -233,12 +236,9 @@ export function ProjectConversationList({
         ) : index.channels.isError ? (
           <ErrorState
             variant="compact"
-            title="Channels could not be loaded."
-            action={
-              <Button size="sm" onClick={index.channels.retry}>
-                Retry
-              </Button>
-            }
+            mark={failureMark}
+            title="Couldn't load channels"
+            onRetry={index.channels.retry}
           />
         ) : (
           <>
@@ -258,9 +258,12 @@ export function ProjectConversationList({
             {index.channels.unreadError && (
               <ErrorState
                 variant="compact"
-                title="Unread state could not be loaded."
+                mark={failureMark}
+                title="Couldn't load unread state"
                 action={
                   <Button
+                    variant="ghost"
+                    tone="link"
                     size="sm"
                     aria-label="Retry unread state"
                     onClick={index.channels.retryUnread}
@@ -286,12 +289,9 @@ export function ProjectConversationList({
           ) : index.tasks.isError ? (
             <ErrorState
               variant="compact"
-              title="Task rooms could not be loaded."
-              action={
-                <Button size="sm" onClick={index.tasks.retry}>
-                  Retry
-                </Button>
-              }
+              mark={failureMark}
+              title="Couldn't load task rooms"
+              onRetry={index.tasks.retry}
             />
           ) : taskRows.length === 0 ? (
             <Empty

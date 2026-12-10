@@ -26,12 +26,21 @@ export function useHeaderViewModel({
   const { user: authUser } = useAuth();
 
   const [showHelp, setShowHelp] = useState(false);
+  // The control the sidebar named as Help's opener, kept with the open state.
+  const [helpOpener, setHelpOpener] = useState<HTMLElement | null>(null);
   const [showOverflow, setShowOverflow] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   // The account menu moved to the sidebar footer (`SidebarAccountControl`);
   // its "Ask Station for help" row opens this header's menu, which keeps the
   // current view's prompts and Project-scoped chat target.
-  useEffect(() => subscribeHelpMenuRequests(() => setShowHelp(true)), []);
+  useEffect(
+    () =>
+      subscribeHelpMenuRequests((opener) => {
+        setHelpOpener(opener);
+        setShowHelp(true);
+      }),
+    [],
+  );
 
   const breadcrumb = getHeaderBreadcrumb(currentView);
   const userName = authUser?.name || authUser?.alias || 'User';
@@ -40,10 +49,14 @@ export function useHeaderViewModel({
   return {
     breadcrumb,
     showHelp,
+    helpOpener,
     showNotifications,
     showOverflow,
     userInitials,
-    closeHelp: () => setShowHelp(false),
+    closeHelp: () => {
+      setShowHelp(false);
+      setHelpOpener(null);
+    },
     closeNotifications: () => setShowNotifications(false),
     closeOverflow: () => setShowOverflow(false),
     openConnectionModal: openConnectionsModal,
@@ -55,7 +68,10 @@ export function useHeaderViewModel({
      * reads as doing nothing (#1552 review L3). The toolbar button that made a
      * toggle the right shape was removed in D1.
      */
-    openHelp: () => setShowHelp(true),
+    openHelp: () => {
+      setHelpOpener(null);
+      setShowHelp(true);
+    },
     /**
      * OPEN, not toggle (#2081). `useMenuTriggerToggle` decides between opening
      * and closing from the state the bell was in when it was PRESSED, and calls

@@ -142,8 +142,8 @@ export function PluginRegistryBootstrap() {
     const message =
       loadStatus.failure === 'bundle-load-failure' &&
       loadStatus.failedPluginNames.length
-        ? `Station could not load extensions: ${loadStatus.failedPluginNames.join(', ')}.`
-        : 'Station could not load extensions.';
+        ? `Couldn't load extensions: ${loadStatus.failedPluginNames.join(', ')}.`
+        : "Couldn't load extensions.";
     const noticeId = toastStore.show(
       message,
       undefined,

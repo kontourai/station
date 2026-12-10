@@ -1,5 +1,6 @@
 import {
   captureReturnFocus,
+  enterDismissLayer,
   restoreReturnFocus,
 } from '@kontourai/station-shared/return-focus';
 import {
@@ -19,7 +20,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../hooks/useMobileVisualViewport';
-import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../utils/focusable';
+import { tabStops, wrapTabFocus } from '../utils/focusable';
 import { ComposerTextarea } from './ComposerChoiceSummary';
 import { useDialogHistoryHost } from './DialogHistoryHost';
 import { registerDialogHistory } from './dialog-history';
@@ -462,9 +463,81 @@ export function ResponsiveDialogSurface({
     };
   }, [open]);
 
+  // A control that is disabled or removed while it holds focus (a primary
+  // button that goes off while its write is pending) strands focus on `body`,
+  // where this surface's Escape and Tab handlers never run. Keep focus in the
+  // dialog: when that happens, the panel takes it, and the feature may then
+  // move it somewhere better. The observer runs as a microtask, before the
+  // browser's own focus fix-up can drop focus to `body`.
+  useEffect(() => {
+    if (!open || preservedTextarea) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    let focusWithin = panel.contains(document.activeElement);
+    let lastFocused: Element | null = null;
+    const onFocusIn = (event: FocusEvent) => {
+      focusWithin = true;
+      lastFocused = event.target instanceof Element ? event.target : null;
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      if (
+        event.relatedTarget instanceof Node &&
+        !panel.contains(event.relatedTarget)
+      ) {
+        focusWithin = false;
+      }
+    };
+    const keepFocusInside = () => {
+      const active = document.activeElement;
+      const stranded =
+        !active ||
+        active === document.body ||
+        (panel.contains(active) && active.matches(':disabled'));
+      // Focus last sat in a surface or dialog of its own opened from this one
+      // (a model picker, a menu): it returns focus to its own opener when it
+      // closes, so this one leaves it be. `closest` still walks a removed
+      // subtree, so a nested dialog that just unmounted is recognised.
+      const nested = lastFocused?.closest('[data-surface], [role="dialog"]');
+      if (nested && nested !== panel) return;
+      if (stranded && focusWithin) panel.focus();
+    };
+    panel.addEventListener('focusin', onFocusIn);
+    panel.addEventListener('focusout', onFocusOut);
+    const observer = new MutationObserver(keepFocusInside);
+    observer.observe(panel, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['disabled', 'hidden', 'inert'],
+    });
+    return () => {
+      panel.removeEventListener('focusin', onFocusIn);
+      panel.removeEventListener('focusout', onFocusOut);
+      observer.disconnect();
+    };
+  }, [open, preservedTextarea]);
+
+  // While open, this surface is a layer: a menu opened inside it is newer, and
+  // Escape goes to the newest layer first. A layout effect, so the surface is
+  // registered before a menu that mounts open in the same commit registers its
+  // own layer in a passive effect.
+  const dismissLayerRef = useRef<ReturnType<typeof enterDismissLayer> | null>(
+    null,
+  );
+  useLayoutEffect(() => {
+    if (!open || !dismissible) return;
+    const layer = enterDismissLayer();
+    dismissLayerRef.current = layer;
+    return () => {
+      layer.leave();
+      dismissLayerRef.current = null;
+    };
+  }, [open, dismissible]);
+
   const containFocus = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented) return;
     if (event.key === 'Escape' && dismissible) {
+      if (dismissLayerRef.current && !dismissLayerRef.current.isTop()) return;
       event.preventDefault();
       event.stopPropagation();
       onClose();
@@ -477,9 +550,7 @@ export function ResponsiveDialogSurface({
     // Escape above still dismisses from a portaled child that leaves it
     // unhandled, as it did before Tab containment learned about portals.
     if (!panel?.contains(event.target as Node)) return;
-    const controls = Array.from(
-      panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-    ).filter((element) => !element.hasAttribute('disabled'));
+    const controls = tabStops(panel);
     if (!controls.length) {
       event.preventDefault();
       panel.focus();
