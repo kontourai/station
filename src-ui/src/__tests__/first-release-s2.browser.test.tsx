@@ -522,7 +522,10 @@ test.each([1440, 390])(
           await page.getByLabel('Loading tool servers').waitFor();
           await capture('tool-list-loading');
           await scene('list-error', toolList);
-          await submitScreenshot('tool-list-error', /reach your tool servers/);
+          await submitScreenshot(
+            'tool-list-error',
+            "Couldn't load tool servers",
+          );
           await scene('base', toolList);
           const search = page.getByRole('searchbox', {
             name: 'Search tool servers',
