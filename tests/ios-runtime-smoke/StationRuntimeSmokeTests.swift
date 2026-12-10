@@ -54,7 +54,11 @@ final class StationRuntimeSmokeTests: XCTestCase {
         XCTAssertTrue(scrollUntilHittable(cardAddress, in: app))
         cardAddress.tap()
         RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-        XCTAssertTrue(cardAddress.isHittable)
+        // The first keyboard's slide-to-type introduction can cover the
+        // focused field; it is the simulator's, not Station's.
+        dismissTypingIntroIfPresent(in: app)
+        XCTAssertTrue(cardAddress.isHittable,
+                      "The focused Station address is covered. Accessibility hierarchy:\n\(app.debugDescription)")
         assertContained(cardAddress.frame, within: appFrame, label: "focused card Station address")
         assertContained(cameraSteps.frame, within: appFrame, label: "focused Camera app steps")
         XCTAssertEqual(cameraSteps.frame.origin.x, stepsFrame.origin.x, accuracy: 1)
@@ -223,6 +227,18 @@ final class StationRuntimeSmokeTests: XCTestCase {
         }
     }
 
+    /// A fresh simulator's first keyboard shows a one-time slide-to-type
+    /// introduction over itself, which can cover a focused field near the
+    /// keyboard. It appears shortly after the keyboard, so wait briefly.
+    private func dismissTypingIntroIfPresent(in app: XCUIApplication, wait: TimeInterval = 2) {
+        let intro = app.otherElements["UIContinuousPathIntroductionView"]
+            .buttons["Continue"]
+        if (intro.exists || (wait > 0 && intro.waitForExistence(timeout: wait))) && intro.isHittable {
+            intro.tap()
+            _ = intro.waitForNonExistence(timeout: 2)
+        }
+    }
+
     /// Closes the keyboard so controls below it can be tapped again. A fresh
     /// simulator's first keyboard shows a one-time slide-to-type introduction
     /// over itself, so that goes first. WKWebView's Previous/Next/Done
@@ -231,11 +247,7 @@ final class StationRuntimeSmokeTests: XCTestCase {
     /// If the keyboard still stays, the next hittability check says so.
     private func dismissKeyboardIfPresent(in app: XCUIApplication) {
         guard app.keyboards.count > 0 else { return }
-        let intro = app.otherElements["UIContinuousPathIntroductionView"]
-            .buttons["Continue"]
-        if intro.exists && intro.isHittable {
-            intro.tap()
-        }
+        dismissTypingIntroIfPresent(in: app, wait: 0)
         let toolbarDone = app.toolbars.buttons["Done"]
         let accessoryDone = app.buttons.matching(
             NSPredicate(format: "label == %@", "Done")
