@@ -216,7 +216,7 @@ because Station could not observe the folder's last uncommitted state.
 When the path holds something other than the chat's worktree, `leaveFolder`
 allows discarding only its branch at the head shown. The contents and Git's
 worktree record stay. This includes a checkout on another branch or a
-detached checkout. A branch used by a rebase is kept. If another worktree
+detached checkout. A branch used by a rebase or bisect is kept. If another worktree
 checks out the branch during deletion, Station restores it at the recorded
 head while the ref is still absent. `expectedAbsent` clears an empty record
 after Station rechecks that the folder, Git's record, branch and a pending

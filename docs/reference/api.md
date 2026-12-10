@@ -248,7 +248,7 @@ or is checked out elsewhere. A retry can finish when the worktree is already
 gone. It records why Station kept the branch in `branchKept`. When a checkout
 starts during ref deletion,
 Station restores the ref at the recorded head if it is still absent. A branch
-used for a rebase is kept even if its checkout folder is offline.
+used for a rebase or bisect is kept even if its checkout folder is offline.
 
 Send `leaveFolder: true` with `expectedHead` from a `folder-not-worktree`
 inspection. Omit `expectedHead` if that inspection has `head: null`.

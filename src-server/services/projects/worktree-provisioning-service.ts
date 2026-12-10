@@ -387,11 +387,11 @@ export async function registeredWorktreeContainsSubmodules(
   );
 }
 
-/** Git stores the branch name here while a rebase has detached HEAD. */
-async function branchIsRebasing(
+/** A detached HEAD can still be using a branch for rebase or bisect. */
+async function detachedBranchUse(
   repository: LiveRepository,
   ref: string,
-): Promise<boolean> {
+): Promise<'rebase-in-progress' | 'bisect-in-progress' | undefined> {
   const linked = await worktreeRecordDirectories(repository.commonDir);
   for (const gitDir of new Set([
     repository.gitDir,
@@ -408,10 +408,16 @@ async function branchIsRebasing(
         join(path, 'head-name'),
         8 * 1024,
       );
-      if (head?.toString('utf8').trimEnd() === ref) return true;
+      if (head?.toString('utf8').trimEnd() === ref) return 'rebase-in-progress';
     }
+    const bisect = await readSmallRegularFile(
+      join(gitDir, 'BISECT_START'),
+      8 * 1024,
+    );
+    if (bisect && `refs/heads/${bisect.toString('utf8').trimEnd()}` === ref)
+      return 'bisect-in-progress';
   }
-  return false;
+  return undefined;
 }
 
 /** #4771: why a discard keeps the Session's branch, or `undefined`. */
@@ -1451,7 +1457,9 @@ export class WorktreeProvisioningService {
               ? 'The worktree was removed. Its branch changed during cleanup and was kept.'
               : branch.kept === 'rebase-in-progress'
                 ? 'The worktree was removed. Git kept the branch for a rebase in progress.'
-                : 'The worktree was removed. Its branch was kept because another folder has it checked out.',
+                : branch.kept === 'bisect-in-progress'
+                  ? 'The worktree was removed. Git kept the branch for a bisect in progress.'
+                  : 'The worktree was removed. Its branch was kept because another folder has it checked out.',
         };
     } finally {
       await worktree.dispose();
@@ -2095,8 +2103,8 @@ export class WorktreeProvisioningService {
   > {
     const gitDir = ['--git-dir', repository.commonDir];
     const ref = `refs/heads/${metadata.branch}`;
-    if (await branchIsRebasing(repository, ref))
-      return { removed: false, kept: 'rebase-in-progress' };
+    const inUse = await detachedBranchUse(repository, ref);
+    if (inUse) return { removed: false, kept: inUse };
     const deleted = await this.git.run(
       [...gitDir, 'update-ref', '--no-deref', '-d', ref, tip],
       { allowCodes: [0, 1, 128] },
@@ -2136,8 +2144,8 @@ export class WorktreeProvisioningService {
           (await this.sessionWorktreeLocation(metadata)).shape === 'directory')
       ) {
         kept = 'checked-out-elsewhere';
-      } else if (await branchIsRebasing(repository, ref)) {
-        kept = 'rebase-in-progress';
+      } else {
+        kept = await detachedBranchUse(repository, ref);
       }
     } catch (error) {
       await restoreIfAbsent();

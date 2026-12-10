@@ -366,9 +366,11 @@ export function SessionContextRows({
               ? 'Discarded. Its branch was kept because another folder has it checked out.'
               : settlement.evidence.branchKept === 'rebase-in-progress'
                 ? 'Discarded. Its branch was kept for a rebase in progress.'
-                : settlement.evidence.leftFolder
-                  ? 'Discarded. The folder at its path was left as it was.'
-                  : 'Worktree discarded'}
+                : settlement.evidence.branchKept === 'bisect-in-progress'
+                  ? 'Discarded. Its branch was kept for a bisect in progress.'
+                  : settlement.evidence.leftFolder
+                    ? 'Discarded. The folder at its path was left as it was.'
+                    : 'Worktree discarded'}
           </span>
           {discardedAt && discardedAgo ? (
             <time

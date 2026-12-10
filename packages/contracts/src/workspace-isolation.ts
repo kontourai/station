@@ -171,9 +171,13 @@ export interface WorktreeOutputSettlementEvidence {
    * `discarded`: why the branch was kept: it gained a commit after the head
    * was recorded (`moved`), or another checkout has it checked out
    * (`checked-out-elsewhere`). A detached rebase can still need the branch
-   * (`rebase-in-progress`), even if the worktree folder is offline.
+   * (`rebase-in-progress` or `bisect-in-progress`), even if the folder is offline.
    */
-  branchKept?: 'moved' | 'checked-out-elsewhere' | 'rebase-in-progress';
+  branchKept?:
+    | 'moved'
+    | 'checked-out-elsewhere'
+    | 'rebase-in-progress'
+    | 'bisect-in-progress';
   /** `kept`: the branch the base ref named when it was checked. */
   baseBranch?: string;
   /** `cleaned-up-without-decision`: the Session's terminal state. */
