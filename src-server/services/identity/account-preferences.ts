@@ -425,8 +425,45 @@ export class AccountPreferencesStore {
       if (Object.keys(additional).length > 0)
         approvalPatch.interactiveApprovalModes = additional;
     }
+    if (
+      patch.interruptions &&
+      Object.keys(patch).some(
+        (key) => key !== 'interruptions' && key !== 'snoozeShortcuts',
+      )
+    ) {
+      const current = this.readInterruptions(owner).values.interruptions;
+      if (
+        !(onlyMissing && current) &&
+        !isInterruptionChoices(
+          mergeInterruptionChoices(current, patch.interruptions),
+        )
+      )
+        throw new InvalidAccountPreferencesError();
+    }
     // Each document is mutated under its own lock, and only when the patch
     // names one of its keys; a read-only side is read, never rewritten.
+    const main =
+      Object.keys(mainPatch).length === 0
+        ? mainDocument.parse(readJsonFile(this.path(owner), EMPTY, limits))
+        : await mutateJsonFile(
+            this.path(owner),
+            EMPTY as { schemaVersion: 1; values: StoredValues },
+            (raw) => {
+              const current = mainDocument.parse(raw);
+              if (
+                !onlyMissing &&
+                Object.hasOwn(mainPatch, 'modelPickerPreferences') &&
+                expectedRevision !==
+                  preferenceRevision(current.values.modelPickerPreferences)
+              )
+                throw new AccountPreferencesConflictError();
+              return mainDocument.parse({
+                schemaVersion: 1,
+                values: applyPatch(current.values, mainPatch, onlyMissing),
+              });
+            },
+            limits,
+          );
     const interruptions =
       patch.interruptions === undefined && patch.snoozeShortcuts === undefined
         ? this.readInterruptions(owner)
@@ -456,28 +493,6 @@ export class AccountPreferencesStore {
               return interruptionsDocument.parse({
                 schemaVersion: 1,
                 values: applyPatch(current, changes, onlyMissing),
-              });
-            },
-            limits,
-          );
-    const main =
-      Object.keys(mainPatch).length === 0
-        ? mainDocument.parse(readJsonFile(this.path(owner), EMPTY, limits))
-        : await mutateJsonFile(
-            this.path(owner),
-            EMPTY as { schemaVersion: 1; values: StoredValues },
-            (raw) => {
-              const current = mainDocument.parse(raw);
-              if (
-                !onlyMissing &&
-                Object.hasOwn(mainPatch, 'modelPickerPreferences') &&
-                expectedRevision !==
-                  preferenceRevision(current.values.modelPickerPreferences)
-              )
-                throw new AccountPreferencesConflictError();
-              return mainDocument.parse({
-                schemaVersion: 1,
-                values: applyPatch(current.values, mainPatch, onlyMissing),
               });
             },
             limits,

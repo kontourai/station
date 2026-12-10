@@ -842,6 +842,26 @@ describe('interruption and snooze preferences', () => {
     );
   });
 
+  test('a stale model-picker revision leaves a companion interruption patch unapplied', async () => {
+    const f = await fixture();
+    const response = await f.call(
+      {
+        modelPickerPreferences: {
+          favorites: [],
+          recents: [],
+          hidden: [],
+          order: [],
+        },
+        interruptions: { mention: 'off' },
+      },
+      { 'If-Match': 'stale' },
+    );
+    expect(response.status).toBe(409);
+    expect((await (await f.call()).json()).data.values).not.toHaveProperty(
+      'interruptions',
+    );
+  });
+
   test('the new keys survive restart in a sibling while the strict legacy reader still accepts the main file', async () => {
     const f = await fixture();
     expect((await f.call({ theme: 'dark' })).status).toBe(200);
