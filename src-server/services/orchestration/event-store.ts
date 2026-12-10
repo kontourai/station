@@ -11825,14 +11825,9 @@ export class EventStore {
    * The latest (`order === 'DESC'`) or first (`'ASC'`) row matching
    * `methodFilter` for each requested `(threadId, turnId)` pair — mirrors
    * {@link latestTerminalEventForTurn} and {@link turnStartedEvent}, batched
-   * by joining requested native/invocation identities before ranking,
-   * chunked at {@link EVENT_STORE_BATCH_CHUNK_SIZE} pairs. Two-phase and
-   * payload-deferred like the method-ranked query. (The planner satisfies it
-   * via `idx_events_history_projection (thread_id, method)` plus bloom
-   * filters rather than the turn-sequence index — measured, not assumed; no
-   * `INDEXED BY` binds it.) Skips
-   * the query entirely when `pairs` is empty (the ordinary case: most reads
-   * request no turn-scoped facts at all).
+   * by looking up the winning row for each requested native/invocation identity
+   * before reading its payload. Runtime errors can also belong to the session
+   * itself, so they rank both scopes together.
    */
   private fetchTurnScopedEvent(
     pairs: ReadonlyArray<{
@@ -11853,23 +11848,36 @@ export class EventStore {
         pair.turnId,
         pair.invocationId ?? null,
       ]);
-      const rows = this.db
-        .prepare(
-          `WITH requested(thread, native, invocation) AS (VALUES ${valuesPlaceholders}), ranked AS (
-             SELECT event.rowid AS rid, requested.thread AS selected_thread, requested.native AS selected_native, requested.invocation AS selected_invocation,
-               ROW_NUMBER() OVER (PARTITION BY requested.thread, requested.native, requested.invocation ORDER BY sequence ${order}) AS rn
-             FROM orchestration_events AS event JOIN requested
-               ON event.thread_id = requested.thread AND (
-                 (event.turn_id = requested.native AND (requested.invocation IS NULL OR json_extract(event.payload, '$.invocationId') = requested.invocation
-                   OR (event.method = 'turn.aborted' AND json_extract(event.payload, '$.invocationId') IS NULL AND json_extract(event.payload, '$.recoveryTerminal') = 1)))
-                 ${includeSessionErrors ? "OR (event.turn_id IS NULL AND json_extract(event.payload, '$.invocationId') IS NULL)" : ''}
+      const invocationMatches = `(requested.invocation IS NULL OR json_extract(candidate.payload, '$.invocationId') = requested.invocation
+        OR (candidate.method = 'turn.aborted' AND json_extract(candidate.payload, '$.invocationId') IS NULL AND json_extract(candidate.payload, '$.recoveryTerminal') = 1))`;
+      const requested = `requested(thread, native, invocation) AS (VALUES ${valuesPlaceholders})`;
+      const winners = includeSessionErrors
+        ? `ranked AS (
+             SELECT candidate.rowid AS rid, requested.thread, requested.native, requested.invocation,
+               ROW_NUMBER() OVER (PARTITION BY requested.thread, requested.native, requested.invocation ORDER BY candidate.sequence ${order}) AS rn
+             FROM orchestration_events AS candidate JOIN requested
+               ON candidate.thread_id = requested.thread AND (
+                 (candidate.turn_id = requested.native AND ${invocationMatches})
+                 OR (candidate.turn_id IS NULL AND json_extract(candidate.payload, '$.invocationId') IS NULL)
                )
              WHERE ${methodFilter}
-           )
-           SELECT event.id, event.provider, event.thread_id, event.turn_id, event.method, event.payload, event.created_at, event.observed_at, event.sequence, event.global_sequence, ranked.selected_thread, ranked.selected_native, ranked.selected_invocation
-           FROM ranked
-           INNER JOIN orchestration_events AS event ON event.rowid = ranked.rid
-           WHERE ranked.rn = 1`,
+           ), winners AS (SELECT rid, thread, native, invocation FROM ranked WHERE rn = 1)`
+        : `winners AS (
+             SELECT requested.*, (
+               SELECT candidate.rowid
+               FROM orchestration_events AS candidate INDEXED BY idx_events_thread_turn_sequence
+               WHERE candidate.thread_id = requested.thread AND candidate.turn_id = requested.native
+                 AND ${methodFilter} AND ${invocationMatches}
+               ORDER BY candidate.sequence ${order} LIMIT 1
+             ) AS rid FROM requested
+           )`;
+      const rows = this.db
+        .prepare(
+          `WITH ${requested}, ${winners}
+           SELECT event.id, event.provider, event.thread_id, event.turn_id, event.method, event.payload, event.created_at, event.observed_at, event.sequence, event.global_sequence,
+             winners.thread AS selected_thread, winners.native AS selected_native, winners.invocation AS selected_invocation
+           FROM winners
+           INNER JOIN orchestration_events AS event ON event.rowid = winners.rid`,
         )
         .all(...values) as any[];
       for (const row of rows) {
@@ -17167,6 +17175,7 @@ export class EventStore {
       const result = new Map<string, OwnedSessionActivity>();
       const unique = [...new Set(parentIds)];
       const pending = this.pendingCascadeStops();
+      const activeByChild = new Map<string, boolean>();
       for (
         let offset = 0;
         offset < unique.length;
@@ -17203,7 +17212,11 @@ export class EventStore {
         const childIds = [
           ...new Set(
             relations
-              .filter((row) => row.child_id !== row.root_id)
+              .filter(
+                (row) =>
+                  row.child_id !== row.root_id &&
+                  !activeByChild.has(row.child_id),
+              )
               .map((row) => row.child_id),
           ),
         ];
@@ -17236,7 +17249,6 @@ export class EventStore {
             .map(mapPersistedSessionRow))
             sessions.set(session.threadId, session);
         }
-        const activeChildren = new Set<string>();
         for (const childId of childIds) {
           const current = facts.get(childId)!;
           const session = sessions.get(childId);
@@ -17261,11 +17273,11 @@ export class EventStore {
               (lifecycle !== 'queued' ||
                 purpose === 'retention' ||
                 activeTurnIdForEvents(childEvents) !== undefined));
-          if (
+          activeByChild.set(
+            childId,
             active &&
-            !isCascadeStopSettled(current, this.hasSessionBinding(childId))
-          )
-            activeChildren.add(childId);
+              !isCascadeStopSettled(current, this.hasSessionBinding(childId)),
+          );
         }
         for (const rootId of chunk) {
           const children = new Set(
@@ -17293,7 +17305,7 @@ export class EventStore {
           }
           let runningChildCount = 0;
           for (const childId of children) {
-            if (childId !== rootId && activeChildren.has(childId))
+            if (childId !== rootId && activeByChild.get(childId))
               runningChildCount++;
           }
           result.set(rootId, {
