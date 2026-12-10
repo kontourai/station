@@ -1900,6 +1900,17 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     origin: 'explicit',
     personalTokens: 'refused',
   },
+  // #6048: whether a typed address answers as this Station before a pairing
+  // code carries it. The handler admits whoever may create the code.
+  {
+    id: '/api/pairing/endpoint-check:POST:manage',
+    method: 'POST',
+    prefix: '/api/pairing/endpoint-check',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+    personalTokens: 'refused',
+  },
   ...[
     '/api/pairing/reachability/tailnet',
     '/api/pairing/reachability/tailnet/remove',
