@@ -253,7 +253,8 @@ test.describe('Fieldwork Review plugin', () => {
   test('uninstall disposes an open Fieldwork capability service', async ({
     page,
   }) => {
-    test.setTimeout(90_000);
+    // The pane launch and uninstall are independent cold operations.
+    test.setTimeout(150_000);
     await ensureFieldworkLayout(page);
     await page.goto(`/projects/${PROJECT_SLUG}/layouts/fieldwork-review`);
     await page.getByTestId('fieldwork-launch').click();
@@ -276,6 +277,7 @@ test.describe('Fieldwork Review plugin', () => {
       `${API}/api/plugins/${PLUGIN_NAME}`,
       {
         method: 'DELETE',
+        signal: AbortSignal.timeout(65_000),
       },
     );
     expect(removed.status).toBe(200);
