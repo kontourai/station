@@ -5861,7 +5861,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           station: conversationConnection,
           scope: requestAuthority ?? undefined,
           apiBase,
-          modelName: activeChatModelLabel ?? undefined,
+          modelLabel:
+            activeChatModelId && activeChatModelLabel
+              ? { id: activeChatModelId, name: activeChatModelLabel }
+              : undefined,
           poll: inspectorTab === 'usage',
           cachePreview: previewFlags.has('context-cache-inspector'),
         })

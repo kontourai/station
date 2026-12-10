@@ -40,7 +40,7 @@ interface ChatUsageSource extends ContextPercentageSource {
   account?: ChatUsageAccountBinding;
   threadId?: string;
   engineName?: string;
-  modelName?: string;
+  modelLabel?: { id: string; name: string };
   poll?: boolean;
   showContextCache?: boolean;
 }
@@ -199,7 +199,7 @@ export function ChatDetailsUsage() {
     account,
     threadId,
     engineName,
-    modelName,
+    modelLabel,
     liveUsage,
     apiBase,
     conversationId,
@@ -241,7 +241,7 @@ export function ChatDetailsUsage() {
           treeLoading={tree.isLoading}
           retryTree={() => void tree.refetch()}
           engineName={engineName}
-          modelName={modelName}
+          modelLabel={modelLabel}
           accountKind={account?.kind}
           hasContext={percentage !== null}
           sparse={sparse}

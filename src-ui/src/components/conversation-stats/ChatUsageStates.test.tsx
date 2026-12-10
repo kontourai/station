@@ -264,7 +264,7 @@ test.each([false, true])(
     });
     mount({
       account: { kind: 'model', id: 'bedrock-work' },
-      modelName: 'Claude Sonnet',
+      modelLabel: { id: 'sonnet', name: 'Claude Sonnet' },
     });
     expect(screen.getByText('23% full')).toBeTruthy();
     expect(

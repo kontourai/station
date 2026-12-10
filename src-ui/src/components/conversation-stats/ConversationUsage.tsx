@@ -58,7 +58,7 @@ export function ConversationUsage({
   treeError,
   retryTree,
   engineName,
-  modelName,
+  modelLabel,
   accountKind,
   hasContext = false,
   sparse = false,
@@ -69,7 +69,7 @@ export function ConversationUsage({
   treeError?: unknown;
   retryTree: () => void;
   engineName?: string;
-  modelName?: string;
+  modelLabel?: { id: string; name: string };
   accountKind?: 'subscription' | 'model';
   hasContext?: boolean;
   sparse?: boolean;
@@ -113,7 +113,9 @@ export function ConversationUsage({
   const treeTotal = tree?.total.tokens.totalTokens;
   const hasSplit = measuredSegments.length > 0;
   const modelIds = Object.keys(stats.modelStats ?? {});
-  const singleModel = modelIds.length === 1 && (modelName ?? modelIds[0]);
+  const singleModel =
+    modelIds.length === 1 &&
+    (modelLabel?.id === modelIds[0] ? modelLabel.name : modelIds[0]);
   const missing = [
     !hasContext && 'Context size',
     !hasSplit && !byEngine && 'Tokens',

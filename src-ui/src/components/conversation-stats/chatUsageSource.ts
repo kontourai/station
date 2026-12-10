@@ -15,7 +15,7 @@ export function chatUsageSource({
   station,
   scope,
   apiBase,
-  modelName,
+  modelLabel,
   poll,
   cachePreview,
 }: {
@@ -26,7 +26,7 @@ export function chatUsageSource({
   station?: StationConnection | null;
   scope?: ApiRequestScope;
   apiBase: string;
-  modelName?: string;
+  modelLabel?: { id: string; name: string };
   poll: boolean;
   cachePreview: boolean;
 }) {
@@ -67,7 +67,7 @@ export function chatUsageSource({
     threadId: session?.threadId ?? chat.currentSessionId,
     engineName:
       engine?.name ?? (session ? displayProvider(session) : undefined),
-    modelName,
+    modelLabel,
     poll,
     showContextCache:
       cachePreview &&
