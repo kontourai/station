@@ -1,0 +1,37 @@
+{
+  "revision": "6520952796dc384b1dbefdca2584592a20dba679",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the UI sender cited by this decision. Its application error callback carries the reason for a definite refusal. The request still uses the same orchestration route and execution target.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the composer and reader boundary against the modal and shared sender diff. New Chat resolves inherited permissions from the Agent list it already owns. The callback reports a refusal reason only when delivery is settled.","inputs":["docs/architecture/module-map.md","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked foreground dispatch settlement. A definitely unsent message can expose its error to the form owner. Uncertain delivery retains the existing indeterminate notification and outbox behavior.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced inherited permission reset to the Agent catalog already supplied to New Chat. The pending draft still carries the reason for a verified refusal. An uncertain send still reports that the chat should be checked before another send.","inputs":["docs/design/chat-composer.md","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the New Chat change against the Agent and engine-picker flow. The approval calculation uses the picker catalog supplied to the modal. The readiness and repair routes still own their existing status and actions.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the send admission branches against the queue contract. The additional error argument is restricted to a definitely unsent message. The indeterminate branch keeps its existing callback and outbox handling.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked startup approval resolution. Agent catalog ownership moved to the caller of the shared resolver. It still uses the same Agent, Project, account and Station defaults and managed policy.","inputs":["docs/design/settings-architecture.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked the application send callback against the slash command and queued send guidance. The change only carries a definite refusal reason to the UI form. Command requests and target selection are unchanged.","inputs":["docs/guides/commands.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the sender at the invocation boundary. Its internal form callback can carry the transport error on a definitive refusal. No request, receipt, error envelope or public contract type changed.","inputs":["docs/reference/contracts.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the SDK-facing request and error handling. The UI uses the existing error metadata to relay a definite refusal internally. The SDK entrypoints and response types are unchanged.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced the Session send and receipt paths. The renderer conveys a reason when delivery was ruled out and keeps the existing uncertain delivery signal. The route and its response contract are unchanged.","inputs":["docs/reference/session-api.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked visual skill starts through the shared sender. The definitive refusal reason is an internal composer result. Skill inputs, execution and receipt handling are unchanged.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the steps after starting a draft. New Chat uses its existing Agent inventory when deciding which permissions carry forward. The same visible draft recovery and chat notice rules apply.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Reviewed the application sender cited for foreground integration. The change keeps the existing SDK call and error semantics. Only the app callback for a definitely unsent message includes the reason.","inputs":["packages/sdk/README.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked the New Chat delta against the historical control layout in this capture. Sourcing inherited permissions from the existing Agent catalog changes no control shown in this image.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked the same draft surface against this capture. The approval calculation now reads the list already supplied to New Chat. The depicted picker and controls remain accurate.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

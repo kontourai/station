@@ -103,6 +103,7 @@ export interface OverflowAction {
    * on a fine pointer only: a keyboard hint on a touch screen is noise.
    */
   shortcut?: string;
+  ariaKeyShortcuts?: string;
   onSelect: (trigger: HTMLElement) => void;
 }
 
@@ -621,7 +622,7 @@ export function ActionOverflowMenu({
             }
             aria-keyshortcuts={
               action.shortcut && !sheet
-                ? ariaShortcut(action.shortcut)
+                ? (action.ariaKeyShortcuts ?? ariaShortcut(action.shortcut))
                 : undefined
             }
             onClick={(event) => {
