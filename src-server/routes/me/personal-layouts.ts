@@ -51,6 +51,7 @@ import {
   PersonalBoardAuthoringRequired,
   PersonalBoardMoveConflict,
   PersonalLayoutConflictError,
+  PersonalLayoutOrderError,
   PersonalLayoutService,
   ProjectLayoutRefusedError,
   personalLayoutOwner,
@@ -176,9 +177,14 @@ export interface PersonalLayoutRouteDeps {
   ) => ResolvedCatalogLayout | undefined;
 }
 
+/** #5463: the person's app order, first first; at most the list bound. */
+const layoutOrderSchema = z
+  .object({ slugs: z.array(z.string().min(1).max(200)).max(500) })
+  .strict();
+
 /**
- * The typed refusal `POST /layouts/from-plugin-pane` and
- * `POST /layouts/from-plugin-layout` answer while their preview is off.
+ * The typed refusal the Plugin apps routes (`from-plugin-pane`,
+ * `from-plugin-layout`, `reorder`) answer while the `pane-apps` preview is off.
  */
 const PANE_APPS_PREVIEW_DISABLED = {
   success: false,
@@ -465,6 +471,37 @@ export function createPersonalLayoutRoutes(
           );
       }
       return c.json({ success: true, data: visible });
+    }),
+  );
+
+  // #5463: Move up / Move down on an Apps row stores the person's order.
+  // POST beside `/layouts`, whose other POSTs all carry a suffix after the
+  // slug, so a Board named "reorder" stays addressable.
+  app.post(
+    '/layouts/reorder',
+    validate(layoutOrderSchema),
+    withOwner(async (c, owner) => {
+      if (deps.paneAppsEnabled?.() !== true)
+        return c.json(PANE_APPS_PREVIEW_DISABLED, 404);
+      try {
+        const ordered = await service.reorder(owner, getBody(c).slugs);
+        return c.json({
+          success: true,
+          data: ordered.map((item) => item.slug),
+        });
+      } catch (error) {
+        if (!(error instanceof PersonalLayoutOrderError)) throw error;
+        return c.json(
+          {
+            success: false,
+            // A fixed sentence: the service's reason can name a slug the
+            // caller sent, and a route does not echo it back.
+            error: 'That order names an app twice, or one you do not have.',
+            code: 'invalid_order',
+          },
+          400,
+        );
+      }
     }),
   );
 

@@ -387,6 +387,15 @@ knowledge, required tool servers), the `capabilities` it declares in plain
 words, where its screen runs and where it can open. Station lists only what the
 manifest declares; it cannot see which SDK hooks your code calls.
 
+With the preview on, an app's row in the sidebar has the app's menu: **Open**,
+**Open beside chat**, **Add to a project as a view…** for a plugin that brings
+a layout, **Move up** and **Move down**, **Rename**, **About** (the plugin in
+**Apps › Library**) and **Remove…**, which removes the person's Board and
+leaves the plugin installed. The app's screen names the app before its tabs,
+and a chat its code opens with `useSendToChat` or `useLaunchChat` is labelled
+**Sent from** the app. That screen has no project, so it shows no layout
+prompt actions.
+
 ### Legacy root manifest
 
 Station still loads a manifest without `$schema`, with its fields at the root.

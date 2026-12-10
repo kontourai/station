@@ -2106,6 +2106,17 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
       origin: 'explicit',
     }),
   ),
+  ...READ_METHODS.map(
+    (method): PairingScopeRouteRule => ({
+      id: '/api/projects/:slug/worktrees/sizes:orchestration-read',
+      method,
+      prefix: '/api/projects/:slug/worktrees/sizes',
+      exact: true,
+      accountBoundPerson: true,
+      scope: PAIRING_SCOPE_ORCHESTRATION_READ,
+      origin: 'explicit',
+    }),
+  ),
   // Downloading the public agent registry makes this Station reach out to
   // the network on request, so it takes the same operate tier as the re-check.
   {
@@ -4186,6 +4197,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // caller's own Boards, from a plugin the caller can see; it reads no other
     // person's or Station's data.
     { method: 'POST', path: '/api/me/layouts/from-plugin-layout' },
+    // #5463 stores the order of the caller's own Boards, keyed by the
+    // caller; it reads no other person's or Station's data.
+    { method: 'POST', path: '/api/me/layouts/reorder' },
     { method: 'PUT', path: '/api/projects/:slug/layout-policy' },
     // #5066 whether the Project's Tasks watch the pull requests they keep. It
     // writes one Project setting; the runtime Project guard admits only the
@@ -5102,6 +5116,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
       path: '/api/orchestration/sessions/:threadId/worktree-settlement',
     },
     { method: 'GET', path: '/api/projects/:slug/worktrees' },
+    { method: 'GET', path: '/api/projects/:slug/worktrees/sizes' },
     // Immutable experience history uses the same Session read authority;
     // the reader also authorizes every historical thread before publication.
     {

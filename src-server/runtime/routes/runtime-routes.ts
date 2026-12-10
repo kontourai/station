@@ -143,6 +143,7 @@ import {
 } from '../../security/station-control-request-authority.js';
 import { proposingTurnId } from '../../services/automation/automation-proposals.js';
 import { AutomationStore } from '../../services/automation/automation-store.js';
+import { bindGitHubNewItemsPreview } from '../../services/automation/github-poll.js';
 import {
   type BrowserProjectAuthorizer,
   createBrowserOperatorAuthorizer,
@@ -1049,6 +1050,7 @@ import {
 } from '../../services/projects/project-s3-sources.js';
 import type { ProjectService } from '../../services/projects/project-service.js';
 import { resolveProjectWorkspacePath } from '../../services/projects/project-workspace-path.js';
+import { createProjectWorktreeSizer } from '../../services/projects/project-worktree-sizes.js';
 import type { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
 import { orchestrationSessionWorkspaceDirectory } from '../../services/projects/session-workspace-directory.js';
 import { createTaskBasisAppReadModule } from '../../services/projects/task-basis-app-read-module.js';
@@ -1222,6 +1224,7 @@ import {
   sanitizedTransportError,
 } from '../../utils/outward-error.js';
 import { expandTilde, safeHomeDirectory } from '../../utils/paths.js';
+import { createWorktreeFilesystemBudget } from '../../utils/worktree-fs-budget.js';
 import {
   createRequestDelegationResolver,
   type RequestDelegationSources,
@@ -1703,6 +1706,7 @@ interface ConfigureRuntimeRoutesResult {
   kitLifecycleReady: Promise<void>;
   projectTaskRoomRuntime?: ProjectTaskRoomRuntime;
   projectRoomRuntime: { close(): Promise<void> };
+  stopWorktreeSizes?: () => void;
   /**
    * Where live-surface producers register (#90). Undefined on hosted or
    * multi-tenant deployments, where the routes are not mounted at all.
@@ -2027,6 +2031,10 @@ export function configureRuntimeRoutes(
     description:
       'Group a Project’s Tasks by what they need next, and choose per Project when Station notifies you. Checks each open pull request’s merge queue on GitHub.',
   });
+  const automationNewItemsPreview = bindGitHubNewItemsPreview(
+    context.featurePreviews,
+    isHostedTenantExecutionRequired(),
+  );
   const connectedClientPresence = new ClientConnectionPresence({
     record: (op) => connectedClientPresenceOps.add(1, { op }),
   });
@@ -3158,6 +3166,7 @@ export function configureRuntimeRoutes(
     '/api/orchestration/sessions/:threadId/goal',
     '/api/orchestration/sessions/:threadId/worktree-settlement',
     '/api/projects/:slug/worktrees',
+    '/api/projects/:slug/worktrees/sizes',
     '/integrations/:serverId/ui/:toolName/initial-result',
     '/tool-approval/:approvalId',
     '/api/shares',
@@ -4605,6 +4614,15 @@ export function configureRuntimeRoutes(
             canonicalTaskSourceMayRead(request, task.id),
           () => isRequestPrincipalCurrent(request),
         );
+      },
+      {
+        preview: context.featurePreviews.bind({
+          id: 'usage-by-agent',
+          label: 'Usage by agent',
+          description:
+            'Group recorded usage on this Station by the Agent that ran each turn.',
+        }),
+        listAgents: () => context.agentService.listAgents(),
       },
     ),
   );
@@ -8460,6 +8478,7 @@ export function configureRuntimeRoutes(
               context.projectService,
             ),
             // #5869: read at each proposal and each confirmation.
+            newItemsPreview: automationNewItemsPreview,
             stepsEnabled: () =>
               bindAutomationStepsPreview(context.featurePreviews).select({
                 enabled: () => true,
@@ -12798,7 +12817,43 @@ export function configureRuntimeRoutes(
     '.review-evidence-workspaces',
   );
   const projectWorktreeSettlements = context.worktreeOutputSettlements?.();
+  let stopWorktreeSizes: (() => void) | undefined;
   if (context.orchestrationEventStore && projectWorktreeSettlements) {
+    const filesystemBudget = createWorktreeFilesystemBudget();
+    const sessionId = (conversationId: string) =>
+      context.orchestrationService.currentConversationSessionId(conversationId);
+    const worktreeSizes = createProjectWorktreeSizer(filesystemBudget, (id) =>
+      context.orchestrationService.hasActiveTurn(sessionId(id)),
+    );
+    const keptWorktreeSizesPreview = context.featurePreviews.bind({
+      id: 'kept-worktree-sizes',
+      label: 'Kept worktree sizes',
+      description:
+        'Show how much disk each kept chat worktree uses. Station reads each folder to measure it.',
+    });
+    const unsubscribePreview = context.featurePreviews.subscribe(
+      (id, enabled) => {
+        if (id === 'kept-worktree-sizes' && !enabled) worktreeSizes.clear();
+      },
+    );
+    const unsubscribeTurns = context.eventBus.subscribe((frame) => {
+      if (frame.event !== SERVER_EVENTS.ORCHESTRATION_EVENT) return;
+      const event = frame.data?.event as
+        | { method?: unknown; threadId?: unknown }
+        | undefined;
+      if (
+        event?.method === 'turn.started' &&
+        typeof event.threadId === 'string'
+      ) {
+        worktreeSizes.cancelActiveTurn(event.threadId, sessionId);
+      }
+    });
+    stopWorktreeSizes = () => {
+      unsubscribePreview();
+      unsubscribeTurns();
+      worktreeSizes.stop();
+    };
+    context.orchestrationEventStore.onClosing(stopWorktreeSizes);
     context.app.route(
       '/api/projects',
       createProjectWorktreeRoutes({
@@ -12820,6 +12875,8 @@ export function configureRuntimeRoutes(
         authority: conversationReadAuthorityForRequest,
         current: isRequestPrincipalCurrent,
         canReachDiscard: (request) => !isAdmittedAccountBoundRequest(request),
+        sizesPreview: keptWorktreeSizesPreview,
+        worktreeSizes,
         canReadUnrecorded: (request) =>
           isPersonalHost &&
           conversationReadAuthorityForRequest(request).mode === 'personal' &&
@@ -12827,6 +12884,7 @@ export function configureRuntimeRoutes(
             getRuntimeAuthenticatedRequestPrincipal(request),
           ),
         readWorktrees: createProjectKeptWorktreeReader({
+          filesystemBudget,
           orchestrationService: context.orchestrationService,
           eventStore: context.orchestrationEventStore,
           settlements: projectWorktreeSettlements,
@@ -14848,6 +14906,7 @@ export function configureRuntimeRoutes(
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,
     projectOverviewPreview,
+    automationNewItemsPreview,
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }
       : {}),
@@ -15346,6 +15405,7 @@ export function configureRuntimeRoutes(
               },
               actionsUnavailable: () => automationActions?.unavailable(),
               stepsPreview: bindAutomationStepsPreview(context.featurePreviews),
+              newItemsPreview: automationNewItemsPreview,
               steppedEngine: composeSteppedEngine(context).check,
               // No action runtime (no event store): steps are unavailable.
               answerStep: async (input) =>
@@ -15672,6 +15732,7 @@ export function configureRuntimeRoutes(
     kitLifecycleReady,
     projectTaskRoomRuntime,
     projectRoomRuntime,
+    stopWorktreeSizes,
     liveSurfaceRegistry,
     taskRecordings,
     browserService,

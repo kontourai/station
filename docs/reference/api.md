@@ -137,7 +137,8 @@ Control callers receive a 404. The response is
   and operate scope. Account-bound devices have read access to this view.
   The folder state is `present`, `missing`, `unread`, or
   `not-checked` when Station reached the Git listing cap or could not find
-  the recorded repository.
+  the recorded repository. A permissions error verifying a registered
+  folder yields `unread`.
   It is newest first. Stopped Sessions still appear while their worktrees are
   kept. Task-owned, isolated delegated writer, and settled worktrees are excluded.
 - `unrecorded` contains `path`, `folderName`, and a nullable `branch` and
@@ -147,8 +148,9 @@ Control callers receive a 404. The response is
   checkouts containing the Station home or process working folder. It also
   excludes names used for reviews or provisioned worktrees. Both command
   paths must use only letters, combining marks, decimal digits, spaces,
-  `. _ + @ , = ~ : / -`, or backslashes on Windows. Other paths appear
-  without a copyable command.
+  `. _ + @ , = ~ : / -`, or backslashes on Windows. On Windows, the command
+  uses double quotes, adds a dot after a trailing backslash, and is
+  unavailable for UNC paths. Other unsafe paths also omit the command.
 - `repositories` gives each checked repository's `path`, `truncated` flag,
   and `unread` flag. Station checks up to 256 Git entries per repository. One
   failed repository read leaves its affected rows unreadable and the rest visible.
@@ -157,6 +159,28 @@ Control callers receive a 404. The response is
   it could not check all protected folders.
 
 Use the Session settlement route to inspect or discard a recorded worktree.
+Each list caller can wait up to eight seconds, after which the route returns
+503. Worktree path probes have a two-second deadline and are reused while
+outstanding. These probes share two filesystem slots with the size reader.
+
+`GET /api/projects/:slug/worktrees/sizes` has the same person-only Project
+and Session read checks. It returns a typed `feature_preview_disabled` 404
+before starting the worktree read when **Kept worktree sizes** is off. It
+returns cached results and queues only visible, verified kept folders.
+The response is
+`{success: true, data: {sizes: [{conversationId, size}], complete}}`.
+`size` is `measured` with `bytes` and `measuredAt`, `partial` with
+`atLeastBytes` and `stoppedBy` (`time`, `entries`, `other-device`, `changed`,
+`links-changed`, `link-limit`, or `directory-limit`), `unreadable`, or
+`not-measured` with a `reason` of `queued`, `turn-running`, `settling`, or `busy`.
+Every visible present or unread folder has an answer. A folder whose
+verification could not complete is `busy` unless it already has queued work
+waiting for the shared budget. `settling` means an earlier filesystem call
+is still outstanding. A person-triggered `?retry=1` rechecks partial,
+unreadable and busy results and can restart an idle measurement.
+`complete` is false while a reported folder is queued. The list read has
+five seconds and returns the same 503 as the list route when it fails.
+The request does not wait for the size reader.
 
 ### Session worktree settlement
 
@@ -2900,7 +2924,29 @@ resolved owner's store has the same 404 as an absent Board. Operations use the
 
 ### List My Boards
 
-`GET /api/me/layouts` returns `{success: true, data: layouts}` for that owner.
+`GET /api/me/layouts` returns `{success: true, data: layouts}` for that owner,
+in the order the owner stored (below); Boards not in it follow by slug.
+
+### Reorder my apps
+
+```http
+POST /api/me/layouts/reorder
+```
+
+```json
+{ "slugs": ["enterprise", "daily-brief", "notes"] }
+```
+
+Stores the order of the caller's own Boards, the rows of the sidebar's Apps
+section, and answers `{success: true, data: slugs}` in the new order. The order
+belongs to the caller alone and is kept beside the Boards, under
+`layouts/personal-order/`. A Board created later is listed after the ordered
+ones, and a deleted one drops out. A duplicate slug or one the caller does not
+hold answers 400 with `code: "invalid_order"` and keeps the stored order.
+Extra body fields answer 400. While the `pane-apps` Feature Preview is off, the
+route answers 404 with `code: "feature_preview_disabled"` and writes nothing.
+Hosts that serve it advertise the `personalAppOrder` capability flag. A Board
+whose slug is `reorder` stays addressable through `GET`, `PUT` and `DELETE`.
 
 ### Create a Board
 
@@ -4670,6 +4716,16 @@ an exact 7-, 14-, or 30-day Station-observation window. `days` defaults to 14;
 `cursor` advances the receipt drilldown without changing the aggregate.
 `localOnly=1` excludes configured peer Stations. The normal response is
 `{success: true, data: {window, rows, coverage, receipts, nextCursor?}}`.
+
+The `usage-by-agent` Feature Preview adds `groupBy=agent`, which reads this
+Station only. Attributed receipts and rows carry the public `agentId`. Receipts
+can also carry the recorded `agentName`.
+Rows use the current registry name when available, then the latest recorded name
+among the included receipts, then the Agent ID. The `agent:unattributed` row
+is labeled **Unattributed**. Agent rows retain reported and estimated cost buckets
+separately. When the preview is off, this grouping returns 404 with
+`code: 'feature_preview_disabled'`. This grouping omits `aggregateReceipts`
+from the response.
 
 The local aggregate selects at most 500 usage observations independently from
 the page. Source observation limits and the separate global 500-logical-receipt
@@ -7312,7 +7368,10 @@ refused with 400 rather than clamped, an unavailable ledger answers 503 with
 Feature Preview. Disabled previews return 404 with `feature_preview_disabled`,
 `previewId` and `settingsPath`, before opening the ledger. The `polls` projection
 reports last-poll time, cursor and coverage/failure outcome; `partial` means the
-GitHub page omitted additional runs and did not advance the cursor. A delivery
+GitHub page omitted additional runs and did not advance the cursor. Each
+stream's `nextDueAt` is worked out when the record is read, from the last look
+and the source's current interval, so a changed interval shows at once; a
+stopped stream has none. A delivery
 whose action is held by a limit reads `suppressed` with that reason. `outcome`
 is one of `AUTOMATION_DELIVERY_OUTCOMES`; `stopped` means a person stopped
 the turn the delivery started, while the wall budget, an engine failure, a

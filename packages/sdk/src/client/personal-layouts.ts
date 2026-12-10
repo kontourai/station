@@ -138,6 +138,25 @@ export async function addPluginLayoutApp(
   return (await unwrapOrThrow(response)) as LayoutConfig;
 }
 
+/**
+ * `POST /api/me/layouts/reorder` (#5463): stores the order of the caller's
+ * apps and answers every slug in its new order. Gate the call on the
+ * `personalAppOrder` capability.
+ */
+export async function reorderPersonalLayouts(
+  apiBase: string,
+  slugs: readonly string[],
+  opts?: ClientRequestOptions,
+): Promise<string[]> {
+  const response = await mutateJson(
+    `${apiBase}/api/me/layouts/reorder`,
+    'POST',
+    opts,
+    { slugs },
+  );
+  return (await unwrapOrThrow(response)) as string[];
+}
+
 /** One of the caller's apps named in the question before removing a plugin. */
 export interface PluginPaneAppBoard {
   slug: string;

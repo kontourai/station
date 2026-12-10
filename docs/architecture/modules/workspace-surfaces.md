@@ -1235,12 +1235,14 @@ The [personal routes](../../../src-server/routes/me/personal-layouts.ts) resolve
 request's authenticated principal. Behind the `pane-apps` preview,
 `POST /api/me/layouts/from-plugin-pane` adds a visible installed plugin pane
 that needs no project as one such Board, idempotently, recording
-`config.paneApp`, and
+`config.paneApp`.
 `POST /api/me/layouts/from-plugin-layout` does the same for an installed plugin
-layout that needs no repository (#5462). `GET .../from-plugin-pane/boards` and
-`POST .../from-plugin-pane/remove` name and delete the caller's unchanged pane
-apps after the plugin is removed
-([helper](../../../src-server/services/layouts/plugin-pane-app-boards.ts)). Agent tools can list,
+layout that needs no repository (#5462), and `POST /api/me/layouts/reorder`
+stores the order the caller's Boards list in, per person, beside them (#5463).
+`GET .../from-plugin-pane/boards` and `POST .../from-plugin-pane/remove` name
+and delete the caller's unchanged pane apps after the plugin is removed
+([helper](../../../src-server/services/layouts/plugin-pane-app-boards.ts)).
+Agent tools can list,
 read and propose through
 [dedicated tools](../../../src-server/tools/station-control-personal-board-tools.ts)
 and the canonical SDK transport. Agent-originated requests cannot publish.

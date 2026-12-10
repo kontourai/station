@@ -1340,6 +1340,37 @@ const CONSUMED_FLAGS: Record<
     });
     return response.status === 201;
   },
+  // POST /api/me/layouts/reorder stores the caller's app order, with the
+  // Plugin apps preview on, and the list answers in it.
+  personalAppOrder: async () => {
+    const home = makeTempDir('app-order-flag-');
+    const routes = createPersonalLayoutRoutes(
+      ownedLayoutStore(new FileStorageAdapter(home)),
+      {
+        resolvePrincipal: () => humanPrincipal('test', 'owner', 'Owner'),
+        listAgents: async () => [],
+        paneAppsEnabled: () => true,
+      },
+    );
+    const post = (path: string, body: unknown) =>
+      routes.request(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    await post('/layouts', { slug: 'alpha', name: 'Alpha' });
+    await post('/layouts', { slug: 'bravo', name: 'Bravo' });
+    const response = await post('/layouts/reorder', {
+      slugs: ['bravo', 'alpha'],
+    });
+    const listed = (await (await routes.request('/layouts')).json()) as {
+      data: Array<{ slug: string }>;
+    };
+    return (
+      response.status === 200 &&
+      listed.data.map((item) => item.slug).join() === 'bravo,alpha'
+    );
+  },
   // GET /api/me/layouts/from-plugin-pane/boards names an app Add to my apps
   // made, and POST /api/me/layouts/from-plugin-pane/remove takes it away.
   pluginPaneAppRemoval: async () => {
@@ -1533,6 +1564,7 @@ describe('consumed capability flags match what their routes serve', () => {
     pluginAgentEngines: { personal: true, hosted: true },
     pluginRegistryAgentEngines: { personal: true, hosted: true },
     pluginPaneApps: { personal: true, hosted: true },
+    personalAppOrder: { personal: true, hosted: true },
     pluginLayoutApps: { personal: true, hosted: true },
     pluginPaneAppRemoval: { personal: true, hosted: true },
   };

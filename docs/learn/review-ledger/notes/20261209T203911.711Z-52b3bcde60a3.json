@@ -1,0 +1,7 @@
+{
+  "revision": "21155ad507ebf906931a3ec16fc9cfdd7e4bc963",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the automation paragraphs against the contract: GITHUB_NEW_ITEM_EVENTS and githubNewItemRequiredFields, poll record streams with AUTOMATION_POLL_STREAM_REASONS and the most severe overall outcome, repository ignoring case for every type, and the untrusted-marks-unavailable start failure on a failed delivery.","inputs":["docs/reference/contracts.md","packages/contracts/src/automation.ts","src-server/services/automation/__tests__/automation-intent.test.ts","src-server/services/automation/automation-intent.ts"]}
+  ]
+}

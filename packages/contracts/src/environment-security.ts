@@ -1334,6 +1334,11 @@ export interface StationCapabilityFlags {
    * plugin's layout that needs no project as the caller's own app.
    */
   pluginLayoutApps?: boolean;
+  /**
+   * #5463: `POST /api/me/layouts/reorder` stores the order of the caller's
+   * apps, which `GET /api/me/layouts` then lists in.
+   */
+  personalAppOrder?: boolean;
   peerChatTunnelV1?: boolean;
   delegationLocalConversationV1?: boolean;
   /**
