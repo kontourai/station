@@ -236,6 +236,7 @@ describe('approvals on a cached paint', () => {
             state: 'running',
             needsApproval: true,
             approvalId: 'req-live',
+            allowedDecisions: approvalDecisions(),
             approvalThreadId: 'held-child',
             approvalEventId: 'evt-live',
           },

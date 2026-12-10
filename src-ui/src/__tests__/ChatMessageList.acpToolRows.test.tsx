@@ -476,7 +476,9 @@ describe('ACP (OpenCode) tool rows', () => {
         provider: 'claude',
         requestId: 'req-claude',
         requestType: 'approval',
-        allowedDecisions: approvalDecisions(),
+        allowedDecisions: approvalDecisions({
+          sessionGrantLabel: 'Allow all Edit calls for this session',
+        }),
         title: 'Allow Edit',
         payload: {
           toolName: 'Edit',
