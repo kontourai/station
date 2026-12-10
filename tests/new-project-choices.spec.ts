@@ -4,7 +4,11 @@ import { test } from './helpers/fixture-audit';
 test('new project icon choices and Home scope render at desktop and phone widths', async ({
   page,
 }, testInfo) => {
+  const stationHome = page
+    .getByRole('button', { name: 'Station home', exact: true })
+    .or(page.getByRole('link', { name: 'Station home', exact: true }));
   await page.goto('/?dock=open');
+  await expect(stationHome).toBeVisible({ timeout: 15_000 });
   const showInbox = page.getByRole('button', { name: /^Show chats/ });
   await expect(
     showInbox.or(page.getByRole('button', { name: /^Hide chats/ })),
@@ -18,6 +22,7 @@ test('new project icon choices and Home scope render at desktop and phone widths
     for (const width of [390, 412, 1440]) {
       await page.setViewportSize({ width, height: width === 1440 ? 900 : 915 });
       await page.goto('/?dock=open');
+      await expect(stationHome).toBeVisible({ timeout: 15_000 });
       const mobileInbox = page.getByRole('button', {
         name: 'Chats',
         exact: true,
