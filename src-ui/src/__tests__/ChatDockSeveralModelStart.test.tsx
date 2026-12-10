@@ -1000,8 +1000,8 @@ test.each([
     expect(announcement.textContent).toContain(`Sent. ${message}`);
     if (carried) expect(announcement.textContent).not.toContain('was not kept');
     else
-      expect(announcement.textContent).toContain(
-        `${label} was not kept for the next chat.`,
+      expect(announcement.textContent).toBe(
+        `Sent. ${message} ${label} was not kept for the next chat.`,
       );
     fireEvent.change(draftField(), {
       target: { value: 'Send a new request.' },

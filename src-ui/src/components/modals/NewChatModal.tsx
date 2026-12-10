@@ -2619,7 +2619,10 @@ export function NewChatModal({
                     : 'sr-only'
                 }
               >
-                <span className="sr-only">{startAnnouncement?.sent}</span>
+                <span className="sr-only">
+                  {startAnnouncement?.sent}
+                  {startAnnouncement?.permissions ? ' ' : null}
+                </span>
                 {startAnnouncement?.permissions}
               </p>
             )}
