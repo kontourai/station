@@ -263,18 +263,6 @@ test.describe('New Chat mobile project picker (390x844)', () => {
     const modal = await openNewChat(page);
     const body = modal.locator('.chat-start__body');
     await expect(body).toBeVisible();
-    const setupScrollStep = 100;
-    await expect
-      .poll(() =>
-        body.evaluate((element) => element.scrollHeight - element.clientHeight),
-      )
-      .toBeGreaterThan(setupScrollStep);
-    await body.hover();
-    await page.mouse.wheel(0, setupScrollStep);
-    await expect
-      .poll(() => body.evaluate((element) => element.scrollTop))
-      .toBeGreaterThan(0);
-
     await projectChip(modal).click();
 
     const sheet = page.getByRole('dialog', { name: 'Choose project' });
@@ -283,14 +271,17 @@ test.describe('New Chat mobile project picker (390x844)', () => {
     const list = sheet.locator('.start-menu__list');
     const composer = modal.locator('form');
     await expect(composer).toBeVisible();
+    // The setup card keeps its full height. The surrounding draft is the
+    // scroll container when the setup and composer together exceed the dock.
+    const draftScrollBefore = await modal.evaluate((element) => {
+      const max = element.scrollHeight - element.clientHeight;
+      element.scrollTop = max / 2;
+      return { top: element.scrollTop, max };
+    });
     const composerBefore = await composer.boundingBox();
-    const bodyScrollBefore = await body.evaluate((element) => ({
-      top: element.scrollTop,
-      max: element.scrollHeight - element.clientHeight,
-    }));
     expect(composerBefore).not.toBeNull();
-    expect(bodyScrollBefore.top).toBeGreaterThan(0);
-    expect(bodyScrollBefore.top).toBeLessThan(bodyScrollBefore.max);
+    expect(draftScrollBefore.top).toBeGreaterThan(0);
+    expect(draftScrollBefore.top).toBeLessThan(draftScrollBefore.max);
     const before = await list.evaluate((el) => ({
       clientHeight: el.clientHeight,
       scrollHeight: el.scrollHeight,
@@ -303,8 +294,8 @@ test.describe('New Chat mobile project picker (390x844)', () => {
       .poll(() => list.evaluate((el) => el.scrollTop))
       .toBeGreaterThan(0);
     expect(await composer.boundingBox()).toEqual(composerBefore);
-    expect(await body.evaluate((element) => element.scrollTop)).toBe(
-      bodyScrollBefore.top,
+    expect(await modal.evaluate((element) => element.scrollTop)).toBe(
+      draftScrollBefore.top,
     );
 
     // The last project is reachable now that it has scrolled into view.

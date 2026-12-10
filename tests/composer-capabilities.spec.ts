@@ -1146,12 +1146,12 @@ test.describe('on a touch phone', () => {
       micBox!.x + micBox!.width / 2,
       micBox!.y + micBox!.height / 2,
     );
-    await expect(
-      page.getByRole('dialog', { name: 'Microphone unavailable' }),
-    ).toContainText(/unavailable|not supported/i);
-    const reasonBox = await page
-      .getByRole('dialog', { name: 'Microphone unavailable' })
-      .boundingBox();
+    const reason = page.getByRole('dialog', { name: 'Microphone unavailable' });
+    await expect(reason).toContainText(/unavailable|not supported/i);
+    await reason.evaluate((panel) =>
+      Promise.all(panel.getAnimations().map((animation) => animation.finished)),
+    );
+    const reasonBox = await reason.boundingBox();
     expect(reasonBox).toBeTruthy();
     expect(reasonBox!.x).toBeGreaterThanOrEqual(0);
     expect(reasonBox!.y).toBeGreaterThanOrEqual(0);

@@ -1037,7 +1037,7 @@ test.describe('compatibility-aware reconnect', () => {
                 .getByRole('textbox', { name: 'ID', exact: true })
                 .fill(toolId);
               await page
-                .getByRole('textbox', { name: 'Display Name', exact: true })
+                .getByRole('textbox', { name: 'Display name', exact: true })
                 .fill(`Phone tool server ${suffix}`);
               await page
                 .getByRole('combobox', { name: 'Connection type', exact: true })
@@ -1061,15 +1061,26 @@ test.describe('compatibility-aware reconnect', () => {
               await expect(page).toHaveURL(
                 (url) => url.pathname === `/customize/tools/${toolId}`,
               );
-              await page
-                .getByRole('button', { name: 'Delete', exact: true })
-                .tap();
+              const moreToolActions = page.getByRole('button', {
+                name: 'More tool server actions',
+                exact: true,
+              });
+              const toolActions = page.getByRole('menu', {
+                name: 'More tool server actions',
+                exact: true,
+              });
+              const deleteAction = toolActions.getByRole('menuitem', {
+                name: 'Delete',
+                exact: true,
+              });
+              await moreToolActions.tap();
+              await deleteAction.tap();
               const deleteTool = page.getByRole('alertdialog', {
                 name: 'Delete tool server',
               });
               await deleteTool.getByRole('button', { name: 'Cancel' }).tap();
               await page
-                .getByRole('textbox', { name: 'Display Name', exact: true })
+                .getByRole('textbox', { name: 'Display name', exact: true })
                 .fill(`Renamed tool server ${suffix}`);
               const toolSaved = page.waitForResponse(
                 (response) =>
@@ -1090,14 +1101,15 @@ test.describe('compatibility-aware reconnect', () => {
               await expect(updatedTool).toHaveCount(0);
               await toolSearch.clear();
               await updatedTool.tap();
+              await moreToolActions.tap();
               for (const enabled of [true, false]) {
                 const lifecycle = page.waitForResponse(
                   (response) =>
                     response.request().method() === 'POST' &&
                     new URL(response.url()).pathname === `${toolPath}/enabled`,
                 );
-                await page
-                  .getByRole('button', {
+                await toolActions
+                  .getByRole('menuitem', {
                     name: enabled ? 'Enable' : 'Disable',
                     exact: true,
                   })
@@ -1105,13 +1117,16 @@ test.describe('compatibility-aware reconnect', () => {
                 expect((await lifecycle).ok()).toBe(true);
                 const state = await page.request.get(toolPath, { headers });
                 expect(await state.json()).toMatchObject({ data: { enabled } });
+                await moreToolActions.tap();
                 await expect(
-                  page.getByRole('button', {
+                  toolActions.getByRole('menuitem', {
                     name: enabled ? 'Disable' : 'Enable',
                     exact: true,
                   }),
                 ).toBeVisible();
               }
+              await page.keyboard.press('Escape');
+              await expect(toolActions).toBeHidden();
 
               const account = page.getByRole('region', {
                 name: 'Your connected account',
@@ -1163,13 +1178,12 @@ test.describe('compatibility-aware reconnect', () => {
                 .tap();
               await expect(
                 page.getByRole('textbox', {
-                  name: 'Display Name',
+                  name: 'Display name',
                   exact: true,
                 }),
               ).toHaveValue(`Renamed tool server ${suffix}`);
-              await page
-                .getByRole('button', { name: 'Delete', exact: true })
-                .tap();
+              await moreToolActions.tap();
+              await deleteAction.tap();
               const toolDeleted = page.waitForResponse(
                 (response) =>
                   response.request().method() === 'DELETE' &&
