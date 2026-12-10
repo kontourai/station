@@ -505,18 +505,29 @@ test.describe('Built-in runtime chat workflows', () => {
       localStorage.removeItem('recentAgents');
     });
     await page.goto('/?dock=open');
-    await expect(
-      page.getByRole('button', { name: 'History', exact: true }),
-    ).toBeVisible({ timeout: 15_000 });
-
-    await page.getByRole('button', { name: 'History', exact: true }).click();
+    const browse = page
+      .getByRole('complementary', { name: 'Chats', exact: true })
+      .getByRole('button', { name: 'Browse all conversations', exact: true });
+    await expect(browse).toBeVisible({ timeout: 15_000 });
+    await browse.click();
     await expect(page.locator('.conversation-history')).toContainText(
       'Claude history',
     );
     await page
-      .locator('.session-item__content', { hasText: 'Claude history' })
+      .getByRole('button', {
+        name: 'Open conversation Claude history',
+        exact: true,
+      })
       .click();
-    await page.getByRole('button', { name: 'Earlier' }).click();
+    const reopened = page
+      .getByRole('complementary', { name: 'Chats', exact: true })
+      .getByRole('region', { name: 'Open', exact: true })
+      .getByRole('button', {
+        name: /^(?:Claude history|New chat) default Claude Runtime Idle .+$/,
+      });
+    await expect(reopened).toBeVisible();
+    if ((await reopened.getAttribute('aria-current')) !== 'true')
+      await reopened.click();
 
     await expect(
       page
@@ -535,18 +546,29 @@ test.describe('Built-in runtime chat workflows', () => {
       localStorage.removeItem('recentAgents');
     });
     await page.goto('/?dock=open');
-    await expect(
-      page.getByRole('button', { name: 'History', exact: true }),
-    ).toBeVisible({ timeout: 15_000 });
-
-    await page.getByRole('button', { name: 'History', exact: true }).click();
+    const browse = page
+      .getByRole('complementary', { name: 'Chats', exact: true })
+      .getByRole('button', { name: 'Browse all conversations', exact: true });
+    await expect(browse).toBeVisible({ timeout: 15_000 });
+    await browse.click();
     await expect(page.locator('.conversation-history')).toContainText(
       'Codex history',
     );
     await page
-      .locator('.session-item__content', { hasText: 'Codex history' })
+      .getByRole('button', {
+        name: 'Open conversation Codex history',
+        exact: true,
+      })
       .click();
-    await page.getByRole('button', { name: 'Earlier' }).click();
+    const reopened = page
+      .getByRole('complementary', { name: 'Chats', exact: true })
+      .getByRole('region', { name: 'Open', exact: true })
+      .getByRole('button', {
+        name: /^(?:Codex history|New chat) default Codex Runtime Idle .+$/,
+      });
+    await expect(reopened).toBeVisible();
+    if ((await reopened.getAttribute('aria-current')) !== 'true')
+      await reopened.click();
 
     await expect(
       page
