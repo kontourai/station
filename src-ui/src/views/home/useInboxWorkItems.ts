@@ -4,12 +4,14 @@ import type {
 } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
 import { useOpenChatInbox } from '../../contexts/open-chats-store';
+import { useProjectNames } from '../../hooks/useProjectNames';
 import type { AgentSummary } from '../../types';
 import {
   buildHomeWorkItems,
   type HomeWorkItem,
   type RemoteHomeEnvironmentSessions,
   type ResolveModelLabel,
+  withProjectNames,
 } from './home-view-model';
 
 /**
@@ -40,21 +42,26 @@ export function useInboxWorkItems(
 ): HomeWorkItem[] {
   const { items: openChatItems, currentSessionIdByConversation } =
     useOpenChatInbox(agents, sessions, resolveModelLabel);
+  const projectNames = useProjectNames();
   return useMemo(
     () =>
-      buildHomeWorkItems({
-        chats: {},
-        sessions,
-        tasks,
-        remoteEnvironments,
-        retainTaskChildren: true,
-        agents,
-        chatItems: openChatItems,
-        currentSessionIdByConversation,
-        ...(resolveModelLabel ? { resolveModelLabel } : {}),
-      }),
+      withProjectNames(
+        buildHomeWorkItems({
+          chats: {},
+          sessions,
+          tasks,
+          remoteEnvironments,
+          retainTaskChildren: true,
+          agents,
+          chatItems: openChatItems,
+          currentSessionIdByConversation,
+          ...(resolveModelLabel ? { resolveModelLabel } : {}),
+        }),
+        projectNames,
+      ),
     [
       agents,
+      projectNames,
       tasks,
       remoteEnvironments,
       currentSessionIdByConversation,

@@ -326,4 +326,65 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
       await page.close();
     }
   });
+  test('Recent work keeps its title and status on one line each, on the narrowest phone', async () => {
+    const page = await browser.newPage({
+      viewport: { width: 320, height: 600 },
+    });
+    try {
+      // The widest status the list shows, in the real markup, beside the 44px
+      // actions box, in the 288px a 320px phone leaves a section.
+      await page.setContent(
+        `<!doctype html><style>${css}</style><div style="width:288px"><div class="home-view__section-heading"><h2 id="t">Recent work</h2><div class="list-refresh__status"><div class="list-refresh__pill"><svg width="14" height="14"></svg><span id="s">Waiting for connection</span></div></div><span class="list-refresh__actions"><button type="button">Refresh</button></span></div></div>`,
+      );
+      const lines = await page.evaluate(() => {
+        const linesOf = (id: string) => {
+          const el = document.getElementById(id) as HTMLElement;
+          const probe = el.cloneNode(true) as HTMLElement;
+          probe.textContent = 'x';
+          probe.removeAttribute('id');
+          el.parentElement?.append(probe);
+          const one = probe.getBoundingClientRect().height;
+          probe.remove();
+          return Math.round(el.getBoundingClientRect().height / one);
+        };
+        return { title: linesOf('t'), status: linesOf('s') };
+      });
+      expect(lines.title, 'the title wrapped').toBe(1);
+      expect(lines.status, 'the status wrapped').toBe(1);
+    } finally {
+      await page.close();
+    }
+  });
+  test('the held note leads with a 14px mark, in the note ink', async () => {
+    const page = await browser.newPage({
+      viewport: { width: 400, height: 300 },
+    });
+    try {
+      await page.setContent(
+        `<!doctype html><style>${css}</style><div style="width:216px"><div class="held-read-note" data-offline="true"><span class="held-read-note__glyph"><svg width="1em" height="1em" viewBox="0 0 16 16" stroke="currentColor"></svg></span><span class="held-read-note__time">Offline · from 4:52 PM</span></div></div>`,
+      );
+      const measured = await page.evaluate(() => {
+        const svg = document.querySelector('svg') as SVGElement;
+        const note = document.querySelector('.held-read-note') as HTMLElement;
+        const box = svg.getBoundingClientRect();
+        return {
+          width: Math.round(box.width),
+          height: Math.round(box.height),
+          ink: getComputedStyle(svg).color,
+          noteInk: getComputedStyle(note).color,
+          small: parseFloat(
+            getComputedStyle(document.documentElement).getPropertyValue(
+              '--st-icon-sm',
+            ),
+          ),
+        };
+      });
+      expect(measured.small).toBe(14);
+      expect(measured.width).toBe(14);
+      expect(measured.height).toBe(14);
+      expect(measured.ink).toBe(measured.noteInk);
+    } finally {
+      await page.close();
+    }
+  });
 });

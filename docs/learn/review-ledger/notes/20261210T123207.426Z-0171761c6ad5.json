@@ -1,0 +1,7 @@
+{
+  "revision": "0cca81fb5d2905b45f4c05320e027ca98879c2e4",
+
+  "notes": [
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Compared the still with the change to ProjectSourcesSection.css. Manage sources (now in the accent) is not in this still. The Working configuration panel shares .project-sources__form, whose prose is now the body role (13px at desktop) instead of the page's inherited prose size, so the live panel's text is one step smaller than here. Every field, label, checkbox and action the still shows (rule fragments, completion criteria, checkpoints, pointers, declared validation commands, Cancel review, Apply reviewed defaults) is unchanged and the page's claims about it hold. Recapture is queued with the POSIX recaptures in the audit follow-ups.","inputs":["docs/learn/media/agent-efficiency-working-configuration.png","src-ui/src/views/project-settings/ProjectSourcesSection.css"]}
+  ]
+}
