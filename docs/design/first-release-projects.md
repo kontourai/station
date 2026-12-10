@@ -182,7 +182,7 @@ On a phone: Navigation pushes: a list of sections, then a detail page with "‹ 
 
 ### `projects-15` Project settings: General
 
-1. **Name and icon, Description, and Instructions for agents.** The Description is display text. The one-line Goal and the Instructions reach new chats and Tasks. The operator can choose Copy them here to adopt Project knowledge rules in the visible draft. _(layout; slice 3.10)_
+1. **Name and icon, Description, and Instructions for agents.** The Description is display text. The one-line Goal and the Instructions reach new chats and Tasks. Station’s engine receives legacy rules until the operator saves Copy them here or Dismiss. Copy adds those rules to the visible draft. _(layout; slice 3.10)_
 2. **Archive and Delete, with the existing Removes and Keeps preview shown inline.** Today's delete preview is honest, so it is kept and shown before the click. _(layout; slice 3.10)_
 
 ### `projects-16` Project settings: Views

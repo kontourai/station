@@ -1,6 +1,5 @@
 import type { PullRequestClientContext } from '@kontourai/station-contracts/pull-request-provider';
 import { EnvironmentPicker } from '../../components/EnvironmentPicker';
-import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { PathAutocomplete } from '../../components/PathAutocomplete';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -102,6 +101,7 @@ export default function WorkspaceSection({
       >
         <EnvironmentPicker
           id="project-default-environment"
+          label="Runs on"
           value={form.defaultEnvironment ?? { kind: 'current' }}
           onChange={(value) => setField('defaultEnvironment', value)}
         />
@@ -109,22 +109,30 @@ export default function WorkspaceSection({
       <PageSection title="How chats use the folder">
         <div role="radiogroup" aria-label="How chats use the folder">
           {options.map(([mode, label, hint]) => (
-            <PageRow
-              key={mode}
-              label={
-                <label htmlFor={`project-workspace-${mode}`}>{label}</label>
-              }
-              description={hint || undefined}
-            >
+            <label key={mode} className="project-settings__workspace-option">
               <input
-                id={`project-workspace-${mode}`}
+                aria-labelledby={`project-workspace-${mode}-label`}
+                aria-describedby={
+                  hint ? `project-workspace-${mode}-hint` : undefined
+                }
                 type="radio"
                 name="project-workspace-mode"
                 checked={form.defaultWorkspaceIsolation === mode}
                 disabled={mode === 'worktree' && status?.isRepo === false}
                 onChange={() => setField('defaultWorkspaceIsolation', mode)}
               />
-            </PageRow>
+              <span>
+                <span id={`project-workspace-${mode}-label`}>{label}</span>
+                {hint && (
+                  <span
+                    className="editor-hint"
+                    id={`project-workspace-${mode}-hint`}
+                  >
+                    {hint}
+                  </span>
+                )}
+              </span>
+            </label>
           ))}
         </div>
       </PageSection>

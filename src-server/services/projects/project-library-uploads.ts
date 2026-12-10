@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { constants, type Dirent } from 'node:fs';
+import { constants, type Dirent, type Stats } from 'node:fs';
 import {
   lstat,
   mkdir,
@@ -157,24 +157,31 @@ export class ProjectLibraryUploads {
       await mkdir(parent, { recursive: true });
       await this.assertDirectories(parent);
       await this.assertInside(folder, parent, true);
+      const parentIdentity = await lstat(parent);
       const temporary = join(dirname(target), `.upload-${randomUUID()}.tmp`);
       const handle = await open(temporary, 'wx');
+      let temporaryIdentity: Stats | undefined;
       try {
         try {
+          temporaryIdentity = await handle.stat();
           await handle.writeFile(bytes);
           await handle.sync();
         } finally {
           await handle.close();
         }
-        if (isCurrent && !(await isCurrent())) {
-          await unlink(temporary);
-          return undefined;
-        }
+        if (isCurrent && !(await isCurrent())) return undefined;
         await this.assertDirectories(parent);
+        await this.assertIdentity(parent, parentIdentity);
+        await this.assertIdentity(temporary, temporaryIdentity);
+        await this.assertIdentity(target, existing);
         await rename(temporary, target);
-      } catch (error) {
-        await unlink(temporary).catch(() => undefined);
-        throw error;
+        temporaryIdentity = undefined;
+      } finally {
+        if (temporaryIdentity) {
+          await this.removeTemporary(temporary, temporaryIdentity).catch(
+            () => undefined,
+          );
+        }
       }
       const info = await lstat(target);
       return {
@@ -208,7 +215,11 @@ export class ProjectLibraryUploads {
     let bytes: Buffer;
     try {
       const opened = await handle.stat();
-      if (!opened.isFile())
+      if (
+        !opened.isFile() ||
+        opened.dev !== info.dev ||
+        opened.ino !== info.ino
+      )
         throw new ProjectLibraryNotFoundError('Library file not found');
       if (opened.size > PROJECT_LIBRARY_UPLOAD_MAX_BYTES)
         throw new ProjectLibraryTooLargeError('Library file is too large');
@@ -252,13 +263,15 @@ export class ProjectLibraryUploads {
     const path = this.parse(relativePath);
     const folder = this.folderFor(projectId);
     return this.writes.run(projectId, async () => {
+      if (!(await isCurrent())) return false;
       const target = join(folder, ...path.split('/'));
       await this.assertDirectories(dirname(target));
       const info = await this.statIfPresent(target);
       if (!info?.isFile())
         throw new ProjectLibraryNotFoundError('Library file not found');
       await this.assertInside(folder, target, false);
-      if (!(await isCurrent())) return false;
+      await this.assertDirectories(dirname(target));
+      await this.assertIdentity(target, info);
       await unlink(target);
       // Folders a removal emptied go too, up to (not including) the Library.
       let directory = dirname(target);
@@ -283,14 +296,23 @@ export class ProjectLibraryUploads {
       await this.assertDirectories(this.root);
       const exists = await this.statIfPresent(folder);
       if (!exists) return deleteProject();
+      if (!exists.isDirectory())
+        throw new ProjectLibraryPathError('Library path is not a directory');
       const retired = join(this.root, `.deleted-${randomUUID()}`);
+      await this.assertDirectories(this.root);
+      await this.assertIdentity(folder, exists);
       await rename(folder, retired);
       try {
         await deleteProject();
       } catch (error) {
+        await this.assertDirectories(this.root);
+        await this.assertIdentity(retired, exists);
+        await this.assertIdentity(folder, undefined);
         await rename(retired, folder);
         throw error;
       }
+      await this.assertDirectories(this.root);
+      await this.assertIdentity(retired, exists);
       await rm(retired, { recursive: true, force: true });
     });
   }
@@ -308,6 +330,18 @@ export class ProjectLibraryUploads {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
       throw error;
     }
+  }
+
+  private async removeTemporary(path: string, expected: Stats) {
+    await this.assertDirectories(dirname(path));
+    await this.assertIdentity(path, expected);
+    await unlink(path);
+  }
+
+  private async assertIdentity(path: string, expected: Stats | undefined) {
+    const current = await this.statIfPresent(path);
+    if (current?.dev !== expected?.dev || current?.ino !== expected?.ino)
+      throw new ProjectLibraryPathError('Library path changed');
   }
 
   private async assertDirectories(parent: string): Promise<void> {

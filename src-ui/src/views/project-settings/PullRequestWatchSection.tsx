@@ -4,6 +4,7 @@ import {
   MAX_PULL_REQUEST_FIX_ATTEMPTS,
   type ProjectPullRequestWatchSettings,
 } from '@kontourai/station-contracts/pull-request-watch';
+import { Select } from '@kontourai/ui/react';
 import type { ReactNode } from 'react';
 import { PageRow } from '../../components/PageRow';
 import { Toggle } from '../../components/Toggle';
@@ -60,7 +61,7 @@ export function PullRequestWatchSection({
         label="Fix attempts"
         description="Pause for you after this many attempts to fix failing checks."
         control={
-          <select
+          <Select
             id="project-pull-request-fix-attempts"
             className="editor-input"
             aria-label="Fix attempts"
@@ -78,7 +79,7 @@ export function PullRequestWatchSection({
                 {count}
               </option>
             ))}
-          </select>
+          </Select>
         }
       />
       {children}

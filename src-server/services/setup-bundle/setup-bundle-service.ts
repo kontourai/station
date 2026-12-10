@@ -133,15 +133,16 @@ function planEntries(operations: Operation[], overwrite: boolean) {
           : existing
             ? 'overwrite'
             : 'create';
+    const { brief, ...identity } = subject;
     operations.push({
       entry: {
-        ...subject,
+        ...identity,
         action,
-        ...(subject.brief
+        ...(brief && (action === 'create' || action === 'overwrite')
           ? {
               brief: {
-                ...subject.brief,
-                replaces: action === 'overwrite' && subject.brief.replaces,
+                ...brief,
+                replaces: action === 'overwrite' && brief.replaces,
               },
             }
           : {}),
@@ -494,11 +495,12 @@ export class SetupBundleService {
       starterBrief,
       agents: refs,
     } of declarations) {
+      const instructions = starterBrief?.trim() ? starterBrief : '';
       const update = {
         name,
         ...(description !== undefined ? { description } : {}),
         ...(goal !== undefined ? { goal } : {}),
-        ...(starterBrief !== undefined ? { instructions: starterBrief } : {}),
+        ...(starterBrief !== undefined ? { instructions } : {}),
         ...(refs !== undefined ? { agents: refs } : {}),
       };
       const listed = currentProjects.has(slug);
@@ -517,9 +519,7 @@ export class SetupBundleService {
           brief: {
             name,
             ...(goal !== undefined ? { goal: goal.trim() } : {}),
-            ...(starterBrief !== undefined
-              ? { instructions: starterBrief.trim() ? starterBrief : '' }
-              : {}),
+            ...(starterBrief !== undefined ? { instructions } : {}),
             replaces:
               !!existing &&
               ((!!existing.name && existing.name !== name) ||
@@ -528,7 +528,7 @@ export class SetupBundleService {
                   existing.goal !== goal.trim()) ||
                 (!!existing.instructions &&
                   starterBrief !== undefined &&
-                  existing.instructions !== starterBrief)),
+                  existing.instructions !== instructions)),
           },
         },
         listed,

@@ -6667,7 +6667,8 @@ export class StationRuntime {
   }
 
   private composeProjectCoordination(): ProjectCoordinationRuntime {
-    const projectCoordination = composeProjectCoordinationRuntime({
+    return composeProjectCoordinationRuntime({
+      knowledge: this.knowledgeService,
       preview: this.featurePreviews.bind({
         id: 'project-coordination',
         label: 'Project memory, models and usage',
@@ -6683,16 +6684,6 @@ export class StationRuntime {
         }
       },
     });
-    this.knowledgeService.setBriefCarriesRules((slug) => {
-      try {
-        return Boolean(
-          this.storageAdapter.getProject(slug).instructionsMigratedAt,
-        );
-      } catch {
-        return false;
-      }
-    });
-    return projectCoordination;
   }
 
   private bindChatHostImagesPreview(): void {

@@ -4,6 +4,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { InlineLink } from './InlineLink';
 import { ArrowRightGlyph } from './icons/Glyph';
 import { SectionNav, type SectionNavItem } from './SectionNav';
+import './SectionNavigation.css';
 
 /** One responsive section selector for Settings and diagnostic workspaces. */
 export function SectionNavigation({
@@ -38,9 +39,8 @@ export function SectionNavigation({
                 <h2 className="section-nav__group-label">{item.groupLabel}</h2>
               )}
               <InlineLink
-                className="page__tab"
+                className="section-navigation__row"
                 to={item.href}
-                label={item.value ? `${item.label} ${item.value}` : undefined}
                 navigateTo={() => onNavigate(item.key)}
               >
                 <span className="section-navigation__row-copy">

@@ -39,7 +39,12 @@ standalone request you can finish in one conversation.
 
 Open **Project settings → General → Instructions for agents**. Put one
 line in **Goal** and the fuller instructions in **Instructions**. Save
-the brief for new chats and Tasks in the Project.
+the brief for new chats and Tasks in the Project. The Goal allows up to 200
+characters and Instructions allow up to 16,000 characters.
+
+If the Project still sends legacy rules from Knowledge, **Copy them here**
+adds them to the Instructions draft. **Dismiss** keeps the current Instructions
+and ends delivery from Knowledge. Use **Save** to apply either choice.
 
 **Goal**
 

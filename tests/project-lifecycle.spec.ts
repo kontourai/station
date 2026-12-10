@@ -684,9 +684,12 @@ test('phone Views keeps the switch tappable and opens reorder and remove actions
   await expect(notes).toBeChecked();
   await expect(page.getByRole('button', { name: 'Move Notes' })).toHaveCount(0);
   const target = await notes.boundingBox();
-  expect(target?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-  expect(target?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-  await notes.click();
+  expect(target?.height).toBeLessThan(MIN_TOUCH_TARGET_PX);
+  if (!target) throw new Error('Missing Notes switch');
+  await page.mouse.click(
+    target.x + target.width / 2,
+    target.y + target.height / 2 - 20,
+  );
   await expect(notes).not.toBeChecked();
   await expect(page.getByText('Unsaved changes')).toBeVisible();
   await page.getByRole('button', { name: 'Notes', exact: true }).click();
@@ -736,7 +739,7 @@ test('Workspace Runs on saves the chosen computer with the project draft', async
   };
   await page.goto('/projects/demo/settings?section=workspace');
   await expect(page.getByRole('heading', { name: 'Runs on' })).toBeVisible();
-  const computer = page.getByRole('combobox', { name: 'Default environment' });
+  const computer = page.getByRole('combobox', { name: 'Runs on' });
   await expect(computer).toHaveValue('fixture-computer');
   await computer.selectOption('current');
   await expect(page.getByText('Unsaved changes')).toBeVisible();

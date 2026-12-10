@@ -1917,6 +1917,202 @@
     "connections-manager-authentication-required-light-mobile": [
       "src-ui/src/components/OnboardingGate.tsx",
       "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "project-draft-light-desktop": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-draft-light-mobile": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-draft-dark-desktop": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-draft-dark-mobile": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-refused-light-desktop": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-refused-light-mobile": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-refused-dark-desktop": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-refused-dark-mobile": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-unavailable-light-desktop": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-unavailable-light-mobile": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-unavailable-dark-desktop": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-unavailable-dark-mobile": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-pull-requests-unavailable-light-desktop": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-pull-requests-unavailable-light-mobile": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-pull-requests-unavailable-dark-desktop": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-pull-requests-unavailable-dark-mobile": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-library-empty-light-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.css",
+      "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "project-library-empty-light-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.css",
+      "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "project-library-empty-dark-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.css",
+      "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "project-library-empty-dark-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.css",
+      "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "project-library-error-light-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.css",
+      "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "project-library-error-light-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.css",
+      "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "project-library-error-dark-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.css",
+      "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "project-library-error-dark-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.css",
+      "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "project-library-full-light-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.css",
+      "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "project-library-full-light-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.css",
+      "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "project-library-full-dark-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.css",
+      "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "project-library-full-dark-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.css",
+      "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "project-files-top-light-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.css",
+      "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "project-files-top-light-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.css",
+      "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "project-files-top-dark-desktop": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.css",
+      "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "project-files-top-dark-mobile": [
+      "src-ui/src/views/ProjectPage.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+      "src-ui/src/views/project-page/ProjectLibrarySection.css",
+      "src-ui/src/views/project-page/project-library-upload-plan.ts"
+    ],
+    "project-partial-save-light-desktop": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-partial-save-light-mobile": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-partial-save-dark-desktop": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
+    ],
+    "project-partial-save-dark-mobile": [
+      "src-ui/src/views/project-settings/InstructionsCard.tsx",
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/ProjectSettingsView.css"
     ]
   }
 }

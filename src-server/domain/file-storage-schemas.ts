@@ -67,6 +67,7 @@ const projectViewSlugs = z
         (slug) =>
           isSafePathSegment(slug) &&
           slug !== '.' &&
+          slug !== '.' &&
           slug !== 'overview' &&
           slug !== 'files',
         'Invalid project view slug',
@@ -97,6 +98,7 @@ const projectSchema = z
     instructions: z.string().max(PROJECT_INSTRUCTIONS_MAX_CHARS).optional(),
     views: projectViewPreferencesSchema.optional(),
     instructionsMigratedAt: timestamp.optional(),
+    legacyRulesResolution: z.enum(['copied', 'dismissed']).optional(),
     coordinatorEffort: z.enum(PROJECT_EFFORTS).optional(),
     taskModel: optionalString,
     taskProviderId: optionalString,

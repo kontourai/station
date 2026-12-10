@@ -327,6 +327,7 @@ export const projectCreateSchema = z
 
 export const projectUpdateSchema = projectCreateSchema.partial().extend({
   rulesAdopted: z.boolean().optional(),
+  rulesDismissed: z.boolean().optional(),
   pullRequestWatch: z
     .object({
       enabled: z.boolean(),

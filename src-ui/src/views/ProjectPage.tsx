@@ -178,7 +178,10 @@ function ProjectOperatorPage({
             )}
 
             {page === 'files' && (
-              <section aria-label="Files" className="content-stack">
+              <section
+                aria-label="Files"
+                className="content-stack project-page__gutter"
+              >
                 <ProjectSourcesSection
                   slug={slug}
                   projectId={project.id}

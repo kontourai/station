@@ -1,11 +1,11 @@
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
+import { projectLegacyRulesResolved } from '@kontourai/station-contracts/project';
 import { useProjectIconCandidatesQuery } from '@kontourai/station-sdk';
 import { type Dispatch, type SetStateAction, useState } from 'react';
 import {
   displayableProjectIcon,
   ProjectIcon,
 } from '../../components/icons/ProjectIcon';
-import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { ProjectIconPicker } from '../../components/project-icon/ProjectIconPicker';
 import { Empty, SkeletonBlock } from '../../components/state';
@@ -124,9 +124,10 @@ export default function GeneralSection({
         title="Description"
         description="Shown with the project in Station. Agents don't see it."
       >
-        <PageRow
-          label={<label htmlFor="project-description">Description</label>}
-        >
+        <div className="project-settings__brief-field">
+          <label className="sr-only" htmlFor="project-description">
+            Description
+          </label>
           <textarea
             id="project-description"
             className="editor-textarea"
@@ -134,7 +135,7 @@ export default function GeneralSection({
             rows={2}
             onChange={(event) => setField('description', event.target.value)}
           />
-        </PageRow>
+        </div>
       </PageSection>
       {instructionsAvailable === undefined ? (
         <SkeletonBlock count={1} label="Loading instructions" />
@@ -143,7 +144,7 @@ export default function GeneralSection({
           slug={project.slug}
           form={form}
           setField={setField}
-          canAdoptRules={graduated}
+          canAdoptRules={graduated && !projectLegacyRulesResolved(project)}
         />
       ) : (
         <Empty

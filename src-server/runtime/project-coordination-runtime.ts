@@ -1,5 +1,9 @@
-import type { ProjectConfig } from '@kontourai/station-contracts/project';
+import {
+  type ProjectConfig,
+  projectLegacyRulesResolved,
+} from '@kontourai/station-contracts/project';
 import type { FeaturePreviewSelector } from '../services/feature-previews/feature-preview-registry.js';
+import type { KnowledgeService } from '../services/knowledge/knowledge-service.js';
 import { ProjectMemoryStore } from '../services/projects/project-memory-store.js';
 import {
   createProjectSessionContextSource,
@@ -18,6 +22,7 @@ export interface ProjectCoordinationRuntimeDeps {
   preview: FeaturePreviewSelector;
   projectHomeDir: string;
   getProject(slug: string): ProjectConfig | undefined;
+  knowledge: Pick<KnowledgeService, 'setLegacyRulesResolved'>;
 }
 
 export function composeProjectCoordinationRuntime(
@@ -27,6 +32,10 @@ export function composeProjectCoordinationRuntime(
   const enabled = () =>
     preview.select({ enabled: () => true, disabled: () => false });
   const memory = new ProjectMemoryStore(deps.projectHomeDir);
+  deps.knowledge.setLegacyRulesResolved((slug) => {
+    const project = deps.getProject(slug);
+    return project ? projectLegacyRulesResolved(project) : false;
+  });
   return {
     preview,
     enabled,

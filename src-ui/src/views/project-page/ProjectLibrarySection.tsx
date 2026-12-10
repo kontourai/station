@@ -267,19 +267,27 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
         </p>
       )}
       {failure.length > 0 && (
-        <details>
-          <summary>
-            {failure.length} {failure.length === 1 ? 'file' : 'files'} skipped
-            or refused
-          </summary>
-          <ul>
-            {failure.map(({ path, message }, index) => (
-              <li key={`${index}:${path}`}>
-                {path} · {message}
-              </li>
-            ))}
-          </ul>
-        </details>
+        <div role="status">
+          <ErrorState
+            variant="compact"
+            title={failure[0].message}
+            description={failure[0].path}
+          />
+          {failure.length > 1 && (
+            <details>
+              <summary>
+                {failure.length - 1} more files skipped or refused
+              </summary>
+              <ul>
+                {failure.slice(1).map(({ path, message }, index) => (
+                  <li key={`${index}:${path}`}>
+                    {path} · {message}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
       )}
 
       {library.isPending ? (

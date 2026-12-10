@@ -5,13 +5,14 @@
  * `turn.started` carries the receipt the provenance fold reads.
  *
  * Real OrchestrationService, real SQLite EventStore, real ProjectMemoryStore
- * and session-context source, with no vector database or embedding provider
- * anywhere. The engines are recording adapters that publish
+ * and session-context source, with fixture providers for legacy Knowledge.
+ * The engines are recording adapters that publish
  * `session.started` with the start metadata, as the real Claude, Codex, ACP
  * and Station adapters do. What is asserted is the input each engine adapter
  * is actually handed.
  */
 
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { engineId } from '@kontourai/station-contracts/agent-identity';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
@@ -31,6 +32,10 @@ import type {
   ProviderSession,
   ProviderSessionStartInput,
 } from '../../../providers/adapter-shape.js';
+import type {
+  IEmbeddingProvider,
+  IVectorDbProvider,
+} from '../../../providers/llm/model-provider-types.js';
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { composeProjectCoordinationRuntime } from '../../../runtime/project-coordination-runtime.js';
@@ -187,6 +192,9 @@ describe('a new Session in a Project starts with its brief and memory on every e
   let projects: Record<string, ProjectConfig>;
   let sessionCount: number;
   let previews: FeaturePreviewRegistry;
+  let knowledge: KnowledgeService;
+  const legacy = 'Work the fixture queue before taking new requests.';
+  const contentHash = createHash('sha256').update(legacy).digest('hex');
 
   beforeEach(async () => {
     tmp = makeTempDir('project-session-context-');
@@ -196,7 +204,43 @@ describe('a new Session in a Project starts with its brief and memory on every e
       join(tmp, 'home'),
       createLogger({ name: 'project-session-context-test' }),
     );
+    const embedding: IEmbeddingProvider = {
+      id: 'fixture-embedding',
+      displayName: 'Fixture embedding',
+      embed: async () => [[1]],
+      dimensions: () => 1,
+    };
+    const vectors: IVectorDbProvider = {
+      id: 'fixture-vectors',
+      displayName: 'Fixture vectors',
+      createNamespace: async () => {},
+      deleteNamespace: async () => {},
+      namespaceExists: async () => true,
+      addDocuments: async () => {},
+      deleteDocuments: async () => {},
+      getByMetadata: async () => [],
+      count: async () => 1,
+      search: async () => [
+        {
+          id: 'fixture-rule-chunk',
+          score: 1,
+          text: legacy,
+          metadata: {
+            docId: 'fixture-rules',
+            chunkIndex: 0,
+            filename: 'project-rules.md',
+            contentHash,
+          },
+        },
+      ],
+    };
+    knowledge = new KnowledgeService(
+      () => vectors,
+      () => embedding,
+      join(tmp, 'home'),
+    );
     const coordination = composeProjectCoordinationRuntime({
+      knowledge,
       preview: previews.bind({
         id: 'project-coordination',
         label: 'Project memory',
@@ -426,16 +470,11 @@ describe('a new Session in a Project starts with its brief and memory on every e
     expect(first.input).not.toContain('Private project note');
   });
 
-  test('starting a Session leaves legacy rules in knowledge until the operator adopts them', async () => {
+  test('a creation stamp keeps legacy rules until the operator copies or dismisses them', async () => {
     const dataDir = join(tmp, 'home');
     const projectSlug = 'billing';
     const namespace = 'rules';
-    const legacy = 'Work the fixture queue before taking new requests.';
-    const knowledge = new KnowledgeService(
-      () => null,
-      () => null,
-      dataDir,
-    );
+
     await mutateKnowledgeDocuments(
       {
         dataDir,
@@ -454,6 +493,7 @@ describe('a new Session in a Project starts with its brief and memory on every e
             namespace,
             source: 'upload',
             chunkCount: 1,
+            contentHash,
             createdAt: '2026-11-01T00:00:00.000Z',
           },
         ]);
@@ -466,13 +506,37 @@ describe('a new Session in a Project starts with its brief and memory on every e
         namespace,
       ),
     ).toBe(legacy);
-    const original = structuredClone(projects.billing);
+    const original = {
+      ...projects.billing,
+      instructionsMigratedAt: projects.billing.createdAt,
+    };
+    projects.billing = original;
+    await previews.setEnabled('project-coordination', false);
+    expect(await knowledge.getInjectContext(projectSlug)).toContain(
+      `<rules_rules>\n${legacy}\n</rules_rules>`,
+    );
+
     const fresh = await startIn('codex', 'billing');
     const first = await turn('codex', fresh, 'Start.');
     expect(projects.billing).toEqual(original);
     expect(projects.billing).not.toHaveProperty('instructions');
-    expect(projects.billing).not.toHaveProperty('instructionsMigratedAt');
     expect(first.input).not.toContain(legacy);
+
+    projects.billing = { ...original, legacyRulesResolution: 'dismissed' };
+    expect(await knowledge.getInjectContext(projectSlug)).toBeNull();
+    const dismissed = await startIn('station-agent', projectSlug);
+    expect(
+      (await turn('station-agent', dismissed, 'Start.')).input,
+    ).not.toContain(legacy);
+
+    projects.billing = {
+      ...original,
+      legacyRulesResolution: 'copied',
+      instructions: legacy,
+    };
+    expect(await knowledge.getInjectContext(projectSlug)).toBeNull();
+    const copied = await startIn('codex', projectSlug);
+    expect((await turn('codex', copied, 'Start.')).input).toContain(legacy);
   });
 
   test('editing the brief or memory reaches new Sessions, never a running one', async () => {

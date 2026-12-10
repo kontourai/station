@@ -6233,92 +6233,167 @@ function channelNavigationScreens(): Screen[] {
   );
 }
 
+function withProjectGalleryIdentity(page: Page) {
+  return withRoute(page, '**/api/auth/status', async (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    await route.fulfill({
+      json: {
+        authenticated: true,
+        user: { alias: 'fixture', name: 'Gallery operator' },
+      },
+    });
+  });
+}
+
 function projectLibraryScreens(): Screen[] {
+  const states = [
+    'library',
+    'library-empty',
+    'library-error',
+    'library-full',
+    'files-top',
+  ] as const;
+  return states.flatMap(projectLibraryStateScreens);
+}
+
+function projectLibraryStateScreens(state: string): Screen[] {
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].map((device): Screen => {
       const width = device.width === DESKTOP.width ? 'desktop' : 'mobile';
       const viewport =
         device === DESKTOP ? { width: DESKTOP.width, height: 3000 } : device;
-      const slug = `gallery-library-${theme}-${device.width}`;
+      const slug = `gallery-${state}-${theme}-${device.width}`;
       let request: ReturnType<typeof createAuthenticatedE2ERequest>;
       let createdProjectSlug: string | undefined;
-      let restoreHandshake: (() => Promise<void>) | undefined;
+      const cleanups: (() => Promise<void>)[] = [];
       const screen: Screen = {
-        name: `project-library-${theme}-${width}`,
-        title: `Project Library — ${theme}, ${viewport.width}px`,
+        name: `project-${state}-${theme}-${width}`,
+        title: `Project ${state} — ${theme}, ${viewport.width}px`,
         path: `/projects/${slug}/files`,
         viewport,
         async beforeGoto(page) {
           request = createAuthenticatedE2ERequest(page.request);
+          cleanups.push(await withProjectGalleryIdentity(page));
           const project = await request.post(
             `${resolveE2EApiBase()}/api/projects`,
             { data: { name: 'Quarterly research', slug } },
           );
           expect(project.ok()).toBe(true);
           createdProjectSlug = slug;
-          const projectId = (await project.json()).data.id as string;
+          const fixture = (await project.json()).data;
+          const projectId = fixture.id as string;
+          cleanups.push(
+            await withRoute(page, `**/api/projects/${slug}`, (route) => {
+              if (route.request().method() !== 'GET')
+                return rejectUnexpectedFixtureRequest(route);
+              return route.fulfill({
+                json: {
+                  success: true,
+                  data: { ...fixture, workingDirectory: '/work/research' },
+                },
+              });
+            }),
+          );
           // The Library mounts only when the host advertises it; the
           // gallery's shared handshake advertises nothing by default.
-          restoreHandshake = await withRoute(
-            page,
-            '**/.well-known/station/v1',
-            (route) =>
+          cleanups.push(
+            await withRoute(page, '**/.well-known/station/v1', (route) =>
               fulfillGalleryStationHandshake(route, false, {
                 projectLibrary: true,
               }),
+            ),
           );
-          await page.route(`**/api/projects/${slug}/library`, async (route) => {
-            if (route.request().method() !== 'GET') return route.continue();
-            await route.fulfill({
-              json: {
-                success: true,
-                data: {
-                  version: 'project-library/v1',
-                  projectId,
-                  partial: false,
-                  truncated: false,
-                  items: [
-                    {
-                      kind: 'upload',
-                      relativePath: 'sources/interview-notes.md',
-                      byteLength: 18_432,
-                      mediaType: 'text/markdown',
-                      modifiedAt: '2026-11-14T16:20:00.000Z',
+          cleanups.push(
+            await withRoute(
+              page,
+              `**/api/projects/${slug}/library`,
+              async (route) => {
+                if (route.request().method() !== 'GET')
+                  return rejectUnexpectedFixtureRequest(route);
+                if (state === 'library-error') {
+                  return route.fulfill({
+                    status: 503,
+                    json: { success: false, error: 'Library unavailable.' },
+                  });
+                }
+                await route.fulfill({
+                  json: {
+                    success: true,
+                    data: {
+                      version: 'project-library/v1',
+                      projectId,
+                      partial: false,
+                      truncated: false,
+                      items:
+                        state === 'library'
+                          ? [
+                              {
+                                kind: 'upload',
+                                relativePath: 'sources/interview-notes.md',
+                                byteLength: 18_432,
+                                mediaType: 'text/markdown',
+                                modifiedAt: '2026-11-14T16:20:00.000Z',
+                              },
+                              {
+                                kind: 'task-output',
+                                outputId: 'gallery-output-report',
+                                taskId: 'gallery-task-report',
+                                title: 'Findings report',
+                                fileName: 'findings-report.md',
+                                sourcePath: 'out/findings-report.md',
+                                mediaType: 'text/markdown',
+                                byteLength: 9_216,
+                                contentAvailable: true,
+                                createdAt: '2026-11-13T11:05:00.000Z',
+                                task: {
+                                  state: 'present',
+                                  title: 'Summarize the customer interviews',
+                                },
+                              },
+                              {
+                                kind: 'task-output',
+                                outputId: 'gallery-output-draft',
+                                taskId: 'gallery-task-deleted',
+                                title: 'Early draft',
+                                fileName: 'early-draft.txt',
+                                sourcePath: 'early-draft.txt',
+                                mediaType: 'text/plain',
+                                byteLength: 2_048,
+                                contentAvailable: true,
+                                createdAt: '2026-11-02T09:40:00.000Z',
+                                task: { state: 'orphaned' },
+                              },
+                            ]
+                          : [],
                     },
-                    {
-                      kind: 'task-output',
-                      outputId: 'gallery-output-report',
-                      taskId: 'gallery-task-report',
-                      title: 'Findings report',
-                      fileName: 'findings-report.md',
-                      sourcePath: 'out/findings-report.md',
-                      mediaType: 'text/markdown',
-                      byteLength: 9_216,
-                      contentAvailable: true,
-                      createdAt: '2026-11-13T11:05:00.000Z',
-                      task: {
-                        state: 'present',
-                        title: 'Summarize the customer interviews',
-                      },
-                    },
-                    {
-                      kind: 'task-output',
-                      outputId: 'gallery-output-draft',
-                      taskId: 'gallery-task-deleted',
-                      title: 'Early draft',
-                      fileName: 'early-draft.txt',
-                      sourcePath: 'early-draft.txt',
-                      mediaType: 'text/plain',
-                      byteLength: 2_048,
-                      contentAvailable: true,
-                      createdAt: '2026-11-02T09:40:00.000Z',
-                      task: { state: 'orphaned' },
-                    },
-                  ],
-                },
+                  },
+                });
               },
-            });
-          });
+            ),
+          );
+          if (state === 'library-full') {
+            cleanups.push(
+              await withRoute(
+                page,
+                `**/api/projects/${slug}/library/uploads?*`,
+                (route) => {
+                  if (route.request().method() !== 'PUT')
+                    return rejectUnexpectedFixtureRequest(route);
+                  return route.fulfill({
+                    status: 413,
+                    json: {
+                      success: false,
+                      persisted: false,
+                      code: 'library-full',
+                      error:
+                        "This project's Library is full (2 GB or 2,000 files).",
+                    },
+                  });
+                },
+              ),
+            );
+          }
         },
         async afterGoto(page) {
           await page.evaluate(
@@ -6326,6 +6401,62 @@ function projectLibraryScreens(): Screen[] {
               document.documentElement.setAttribute('data-theme', selected),
             theme,
           );
+          const files = page.getByRole('region', {
+            name: 'Files',
+            exact: true,
+          });
+          const folder = files.getByRole('heading', {
+            name: 'Folder and repositories',
+          });
+          await expect(folder).toBeVisible();
+          const gutter = await folder.boundingBox();
+          expect(gutter?.x).toBeGreaterThanOrEqual(16);
+          await expect(
+            files.getByRole('button', {
+              name: 'Import documents',
+              exact: true,
+            }),
+          ).toHaveCount(0);
+          if (state === 'files-top') {
+            await expect(
+              files.getByText('/work/research', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              files.getByRole('button', { name: 'Browse files' }),
+            ).toBeVisible();
+            return;
+          }
+          if (state === 'library-error') {
+            const failure = files.getByText("Couldn't load the Library");
+            await expect(failure).toBeVisible();
+            await failure.scrollIntoViewIfNeeded();
+            await expect(
+              files.getByRole('button', { name: 'Retry', exact: true }).first(),
+            ).toBeVisible();
+            return;
+          }
+          if (state === 'library-empty' || state === 'library-full') {
+            const empty = files.getByText('This Library is empty', {
+              exact: true,
+            });
+            await expect(empty).toBeVisible();
+            if (state === 'library-full') {
+              await files.getByLabel('Choose files to add').setInputFiles({
+                name: 'interview-notes.md',
+                mimeType: 'text/markdown',
+                buffer: Buffer.from('Fixture notes'),
+              });
+              const refusal = files.getByText(
+                'Library is full (2 GB or 2,000 files)',
+                { exact: true },
+              );
+              await expect(refusal).toBeVisible();
+              await refusal.scrollIntoViewIfNeeded();
+            } else {
+              await empty.scrollIntoViewIfNeeded();
+            }
+            return;
+          }
           const list = page.getByRole('list', { name: 'Library files' });
           await expect(list).toBeVisible();
           await expect(list.getByText('Orphaned')).toBeVisible();
@@ -6338,8 +6469,7 @@ function projectLibraryScreens(): Screen[] {
           await page.mouse.move(0, 0);
         },
         async cleanup() {
-          await restoreHandshake?.();
-          restoreHandshake = undefined;
+          for (const release of cleanups.splice(0)) await release();
           if (createdProjectSlug) {
             const removed = await request.delete(
               `${resolveE2EApiBase()}/api/projects/${createdProjectSlug}`,
@@ -7086,6 +7216,11 @@ function projectCoordinationScreens(): Screen[] {
     'views',
     'settings-list',
     'add-view',
+    'draft',
+    'refused',
+    'unavailable',
+    'pull-requests-unavailable',
+    'partial-save',
   ] as const;
   return sections.flatMap((section) =>
     (['dark', 'light'] as const).flatMap((theme) =>
@@ -7097,6 +7232,15 @@ function projectCoordinationScreens(): Screen[] {
       ].map((viewport): Screen => {
         const size = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
         const slug = `gallery-brief-${section}-${theme}-${size}`;
+        const settingsSection =
+          section === 'draft' || section === 'refused'
+            ? 'general'
+            : section === 'unavailable'
+              ? 'memory'
+              : section === 'pull-requests-unavailable' ||
+                  section === 'partial-save'
+                ? 'pull-requests'
+                : section;
         let request: ReturnType<typeof createAuthenticatedE2ERequest>;
         const cleanups: (() => Promise<void>)[] = [];
         let created = false;
@@ -7109,10 +7253,11 @@ function projectCoordinationScreens(): Screen[] {
               ? `/projects/${slug}/settings`
               : section === 'add-view'
                 ? `/projects/${slug}`
-                : `/projects/${slug}/settings?section=${section}`,
+                : `/projects/${slug}/settings?section=${settingsSection}`,
           viewport,
           async beforeGoto(page) {
             request = createAuthenticatedE2ERequest(page.request);
+            cleanups.push(await withProjectGalleryIdentity(page));
             cleanups.push(
               await withRoute(page, '**/.well-known/station/v1', (route) =>
                 fulfillGalleryStationHandshake(route, false, {
@@ -7133,7 +7278,7 @@ function projectCoordinationScreens(): Screen[] {
             previousPreview = preview.enabled;
             const enabled = await request.put(
               `${resolveE2EApiBase()}/api/feature-previews/project-coordination`,
-              { data: { enabled: true } },
+              { data: { enabled: section !== 'unavailable' } },
             );
             expect(enabled.ok()).toBe(true);
             cleanups.push(async () => {
@@ -7165,23 +7310,147 @@ function projectCoordinationScreens(): Screen[] {
             );
             expect(response.ok()).toBe(true);
             created = true;
-            if (
-              section === 'workspace' ||
-              section === 'settings-list' ||
-              section === 'add-view'
-            ) {
-              const project = (await response.json()).data;
+            let project = (await response.json()).data;
+            if (section === 'partial-save') {
+              const previewId = 'pull-request-agent-feedback';
+              const prior = (await previews.json()).data.find(
+                (item: { id: string }) => item.id === previewId,
+              );
+              expect(prior).toBeDefined();
+              const previewUrl = `${resolveE2EApiBase()}/api/feature-previews/${previewId}`;
+              expect(
+                (
+                  await request.put(previewUrl, { data: { enabled: true } })
+                ).ok(),
+              ).toBe(true);
+              cleanups.push(async () => {
+                expect(
+                  (
+                    await request.put(previewUrl, {
+                      data: { enabled: prior.enabled },
+                    })
+                  ).ok(),
+                ).toBe(true);
+              });
               cleanups.push(
-                await withRoute(page, `**/api/projects/${slug}`, (route) => {
-                  if (route.request().method() !== 'GET')
-                    return rejectUnexpectedFixtureRequest(route);
+                await withRoute(
+                  page,
+                  '**/api/pull-requests/context?*',
+                  (route) => {
+                    if (route.request().method() !== 'GET')
+                      return rejectUnexpectedFixtureRequest(route);
+                    if (
+                      new URL(route.request().url()).searchParams.get(
+                        'project',
+                      ) !== slug
+                    )
+                      return route.fallback();
+                    return route.fulfill({
+                      json: {
+                        success: true,
+                        data: {
+                          available: true,
+                          provider: 'github',
+                          host: 'github.com',
+                          repository: { owner: 'example', name: 'export' },
+                          automation: {
+                            feedback: true,
+                            taskBranchDiscovery: true,
+                          },
+                        },
+                      },
+                    });
+                  },
+                ),
+                await withRoute(
+                  page,
+                  `**/api/pull-request-feedback/projects/${slug}/defaults`,
+                  (route) => {
+                    if (route.request().method() === 'PUT')
+                      return route.fulfill({
+                        status: 409,
+                        json: {
+                          success: false,
+                          persisted: false,
+                          error: 'Feedback defaults need a fresh read.',
+                        },
+                      });
+                    if (route.request().method() !== 'GET')
+                      return rejectUnexpectedFixtureRequest(route);
+                    return route.fulfill({
+                      json: {
+                        success: true,
+                        data: {
+                          projectSlug: slug,
+                          canManage: true,
+                          settings: {
+                            fixFailingChecks: false,
+                            addressReviewComments: false,
+                            reviewEachHead: false,
+                          },
+                          activeCount: 0,
+                        },
+                      },
+                    });
+                  },
+                ),
+              );
+            }
+            cleanups.push(
+              await withRoute(page, `**/api/projects/${slug}`, (route) => {
+                const method = route.request().method();
+                if (method === 'PUT' && section === 'refused') {
                   return route.fulfill({
+                    status: 400,
                     json: {
-                      success: true,
-                      data: { ...project, workingDirectory: '/work/export' },
+                      success: false,
+                      persisted: false,
+                      error: 'Choose a unique project name.',
                     },
                   });
-                }),
+                }
+                if (method === 'PUT' && section === 'partial-save')
+                  project = { ...project, ...route.request().postDataJSON() };
+                else if (method !== 'GET')
+                  return rejectUnexpectedFixtureRequest(route);
+                return route.fulfill({
+                  json: {
+                    success: true,
+                    data: {
+                      ...project,
+                      workingDirectory: '/work/export',
+                      ...(section === 'views'
+                        ? { views: { hidden: ['notes'] } }
+                        : {}),
+                    },
+                  },
+                });
+              }),
+            );
+            if (section === 'views') {
+              cleanups.push(
+                await withRoute(
+                  page,
+                  `**/api/projects/${slug}/layouts`,
+                  (route) => {
+                    if (route.request().method() !== 'GET')
+                      return rejectUnexpectedFixtureRequest(route);
+                    return route.fulfill({
+                      json: {
+                        success: true,
+                        data: [
+                          {
+                            id: 'notes',
+                            slug: 'notes',
+                            name: 'Release notes',
+                            type: 'custom',
+                            plugin: 'Release desk',
+                          },
+                        ],
+                      },
+                    });
+                  },
+                ),
               );
             }
             if (section === 'add-view') {
@@ -7347,7 +7616,61 @@ function projectCoordinationScreens(): Screen[] {
               theme,
             );
             const body = page.locator('.project-settings__content');
-            if (section === 'brief') {
+            if (section === 'draft' || section === 'refused') {
+              const goal = body.getByRole('textbox', {
+                name: 'Goal',
+                exact: true,
+              });
+              await goal.fill('Verify every export before the release');
+              await expect(
+                body.getByText('Unsaved changes', { exact: true }),
+              ).toBeVisible();
+              await expect(
+                body.getByRole('button', { name: 'Discard', exact: true }),
+              ).toBeVisible();
+              if (section === 'refused') {
+                await body
+                  .getByRole('button', { name: 'Save', exact: true })
+                  .click();
+                await expect(
+                  body.getByText('Not saved', { exact: true }),
+                ).toBeVisible();
+                await expect(goal).toHaveValue(
+                  'Verify every export before the release',
+                );
+                await expect(
+                  body.getByText('Choose a unique project name.'),
+                ).toBeVisible();
+              }
+            } else if (section === 'partial-save') {
+              await body
+                .getByRole('switch', { name: 'Watch Task pull requests' })
+                .click();
+              const feedback = body.getByRole('switch', {
+                name: 'Fix failing checks automatically',
+              });
+              await feedback.click();
+              await body
+                .getByRole('button', { name: 'Save', exact: true })
+                .click();
+              await expect(
+                body.getByText(
+                  'Some settings were saved. Unsaved changes are kept here until you retry.',
+                ),
+              ).toBeVisible();
+              await expect(feedback).toBeChecked();
+            } else if (section === 'unavailable') {
+              await expect(
+                body.getByText('Memory is off', { exact: true }),
+              ).toBeVisible();
+              await expect(
+                body.getByRole('button', { name: 'Open Feature previews' }),
+              ).toBeVisible();
+            } else if (section === 'pull-requests-unavailable') {
+              await expect(
+                body.getByRole('button', { name: 'Open Workspace' }),
+              ).toBeVisible();
+            } else if (section === 'brief') {
               await expect(
                 body.getByRole('textbox', { name: 'Goal', exact: true }),
               ).toHaveValue('Ship the new export flow by Friday');
@@ -7367,6 +7690,16 @@ function projectCoordinationScreens(): Screen[] {
               await expect(
                 body.getByRole('button', { name: 'Add one of your apps' }),
               ).toBeVisible();
+              await expect(
+                body.getByText(
+                  'From your app Release desk · this project only',
+                ),
+              ).toBeVisible();
+              await expect(
+                body.getByRole('switch', {
+                  name: 'Show Release notes as a tab',
+                }),
+              ).not.toBeChecked();
             } else if (section === 'settings-list') {
               await expect(
                 page.getByRole('navigation', {

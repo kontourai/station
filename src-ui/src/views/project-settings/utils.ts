@@ -41,6 +41,7 @@ export function buildProjectSavePayload(
     goal: _goal,
     instructions: _instructions,
     rulesAdopted,
+    rulesDismissed,
     views,
     pullRequestWatch,
     coordinatorEffort: _coordinatorEffort,
@@ -104,6 +105,7 @@ export function buildProjectSavePayload(
     ...(options.agentInstructions && rulesAdopted && form.instructions.trim()
       ? { rulesAdopted }
       : {}),
+    ...(options.agentInstructions && rulesDismissed ? { rulesDismissed } : {}),
     ...(options.projectCoordination ? projectCoordinationPayload(form) : {}),
   };
 }

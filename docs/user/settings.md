@@ -130,9 +130,10 @@ one-line **Goal** of up to 200 characters and **Instructions** of up to
 brief on its first turn, on every engine. Running chats keep their original
 brief. The **Description** is display text in Station.
 
-If the Project has rules in Project knowledge and its instructions are empty,
-choose **Copy them here** to put that text in the draft. Review it and press
-**Save** to adopt it. Previously adopted rules keep their saved instructions.
+Station’s engine still receives legacy rules from Project knowledge until an
+operator saves a choice. **Copy them here** adds those rules to the draft.
+**Dismiss** ends delivery from Knowledge and keeps the existing instructions.
+Use **Save** to apply the choice.
 Before importing a Setup Bundle, review its Project name, goal and
 instructions in the preview.
 

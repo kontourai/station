@@ -1238,6 +1238,8 @@ export function createProjectRoutes(
       if (Object.hasOwn(body, 'lifecycle')) return lifecycleFieldRefusal(c);
       if (
         Object.hasOwn(body, 'rulesAdopted') ||
+        Object.hasOwn(body, 'rulesDismissed') ||
+        Object.hasOwn(body, 'legacyRulesResolution') ||
         Object.hasOwn(body, 'instructionsMigratedAt')
       ) {
         return c.json(
@@ -1596,8 +1598,14 @@ export function createProjectRoutes(
     async (c) => {
       try {
         const slug = param(c, 'slug');
-        const { rulesAdopted, ...body } = normalizeProjectBody(getBody(c));
-        if (Object.hasOwn(body, 'instructionsMigratedAt')) {
+        const { rulesAdopted, rulesDismissed, ...body } = normalizeProjectBody(
+          getBody(c),
+        );
+        if (
+          Object.hasOwn(body, 'instructionsMigratedAt') ||
+          Object.hasOwn(body, 'legacyRulesResolution') ||
+          (rulesAdopted === true && rulesDismissed === true)
+        ) {
           return c.json(
             {
               success: false,
@@ -1660,6 +1668,7 @@ export function createProjectRoutes(
         const updated = await projectService.updateProject(slug, body, {
           mayRaiseFullAccessDefault: mayRaiseFullAccessDefault(c),
           rulesAdopted: rulesAdopted === true,
+          ...(rulesDismissed === true ? { rulesDismissed: true } : {}),
         });
         projectOps.add(1, { op: 'update' });
         return c.json({ success: true, data: updated });

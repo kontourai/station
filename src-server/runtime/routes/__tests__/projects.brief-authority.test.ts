@@ -33,6 +33,7 @@ test('contributors and admins get 403, and the operator can save instructions an
     goal: brief.goal,
     instructions: brief.instructions,
     instructionsMigratedAt: expect.any(String),
+    legacyRulesResolution: 'copied',
   });
   expect(f.storage.getProject(f.project.slug)).not.toHaveProperty(
     'rulesAdopted',
@@ -62,3 +63,24 @@ test.each([
     expect(readFileSync(file)).toEqual(before);
   },
 );
+
+test('only the operator can save the choice to stop sending the legacy rules', async () => {
+  const f = await projectAuthorityFixture();
+  const slug = f.project.slug;
+  const path = `/api/projects/${slug}`;
+  const write = {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rulesDismissed: true }),
+  };
+  const before = f.storage.getProject(slug);
+  for (const member of f.people) {
+    expect((await f.request(member, path, write)).status).toBe(403);
+    expect(f.storage.getProject(slug)).toEqual(before);
+  }
+  expect((await f.operatorRequest(path, write)).status).toBe(200);
+  expect(f.storage.getProject(slug)).toMatchObject({
+    legacyRulesResolution: 'dismissed',
+  });
+  expect(f.storage.getProject(slug)).not.toHaveProperty('instructions');
+});

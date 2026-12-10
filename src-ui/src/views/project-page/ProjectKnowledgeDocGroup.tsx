@@ -37,9 +37,10 @@ export function ProjectKnowledgeDocGroup({
       <button
         type="button"
         className="project-page__doc-group-header"
+        aria-expanded={open}
         onClick={onToggleOpen}
       >
-        <span className="project-page__doc-group-chevron">
+        <span className="project-page__doc-group-chevron" aria-hidden="true">
           {open ? '▾' : '▸'}
         </span>
         <span className="project-page__doc-group-icon">{icon}</span>

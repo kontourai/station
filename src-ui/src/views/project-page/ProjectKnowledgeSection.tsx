@@ -485,7 +485,7 @@ export function ProjectKnowledgeSection({
                   : 'Add documents'}
             </span>
             <span className="project-page__dropzone-hint">
-              .md .txt .json .ts .py .yaml and more
+              {' · .md .txt .json .ts .py .yaml and more'}
             </span>
           </button>
           {uploadFailures.length > 0 && (

@@ -1,5 +1,6 @@
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { PROJECT_ROOM_COORDINATOR_PREVIEW_ID } from '@kontourai/station-contracts/project-room-coordinator';
+import { PROJECT_GOAL_MAX_CHARS } from '@kontourai/station-contracts/project-session-context';
 import { PULL_REQUEST_FEEDBACK_PREVIEW_ID } from '@kontourai/station-contracts/pull-request-feedback';
 import {
   useGitStatusQuery,
@@ -24,6 +25,7 @@ import {
 } from '../components/AccountIdentityConflict';
 import { Button } from '../components/Button';
 import { DraftSaveBar } from '../components/DraftSaveBar';
+import { InlineLink } from '../components/InlineLink';
 import { SettingsGlyph } from '../components/icons/Glyph';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { normalizeWorkingDirectory } from '../components/modals/project-form-utils';
@@ -281,7 +283,9 @@ function ProjectSettingsEditor({
     if (
       !Object.entries(input.changes).every(([field, expected]) => {
         if (field === 'rulesAdopted')
-          return Boolean(saved.instructionsMigratedAt);
+          return saved.legacyRulesResolution === 'copied';
+        if (field === 'rulesDismissed')
+          return saved.legacyRulesResolution === 'dismissed';
         const actual = Reflect.get(saved, field);
         return (
           same(actual, expected) ||
@@ -381,9 +385,13 @@ function ProjectSettingsEditor({
   };
   const blocked = !form.name.trim()
     ? 'Enter a project name.'
-    : form.icon !== savedForm.icon
-      ? projectIconInputProblem(form.icon ?? '')
-      : undefined;
+    : form.goal.length > PROJECT_GOAL_MAX_CHARS
+      ? 'Shorten the goal to 200 characters.'
+      : (form.views?.order?.length ?? 0) > 64
+        ? 'Keep at most 64 views in the saved order.'
+        : form.icon !== savedForm.icon
+          ? projectIconInputProblem(form.icon ?? '')
+          : undefined;
 
   function save() {
     if (
@@ -516,7 +524,11 @@ function ProjectSettingsEditor({
             ? 'Not a Git repository'
             : 'No remote'
         }
-        description="Pull requests need a Git folder with a GitHub or GitLab remote."
+        description={
+          git.data?.isRepo === false || !project.workingDirectory
+            ? 'Pull requests need a Git folder with a GitHub or GitLab remote.'
+            : 'Push this repo to GitHub or GitLab to use pull requests.'
+        }
         action={
           <Button onClick={() => navigateToSection('workspace')}>
             Open Workspace
@@ -711,16 +723,14 @@ function ProjectSettingsEditor({
       )}
       <div className="page-columns__main project-settings__content">
         {mobile && !list && (
-          <a
-            href={settingsPath}
-            onClick={(event) => {
-              event.preventDefault();
-              navigateToSection('');
-            }}
-            aria-label="Back to settings"
+          <InlineLink
+            to={settingsPath}
+            navigateTo={() => navigateToSection('')}
+            className="project-settings__back"
+            label="Back to settings"
           >
-            ‹ Settings
-          </a>
+            <span aria-hidden="true">‹ </span>Settings
+          </InlineLink>
         )}
         {!list && (
           <>

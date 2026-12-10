@@ -94,7 +94,7 @@ export default function ViewsSection({
           ...(preferences?.order?.filter(
             (viewSlug) => !order.includes(viewSlug),
           ) ?? []),
-        ].slice(0, 64),
+        ],
       }),
     {
       labelFor: (viewSlug) =>
@@ -129,11 +129,18 @@ export default function ViewsSection({
             return (
               <div key={row.slug} ref={reorder.registerRow}>
                 <PageRow
-                  title={row.label}
-                  onSelect={
-                    mobile && canUpdateViews
-                      ? () => setSelected(row.slug)
-                      : undefined
+                  title={
+                    mobile && canUpdateViews ? (
+                      <Button
+                        className="project-views__row-title"
+                        variant="ghost"
+                        onClick={() => setSelected(row.slug)}
+                      >
+                        {row.label}
+                      </Button>
+                    ) : (
+                      row.label
+                    )
                   }
                   icon={
                     !mobile && canUpdateViews ? (
@@ -154,19 +161,21 @@ export default function ViewsSection({
                   control={
                     <ResponsiveSurfaceActions className="project-views__actions">
                       <Tag>{row.hidden ? 'Hidden' : 'Shown'}</Tag>
-                      <Toggle
-                        label={`Show ${row.label} as a tab`}
-                        checked={!row.hidden}
-                        disabled={!canUpdateViews}
-                        onChange={(checked) => {
-                          const hidden = (preferences?.hidden ?? []).filter(
-                            (viewSlug) => viewSlug !== row.slug,
-                          );
-                          if (!checked && hidden.length < 64)
-                            hidden.push(row.slug);
-                          onChange({ ...preferences, hidden });
-                        }}
-                      />
+                      <span className="project-views__switch">
+                        <Toggle
+                          label={`Show ${row.label} as a tab`}
+                          checked={!row.hidden}
+                          disabled={!canUpdateViews}
+                          onChange={(checked) => {
+                            const hidden = (preferences?.hidden ?? []).filter(
+                              (viewSlug) => viewSlug !== row.slug,
+                            );
+                            if (!checked && hidden.length < 64)
+                              hidden.push(row.slug);
+                            onChange({ ...preferences, hidden });
+                          }}
+                        />
+                      </span>
                       {!mobile && row.appId && (
                         <Button variant="ghost" onClick={() => openRemove(row)}>
                           Remove

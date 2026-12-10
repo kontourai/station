@@ -27,10 +27,6 @@ import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
 import {
-  describeProjectChatDefault,
-  type ProjectStartDefaults,
-} from '../../hooks/useResolvedProjectChatDefault';
-import {
   useHomeStartProject,
   useStartSelection,
 } from '../../hooks/useStartSelection';
@@ -236,7 +232,9 @@ export function HomeStartComposer({
   projectPrompt?: string;
   projectFocus?: number;
   onShapeTask?: (prompt: string) => void;
-  renderProjectDefaults?: (defaults: ProjectStartDefaults) => React.ReactNode;
+  renderProjectDefaults?: (
+    selection: ReturnType<typeof useNewChatSelectionModel>,
+  ) => React.ReactNode;
 }) {
   const { namespace } = useAuthorityPersistence();
   const { setDockState, isDockOpen, activeChat } = useNavigation();
@@ -892,9 +890,7 @@ export function HomeStartComposer({
       ? 'Start your first conversation'
       : undefined;
   const projectDefaults =
-    !loading && renderProjectDefaults
-      ? renderProjectDefaults(describeProjectChatDefault(selection))
-      : null;
+    !loading && renderProjectDefaults ? renderProjectDefaults(selection) : null;
   const startSurface = (
     <div hidden={composerHidden}>
       {projectDefaults}

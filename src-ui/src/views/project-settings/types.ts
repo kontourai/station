@@ -39,6 +39,7 @@ export type ProjectForm = Pick<
   goal: string;
   instructions: string;
   rulesAdopted?: boolean;
+  rulesDismissed?: boolean;
   /** #5068: `'inherit'` is no Project setting (stored as absent). */
   coordinatorEffort: ProjectEffort | 'inherit';
   taskEffort: ProjectEffort | 'inherit';

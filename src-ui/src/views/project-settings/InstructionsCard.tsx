@@ -2,14 +2,13 @@ import {
   PROJECT_GOAL_MAX_CHARS,
   PROJECT_INSTRUCTIONS_MAX_CHARS,
 } from '@kontourai/station-contracts/project-session-context';
-import {
-  useKnowledgeDocContentQuery,
-  useKnowledgeDocsQuery,
-} from '@kontourai/station-sdk';
+import { useKnowledgeDocsQuery } from '@kontourai/station-sdk';
+import { getJson } from '@kontourai/station-sdk/client';
 import { useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { PageSection } from '../../components/PageSection';
 import { ErrorState } from '../../components/state';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { ProjectForm, SetProjectField } from './types';
 
 /**
@@ -46,33 +45,61 @@ export function InstructionsCard({
   const currentInstructions = useRef(form.instructions);
   currentInstructions.current = form.instructions;
   const [copyError, setCopyError] = useState<string>();
-  const showOffer = canAdoptRules && !form.instructions.trim();
+  const showOffer = canAdoptRules && !form.rulesAdopted && !form.rulesDismissed;
+  const goalTooLong = form.goal.length > PROJECT_GOAL_MAX_CHARS;
   const rules = useKnowledgeDocsQuery(slug, 'rules', { enabled: showOffer });
-  const documentId =
-    (
-      rules.data?.find(({ filename }) => filename === 'project-rules.md') ??
-      rules.data?.[0]
-    )?.id ?? null;
-  const content = useKnowledgeDocContentQuery(slug, documentId, 'rules', {
-    enabled: false,
-  });
+  const authority = useHostRequestAuthorityScope();
+  const [copying, setCopying] = useState(false);
 
   async function copyRules() {
     setCopyError(undefined);
-    const result = await content.refetch();
-    if (!result.isSuccess || !result.data?.trim()) {
-      setCopyError('Could not read project rules.');
-      return;
-    }
-    if (result.data.length > PROJECT_INSTRUCTIONS_MAX_CHARS) {
-      setCopyError(
-        'These rules exceed 16,000 characters. Shorten them in Project knowledge first.',
+    if (!authority || !rules.data) return;
+    setCopying(true);
+    try {
+      const documents = [...rules.data].sort(
+        (a, b) =>
+          Number(b.filename === 'project-rules.md') -
+          Number(a.filename === 'project-rules.md'),
       );
-      return;
+      const parts: string[] = [];
+      let size = 0;
+      for (const { id } of documents) {
+        const response = await getJson(
+          `${authority.apiBase}/api/projects/${encodeURIComponent(slug)}/knowledge/ns/rules/${encodeURIComponent(id)}/content`,
+          { requestScope: authority, maxResponseBytes: 128 * 1024 },
+        );
+        const body = await response.json();
+        const content = body?.data?.content;
+        if (
+          !response.ok ||
+          body?.success !== true ||
+          typeof content !== 'string'
+        )
+          throw new Error("Couldn't load the project rules.");
+        if (content.trim()) {
+          size += content.length + (parts.length ? 2 : 0);
+          parts.push(content);
+        }
+        if (size > PROJECT_INSTRUCTIONS_MAX_CHARS) break;
+      }
+      if (!authority.isCurrent()) return;
+      if (!parts.length) throw new Error("Couldn't load the project rules.");
+      const combined = [currentInstructions.current, ...parts]
+        .filter((part) => part.trim())
+        .join('\n\n');
+      if (combined.length > PROJECT_INSTRUCTIONS_MAX_CHARS) {
+        setCopyError(
+          'Instructions and rules exceed 16,000 characters. Shorten them before copying.',
+        );
+        return;
+      }
+      setField('instructions', combined);
+      setField('rulesAdopted', true);
+    } catch {
+      setCopyError("Couldn't load the project rules.");
+    } finally {
+      setCopying(false);
     }
-    if (currentInstructions.current.trim()) return;
-    setField('instructions', result.data);
-    setField('rulesAdopted', true);
   }
   return (
     <PageSection
@@ -90,15 +117,21 @@ export function InstructionsCard({
           className="editor-input"
           type="text"
           aria-describedby={goalHintId}
-          maxLength={PROJECT_GOAL_MAX_CHARS}
+          aria-invalid={goalTooLong || undefined}
           value={form.goal}
           placeholder="What this project is for, in one line"
           onChange={(event) =>
             setField('goal', event.target.value.replace(/[\r\n]+/g, ' '))
           }
         />
-        <p id={goalHintId} className="project-settings__brief-hint">
-          One line, shown on the Project page.
+        <p
+          id={goalHintId}
+          className="project-settings__brief-hint"
+          aria-live="polite"
+        >
+          One line, shown on the Project page. {form.goal.length} /{' '}
+          {PROJECT_GOAL_MAX_CHARS}
+          {goalTooLong && ' · Shorten the goal before saving.'}
         </p>
       </div>
       <div className="project-settings__brief-field">
@@ -118,20 +151,36 @@ export function InstructionsCard({
           placeholder={PROJECT_BRIEF_TEMPLATE}
           onChange={(event) => setField('instructions', event.target.value)}
         />
-        <p
-          id={instructionsHintId}
-          className="project-settings__brief-hint"
-          aria-live="polite"
-        >
+        <p id={instructionsHintId} className="project-settings__brief-hint">
           {form.instructions.length.toLocaleString()} /{' '}
           {PROJECT_INSTRUCTIONS_MAX_CHARS.toLocaleString()}
         </p>
+        <span className="sr-only" role="status">
+          {form.instructions.length >= PROJECT_INSTRUCTIONS_MAX_CHARS - 100
+            ? 'Instructions are within 100 characters of the limit.'
+            : ''}
+        </span>
       </div>
-      {showOffer && documentId && (
+      {showOffer && !!rules.data?.length && (
         <div>
-          <p>This project has rules in Project knowledge.</p>
-          <Button pending={content.isFetching} onClick={() => void copyRules()}>
+          <p>
+            Station still sends these rules from Project knowledge to agents
+            using Station’s engine. Copy them into Instructions or dismiss the
+            notice to stop sending them from Knowledge when you save.
+          </p>
+          <Button
+            pending={copying}
+            disabled={!authority}
+            onClick={() => void copyRules()}
+          >
             Copy them here
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={copying}
+            onClick={() => setField('rulesDismissed', true)}
+          >
+            Dismiss
           </Button>
           {copyError && <ErrorState variant="compact" title={copyError} />}
         </div>

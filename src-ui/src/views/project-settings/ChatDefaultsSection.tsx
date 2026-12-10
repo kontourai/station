@@ -174,7 +174,7 @@ export default function ChatDefaultsSection({
   const approvalDefault =
     approval === 'ask' || approval === 'auto' || approval === 'never'
       ? approvalModeLabel(approval)
-      : 'engine settings';
+      : undefined;
   const agentInput = useId();
   const approvalsInput = useId();
   return (
@@ -271,7 +271,14 @@ export default function ChatDefaultsSection({
           </Select>
         </PageRow>
       )}
-      <PageRow label="Model">
+      <PageRow
+        label="Model"
+        description={
+          !defaults.externalEngine && !modelProvider
+            ? 'Choose a provider to pick a project model.'
+            : undefined
+        }
+      >
         <div className="content-stack">
           <ModelSelector
             value={form.defaultModel ?? ''}
@@ -304,7 +311,7 @@ export default function ChatDefaultsSection({
             }
           >
             <option value="inherit">
-              {config
+              {approvalDefault
                 ? `Station default (${approvalDefault})`
                 : 'Station default'}
             </option>

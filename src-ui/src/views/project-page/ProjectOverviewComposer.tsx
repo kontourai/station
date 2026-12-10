@@ -7,6 +7,7 @@ import { NavRow } from '../../components/NavRow';
 import { PageSection } from '../../components/PageSection';
 import '../../components/Segmented.css';
 import { useNavigationActions } from '../../contexts/NavigationContext';
+import { describeProjectChatDefault } from '../../hooks/useResolvedProjectChatDefault';
 import { requestTaskShaping } from '../../lib/task-shaping';
 import { ProjectDefaultsCard } from './ProjectDefaultsCard';
 import { useProjectSearch } from './project-room-navigation';
@@ -71,10 +72,10 @@ export function ProjectOverviewComposer({
           }
           renderProjectDefaults={
             defaultsOutlet
-              ? (defaults) =>
+              ? (selection) =>
                   createPortal(
                     <ProjectDefaultsCard
-                      defaults={defaults}
+                      defaults={describeProjectChatDefault(selection)}
                       onChange={() =>
                         navigate(settings, { section: 'new-chat' })
                       }

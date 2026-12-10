@@ -9,7 +9,6 @@ import {
   useCachedStationStatus,
 } from '../../hooks/useActiveStationName';
 import { LearningReviewPanel } from '../learning-review/LearningReviewPanel';
-import { ProjectKnowledgeSources } from './ProjectKnowledgeSources';
 import { ProjectOperatorSetup } from './ProjectOperatorSetup';
 import { ProjectRepositoryAttachment } from './ProjectRepositoryAttachment';
 import { ProjectRepositorySources } from './ProjectRepositorySources';
@@ -68,11 +67,6 @@ export function ProjectSourcesSection({
               onNavigateToSection={onNavigateToSection}
             />
           )}
-          <ProjectKnowledgeSources
-            slug={slug}
-            projectId={projectId}
-            authority={authority}
-          />
 
           <section
             className="project-sources__group"
@@ -87,7 +81,7 @@ export function ProjectSourcesSection({
               onClick={() =>
                 onNavigateToSection
                   ? onNavigateToSection('tools')
-                  : navigate(`/projects/${encodeURIComponent(slug)}/edit`, {
+                  : navigate(`/projects/${encodeURIComponent(slug)}/settings`, {
                       section: 'tools',
                     })
               }

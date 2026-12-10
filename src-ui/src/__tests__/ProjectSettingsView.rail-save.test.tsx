@@ -124,6 +124,15 @@ vi.mock('@kontourai/station-sdk/project-access', () => ({
 }));
 vi.mock('@kontourai/station-sdk/client', async (original) => ({
   ...(await original()),
+  getJson: async (url: string) =>
+    Response.json({
+      success: true,
+      data: {
+        content: url.endsWith('/rules-1/content')
+          ? 'Review the queue every morning.'
+          : 'Reference data',
+      },
+    }),
   getProject: (...args: unknown[]) => fixture.read(...args),
   applyProjectLayout: (...args: unknown[]) => fixture.applyView(...args),
   readProjectSettingsCapabilities: async () => ({
@@ -165,13 +174,6 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
       { id: 'background-doc', filename: 'background.md' },
       { id: 'rules-1', filename: 'project-rules.md' },
     ],
-  }),
-  useKnowledgeDocContentQuery: (_slug: string, id: string) => ({
-    refetch: async () => ({
-      isSuccess: true,
-      data:
-        id === 'rules-1' ? 'Review the queue every morning.' : 'Reference data',
-    }),
   }),
 }));
 vi.mock('../contexts/useShowSurface', () => ({
@@ -294,9 +296,13 @@ test('General describes the display text, enforces the brief limits, and shows t
   expect(
     screen.getByText("Shown with the project in Station. Agents don't see it."),
   ).toBeTruthy();
-  expect((screen.getByLabelText('Goal') as HTMLInputElement).maxLength).toBe(
-    200,
-  );
+  const goal = screen.getByRole('textbox', { name: 'Goal' });
+  const pasted = 'x'.repeat(201);
+  fireEvent.change(goal, { target: { value: pasted } });
+  expect(goal).toHaveValue(pasted);
+  expect(goal).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByText('Shorten the goal to 200 characters.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   expect(
     (screen.getByLabelText('Instructions') as HTMLTextAreaElement).maxLength,
   ).toBe(16_000);
@@ -315,13 +321,16 @@ test('Copy them here only fills the draft until the operator saves', async () =>
     'Instructions',
   ) as HTMLTextAreaElement;
   await waitFor(() =>
-    expect(instructions.value).toBe('Review the queue every morning.'),
+    expect(instructions.value).toBe(
+      'Review the queue every morning.\n\nReference data',
+    ),
   );
   expect(fixture.update).not.toHaveBeenCalled();
   fixture.read.mockResolvedValue({
     ...fixture.project,
     instructions: instructions.value,
     instructionsMigratedAt: '2026-01-01',
+    legacyRulesResolution: 'copied',
   });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
@@ -331,6 +340,24 @@ test('Copy them here only fills the draft until the operator saves', async () =>
         rulesAdopted: true,
       }),
     ),
+  );
+});
+
+test('dismissing the legacy rules notice stops the old source only when the operator saves', async () => {
+  fixture.project.instructionsMigratedAt = fixture.initial.createdAt;
+  settings('general');
+  expect(
+    await screen.findByText(/Station still sends these rules/),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss', exact: true }));
+  expect(fixture.update).not.toHaveBeenCalled();
+  fixture.read.mockResolvedValue({
+    ...fixture.project,
+    legacyRulesResolution: 'dismissed',
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(fixture.update).toHaveBeenCalledWith({ rulesDismissed: true }),
   );
 });
 
