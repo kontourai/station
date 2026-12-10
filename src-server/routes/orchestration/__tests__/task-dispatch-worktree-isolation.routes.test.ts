@@ -16,6 +16,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -41,6 +42,7 @@ import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.j
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
+import { captureExecutionWorkspaceBinding } from '../../../services/orchestration/execution-workspace-binding.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { createSessionAgentResolver } from '../../../services/orchestration/session-agent-resolution.js';
 import { composeTaskDispatcher } from '../../../services/projects/task-dispatch-composition.js';
@@ -50,6 +52,7 @@ import {
   TaskOutputNotFoundError,
 } from '../../../services/projects/task-output-module.js';
 import {
+  type GitCommandRunner,
   SpawnGitCommandRunner,
   WorktreeProvisioningService,
 } from '../../../services/projects/worktree-provisioning-service.js';
@@ -396,117 +399,212 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
     return start;
   }
 
-  test
-    .skipIf(process.platform === 'win32')
-    .each(['SIGKILL', 'SIGTERM'] as const)(
-    'Task dispatch recovers from git worktree add interrupted by %s',
-    async (signal) => {
-      installCurrentStation(workspace, 'worktree');
-      writeFileSync(join(workspace, '.gitattributes'), '*.slow filter=stall\n');
-      writeFileSync(join(workspace, 'unfinished.slow'), 'tracked content\n');
-      git(workspace, 'add', '.gitattributes', 'unfinished.slow');
-      git(workspace, 'commit', '--quiet', '-m', 'filter fixture');
-      const marker = join(home, 'checkout-blocked');
-      const smudge = join(home, 'pause-smudge');
-      writeFileSync(
-        smudge,
-        '#!/bin/sh\n: > "$STATION_TEST_SMUDGE_MARKER"\nexec sleep 10\n',
-        { mode: 0o700 },
+  test.skipIf(process.platform === 'win32').each([
+    {
+      name: 'Task dispatch recovers from git worktree add interrupted by SIGKILL',
+      signal: 'SIGKILL',
+      mode: 'unrecorded',
+    },
+    {
+      name: 'Task dispatch recovers from git worktree add interrupted by SIGTERM',
+      signal: 'SIGTERM',
+      mode: 'unrecorded',
+    },
+    {
+      name: 'Task dispatch refuses an interrupted replacement of its recorded checkout',
+      signal: 'SIGKILL',
+      mode: 'recorded',
+    },
+    {
+      name: 'A chat cannot continue in an interrupted replacement of its recorded checkout',
+      signal: 'SIGKILL',
+      mode: 'chat',
+    },
+    {
+      name: 'Task dispatch refuses an interrupted checkout whose .git points at an indexed checkout',
+      signal: 'SIGKILL',
+      mode: 'redirected',
+    },
+  ] as const)('$name', async ({ signal, mode }) => {
+    installCurrentStation(workspace, 'worktree');
+    writeFileSync(join(workspace, '.gitattributes'), '*.slow filter=stall\n');
+    writeFileSync(join(workspace, 'unfinished.slow'), 'tracked content\n');
+    git(workspace, 'add', '.gitattributes', 'unfinished.slow');
+    git(workspace, 'commit', '--quiet', '-m', 'filter fixture');
+    const marker = join(home, 'checkout-blocked');
+    const smudge = join(home, 'pause-smudge');
+    writeFileSync(
+      smudge,
+      '#!/bin/sh\n: > "$STATION_TEST_SMUDGE_MARKER"\nexec sleep 10\n',
+      { mode: 0o700 },
+    );
+    const real = new SpawnGitCommandRunner();
+    let armed = mode !== 'recorded' && mode !== 'chat';
+    let interruptedPath: string | undefined;
+    const run: GitCommandRunner['run'] = async (args, options) => {
+      const add = args.findIndex(
+        (arg, i) => arg === 'worktree' && args[i + 1] === 'add',
       );
-      const real = new SpawnGitCommandRunner();
-      let first = true;
-      let interruptedPath: string | undefined;
-      const worktrees = new WorktreeProvisioningService({
-        async run(args, options) {
-          const add = args.findIndex(
-            (arg, i) => arg === 'worktree' && args[i + 1] === 'add',
-          );
-          if (add < 0 || !first) return real.run(args, options);
-          first = false;
-          const path = args[add + 4];
-          interruptedPath = path;
-          const command = [
-            ...args.slice(0, add),
-            '-c',
-            `filter.stall.smudge=${smudge}`,
-            '-c',
-            'filter.stall.required=true',
-            ...args.slice(add),
-          ];
-          const env = { ...options?.env, STATION_TEST_SMUDGE_MARKER: marker };
-          if (signal === 'SIGTERM')
-            return real.run(command, { ...options, env, timeoutMs: 2_000 });
-          const child = spawnGit(command, { env, stdio: 'ignore' });
-          const closed = once(child, 'close');
-          try {
-            await vi.waitFor(
-              () => expect(existsSync(marker)).toBe(true),
-              FINALIZED,
-            );
-          } finally {
-            killGitProcessTree(child, 'SIGKILL');
-          }
-          const [, endedBy] = await closed;
-          expect(endedBy).toBe('SIGKILL');
-          throw new Error('Git checkout was interrupted in the test');
-        },
-      });
-      const { app, claude } = compose(worktrees);
-      const taskId = await createTask(app, 'Task with an interrupted worktree');
-      const post = () =>
-        app.request(`/${taskId}/dispatch`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            agentId: 'task-lead',
-            sourceSurface: 'project-page',
-          }),
-        });
-      const firstDispatch = await post();
-      expect(firstDispatch.status).toBe(400);
-      expect(existsSync(marker)).toBe(true);
-      expect(interruptedPath).toEqual(expect.any(String));
-      expect(claude.startSession).not.toHaveBeenCalled();
-
-      if (signal === 'SIGTERM') {
-        expect(existsSync(interruptedPath!)).toBe(false);
-        expect(git(workspace, 'worktree', 'list', '--porcelain')).not.toContain(
-          interruptedPath,
+      if (add < 0 || !armed) return real.run(args, options);
+      armed = false;
+      const path = args.at(-2);
+      interruptedPath = path;
+      const command = [
+        ...args.slice(0, add),
+        '-c',
+        `filter.stall.smudge=${smudge}`,
+        '-c',
+        'filter.stall.required=true',
+        ...args.slice(add),
+      ];
+      const env = { ...options?.env, STATION_TEST_SMUDGE_MARKER: marker };
+      if (signal === 'SIGTERM')
+        return real.run(command, { ...options, env, timeoutMs: 2_000 });
+      const child = spawnGit(command, { env, stdio: 'ignore' });
+      const closed = once(child, 'close');
+      try {
+        await vi.waitFor(
+          () => expect(existsSync(marker)).toBe(true),
+          FINALIZED,
         );
-        const started = await dispatch(app, taskId);
-        expect(startOf(claude, started).cwd).toBe(interruptedPath);
-        expect(
-          readFileSync(join(interruptedPath!, 'unfinished.slow'), 'utf8'),
-        ).toBe('tracked content\n');
-        return;
+      } finally {
+        killGitProcessTree(child, 'SIGKILL');
       }
+      const [, endedBy] = await closed;
+      expect(endedBy).toBe('SIGKILL');
+      throw new Error('Git checkout was interrupted in the test');
+    };
+    const worktrees = new WorktreeProvisioningService({ run });
+    if (mode === 'chat') {
+      const threadId = 'chat-with-interrupted-replacement';
+      const metadata = await worktrees.provision({
+        repoPath: workspace,
+        threadId,
+        providerKind: 'claude',
+        isolation: { mode: 'worktree' },
+      });
+      if (!metadata) throw new Error('Expected the chat to have a worktree');
+      git(workspace, 'worktree', 'remove', metadata.path);
+      armed = true;
+      await expect(
+        run([
+          '-C',
+          workspace,
+          'worktree',
+          'add',
+          metadata.path,
+          metadata.branch,
+        ]),
+      ).rejects.toThrow('Git checkout was interrupted in the test');
+      expect(git(workspace, 'worktree', 'list', '--porcelain')).toContain(
+        'locked initializing',
+      );
+      await expect(
+        captureExecutionWorkspaceBinding({
+          threadId,
+          ownerThreadId: threadId,
+          projectSlug: 'project-alpha',
+          cwd: metadata.path,
+          worktree: metadata,
+        }),
+      ).rejects.toThrow('Git did not finish creating this chat’s worktree.');
+      return;
+    }
 
-      const gitDir = git(
-        interruptedPath!,
+    const { app, graph, claude } = compose(worktrees);
+    const taskId = await createTask(app, 'Task with an interrupted worktree');
+    let recordedPath: string | undefined;
+    if (mode === 'recorded') {
+      const session = await dispatch(app, taskId);
+      recordedPath = startOf(claude, session).cwd;
+      if (!recordedPath)
+        throw new Error('Expected the first dispatch to own a worktree');
+      expect(graph.readTaskWorktree(taskId)?.path).toBe(recordedPath);
+      await graph.updateTaskStatus(taskId, 'blocked');
+      rmSync(recordedPath, { recursive: true });
+      claude.startSession.mockClear();
+      armed = true;
+    }
+    const post = () =>
+      app.request(`/${taskId}/dispatch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agentId: 'task-lead',
+          sourceSurface: 'project-page',
+        }),
+      });
+    const firstDispatch = await post();
+    expect(firstDispatch.status).toBe(400);
+    expect(existsSync(marker)).toBe(true);
+    expect(interruptedPath).toEqual(expect.any(String));
+    if (recordedPath) expect(interruptedPath).toBe(recordedPath);
+    expect(claude.startSession).not.toHaveBeenCalled();
+
+    if (signal === 'SIGTERM') {
+      expect(existsSync(interruptedPath!)).toBe(false);
+      expect(git(workspace, 'worktree', 'list', '--porcelain')).not.toContain(
+        interruptedPath,
+      );
+      const started = await dispatch(app, taskId);
+      expect(startOf(claude, started).cwd).toBe(interruptedPath);
+      expect(
+        readFileSync(join(interruptedPath!, 'unfinished.slow'), 'utf8'),
+      ).toBe('tracked content\n');
+      return;
+    }
+
+    const gitDir = git(
+      interruptedPath!,
+      'rev-parse',
+      '--absolute-git-dir',
+    ).trim();
+    const lockPath = join(gitDir, 'locked');
+    const lock = readFileSync(lockPath);
+    const head = readFileSync(join(gitDir, 'HEAD'));
+    expect(lock.toString().trim()).toBe('initializing');
+    expect(existsSync(join(gitDir, 'index'))).toBe(false);
+    if (mode === 'redirected') {
+      const independent = makeTempDir('indexed-checkout-');
+      git(workspace, 'worktree', 'add', '--detach', independent);
+      const indexedGitDir = git(
+        independent,
         'rev-parse',
         '--absolute-git-dir',
       ).trim();
-      const before = git(workspace, 'worktree', 'list', '--porcelain', '-z');
-      const lockPath = join(gitDir, 'locked');
-      const lock = readFileSync(lockPath);
-      const head = readFileSync(join(gitDir, 'HEAD'));
-      expect(lock.toString().trim()).toBe('initializing');
-      expect(existsSync(join(gitDir, 'index'))).toBe(false);
-      const second = await post();
-      expect(second.status).toBe(400);
-      expect(await second.json()).toMatchObject({
-        code: 'task-worktree-create-unfinished',
-        details: { worktreePath: interruptedPath },
-      });
-      expect(claude.startSession).not.toHaveBeenCalled();
-      expect(git(workspace, 'worktree', 'list', '--porcelain', '-z')).toBe(
-        before,
+      expect(existsSync(join(indexedGitDir, 'index'))).toBe(true);
+      writeFileSync(
+        join(interruptedPath!, '.git'),
+        `gitdir: ${indexedGitDir}\n`,
       );
-      expect(readFileSync(lockPath)).toEqual(lock);
-      expect(readFileSync(join(gitDir, 'HEAD'))).toEqual(head);
-      expect(existsSync(join(gitDir, 'index'))).toBe(false);
-    },
-  );
+    }
+    const recordBytes = () =>
+      readdirSync(gitDir, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name))
+        .sort()
+        .map((file) => [file, readFileSync(file)]);
+    const gitRecord = recordBytes();
+    const before = git(workspace, 'worktree', 'list', '--porcelain', '-z');
+    const taskRecord = join(home, 'task-worktrees.json');
+    const priorTaskRecord = recordedPath ? readFileSync(taskRecord) : undefined;
+    const second = await post();
+    expect(second.status).toBe(400);
+    expect(await second.json()).toMatchObject({
+      code: 'task-worktree-create-unfinished',
+      details: { worktreePath: interruptedPath },
+    });
+    expect(claude.startSession).not.toHaveBeenCalled();
+    expect(git(workspace, 'worktree', 'list', '--porcelain', '-z')).toBe(
+      before,
+    );
+    expect(readFileSync(lockPath)).toEqual(lock);
+    expect(readFileSync(join(gitDir, 'HEAD'))).toEqual(head);
+    expect(existsSync(join(gitDir, 'index'))).toBe(false);
+    expect(recordBytes()).toEqual(gitRecord);
+    if (priorTaskRecord)
+      expect(readFileSync(taskRecord)).toEqual(priorTaskRecord);
+  });
 
   test('a Task dispatch reports the old worktree path when Git holds submodule data', async () => {
     installCurrentStation(workspace, 'worktree');
