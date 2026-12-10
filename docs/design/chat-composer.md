@@ -847,6 +847,9 @@ management and connection state.
 Live approval, connection, and working status sit above the composer, on the
 right of the Agent, Model, and Approval controls. Scroll to bottom appears
 immediately to the right of that status and moves with it as the draft grows.
+Select Needs approval to focus the decision controls in place when they are
+visible. When they are offscreen, Station brings them into view. Scroll to
+bottom appears if the transcript ends up away from its latest message.
 When the chat pane is narrow, the status and scroll control are centered
 together in a row above the settings. In a dock too short to show the transcript
 (the composer has priority), there is nothing to scroll back to, so Scroll to
