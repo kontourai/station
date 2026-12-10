@@ -629,6 +629,8 @@ test('ChatDock sends scoped file and conversation references while preserving th
   quoteMessageId = (await quoteSource.getAttribute(
     'data-quote-source-message',
   ))!;
+  await page.evaluate(() => document.fonts.ready);
+  await answer.scrollIntoViewIfNeeded();
   const answerBox = (await answer.boundingBox())!;
   await page.mouse.move(answerBox.x + 1, answerBox.y + answerBox.height / 2);
   await page.mouse.down();
@@ -638,6 +640,9 @@ test('ChatDock sends scoped file and conversation references while preserving th
     { steps: 8 },
   );
   await page.mouse.up();
+  await expect
+    .poll(() => page.evaluate(() => window.getSelection()?.toString()))
+    .toBe(quote.excerpt);
   await page.getByRole('button', { name: 'Quote in reply' }).click();
   const composer = page.locator('textarea[placeholder*="Type a message"]');
   const activeDraftId = await page
@@ -2447,16 +2452,13 @@ test('switches between mobile tasks and restores the exact active chat context',
     name: 'Chats',
     exact: true,
   });
-  await compactDialog.evaluate(async (element) => {
-    await Promise.allSettled(
-      element.getAnimations().map((animation) => animation.finished),
+  await expect(async () => {
+    const compactBox = await compactDialog.boundingBox();
+    expect(compactBox?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((compactBox?.x ?? 0) + (compactBox?.width ?? 0)).toBeLessThanOrEqual(
+      320,
     );
-  });
-  const compactBox = await compactDialog.boundingBox();
-  expect(compactBox?.x ?? -1).toBeGreaterThanOrEqual(0);
-  expect((compactBox?.x ?? 0) + (compactBox?.width ?? 0)).toBeLessThanOrEqual(
-    320,
-  );
+  }).toPass({ timeout: 5_000 });
   const actions = page.getByRole('button', { name: 'Actions for Chats' });
   await actions.focus();
   await page.keyboard.press('Enter');
