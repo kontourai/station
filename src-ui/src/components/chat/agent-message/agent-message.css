@@ -123,7 +123,7 @@
 
 .agent-outgoing__icon {
   display: inline-flex;
-  color: var(--text-muted);
+  color: var(--k-text-faint);
   font-size: var(--st-heading);
 }
 
