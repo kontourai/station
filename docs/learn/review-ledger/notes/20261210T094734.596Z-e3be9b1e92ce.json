@@ -1,0 +1,55 @@
+{
+  "revision": "9eb0efb9c89a6c3566455b1e8ac50d4865ae425b",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"The scan dialog and its patterns are now documented under Files. Document storage and the derived index still have the same respective owners.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Project route owner still handles Project creation. View preferences now enter through operator Project settings updates, with layout removal pruning the affected slug internally.","inputs":["docs/architecture/module-map.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"The shared Project reads still expose exactly the documented two tools and keep their existing dispatch and catalogue admission. Their result projection now omits the display-only Description.","inputs":["docs/design/outside-agent-mcp-r4a-evidence.md","src-server/tools/station-control-project-read-tools.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The Project entity editor uses one DraftSaveBar and reads back the changed fields. The brief capability now has a pending state before its controls or availability message can render.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Replaced the outdated DetailHeader example with the current Project frame, SectionNavigation and DraftSaveBar. General renders a skeleton for the brief while capability information is pending.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Followed both Learning review and Working configuration through Project Files and Folder and repositories to the same operator-only controls.","inputs":["docs/guides/agent-efficiency.md"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"The component-style ledger drops receipts for retired settings UI. Chat defaults uses the shared Select and receives no new exception.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene-baseline.json"]},
+
+    {"path":"docs/guides/connections.md","note":"The reviewed setup control is in the Folder and repositories section on Files, under Where new chats start. Its Preview setup and explicit Run reviewed setup controls remain there.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"The new view-preference refusal on create is independent of distribution profile. The Views and Add view controls still require the host capability, and their mobile and receipt refinements do not change that check.","inputs":["docs/guides/distribution-profiles.md","src-server/routes/projects/projects.ts","src-ui/src/components/app-views/AddViewMenu.tsx","src-ui/src/views/project-settings/ViewsSection.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The Project lifecycle spec now includes a 390px Views journey that measures and clicks the switch, moves an app view, and checks the draft acknowledgement.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-lifecycle.spec.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Followed the Files Knowledge scan dialog to its include and exclude inputs. The checkout unit test exercises the notice itself, which is independent of indexing, scanning and migration.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/ProjectSettingsView.test.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Repository setup now has a Files entry point. Its command review and execution remain attached to the same Project and Station roles.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The Views section registers a shared responsive action row. Its phone controls give movement their own row and keep the remove action separately available.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"The registered Views surface uses shared responsive actions and inherits the Station themes. The move grip uses the existing glyph factory and current text color.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The documented portable Project create object omits operator view preferences. Project creation continues to accept the documented object.","inputs":["docs/guides/workspace-packages.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The new responsive action inventory entry describes client presentation. Project preference writes and view removal still follow the documented server authority boundary.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The Views action inventory entry uses PageRow controls and the shared responsive dialog actions. The phone toggle stays independent of the row that opens the sheet.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The coverage matrix adds phone Project views and preferences to its Projects row. That row remains an inventory of journeys and the campaign's remaining work stays tracked separately.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/reference/api.md","note":"The Project update route remains the write boundary for view preferences, and create explicitly refuses them. Brief adoption still uses an explicit Save and the Project response keeps the existing projection.","inputs":["docs/reference/api.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"The approved Project still controls both outside-agent reads. The shared tool only omits the presentation-only Description from their replies.","inputs":["docs/reference/outside-agent-oauth.md","src-server/tools/station-control-project-read-tools.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Project creation no longer stamps legacy-rules adoption automatically. The SDK's Project lifecycle operations and deletion preview shapes are unchanged.","inputs":["docs/reference/sdk.md","src-server/services/projects/project-service.ts"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"The Project create guard for view preferences does not change the Flow start route or its station-delivery template refusal.","inputs":["docs/strategy/station-delivery-retirement.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"New Project creation keeps its existing draft selection. The Chat defaults form uses shared select controls for the same choices, and instructions adoption requires an explicit Save when rules are copied.","inputs":["docs/user/getting-started.md","src-server/services/projects/project-service.ts","src-ui/src/views/project-settings/ChatDefaultsSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The five default sections, conditional sections and draft save flow still match the guide. General waits for host capability before showing the instructions fields or their availability message.","inputs":["docs/user/settings.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"The example's Project creation and layout application do not carry view preferences. The Project now saves those preferences through operator settings.","inputs":["examples/enterprise-layout/README.md","src-server/routes/projects/projects.ts"]}
+  ]
+}
