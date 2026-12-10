@@ -176,7 +176,7 @@ export function CommandPalettePanel({
       ]
         .filter(Boolean)
         .join(' ')}
-      panelStyle={bounds}
+      panelStyle={bounds && { ...bounds, maxWidth: bounds.width }}
       onPanelKeyDown={onKeyDown}
     >
       {children}
