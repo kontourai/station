@@ -274,21 +274,23 @@ const DOCK_LISTEN_FRAMES = 90;
 /**
  * Hand a draft to a dock, showing one first when none is listening: `showChat`
  * reveals the Chat page or dock, and the intent is offered again on each frame
- * until a dock takes it. Resolves `true` once a dock took it and `false` when
- * none did within `frames` (frames only pass while the page is visible, so a
- * tab opened in the background waits for the person to look at it).
+ * until a dock takes it. Resolves `false` if the request is no longer current
+ * or the frame budget expires. A background tab waits for visible frames.
  */
 export function openNewChatDraft(
   intent: NewChatIntent,
   showChat: () => void,
   frames = DOCK_LISTEN_FRAMES,
+  isCurrent = () => true,
 ): Promise<boolean> {
+  if (!isCurrent()) return Promise.resolve(false);
   if (dispatchNewChatIntent(intent)) return Promise.resolve(true);
   showChat();
   return new Promise((resolve) => {
     let waited = 0;
     const retry = () => {
-      if (dispatchNewChatIntent(intent)) resolve(true);
+      if (!isCurrent()) resolve(false);
+      else if (dispatchNewChatIntent(intent)) resolve(true);
       else if (++waited >= frames) resolve(false);
       else requestAnimationFrame(retry);
     };
