@@ -3,6 +3,7 @@
 import type { ProjectMetadata } from '@kontourai/station-contracts/project';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { Suspense } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { ApprovalModeChip } from '../../../components/badges/ApprovalModeChip';
 import { NavigationProvider } from '../../../contexts/NavigationContext';
@@ -82,22 +83,25 @@ const projects: ProjectMetadata[] = [
   },
 ];
 
-function setup({ withComposer = false } = {}) {
-  return render(
+async function setup({ withComposer = false } = {}) {
+  render(
     <QueryClientProvider client={new QueryClient()}>
       <NavigationProvider>
-        <PermissionsSettings
-          config={{ defaultApprovalMode: 'never' }}
-          savedConfig={{ defaultApprovalMode: 'ask' }}
-          onChange={fixture.change}
-          projects={projects}
-        />
-        {withComposer && (
-          <ApprovalModeChip engineConnectionId="codex" onChange={vi.fn()} />
-        )}
+        <Suspense fallback={null}>
+          <PermissionsSettings
+            config={{ defaultApprovalMode: 'never' }}
+            savedConfig={{ defaultApprovalMode: 'ask' }}
+            onChange={fixture.change}
+            projects={projects}
+          />
+          {withComposer && (
+            <ApprovalModeChip engineConnectionId="codex" onChange={vi.fn()} />
+          )}
+        </Suspense>
       </NavigationProvider>
     </QueryClientProvider>,
   );
+  await screen.findByRole('heading', { name: 'Permissions and safety' });
 }
 
 beforeEach(() => {
@@ -107,7 +111,7 @@ beforeEach(() => {
 });
 
 test('the composer and Permissions page show the same four mode descriptions', async () => {
-  setup({ withComposer: true });
+  await setup({ withComposer: true });
   fireEvent.click(screen.getByRole('button', { name: /^Approval mode:/ }));
   const options = await screen.findByRole('radiogroup', {
     name: 'Approval mode',
@@ -132,8 +136,8 @@ test('the composer and Permissions page show the same four mode descriptions', a
   }
 });
 
-test('Preview only changes the example and resolves a Project exception ahead of the saved Station default', () => {
-  setup();
+test('Preview only changes the example and resolves a Project exception ahead of the saved Station default', async () => {
+  await setup();
   const summary = within(
     screen.getByRole('region', { name: 'How it is set up now' }),
   );
@@ -166,9 +170,9 @@ test('Preview only changes the example and resolves a Project exception ahead of
   expect(fixture.change).not.toHaveBeenCalled();
 });
 
-test('a failed Project read leaves the Preview unresolved and retryable', () => {
+test('a failed Project read leaves the Preview unresolved and retryable', async () => {
   fixture.projectError = true;
-  setup();
+  await setup();
   fireEvent.change(screen.getByRole('combobox', { name: 'Preview engine' }), {
     target: { value: 'codex' },
   });
@@ -180,9 +184,9 @@ test('a failed Project read leaves the Preview unresolved and retryable', () => 
   expect(fixture.projectRefetch).toHaveBeenCalledOnce();
 });
 
-test('agent rule coverage follows the bound adapter, including custom connection ids', () => {
+test('agent rule coverage follows the bound adapter, including custom connection ids', async () => {
   fixture.preview = false;
-  setup();
+  await setup();
   expect(
     screen.queryByRole('combobox', { name: 'Preview project' }),
   ).toBeNull();
