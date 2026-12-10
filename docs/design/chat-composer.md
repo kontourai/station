@@ -230,7 +230,8 @@ composer regains focus. On a phone, the keyboard waits for a tap. Files and
 context clear, and a Full access pick resets.
 The draft stays read-only until the first answer. Additional starts still
 depend on the worktree receipts. The send leaves chat navigation available.
-If the draft has closed, Station reports the answer and where to recover text.
+If the draft has closed, the notice links to the chat. A refusal keeps the
+message in that chat's composer.
 The shortcut is Command+Shift+Enter on macOS and Ctrl+Shift+Enter elsewhere.
 
 First-run Home uses
