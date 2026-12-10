@@ -3124,6 +3124,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       setMobileInboxOpen,
     ],
   );
+  const focusSessionInPaneRef = useRef(focusSessionInPane);
+  useLayoutEffect(() => {
+    focusSessionInPaneRef.current = focusSessionInPane;
+  }, [focusSessionInPane]);
   // The session context card: beside the transcript while the dock itself has
   // room for both, behind a header chip otherwise. A phone never shows it
   // inline: a row of its Chat actions sheet opens the rows as a bottom sheet.
@@ -5498,8 +5502,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       label: 'Open chat',
       onClick: () => {
         if (!requestAuthority?.isCurrent()) return;
-        const chat = activeChatsStore.getSnapshot()[sessionId];
-        if (chat) setActiveChat(activeChatDurableId(sessionId, chat));
+        if (activeChatsStore.getSnapshot()[sessionId])
+          focusSessionInPaneRef.current(sessionId);
       },
     });
     let noteId: string | undefined;

@@ -648,11 +648,14 @@ test.each(['worktree', 'refused'] as const)(
       }
     });
     if (outcome === 'refused') {
+      act(() => navigationStore.setDockState(false, false));
+      expect(navigationStore.getSnapshot().isDockOpen).toBe(false);
       const openChat = toastStore
         .getSnapshot()
         .at(-1)
         ?.actions?.find((action) => action.label === 'Open chat');
       act(() => openChat?.onClick());
+      expect(navigationStore.getSnapshot().isDockOpen).toBe(true);
       expect(await screen.findByDisplayValue(message)).toBeTruthy();
       return;
     }
