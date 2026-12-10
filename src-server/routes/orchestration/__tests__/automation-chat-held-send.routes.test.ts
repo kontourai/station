@@ -1,5 +1,6 @@
 /**
- * #5869: `send_message` continuing a held automation chat. The chat route is
+ * #5869: `send_message` continuing a held automation chat, through `/chat`
+ * naming the chat or through `/chat/:conversationId/continue`. Both routes are
  * also how a person's own turn reaches a chat, so the refusal keys only on a
  * Station Control caller bound to another conversation. The rule's own steps
  * never come through this route: the automation runtime places them through
@@ -47,11 +48,16 @@ function app(authority: StationControlRequestAuthority | undefined) {
     conversationId: (request as { conversationId?: string }).conversationId,
     target: { id: 'claude' },
   }));
+  const continueForegroundMessage = vi.fn(async (_request: unknown) => ({
+    conversationId: 'continued',
+    providerTurnId: 'turn-1',
+  }));
   const routes = createOrchestrationRoutes({} as never, {
     eventBus: new EventBus(),
     logger: { debug: vi.fn(), warn: vi.fn() },
     resolvePrincipal: () => principal,
     executeForegroundMessage: executeForegroundMessage as never,
+    continueForegroundMessage: continueForegroundMessage as never,
     automationChatHold: createAutomationChatHold({
       conversationForSession: (id) =>
         SESSIONS[id] ? { conversationId: SESSIONS[id] } : undefined,
@@ -88,7 +94,21 @@ function app(authority: StationControlRequestAuthority | undefined) {
         target: { environment: { kind: 'current' }, agent: 'claude' },
       }),
     });
-  return { send, executeForegroundMessage };
+  const continueChat = (conversationId: string) =>
+    host.request(`/chat/${conversationId}/continue`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: 'Continue',
+        clientTurnId: `continue-${conversationId}`,
+      }),
+    });
+  return {
+    send,
+    executeForegroundMessage,
+    continueChat,
+    continueForegroundMessage,
+  };
 }
 
 const caller = (c: StationControlCaller): StationControlRequestAuthority => ({
@@ -143,5 +163,26 @@ describe('send_message continuing a held automation chat (#5869)', () => {
     expect((await send('held')).status).toBe(403);
     expect(executeForegroundMessage).not.toHaveBeenCalled();
     expect((await send('ordinary')).status).toBe(200);
+  });
+
+  test('the continue route refuses another conversation’s Agent and admits the other callers', async () => {
+    const other = app(caller(agent('other-session', 'other-conv')));
+    const refused = await other.continueChat('held');
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({
+      code: AUTOMATION_CHAT_HELD_CODE,
+    });
+    expect(other.continueForegroundMessage).not.toHaveBeenCalled();
+    expect((await other.continueChat('ordinary')).status).toBe(200);
+    for (const authority of [
+      undefined,
+      caller(agent('task-rule-task-1', 'held')),
+      caller(agent('task-rule-task-1')),
+      { kind: 'server' } as const,
+    ]) {
+      const { continueChat, continueForegroundMessage } = app(authority);
+      expect((await continueChat('held')).status).toBe(200);
+      expect(continueForegroundMessage).toHaveBeenCalledOnce();
+    }
   });
 });

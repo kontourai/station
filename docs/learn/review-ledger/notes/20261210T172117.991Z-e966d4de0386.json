@@ -1,0 +1,247 @@
+{
+  "revision": "4d0bbbfff8deda3189b4bfba94df2c40e42e42ff",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Rewrote the held automation chat section: the copy refusals, the handoff refusal after the caller's read, the read and send refusals to another conversation's Station Control caller with the exact routes, and searches leaving the chat's rows out. Checked against conversation-reference-read.ts, conversations.ts, search.ts, session-project-activity.ts, session-agent-control.ts, orchestration.ts and peer-chat-routes.ts. Split the fork sentence and moved the fork refusal after the source read.","inputs":["docs/reference/api.md","packages/contracts/src/task-graph.ts","src-server/routes/chat/conversations.ts","src-server/routes/environments/peer-chat-routes.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Named AUTOMATION_CHAT_HELD_READ_MESSAGE beside AUTOMATION_CHAT_HELD_MESSAGE and documented isTaskSessionIdShape, checked against packages/contracts/src/automation.ts and task-graph.ts.","inputs":["docs/reference/contracts.md","packages/contracts/src/automation.ts","packages/contracts/src/task-graph.ts","src-server/routes/chat/conversation-reference-read.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Rewrote the held chat design: the hold is decided from the conversation's own record and survives a deleted Task, the fork refusal follows the caller's read, New chat from this message and Save to Project are withheld only in the client with the Task link refused, and other chats' Agents get no read, send or search row. Checked against automation-chat-hold.ts and the routes it is wired into in runtime-routes.ts.","inputs":["docs/design/automations.md","packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/glossary.md","note":"Only the automation contract entry and the task-graph Session id shape helper changed; the pages citing other parts of the contracts reference still hold.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the automation contract entry and the task-graph Session id shape helper changed; the pages citing other parts of the contracts reference still hold.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Only the automation contract entry and the task-graph Session id shape helper changed; the pages citing other parts of the contracts reference still hold.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the held automation chat section and the fork refusal order changed; pages citing other API sections still hold.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the held automation chat section and the fork refusal order changed; pages citing other API sections still hold.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"The automation chat hold is now composed before the route groups and passed to the conversation read, work search, message search, session-control send, session digest and peer handoff routes. No route, mount, environment variable, pairing scope or feature preview is added or removed; the pages citing this file describe composition and routes that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Adds a 403 automation_chat_held refusal to a chat follow-up and to the answer assessment target when the target is a held automation chat and the Station Control caller is another conversation's Agent, after the existing scope and read decisions. A person's sends and every other orchestration route are unchanged, so the cited claims still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"session-control send refuses a held automation chat to another conversation's Agent after the target is authorized; delivery, keys and watch behavior are unchanged.","inputs":["src-server/routes/orchestration/session-agent-control.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"session-control send refuses a held automation chat to another conversation's Agent after the target is authorized; delivery, keys and watch behavior are unchanged.","inputs":["src-server/routes/orchestration/session-agent-control.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The digest refuses a held automation chat to another conversation's Agent after the read; listing and the person's digest are unchanged.","inputs":["src-server/routes/orchestration/session-project-activity.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Admission refuses a held automation chat to another conversation's Agent after scope or a person's reference admits it, and work search therefore leaves that row out. Own reads, a person's reads and every other refusal are unchanged.","inputs":["src-server/routes/chat/conversation-reference-read.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Admission refuses a held automation chat to another conversation's Agent after scope or a person's reference admits it, and work search therefore leaves that row out. Own reads, a person's reads and every other refusal are unchanged.","inputs":["src-server/routes/chat/conversation-reference-read.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The fork refusal for a held chat now follows the caller's source read, and the messages route refuses a held chat to another conversation's Agent. Fork behavior for every other chat is unchanged.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The fork refusal for a held chat now follows the caller's source read, and the messages route refuses a held chat to another conversation's Agent. Fork behavior for every other chat is unchanged.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Message search leaves a held automation chat's hits out for another conversation's Agent and read-message refuses it; a person's search is unchanged.","inputs":["src-server/routes/search.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Message search leaves a held automation chat's hits out for another conversation's Agent and read-message refuses it; a person's search is unchanged.","inputs":["src-server/routes/search.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A conversation handoff of a held automation chat is refused with automation_chat_held after the caller's read and before anything is sent to the peer. Every other handoff and the peer relay are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"A conversation handoff of a held automation chat is refused with automation_chat_held after the caller's read and before anything is sent to the peer. Every other handoff and the peer relay are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"A conversation handoff of a held automation chat is refused with automation_chat_held after the caller's read and before anything is sent to the peer. Every other handoff and the peer relay are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"A conversation handoff of a held automation chat is refused with automation_chat_held after the caller's read and before anything is sent to the peer. Every other handoff and the peer relay are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"A conversation handoff of a held automation chat is refused with automation_chat_held after the caller's read and before anything is sent to the peer. Every other handoff and the peer relay are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"A conversation handoff of a held automation chat is refused with automation_chat_held after the caller's read and before anything is sent to the peer. Every other handoff and the peer relay are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Adds isTaskSessionIdShape, a client hint that grants nothing. Every cited Task graph contract is unchanged.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Adds isTaskSessionIdShape, a client hint that grants nothing. Every cited Task graph contract is unchanged.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Adds isTaskSessionIdShape, a client hint that grants nothing. Every cited Task graph contract is unchanged.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Adds isTaskSessionIdShape, a client hint that grants nothing. Every cited Task graph contract is unchanged.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Adds isTaskSessionIdShape, a client hint that grants nothing. Every cited Task graph contract is unchanged.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Adds isTaskSessionIdShape, a client hint that grants nothing. Every cited Task graph contract is unchanged.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Adds AUTOMATION_CHAT_HELD_READ_MESSAGE and states that held means rule-started and marked. Every other automation contract is unchanged.","inputs":["packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Adds AUTOMATION_CHAT_HELD_READ_MESSAGE and states that held means rule-started and marked. Every other automation contract is unchanged.","inputs":["packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Task view reads its own chat's hold whatever the Session id's shape. Nothing on screen changes, so the cited claims and captures still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"The Task view reads its own chat's hold whatever the Session id's shape. Nothing on screen changes, so the cited claims and captures still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"The Task view reads its own chat's hold whatever the Session id's shape. Nothing on screen changes, so the cited claims and captures still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Task view reads its own chat's hold whatever the Session id's shape. Nothing on screen changes, so the cited claims and captures still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The Task view reads its own chat's hold whatever the Session id's shape. Nothing on screen changes, so the cited claims and captures still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The Task view reads its own chat's hold whatever the Session id's shape. Nothing on screen changes, so the cited claims and captures still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The Task view reads its own chat's hold whatever the Session id's shape. Nothing on screen changes, so the cited claims and captures still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The Task view reads its own chat's hold whatever the Session id's shape. Nothing on screen changes, so the cited claims and captures still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The Task view reads its own chat's hold whatever the Session id's shape. Nothing on screen changes, so the cited claims and captures still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The request inspection shows the untrusted-content marker for a held automation chat's approval and nothing otherwise; the inspection flow and captures for ordinary requests are unchanged.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The request inspection shows the untrusted-content marker for a held automation chat's approval and nothing otherwise; the inspection flow and captures for ordinary requests are unchanged.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The request inspection shows the untrusted-content marker for a held automation chat's approval and nothing otherwise; the inspection flow and captures for ordinary requests are unchanged.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The request inspection shows the untrusted-content marker for a held automation chat's approval and nothing otherwise; the inspection flow and captures for ordinary requests are unchanged.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The request inspection shows the untrusted-content marker for a held automation chat's approval and nothing otherwise; the inspection flow and captures for ordinary requests are unchanged.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The phone's single approval sheet shows the held chat's marker inside the sheet; approval controls and delivery are unchanged.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The phone's single approval sheet shows the held chat's marker inside the sheet; approval controls and delivery are unchanged.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The grouped approval sheet shows the held chat's marker once above its requests; grouping, answering and settling are unchanged.","inputs":["src-ui/src/components/chat/ApprovalSheetProvider.tsx"]}
+  ]
+}

@@ -630,4 +630,57 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
         `${sessionId} ${caller}`,
       ).not.toMatchObject({ code: AUTOMATION_CHAT_HELD_CODE });
   });
+
+  test("another chat's Agent reads no held chat's events or answer basis, and continues it through no route", async () => {
+    const { request } = await compose(false);
+    const reads = (sessionId: string) => [
+      `/api/orchestration/sessions/${sessionId}`,
+      `/api/orchestration/sessions/${sessionId}?view=window-v1`,
+      `/api/orchestration/sessions/${sessionId}/event-page`,
+      `/api/orchestration/sessions/${sessionId}/event-window`,
+      `/api/orchestration/sessions/${sessionId}/turns/turn-1/basis`,
+    ];
+    for (const path of [...reads('rule-session'), ...reads('rule-conv')]) {
+      const read = await request(path, undefined, 'other');
+      expect(read.status, path).toBe(403);
+      expect(await readJson(read), path).toMatchObject({
+        code: AUTOMATION_CHAT_HELD_CODE,
+        error: AUTOMATION_CHAT_HELD_READ_MESSAGE,
+      });
+    }
+    const continueChat = (conversationId: string, caller?: 'own' | 'other') =>
+      request(
+        `/api/orchestration/chat/${conversationId}/continue`,
+        {
+          message: 'Summarise what you found.',
+          clientTurnId: `resume-${conversationId}-${caller ?? 'person'}`,
+        },
+        caller,
+      );
+    const continued = await continueChat('rule-conv', 'other');
+    expect(continued.status).toBe(403);
+    expect(await readJson(continued)).toMatchObject({
+      code: AUTOMATION_CHAT_HELD_CODE,
+    });
+    // Controls: an ordinary chat, the held chat's own Agent, and a person.
+    for (const [sessionId, caller] of [
+      ['quiet-session', 'other'],
+      ['rule-session', 'own'],
+      ['rule-session', undefined],
+    ] as const)
+      for (const path of reads(sessionId))
+        expect(
+          await (await request(path, undefined, caller)).text(),
+          `${path} ${caller}`,
+        ).not.toContain(AUTOMATION_CHAT_HELD_CODE);
+    for (const [conversationId, caller] of [
+      ['quiet-conv', 'other'],
+      ['rule-conv', 'own'],
+      ['rule-conv', undefined],
+    ] as const)
+      expect(
+        await (await continueChat(conversationId, caller)).text(),
+        `${conversationId} ${caller}`,
+      ).not.toContain(AUTOMATION_CHAT_HELD_CODE);
+  });
 });

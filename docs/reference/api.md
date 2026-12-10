@@ -1159,9 +1159,13 @@ chat, whatever the Feature Preview state:
   - `GET /agents/:slug/conversations/:id/messages`;
   - `GET /api/orchestration/session-activity/:sessionId/digest`;
   - `POST /api/search/read-message`;
+  - `GET /api/orchestration/sessions/:threadId`, its `event-page` and its
+    `event-window`;
+  - `GET /api/orchestration/sessions/:threadId/turns/:turnId/basis`;
   - `GET /api/orchestration/sessions/:threadId/turns/:turnId/assessment/target`;
   - `POST /api/orchestration/session-control/send`;
-  - `POST /api/orchestration/chat` naming the chat's `conversationId`.
+  - `POST /api/orchestration/chat` naming the chat's `conversationId`;
+  - `POST /api/orchestration/chat/:conversationId/continue`.
 - In that caller's searches, `GET /api/conversations/work/search` and
   `POST /api/search` leave the chat's rows out, so no snippet of it is
   returned.

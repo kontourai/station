@@ -2795,6 +2795,13 @@ export function createOrchestrationRoutes(
       getTenantRequestContext(c.req.raw),
       deps.hostedTenantRegistry,
     );
+  /** #5869: another chat's Agent reads no held chat's events. */
+  const heldSessionRead = (c: Context) =>
+    automationChatHeldFromRequest(
+      deps.automationChatHold,
+      c.req.raw,
+      param(c, 'threadId'),
+    );
   const readClientObservation = (
     c: Context,
     raw: unknown,
@@ -4928,6 +4935,15 @@ export function createOrchestrationRoutes(
           }),
         );
         if (scopeRefused) return scopeRefused;
+        // #5869: as on `/chat`, another chat's Agent continues no held chat.
+        if (
+          automationChatHeldFromRequest(
+            deps.automationChatHold,
+            c.req.raw,
+            conversationId,
+          )
+        )
+          return automationChatHeldReadRefusal(c);
         const { principal, userId, ownerAttribution, fullAccessGrant } =
           resolveDispatchActor(deps, c);
         const clientObservation = namesAnotherStation(environment)
@@ -7449,6 +7465,7 @@ export function createOrchestrationRoutes(
   });
 
   app.get('/sessions/:threadId/event-page', async (c) => {
+    if (heldSessionRead(c)) return automationChatHeldReadRefusal(c);
     const parsed = sessionEventPageQuerySchema.safeParse({
       afterSequence: c.req.query('afterSequence'),
       limit: c.req.query('limit'),
@@ -7473,6 +7490,7 @@ export function createOrchestrationRoutes(
   });
 
   app.get('/sessions/:threadId/event-window', async (c) => {
+    if (heldSessionRead(c)) return automationChatHeldReadRefusal(c);
     const parsed = sessionEventWindowQuerySchema.safeParse({
       cursor: c.req.query('cursor'),
       direction: c.req.query('direction'),
@@ -8422,6 +8440,9 @@ export function createOrchestrationRoutes(
       return c.json({ success: false, error: 'Basis unavailable' }, 503);
     if (outcome?.status === 'not-found')
       return c.json({ success: false, error: 'Basis not found' }, 404);
+    // #5869: a held chat's basis is its own content, refused only once the
+    // owner-scoped read found it, as on the assessment target.
+    if (outcome && heldSessionRead(c)) return automationChatHeldReadRefusal(c);
     if (!outcome) {
       const answer =
         await orchestrationService.sessionQueries.readAnswerBasis?.(
@@ -8440,6 +8461,7 @@ export function createOrchestrationRoutes(
         return c.json({ success: false, error: 'Basis unavailable' }, 503);
       if (answer.status !== 'found')
         return c.json({ success: false, error: 'Basis not found' }, 404);
+      if (heldSessionRead(c)) return automationChatHeldReadRefusal(c);
       const assessed = deps.answerAssessmentModule
         ? await deps.answerAssessmentModule.readExactAnswerAssessmentWithReviewedSource(
             {
@@ -8536,6 +8558,8 @@ export function createOrchestrationRoutes(
         throw error;
       }
     }
+    // #5869: the window and the full detail carry the chat's turns.
+    if (heldSessionRead(c)) return automationChatHeldReadRefusal(c);
     if (view !== undefined) {
       if (view !== 'window-v1')
         return c.json(
