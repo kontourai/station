@@ -736,9 +736,13 @@ test.each([1440, 390])(
             const configField = addDialog.getByRole('textbox', {
               name: 'Config',
             });
-            expect(await configField.getAttribute('aria-describedby')).toBe(
-              await refusal.getAttribute('id'),
+            const description = await configField.evaluate(
+              (field) =>
+                document.getElementById(
+                  field.getAttribute('aria-describedby') ?? '',
+                )?.textContent,
             );
+            expect(description).toBe(await refusal.textContent());
             expect(
               await addDialog.getByLabel('Local program caution').count(),
             ).toBe(0);
