@@ -626,7 +626,7 @@ test.describe('Schedule Page', () => {
     const saveResponse = page.waitForResponse(
       (response) =>
         response.request().method() === 'PUT' &&
-        new URL(response.url()).pathname === '/api/scheduler/jobs/weekly-brief',
+        new URL(response.url()).pathname === '/scheduler/jobs/weekly-brief',
     );
     await saveChanges.press('Enter');
     const saved = await saveResponse;
