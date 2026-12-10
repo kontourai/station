@@ -529,7 +529,10 @@ function runFrameConfirmJourney(label: string) {
 
     // Station's dialog, in Station's document, attributed to the plugin --
     // not a dialog the plugin drew for itself inside its own frame.
-    const dialog = page.getByRole('dialog');
+    const dialog = page.getByRole('dialog', {
+      name: `${PLUGIN_NAME}: Restart the runner`,
+      exact: true,
+    });
     await expect(dialog).toBeVisible({ timeout: 10_000 });
     await expect(dialog).toContainText(`${PLUGIN_NAME}: Restart the runner`);
     await expect(dialog).toContainText('This stops the run that is in flight.');
