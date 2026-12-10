@@ -1443,7 +1443,16 @@ test.describe('Task-first Home (#332, mocked)', () => {
     // Dismissing a draft the dock opened on its own folds the dock to its
     // toolbar: there is no chat behind it to return to.
     await closeRunSetup(draft);
-    await dialog.press('Escape');
+    await expect(
+      page.getByRole('dialog', { name: 'Agent & model', exact: true }),
+    ).toHaveCount(0);
+    const draftInput = draft.getByRole('textbox', {
+      name: 'What would you like done?',
+      exact: true,
+    });
+    await draftInput.focus();
+    await expect(draftInput).toBeFocused();
+    await draftInput.press('Escape');
     await expect(dialog).toHaveCount(0);
     // #5478 gives Home its own Project selection. Reopening a Project chat
     // binds the dock to Station without changing the Home draft's No project.
