@@ -358,6 +358,9 @@ describe('Setup Bundle operator routes', () => {
     expect(repeated.entries.map(({ action }) => action)).toEqual(
       Array(5).fill('skip-existing'),
     );
+    expect(
+      repeated.entries.find(({ kind }) => kind === 'project'),
+    ).not.toHaveProperty('brief');
     expect(repeated).toMatchObject({ complete: true, completed: [] });
     expect(fileSnapshot(home)).toEqual(edited);
 

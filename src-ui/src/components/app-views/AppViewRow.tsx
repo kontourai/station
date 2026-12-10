@@ -18,18 +18,20 @@ export function AppViewRow({
 }) {
   return (
     <PageRow
+      className="page-row--control-inline"
       title={name}
       icon={
         icon ? <ProjectIcon project={{ name, icon }} size={24} /> : undefined
       }
-    >
-      {onClick ? (
-        <Button size="sm" disabled={disabled} onClick={onClick}>
-          {state}
-        </Button>
-      ) : (
-        <Tag>{state}</Tag>
-      )}
-    </PageRow>
+      control={
+        onClick ? (
+          <Button size="sm" disabled={disabled} onClick={onClick}>
+            {state}
+          </Button>
+        ) : (
+          <Tag>{state}</Tag>
+        )
+      }
+    />
   );
 }

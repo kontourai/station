@@ -235,9 +235,6 @@ export function ProjectKnowledgeSection({
     <div className="project-page__knowledge">
       <div className="project-page__knowledge-header">
         <div className="project-page__knowledge-title-row">
-          <span className="project-page__section-label">
-            Knowledge & Documents
-          </span>
           <div className="project-page__knowledge-actions">
             {selectedDocs.size > 0 && (
               <button
