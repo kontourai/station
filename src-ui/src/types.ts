@@ -619,6 +619,7 @@ export type AppConfig = Partial<
 /** The Station page's sections; their paths and words live in `views/station/station-sections.ts`. */
 export type StationSection =
   | 'overview'
+  | 'fleet'
   | 'devices'
   | 'people'
   | 'stations'

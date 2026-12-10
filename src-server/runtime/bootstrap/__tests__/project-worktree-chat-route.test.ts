@@ -567,6 +567,7 @@ describe('Project worktrees through the chat route', () => {
         head,
         uncommittedChanges: true,
         ignoredFiles: 1,
+        containsSubmodules: false,
         commitsNotOnBase: true,
         baseBranch: 'main',
         turnRunning: false,

@@ -506,6 +506,9 @@ not permit an operator or Device credential in a URL. Inbound webhooks verify
 their named HMAC token, timestamp and nonce; an attachment stage grant authorizes
 only its exact short-lived upload.
 
+- Session reads, relay responses and event streams disclose input-request links and tool-server sign-in URLs only to a current caller who can answer the Session request.
+- Connection quota reads require the current `access:manage` grant before the engine is asked for account usage and again before Station returns the result.
+
 The voice listener still accepts its direct-loopback business path without
 the remote first-frame credential check. Browser-shaped upgrades
 must present an allowed Station Origin, while non-browser local clients have

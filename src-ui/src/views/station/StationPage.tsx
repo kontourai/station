@@ -1,9 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
+import { useEffect, useMemo, useState } from 'react';
+import { Button } from '../../components/Button';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import {
   PageEyebrowTrail,
   PageHeaderScope,
   usePageHeader,
 } from '../../components/page-frame';
+import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -14,12 +18,21 @@ import { StationOtherStations } from './StationOtherStations';
 import { StationOverview } from './StationOverview';
 import { StationPeople } from './StationPeople';
 import { StationSaved } from './StationSaved';
-import { STATION_PATH, stationSectionLabel } from './station-sections';
+import {
+  STATION_FLEET_PREVIEW,
+  STATION_PATH,
+  stationSectionLabel,
+} from './station-sections';
 import './station.css';
+
+const loadStationFleet = () => import('./StationFleet');
+const FLEET_SURFACE = { id: 'station-fleet', label: 'Station Fleet' };
 
 /** What each section says it is, under its title. */
 function sectionSubtitle(section: StationSection, name: string): string {
   switch (section) {
+    case 'fleet':
+      return 'See where work runs and how each Station is doing.';
     case 'devices':
       return `Phones, browsers and the station CLI that can use ${name}. Kept on ${name}, so every device sees the same list.`;
     case 'people':
@@ -41,6 +54,18 @@ function sectionSubtitle(section: StationSection, name: string): string {
  */
 export function StationPage({ section }: { section: StationSection }) {
   const { navigate } = useNavigation();
+  const fleetRequested = section === 'fleet';
+  const previews = useFeaturePreviewsQuery(undefined, {
+    enabled: fleetRequested,
+  });
+  const fleetEnabled = previews.data?.some(
+    (preview) => preview.id === STATION_FLEET_PREVIEW && preview.enabled,
+  );
+  useEffect(() => {
+    if (fleetRequested && fleetEnabled === false) {
+      navigate(STATION_PATH, undefined, { replace: true });
+    }
+  }, [fleetRequested, fleetEnabled, navigate]);
   const isMobile = useIsMobile();
   const name = useThisStationName() ?? 'This Station';
   const [renaming, setRenaming] = useState(false);
@@ -82,6 +107,26 @@ export function StationPage({ section }: { section: StationSection }) {
             renaming={renaming}
             onRenameDone={() => setRenaming(false)}
           />
+        ) : fleetRequested ? (
+          fleetEnabled ? (
+            <LazyBoundary
+              load={loadStationFleet}
+              componentProps={{}}
+              surface={FLEET_SURFACE}
+              pending={<SkeletonBlock label="Loading Station Fleet" />}
+              shareAcrossMounts
+            />
+          ) : fleetEnabled === undefined && previews.isError ? (
+            <ErrorState
+              variant="compact"
+              title="Feature previews could not be loaded"
+              action={
+                <Button onClick={() => void previews.refetch()}>Retry</Button>
+              }
+            />
+          ) : (
+            <SkeletonBlock label="Loading Station Fleet" />
+          )
         ) : section === 'devices' ? (
           <StationDevices />
         ) : section === 'people' ? (
