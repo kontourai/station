@@ -273,9 +273,6 @@
     "src-ui/src/components/refresh/ListRefresh.css": {
       "radius-literal": 1
     },
-    "src-ui/src/components/registry/ProjectLayoutCatalog.css": {
-      "radius-literal": 1
-    },
     "src-ui/src/components/review/review-detail.css": {
       "radius-literal": 4
     },

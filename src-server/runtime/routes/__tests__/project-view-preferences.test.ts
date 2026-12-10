@@ -23,6 +23,20 @@ test('stores preferences, refuses invalid slugs and member edits, and prunes onl
     order: ['notes', 'tasks', 'later'],
     hidden: ['notes', 'later'],
   };
+  const create = await f.operatorRequest(
+    '/api/projects',
+    json('POST', {
+      name: 'View fixture',
+      slug: 'view-fixture',
+      workingDirectory: f.checkout,
+      views,
+    }),
+  );
+  expect(create.status).toBe(400);
+  expect(await create.json()).toMatchObject({ persisted: false });
+  expect(
+    f.projects.listProjects().some(({ slug }) => slug === 'view-fixture'),
+  ).toBe(false);
   const saved = await f.operatorRequest(path, json('PUT', { views }));
   expect(saved.status, await saved.clone().text()).toBe(200);
   expect(await saved.json()).toMatchObject({ data: { views } });

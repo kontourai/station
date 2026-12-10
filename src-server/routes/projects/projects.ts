@@ -1249,6 +1249,16 @@ export function createProjectRoutes(
           400,
         );
       }
+      if (Object.hasOwn(body, 'views')) {
+        return c.json(
+          {
+            success: false,
+            persisted: false,
+            error: 'Save view preferences in Project settings.',
+          },
+          400,
+        );
+      }
       if (Object.hasOwn(body, 'repositorySource')) {
         return c.json(
           {

@@ -1,5 +1,6 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
+import { Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
@@ -184,7 +185,7 @@ export default function ChatDefaultsSection({
         label={<label htmlFor={agentInput}>Agent</label>}
         description={defaults.engineLabel && `Runs on ${defaults.engineLabel}.`}
       >
-        <select
+        <Select
           id={agentInput}
           className="editor-select"
           value={form.defaultAgent ?? ''}
@@ -211,7 +212,7 @@ export default function ChatDefaultsSection({
                 {form.defaultAgent} (unavailable)
               </option>
             )}
-        </select>
+        </Select>
       </PageRow>
       {defaults.externalEngine && engine ? (
         <PageRow
@@ -238,7 +239,7 @@ export default function ChatDefaultsSection({
         </PageRow>
       ) : (
         <PageRow label="Provider">
-          <select
+          <Select
             aria-label="Provider"
             className="editor-select"
             value={form.defaultProviderId ?? ''}
@@ -267,7 +268,7 @@ export default function ChatDefaultsSection({
                 {provider.name}
               </option>
             ))}
-          </select>
+          </Select>
         </PageRow>
       )}
       <PageRow label="Model">
@@ -291,7 +292,7 @@ export default function ChatDefaultsSection({
       </PageRow>
       <PageRow label={<label htmlFor={approvalsInput}>Approvals</label>}>
         <div className="content-stack">
-          <select
+          <Select
             id={approvalsInput}
             className="editor-select"
             value={form.defaultApprovalMode}
@@ -315,7 +316,7 @@ export default function ChatDefaultsSection({
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
           <Checkbox
             checked={form.defaultApprovalModeSelection === 'last-used'}
             onChange={(checked) =>

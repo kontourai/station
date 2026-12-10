@@ -646,10 +646,7 @@ export class ProjectService {
         delete (input as Record<string, unknown>)[field];
     }
     const project: ProjectConfig = {
-      // A new Project starts with a modest coordinator effort (#5068), and
-      // has no legacy rules to copy into its brief (#5062).
       coordinatorEffort: DEFAULT_PROJECT_COORDINATOR_EFFORT,
-      instructionsMigratedAt: now,
       ...input,
       ...(typeof input.goal === 'string' ? { goal: input.goal.trim() } : {}),
       name,

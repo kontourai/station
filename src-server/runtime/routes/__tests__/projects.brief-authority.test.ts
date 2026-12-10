@@ -13,9 +13,9 @@ test('contributors and admins get 403, and the operator can save instructions an
   const f = await projectAuthorityFixture();
   const path = `/api/projects/${f.project.slug}`;
   const file = join(f.home, 'projects', f.project.slug, 'project.json');
-  const revision = f.storage.projectRevision(f.project.slug);
-  const { instructionsMigratedAt: _stamp, ...unadopted } = revision.value;
-  await revision.replace(unadopted);
+  expect(f.storage.getProject(f.project.slug)).not.toHaveProperty(
+    'instructionsMigratedAt',
+  );
   const before = readFileSync(file);
   const write = {
     method: 'PUT',

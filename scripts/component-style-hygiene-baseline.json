@@ -1293,14 +1293,6 @@
       "raw-select:select": 1,
       "alert-with-action:p": 1
     },
-    "src-ui/src/components/registry/ProjectLayoutCatalog.css": {
-      "legacy-token:--border-primary": 1,
-      "legacy-token:--bg-secondary": 3,
-      "legacy-token:--text-primary": 1,
-      "legacy-token:--accent-primary": 5,
-      "legacy-token:--text-md": 1,
-      "legacy-token:--text-muted": 1
-    },
     "src-ui/src/components/registry/RegistryCatalog.tsx": {
       "alert-with-action:div": 1
     },
@@ -2032,13 +2024,6 @@
       "alert-with-action:p": 1,
       "raw-select:select": 1
     },
-    "src-ui/src/views/project-settings/AgentsSection.tsx": {
-      "raw-select:select": 1
-    },
-    "src-ui/src/views/project-settings/KnowledgeSection.tsx": {
-      "retired-button:variant=\"link\"": 2,
-      "retired-button:variant=\"danger-outline\"": 1
-    },
     "src-ui/src/views/project-settings/ProjectAgentsPanel.tsx": {
       "raw-select:select": 1
     },
@@ -2048,9 +2033,6 @@
     "src-ui/src/views/project-settings/ProjectKnowledgeSources.tsx": {
       "alert-with-action:div": 3,
       "raw-select:select": 1
-    },
-    "src-ui/src/views/project-settings/ProjectModelsSection.tsx": {
-      "raw-select:select": 2
     },
     "src-ui/src/views/project-settings/ProjectRepositoryAttachment.tsx": {
       "alert-with-action:p": 1

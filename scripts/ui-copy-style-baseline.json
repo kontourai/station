@@ -441,9 +441,6 @@
     "src-ui/src/views/project-page/ProjectTasksSection.tsx": {
       "em-dash": 1
     },
-    "src-ui/src/views/project-settings/KnowledgeSection.tsx": {
-      "load-variant": 1
-    },
     "src-ui/src/views/project-settings/ProjectKnowledgeSources.tsx": {
       "jargon:legacy": 2,
       "jargon:durable": 1

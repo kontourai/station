@@ -141,7 +141,7 @@ export default function GeneralSection({
           slug={project.slug}
           form={form}
           setField={setField}
-          canAdoptRules={graduated && !project.instructionsMigratedAt}
+          canAdoptRules={graduated}
         />
       ) : (
         <Empty
