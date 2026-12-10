@@ -421,8 +421,8 @@ management lives in Settings vs the Connections page.
 > over K3's pre-index import fetcher, which shipped hookless in K3 Wave 4),
 > re-exported from `packages/sdk/src/queries.ts`. UI: global Settings "Knowledge Store" section
 > (`src-ui/src/views/settings/KnowledgeStoreSection.tsx` + `.css`, wired into
-> `src-ui/src/views/SettingsView.tsx` at `#section-knowledge`); project-settings "Knowledge store"
-> subsection (`src-ui/src/views/project-settings/KnowledgeSection.tsx`'s `KnowledgeStoreSubsection`);
+> `src-ui/src/views/SettingsView.tsx` at `#section-knowledge`). Project store registration
+> and migration are on the Files tab.
 > optional personal setup and discovery remain owned by Settings. Every empty/error surface in the
 > UI goes through `Empty`/`ErrorState`/`Skeleton`
 > (`src-ui/src/components/state`) per R3; `docs/guides/knowledge.md`'s "Optional setup in Settings"

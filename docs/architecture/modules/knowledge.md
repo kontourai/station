@@ -74,14 +74,14 @@ the cached adapter. File storage registers newly allocated root IDs
 with create-only conflict checks; concurrent providers cannot overwrite a registered
 root. Exact disconnect compares the observed root inside the registry mutation and
 refuses a changed incarnation. Neither removal form deletes source files. There is
-no atomic replacement operation exposed by this interface. Project Settings Sources
+no atomic replacement operation exposed by this interface. The Project Files tab
 composes repository repair and knowledge registration through scoped SDK requests. New Project
 roots carry the server-resolved Project ID; member reads and automatic tool
 delivery match that ID. Legacy unbound roots require an explicit operator
 attachment, guarded by exact registry comparison, before joining that Project.
 New managed paths use Project IDs so a replacement slug cannot reuse its
-predecessor's default storage. Legacy upload/migration stays in Project knowledge;
-Sources owns registration and attachment.
+predecessor's default storage. The Knowledge section owns legacy upload and migration.
+Folder and repositories owns registration and attachment.
 
 An internally registered author-private root carries its owner in the registry
 and root identity. In personal mode, root and record reads admit that owner or

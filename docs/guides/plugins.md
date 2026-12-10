@@ -745,9 +745,9 @@ facts; an entry that has no screen, or whose facts Station could not read,
 appears only with no filter chosen.
 
 After installation, its card reads **Added**; open **Apps › Library** to confirm
-that runtime activation is ready. A ready installation makes a layout
-contribution available; it does not add that layout to every project. Open the target project, choose **Add layout**, then
-select the installed layout and open it from the project's layout cards.
+that runtime activation is ready. Open the target project, choose **Add view**,
+then select **Add** beside the app. Its view opens as a project tab. You can
+reorder or hide tabs in **Project settings → Views**.
 
 A plugin whose screen is a pane rather than a layout reaches you the same two
 ways. If the pane needs no project, choose **Add to my apps** beside it in

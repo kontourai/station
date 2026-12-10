@@ -11,15 +11,17 @@ For usage context, see [docs/guides/agent-configuration.md](../guides/agent-conf
 
 ## Project brief and models
 
-With the `project-coordination` Feature Preview on,
-[ProjectConfig](../../packages/contracts/src/project.ts) also carries the
-Project brief and models (#5062, #5068): `goal` (one line, at most 200
-characters), `instructions` (at most 16,000 characters), `coordinatorEffort`
-(`low`, `medium` or `high`, for the Project's own chats; a new Project starts at
-`medium`), and `taskProviderId`, `taskModel` and `taskEffort` for Tasks it
-dispatches. `PUT /api/projects/:slug` drops each on `null` or blank text.
-`instructionsMigratedAt` records the one-time copy of legacy `project-rules.md`
-into `instructions`. See
+[ProjectConfig](../../packages/contracts/src/project.ts) holds `goal` (one line,
+up to 200 characters) and `instructions` (up to 16,000 characters). Every new
+Project Session can receive these fields. The operator saves them in
+**Project settings → General → Instructions for agents**. When the operator
+chooses **Copy them here** and saves, `instructionsMigratedAt` records adoption
+of the copied rules.
+
+Saved `coordinatorEffort`, `taskProviderId`, `taskModel` and `taskEffort`
+choices apply with the `project-coordination` preview on. Clear these values in
+**Project settings → Chat defaults**. `PUT /api/projects/:slug` clears these
+fields and the brief fields on `null` or blank text. See
 [Project settings](../user/settings.md#project-brief-memory-and-models).
 
 ## Project tool defaults
