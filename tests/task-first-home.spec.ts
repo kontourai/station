@@ -2881,11 +2881,10 @@ test.describe('Task-first Home (#332, mocked)', () => {
         .getByRole('button', { name: 'Open src-ui/src/App.tsx in editor' })
         .click();
       await expect(filesDialog).toHaveCount(0);
-      await expect
-        .poll(() => new URL(page.url()).pathname)
-        .toBe('/projects/station/layouts/coding');
-      expect(new URL(page.url()).searchParams.get('previewPath')).toBe(
-        'src-ui/src/App.tsx',
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === '/projects/station/layouts/coding' &&
+          url.searchParams.get('previewPath') === 'src-ui/src/App.tsx',
       );
     });
   });
