@@ -65,6 +65,7 @@ import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { SkeletonBlock } from '../state';
+import { Tag } from '../Tag';
 import './MCPToolUIFrame.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { isDistinctFrameOrigin } from './frameOrigin';
@@ -1609,21 +1610,21 @@ function MCPToolUIMetadata({
 }) {
   return (
     <section className="mcp-tool-ui-frame__meta" aria-label="MCP UI details">
-      <MCPToolUIPill label="ref" value={ref} />
-      <MCPToolUIPill label="server" value={serverId} />
-      <MCPToolUIPill label="tool" value={toolName} />
-      <MCPToolUIPill label="resource" value={resourceUri} />
-      <MCPToolUIPill label="fallback" value={fallbackComponentName} />
+      <MCPToolUIFact label="Reference" value={ref} />
+      <MCPToolUIFact label="Server" value={serverId} />
+      <MCPToolUIFact label="Tool" value={toolName} />
+      <MCPToolUIFact label="Resource" value={resourceUri} />
+      <MCPToolUIFact label="Fallback" value={fallbackComponentName} />
     </section>
   );
 }
 
-function MCPToolUIPill({ label, value }: { label: string; value?: string }) {
+function MCPToolUIFact({ label, value }: { label: string; value?: string }) {
   if (!value) return null;
   return (
-    <span className="mcp-tool-ui-frame__pill">
+    <Tag className="mcp-tool-ui-frame__fact">
       {label}: {value}
-    </span>
+    </Tag>
   );
 }
 

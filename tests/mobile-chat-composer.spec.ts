@@ -4477,13 +4477,20 @@ for (const viewport of [
     );
     if (viewport.width === 320) {
       const readyEmptyState = page.locator(
-        '.chat-messages--empty .empty-state:not([data-testid="chat-empty-state-unconfigured"])',
+        '.chat-messages--empty .chat-empty-state:not([data-testid="chat-empty-state-unconfigured"])',
       );
-      const readyHint = readyEmptyState.locator('h3 + p');
-      await expect(readyHint).toHaveText(
-        'Type a message below to chat with Claude',
+      const readyHint = readyEmptyState.locator('.empty__description');
+      await expect(readyHint).toBeVisible();
+      await expect(
+        readyHint.getByText('Type a message below to chat with Claude', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      const commandHint = readyEmptyState.getByText(
+        'Type / to see available commands',
       );
-      await expect(readyEmptyState.locator('p:last-child')).toBeHidden();
+      await expect(commandHint).toHaveCount(1);
+      await expect(commandHint).toBeHidden();
       expect(
         await readyHint.evaluate(
           (hint) => hint.scrollWidth <= hint.clientWidth,

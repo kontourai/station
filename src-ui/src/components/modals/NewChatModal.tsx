@@ -1,5 +1,6 @@
 import type { StationConnection } from '../../connections/station-connection';
 import { useConversationStartTarget } from '../../hooks/useConversationStartTarget';
+import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import './TaskChatStart.css';
 import type { ProjectRunLocations } from '@kontourai/station-contracts/project';
 import type { InstalledSkillExperienceV1 } from '@kontourai/station-contracts/skill-experience';
@@ -556,8 +557,6 @@ export function NewChatModal({
   const contextRef = useRef<HTMLDivElement>(null);
   const contextSelectionTouchedRef = useRef(Boolean(startSelection));
   const contextButtonRef = useRef<HTMLButtonElement>(null);
-  const contextSheetPanelRef = useRef<HTMLDivElement>(null);
-  const contextSheetWasOpenRef = useRef(false);
   const agentInputRef = useRef<HTMLInputElement>(null);
   const selectedAgentRef = useCallback((element: HTMLButtonElement | null) => {
     scheduleSelectedAgentVisibility(element);
@@ -784,14 +783,14 @@ export function NewChatModal({
   });
   // Close context dropdown on outside click
   useEffect(() => {
-    if (!contextOpen) return;
+    if (!contextOpen || isMobile) return;
     const handler = (e: MouseEvent) => {
       if (contextRef.current && !contextRef.current.contains(e.target as Node))
         setContextOpen(false);
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
-  }, [contextOpen]);
+  }, [contextOpen, isMobile]);
 
   // Focus agent input on mount and when context dropdown closes
   useEffect(() => {
@@ -807,27 +806,6 @@ export function NewChatModal({
       else agentInputRef.current?.focus();
     }
   }, [canFocusDraft, contextOpen, isMobile, showStart]);
-
-  // Mobile sheet focus management. The sheet is a DOM sibling of the trigger
-  // button (both children of `contextRef`), not a descendant of it, and
-  // mobile deliberately skips autofocusing the filter input (see above) to
-  // avoid a keyboard-driven viewport jump. Without an explicit focus move,
-  // keyboard focus stays on the trigger button when the sheet opens, so
-  // Escape bubbles straight past the sheet's own handler to the draft
-  // surface's Escape and dismisses the whole draft instead of just the sheet. Move focus onto the sheet
-  // panel itself (not the filter input) on open, and explicitly return it to
-  // the trigger button on close rather than relying on browser default focus
-  // (which would otherwise fall back to <body>).
-  useEffect(() => {
-    if (!isMobile) return;
-    if (contextOpen) {
-      contextSheetWasOpenRef.current = true;
-      contextSheetPanelRef.current?.focus();
-    } else if (contextSheetWasOpenRef.current) {
-      contextSheetWasOpenRef.current = false;
-      contextButtonRef.current?.focus();
-    }
-  }, [contextOpen, isMobile]);
 
   // Keyed on the item ids: the dock builds a new draft object every render,
   // and re-selecting on each one would bring back a chip the user removed.
@@ -2293,48 +2271,35 @@ export function NewChatModal({
               </div>
             )}
             {contextOpen && isMobile && (
-              <div
-                className="new-chat-modal__context-sheet-overlay"
-                role="presentation"
-                onPointerDown={(e) => {
-                  if (e.target === e.currentTarget) setContextOpen(false);
-                }}
+              <ResponsiveDialogSurface
+                layer="dialog"
+                historyMode="none"
+                sheetGesture={false}
+                onClose={() => setContextOpen(false)}
+                overlayClassName="new-chat-modal__context-sheet-overlay responsive-sheet"
+                panelClassName="new-chat-modal__context-sheet"
+                ariaLabel="Select project"
+                returnFocusTarget={contextButtonRef.current}
               >
-                <div
-                  ref={contextSheetPanelRef}
-                  className="new-chat-modal__context-sheet"
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="Select project"
-                  tabIndex={-1}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                      e.preventDefault();
-                      e.stopPropagation();
+                <div className="new-chat-modal__context-sheet-list">
+                  <ContextPickerOptions
+                    folderlessHint={folderlessHint}
+                    contextSearch={contextSearch}
+                    onContextSearchChange={setContextSearch}
+                    autoFocusFilter={false}
+                    onEscape={() => setContextOpen(false)}
+                    filteredContextOptions={filteredContextOptions}
+                    selectedContext={selectedContext}
+                    onSelectContext={(value) => {
+                      contextSelectionTouchedRef.current = true;
+                      preservedAgentSlug.current = undefined;
+                      setSelectedContext(value);
                       setContextOpen(false);
-                    }
-                  }}
-                >
-                  <div className="new-chat-modal__context-sheet-list">
-                    <ContextPickerOptions
-                      folderlessHint={folderlessHint}
-                      contextSearch={contextSearch}
-                      onContextSearchChange={setContextSearch}
-                      autoFocusFilter={false}
-                      onEscape={() => setContextOpen(false)}
-                      filteredContextOptions={filteredContextOptions}
-                      selectedContext={selectedContext}
-                      onSelectContext={(value) => {
-                        contextSelectionTouchedRef.current = true;
-                        preservedAgentSlug.current = undefined;
-                        setSelectedContext(value);
-                        setContextOpen(false);
-                        setSelectedAgentIndex(0);
-                      }}
-                    />
-                  </div>
+                      setSelectedAgentIndex(0);
+                    }}
+                  />
                 </div>
-              </div>
+              </ResponsiveDialogSurface>
             )}
           </div>
         )}

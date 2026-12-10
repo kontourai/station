@@ -13,14 +13,17 @@ export function Count({
   attention = false,
   quiet = false,
   className,
+  'aria-hidden': ariaHidden,
 }: {
   value: number | string;
   attention?: boolean;
   quiet?: boolean;
   className?: string;
+  'aria-hidden'?: boolean;
 }) {
   return (
     <span
+      aria-hidden={ariaHidden}
       className={[
         'count-pill',
         attention && 'count-pill--attention',

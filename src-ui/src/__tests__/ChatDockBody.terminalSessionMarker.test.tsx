@@ -646,10 +646,10 @@ describe('ChatDockBody terminal-session marker (station#1827)', () => {
   test('an empty conversation renders the flex filler so the composer stays bottom-pinned', () => {
     const session = buildSession({ messages: [] });
     renderDock(session, vi.fn());
-    const filler = document.querySelector('.chat-messages--empty');
-    expect(filler).toBeTruthy();
-    expect(filler?.querySelector('.empty-state')).toBeTruthy();
-    expect(screen.getByText('Start a chat')).toBeTruthy();
+    const filler = screen
+      .getByText('Start a chat')
+      .closest('.chat-messages--empty');
+    expect(filler).not.toBeNull();
     expect(screen.queryByText('No messages yet')).toBeNull();
   });
 });

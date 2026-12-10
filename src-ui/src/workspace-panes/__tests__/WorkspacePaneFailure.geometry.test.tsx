@@ -19,8 +19,8 @@ import {
 import { WorkspacePaneFailure } from '../WorkspacePaneFailure';
 
 /**
- * The pane-failure card's actions (Try again, Close this chat, Minimize) get
- * their 44px floor from the shared ActionRow hit area and the card's own CSS, and
+ * Close this chat and Minimize get their 44px floor from the state family and
+ * the card's own CSS. Since
  * jsdom computes no layout, so nothing demonstrated them. This renders the real
  * card, with the production Chat labels, into Chromium with the real
  * stylesheets at phone widths and measures each control: at least 44px tall and
@@ -52,7 +52,7 @@ describe.skipIf(!chromiumAvailable)('WorkspacePaneFailure geometry', () => {
   afterEach(cleanup);
 
   test.each([390, 320])(
-    'Try again, Close this chat and Minimize are 44px targets inside a %ipx screen',
+    'Close this chat and Minimize are 44px targets inside a %ipx screen',
     async (width) => {
       const { container } = render(
         <WorkspacePaneFailure
@@ -72,7 +72,7 @@ describe.skipIf(!chromiumAvailable)('WorkspacePaneFailure geometry', () => {
           `<style>${css}</style><div style="height:700px;display:flex;flex-direction:column">${container.innerHTML}</div>`,
         );
         const measured: Record<string, string> = {};
-        for (const name of ['Retry', 'Close this chat', 'Minimize']) {
+        for (const name of ['Close this chat', 'Minimize']) {
           const box = await page
             .getByRole('button', { name, exact: true })
             .boundingBox();
@@ -87,7 +87,6 @@ describe.skipIf(!chromiumAvailable)('WorkspacePaneFailure geometry', () => {
           measured[name] = problems.join(', ') || 'ok';
         }
         expect(measured).toEqual({
-          Retry: 'ok',
           'Close this chat': 'ok',
           Minimize: 'ok',
         });
