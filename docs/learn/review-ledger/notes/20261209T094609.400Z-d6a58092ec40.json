@@ -1,0 +1,13 @@
+{
+  "revision": "3192b5313de1e2d6faa76af53d0fc479a611f50b",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked requester capture cleanup against the reduced-motion assertions. Each pairing scene clears its mock state after the visual and controls audit, preserving the motion checks in the harness.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked paired requester scenes in the shared-page capture runner. Cleanup clears the isolated pairing journal and synthetic profile before unlinking the scene’s mock routes, preserving fixture-free navigation to the next screen.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the gallery fixture cleanup alongside the shared seed configuration. Only isolated requester pairing state is cleared; the documented fixed dates, sample inputs and seed conventions remain valid.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the gallery-only cleanup against the setup and pairing observation contracts. It removes synthetic client pairing data at the end of capture and makes no usage-consent change or addition to the event schemas.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

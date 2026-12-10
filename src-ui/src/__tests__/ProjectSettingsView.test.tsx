@@ -2136,6 +2136,372 @@ describe('Kept worktrees in Chat workspace', () => {
     vi.unstubAllGlobals();
   });
 
+  test.each([false, true])(
+    'requests worktree sizes only with the preview on (%s)',
+    async (enabled) => {
+      sdkMocks.previews = [{ id: 'kept-worktree-sizes', enabled }];
+      const kept = ['Measured', 'Partial', 'Unknown', 'Unchecked'].map(
+        (title) => ({
+          conversationId: title.toLowerCase(),
+          title,
+          branch: 'chat/worktree',
+          path: `/workspace/${title}`,
+          lastActivityAt: '2026-12-01T00:00:00.000Z',
+          turnRunning: false,
+          folderState: title === 'Unchecked' ? 'unread' : 'present',
+          ...(title === 'Measured' || title === 'Unchecked'
+            ? { cleanupPreservedReason: 'submodules' }
+            : {}),
+          canDiscard: false,
+          discardPending: false,
+        }),
+      );
+      let sendSizes!: (response: Response) => void;
+      const pending = new Promise<Response>((resolve) => {
+        sendSizes = resolve;
+      });
+      let sizeRequests = 0;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: string) => {
+          switch (new URL(input).pathname) {
+            case '/api/projects/demo/worktrees':
+              return Response.json({
+                success: true,
+                data: {
+                  kept,
+                  repositories: [],
+                  unrecorded: [],
+                  inventoryLimited: false,
+                },
+              });
+            case '/api/projects/demo/worktrees/sizes':
+              sizeRequests++;
+              return pending;
+            default:
+              throw new Error(`Unexpected request: ${input}`);
+          }
+        }),
+      );
+      renderProjectSettings('thread-execution', true);
+      const measured = await screen.findByRole('button', { name: 'Measured' });
+      expect(screen.getByText('Could not check folder')).toBeTruthy();
+      expect(
+        measured
+          .closest('.page-row')
+          ?.contains(screen.getByText('Kept for submodules')),
+      ).toBe(true);
+      if (!enabled) {
+        expect(sizeRequests).toBe(0);
+        expect(screen.queryByText('Measuring…')).toBeNull();
+        expect(measured.getAttribute('aria-describedby')).toBeNull();
+        return;
+      }
+      await waitFor(() => expect(sizeRequests).toBe(1));
+      expect(screen.queryByText('Measuring…')).toBeNull();
+      sendSizes(
+        Response.json({
+          success: true,
+          data: {
+            complete: true,
+            sizes: [
+              {
+                conversationId: 'measured',
+                size: {
+                  state: 'measured',
+                  bytes: 1024,
+                  measuredAt: '2026-12-01T00:00:00.000Z',
+                },
+              },
+              {
+                conversationId: 'partial',
+                size: {
+                  state: 'partial',
+                  atLeastBytes: 2048,
+                  stoppedBy: 'entries',
+                },
+              },
+              { conversationId: 'unknown', size: { state: 'unreadable' } },
+            ],
+          },
+        }),
+      );
+      expect(
+        await screen.findByRole('button', {
+          name: 'Measured',
+          description:
+            '1.0 KB Sizes are estimates. Shared storage can change how much space removal frees.',
+        }),
+      ).toBe(measured);
+      expect(
+        screen.getByText(
+          'Sizes are estimates. Shared storage can change how much space removal frees.',
+        ).hidden,
+      ).toBe(false);
+      expect(screen.getByText('Reached one million entries.').hidden).toBe(
+        false,
+      );
+      expect(
+        screen.getByRole('button', {
+          name: 'Partial',
+          description: 'At least 2.0 KB Reached one million entries.',
+        }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('button', {
+          name: 'Unknown',
+          description: 'Size unknown Could not read folder.',
+        }),
+      ).toBeTruthy();
+    },
+  );
+
+  function mountSizeRows(
+    answer: (search: string) => Response,
+    turnRunning = false,
+  ) {
+    sdkMocks.previews = [{ id: 'kept-worktree-sizes', enabled: true }];
+    const sizeRead = vi.fn(answer);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const { pathname: path, search } = new URL(input);
+        if (path === '/api/projects/demo/worktrees/sizes')
+          return sizeRead(search);
+        if (path !== '/api/projects/demo/worktrees')
+          throw new Error(`Unexpected request: ${input}`);
+        return Response.json({
+          success: true,
+          data: {
+            kept: [
+              {
+                conversationId: 'chat',
+                title: 'Kept chat',
+                branch: 'chat/worktree',
+                path: '/workspace/kept',
+                lastActivityAt: '2026-12-01T00:00:00.000Z',
+                turnRunning,
+                folderState: 'present',
+                canDiscard: false,
+                discardPending: false,
+              },
+            ],
+            repositories: [],
+            unrecorded: [],
+            inventoryLimited: false,
+          },
+        });
+      }),
+    );
+    const view = renderProjectSettings('thread-execution', true);
+    return { sizeRead, view };
+  }
+
+  test.each([503, 500, 'network'] as const)(
+    'a size request failure (%s) offers a retry instead of blaming the folder',
+    async (failure) => {
+      const { sizeRead } = mountSizeRows(() => {
+        if (failure === 'network') throw new Error('Fetch failed');
+        return Response.json(
+          { success: false, error: 'Size request failed' },
+          { status: failure },
+        );
+      });
+      const retry = await screen.findByRole('button', {
+        name: 'Retry worktree sizes',
+      });
+      expect(
+        screen.getByRole('button', {
+          name: 'Kept chat',
+          description: 'Not measured',
+        }),
+      ).toBeTruthy();
+      expect(screen.queryByText('Size unknown')).toBeNull();
+      sizeRead.mockImplementationOnce(() =>
+        Response.json({
+          success: true,
+          data: {
+            sizes: [
+              {
+                conversationId: 'chat',
+                size: {
+                  state: 'measured',
+                  bytes: 1024,
+                  measuredAt: '2026-12-01T00:00:00.000Z',
+                },
+              },
+            ],
+            complete: true,
+          },
+        }),
+      );
+      fireEvent.click(retry);
+      expect(
+        await screen.findByText('1.0 KB', {
+          selector: '.project-kept-worktrees__size > span:first-child',
+        }),
+      ).toBeTruthy();
+    },
+  );
+
+  const sized = {
+    state: 'measured',
+    bytes: 1024,
+    measuredAt: '2026-12-01T00:00:00.000Z',
+  };
+  function oneSize(size: object) {
+    return Response.json({
+      success: true,
+      data: {
+        sizes: [{ conversationId: 'chat', size }],
+        complete: true,
+      },
+    });
+  }
+
+  test('shows a visible unreadable reason and retries it on request', async () => {
+    const { sizeRead } = mountSizeRows((search) =>
+      oneSize(search === '?retry=1' ? sized : { state: 'unreadable' }),
+    );
+    expect((await screen.findByText('Could not read folder.')).hidden).toBe(
+      false,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Retry worktree sizes' }),
+    );
+    expect(
+      (
+        await screen.findByText('1.0 KB', {
+          selector: '.project-kept-worktrees__size > span:first-child',
+        })
+      ).hidden,
+    ).toBe(false);
+    expect(sizeRead).toHaveBeenLastCalledWith('?retry=1');
+  });
+
+  test('polls a paused measurement and updates it after the turn ends without reloading', async () => {
+    vi.useFakeTimers();
+    focusManager.setFocused(true);
+    const { view, sizeRead } = mountSizeRows(
+      () => oneSize({ state: 'not-measured', reason: 'turn-running' }),
+      true,
+    );
+    try {
+      await act(async () => vi.advanceTimersByTimeAsync(100));
+      expect(
+        screen.getByRole('button', {
+          name: 'Kept chat',
+          description: 'Measuring paused during turn',
+        }),
+      ).toBeTruthy();
+      expect(screen.queryByText('Measuring…')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Retry worktree sizes' }),
+      ).toBeNull();
+      sizeRead.mockImplementationOnce(() => oneSize(sized));
+      await act(async () => vi.advanceTimersByTimeAsync(14_000));
+      expect(sizeRead).toHaveBeenCalledTimes(1);
+      await act(async () => vi.advanceTimersByTimeAsync(1_000));
+      expect(sizeRead).toHaveBeenCalledTimes(2);
+      expect(
+        screen.getByText('1.0 KB', {
+          selector: '.project-kept-worktrees__size > span:first-child',
+        }).hidden,
+      ).toBe(false);
+      expect(screen.queryByText('Running')).toBeNull();
+    } finally {
+      view.unmount();
+      focusManager.setFocused(undefined);
+      vi.useRealTimers();
+    }
+  });
+
+  test('keeps queued text after three minutes, slows polling and stops it while hidden or unmounted', async () => {
+    vi.useFakeTimers();
+    focusManager.setFocused(true);
+    const { sizeRead, view } = mountSizeRows(() =>
+      Response.json({
+        success: true,
+        data: {
+          sizes: [
+            {
+              conversationId: 'chat',
+              size: { state: 'not-measured', reason: 'queued' },
+            },
+          ],
+          complete: false,
+        },
+      }),
+    );
+    try {
+      await act(async () => vi.advanceTimersByTimeAsync(100));
+      expect(
+        screen
+          .getByText('Measuring…', {
+            selector: '.project-kept-worktrees__size > span:first-child',
+          })
+          .parentElement?.getAttribute('aria-busy'),
+      ).toBe('true');
+      expect(sizeRead).toHaveBeenCalledTimes(1);
+      await act(async () => vi.advanceTimersByTimeAsync(3_000));
+      expect(sizeRead).toHaveBeenCalledTimes(2);
+      focusManager.setFocused(false);
+      await act(async () => vi.advanceTimersByTimeAsync(177_000));
+      expect(sizeRead).toHaveBeenCalledTimes(2);
+      expect(screen.getByText('Measuring…')).toBeTruthy();
+      expect(
+        screen.getByRole('button', {
+          name: 'Kept chat',
+          description: 'Measuring…',
+        }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Retry worktree sizes' }),
+      ).toBeNull();
+      focusManager.setFocused(true);
+      await act(async () => vi.advanceTimersByTimeAsync(14_000));
+      expect(sizeRead).toHaveBeenCalledTimes(2);
+      await act(async () => vi.advanceTimersByTimeAsync(1_000));
+      expect(sizeRead).toHaveBeenCalledTimes(3);
+      view.unmount();
+      await act(async () => vi.advanceTimersByTimeAsync(30_000));
+      expect(sizeRead).toHaveBeenCalledTimes(3);
+    } finally {
+      view.unmount();
+      focusManager.setFocused(undefined);
+      vi.useRealTimers();
+    }
+  });
+
+  test('offers a retry for a partial size and shows no retry while its previous call settles', async () => {
+    const { sizeRead } = mountSizeRows((search) =>
+      oneSize(
+        search === '?retry=1'
+          ? { state: 'not-measured', reason: 'settling' }
+          : { state: 'partial', atLeastBytes: 1024, stoppedBy: 'changed' },
+      ),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: 'Kept chat',
+        description: 'At least 1.0 KB Folder changed while counting.',
+      }),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry worktree sizes' }),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: 'Kept chat',
+        description: 'Waiting for folder check',
+      }),
+    ).toBeTruthy();
+    expect(sizeRead).toHaveBeenLastCalledWith('?retry=1');
+    expect(
+      screen.queryByRole('button', { name: 'Retry worktree sizes' }),
+    ).toBeNull();
+  });
+
   test('shows chat activity and the read-only checkout and removes a discarded chat from the list', async () => {
     const row = {
       conversationId: 'kept-chat',

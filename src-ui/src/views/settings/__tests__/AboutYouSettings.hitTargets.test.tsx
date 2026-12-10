@@ -58,7 +58,7 @@ const REPO_ROOT = resolve(import.meta.dirname, '../../../../../');
 const css = [
   '../../../index.css',
   '../AboutYouSettings.css',
-  '../../../components/ChoiceTile.css',
+  '../../../../../packages/sdk/src/components/ChoiceTile.css',
   '../../../components/UsageTelemetryDisclosure.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
