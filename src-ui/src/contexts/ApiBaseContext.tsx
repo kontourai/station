@@ -65,8 +65,20 @@ import { useBundledServerStatus } from '../platform/useBundledServerStatus';
 
 const rejectingDesktopCredentialStorage = new RejectingCredentialStorage();
 
-/** #6116: a person's switch carries this tab's chats and place with it. */
-function enterSelectedStation({ id }: { id: string }) {
+/**
+ * #6116: a person's switch carries this tab's chats and place with it. What
+ * the tab shows is the previous connection's, so it is entered first: a tab
+ * that never settled has no owner yet, and the entering Station must not
+ * adopt what it holds.
+ */
+function enterSelectedStation({
+  previousId,
+  id,
+}: {
+  previousId: string | null;
+  id: string;
+}) {
+  if (previousId) enterStationScope(previousId);
   enterStationScope(id);
 }
 

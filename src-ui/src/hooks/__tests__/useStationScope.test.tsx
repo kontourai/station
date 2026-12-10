@@ -286,3 +286,33 @@ describe("desktop's own Station restarting", () => {
     expect(here()).toBe(before);
   });
 });
+
+describe("desktop whose own Station's status never arrives", () => {
+  beforeEach(async () => {
+    // Unsettled for good (the native adapter never answered): only a
+    // person's switch moves anything.
+    platform.supervises = true;
+    platform.setStatus(null);
+    await mount();
+    expect(context.activeConnection?.id).toBe(ids.A);
+  });
+
+  afterEach(() => {
+    platform.supervises = false;
+  });
+
+  test("a person's switch still carries the chats and the place", async () => {
+    act(() => {
+      openChat('a1', 'Release notes on A');
+      navigationStore.navigate('/projects/alpha', { chat: 'a1', dock: 'open' });
+    });
+    const leftOnA = here();
+    // Nothing settled ever entered A: B must not adopt what A's tab holds.
+    await switchTo('B');
+    expect(titles()).toEqual([]);
+    expect(here()).toBe('/');
+    await switchTo('A');
+    expect(titles()).toEqual(['Release notes on A']);
+    expect(here()).toBe(leftOnA);
+  });
+});
