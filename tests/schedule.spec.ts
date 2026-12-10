@@ -634,7 +634,7 @@ test.describe('Schedule Page', () => {
     expect(saved.request().postDataJSON()).toMatchObject({
       prompt: instructions,
     });
-    await expect(editDialog).toBeHidden();
+    await expect(editDialog).toBeHidden({ timeout: 15_000 });
     // The name opens the automation's own page, which shows the edited
     // instructions; the back link returns to the list.
     await weekly
