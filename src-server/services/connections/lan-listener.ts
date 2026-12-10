@@ -16,8 +16,6 @@ import {
   sameNetwork,
 } from './lan-network.js';
 
-export { isPrivateIpv4 } from './lan-network.js';
-
 /** One private IPv4 address of a network interface. */
 export interface LanInterfaceAddress {
   name: string;
