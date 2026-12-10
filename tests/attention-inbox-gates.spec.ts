@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { rejectUnexpectedFixtureRequest } from './helpers/fixture-audit';
+import { seedDeveloperPreview } from './helpers/developer-previews';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
 
 const NOW = new Date().toISOString();
@@ -258,31 +258,7 @@ test.describe('Attention inbox — gate items (station#612)', () => {
     page,
   }) => {
     await seedOrchestrationRoutes(page);
-    await page.route(/\/api\/me\/preferences(?:\?.*)?$/, (route) =>
-      route.request().method() === 'GET'
-        ? route.fulfill({
-            json: {
-              success: true,
-              data: {
-                schemaVersion: 1,
-                values: { developerToolsEnabled: true },
-              },
-            },
-          })
-        : rejectUnexpectedFixtureRequest(route),
-    );
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        'station-device-settings-v1',
-        JSON.stringify({
-          version: 3,
-          values: {
-            developerToolsEnabled: true,
-            experimentalFlowEnabled: true,
-          },
-        }),
-      );
-    });
+    await seedDeveloperPreview(page, 'experimentalFlowEnabled');
     await routeEmptyOrdinaryNotifications(page);
 
     const items = [

@@ -421,7 +421,6 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/text-ramp-contrast.spec.ts',
     'tests/overlay-elevation-tokens.spec.ts',
     'tests/builtin-runtime-workflow.spec.ts',
-    'tests/pending-message-queue.spec.ts',
     'tests/composer-capabilities.spec.ts',
     'tests/skills.spec.ts',
     'tests/registry.spec.ts',
@@ -505,6 +504,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/paired-device-presentation.spec.ts',
     'tests/agents-copy-existing.spec.ts',
     'tests/agents-editor-roundtrip.spec.ts',
+    // Registers a real ACP engine and releases its turns from the browser test.
+    'tests/pending-message-queue.spec.ts',
     'tests/skills-command-surface.spec.ts',
     'tests/mobile-surface-sweep.spec.ts',
     'tests/device-pairing-mobile.spec.ts',
@@ -1375,7 +1376,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      '#613: proves mid-turn queue reorder, inline edit, and boundary drain (in the reordered order) for a runtime chat session via the mock orchestration SSE harness.',
+      '#613: proves mid-turn queue reorder, inline edit, and boundary drain (in the reordered order) through a real Station and a controllable ACP engine.',
     exceptions: [],
   },
   {

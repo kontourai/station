@@ -297,6 +297,7 @@ async function fulfillConversationRead(route: Route): Promise<boolean> {
     [
       `/api/orchestration/sessions/${encodeURIComponent(ATTACHED)}/inventory`,
       '/api/orchestration/sessions/session-1/inventory',
+      '/api/orchestration/sessions/session-2/inventory',
     ].includes(path) &&
     url.search === '?scope=whole-session'
   ) {

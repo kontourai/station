@@ -1,0 +1,7 @@
+{
+  "revision": "729be3ac8bc192a3f935bd5b3eec0482f903cc9e",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Product manifest, the runner phase selector, and the Windows portable assertion. The real ACP pending queue journey is assigned to Product once and uses only the shared-instance-exclusive phase. The test now pins that existing assignment.","inputs":["docs/guides/e2e-coverage-matrix.md","scripts/__tests__/e2e-manifest.test.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "0773c4395937e22b8ff406645ea283027572a82c",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed Project Workspace's one-line path display and selection and the real Task Review capture journey. The complete path still belongs to its Station. The capture prerequisites and result are unchanged by reuse of the isolated build.","inputs":["docs/user/settings.md","src-ui/src/views/ProjectSettingsView.css"]}
+  ]
+}

@@ -311,10 +311,7 @@ test.describe('Catalogue pages', () => {
 
   // #2059: Registry is configuration, so it left the left panel. Its plugin
   // catalogue is Apps › Discover and installed plugins are Apps › Library.
-  // Apps is not a Customize item; until it has a sidebar row the command
-  // palette is its advertised control, and the old word still finds it. The
-  // whole path is walked by pressing, because a fold is exactly the shape
-  // that can drop a surface while every individual list still looks complete.
+  // The command palette still finds Discover apps from the older Plugins term.
   test('the command palette reaches Apps, and Library steps to Discover', async ({
     page,
   }) => {
@@ -345,7 +342,9 @@ test.describe('Catalogue pages', () => {
     await page
       .getByRole('combobox', { name: 'Search commands' })
       .fill('Plugins');
-    await page.getByRole('option', { name: /^Apps/ }).first().click();
+    await palette
+      .getByRole('option', { name: 'Discover apps Apps', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/apps$/);
     await page.getByRole('tab', { name: 'Library', exact: true }).click();
     await expect(page).toHaveURL(/\/apps\/library$/);

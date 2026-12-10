@@ -1,8 +1,6 @@
 import { expect, type Page, type Request } from '@playwright/test';
 import {
   deleteAgent,
-  openChatWithAgent,
-  readyAgentConnections,
   seedAgent,
   waitForAgentRemoved,
   waitForSeededAgent,
@@ -11,6 +9,10 @@ import {
   type AuthenticatedE2ERequest,
   test,
 } from './helpers/authenticated-request';
+import {
+  closeFixtureServer,
+  startOllamaFixture,
+} from './helpers/ollama-fixture';
 
 /**
  * E6 — making a skill runnable as a `/command`, against a REAL Station.
@@ -52,41 +54,33 @@ async function seedSkill(request: AuthenticatedE2ERequest): Promise<void> {
 
 const CHAT_AGENT_SLUG = 'e2e-command-surface-chat';
 const CHAT_AGENT_NAME = 'E2E Command Surface Chat';
+const MODEL_CONNECTION = 'e2e-command-surface-model';
+const MODEL = 'command-surface:latest';
+const INITIAL_REPLY = 'The command surface test is ready.';
 
-/**
- * The chat target this spec needs, seeded BY this spec.
- *
- * The built-in `station` Agent is not it: Station's own engine needs a
- * resolvable managed model, and an E2E instance boots with `defaultModel: ""`
- * and no model connection at all — so the server reports it
- * `available: false` / "No enabled LLM provider connection is configured.",
- * and the editor's Chat action, which renders only for a runnable agent
- * (`views/agent-editor/AgentsViewEditorPane.tsx`), never appears. That is not
- * residue: it reproduces with this spec run entirely alone.
- *
- * An AUTHORED agent bound to an engine connection the SERVER reports ready
- * satisfies both halves the picker composes (`agentRunnability` and
- * `canAgentStartChat`), and needs no connection write — which matters here,
- * because every `/api/connections` write moves the runtime's launchability
- * revision and drops the whole instance into the stale-catalog path that the
- * sibling agents spec has to wait out.
- */
-async function seedChatAgent(request: AuthenticatedE2ERequest): Promise<void> {
-  const ready = await readyAgentConnections(request);
-  const engine = ready.find((connection) =>
-    ['claude', 'codex', 'muse'].includes(connection.id),
-  );
-  expect(
-    engine,
-    'no installed CLI engine connection is ready on this host, so no agent on it can be chatted with',
-  ).toBeTruthy();
+async function seedChatAgent(
+  request: AuthenticatedE2ERequest,
+  modelOrigin: string,
+): Promise<void> {
+  const connection = await request.post('/api/connections', {
+    data: {
+      id: MODEL_CONNECTION,
+      kind: 'model',
+      type: 'ollama',
+      name: 'Command surface model',
+      enabled: true,
+      capabilities: ['llm'],
+      config: { baseUrl: modelOrigin, defaultModel: MODEL },
+    },
+  });
+  expect(connection.ok(), await connection.text()).toBe(true);
   await deleteAgent(request, CHAT_AGENT_SLUG);
   await waitForAgentRemoved(request, CHAT_AGENT_SLUG);
   await seedAgent(request, {
     slug: CHAT_AGENT_SLUG,
     name: CHAT_AGENT_NAME,
     prompt: 'You are the command-surface chat fixture.',
-    execution: { agentConnectionId: (engine as { id: string }).id },
+    execution: { modelConnectionId: MODEL_CONNECTION, modelId: MODEL },
   });
   await waitForSeededAgent(request, CHAT_AGENT_SLUG);
 }
@@ -99,7 +93,10 @@ async function openSkill(page: Page): Promise<void> {
     .filter({ hasText: SKILL })
     .first()
     .click();
-  await expect(page.locator('#skill-body')).toHaveValue(BODY, {
+  await page.getByRole('button', { name: 'Edit skill', exact: true }).click();
+  await expect(
+    page.getByRole('textbox', { name: 'Body', exact: true }),
+  ).toHaveValue(BODY, {
     timeout: 20_000,
   });
 }
@@ -114,7 +111,6 @@ function detailSave(page: Page) {
 test.describe('Skill commands', () => {
   test.beforeEach(async ({ authenticatedRequest }) => {
     await seedSkill(authenticatedRequest);
-    await seedChatAgent(authenticatedRequest);
   });
 
   test.afterEach(async ({ authenticatedRequest }) => {
@@ -128,6 +124,7 @@ test.describe('Skill commands', () => {
     authenticatedRequest,
   }) => {
     test.setTimeout(120_000);
+
     await openSkill(page);
 
     await page
@@ -144,45 +141,58 @@ test.describe('Skill commands', () => {
             `/api/skills/${SKILL}`,
           );
           const body = (await response.json()) as {
-            data?: { command?: { enabled?: boolean } };
+            data?: { command?: { enabled?: boolean; global?: boolean } };
           };
-          return body.data?.command?.enabled === true;
+          return body.data?.command;
         },
         { timeout: 20_000 },
       )
-      .toBe(true);
+      .toMatchObject({ enabled: true, global: true });
 
-    // …and the composer offers it. Typing "/" is what a person does; the
-    // selector is built from the live skills catalogue by `useSlashCommands`.
-    // Open the agent, then chat from ITS editor — `openChatWithAgent` is the
-    // beat the Agents specs share. Addressed by URL rather than by picking a
-    // rail row out of a text filter: every row carries its engine's name as a
-    // chip, so `hasText: 'Station'` matches any Station-engine agent another
-    // spec happens to have left on the instance, and the filter selected a
-    // different row once one existed.
-    await page.goto(`/agents/${CHAT_AGENT_SLUG}`);
-    await expect(page.locator('.agent-inline-editor')).toBeVisible({
-      timeout: 20_000,
-    });
-    // The editor offers Chat only for an agent the SERVER calls runnable, so
-    // assert it here — an unrunnable precondition should fail on the
-    // affordance, not thirty seconds later inside the shared helper.
-    await expect(
-      page
+    const model = await startOllamaFixture(MODEL, undefined, INITIAL_REPLY);
+    try {
+      await seedChatAgent(authenticatedRequest, model.origin);
+      await page.goto(`/agents/${CHAT_AGENT_SLUG}`);
+      const launch = page
         .locator('.agent-inline-editor')
-        .getByRole('button', { name: 'Chat', exact: true }),
-    ).toBeVisible({ timeout: 20_000 });
-    await openChatWithAgent(page, CHAT_AGENT_NAME);
+        .getByRole('button', { name: 'Chat', exact: true });
+      await expect(launch).toBeVisible({ timeout: 20_000 });
+      await launch.click();
 
-    const composer = page.getByPlaceholder(/^Type a message/);
-    await composer.click();
-    await composer.pressSequentially('/');
+      const draft = page
+        .getByRole('region', { name: 'New chat', exact: true })
+        .getByRole('form', { name: 'Start work', exact: true });
+      await expect(
+        draft.getByRole('button', {
+          name: `${CHAT_AGENT_NAME} · ${MODEL}`,
+          exact: true,
+        }),
+      ).toBeVisible();
+      await draft
+        .getByRole('textbox', {
+          name: 'What would you like done?',
+          exact: true,
+        })
+        .fill('Start the command surface test.');
+      await draft.getByRole('button', { name: 'Start', exact: true }).click();
+      await expect(
+        page
+          .getByRole('log', { name: 'Conversation transcript', exact: true })
+          .getByText(INITIAL_REPLY, { exact: true }),
+      ).toBeVisible({ timeout: 20_000 });
 
-    await expect(
-      page
-        .getByRole('listbox', { name: 'Suggestions' })
-        .getByText(`/${COMMAND}`, { exact: true }),
-    ).toBeVisible({ timeout: 20_000 });
+      const composer = page.getByPlaceholder(/^Type a message/);
+      await composer.click();
+      await composer.pressSequentially('/');
+      await expect(
+        page
+          .getByRole('listbox', { name: 'Suggestions' })
+          .getByText(`/${COMMAND}`, { exact: true }),
+      ).toBeVisible({ timeout: 20_000 });
+    } finally {
+      await authenticatedRequest.delete(`/api/connections/${MODEL_CONNECTION}`);
+      await closeFixtureServer(model.server);
+    }
   });
 
   test('a command word nobody can type is refused, and the refusal says the naming rule', async ({

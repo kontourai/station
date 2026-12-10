@@ -197,12 +197,17 @@ test.describe('direct plugin Pane SDK context', () => {
     await page.addInitScript(() => {
       localStorage.setItem('station:onboarding-setup-dismissed', '1');
     });
-    for (const plugin of plugins) {
-      const descriptorName = descriptorNames.get(plugin.id)!;
+    const openWorkspacePanePicker = async () => {
       await page.goto(`/projects/${projectSlug}`);
+      await page.getByText('Open workspace', { exact: true }).click();
       await page
+        .getByRole('region', { name: 'Workspace views' })
         .getByRole('button', { name: '+ Add pane', exact: true })
         .click();
+    };
+    for (const plugin of plugins) {
+      const descriptorName = descriptorNames.get(plugin.id)!;
+      await openWorkspacePanePicker();
       const dialog = page.getByRole('dialog', { name: 'Add workspace pane' });
       const card = dialog
         .getByRole('listitem')
@@ -233,8 +238,7 @@ test.describe('direct plugin Pane SDK context', () => {
       await expect(proof.getByText(/^Discovered Agents: \d+$/)).toBeVisible();
     }
 
-    await page.goto(`/projects/${projectSlug}`);
-    await page.getByRole('button', { name: '+ Add pane', exact: true }).click();
+    await openWorkspacePanePicker();
     const descriptorName = descriptorNames.get('pane-sdk-context-proof')!;
     await page
       .getByRole('dialog', { name: 'Add workspace pane' })

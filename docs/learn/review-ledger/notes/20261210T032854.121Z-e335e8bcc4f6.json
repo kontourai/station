@@ -1,0 +1,13 @@
+{
+  "revision": "3153f709ef6b2127af344519e15e82a4a76007ec",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Verified the real Browser session and exact keyboard region pin through Task Review and the current Capture a Screen dialog. The local run also verifies exact brief text before quoting it. Settings and module ownership match the same authorized capture, and the ordinary browser matrix still skips the opted-in walkthrough and signed-in Claude paths.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Verified the real Browser session and exact keyboard region pin through Task Review and the current Capture a Screen dialog. The local run also verifies exact brief text before quoting it. Settings and module ownership match the same authorized capture, and the ordinary browser matrix still skips the opted-in walkthrough and signed-in Claude paths.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Verified the real Browser session and exact keyboard region pin through Task Review and the current Capture a Screen dialog. The local run also verifies exact brief text before quoting it. Settings and module ownership match the same authorized capture, and the ordinary browser matrix still skips the opted-in walkthrough and signed-in Claude paths.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the real Browser session and exact keyboard region pin through Task Review and the current Capture a Screen dialog. The local run also verifies exact brief text before quoting it. Settings and module ownership match the same authorized capture, and the ordinary browser matrix still skips the opted-in walkthrough and signed-in Claude paths.","inputs":["tests/task-review.spec.ts"]}
+  ]
+}

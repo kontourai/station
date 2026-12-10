@@ -233,7 +233,9 @@ test.describe('Voice Providers — Settings UI', () => {
 
   test('context provider toggle changes enabled state', async ({ page }) => {
     await openSettings(page);
-    await expect(page.locator('text=Message Context')).toBeVisible();
+    await expect(
+      page.getByText('Message context', { exact: true }),
+    ).toBeVisible();
     // Timezone is registered unconditionally, so it renders on desktop too.
     const toggle = page.getByRole('switch', { name: 'Timezone' });
     const before = await toggle.getAttribute('aria-checked');
@@ -247,9 +249,16 @@ test.describe('Voice Providers — Settings UI', () => {
     await expect(toggle).toHaveAttribute('aria-checked', before as string);
   });
 
-  test('WisprFlow hint is displayed below STT dropdown', async ({ page }) => {
+  test('dictation app guidance is displayed alongside the speech-to-text setting', async ({
+    page,
+  }) => {
     await openSettings(page);
-    await expect(page.locator('text=WisprFlow')).toBeVisible();
+    await expect(
+      page.getByText(
+        'Using a dictation app? Focus the chat input and use its shortcut.',
+        { exact: true },
+      ),
+    ).toBeVisible();
   });
 
   test('TTS readback toggle is still present', async ({ page }) => {

@@ -753,10 +753,11 @@ test.describe('Dock Mode — Mobile', () => {
         JSON.stringify({ version: 2, values: { dockSlotPlacement: 'right' } }),
       );
     });
-    await page.goto('/projects/dev/layouts/code');
+    // Home renders the movable dock. Coding owns a full-screen Chat pane.
+    await page.goto('/?dock=open');
     await settleDock(page);
 
-    const chatDock = page.locator('.chat-dock');
+    const chatDock = page.getByRole('region', { name: 'Dock', exact: true });
     await expect(chatDock).toHaveClass(/chat-dock--bottom/);
     await expect(chatDock).not.toHaveClass(/chat-dock--right/);
 
