@@ -18,10 +18,10 @@ export function WorkRunDuration({
           <ElapsedDuration since={startedAt} mode="compact" />
         )}
         {quietSince !== undefined && (
-          <>
+          <span className="work-run-duration__quiet">
             {startedAt === undefined ? 'quiet ' : ' · quiet '}
             <ElapsedDuration since={quietSince} mode="compact" />
-          </>
+          </span>
         )}
       </span>
       <span

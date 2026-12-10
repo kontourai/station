@@ -1,0 +1,231 @@
+import type { DeviceSettings } from '@kontourai/station-contracts/device-settings';
+import type { ReactNode } from 'react';
+import type { IdentityMarks as WorkIdentity } from '../../utils/identity-marks';
+import { clockTime, relativeTime } from '../../utils/relativeTime';
+import type { HomeWorkItem } from '../../views/home/home-view-model';
+import type { WorkFacts } from '../../views/home/work-facts';
+import { type WorkStatus, workStatusText } from '../../views/home/work-status';
+import { InboxLinkedPullRequest } from '../chat-dock/InboxLinkedPullRequest';
+import { BranchGlyph, MonitorGlyph, PeopleGlyph } from '../icons/Glyph';
+import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
+import { linkedPullRequestDescription } from '../pull-requests/linked-pull-request-search';
+import { ChatRowBrowserTabs, ChatRowIssues } from './ChatRowInventoryMarks';
+import { IdentityMarks } from './IdentityMarks';
+import {
+  InboxRowChips,
+  InboxRowDuration,
+  InboxRowStatusGlyph,
+} from './InboxRowStatus';
+import type { InboxRowChip } from './inbox-row-chips';
+import { WorkRunDuration } from './WorkRunDuration';
+import './ChatRowCorners.css';
+
+export function ChatRowCorners({
+  item,
+  status,
+  statusId,
+  now,
+  project,
+  title,
+  station,
+  facts,
+  chips,
+  durationId,
+  reasonId,
+}: {
+  item: HomeWorkItem;
+  status: WorkStatus;
+  statusId: string;
+  now: number;
+  project: ReactNode;
+  title: ReactNode;
+  station?: string;
+  facts?: WorkFacts;
+  chips: readonly InboxRowChip[];
+  durationId: string;
+  reasonId: string;
+}) {
+  const quietSince = status.rung === 'quiet' ? status.since : undefined;
+  const workspace = facts?.observedWorkspace;
+  const comparisonBranch = workspace?.diffStat?.baseRef.replace(
+    /^(?:refs\/heads\/|(?:refs\/remotes\/)?origin\/)/,
+    '',
+  );
+  const branch =
+    comparisonBranch && workspace?.branch !== comparisonBranch
+      ? workspace?.branch
+      : undefined;
+  const failure =
+    status.rung === 'failed' || status.rung === 'stopped'
+      ? (status.detail ?? status.reason)
+      : undefined;
+  const showRecency = item.updatedAt > 0 && status.lane !== 'running';
+  const contextualChips = chips.filter((chip) => chip.kind !== 'remote');
+  return (
+    <>
+      <span className="chat-row__header">
+        {project}
+        <span className="chat-row__timing" id={statusId}>
+          <span
+            className="inbox-row__status"
+            data-tone={status.tone}
+            data-testid="inbox-row-status"
+            title={workStatusText(status)}
+          >
+            <InboxRowStatusGlyph rung={status.rung} />
+            <span className="sr-only">{status.word}</span>
+          </span>
+          {status.turnStartedAt !== undefined || quietSince !== undefined ? (
+            <WorkRunDuration
+              startedAt={status.turnStartedAt}
+              quietSince={quietSince}
+              className="chat-row__elapsed"
+              descriptionId={durationId}
+            />
+          ) : status.since !== undefined ? (
+            <InboxRowDuration
+              since={status.since}
+              now={now}
+              durationId={durationId}
+              standalone
+            />
+          ) : status.rung === 'scheduled' && item.nextWakeUpAt ? (
+            <span>
+              Check at {clockTime(Date.parse(item.nextWakeUpAt), now)}
+            </span>
+          ) : showRecency ? (
+            <>
+              <span aria-hidden="true">
+                {relativeTime(item.terminalAt ?? item.updatedAt, now)}
+              </span>
+              <span className="sr-only">
+                {relativeTime(
+                  item.terminalAt ?? item.updatedAt,
+                  now,
+                  'explicit',
+                )}
+              </span>
+            </>
+          ) : null}
+        </span>
+      </span>
+      {title}
+      {(station || branch || failure || contextualChips.length > 0) && (
+        <span className="chat-row__differences">
+          {station && (
+            <span className="chat-row__fact" title={station}>
+              <MonitorGlyph />
+              <bdi>{station}</bdi>
+            </span>
+          )}
+          {branch && (
+            <span className="chat-row__fact" title={branch}>
+              <BranchGlyph />
+              <bdi>{branch}</bdi>
+            </span>
+          )}
+          {failure && (
+            <span
+              className="chat-row__failure"
+              data-testid="inbox-row-failure-reason"
+              title={failure}
+            >
+              {failure}
+            </span>
+          )}
+          <InboxRowChips chips={contextualChips} />
+        </span>
+      )}
+      {status.reason && status.reason !== failure && (
+        <span className="sr-only" id={reasonId} aria-hidden="true">
+          {status.reason}
+        </span>
+      )}
+    </>
+  );
+}
+
+export function ChatRowFacts({
+  details,
+  item,
+  facts,
+  identity,
+  status,
+  phone,
+  canOpenPullRequest,
+}: {
+  details: DeviceSettings['chatRowDetails'];
+  item: HomeWorkItem;
+  facts?: WorkFacts;
+  identity: WorkIdentity;
+  status: WorkStatus;
+  phone: boolean;
+  canOpenPullRequest: boolean;
+}) {
+  const children = details.subagents ? status.childWorkCount : undefined;
+  const links = details.pullRequests ? facts?.pullRequests : undefined;
+  const primary = links?.[0];
+  const pullRequestLabel = primary && linkedPullRequestDescription(primary);
+  const threadId =
+    facts?.hostDetails !== false &&
+    !facts?.station &&
+    !item.environmentId &&
+    item.delegationEnvironmentKind !== 'peer' &&
+    item.kind !== 'remote-session'
+      ? item.orchestrationThreadId
+      : undefined;
+  return (
+    <span className="chat-row__right">
+      {!!children && (
+        <span
+          className="chat-row__fact"
+          role="img"
+          aria-label={`${children} ${children === 1 ? 'subagent' : 'subagents'}`}
+        >
+          <PeopleGlyph /> {children}
+        </span>
+      )}
+      {primary &&
+        links &&
+        (canOpenPullRequest ? (
+          <InboxLinkedPullRequest
+            links={links}
+            projectSlug={item.projectSlug}
+            forceVisual
+          />
+        ) : (
+          <span
+            className="chat-row__fact"
+            role="img"
+            aria-label={pullRequestLabel}
+            title={pullRequestLabel}
+          >
+            <LinkedPullRequestMark link={primary} extra={links.length - 1} />
+          </span>
+        ))}
+      {details.issues && threadId && <ChatRowIssues threadId={threadId} />}
+      {details.browserTabs && item.projectSlug && threadId && (
+        <ChatRowBrowserTabs
+          projectSlug={item.projectSlug}
+          threadIds={[
+            threadId,
+            item.conversationId,
+            ...(item.orchestrationThreadIds ?? []),
+          ]}
+        />
+      )}
+      {details.engine && identity.marks.length > 0 && (
+        <span
+          role="img"
+          aria-label={identity.engineNames.join(', ') || item.agentLabel}
+        >
+          <IdentityMarks
+            identity={identity}
+            size={phone ? 18 : 16}
+            fallbackTitle={item.agentLabel}
+          />
+        </span>
+      )}
+    </span>
+  );
+}
