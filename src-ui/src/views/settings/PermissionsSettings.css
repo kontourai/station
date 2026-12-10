@@ -1,0 +1,69 @@
+.permissions-settings__summary[data-page-section] {
+  background: color-mix(in srgb, var(--k-text) 5%, var(--k-bg));
+  border-radius: var(--k-radius-md);
+  padding: var(--k-space-3);
+}
+
+.permissions-settings__facts,
+.permissions-settings__modes,
+.permissions-settings__sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.permissions-settings__modes {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+}
+
+.permissions-settings__facts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  overflow-wrap: normal;
+}
+
+.permissions-settings__fact-action {
+  padding-inline: 0;
+  white-space: normal;
+  text-align: start;
+}
+
+.permissions-settings__sources {
+  list-style: none;
+}
+
+.permissions-settings__facts > div,
+.permissions-settings__modes > div,
+.permissions-settings__sources > li {
+  padding: var(--k-space-2);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+}
+
+.permissions-settings__facts dd,
+.permissions-settings__modes dd {
+  margin: 0;
+}
+
+.permissions-settings__facts dd,
+.permissions-settings__modes dt {
+  font-weight: 600;
+}
+
+.permissions-settings__modes [data-selected] {
+  border-color: var(--k-action);
+}
+
+.permissions-settings__choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.permissions-settings__choices > * {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}

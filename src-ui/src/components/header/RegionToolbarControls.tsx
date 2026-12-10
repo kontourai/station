@@ -1,5 +1,4 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
   requestCenterChatPage,
   useLayoutChatPlacement,
@@ -8,8 +7,8 @@ import { ShellSurfaceSuspension } from '../../app-shell/ShellSurfaceSuspension';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
-import { useMenuFocus } from '../../hooks/useMenuFocus';
 import type { RegisteredSurface } from '../../regions/region-model';
+import { AnchoredMenu } from '../AnchoredMenu';
 import { ChartGlyph, HomeGlyph, MessageGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import './HeaderMenu.css';
@@ -141,19 +140,6 @@ interface ToolbarMenuRow {
   onSelect: () => void;
 }
 
-/**
- * The portalled panel and its dismiss backdrop under the app toolbar. Its one
- * caller since #2155 is the folded device's flat Show/Hide menu: the
- * per-region toggles' panel is #2154's chooser, which anchors to its trigger
- * and flips above it, while this surface fixes its `top` to the toolbar's
- * height.
- *
- * `role` is the CALLER'S: `useMenuFocus` gives arrow-key roving focus to a
- * `role="menu"` container only, and the folded menu is a menu of commands, so
- * it passes `menu`. The type is kept narrow so a later panel that is NOT a
- * menu (#1552 D2's picker was a `group` of `radiogroup`s) has to say so and
- * gets focus entry, Escape and focus-return without the roving handler.
- */
 function ToolbarMenuSurface({
   ariaLabel,
   dismissLabel,
@@ -176,88 +162,18 @@ function ToolbarMenuSurface({
   onClose: () => void;
   children: ReactNode;
 }) {
-  const menuRef = useMenuFocus<HTMLDivElement>(true, onClose);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      onClose();
-    };
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => document.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
-
-  // ONE dismissal closure for the three events that mean "the gesture ended
-  // on the backdrop", rather than three identical ones in the JSX.
-  const dismiss = (event: { stopPropagation: () => void }) => {
-    event.stopPropagation();
-    onClose();
-  };
-
-  return createPortal(
-    <>
-      <button
-        type="button"
-        // A pointer convenience, not a tab stop: it sits immediately before the
-        // menu in document order, so as a tab stop Shift+Tab off the first row
-        // landed on it and `useMenuFocus`'s focusout closed the menu.
-        tabIndex={-1}
-        className="header-menu__dismiss-backdrop"
-        aria-label={dismissLabel}
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 'calc(var(--layer-navigation) - 1)',
-        }}
-        // The press is swallowed so the menu keeps focus and its "Close …
-        // menu" button stays operable; the RELEASE is what dismisses.
-        onPointerDown={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-        }}
-        // `click` alone was the whole dismissal, and a touch on the backdrop
-        // that turns into a scroll never becomes one — it ends in
-        // `pointercancel`, and the menu stayed open until the next input
-        // (#1386). `pointercancel` is what fixes that case.
-        //
-        // `pointerup` is not a second fix for it: `click` targets the
-        // inclusive common ancestor of the press and the release, so a press
-        // AND release both on the backdrop always produced a click anyway.
-        // What it adds is dismissing at the release rather than at the click,
-        // which also covers a gesture that starts inside the menu and ends on
-        // the backdrop. A press released outside the window is still covered
-        // by neither; Escape and the next click remain the recovery there.
-        //
-        // `onClose` is idempotent by contract — the panel's owner sets its
-        // `menuOpen` state to false, and focus is returned once by
-        // `useMenuFocus`'s cleanup, not by this callback — so a normal click,
-        // whose `pointerup` closes the panel before `click` is dispatched, is
-        // not a double dismissal. `onClick` is kept because it is the only
-        // channel a caller without pointer events has. The backdrop is
-        // removed on `pointerup`, and in Chromium and Gecko the click that
-        // follows retargets to the nearest connected ancestor rather than to
-        // whatever sits underneath; that is expected rather than verified
-        // here, since jsdom cannot reproduce retargeting and no e2e drives
-        // this backdrop over a live control.
-        onPointerUp={dismiss}
-        onPointerCancel={dismiss}
-        onClick={dismiss}
-      />
-      {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: `role` is always set (its type is `'menu' | 'group'`), which the rule cannot see through a dynamic value; both roles support a name. */}
-      <div
-        ref={menuRef}
-        className={`menu-surface app-toolbar__overflow-menu app-toolbar__region-menu${
-          className ? ` ${className}` : ''
-        }`}
-        role={role}
-        aria-label={ariaLabel}
-        tabIndex={-1}
-        style={{ right: `${anchorRight}px` }}
-      >
-        {children}
-      </div>
-    </>,
-    document.body,
+  return (
+    <AnchoredMenu
+      className={`menu-surface app-toolbar__overflow-menu app-toolbar__region-menu ${className ?? ''}`.trim()}
+      role={role}
+      label={ariaLabel}
+      backdropLabel={dismissLabel}
+      layer="--layer-toolbar-menu"
+      style={{ right: `${anchorRight}px` }}
+      onClose={onClose}
+    >
+      {children}
+    </AnchoredMenu>
   );
 }
 

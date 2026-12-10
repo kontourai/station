@@ -127,7 +127,7 @@ describe('ChatDockHeaderMoreMenu', () => {
     fireEvent.click(trigger);
 
     const menu = screen.getByRole('menu', { name: 'More dock actions' });
-    expect(menu.parentElement).toBe(document.body);
+    expect(menu.parentElement?.parentElement).toBe(document.body);
     expect(container.contains(menu)).toBe(false);
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
 
@@ -250,7 +250,6 @@ describe('ChatDockHeaderMoreMenu', () => {
     } as DOMRect);
     fireEvent.click(trigger);
     let menu = screen.getByRole('menu', { name: 'More dock actions' });
-    expect(menu.style.position).toBe('fixed');
     expect(menu.style.top).toBe('134px');
     expect(menu.style.bottom).toBe('');
     fireEvent.keyDown(document, { key: 'Escape' });

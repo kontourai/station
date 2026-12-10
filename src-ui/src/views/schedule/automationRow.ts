@@ -6,6 +6,7 @@ import type {
 import { cronToHuman } from '../../components/scheduler/CronEditor';
 import { formatSchedule } from '../../components/scheduler/scheduleValue';
 import { runInstant } from '../../utils/runTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 
 const WEEKDAYS = [
   'Sundays',
@@ -137,6 +138,10 @@ export type AutomationStatus =
   | 'Running'
   | 'Done'
   | 'Missed';
+
+export function automationStatusLabel(status: AutomationStatus): string {
+  return status === 'Running' ? WORK_STATUS_WORDS.working : status;
+}
 
 export function automationStatus(
   job: SchedulerJob,

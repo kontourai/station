@@ -67,7 +67,6 @@ interface ChatDockContentAreaProps {
   projectScope?: { slug: string; name: string } | null;
   chatFontSize: number;
   dockHeight: number;
-  showStatsPanel: boolean;
   /** Whether the composer shows the context meter for this chat. */
   showContextMeter?: boolean;
   showReasoning: boolean;
@@ -92,7 +91,7 @@ interface ChatDockContentAreaProps {
   >['onExecutionModelSelect'];
   modelsLoading?: ComponentProps<typeof ChatDockBody>['modelsLoading'];
   onComposerEnabledChange?: (element: HTMLTextAreaElement | null) => void;
-  sendQueuedForUploads?: boolean;
+  sendQueuedForUploads?: boolean | 'start';
   chatInput: ComponentProps<typeof ChatDockBody>['chatInput'];
   secondaryActions?: ComposerActionsMenuProps;
   modelAgentChoices?: ComponentProps<typeof ChatDockBody>['modelAgentChoices'];
@@ -111,13 +110,9 @@ interface ChatDockContentAreaProps {
   onDeleteSession: (sessionId: string) => void;
   onFocusSession: (sessionId: string) => void;
   onOpenImportedSession?: (threadId: string) => void;
-  onOpenConversation: (
-    conversationId: string,
-    agentSlug: string,
-    projectSlug?: string,
-    projectName?: string,
-    model?: string,
-  ) => void;
+  onOpenConversation: ComponentProps<
+    Awaited<ReturnType<typeof loadConversationHistory>>['default']
+  >['onOpenConversation'];
   onForkFromTurn?: (source: ForkTurnSource) => void;
   onResendFromMessage?: (request: MessageResendRequest) => void;
   /** Starts a new chat from the empty state (#800). */
@@ -148,7 +143,6 @@ function ChatDockContentAreaImpl({
   projectScope,
   chatFontSize,
   dockHeight,
-  showStatsPanel,
   showContextMeter = false,
   showReasoning,
   showToolDetails,
@@ -300,7 +294,6 @@ function ChatDockContentAreaImpl({
               onRetryOrchestrationSessions={onRetryOrchestrationSessions}
               chatFontSize={chatFontSize}
               dockHeight={dockHeight}
-              showStatsPanel={showStatsPanel}
               showContextMeter={showContextMeter}
               showReasoning={showReasoning}
               showToolDetails={showToolDetails}

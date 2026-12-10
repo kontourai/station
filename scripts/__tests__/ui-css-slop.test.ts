@@ -302,7 +302,7 @@ describe('UI CSS slop policy', () => {
 
   it('keeps em and % as their own, baselined kind', () => {
     for (const css of [
-      '.a { font-size: 0.85em; }',
+      '.a { font-size: 0.88em; }',
       '.a { font-size: 90%; }',
       '.a { font-size: calc(1em + 2%); }',
     ])
@@ -390,7 +390,10 @@ describe('UI CSS slop policy', () => {
       ],
       ['<span style="font-family: Georgia">x</span>', ['font-family-literal']],
       ["const s = { fontSize: '.8rem' };", ['font-size-literal']],
-      ["const s = { fontSize: '.75em' };", ['font-size-relative']],
+      [
+        "const s = { fontSize: '.75em' };",
+        ['font-size-small-em', 'font-size-relative'],
+      ],
       ["const s = { fontSize: 'x-large' };", ['font-size-literal']],
       ["const s = { fontSize: 'larger' };", ['font-size-literal']],
       ["const s = { fontSize: 'calc(2vw + 1vh)' };", ['font-size-literal']],

@@ -1,0 +1,57 @@
+{
+  "revision": "1971dd667079357085c47b3b12356bc44ecf508f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The frame's optional diagnostic fields now use wrapping Tags labeled Reference, Server, Tool, Resource and Fallback. The iframe, bridge, resource checks and fallback behavior use the same host paths. The shared history renders the same Agent label through Tag and keeps existing author grouping, pagination and retry behavior. The deleted selector styled the Agent label in history. Task document save, reload and access use their existing owners.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/SharedTaskHistoryList.tsx","src-ui/src/components/mcp-ui/MCPToolUIFrame.tsx","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/contexts/extension-ecosystem/CONTEXT.md","note":"The frame's optional diagnostic fields now use wrapping Tags labeled Reference, Server, Tool, Resource and Fallback. The iframe, bridge, resource checks and fallback behavior use the same host paths.","inputs":["docs/contexts/extension-ecosystem/CONTEXT.md","src-ui/src/components/mcp-ui/MCPToolUIFrame.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The shared history renders the same Agent label through Tag and keeps existing author grouping, pagination and retry behavior.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/SharedTaskHistoryList.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The frame test now locates the Reference field by its rendered label. The frame's optional diagnostic fields now use wrapping Tags labeled Reference, Server, Tool, Resource and Fallback. The iframe, bridge, resource checks and fallback behavior use the same host paths. The Tags still wrap long diagnostic identifiers inside the metadata region.","inputs":["docs/design/mcp-ui-host.md","src-ui/src/__tests__/MCPToolUIFrame.test.tsx","src-ui/src/components/mcp-ui/MCPToolUIFrame.css","src-ui/src/components/mcp-ui/MCPToolUIFrame.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"The chip label minimum adds an 11px floor for the model badge. Density selectors, shared color roles and motion tokens are unchanged.","inputs":["docs/design/motion.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/design/placement.md","note":"The background rows display Working through the shared StatusChip. Stop, details, and the distinction between finished and stopped-unconfirmed still use the same event facts. The shared status chip now owns the live row appearance, with the separate sheet layout retained. Status wording uses Working, Failed and Cut off consistently across child activity. Existing done and interruption facts still determine the outcome.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/BackgroundTasksSheet.css","src-ui/src/components/chat-dock/backgroundTaskRows.tsx","src-ui/src/utils/child-work-display.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"The shared history renders the same Agent label through Tag and keeps existing author grouping, pagination and retry behavior. The deleted selector styled the Agent label in history. Task document save, reload and access use their existing owners.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/SharedTaskHistoryList.tsx","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Compared the merged inventory against the recorded file and signature ceilings. Dropped absent entries and kept only live counts, including the literal alert count.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene-baseline.json"]},
+
+    {"path":"docs/guides/plugins.md","note":"The frame's optional diagnostic fields now use wrapping Tags labeled Reference, Server, Tool, Resource and Fallback. The iframe, bridge, resource checks and fallback behavior use the same host paths.","inputs":["docs/guides/plugins.md","src-ui/src/components/mcp-ui/MCPToolUIFrame.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced the overflow button into AnchoredMenu for desktop dismissal and focus return. The measured placement, layer and sheet branches are still present. A visible live count uses Count and contributes its description to the trigger name. The chip label minimum adds an 11px floor for the model badge. Density selectors, shared color roles and motion tokens are unchanged. The sidebar retains its row and rail placement. Overflow displays through AnchoredMenu. The geometry test samples computed typography with the stylesheet loaded at supported widths and density settings.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/minimum-text-size.browser.test.tsx","src-ui/src/components/ActionOverflowMenu.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.css","src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The project knowledge group still renders the same document total through a quiet Count. The Tasks backlog remains on its own list and table owners. The deleted selector styled the Agent label in history. Task document save, reload and access use their existing owners.","inputs":["docs/guides/starter-work.md","src-ui/src/views/ProjectPage.css","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/theming.md","note":"The chip label minimum adds an 11px floor for the model badge. Density selectors, shared color roles and motion tokens are unchanged.","inputs":["docs/guides/theming.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"The guide and UI instructions name the CSS detail and alert checks and use ReadFailure or ErrorState for the single recovery action.","inputs":["docs/guides/ui-copy.md"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The project knowledge group still renders the same document total through a quiet Count. The Tasks backlog remains on its own list and table owners. The deleted selector styled the Agent label in history. Task document save, reload and access use their existing owners.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProjectPage.css","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"The chip label minimum adds an 11px floor for the model badge. Density selectors, shared color roles and motion tokens are unchanged.","inputs":["docs/patterns/backend.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The chip label minimum adds an 11px floor for the model badge. Density selectors, shared color roles and motion tokens are unchanged.","inputs":["docs/patterns/frontend.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The deleted selector styled the Agent label in history. Task document save, reload and access use their existing owners.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/sdk.md","note":"The frame's optional diagnostic fields now use wrapping Tags labeled Reference, Server, Tool, Resource and Fallback. The iframe, bridge, resource checks and fallback behavior use the same host paths.","inputs":["docs/reference/sdk.md","src-ui/src/components/mcp-ui/MCPToolUIFrame.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"The frame's optional diagnostic fields now use wrapping Tags labeled Reference, Server, Tool, Resource and Fallback. The iframe, bridge, resource checks and fallback behavior use the same host paths.","inputs":["docs/reference/shared.md","src-ui/src/components/mcp-ui/MCPToolUIFrame.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The frame's optional diagnostic fields now use wrapping Tags labeled Reference, Server, Tool, Resource and Fallback. The iframe, bridge, resource checks and fallback behavior use the same host paths.","inputs":["docs/reference/station-docs.md","src-ui/src/components/mcp-ui/MCPToolUIFrame.tsx"]},
+
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"The frame's optional diagnostic fields now use wrapping Tags labeled Reference, Server, Tool, Resource and Fallback. The iframe, bridge, resource checks and fallback behavior use the same host paths.","inputs":["docs/reference/task-basis-mcp-app.md","src-ui/src/components/mcp-ui/MCPToolUIFrame.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The project knowledge group still renders the same document total through a quiet Count. The Tasks backlog remains on its own list and table owners. Skill rows still show their source in the list and now render it through Tag. Status wording uses Working, Failed and Cut off consistently across child activity. Existing done and interruption facts still determine the outcome. The shared history renders the same Agent label through Tag and keeps existing author grouping, pagination and retry behavior.","inputs":["docs/user/getting-started.md","src-ui/src/components/conversation/SharedTaskHistoryList.tsx","src-ui/src/utils/child-work-display.ts","src-ui/src/views/ProjectPage.css","src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The frame's optional diagnostic fields now use wrapping Tags labeled Reference, Server, Tool, Resource and Fallback. The iframe, bridge, resource checks and fallback behavior use the same host paths.","inputs":["examples/mcp-ui-demo/README.md","src-ui/src/components/mcp-ui/MCPToolUIFrame.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The shared history renders the same Agent label through Tag and keeps existing author grouping, pagination and retry behavior. The two shrink-only CSS inventories cover detail declarations and chip roots. Each rejects additions before update writes the files. The guide and UI instructions name the CSS detail and alert checks and use ReadFailure or ErrorState for the single recovery action.","inputs":["src-ui/AGENTS.md","docs/guides/ui-copy.md","scripts/ui-css-slop.mjs","src-ui/src/components/conversation/SharedTaskHistoryList.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The project knowledge group still renders the same document total through a quiet Count. The Tasks backlog remains on its own list and table owners. The existing capture records that historical journey.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The deleted selector styled the Agent label in history. Task document save, reload and access use their existing owners. The existing capture records that historical journey.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css"]}
+  ]
+}

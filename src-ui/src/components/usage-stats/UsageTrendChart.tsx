@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react';
+import { useShowEstimatedCosts } from '../../lib/cost-formatting';
 import { type TrendDay, trendMetric } from './period';
+import { formatRecordedCost } from './utils';
 
 /**
  * Daily bars over the selected window (archive#3093) — hand-rolled CSS bars
@@ -37,19 +39,27 @@ function trendBarFraction(value: number, peak: number): number {
   return Math.max(0.18, value / Math.max(peak, Number.EPSILON));
 }
 
-function trendDayTitle(day: TrendDay): string {
+function trendDayTitle(day: TrendDay, showEstimates: boolean): string {
   if (!day.recorded) return `${dayLabel(day.date)} — No activity recorded`;
-  return `${dayLabel(day.date)} — ${day.costRecorded || day.cost > 0 ? `$${day.cost.toFixed(4)}` : 'Cost not reported'} · ${day.messages} message${
+  return `${dayLabel(day.date)} — ${day.costRecorded ? formatRecordedCost(day, showEstimates, 4) : 'Cost not reported'} · ${day.messages} message${
     day.messages === 1 ? '' : 's'
   }`;
 }
 
 export function UsageTrendChart({ days }: { days: TrendDay[] }) {
+  const showEstimates = useShowEstimatedCosts();
   if (days.length === 0) return null;
-  const metric = trendMetric(days);
+  const measuredDays = days.map((day) => ({
+    ...day,
+    cost:
+      day.reportedCostUsd ??
+      (showEstimates ? day.estimatedCostUsd : undefined) ??
+      0,
+  }));
+  const metric = trendMetric(measuredDays);
   const peak = Math.max(
     0,
-    ...days.map((day) => (metric === 'cost' ? day.cost : day.messages)),
+    ...measuredDays.map((day) => (metric === 'cost' ? day.cost : day.messages)),
   );
   const recordedCount = days.filter((day) => day.recorded).length;
   return (
@@ -69,7 +79,7 @@ export function UsageTrendChart({ days }: { days: TrendDay[] }) {
         role="img"
         aria-label={`Daily ${metric} bars, ${days.length} days, ${recordedCount} with recorded activity`}
       >
-        {days.map((day) => (
+        {measuredDays.map((day) => (
           <span
             key={day.date}
             className={`usage-trend__bar${day.recorded ? '' : ' usage-trend__bar--empty'}`}
@@ -83,7 +93,7 @@ export function UsageTrendChart({ days }: { days: TrendDay[] }) {
                   } as CSSProperties)
                 : undefined
             }
-            title={trendDayTitle(day)}
+            title={trendDayTitle(day, showEstimates)}
           />
         ))}
       </div>

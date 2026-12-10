@@ -112,6 +112,17 @@ function gate(): Gate & { wait(): Promise<void> } {
 }
 
 async function mockTranscriptSupportReads(page: Page, threadId: string) {
+  await page.route(
+    (url) =>
+      url.pathname ===
+      `/api/orchestration/sessions/${threadId}/worktree-settlement`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: { success: true, data: { settlement: null, worktree: null } },
+          })
+        : rejectUnexpectedFixtureRequest(route),
+  );
   await page.route('**/api/projects/default/chat-defaults', (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({
@@ -542,11 +553,11 @@ for (const { device, width, narrowWidth, repeats, scrolls } of [
       if (scrolls) {
         expect(after.scrollHeight).toBeGreaterThan(after.clientHeight);
         expect(after.overflowY).toBe('auto');
-        await page.keyboard.press('ControlOrMeta+Home');
+        await draft.press('PageUp');
         await expect
           .poll(() => draft.evaluate((textarea) => textarea.scrollTop))
           .toBe(0);
-        await page.keyboard.press('ControlOrMeta+End');
+        await draft.press('PageDown');
         await expect
           .poll(() => draft.evaluate((textarea) => textarea.scrollTop))
           .toBeGreaterThan(0);

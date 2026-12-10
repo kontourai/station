@@ -1,0 +1,7 @@
+{
+  "revision": "89bf2db56fa3f6ba40b49b3e39504d811808e5fe",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked the documented Task worktree read and dispatch refusal shapes. Clients receive an additional kept reason and use the same endpoints and authority.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

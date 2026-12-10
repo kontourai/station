@@ -1,0 +1,13 @@
+{
+  "revision": "db7425e6da8f1de4d6053bb07af9731af6ac8d1a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the sidebar chat search through ChatPalette and the shared dialog panel. Anchored Open Chat keeps its measured width under the phone layout rule. Chromium measured a 366px panel with 12px gutters at 390px and a 620px panel at 1440px in both themes. Dialog routing, command dispatch, tray commands and shortcut registrations are unaffected by this layout adjustment.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Traced the sidebar chat search through ChatPalette and the shared dialog panel. Anchored Open Chat keeps its measured width under the phone layout rule. Chromium measured a 366px panel with 12px gutters at 390px and a 620px panel at 1440px in both themes. Dialog routing, command dispatch, tray commands and shortcut registrations are unaffected by this layout adjustment.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Traced the sidebar chat search through ChatPalette and the shared dialog panel. Anchored Open Chat keeps its measured width under the phone layout rule. Chromium measured a 366px panel with 12px gutters at 390px and a 620px panel at 1440px in both themes. Dialog routing, command dispatch, tray commands and shortcut registrations are unaffected by this layout adjustment.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the sidebar chat search through ChatPalette and the shared dialog panel. Anchored Open Chat keeps its measured width under the phone layout rule. Chromium measured a 366px panel with 12px gutters at 390px and a 620px panel at 1440px in both themes. Dialog routing, command dispatch, tray commands and shortcut registrations are unaffected by this layout adjustment.","inputs":["src-ui/src/components/CommandPalette.tsx"]}
+  ]
+}

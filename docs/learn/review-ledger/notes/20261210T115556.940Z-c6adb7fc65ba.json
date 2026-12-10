@@ -1,0 +1,31 @@
+{
+  "revision": "14d502f45fb410e2d8ae9cb31137018bb5f9c538",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the Home permission picker against the shared first-run start controller and the dock host port. The controller supplies the authority-bound Station identity.","inputs":["docs/design/chat-composer.md","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Documented that a pending first-turn Autopilot grant is a foreground prerequisite. Reviewed the refusal path and the ordinary durable-send condition.","inputs":["docs/design/offline-outbound-queue.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the existing Station and device persistence boundary. Owner approval config fields use the existing serialized Station mutation and the estimate switch uses the device store.","inputs":["docs/design/settings-architecture.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the API edit cited by this guide. It documents authorization for generic Station safety writes, while terminal configuration and terminal activity keep their existing endpoints.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API reference edit. Station permission fields require an Owner for a changed value and use the same authenticated endpoint and refusal envelope.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Owner and Member roles against the serialized Station settings guard. The new check distinguishes the Station owner from the holder of a session grant.","inputs":["docs/guides/machine-relationships.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the relocated Station safety section against the serialized route and tests, including Owner-only registry trust and MCP UI host changes.","inputs":["docs/reference/api.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked confined-network writes and the other Station safety fields against the config route and owner predicate. Adjusted the confined-network authorization sentence.","inputs":["docs/reference/config.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the changed Settings reads and cost display against managed policy and usage consent boundaries. The local estimate preference affects presentation of existing measurements.","inputs":["docs/reference/usage-telemetry.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the new safety write guard against scoped Member and Owner credentials. The route compares protected values inside the serialized mutation and refuses Member changes before persistence.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the revised Home authority handoff. The first-run controller provides the current Station choice for Autopilot and the chat start rechecks that binding.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Checked the archived Project start layout comparison and its evidence note. It records the resting composer in its sample Project. The Home duration chooser and scoped startup grant are covered by separate review evidence.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Checked the archived Project start layout comparison and its evidence note. It records the resting composer in its sample Project. The Home duration chooser and scoped startup grant are covered by separate review evidence.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/home/HomeStartComposer.tsx"]}
+  ]
+}

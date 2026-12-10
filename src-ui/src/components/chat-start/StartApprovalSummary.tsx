@@ -12,6 +12,7 @@ import {
   approvalModeChipLabel,
   approvalModeDescription,
   approvalModeKnobSupported,
+  approvalModeLabel,
   approvalModeSourceNote,
   nonAcpApprovalEngine,
   resolveEffectiveApprovalMode,
@@ -53,16 +54,18 @@ export function startApprovalControl(
   };
 }
 
-export function useStartApproval({
-  acpConnections,
-  projectDefault,
-  projectDefaultUnavailable = false,
-  pick,
-}: ApprovalSources) {
+export function useStartApproval(
+  {
+    acpConnections,
+    projectDefault,
+    projectDefaultUnavailable = false,
+    pick,
+  }: ApprovalSources,
+  agents: readonly AgentData[],
+) {
   const account = useAccountPreferences();
   const managed = useManagedApprovalCeiling();
   const config = useConfig();
-  const agents = useAgents();
   return (agentSlug: string) => {
     const actual = agents.find((entry) => entry.slug === agentSlug);
     const { engine, acpControl, supported } = startApprovalControl(
@@ -113,20 +116,21 @@ export function StartApprovalSummary({
   projectDefaultUnavailable = false,
   pick,
   onPick,
+  autopilot,
 }: {
   agent: AgentData;
   executionAgentId?: string;
   onPick?: (mode: ApprovalMode) => void;
+  autopilot?: { seconds?: number; onPick: (seconds?: number) => void };
 } & ApprovalSources) {
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const agents = useAgents();
   const { engine, resolved, startMode, label, managed, supported } =
-    useStartApproval({
-      acpConnections,
-      projectDefault,
-      projectDefaultUnavailable,
-      pick,
-    })(executionAgentId ?? agent.slug);
+    useStartApproval(
+      { acpConnections, projectDefault, projectDefaultUnavailable, pick },
+      agents,
+    )(executionAgentId ?? agent.slug);
   if (!supported) return null;
   const lowered = startMode !== resolved.mode;
   const title = `${
@@ -150,7 +154,16 @@ export function StartApprovalSummary({
         ? ' Your last chat here ran with full access, which is only reused when you can grant it.'
         : ''
   }`;
-  const visible = `Permissions: ${label}`;
+  const fullLabel =
+    resolved.source === 'project unavailable'
+      ? label
+      : approvalModeLabel(startMode);
+  const autopilotNote = autopilot?.seconds
+    ? ` Autopilot for ${autopilot.seconds / 3600}h when the chat starts.`
+    : '';
+  const tooltip =
+    (fullLabel === label ? title : `${fullLabel}. ${title}`) + autopilotNote;
+  const accessibleName = `Permissions: ${fullLabel}. ${title}${autopilotNote}`;
   if (!onPick)
     return (
       <ComposerChoice
@@ -162,8 +175,8 @@ export function StartApprovalSummary({
         caption="Permissions"
         icon={<ShieldGlyph />}
         value={label}
-        aria-label={`${visible}. ${title}`}
-        title={title}
+        aria-label={accessibleName}
+        title={tooltip}
         disabled
       />
     );
@@ -174,8 +187,8 @@ export function StartApprovalSummary({
         className="start-composer__chip start-composer__chip--approval"
         aria-haspopup="dialog"
         aria-expanded={isSheetOpen}
-        aria-label={`${visible}. ${title}`}
-        title={title}
+        aria-label={accessibleName}
+        title={tooltip}
         onClick={() => setIsSheetOpen((open) => !open)}
         {...approvalChoiceIndicators({
           mode: startMode,
@@ -183,7 +196,11 @@ export function StartApprovalSummary({
         })}
         caption="Permissions"
         icon={<ShieldGlyph />}
-        value={label}
+        value={
+          autopilot?.seconds
+            ? `Autopilot · ${autopilot.seconds / 3600}h`
+            : label
+        }
       />
       {isSheetOpen && (
         <LazyBoundary
@@ -200,6 +217,7 @@ export function StartApprovalSummary({
                 ? 'Uses the engine’s saved permissions; confirmed after startup.'
                 : approvalModeSourceNote(resolved.source),
             isNewSession: true,
+            draftAutopilot: autopilot,
           }}
           pending={null}
         />

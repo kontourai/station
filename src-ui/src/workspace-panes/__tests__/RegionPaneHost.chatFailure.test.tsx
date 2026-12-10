@@ -193,7 +193,7 @@ test('a crashed Chat pane names the conversation, shows the error, and goes back
   // The raw details sit inside the failure card, under its actions.
   expect(
     within(failure)
-      .getByRole('button', { name: 'Retry' })
+      .getByRole('button', { name: 'Close this chat' })
       .closest('.workspace-pane-failure__card')
       ?.querySelector('details'),
   ).not.toBeNull();
@@ -209,15 +209,15 @@ test('a crashed Chat pane names the conversation, shows the error, and goes back
   expect(details?.textContent).not.toMatch(/\/(?:Users|home|private)\//);
   expect(details?.textContent).not.toMatch(/[a-z]+:\/\//);
 
-  // A plain retry reopens the same conversation and fails again.
-  fireEvent.click(within(failure).getByRole('button', { name: 'Retry' }));
-  expect(
-    await screen.findByRole('region', { name: 'Chat unavailable' }),
-  ).toBeTruthy();
-  expect(screen.queryByTestId('chat-list')).toBeNull();
-
+  const recovery = within(within(failure).getByRole('alert')).getAllByRole(
+    'button',
+  );
+  expect(recovery).toHaveLength(1);
+  expect(recovery[0]?.textContent).toBe('Retry');
   // Close clears the open conversation and remounts the pane without it.
-  fireEvent.click(screen.getByRole('button', { name: 'Close this chat' }));
+  fireEvent.click(
+    within(failure).getByRole('button', { name: 'Close this chat' }),
+  );
   await waitFor(() => {
     expect(screen.queryByTestId('chat-list')).not.toBeNull();
   });

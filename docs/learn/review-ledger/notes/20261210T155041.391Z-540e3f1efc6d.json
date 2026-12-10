@@ -1,0 +1,141 @@
+{
+  "revision": "186110fad76b11150b35933d376ce53ea25d209c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Rechecked the responsive sheet and overlay citations. The phone New Chat project picker is bottom-docked and returns to squared bottom corners and an upward shadow. The desktop dialog and picker tokens, safe-area owners and the other captured surfaces keep their existing style rules.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the final failure card against the pane host and frame. The shared card uses the existing preferRetry context to keep Retry primary for Chat and Home. Their secondary Close still invokes each owner's recovery action and remounts as before.","inputs":["src-ui/src/workspace-panes/WorkspacePaneFailure.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed dock and chromeless host failure snapshots. The built-in Chat descriptor opts into primary Retry when the frame captures its context. The same snapshot still supplies Close and Minimize. Retrying remounts the same pane occurrence and preserves its count toward the one diagnostic at the third catch.","inputs":["src-ui/src/workspace-panes/WorkspacePaneHostTree.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the required-slot fixture against production Chat recovery. All three error phases now locate Retry in the primary alert and continue using Close to clear the failed conversation. The required-slot diagnostic contract and its assertions are unchanged.","inputs":["src-ui/src/workspace-panes/__tests__/RequiredSlotHost.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the required-slot fixture against production Chat recovery. All three error phases now locate Retry in the primary alert and continue using Close to clear the failed conversation. The required-slot diagnostic contract and its assertions are unchanged.","inputs":["src-ui/src/workspace-panes/__tests__/RequiredSlotHost.test.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the Hide until it changes journey. The test still exercises hide, failed refresh retention, fingerprint change, and Show again. After the last entry clears it now checks the specific No hidden warnings label and retained focus.","inputs":["src-ui/src/__tests__/EngineAccountOverview.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the responsive menu layering claim. The phone browser fixture now applies a 24px safe-area inset and checks the rendered toolbar panel and backdrop against their token layers and the fixed dock, plus the panel action hit target. The dock test still uses measured geometry while scrolled.","inputs":["src-ui/src/__tests__/menu-dismiss-backdrop.hit-test.test.tsx"]}
+  ]
+}

@@ -201,7 +201,7 @@ describe('TaskRow', () => {
     const { container } = renderRows({ finished: [finishedEntry()] });
     // An agent card's completed turn reads as child-work rows do: the run
     // finished, which is not a claim that the work succeeded.
-    const chip = container.querySelector('.work-status-pill');
+    const chip = container.querySelector('.work-status');
     expect(chip?.textContent).toBe('Run finished');
     expect(chip?.classList.contains('status-pill--positive')).toBe(true);
     expect(screen.queryByText('Completed')).toBeNull();
@@ -216,7 +216,7 @@ describe('TaskRow', () => {
         finishedEntry({ id: 'call-whole' }),
       ],
     });
-    const chips = [...container.querySelectorAll('.work-status-pill')];
+    const chips = [...container.querySelectorAll('.work-status')];
     expect(chips.map((chip) => chip.textContent)).toEqual([
       'Cut off',
       'Run finished',
@@ -234,7 +234,7 @@ describe('TaskRow', () => {
       running: [runningEntry()],
       finished: [finishedEntry({ id: 'call-9', kind: 'tool' })],
     });
-    const chips = [...container.querySelectorAll('.work-status-pill')];
+    const chips = [...container.querySelectorAll('.work-status')];
     expect(chips.map((chip) => chip.textContent)).toEqual(['Completed']);
   });
 
@@ -300,7 +300,7 @@ describe('TaskRow', () => {
       Task: 'Run tests',
       Tool: 'local_bash',
       Input: 'pnpm vitest run',
-      Status: 'Running',
+      Status: 'Working',
     });
 
     const finished = facts(
@@ -897,7 +897,7 @@ describe('cards from the real stores', () => {
     });
     const view = render(<StoreRows />);
     const chips = () =>
-      [...view.container.querySelectorAll('.work-status-pill')].map(
+      [...view.container.querySelectorAll('.work-status')].map(
         (chip) => chip.textContent,
       );
     expect(chips()).toEqual(['Cut off']);
@@ -920,7 +920,7 @@ describe('cards from the real stores', () => {
     });
     const after = render(<StoreRows />);
     expect(
-      [...after.container.querySelectorAll('.work-status-pill')].map(
+      [...after.container.querySelectorAll('.work-status')].map(
         (chip) => chip.textContent,
       ),
     ).toEqual(['Run finished']);
@@ -941,7 +941,7 @@ describe('cards from the real stores', () => {
     });
     applyOrchestrationSnapshot({ sessions: [] }, { apiBase: API });
     const { container } = render(<StoreRows />);
-    const chips = [...container.querySelectorAll('.work-status-pill')];
+    const chips = [...container.querySelectorAll('.work-status')];
     // Settled (a chip), never still running, and never "Run finished".
     expect(chips.map((chip) => chip.textContent)).toEqual(['No result']);
     expect(screen.queryByText('Run finished')).toBeNull();

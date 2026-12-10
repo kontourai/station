@@ -219,7 +219,28 @@ Station links to a chat when its request has no confirmed result. The notice
 reports a late receipt if it arrives before the request settles. The linked chat
 shows later delivery updates. A definite refusal after the first worktree leaves its draft open
 and lets the remaining starts continue. Added models must support any explicit
-permissions pick. First-run Home uses
+permissions pick. The same model can be chosen twice with different effort
+options. The list and header name each compared chat's model while its tab is
+open. Comparison membership stays in browser memory.
+
+The **Send and start another** preview adds a second action to the dock's
+start composer. It uses the same first send. Once Station accepts that send,
+the draft clears and keeps the Project, Agent, models and effort. The desktop
+composer regains focus. On a phone, the keyboard waits for a tap. Files and
+context clear. Full access resets. Auto resets if any selected engine has a
+more restrictive default. Ask first stays selected.
+Starting stops dictation. The draft and receiving chat stay read-only until
+the first answer, including files and context.
+Ordinary Start and the background send share file staging and the send guard.
+The receiving chat shows Starting while the background send owns its prompt.
+Additional starts still depend on the worktree receipts.
+If the dock is collapsed or the draft closes, a notice reports the result.
+After dismissal, a refusal keeps the message in the chat's composer or a
+notice if the composer has a newer draft. A late
+acceptance clears the still-open draft when it holds the sent text.
+The shortcut is Command+Shift+Enter on macOS and Ctrl+Shift+Enter elsewhere.
+
+First-run Home uses
 **Start your first conversation**. Station's one-sentence
 note on what it found on this computer sits under that heading, and the Project
 picker is in the message box's own bar, beside the Agent & model control and
@@ -1385,7 +1406,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    header holds session identity only (see placement.md, "What the dock header
    holds"). On a phone the meta row scrolls sideways and hides while typing on a
    short screen, so the dock's Actions sheet (⋯) repeats the meter as a
-   Conversation stats row naming the share used; it opens the same stats panel.
+   Usage row naming the share used. It opens the chat’s Usage tab.
    With the `autopilot-mode` Feature Preview on, the meta row also carries the
    **Autopilot** chip (`AutopilotPostureControl`), not a strip above the input
    (2026-12-08). It reads "Autopilot" when off and "Autopilot · 1h left" in the
@@ -1456,7 +1477,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   account preference on this Station when signed in, with a device-local fallback.
   Pending actions compose locally; a stale composite replacement is refused
   rather than dropping another device’s favorites. Provider details and the
-  picker use the same preference owner.
+  picker use the same preference owner. Start uses the draft's selected model
+  while picker history saves. A first local turn still waits for account
+  preferences to load and for pending approval defaults to save.
 - Compact value pickers use the shared `.choice-trigger` / `.choice-caret` styles
   and `ArrowDownGlyph`, also used by the layout switcher and scheduler agent picker.
   Standard actions continue to use `Button`.
@@ -1925,14 +1948,16 @@ the person's idea as the visible message. The answer/input **Add to Task**
 picker offers **New Task from this** even with an empty Task catalog.
 
 In a chat, **Browse all conversations** opens the saved conversation list
-with rename and delete actions. **History** opens the current conversation's
+with rename and delete actions. Choose a saved chat to open its transcript
+and make it the current chat under its saved title. The list stays visible
+while Station resolves the chat. **History** opens the current conversation's
 read-only timeline. Chat actions also keeps background tasks, connection
 management where needed, and chat settings. Its geometry action is **Full screen**
 or **Exit full screen**; the open phone bar also shows the same switch as a
 44px **Full screen chat** / **Restore chat size** control (#4391). Restore
-returns the chat to where it rested before it went full screen: its bar, or
-the size it was left at. Collapsing a chat that is not full screen stays on the
-header control. No resize or navigation action requires a gesture;
+returns the chat to its last open size. A new chat opened full from Home
+restores to Half. The header control collapses an open chat. Resize and
+navigation also work through the labelled controls. See
 [phone dock sizes](../guides/responsive-ui.md#phone-dock-sizes) lists the
 sizes a dragged bar rests on.
 

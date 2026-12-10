@@ -61,7 +61,7 @@ const json = (body: unknown) => ({
 const retryHistoryId = 'retry-with-history';
 
 // These conversations have an event window and open receipt but no scheduled
-// work, terminal commands, or indexed turn directory in this fixture.
+// work, terminal commands, worktrees, or indexed turn directory.
 const mobileFixtureConversations = new Set([
   'conv-review',
   'conv-running',
@@ -107,6 +107,18 @@ async function mockMobileReadContracts(page: Page) {
   });
 
   for (const id of mobileFixtureConversations) {
+    await page.route(
+      `**/api/orchestration/sessions/${id}/worktree-settlement`,
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill(
+              json({
+                success: true,
+                data: { settlement: null, worktree: null },
+              }),
+            )
+          : rejectUnexpectedFixtureRequest(route),
+    );
     await page.route(`**/api/orchestration/agent-schedule/${id}`, (route) => {
       if (route.request().method() !== 'GET')
         return rejectUnexpectedFixtureRequest(route);
@@ -617,6 +629,8 @@ test('ChatDock sends scoped file and conversation references while preserving th
   quoteMessageId = (await quoteSource.getAttribute(
     'data-quote-source-message',
   ))!;
+  await page.evaluate(() => document.fonts.ready);
+  await answer.scrollIntoViewIfNeeded();
   const answerBox = (await answer.boundingBox())!;
   await page.mouse.move(answerBox.x + 1, answerBox.y + answerBox.height / 2);
   await page.mouse.down();
@@ -626,6 +640,9 @@ test('ChatDock sends scoped file and conversation references while preserving th
     { steps: 8 },
   );
   await page.mouse.up();
+  await expect
+    .poll(() => page.evaluate(() => window.getSelection()?.toString()))
+    .toBe(quote.excerpt);
   await page.getByRole('button', { name: 'Quote in reply' }).click();
   const composer = page.locator('textarea[placeholder*="Type a message"]');
   const activeDraftId = await page
@@ -1882,6 +1899,15 @@ for (const [width, height] of [
  */
 async function routeHeldStaging(page: Page) {
   await page.route(
+    '**/api/orchestration/sessions/staged-attachment-thread/worktree-settlement',
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({ success: true, data: { settlement: null, worktree: null } }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
     '**/api/orchestration/conversations/staged-attachment-thread/inbox',
     async (route) => {
       if (route.request().method() !== 'GET')
@@ -2426,16 +2452,13 @@ test('switches between mobile tasks and restores the exact active chat context',
     name: 'Chats',
     exact: true,
   });
-  await compactDialog.evaluate(async (element) => {
-    await Promise.allSettled(
-      element.getAnimations().map((animation) => animation.finished),
+  await expect(async () => {
+    const compactBox = await compactDialog.boundingBox();
+    expect(compactBox?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((compactBox?.x ?? 0) + (compactBox?.width ?? 0)).toBeLessThanOrEqual(
+      320,
     );
-  });
-  const compactBox = await compactDialog.boundingBox();
-  expect(compactBox?.x ?? -1).toBeGreaterThanOrEqual(0);
-  expect((compactBox?.x ?? 0) + (compactBox?.width ?? 0)).toBeLessThanOrEqual(
-    320,
-  );
+  }).toPass({ timeout: 5_000 });
   const actions = page.getByRole('button', { name: 'Actions for Chats' });
   await actions.focus();
   await page.keyboard.press('Enter');
@@ -4454,13 +4477,20 @@ for (const viewport of [
     );
     if (viewport.width === 320) {
       const readyEmptyState = page.locator(
-        '.chat-messages--empty .empty-state:not([data-testid="chat-empty-state-unconfigured"])',
+        '.chat-messages--empty .chat-empty-state:not([data-testid="chat-empty-state-unconfigured"])',
       );
-      const readyHint = readyEmptyState.locator('h3 + p');
-      await expect(readyHint).toHaveText(
-        'Type a message below to chat with Claude',
+      const readyHint = readyEmptyState.locator('.empty__description');
+      await expect(readyHint).toBeVisible();
+      await expect(
+        readyHint.getByText('Type a message below to chat with Claude', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      const commandHint = readyEmptyState.getByText(
+        'Type / to see available commands',
       );
-      await expect(readyEmptyState.locator('p:last-child')).toBeHidden();
+      await expect(commandHint).toHaveCount(1);
+      await expect(commandHint).toBeHidden();
       expect(
         await readyHint.evaluate(
           (hint) => hint.scrollWidth <= hint.clientWidth,

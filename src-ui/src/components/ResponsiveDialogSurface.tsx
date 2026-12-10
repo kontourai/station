@@ -48,6 +48,7 @@ export interface ResponsiveDialogSurfaceProps {
   onClose: () => void;
   ariaLabel?: string;
   ariaLabelledBy?: string;
+  ariaDescribedBy?: string;
   /**
    * `alertdialog` for a prompt that INTERRUPTS with something the user must
    * act on — an unsaved-changes confirmation, a destructive action. ARIA
@@ -61,13 +62,26 @@ export interface ResponsiveDialogSurfaceProps {
   insetSheetMinHeight?: number;
   overlayStyle?: CSSProperties;
   panelStyle?: CSSProperties;
+  panelRef?: RefObject<HTMLDivElement | null>;
+  panelAttributes?: {
+    id?: string;
+    'aria-describedby'?: string;
+    'aria-modal'?: boolean;
+    [attribute: `data-${string}`]: string | undefined;
+  };
+  /** Return true when a key must bypass the surface handler. */
+  onPanelKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => boolean | void;
   initialFocusRef?: RefObject<HTMLElement | null>;
   initialFocusPolicy?: InitialFocusPolicy;
+  /** Respect focus a child already took while mounting. */
+  preserveInitialFocus?: boolean;
   returnFocusTarget?: HTMLElement | null;
   /** A compact composer popover can leave an already focused draft active. */
   preserveComposerFocus?: boolean;
   composerTextareaRef?: RefObject<HTMLTextAreaElement | null>;
   dismissible?: boolean;
+  /** Keep Escape available when clicking the scrim should leave the dialog open. */
+  dismissOnBackdrop?: boolean;
   /** Required: see {@link ResponsiveSurfaceLayer}. There is no default. */
   layer: ResponsiveSurfaceLayer;
   historyMode?: DialogHistoryMode;
@@ -200,24 +214,39 @@ export function ResponsiveSurfaceActions({
  * geometry and labels, but no longer reimplement the failure-prone mobile
  * keyboard and modal lifecycle seams.
  */
-export function ResponsiveDialogSurface({
+export function ResponsiveDialogSurface(
+  props: ResponsiveDialogSurfaceProps | { anchored: true; children: ReactNode },
+) {
+  return createPortal(
+    'anchored' in props ? props.children : <ResponsiveDialogFrame {...props} />,
+    document.body,
+  );
+}
+
+function ResponsiveDialogFrame({
   role = 'dialog',
   open = true,
   children,
   onClose,
   ariaLabel,
   ariaLabelledBy,
+  ariaDescribedBy,
   overlayClassName = '',
   panelClassName = '',
   insetSheetMinHeight,
   overlayStyle,
   panelStyle,
+  panelRef: suppliedPanelRef,
+  panelAttributes,
+  onPanelKeyDown,
   initialFocusRef,
   initialFocusPolicy = 'panel',
+  preserveInitialFocus = false,
   returnFocusTarget,
   preserveComposerFocus = false,
   composerTextareaRef,
   dismissible = true,
+  dismissOnBackdrop = true,
   layer,
   historyMode = 'entry',
   anchorRef,
@@ -230,6 +259,13 @@ export function ResponsiveDialogSurface({
     useState<HTMLTextAreaElement | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const attachPanel = useMemo(
+    () => (panel: HTMLDivElement | null) => {
+      panelRef.current = panel;
+      if (suppliedPanelRef) suppliedPanelRef.current = panel;
+    },
+    [suppliedPanelRef],
+  );
   const onCloseRef = useRef(onClose);
   const isMobile = useIsMobile();
   const resolvedLayer =
@@ -409,7 +445,12 @@ export function ResponsiveDialogSurface({
       returnFocusRef.current = captureReturnFocus(returnFocusTarget);
       capturedReturnFocus.current = true;
     }
-    if (preservedTextarea) return;
+    if (
+      preservedTextarea ||
+      (preserveInitialFocus &&
+        panelRef.current?.contains(document.activeElement))
+    )
+      return;
     const focusInitial =
       initialFocusPolicy === 'always' ||
       (initialFocusPolicy === 'desktop' && !isMobile);
@@ -424,6 +465,7 @@ export function ResponsiveDialogSurface({
     returnFocusTarget,
     open,
     preservedTextarea,
+    preserveInitialFocus,
     preserveComposerFocus,
     textareaRef,
   ]);
@@ -574,8 +616,11 @@ export function ResponsiveDialogSurface({
     'aria-modal': preservedTextarea ? undefined : true,
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
+    'aria-describedby': ariaDescribedBy,
     tabIndex: -1,
-    onKeyDown: containFocus,
+    onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+      if (!onPanelKeyDown?.(event)) containFocus(event);
+    },
   };
 
   // #1638/#1662: rendered at `document.body`, never where the consumer sits.
@@ -603,7 +648,7 @@ export function ResponsiveDialogSurface({
   // every other value the panels read is root- or theme-scoped, so none of it
   // depends on where the node sits. React events still bubble through the
   // component tree, and no listener in the dock is bound to a dock ELEMENT.
-  return createPortal(
+  return (
     <div
       ref={overlayRef}
       className={`${overlayClassName} responsive-surface-overlay`.trim()}
@@ -678,7 +723,11 @@ export function ResponsiveDialogSurface({
       onPointerDown={(event) => {
         if (event.button === 0 && preservedTextarea === document.activeElement)
           event.preventDefault();
-        if (dismissible && event.target === event.currentTarget) {
+        if (
+          dismissible &&
+          dismissOnBackdrop &&
+          event.target === event.currentTarget
+        ) {
           if (returnFocusTarget instanceof HTMLTextAreaElement)
             event.preventDefault();
           onClose();
@@ -693,7 +742,7 @@ export function ResponsiveDialogSurface({
             (#4403 — the closed Coding tool sheet still read as one). */}
         {!open ? (
           <div
-            ref={panelRef}
+            ref={attachPanel}
             className={panelProps.className}
             style={panelStyle}
             inert
@@ -701,7 +750,12 @@ export function ResponsiveDialogSurface({
             {children}
           </div>
         ) : (
-          <div {...panelProps} role={role}>
+          <div
+            {...panelProps}
+            {...panelAttributes}
+            ref={attachPanel}
+            role={role}
+          >
             {children}
           </div>
         )}
@@ -711,7 +765,6 @@ export function ResponsiveDialogSurface({
           </div>
         )}
       </OverlayLayerContext.Provider>
-    </div>,
-    document.body,
+    </div>
   );
 }

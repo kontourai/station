@@ -71,7 +71,9 @@ const KEPT_REASON_TEXT: Record<
   policy: 'the Project keeps Task worktrees',
   uncommitted: 'it has uncommitted changes',
   unpushed: 'it has unpushed commits',
+  'branch-recreated': 'its branch was recreated during cleanup',
   'session-running': 'a run in it was still working',
+  'checked-out-elsewhere': 'another checkout needs the branch',
   'unsafe-config': 'its repository config names a program git would run',
   failed: 'cleaning it up failed',
 };
