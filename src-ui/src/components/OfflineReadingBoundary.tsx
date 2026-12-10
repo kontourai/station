@@ -108,17 +108,30 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
   );
   return (
     <>
+      {/* A strip above the app, in the page's flow: the page gives it its own
+          row, so it never floats over a card's text or a row's time. */}
+      {offline && !readerOpen && !profile.isTauri && (
+        <aside
+          className="offline-reading-launcher offline-reading-launcher--strip"
+          aria-label="Offline"
+        >
+          <span>Offline</span>
+          <Button
+            variant="ghost"
+            tone="link"
+            size="sm"
+            onClick={() => setReaderOpen(true)}
+          >
+            Read saved copies
+          </Button>
+        </aside>
+      )}
       <div
         hidden={showReader}
         style={showReader ? undefined : { display: 'contents' }}
       >
         {children}
       </div>
-      {offline && !readerOpen && !profile.isTauri && (
-        <aside className="offline-reading-launcher">
-          <Button onClick={() => setReaderOpen(true)}>Read saved copies</Button>
-        </aside>
-      )}
       {showReader && (
         <main className="offline-reading">
           <h1>Station is offline</h1>

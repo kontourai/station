@@ -2109,15 +2109,24 @@
   font-size: var(--k-text-sm);
 }
 
+/* Stop is the one danger fill in the composer: white on the darkened danger
+   tone (4.98:1 in both themes) at rest, so a phone, which has no hover, still
+   reads it as a button, and a darker opaque fill on hover. A tint (the raised
+   panel, or the tone at 14%) left the glyph at 1.18:1 and the fill barely off
+   the composer. */
 .chat-input .chat-input__stop-btn {
-  border: var(--k-border-thin) solid var(--k-line);
+  border: var(--k-border-thin) solid transparent;
   border-radius: var(--k-radius-control);
-  background: var(--k-panel-raised);
-  color: var(--st-danger-ink);
+  background: var(--st-danger-fill);
+  color: var(--st-on-danger-fill);
   margin-inline-end: var(--k-space-1);
+  opacity: 1;
 }
 .chat-input .chat-input__stop-btn:hover:not(:disabled) {
-  background: var(--st-danger-soft);
+  background: var(--st-danger-fill-hover);
+  color: var(--st-on-danger-fill);
+  /* The composer's buttons fade on hover; Stop darkens instead. */
+  opacity: 1;
 }
 /* Trailing Stop (phone layout, see ChatInputArea): its gap sits before it. */
 .chat-input

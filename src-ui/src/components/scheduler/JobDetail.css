@@ -71,27 +71,21 @@
 .schedule__log-status--attention {
   color: var(--k-caution);
 }
-.schedule__status-pill {
-  align-items: center;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  display: inline-flex;
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-  gap: var(--k-space-1);
-  line-height: 1;
-  padding: var(--k-space-1);
-}
-.schedule__status-pill svg {
-  height: 0.8rem;
-  width: 0.8rem;
+/* The reason is its own row under the run, across every column, so it reads at
+   the table's width. The run's row and its reason row share one divider. */
+.schedule__logs tr.schedule__log--has-reason {
+  border-bottom: none;
 }
 .schedule__failure-reason {
   color: var(--k-text-muted);
   display: block;
-  margin-top: 0.3rem;
-  max-width: 28rem;
+  max-width: 60ch;
   overflow-wrap: anywhere;
+}
+/* Not the sticky trailing cell: the row has one cell, and it scrolls with the
+   table. */
+.schedule__logs tr.schedule__failure-row td:last-child {
+  position: static;
 }
 
 /* When the table is wider than its room it scrolls inside the wrapper, and the

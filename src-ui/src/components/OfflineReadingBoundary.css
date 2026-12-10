@@ -37,6 +37,27 @@
   background: var(--k-panel);
   color: var(--k-text);
 }
+/* The offline reader's own launcher is a strip in the page's flow, above the
+   app, not a box floating over it. The app takes the rest of the column. */
+.offline-reading-launcher--strip {
+  position: static;
+  flex: none;
+  justify-content: center;
+  max-inline-size: none;
+  padding: var(--k-space-1) calc(var(--safe-right, 0px) + var(--k-space-4))
+    var(--k-space-1) calc(var(--safe-left, 0px) + var(--k-space-4));
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: var(--k-panel-raised);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+:root:has(.offline-reading-launcher--strip) .app {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+
 /* Only WebOfflineShell's update status moves when the offline reader also
    offers its action; the two callers must not share the same fixed corner. */
 :root:has(.offline-reading-launcher:not([role="status"]))

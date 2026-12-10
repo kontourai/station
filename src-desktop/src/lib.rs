@@ -20233,6 +20233,41 @@ mod tests {
             .ends_with("dist-server/command-station.js"));
     }
 
+    /// #6048: the Wi-Fi listener is the server's own saved setting
+    /// (`lanListenerEnabled`), read from the home. It adds listeners beside
+    /// the loopback one; it never moves the sidecar off loopback, so a home
+    /// that turned it on still gets exactly `STATION_HOST=127.0.0.1` and no
+    /// other bind address.
+    #[cfg(not(mobile))]
+    #[test]
+    fn sidecar_listener_stays_loopback_when_the_home_accepts_wifi_connections() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(temp.path().join("config")).unwrap();
+        std::fs::write(
+            temp.path().join("config/app.json"),
+            r#"{"lanListenerEnabled":true,"lanDiscoveryEnabled":true}"#,
+        )
+        .unwrap();
+        let mut context = sample_sidecar_context(None);
+        context.station_home = temp.path().into();
+        let command =
+            build_sidecar_command(&context, "018f8f10-1df4-7d5b-b1f1-3a5c5dc7a111", None).unwrap();
+        let env = command_env(&command);
+        let hosts: Vec<_> = env
+            .iter()
+            .filter(|(name, _)| name.contains("HOST"))
+            .collect();
+        assert_eq!(
+            hosts,
+            vec![&("STATION_HOST".to_string(), Some("127.0.0.1".to_string()))],
+            "the sidecar's only bind address is loopback"
+        );
+        assert!(
+            !env.iter().any(|(name, _)| name.contains("LAN") || name.contains("LISTEN")),
+            "the desktop passes no Wi-Fi listener preference; the server reads its own setting"
+        );
+    }
+
     #[cfg(not(mobile))]
     #[test]
     fn sidecar_spawn_publishes_child_before_listening() {

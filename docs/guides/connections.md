@@ -92,7 +92,7 @@ it records one), why (signed in first, or chosen), and **Change**, which stays o
 sentence's last word. A remembered or recent Agent can
 still outrank it in a chat's composer. A card with a problem shows it with its fix. **Retry check**
 (an added engine), **Check connection** (a tool server) and **Reconnect** (a provider) run on the card
-and show "Checking…". A fix that needs a key or a sign-in opens that connection's own page.
+and show "Checking…". A fix that needs a key, sign-in or program path opens the connection's own page.
 **Turn off** beside an engine's fix moves that engine to **Off** and clears its attention mark.
 The **Elsewhere** cards open **Apps** and **Station**. The other cards
 without a problem show **Open** and one next step. Every card has a pin in its top-right corner
@@ -1228,7 +1228,8 @@ An engine's page names the engine once, in the page header, and the eyebrow is t
 The main column holds **Runs through**, the account and its **Activity**, **Sign-in**,
 installation, **Models**, **Station tools**, **About** and **Advanced**, where applicable.
 The aside shows **Details**, including **Used by**, and what happens when an account runs out. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
-the recovery details open and close with one toggle, closed until pressed. **Details** names the computer the
+the recovery details open and close with one toggle. A broken program path opens
+**Advanced** by default. **Details** names the computer the
 sign-in is on by its own name; with no name it says "this computer" only on that computer itself. An engine that
 is off adds no account and polls no sign-in.
 A configured command-backed engine that is not ready offers **Retry check** in the page header, except one the managed
@@ -1313,7 +1314,9 @@ installed on your machine and the Claude Code bundled with the Claude Agent SDK:
 - The installed executable runs when Station cannot read the bundled version, so an unreadable
   Agent SDK never silently downgrades a working installation.
 - On a machine whose [managed policy](managed-policy.md#pinned-launch-fields) pins `binaryPath`
-  for Claude, Station runs that program and never the bundled copy; if it cannot, chats are refused.
+  for Claude with `locked: true`, Station runs that program and never the bundled copy; if it
+  cannot, chats are refused. An unlocked pin is used only when the connection sets no program of
+  its own.
 
 The Engine's readiness detail names the executable Station will launch and whichever versions it
 was able to read.
@@ -1693,11 +1696,12 @@ config (`agentConnections.<engine>.config` in `config/app.json`):
   which overrides a value set here.
   Connection and Settings reads report the saved names in `envConfigured`.
   A save retains the names still listed there and removes a variable omitted
-  from both fields. While using any saved value, you can keep unchanged entries
-  or remove entries. To add or change any entry, change engine type, or change
-  the proxy, configuration home, effective app-home selection, or a sign-in
-  home selector in the environment, re-enter every value you want to keep. Changing the sign-in namespace also
-  requires engine sign-in permission.
+  from both fields. Adding or replacing a credential such as `ANTHROPIC_API_KEY`
+  or `OPENAI_API_KEY` keeps the other saved values. To add or replace
+  other variables, remove a routing or execution variable, or change the
+  engine type, proxy, configuration home, app home, or program, re-enter the
+  values you want to keep. Changing the sign-in namespace also requires engine
+  sign-in permission.
 - `configHome` — an explicit engine config home (`~` allowed), applied as
   `CLAUDE_CONFIG_DIR` (Claude Code) or `CODEX_HOME` (Codex). It wins over the
   station-managed app-home opt-in (`useAppHome`); a selected credential
@@ -1710,6 +1714,47 @@ config (`agentConnections.<engine>.config` in `config/app.json`):
 On a machine whose [managed policy](managed-policy.md#pinned-launch-fields)
 locks the engine's environment, `env`, `configHome` and **Runs through** are
 not applied.
+
+### Choose the program and manage environment values
+
+The **Program** field and the **Environment** editor are a Feature Preview,
+**Engine program and environment** (`engine-launch-settings`), off by default.
+Turn it on in **Settings → Advanced → Feature previews**. Off, the engine page
+does not show them, and changing an engine's program through the API or CLI is
+refused with 404 `feature_preview_disabled`. A program or variable that was
+already saved stays in force, sending a saved program back unchanged is not a
+change, and environment writes keep their own rules. Changing a program or a
+code-affecting variable needs permission to run commands with the preview on or
+off. A missing saved program still shows **Program not found**, with install
+steps and a line pointing to the preview.
+
+On the engine page for Claude Code, Codex, Muse Code or GitHub Copilot SDK, open
+**Advanced → Program** and enter the full path to the executable on the
+computer running Station, starting with `/`, a drive letter or `~/` (on
+Windows `~\` also works). A locked organization pin takes precedence over your
+choice; an unlocked pin only supplies a program when you have set none. Clear
+the field to return to automatic discovery. On Windows, choose `claude.exe` or
+the CLI's `.js` entry, not a `.cmd` launcher: Station cannot start one and says
+so. Claude uses a
+runnable program you select regardless of its version. If the chosen program
+is missing or cannot run, Station shows **Program not found** and offers
+**Change program path**. Changing or clearing the path from the page removes
+the engine's saved environment values after confirmation.
+
+Claude Code and Codex have an **Environment** editor under **Runs through**
+when they use their own settings. You can add, replace or remove a variable.
+Station shows its name after saving and keeps its value private. A credential
+name can change which credential the engine uses while keeping the rest of
+the saved values. Routing or execution settings such as `HTTPS_PROXY` and
+`NODE_OPTIONS` can change where credentials go or what code runs. When
+required, **Re-enter values** asks for the other values you want to keep.
+The Station operator or a device allowed to run commands can set the program
+and add or change variables that do more than supply credentials. Removing a
+routing or execution variable takes the same permission.
+
+Muse Code and GitHub Copilot SDK use their own environment and account
+configuration. For an ACP engine, use **Edit setup** to manage its command
+and environment.
 
 For example, if your local proxy expects a placeholder token:
 
@@ -3129,6 +3174,77 @@ check that cannot answer (the CLI fails or times out, or Tailscale is offline,
 as just after waking) keeps the current advertisement until one can. The advertisement makes this node's MagicDNS name visible on the
 local network; devices that are not on the tailnet see it but cannot connect.
 
+<a id="accept-connections-from-this-wi-fi"></a>
+### Accept connections from this Wi-Fi
+
+A loopback-only host can instead be reached on plain Wi-Fi, without Tailscale,
+behind the default-off **Wi-Fi connections** Feature Preview (`lan-listener`)
+in **Settings → Advanced → Feature previews**. With the preview on, Devices
+with access on such a host shows **Accept connections from this Wi-Fi** above
+**Let nearby devices find this Station**. It is a separate saved Station
+setting (`lanListenerEnabled`, default off). Only the operator in person on
+this computer (a home-possession credential, such as the desktop app's local
+grant) may turn it on, never an agent and never a paired device, even one of
+the owner's own over a tailnet, the relay or this Wi-Fi. Any owner may turn it
+off. A [managed policy](managed-policy.md#network-exposure) without `remote`
+clients refuses it. Turning it on is refused with the typed preview refusal
+while the preview is off; turning it off never is.
+
+Turning it on records the network it was turned on for: the interface that
+carries this computer's default route, its private subnet, and the MAC address
+of that network's default gateway, read from the routing and ARP or neighbour
+tables. It is kept in `config/lan-listener-network.json` in the Station home,
+readable only by its owner, never sent anywhere, and removed when the setting
+is turned off. The Wi-Fi name is not part of it: macOS withholds it from
+processes without Location Services permission.
+
+With both on, Station keeps its `127.0.0.1` API listener and adds one listener
+on the default route interface's private IPv4 address (`10/8`, `172.16/12`,
+`192.168/16`), on the same port, while this computer is on the recorded
+network. It never binds a wildcard address, never another interface, and never
+a tunnel, VPN, bridge or virtual adapter (`utun`, `ppp`, `ipsec`, `tun`, `tap`,
+`wg`, `docker`, `br-`, `bridge`, `vmnet`, `veth`, `vboxnet` and similar,
+and Windows adapters named for Hyper-V, WSL, VMware, VirtualBox, TAP,
+WireGuard, Tailscale, ZeroTier or OpenVPN). A default route through one of them
+(a full-tunnel VPN) leaves the listener closed. The desktop app still starts
+its server with `STATION_HOST=127.0.0.1`: the server reads the saved setting
+itself. The Wi-Fi listener serves the same app, so the same authentication
+middleware applies, and it gets the same terminal capacity once it listens.
+
+The network is checked every five seconds, as are the setting's preview and
+policy. On a different network (another subnet or interface, or the same
+subnet behind another gateway) the listener closes, ends its connections and
+the status reads "Paused: this computer is on a different network." with **Use
+this network**, which records the current network and opens the listener
+there. It needs the same local operator as turning the setting on
+(`POST /config/lan-listener/network`). Back on the recorded network, it opens
+again by itself. Losing the address, turning the setting off or turning the
+preview off also closes it. A port taken on that address is reported ("Port …
+is in use. Station will try again.") and retried at the next check. The status
+line under the switch names the address ("Devices on this network can connect
+over unencrypted HTTP at 192.168.1.20:…"); `GET /config/app` reports it as
+`lanListenerStatus`, only while the preview is on.
+
+Traffic on these listeners is **unencrypted HTTP**: anyone on the same network
+can observe it. A device on a Wi-Fi listener is a network peer, never this
+computer: the desktop's local grant is refused there
+(`local_grant_forbidden`), Station's own proxy attestation is honored only from
+a loopback socket, and a browser sign-in made there never gets this computer's
+home-possession standing. Connecting still needs a pairing code, an approved
+access request, or a saved device credential. Selecting such a Station from Nearby on a
+phone still asks for **Allow unencrypted** consent for that exact `http://`
+origin. A supervised restart (`station start` handoff) does not carry these
+listeners to the next generation: the old one closes them while draining and
+the new one binds them at its first check, so Wi-Fi connections can be refused
+for a few seconds.
+
+With nearby discovery also on, `_station._tcp` is published on the address
+that has the Wi-Fi listener, with that listener's port and TXT `v=1`,
+`transport=http` (plus an `appOrigin` hint when the host also owns one HTTPS app
+address), and the status reads `published`. When the Wi-Fi listener closes,
+paused on another network included, the advertisement falls back to the
+loopback-only behavior above.
+
 The Node API publishes `_station._tcp.local` only after its listener binds,
 using that listener's actual port. TXT contains `v=1` and `transport=http`.
 The default-off `dynamic-route-publications` preview can also publish an
@@ -3156,7 +3272,11 @@ QR flow remains available for remote access; LAN discovery does not enumerate
 another app's tailnet inventory or change Tailscale settings.
 
 The producer is owned by the [API listener lifecycle](../../src-server/runtime/frameworks/voltagent-hono-runtime.ts)
-and [LAN discovery controller](../../src-server/services/connections/lan-discovery.ts).
+and [LAN discovery controller](../../src-server/services/connections/lan-discovery.ts);
+the [Wi-Fi listener controller](../../src-server/services/connections/lan-listener.ts)
+owns the listeners [above](#accept-connections-from-this-wi-fi), and
+[its network identity](../../src-server/services/connections/lan-network.ts)
+decides where they may open.
 Its saved intent and observed status are read through the authorized config API.
 
 

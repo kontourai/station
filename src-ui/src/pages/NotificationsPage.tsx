@@ -28,6 +28,7 @@ import { useApiBase } from '../contexts/ApiBaseContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { toastStore, useNotificationHistory } from '../contexts/ToastContext';
 import { useAttentionInbox } from '../hooks/useAttentionInbox';
+import { useAttentionPendingTotal } from '../hooks/useAttentionPendingTotal';
 import {
   attentionKindLabel,
   countPendingAttention,
@@ -166,17 +167,9 @@ export function NotificationsPage() {
     );
   }, [exactApproval, exactPairing, filtered.items, markingDone]);
   // The heading's count leaves out rows hidden behind a pending Undo, so it
-  // never counts a row the list no longer shows. The bell keeps the server's
-  // number until the write lands (slice 4.15 owns the bell).
-  const markingDoneCount = useMemo(
-    () =>
-      countPendingAttention(
-        pendingAttentionItems(inbox.items).filter((item) =>
-          markingDone.has(attentionDoneKey(item.id)),
-        ),
-      ),
-    [inbox.items, markingDone],
-  );
+  // never counts a row the list no longer shows. It is the bell badge's number
+  // too: both read `useAttentionPendingTotal`.
+  const pendingTotal = useAttentionPendingTotal(inbox);
   const dismissibleItems = attentionItems.filter(
     isAcknowledgeableAttentionItem,
   );
@@ -426,7 +419,7 @@ export function NotificationsPage() {
             />
             <AttentionSection
               items={attentionItems}
-              pendingTotal={Math.max(0, inbox.pendingCount - markingDoneCount)}
+              pendingTotal={pendingTotal}
               pendingVisible={countPendingAttention(attentionItems)}
               pendingPairingCount={
                 inbox.items.filter(

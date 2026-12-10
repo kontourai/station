@@ -62,6 +62,7 @@ import {
 } from './snooze';
 import './NotificationHistory.css';
 import { createPortal } from 'react-dom';
+import { useAttentionPendingTotal } from '../../hooks/useAttentionPendingTotal';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { openApprovalConversation } from '../../lib/openApprovalConversation';
@@ -215,8 +216,7 @@ export function NotificationHistory({
   const isMarkedDone = (item: AttentionItem) =>
     markingDone.has(attentionDoneKey(item.id));
   const attentionItems = pendingItems.slice(0, SECTION_ROW_LIMIT);
-  const markedDoneTotal = pendingItems.filter(isMarkedDone).length;
-  const pendingTotal = (attention?.pendingCount ?? 0) - markedDoneTotal;
+  const pendingTotal = useAttentionPendingTotal(attention);
   const pendingVisible =
     attentionItems.length - attentionItems.filter(isMarkedDone).length;
   const attentionCount = attentionCountLabel({

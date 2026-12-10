@@ -60,6 +60,12 @@ level component for a surface with custom chrome; that consumer must supply its
 own overlay positioning/background and panel colors. The shared markers do not
 by themselves produce a complete visual dialog.
 
+On a phone every `Dialog` is the shared bottom sheet (`responsive-sheet`): it
+rests on the bottom edge with no border under it and stops a little short of
+the top, so the screen underneath still shows. Its body reads at body size in
+the page's ink. A dialog that wants another phone shape owns it in its own
+sheet class.
+
 The `Dialog` body is a keyboard stop only while its content overflows it, so a
 short confirmation tabs through its own controls and a long body can still be
 scrolled from the keyboard. It follows the content as it changes, including a

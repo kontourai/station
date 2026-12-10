@@ -1,6 +1,7 @@
 import { useOnline } from '../../hooks/useOnline';
 import { messageTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
+import { OfflineGlyph, TimeGlyph } from '../icons/Glyph';
 import { ErrorState } from './ErrorState';
 import type { RetainedReadFailure } from './useRetainedReadFailure';
 
@@ -53,7 +54,8 @@ export function ReadFailure({
  * is down ("Offline" alone when nothing was ever held, with no action: it asks
  * again by itself when the connection returns). The rows stay; this says how old they are and is the one place to
  * ask again. `failed` is a refresh that was refused or errored, not one that is
- * merely pending.
+ * merely pending. A 14px mark leads the line (a clock, or a broken signal while
+ * offline), so the state reads by shape as well as by ink.
  */
 export function HeldReadNote({
   since,
@@ -85,6 +87,11 @@ export function HeldReadNote({
       data-offline={online ? undefined : 'true'}
       role="status"
     >
+      {/* Shape as well as colour: a clock for rows held from an earlier answer,
+          a broken signal while the connection is down. */}
+      <span className="held-read-note__glyph" aria-hidden="true">
+        {online ? <TimeGlyph /> : <OfflineGlyph />}
+      </span>
       <span className="held-read-note__time">{text}</span>
       {online && onRefresh && <span aria-hidden="true">·</span>}
       {online && onRefresh && (

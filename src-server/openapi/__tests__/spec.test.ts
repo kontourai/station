@@ -78,7 +78,7 @@ describe('buildOpenApiSpec', () => {
     expect(spec.paths['/api/plugins']).toBeDefined();
   });
 
-  test('documents engine provenance and configured environment names', () => {
+  test('documents engine provenance, the program setting and configured environment names', () => {
     const spec = buildOpenApiSpec();
     expect(
       spec.paths['/api/connections/agents'].get?.responses['200'].content?.[
@@ -94,6 +94,7 @@ describe('buildOpenApiSpec', () => {
               config: {
                 properties: {
                   envConfigured: { type: 'array', items: { type: 'string' } },
+                  binaryPath: { type: 'string' },
                 },
               },
             },
