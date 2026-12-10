@@ -831,8 +831,7 @@
 .sidebar__project-row:not(:hover):not(:focus-within)
   .sidebar__project-actions:not(.sidebar__project-actions--touch):not(
     .is-active
-  ),
-.sidebar__project-row:not(:hover):not(:focus-within) .sidebar__reorder-handle {
+  ) {
   position: absolute;
   inset-inline-end: 0;
   pointer-events: none;
