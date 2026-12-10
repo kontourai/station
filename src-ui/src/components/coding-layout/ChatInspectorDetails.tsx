@@ -16,7 +16,7 @@ import {
   linkKey,
   useConversationPullRequestLinks,
 } from '../pull-requests/useConversationPullRequestLinks';
-import { ErrorState, SkeletonBlock } from '../state';
+import { Empty, ErrorState, SkeletonBlock } from '../state';
 import {
   ChatInspectorCustomization,
   detailLabels,
@@ -172,7 +172,8 @@ function Checks({ conversationId }: { conversationId?: string }) {
       />
     );
   }
-  if (!links.data?.links.length) return <p>No linked pull request checks</p>;
+  if (!links.data?.links.length)
+    return <Empty variant="compact" label="Nothing linked yet" />;
   return (
     <ul className="chat-inspector__list">
       {links.data.links.map((link) => (

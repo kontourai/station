@@ -69,11 +69,9 @@
   min-height: var(--st-touch);
 }
 
-@media (max-width: 768px), (pointer: coarse) and (max-height: 540px) {
-  :is(.approval-review-row, .tool-call:has(.approval-review-card))
-    .tool-call__section
-    pre {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
+:is(.approval-review-row, .tool-call:has(.approval-review-card))
+  .tool-call__section
+  pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

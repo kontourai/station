@@ -77,7 +77,7 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
     'chats.toggleList',
     '\\',
     ['cmd'],
-    'Show or hide chat list',
+    'Show or hide Chats',
     toggle,
   );
   const previous = useShortcutDisplay('chats.previous');

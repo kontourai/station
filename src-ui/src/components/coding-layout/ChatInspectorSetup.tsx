@@ -116,7 +116,7 @@ export function ChatInspectorSetup({
         ) : (
           <>
             <h3>Tool servers</h3>
-            <p>No tool servers reported</p>
+            <p>Not reported</p>
           </>
         )}
         {data.onOpenTools && (

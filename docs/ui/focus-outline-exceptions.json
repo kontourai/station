@@ -17,11 +17,6 @@
       "reason": "The search row around the icon and input is the visible field and draws the 2px focus ring, as chat-input__capsule does, whenever its input matches :focus-visible. field-focus-ring.browser.test.tsx verifies the input has no inner outline and the row is ringed."
     },
     {
-      "path": "src-ui/src/components/session/ChatModelPopover.css",
-      "selector": ".chat-model-popover__search input:focus",
-      "reason": "The search field wraps the icon and input and draws the full focus ring with :focus-within. The input suppresses its duplicate inner ring for keyboard and pointer focus."
-    },
-    {
       "path": "packages/connect/src/react/ConnectionManagerModal.css",
       "selector": ".station-connect-input",
       "reason": "Custom focus border remains supplemented by the global keyboard-focus floor."

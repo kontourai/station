@@ -85,6 +85,16 @@
   transform: rotate(90deg);
 }
 
+.tool-call-batch__summary {
+  flex-wrap: wrap;
+}
+
+.tool-call-batch__summary .tool-call-batch__label {
+  flex-basis: min(100%, 12ch);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .tool-call-batch__timing {
   display: flex;
   flex-wrap: wrap;
@@ -101,11 +111,11 @@
 .tool-call-batch__details:not([hidden]) {
   display: flex;
   flex-direction: column;
-  padding-inline-start: var(--k-space-3);
 }
 
 .tool-call-batch__earlier {
   align-self: start;
+  min-block-size: var(--st-touch);
   border: 0;
   padding: var(--k-space-1) var(--k-space-2);
   background: transparent;
@@ -114,31 +124,9 @@
   text-align: start;
 }
 
-@media (pointer: coarse) {
-  .tool-call-batch__earlier {
-    min-height: 44px;
-  }
-}
-
 .tool-call-batch__excerpt {
   margin: 0 0 var(--k-space-1) var(--k-space-4);
   color: var(--k-negative);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
-}
-
-@media (max-width: 768px), (pointer: coarse) and (max-height: 540px) {
-  .tool-call-batch__summary {
-    flex-wrap: wrap;
-  }
-
-  .tool-call-batch__label {
-    flex-basis: min(100%, 12ch);
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
-  .tool-call-batch__details:not([hidden]) {
-    padding-inline-start: 0;
-  }
 }

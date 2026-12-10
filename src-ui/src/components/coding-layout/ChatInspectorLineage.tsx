@@ -7,7 +7,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '../Button';
 import { foldTranscriptChildren } from '../chat/transcript-child-work';
-import { ErrorState, SkeletonBlock } from '../state';
+import { Empty, ErrorState, SkeletonBlock } from '../state';
 
 export function useChatInspectorLineage(
   conversationId: string,
@@ -134,7 +134,9 @@ export function InspectorLineage({
         !lineage?.children.length &&
         !handoffs.length &&
         !modelSwitches.length &&
-        !work.length && <p>No lineage recorded</p>}
+        !work.length && (
+          <Empty variant="compact" label="Nothing recorded yet" />
+        )}
     </>
   );
 }

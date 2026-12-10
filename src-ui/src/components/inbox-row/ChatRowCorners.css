@@ -3,6 +3,7 @@
   --chat-row-meta-size: var(--k-text-sm);
   --chat-row-glyph-size: var(--k-space-4);
   display: grid;
+  isolation: isolate;
   grid-template-columns: minmax(0, 1fr) fit-content(75%);
 }
 
@@ -76,7 +77,7 @@
   align-self: end;
   justify-self: end;
   position: relative;
-  z-index: 2;
+  z-index: var(--layer-sticky);
   min-block-size: var(--k-space-5);
   margin: 0 calc(var(--chat-row-padding) + var(--k-border-thin))
     calc(var(--chat-row-padding) + var(--k-border-thin)) 0;
