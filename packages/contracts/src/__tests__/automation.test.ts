@@ -177,7 +177,7 @@ describe('@kontourai/station-contracts/automation', () => {
     const grant = {
       projectId: 'p1',
       agentId: 'a1',
-      actions: ['dispatch-task'],
+      actions: ['dispatch-task'] as const,
     };
     const source = {
       id: 's1',
