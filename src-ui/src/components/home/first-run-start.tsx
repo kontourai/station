@@ -136,7 +136,7 @@ export function FirstRunStartProvider({
 }) {
   const scope = useHostRequestAuthorityScope();
   const { observation } = useAuthorityPersistence();
-  const owner =
+  const ownsStation =
     observation?.grant.kind === 'operator' ||
     observation?.principal.id ===
       `human:${LOCAL_OPERATOR_PROVIDER}:${LOCAL_OPERATOR_SUBJECT}`;
@@ -325,7 +325,7 @@ export function FirstRunStartProvider({
   return (
     <FirstRunStartContext.Provider value={value}>
       <HomeAutopilotStationContext.Provider
-        value={owner && scope?.isCurrent() ? stationKey : undefined}
+        value={ownsStation && scope?.isCurrent() ? stationKey : undefined}
       >
         {children}
       </HomeAutopilotStationContext.Provider>
