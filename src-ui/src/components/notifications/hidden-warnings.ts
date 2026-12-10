@@ -77,6 +77,7 @@ function useWarningNamespace() {
 export function useWarningVisibility(
   id: string,
   fact: WarningFact | null | undefined,
+  canReplace: (storedFingerprint: string) => boolean,
 ) {
   const namespace = useWarningNamespace();
   useSyncExternalStore(subscribe, getVersion, getVersion);
@@ -84,7 +85,9 @@ export function useWarningVisibility(
   const storedFingerprint = key ? readFact(key)?.fingerprint : undefined;
   const fingerprint = fact?.fingerprint;
   const hidden = fingerprint !== undefined && storedFingerprint === fingerprint;
-  const observed = fact !== undefined;
+  const canChangeStoredChoice =
+    storedFingerprint === undefined || canReplace(storedFingerprint);
+  const observed = fact !== undefined && canChangeStoredChoice;
 
   useEffect(() => {
     if (!key || !observed || storedFingerprint === undefined || hidden) return;
@@ -98,7 +101,7 @@ export function useWarningVisibility(
   return {
     hidden,
     onHide:
-      key && fact
+      key && fact && canChangeStoredChoice
         ? () =>
             saveChoice(() => {
               localStorage.setItem(key, JSON.stringify(fact));

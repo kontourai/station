@@ -476,9 +476,13 @@ function AccountLimits({
               ])
             : JSON.stringify(['unavailable', reason, lastReading?.fetchedAt]),
         }
-      : usage.isSuccess || failure
+      : current?.windows.length && !failure
         ? null
         : undefined,
+    (storedFingerprint) =>
+      !failure &&
+      (Boolean(current?.windows.length) ||
+        (Boolean(unknown) && !storedFingerprint.startsWith('["exhausted",'))),
   );
   const refresh = () => void usage.refetch();
 

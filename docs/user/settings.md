@@ -389,8 +389,9 @@ For **Crash-durable Station Agent**, an output-limit message means you should st
 With **Hide warnings until they change** enabled, choose **Hide until it
 changes** on an allowance warning from an engine's account page. The
 last reading stays labeled if Station has one. The choice is saved on this
-device for the signed-in person and Station. A changed warning reappears
-when Station next reads the allowance. Use **Settings → Notifications →
+device for the signed-in person and Station. Each device grant has its own
+hidden choices. Changing its granted scopes brings the warnings back.
+A changed allowance warning reappears after a successful reading. Use **Settings → Notifications →
 Hidden warnings → Show again** to bring it back sooner.
 
 **Task review** (`task-review`): turn this on in **Settings → Advanced →

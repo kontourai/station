@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { useHiddenWarnings } from '../../components/notifications/hidden-warnings';
 import { PageRow } from '../../components/PageRow';
@@ -5,12 +6,19 @@ import { PageSectionGroup } from '../../components/PageSection';
 
 export function HiddenWarnings() {
   const warnings = useHiddenWarnings();
-  if (!warnings.length) return null;
+  const [showEmpty, setShowEmpty] = useState(false);
+  const heading = useRef<HTMLSpanElement>(null);
+  if (!warnings.length && !showEmpty) return null;
   return (
     <PageSectionGroup
-      title="Hidden warnings"
+      title={
+        <span ref={heading} tabIndex={-1}>
+          Hidden warnings
+        </span>
+      }
       description="Warnings come back when the condition changes."
     >
+      {!warnings.length && <p>No hidden warnings</p>}
       {warnings.map(({ id, label, showAgain }) => (
         <PageRow
           key={id}
@@ -20,7 +28,11 @@ export function HiddenWarnings() {
               size="sm"
               variant="ghost"
               aria-label={`Show again: ${label}`}
-              onClick={showAgain}
+              onClick={() => {
+                if (warnings.length === 1) setShowEmpty(true);
+                heading.current?.focus();
+                showAgain();
+              }}
             >
               Show again
             </Button>

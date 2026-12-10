@@ -610,7 +610,7 @@ test.each([
 async function renderOptedInAccount(
   engineOn: boolean,
   warningScenario?: {
-    readUsage: () => EngineAccountUsage;
+    readUsage: () => EngineAccountUsage | Response;
     providerAllowanceEnabled?: boolean;
   },
 ) {
@@ -675,15 +675,18 @@ async function renderOptedInAccount(
             ],
           },
         });
-      if (u.pathname.endsWith('/account-usage'))
+      if (u.pathname.endsWith('/account-usage')) {
+        const reading = warningScenario?.readUsage();
+        if (reading instanceof Response) return reading;
         return reply({
           success: true,
-          data: warningScenario?.readUsage() ?? {
+          data: reading ?? {
             status: 'unknown',
             fetchedAt: '2026-10-01T12:00:00Z',
             reason: 'Station has no official reading for these limits.',
           },
         });
+      }
       if (u.pathname.endsWith('/account-login'))
         return reply({ success: true, data: { login: null } });
       return new Response('{}', { status: 404 });
@@ -787,9 +790,83 @@ test('a hidden allowance warning survives the same fact and remount, then return
     fireEvent.click(screen.getByRole('button', { name: hide }));
     fireEvent.click(screen.getByRole('button', { name: showAgain }));
     expect(screen.getByText(warning)).toBeTruthy();
+    expect(screen.getByText('No hidden warnings')).toBeTruthy();
     expect(
-      screen.queryByRole('heading', { name: 'Hidden warnings' }),
-    ).toBeNull();
+      screen
+        .getByRole('heading', { name: 'Hidden warnings' })
+        .contains(document.activeElement),
+    ).toBe(true);
+  } finally {
+    cleanup();
+    page.client.clear();
+    window.localStorage.clear();
+  }
+});
+
+test('a failed or empty refresh preserves a hidden exhausted allowance until a changed reading', async () => {
+  let reading: 'exhausted' | 'failed' | 'empty' | 'changed' = 'exhausted';
+  const page = await renderOptedInAccount(true, {
+    readUsage: () => {
+      if (reading === 'failed') return new Response('{}', { status: 503 });
+      return {
+        status: 'ok',
+        fetchedAt: '2026-12-01T09:00:00Z',
+        exhausted: reading !== 'empty',
+        windows:
+          reading === 'empty'
+            ? []
+            : [
+                {
+                  id: 'weekly',
+                  label: 'Weekly limit',
+                  usedPercent: 100,
+                  limitReached: true,
+                  resetsAt:
+                    reading === 'changed'
+                      ? '2026-12-09T09:00:00Z'
+                      : '2026-12-08T09:00:00Z',
+                },
+              ],
+      };
+    },
+  });
+  const warning = /Allowance reached\. Wait/;
+  const showAgain = {
+    name: 'Show again: Allowance reached for Codex · Default account',
+  };
+  const refresh = (next: typeof reading) => {
+    reading = next;
+    return act(async () => {
+      await page.client.refetchQueries({
+        predicate: (query) => query.queryKey.includes('limits'),
+      });
+    });
+  };
+
+  try {
+    await screen.findByText(warning);
+    act(() => {
+      page.client.setQueryData(
+        ['feature-previews', 'default'],
+        [{ id: 'hidden-warnings', enabled: true }],
+      );
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Hide until it changes' }),
+    );
+
+    await refresh('failed');
+    expect(screen.getByText('Couldn’t refresh the allowance.')).toBeTruthy();
+    expect(screen.getByRole('button', showAgain)).toBeTruthy();
+    await refresh('empty');
+    expect(screen.getByText('Not visible to Station.')).toBeTruthy();
+    expect(screen.getByRole('button', showAgain)).toBeTruthy();
+    await refresh('exhausted');
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(screen.getByRole('button', showAgain)).toBeTruthy();
+    await refresh('changed');
+    expect(screen.getByText(warning)).toBeTruthy();
+    expect(screen.queryByRole('button', showAgain)).toBeNull();
   } finally {
     cleanup();
     page.client.clear();
