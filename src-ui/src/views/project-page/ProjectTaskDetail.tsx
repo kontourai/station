@@ -176,9 +176,9 @@ export function LocalTaskDetail({
   workflowMatch,
   links,
   dispatchPending,
-  dispatchFailure,
   onDispatch,
   onCloseDetails,
+  dispatchError,
 }: {
   task: TaskRecord;
   slug: string;
@@ -188,10 +188,11 @@ export function LocalTaskDetail({
   workflowMatch: WorkflowTaskJoinResult<WorkflowTaskSummaryVM> | undefined;
   links: RelationGraphLink[];
   dispatchPending: boolean;
-  dispatchFailure?: { message: string; path?: string };
   onDispatch: () => void;
   /** Offered where the pane is a drill-in the reader can leave. */
   onCloseDetails?: () => void;
+  /** Why the last Dispatch of this Task was refused, shown with the Task. */
+  dispatchError?: ReactNode;
 }) {
   const { navigate } = useNavigation();
   const dispatchReasonId = useId();
@@ -295,18 +296,11 @@ export function LocalTaskDetail({
           }}
         />
       )}
-      {dispatchFailure && (
+      {dispatchError ? (
         <div className="project-page__task-dispatch-error" role="alert">
-          {dispatchFailure.path ? (
-            <>
-              <div>{dispatchFailure.message}</div>
-              <code dir="ltr">{dispatchFailure.path}</code>
-            </>
-          ) : (
-            dispatchFailure.message
-          )}
+          {dispatchError}
         </div>
-      )}
+      ) : null}
       <Fold label="Details">
         <dl className="project-page__task-binding">
           {task.sessionId && (

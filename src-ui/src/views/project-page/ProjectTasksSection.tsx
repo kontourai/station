@@ -486,6 +486,17 @@ export function ProjectTasksSection({
     };
   }
 
+  const selectedDispatchError =
+    dispatchTaskMutation.variables?.taskId === selectedTask?.id
+      ? dispatchTaskMutation.error
+      : undefined;
+  const previousWorktree = taskWorktreeDispatchFailure(selectedDispatchError);
+  const visibleTaskDetails = useRef<string | undefined>(undefined);
+  visibleTaskDetails.current =
+    presentation === 'list' && showRecordDetails && !selectedProviderItem
+      ? selectedTask?.id
+      : undefined;
+
   /** Dispatch for a Task, or null: the one eligibility decision. */
   function dispatchable(task: TaskRecord) {
     return dispatchTarget(
@@ -505,44 +516,15 @@ export function ProjectTasksSection({
       : [],
   );
 
-  const selectedDispatchError =
-    dispatchTaskMutation.variables?.taskId === selectedTask?.id
-      ? dispatchTaskMutation.error
-      : undefined;
-  const selectedDispatchFailure = selectedDispatchError
-    ? (taskWorktreeDispatchFailure(selectedDispatchError) ?? {
-        message: taskDispatchErrorMessage(selectedDispatchError),
-      })
-    : undefined;
-  const visibleTaskDetails = useRef<string | undefined>(undefined);
-  visibleTaskDetails.current =
-    presentation === 'list' && showRecordDetails && !selectedProviderItem
-      ? selectedTask?.id
-      : undefined;
-
-  function showDispatchFailure(taskId: string, error: unknown) {
-    if (visibleTaskDetails.current === taskId) return;
-    toastStore.show(
-      taskWorktreeDispatchFailure(error)?.path
-        ? 'Couldn’t start the Task. Open Details for the worktree path.'
-        : taskDispatchErrorMessage(error),
-    );
-  }
-
-  async function dispatchTask(target: TaskRecord & { agentId: string }) {
-    try {
-      return await dispatchTaskMutation.mutateAsync(dispatchInput(target));
-    } catch (error) {
-      showDispatchFailure(target.id, error);
-      return undefined;
-    }
-  }
-
   async function dispatchSelectedTask() {
     const target = selectedTask && dispatchable(selectedTask);
     if (!target) return;
-    const result = await dispatchTask(target);
-    if (!result) return;
+    let result: Awaited<ReturnType<typeof dispatchTaskMutation.mutateAsync>>;
+    try {
+      result = await dispatchTaskMutation.mutateAsync(dispatchInput(target));
+    } catch {
+      return; // The selected Task displays the mutation's refusal below.
+    }
     selectLocalTask(result.task.id);
     await invalidateTasks(result.task.id);
   }
@@ -591,13 +573,25 @@ export function ProjectTasksSection({
               status: 'done',
             });
           else {
-            const target = dispatchable(task);
-            if (!target || !(await dispatchTask(target))) return;
+            // The pending mark above is this action's own; a second Dispatch
+            // is the only thing it must not count against itself.
+            const target = dispatchTarget(
+              task,
+              task.id === selectedTaskId ? taskClaim : undefined,
+              dispatchTaskMutation.isPending,
+            );
+            if (target)
+              await dispatchTaskMutation.mutateAsync(dispatchInput(target));
           }
           await invalidateTasks(taskId);
         } catch (error) {
           if (action.kind === 'dispatch') {
-            showDispatchFailure(taskId, error);
+            if (visibleTaskDetails.current === taskId) return;
+            toastStore.show(
+              taskWorktreeDispatchFailure(error)?.path
+                ? 'Couldn’t start the Task. Open Details for the worktree path.'
+                : taskDispatchErrorMessage(error),
+            );
           } else {
             toastStore.show(
               `Couldn’t mark the Task done. ${describeReadFailure(error)}`,
@@ -1122,6 +1116,18 @@ export function ProjectTasksSection({
             ) : selectedTask ? (
               <LocalTaskDetail
                 task={selectedTask}
+                dispatchError={
+                  selectedDispatchError ? (
+                    previousWorktree?.path ? (
+                      <>
+                        <div>{previousWorktree.message}</div>
+                        <code dir="ltr">{previousWorktree.path}</code>
+                      </>
+                    ) : (
+                      taskDispatchErrorMessage(selectedDispatchError)
+                    )
+                  ) : undefined
+                }
                 slug={slug}
                 projectId={projectId}
                 claim={taskClaim}
@@ -1132,11 +1138,7 @@ export function ProjectTasksSection({
                 }
                 workflowMatch={workflowMatch}
                 links={links}
-                dispatchPending={
-                  dispatchTaskMutation.isPending ||
-                  pendingTaskIds.has(selectedTask.id)
-                }
-                dispatchFailure={selectedDispatchFailure}
+                dispatchPending={dispatchTaskMutation.isPending}
                 onDispatch={dispatchSelectedTask}
                 onCloseDetails={
                   presentation === 'list' && showRecordDetails

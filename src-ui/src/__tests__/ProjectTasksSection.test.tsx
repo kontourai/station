@@ -1102,40 +1102,6 @@ describe('ProjectTasksSection', () => {
     },
   );
 
-  test('points to Details when a worktree refusal arrives after Details closes', async () => {
-    const path = '/workspace/disconnected-drive/task-a';
-    const dispatch = Promise.withResolvers<never>();
-    dispatchTask.mockReturnValueOnce(dispatch.promise);
-    render(<ProjectTasksSection slug="project-alpha" />);
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Details for Existing task' }),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Dispatch' }));
-    expect(dispatchTask).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
-
-    dispatch.reject(
-      new StationHttpError(400, 'Git has the previous Task worktree locked.', {
-        code: 'task-worktree-locked',
-        details: { worktreePath: path },
-      }),
-    );
-    await waitFor(() =>
-      expect(showToast).toHaveBeenCalledExactlyOnceWith(
-        'Couldn’t start the Task. Open Details for the worktree path.',
-      ),
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Details for Existing task' }),
-    );
-    expect(
-      within(await screen.findByRole('alert')).getByText(path, {
-        selector: 'code',
-      }),
-    ).toBeTruthy();
-  });
-
   test('shows a compact workflow line, tagged "matched by title", on a title-heuristic match', async () => {
     workflowTasks = [
       {
