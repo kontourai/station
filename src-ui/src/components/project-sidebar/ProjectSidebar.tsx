@@ -131,8 +131,7 @@ function ProjectSidebarImpl() {
   // both, so the read's own outcome decides what the Projects section says.
   const projectsRead = useProjectsRead();
   const projectsFailure = useRetainedReadFailure(projectsRead, { held: true });
-  // Offline with nothing held is neither empty nor loading: one "Offline" row,
-  // which asks again as soon as the connection is back.
+  // A cold offline read is retried as soon as the connection is back.
   const online = useOnline();
   const offlineNothingHeld = !online && projects.length === 0;
   useOnReconnect(() => void projectsRead.refetch(), offlineNothingHeld);
@@ -549,10 +548,9 @@ function ProjectSidebarImpl() {
                 </button>
               </div>
               {showProjectChats && <ChatSidebarSlot name="tools" />}
-              {offlineNothingHeld
-                ? platformProfile.isTauri &&
-                  !effectiveCollapsed && <HeldReadNote since={0} />
-                : null}
+              {offlineNothingHeld &&
+                platformProfile.isTauri &&
+                !effectiveCollapsed && <HeldReadNote since={0} />}
               {online &&
               isLoading &&
               projects.length === 0 &&

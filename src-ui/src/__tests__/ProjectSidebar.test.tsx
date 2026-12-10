@@ -653,13 +653,13 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
   describe('offline with nothing held', () => {
     afterEach(() => vi.restoreAllMocks());
 
-    test('Projects shows one Offline note: no blank section, no skeleton, no action', () => {
+    test('Projects leaves the offline announcement to the web shell', () => {
       resetState();
       vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
       renderSidebar(<ProjectSidebar />);
-      const note = screen.getByText('Offline').closest('[role="status"]');
-      expect(note).not.toBeNull();
-      expect(within(note as HTMLElement).queryByRole('button')).toBeNull();
+      expect(screen.queryByText('Offline')).toBeNull();
+      expect(screen.queryByText('Nothing here yet')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
       expect(document.querySelector('.skeleton-list')).toBeNull();
     });
 

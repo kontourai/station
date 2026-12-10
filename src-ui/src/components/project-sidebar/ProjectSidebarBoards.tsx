@@ -426,9 +426,7 @@ export function ProjectSidebarBoards({
   const visibleRows = rows.filter(
     (row) => !pendingUndo.has(boardUndoKey(row.slug)),
   );
-  // An empty list on screen is nothing held, whether it never loaded or the
-  // last answer was `[]`: offline, the section says "Offline", not the online
-  // hint, and asks again when the connection returns.
+  // Retry an offline Apps read when the connection returns and no rows are held.
   const offlineNothingHeld = !online && visibleRows.length === 0;
   useOnReconnect(() => void refetch(), offlineNothingHeld);
 

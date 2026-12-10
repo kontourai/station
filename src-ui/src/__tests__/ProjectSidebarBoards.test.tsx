@@ -585,17 +585,12 @@ describe('Apps read recovery', () => {
 describe('Apps offline with nothing held', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  test('shows one Offline note: no endless skeleton, no blank section, no action', async () => {
+  test('leaves the offline announcement to the web shell without showing loading or a retry', async () => {
     readState.status = 'pending';
     vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
     await renderSidebar(<ProjectSidebar />);
-    // The whole sidebar is mounted: Projects and Apps each say it once.
-    const notes = screen
-      .getAllByText('Offline')
-      .map((el) => el.closest('[role="status"]') as HTMLElement);
-    expect(notes).toHaveLength(2);
-    for (const note of notes)
-      expect(within(note).queryByRole('button')).toBeNull();
+    expect(screen.queryByText('Offline')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(screen.queryByLabelText('Loading apps')).toBeNull();
   });
 
@@ -606,7 +601,7 @@ describe('Apps offline with nothing held', () => {
     expect(row?.classList.contains('empty--glyph')).toBe(true);
   });
 
-  test('offline after a confirmed empty answer says Offline, not the online hint', async () => {
+  test('offline after a confirmed empty answer hides the online hint', async () => {
     readState.status = 'success';
     await renderSidebar(<ProjectSidebar />);
     expect(
@@ -618,7 +613,7 @@ describe('Apps offline with nothing held', () => {
     expect(
       screen.queryByText('Apps you add get their own screen here.'),
     ).toBeNull();
-    expect(screen.getAllByText('Offline')).toHaveLength(2);
+    expect(screen.queryByText('Offline')).toBeNull();
   });
 
   test('held Apps under a refusal keep their rows and offer no Refresh', async () => {
