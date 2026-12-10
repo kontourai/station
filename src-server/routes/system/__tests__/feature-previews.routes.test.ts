@@ -134,6 +134,9 @@ describe('feature preview routes', () => {
     const catalog = (await before.json()) as {
       data: { transitional?: boolean; id: string }[];
     };
+    expect(catalog.data).toContainEqual(
+      expect.objectContaining({ id: 'permissions-preview', enabled: false }),
+    );
     // Everything the registry lists, then only the graduated previews kept
     // for clients from before they did.
     expect(

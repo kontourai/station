@@ -42,6 +42,11 @@ export function createFeaturePreviewRoutes(
   logger: Logger,
 ) {
   const app = new Hono();
+  previews.bind({
+    id: 'permissions-preview',
+    label: 'Preview approval modes',
+    description: 'See which saved approval mode a new chat would start with.',
+  });
   const desktopNearby = previews.bind({
     id: 'desktop-nearby',
     label: 'Desktop Nearby discovery',
