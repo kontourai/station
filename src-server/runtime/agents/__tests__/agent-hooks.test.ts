@@ -60,6 +60,7 @@ vi.mock(
 );
 
 const { toolDenials } = await import('../../../telemetry/metrics.js');
+const makeToolHome = trackTempDirs();
 
 beforeEach(() => {
   vi.mocked(toolDenials.add).mockClear();
@@ -92,7 +93,6 @@ function createDeps(overrides: Record<string, unknown> = {}) {
 }
 
 describe('createAgentHooks', () => {
-  const makeToolHome = trackTempDirs();
   test('blocks tool execution after its runtime generation is revoked', async () => {
     let current = true;
     const deps = createDeps({
