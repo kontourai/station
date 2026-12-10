@@ -136,6 +136,7 @@ const AGENTS = {
     name: 'Ops only',
     prompt: 'OPS-PRIVATE-PROMPT',
     project: 'b-project',
+    execution: { agentConnectionId: 'missing-engine' },
   },
   'viewers-desk': {
     name: 'Viewers desk',
@@ -970,6 +971,18 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       ['concierge', 'elsewhere', 'ops-only', 'viewers-desk'].sort(),
     );
     expect(catalog.some((agent) => agent.kind === 'member-agent')).toBe(false);
+    const live = await asOperator(base, '/api/agents');
+    expect(live.status).toBe(200);
+    const unavailable = catalog.find((agent) => agent.slug === 'ops-only');
+    expect(unavailable).toMatchObject({
+      available: false,
+      unavailableReason: expect.any(String),
+    });
+    expect(unavailable).toEqual(
+      live.body.data.find(
+        (agent: { slug: string }) => agent.slug === 'ops-only',
+      ),
+    );
   });
 
   test('a member’s /api/boot carries the member Project catalogue that GET /api/projects gives it; the operator’s boot is unchanged', async () => {

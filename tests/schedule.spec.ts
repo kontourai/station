@@ -464,7 +464,7 @@ test.describe('Schedule Page', () => {
     await expect(list).not.toContainText('z-active');
     const mike = page.getByTestId('job-row-z-active');
     await expect(mike.locator('.automations-row__status')).toHaveText('Active');
-    await expect(mike).toContainText(/Every day at 9:00 AM/);
+    await expect(mike).toContainText(/Every day at 9:00\sAM, UTC/);
     await expect(mike).toContainText(/Next: /);
     const alpha = page.getByTestId('job-row-aa-paused');
     await expect(alpha.locator('.automations-row__status')).toHaveText(
