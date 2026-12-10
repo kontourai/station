@@ -195,7 +195,6 @@ export function useChatDockOverlays({
   const keptNewChatText = useRef(new Map<string, string>());
   const startingDraftTexts = useRef(new Map<string, Set<string>>());
   const activeDraftStart = useRef<{ text: string } | undefined>(undefined);
-  const restoredStartScopes = useRef(new Set<string>());
   const keptNewChatTextFor = useCallback((scope: string) => {
     const text = keptNewChatText.current.get(scope);
     return text && !startingDraftTexts.current.get(scope)?.has(text)
@@ -209,26 +208,18 @@ export function useChatDockOverlays({
     startingDraftTexts.current.set(scope, reserved);
     const draft = { text };
     activeDraftStart.current = draft;
-    return (outcome: 'sent' | 'unconfirmed' | 'keep-current' | 'restore') => {
-      const kept = keptNewChatText.current.get(scope);
+    return (outcome: 'in-chat' | 'unconfirmed' | 'keep-current') => {
       if (activeDraftStart.current === draft)
         activeDraftStart.current = undefined;
       if (outcome !== 'unconfirmed') {
         reserved.delete(text);
         if (!reserved.size) startingDraftTexts.current.delete(scope);
       }
-      if (outcome === 'sent' || outcome === 'unconfirmed') {
-        if (kept === text) {
-          keptNewChatText.current.delete(scope);
-          restoredStartScopes.current.delete(scope);
-        }
-      }
-      if (outcome === 'restore' && (!kept || kept === text)) {
-        keptNewChatText.current.set(scope, text);
-        restoredStartScopes.current.add(scope);
-        return true;
-      }
-      return false;
+      if (
+        outcome !== 'keep-current' &&
+        keptNewChatText.current.get(scope) === text
+      )
+        keptNewChatText.current.delete(scope);
     };
   }, []);
   // Whether the open request is a plain one, which takes the kept text.
@@ -275,28 +266,20 @@ export function useChatDockOverlays({
       newChatBoundStartRef.current = open ? options?.onBoundStart : undefined;
       if (newChatOnClosed.current)
         newChatOnClosed.current(closedAs, closingText);
-      else if (closedAs === 'started') {
-        if (!restoredStartScopes.current.has(scope))
-          keptNewChatText.current.delete(scope);
-      } else if (closingText !== undefined) {
+      else if (closedAs === 'started') keptNewChatText.current.delete(scope);
+      else if (closingText !== undefined) {
         if (
           closingText.trim() &&
           closingText !== closingStart?.text &&
           !startingDraftTexts.current.get(scope)?.has(closingText)
-        ) {
-          keptNewChatText.current.set(scope, closingText);
-          restoredStartScopes.current.delete(scope);
-        } else if (
-          !closingText.trim() &&
-          !restoredStartScopes.current.has(scope)
         )
-          keptNewChatText.current.delete(scope);
+          keptNewChatText.current.set(scope, closingText);
+        else if (!closingText.trim()) keptNewChatText.current.delete(scope);
       }
       const restoredText =
         open && !newChatIntentCarriesPayload(options)
           ? keptNewChatTextFor(scope)
           : undefined;
-      if (restoredText) restoredStartScopes.current.delete(scope);
       newChatDraftText.current = undefined;
       newChatDraftHasFiles.current = false;
       newChatDraftReported.current = false;

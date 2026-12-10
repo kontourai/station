@@ -5630,7 +5630,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             }
             const openChat = openChatAction(sessionId);
             if (outcome === 'accepted') {
-              settleText?.('sent');
+              settleText?.('in-chat');
               if (current) another.onResult(outcome);
               else {
                 const title = conversationTitle({
@@ -5698,17 +5698,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 action: signIn,
               });
             } else {
-              const restored = settleText?.('restore');
-              if (restored) activeChatsStore.removeChat(sessionId);
-              else updateChat(sessionId, { input: draftText });
+              settleText?.('in-chat');
+              updateChat(sessionId, { input: draftText });
               upsertToast({
-                message: `${reason} ${restored ? 'Recover your draft in New chat.' : 'Your text is in the chat draft.'}`,
+                sessionId,
+                message: `${reason} Your text is in the chat draft.`,
                 tone: 'warning',
-                actions: restored
-                  ? signIn
-                    ? [signIn]
-                    : undefined
-                  : [openChat],
+                actions: [openChat],
               });
             }
           }
@@ -5737,7 +5733,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       onLateResult: (firstChat, note, summary, resultChat, result) => {
         if (!requestAuthority?.isCurrent()) return;
         if (another && result.started && resultChat === firstChat)
-          settleText?.('sent');
+          settleText?.('in-chat');
         const openResult = openChatAction(resultChat);
         const action = { label: openResult.label, handler: openResult.onClick };
         const notices =

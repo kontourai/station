@@ -639,14 +639,28 @@ test.each(['worktree', 'refused'] as const)(
           notice?.actions?.some((action) => action.label === 'Open chat'),
         ).toBe(true);
       } else {
-        expect(notice?.message).toMatch(/separate folder.*draft/i);
+        expect(notice?.message).toMatch(
+          /separate folder.*text is in the chat draft/i,
+        );
+        expect(
+          notice?.actions?.some((action) => action.label === 'Open chat'),
+        ).toBe(true);
       }
     });
+    if (outcome === 'refused') {
+      const openChat = toastStore
+        .getSnapshot()
+        .at(-1)
+        ?.actions?.find((action) => action.label === 'Open chat');
+      act(() => openChat?.onClick());
+      expect(await screen.findByDisplayValue(message)).toBeTruthy();
+      return;
+    }
     act(() => {
       expect(dispatchNewChatIntent({})).toBe(true);
     });
     await screen.findByRole('form', { name: 'Start work' });
-    expect(draftField().value).toBe(outcome === 'refused' ? message : '');
+    expect(draftField().value).toBe('');
   },
 );
 
