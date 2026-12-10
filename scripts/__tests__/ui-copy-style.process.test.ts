@@ -127,6 +127,11 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
     'export const V = () => <button title="Agent & model" />;',
   );
   writeFileSync(join(cwd, 'src-ui/src/views/New.tsx'), 'export {};');
+  mkdirSync(join(cwd, 'src-ui/src/hooks'));
+  writeFileSync(
+    join(cwd, 'src-ui/src/hooks/useAgentModelLabel.ts'),
+    'export const ENGINE_MODEL_LABEL = "Engine & model";',
+  );
   expect(run().status).toBe(0);
   writeFileSync(
     view,

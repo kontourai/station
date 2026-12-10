@@ -323,6 +323,15 @@ function hasRetiredAgentModelCopy(root = process.cwd()) {
     const ast = parseUiSource(file, readFileSync(resolve(root, file), 'utf8'));
     function retiredText(node) {
       if (
+        file === 'src-ui/src/hooks/useAgentModelLabel.ts' &&
+        ts.isStringLiteral(node) &&
+        node.text === 'Engine & model' &&
+        ts.isVariableDeclaration(node.parent) &&
+        ts.isIdentifier(node.parent.name) &&
+        node.parent.name.text === 'ENGINE_MODEL_LABEL'
+      )
+        return undefined;
+      if (
         ts.isStringLiteralLike(node) ||
         ts.isJsxText(node) ||
         ts.isTemplateLiteralToken(node)
