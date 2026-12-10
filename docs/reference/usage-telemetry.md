@@ -397,6 +397,15 @@ and [npm CLI downloads](https://api.npmjs.org/downloads/point/last-month/@kontou
 Downloads include automation, reinstalls and upgrades. They do not establish a
 successful installation. Rolling GitHub asset replacements reset asset counters.
 
+When the operator enables the hosted report-explorer Feature Preview, Private
+Insights offers a UTC arrival-date range, day/week/month grouping, and a single
+dimension/value breakdown. It can export the displayed query as CSV and save
+filter definitions in the owner's browser. View links carry filters in the URL
+fragment and still require owner sign-in; they contain no report data.
+The existing daily marginals cannot answer cross-dimension questions such as
+"which version did Linux installations use?" or follow one installation over time.
+This explorer changes no sender, consent, collection or retention behavior.
+
 [Public estimates](https://telemetry.kontourai.io/public/) add privacy noise to
 closed weeks. Even a displayed platform can be a noise false positive. Use
 private reports for collection diagnosis; neither view counts unique people.
