@@ -9,7 +9,7 @@ import type { StationConnection } from '../../connections/station-connection';
 import type { ChatLiveUsage } from '../../contexts/active-chats-state';
 import { useStats } from '../../contexts/StatsContext';
 import { Button } from '../Button';
-import { ErrorState, SkeletonList } from '../state';
+import { Empty, ErrorState, SkeletonList } from '../state';
 import { ChatRelayUsage } from './ChatRelayUsage';
 import {
   ChatUsageAccount,
@@ -247,7 +247,7 @@ export function ChatDetailsUsage() {
           sparse={sparse}
         />
       ) : percentage === null ? (
-        <h4>No usage for this chat</h4>
+        <Empty variant="compact" label="Usage hasn’t been reported" />
       ) : null}
       {(sparse || !reportsStats) && scope && threadId && (
         <ChatUsageInventory scope={scope} sessionId={threadId} />

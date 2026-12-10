@@ -67,7 +67,7 @@
   align-items: center;
   gap: var(--k-space-2);
   inline-size: 100%;
-  min-block-size: 2rem;
+  min-block-size: var(--st-touch);
   padding: var(--k-space-1);
   border: 1px solid transparent;
   border-radius: var(--k-radius-sm);
@@ -138,12 +138,6 @@
 .usage-chart[data-vertical] .usage-chart__track > .usage-chart__bar {
   inline-size: 100%;
   block-size: var(--usage-bar-size);
-}
-
-@media (pointer: coarse) {
-  .usage-chart__mark {
-    min-block-size: calc(var(--k-space-6) + var(--k-space-5));
-  }
 }
 
 .usage-views__panel table {
