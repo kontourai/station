@@ -204,45 +204,55 @@ test.describe('Structured UI blocks', () => {
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
 
-    await emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        provider: 'codex',
-        threadId: 'session-1',
-        createdAt: '2026-04-05T12:00:00.000Z',
-        method: 'turn.started',
-        turnId: 'turn-1',
+    await emitMockOrchestrationEvent(
+      page,
+      'orchestration:event',
+      {
+        event: {
+          provider: 'codex',
+          threadId: 'session-1',
+          createdAt: '2026-04-05T12:00:00.000Z',
+          method: 'turn.started',
+          turnId: 'turn-1',
+        },
       },
-    });
-    await emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        provider: 'codex',
-        threadId: 'session-1',
-        createdAt: '2026-04-05T12:00:01.000Z',
-        method: 'tool.completed',
-        turnId: 'turn-1',
-        itemId: 'tool-f',
-        toolCallId: 'tool-f',
-        toolName: 'render_component',
-        status: 'success',
-        output: {
-          uiBlock: {
-            type: 'form',
-            id: 'gate-approve',
-            title: 'Approve gate',
-            submitLabel: 'Approve',
-            fields: [
-              {
-                name: 'reviewer',
-                label: 'Reviewer',
-                type: 'text',
-                required: true,
-              },
-              { name: 'sign_off', label: 'Sign off', type: 'checkbox' },
-            ],
+      { sequence: 1 },
+    );
+    await emitMockOrchestrationEvent(
+      page,
+      'orchestration:event',
+      {
+        event: {
+          provider: 'codex',
+          threadId: 'session-1',
+          createdAt: '2026-04-05T12:00:01.000Z',
+          method: 'tool.completed',
+          turnId: 'turn-1',
+          itemId: 'tool-f',
+          toolCallId: 'tool-f',
+          toolName: 'render_component',
+          status: 'success',
+          output: {
+            uiBlock: {
+              type: 'form',
+              id: 'gate-approve',
+              title: 'Approve gate',
+              submitLabel: 'Approve',
+              fields: [
+                {
+                  name: 'reviewer',
+                  label: 'Reviewer',
+                  type: 'text',
+                  required: true,
+                },
+                { name: 'sign_off', label: 'Sign off', type: 'checkbox' },
+              ],
+            },
           },
         },
       },
-    });
+      { sequence: 2 },
+    );
 
     await expect(
       page.getByRole('heading', { name: 'Approve gate', exact: true }),
@@ -267,21 +277,34 @@ test.describe('Structured UI blocks', () => {
     const reviewer = gateForm.getByLabel('Reviewer');
     await reviewer.fill('casey');
     await gateForm.getByText('Sign off').click();
-    await emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        provider: 'codex',
-        threadId: 'session-1',
-        createdAt: '2026-04-05T12:00:02.000Z',
-        method: 'turn.completed',
-        turnId: 'turn-1',
+    await emitMockOrchestrationEvent(
+      page,
+      'orchestration:event',
+      {
+        event: {
+          provider: 'codex',
+          threadId: 'session-1',
+          createdAt: '2026-04-05T12:00:02.000Z',
+          method: 'turn.completed',
+          turnId: 'turn-1',
+        },
       },
-    });
+      { sequence: 3 },
+    );
     await expect(page.locator('.streaming-message')).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
+    const mobileDock = page.getByRole('region', {
+      name: 'Chat dock',
+      exact: true,
+    });
     await expect(
-      page
-        .locator('#chat-dock')
-        .getByRole('heading', { name: 'Approve gate', exact: true }),
+      mobileDock.getByRole('button', {
+        name: 'Switch tool, current: Chat',
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      mobileDock.getByRole('heading', { name: 'Approve gate', exact: true }),
     ).toBeVisible();
     const notifications = page.getByRole('button', {
       name: /^Dismiss notifications/,
@@ -290,21 +313,22 @@ test.describe('Structured UI blocks', () => {
     await expect(gateForm).toBeVisible();
     await expect(reviewer).toHaveValue('casey');
     await expect(gateForm.getByLabel('Sign off')).toBeChecked();
-    await approveButton.click();
-
-    // The pending send locks the form; acknowledgement alone marks it Submitted.
-    await expect(
-      gateForm.getByRole('button', { name: 'Sending…' }),
-    ).toBeVisible();
-    await expect.poll(() => sentBody).not.toBeNull();
-    const turn = JSON.parse(sentBody as unknown as string).message as string;
-    expect(turn).toContain('Submitted form "Approve gate":');
-    expect(turn).toContain('- Reviewer: casey');
-    expect(turn).toContain('- Sign off: yes');
-    expect(turn).toContain('__stationFormSubmission');
-    expect(turn).toContain('"reviewer": "casey"');
-
-    releaseResponse();
+    try {
+      await approveButton.click();
+      // The pending send locks the form; acknowledgement alone marks it Submitted.
+      await expect(
+        gateForm.getByRole('button', { name: 'Sending…' }),
+      ).toBeVisible();
+      await expect.poll(() => sentBody).not.toBeNull();
+      const turn = JSON.parse(sentBody as unknown as string).message as string;
+      expect(turn).toContain('Submitted form "Approve gate":');
+      expect(turn).toContain('- Reviewer: casey');
+      expect(turn).toContain('- Sign off: yes');
+      expect(turn).toContain('__stationFormSubmission');
+      expect(turn).toContain('"reviewer": "casey"');
+    } finally {
+      releaseResponse();
+    }
     await responseFulfilled;
     await expect(
       gateForm.getByRole('button', { name: 'Submitted' }),
