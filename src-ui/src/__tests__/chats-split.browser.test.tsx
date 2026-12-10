@@ -42,7 +42,7 @@ test('the Chats column occupies 340 pixels beside the reader and releases its sp
       .getByRole('article')
       .filter({ hasText: 'Current reader' });
     const list = page.getByRole('complementary', { name: 'Chats' });
-    await list.getByRole('button', { name: /Review the change/ }).waitFor();
+    await list.getByRole('button', { name: /^Review the change/ }).waitFor();
     const listBox = await list.boundingBox();
     const chatBox = await chat.boundingBox();
     expect(listBox!.width).toBeCloseTo(339, 0);
