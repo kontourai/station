@@ -16,24 +16,8 @@ vi.mock('../components/header/HeaderActions', () => ({
   HeaderActions: () => null,
 }));
 
-const { setLayout } = vi.hoisted(() => ({ setLayout: vi.fn() }));
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [{ slug: 'demo', name: 'Demo Project' }] }),
-}));
-vi.mock('../contexts/NavigationContext', () => ({
-  useNavigationActions: () => ({ setLayout }),
-}));
-vi.mock('@kontourai/station-sdk', () => ({
-  useProjectLayoutsQuery: (slug: string) => ({
-    data:
-      slug === 'demo'
-        ? [
-            { slug: 'coding', name: 'Coding' },
-            { slug: 'tasks', name: 'Tasks' },
-          ]
-        : [],
-    refetch: vi.fn(),
-  }),
 }));
 
 let productName = 'Station';
@@ -145,11 +129,12 @@ describe('Header chrome accessibility', () => {
   });
 });
 
-test('the header displays the project name while layout navigation retains its slug', () => {
+test('the header names the Project and opens its Overview by slug', () => {
   breadcrumb = { projectSlug: 'demo', layoutSlug: 'tasks' };
   render(<Header onNavigate={onNavigate} />);
-  expect(screen.getByRole('link', { name: 'Demo Project' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Switch layout' }));
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Coding' }));
-  expect(setLayout).toHaveBeenCalledWith('demo', 'coding');
+  fireEvent.click(screen.getByRole('link', { name: 'Demo Project' }));
+  expect(onNavigate).toHaveBeenLastCalledWith({
+    type: 'project',
+    slug: 'demo',
+  });
 });

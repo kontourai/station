@@ -299,23 +299,6 @@ test('project settings remain usable above the dock at phone and desktop widths 
         else
           await page.getByRole('link', { name: 'Agents', exact: true }).click();
         expect(await name.isVisible()).toBe(false);
-        if (width <= 768)
-          await page
-            .getByLabel('Project settings section', { exact: true })
-            .selectOption('overview');
-        else
-          await page
-            .getByRole('link', {
-              name: 'Overview and notifications',
-              exact: true,
-            })
-            .click();
-        await page
-          .getByRole('combobox', { name: 'Notify me', exact: true })
-          .selectOption('all');
-        expect(
-          await page.locator('html').getAttribute('data-fixture-notification'),
-        ).toBe('all');
         expect(await save.isVisible()).toBe(true);
         await page.getByRole('button', { name: 'Back to project' }).click();
         const discardDraft = page.getByRole('dialog', {
@@ -354,14 +337,6 @@ test('project settings remain usable above the dock at phone and desktop widths 
         ).toBe(true);
         await page.screenshot({ path: `${out}/agents-${width}-${theme}.png` });
         for (const [key, sectionName, labels] of [
-          [
-            'overview',
-            'Overview and notifications',
-            [
-              ['Resolve idle Tasks', /Moves an Idle Task to Resolved/],
-              ['Notify me', /Nothing is sent to a device/],
-            ],
-          ],
           [
             'new-chat',
             'New chats',

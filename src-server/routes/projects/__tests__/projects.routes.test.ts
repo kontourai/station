@@ -2319,7 +2319,7 @@ describe('Project Routes', () => {
     );
   });
 
-  test('GET /layouts/available projects the shared Coding, Tasks, and Session Board starters', async () => {
+  test('GET /layouts/available offers Tasks and Session Board and omits the retired starters', async () => {
     const app = createProjectRoutes(
       createMockProjectService() as any,
       createMockStorageAdapter() as any,
@@ -2330,15 +2330,9 @@ describe('Project Routes', () => {
     const body = await json(response);
 
     expect(response.status).toBe(200);
-    expect(
-      body.data.find((layout: any) => layout.id === 'builtin:coding'),
-    ).toMatchObject({
-      source: 'builtin',
-      name: 'Coding',
-      slug: 'coding',
-      type: 'coding',
-      lifecycle: { state: 'installed' },
-    });
+    const ids = body.data.map((layout: { id: string }) => layout.id);
+    expect(ids).not.toContain('builtin:coding');
+    expect(ids).not.toContain('builtin:review');
     expect(
       body.data.find((layout: any) => layout.id === 'builtin:tasks'),
     ).toMatchObject({

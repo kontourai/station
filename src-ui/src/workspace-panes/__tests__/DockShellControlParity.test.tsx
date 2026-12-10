@@ -39,6 +39,11 @@ import {
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { RegionPaneHost } from '../RegionPaneHost';
 
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
+}));
+
 vi.mock('../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://test.local' }),
 }));

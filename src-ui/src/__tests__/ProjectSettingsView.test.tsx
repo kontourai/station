@@ -1597,7 +1597,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     // #5069: the confirmation counts what Delete removes and keeps.
     const dialog = screen.getByRole('alertdialog').textContent;
     expect(dialog).toContain('Removes');
-    expect(dialog).toContain('Project settings, 1 Layout');
+    expect(dialog).toContain('Project settings, saved views');
     expect(dialog).toContain(
       'Keeps0 Tasks, 0 chats, the repository checkout, pushed branches and pull requests',
     );

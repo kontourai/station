@@ -608,7 +608,7 @@ describe('region model', () => {
       }),
       expect.objectContaining({
         id: 'coding:diff',
-        title: 'Diff',
+        title: 'Changes',
         icon: 'diff',
         regions: ['left', 'right', 'bottom'],
         defaultRegion: 'right',

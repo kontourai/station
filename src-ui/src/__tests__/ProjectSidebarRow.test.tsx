@@ -76,17 +76,25 @@ describe('ProjectSidebarRow', () => {
       isActive: boolean;
       activeLayout: string | null;
     }) => {
-      layoutsQueryMock.mockReturnValue({ data: [] });
+      layoutsQueryMock.mockReturnValue({
+        data: [{ id: 'view-a', slug: 'triage', name: 'Triage', type: 'tasks' }],
+      });
       render(
         <ProjectSidebarRow project={project} collapsed={false} {...props} />,
       );
     };
 
-    test('the row of the project whose own page is open is the current page', () => {
+    test('the expanded Project marks Overview current on its own page', async () => {
       route.pathname = '/projects/demo';
       renderRow({ isActive: true, activeLayout: null });
 
-      expect(workspaceButton().getAttribute('aria-current')).toBe('page');
+      expect(workspaceButton().getAttribute('aria-current')).toBeNull();
+      expect(
+        await screen.findByRole('button', {
+          name: 'Overview',
+          current: 'page',
+        }),
+      ).toBeTruthy();
     });
 
     test('another project is not', () => {
@@ -95,14 +103,17 @@ describe('ProjectSidebarRow', () => {
       expect(workspaceButton().getAttribute('aria-current')).toBeNull();
     });
 
-    test('inside one of its views the view is current, not the row', () => {
-      route.pathname = '/projects/demo/layouts/code';
-      renderRow({ isActive: true, activeLayout: 'code' });
+    test('the expanded Project marks its open view current', async () => {
+      route.pathname = '/projects/demo/layouts/triage';
+      renderRow({ isActive: true, activeLayout: 'triage' });
 
       expect(workspaceButton().getAttribute('aria-current')).toBeNull();
+      expect(
+        await screen.findByRole('button', { name: 'Triage', current: 'page' }),
+      ).toBeTruthy();
     });
 
-    test('a project whose slug is session-board keeps the row on its own page', () => {
+    test('a Project named session-board still marks its Overview current', async () => {
       layoutsQueryMock.mockReturnValue({ data: [] });
       route.pathname = '/projects/session-board';
       render(
@@ -118,7 +129,13 @@ describe('ProjectSidebarRow', () => {
         screen
           .getByRole('button', { name: 'Board Club' })
           .getAttribute('aria-current'),
-      ).toBe('page');
+      ).toBeNull();
+      expect(
+        await screen.findByRole('button', {
+          name: 'Overview',
+          current: 'page',
+        }),
+      ).toBeTruthy();
     });
 
     test('on its Session Board the Board is current, not the row', () => {

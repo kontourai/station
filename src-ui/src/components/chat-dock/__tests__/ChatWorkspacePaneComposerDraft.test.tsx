@@ -2177,7 +2177,7 @@ test.each([false, true])(
       }),
     );
     try {
-      navigationStore.setLayout('pulse', 'coding');
+      navigationStore.setLayout('pulse', 'workbench');
       navigationStore.setActiveChat('chat-a');
       // Entering Pulse's workspace chose Pulse for new chats.
       expect(deviceSettingsStore.get('chatDockProjectSlug')).toBe('pulse');
