@@ -390,7 +390,7 @@ export function RequestInspectionDialog({
               </dl>
             </details>
             {result.requiresAnswers ? (
-              <p>Answer the agent’s questions in the chat.</p>
+              <p>Respond to this request in the chat.</p>
             ) : !result.canRespond ? (
               <p role="status">This chat can’t answer the request right now.</p>
             ) : capacityReached ? (

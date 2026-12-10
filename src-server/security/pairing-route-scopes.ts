@@ -2609,6 +2609,15 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
   },
+  // Quota reports account data and can start the engine with a stored credential.
+  {
+    id: '/api/connections/:id/quota:manage',
+    method: '*',
+    prefix: '/api/connections/:id/quota',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
   // archive#3549: enrolment. Same tier as its two neighbours above, and for a
   // sharper reason than either: it names a filesystem path inside Station's
   // profile store and the exact command that will write a credential into it.
@@ -4690,7 +4699,6 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'POST', path: '/api/connections' },
     { method: 'DELETE', path: '/api/connections/:id' },
     { method: 'GET', path: '/api/connections/:id' },
-    { method: 'GET', path: '/api/connections/:id/quota' },
     { method: 'PUT', path: '/api/connections/:id' },
     { method: 'POST', path: '/api/connections/:id/smoke' },
     { method: 'POST', path: '/api/connections/:id/test' },

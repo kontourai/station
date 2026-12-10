@@ -174,7 +174,7 @@ function ExactRequestDecisionRow({
     if (result.requiresAnswers) {
       state = (
         <p className="exact-request__note">
-          Answer the agent's questions in the chat.
+          Respond to this request in the chat.
         </p>
       );
     } else if (!result.canRespond || !answer.answerAllowed) {

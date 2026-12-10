@@ -372,7 +372,7 @@ test('a harness question opens its session instead of offering an empty approval
   );
   mount();
   expect(
-    await screen.findByText('Answer the agent’s questions in the chat.'),
+    await screen.findByText('Respond to this request in the chat.'),
   ).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Allow|Approve/ })).toBeNull();
 });

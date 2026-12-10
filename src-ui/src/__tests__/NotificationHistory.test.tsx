@@ -637,7 +637,7 @@ test.each([
   [
     'form',
     { ...inspected, requiresAnswers: true },
-    "Answer the agent's questions in the chat.",
+    'Respond to this request in the chat.',
   ],
   [
     'stale',

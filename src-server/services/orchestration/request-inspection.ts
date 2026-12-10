@@ -10,7 +10,10 @@ import {
 } from '@kontourai/station-contracts/runtime-event-content';
 import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
 import { displayMultilineText } from '@kontourai/station-shared/display-text';
-import { inputRequestFromRequestEvent } from '@kontourai/station-shared/input-request';
+import {
+  inputRequestUrlFromRequestEvent,
+  isCardAnsweredRequestEvent,
+} from '@kontourai/station-shared/input-request';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
 import { toolRequestFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import type { EventStore } from './event-store.js';
@@ -215,7 +218,7 @@ export function inspectRequestEvent(
     ...(decisionBody ? { decisionBody } : {}),
     ...(event.guardianReason ? { guardianReason: event.guardianReason } : {}),
     openedAt: event.createdAt,
-    ...(inputRequestFromRequestEvent(event) ? { requiresAnswers: true } : {}),
+    ...(isCardAnsweredRequestEvent(event) ? { requiresAnswers: true } : {}),
   };
 }
 
@@ -246,6 +249,7 @@ export function readCurrentInputRequest(
   store: Pick<EventStore, 'readCurrentRequestEvent'> | undefined,
   reference: AttentionRequestReference,
   provider?: string,
+  options?: { includeLink: boolean },
 ): RequestOpenedEvent | null {
   if (!store) return null;
   try {
@@ -265,7 +269,8 @@ export function readCurrentInputRequest(
       event.requestId !== reference.requestId ||
       event.provider !== current.event.provider ||
       (provider !== undefined && event.provider !== provider) ||
-      !inputRequestReference(event, reference.threadId)
+      (!inputRequestReference(event, reference.threadId) &&
+        !(options?.includeLink && inputRequestUrlFromRequestEvent(event)))
     )
       return null;
     return event;
