@@ -4,6 +4,7 @@ import type {
   WorktreeOutputSettlement,
   WorktreeOutputSettlementEvidence,
 } from '@kontourai/station-contracts/workspace-isolation';
+import { ensureWorktreeCleanupPreservationReasons } from '../../domain/migrations/029-worktree-output-settlements.js';
 import type { SqliteDatabase } from './sqlite-database.js';
 
 /** A record as stored: the public shape plus its request's digest. */
@@ -126,6 +127,7 @@ function fromRow(row: Row): StoredWorktreeOutputSettlement {
 export function createSqliteWorktreeOutputSettlementStore(
   db: SqliteDatabase,
 ): WorktreeOutputSettlementStore {
+  ensureWorktreeCleanupPreservationReasons(db);
   const transaction = <T>(run: () => T): T => {
     db.exec('BEGIN IMMEDIATE');
     try {

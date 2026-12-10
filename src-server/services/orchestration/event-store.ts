@@ -206,7 +206,6 @@ import { ensureConversationHistoryTitleSourceColumn } from '../../domain/migrati
 import { migrateContextSummaryBoundaries } from '../../domain/migrations/026-context-summary-boundaries.js';
 import { TASK_WRITE_BACK_MIGRATION } from '../../domain/migrations/026-task-write-back.js';
 import {
-  ensureWorktreeCleanupPreservationReasons,
   ensureWorktreeOutputSettlementOwnerColumn,
   WORKTREE_OUTPUT_SETTLEMENTS_MIGRATION,
 } from '../../domain/migrations/029-worktree-output-settlements.js';
@@ -3491,7 +3490,6 @@ export class EventStore {
       // #4771: what became of each worktree Session's output.
       this.db.exec(WORKTREE_OUTPUT_SETTLEMENTS_MIGRATION);
       ensureWorktreeOutputSettlementOwnerColumn(this.db);
-      ensureWorktreeCleanupPreservationReasons(this.db);
       this.db.exec(EVENT_CONTENT_MIGRATION);
       this.db.exec(CONVERSATION_RETENTION_SCHEMA);
       this.sweepOrphanedEventContent();
