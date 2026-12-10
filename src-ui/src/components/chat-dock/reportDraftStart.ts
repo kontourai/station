@@ -317,9 +317,10 @@ export function reportDraftStart({
       if (!another || firstFinished) throw error;
       finish('keep-current');
       const text = describeStationFailure(error, getConnection()).body;
-      const visible = ownsDraft() && paneOpen();
-      if (ownsDraft()) another.onResult('not-sent', { text }, visible);
-      if (!visible) showFirstNotice({ message: text, tone: 'warning' });
+      const current = ownsDraft();
+      const visible = current && paneOpen();
+      if (current) another.onResult('not-sent', { text }, visible);
+      if (!visible) upsertToast({ message: text, tone: 'warning' });
     },
     finish: () => {
       if (!firstFinished) finish('keep-current');

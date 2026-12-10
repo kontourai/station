@@ -905,6 +905,30 @@ test('a thrown start unlocks the described setup and Project controls', async ()
   await act(async () => answer(0, 'worktree'));
 });
 
+test('a collapsed dock reports a thrown several-model start once', async () => {
+  fixture.sendAnother = true;
+  await selectSeveral();
+  const throwingOpen = vi
+    .spyOn(activeChatsStore, 'initChat')
+    .mockImplementationOnce(() => {
+      throw new Error('The chat could not open.');
+    });
+  onTestFinished(() => throwingOpen.mockRestore());
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Send and start another' }),
+  );
+  act(() => navigationStore.setDockState(false, false));
+  await waitFor(() => expect(toastStore.getSnapshot()).toHaveLength(1));
+  expect(toastStore.getSnapshot()[0].type).toBe('warning');
+  expect(starts).toHaveLength(0);
+  expect(fixture.backgroundMounted.size).toBe(0);
+  act(() => navigationStore.setDockState(true, false));
+  expect(draftField().value).toBe(message);
+  expect(screen.getByRole('status', { name: 'Start result' }).textContent).toBe(
+    '',
+  );
+});
+
 async function holdFileStart(background: boolean) {
   fixture.sendAnother = background;
   fixture.preview = background;
@@ -981,8 +1005,11 @@ test('Enter cannot send before the receiving chat has read its attachment', asyn
     field.focus();
     fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true });
   });
-  expect(field.value).toBe(message);
+  await waitFor(() =>
+    expect(field.value === message || starts.length > 0).toBe(true),
+  );
   expect(starts).toHaveLength(0);
+  expect(field.value).toBe(message);
   releaseRead?.();
   await waitFor(() => expect(finishFileRead).toBeTypeOf('function'));
   await act(async () => finishFileRead?.());
