@@ -204,7 +204,16 @@ describe('Task worktree removal races (#4507)', () => {
   test('a ref recreated after deletion has its own kept reason and retains the new tip', async () => {
     const { repo, metadata } = await taskWorktree();
     const ref = `refs/heads/${metadata.branch}`;
-    const tip = git(repo, 'rev-parse', 'HEAD').trim();
+    const tree = git(repo, 'rev-parse', 'HEAD^{tree}').trim();
+    const tip = git(
+      repo,
+      'commit-tree',
+      tree,
+      '-p',
+      'HEAD',
+      '-m',
+      'recreated ref tip',
+    ).trim();
     const real = new SpawnGitCommandRunner();
     const service = new WorktreeProvisioningService({
       run: async (args, options) => {
