@@ -108,7 +108,11 @@ export function usePluginWorkLanes(): (
     [sessions, inventory, projects].some(({ error }) =>
       isStationReadAccessRefusal(error),
     ) ||
-    sources.some(({ error }) => error instanceof StationRequestAuthorityError);
+    sources.some(
+      ({ error }) =>
+        error instanceof StationRequestAuthorityError ||
+        (isStationReadAccessRefusal(error) && error.status === 401),
+    );
   const loading = sources.some(
     ({ isPending, isPaused }) => isPending && !isPaused,
   );
@@ -208,7 +212,7 @@ export function usePluginWorkLanes(): (
               ? repositories.get(item.projectSlug)
               : undefined;
           const diff = fact?.observedWorkspace?.diffStat;
-          const status = workStatus(item, now, fact, lastKnown);
+          const status = workStatus(item, now, fact, state === 'last-known');
           threads.push({
             id: item.id,
             lane:
@@ -254,7 +258,6 @@ export function usePluginWorkLanes(): (
       observedSessionIds,
       inventoryById,
       repositories,
-      lastKnown,
       observedAt,
     ],
   );
