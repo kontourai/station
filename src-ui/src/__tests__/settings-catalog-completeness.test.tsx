@@ -103,6 +103,7 @@ vi.mock('@kontourai/station-sdk', async () => {
       isPending: false,
     }),
     usePairedDevicesQuery: () => ({ data: [] }),
+    useAgentsQuery: () => ({ data: [] }),
     useAutomationSources: () => ({
       data: { configurationFingerprint: 'f'.repeat(64), sources: [] },
     }),

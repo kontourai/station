@@ -40,6 +40,15 @@ Clearing recents keeps the other preferences. Model picker preferences sync
 when account preferences are available. If previous choices are saved on this
 device, review them through **Import previous preferences**.
 
+In **Settings → Permissions**, **How it is set up now** shows saved approval
+settings and the order Station uses for a new chat. Turn on **Preview approval
+modes** in Feature previews to try an example. Use **Change settings** to set
+the Station default or open the settings that own an engine, Project or Agent
+exception. **Rules by agent** shows where each adapter can honor always-allowed
+rules. With the Autopilot preview on, start or stop chat-specific Autopilot from
+the Permissions chip in a running chat. Manage grants across chats under
+**Guard rails and safety**.
+
 **Text size**, **Interface font** and **Code font** are on the **Appearance**
 page, next to Density. They are saved on this device only, so a font you have
 installed here is not assumed on another device. See
@@ -290,6 +299,7 @@ only when this Station's build can run it; if none is, the section says
 | `automation-steps` | Automation steps | Lets a GitHub automation rule run in steps and wait for your answer between them. The question shows in Needs you and on the Task. Needs an Agent that runs on Station's own engine with a model from an Ollama or Amazon Bedrock provider. In a rule in steps that Agent answers in text and cannot use tools: it can draft, summarise and ask, and cannot change files or run commands. | Each step can spend model tokens under the rule's one budget. Needs GitHub automation actions. Turning it off stops runs that are waiting and holds stepped rules; it does not delete them. |
 | `isolated-github-repairs` | Isolated GitHub repairs | Runs explicitly granted GitHub repairs in Docker, retaining a Task and exact proposal for operator review. | Can spend provider credits. Separate single-use publication grants open drafts only; audit and cleanup remain available when disabled. |
 | `session-goals` | Session goals | Adds engine Goal inspection and paused-objective editing to Chat settings. | The current Codex adapter supports read, save paused, pause and clear; Muse on `muse serve` supports read, pause and clear and reports no token or time figures. Activation and Station-managed goal loops are unavailable; reads do not start an engine. |
+| `permissions-preview` | Preview approval modes | In **Settings → Permissions**, choose a Project, Agent, or engine to see which saved approval mode a new chat would request and where it comes from. | Uses existing settings reads. Preview changes no settings and starts no chat. |
 | `coordinator-session` | Coordinator chat | Lets you make one chat your personal agent ([Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md)), shown on Home and woken when work you can read needs you, fails or finishes. | Each wake is a model call. On an engine with Station tools it acts with your permissions. Turning it off keeps your choice of chat; nothing is woken and queued updates are not sent. |
 | `standing-agents` | Standing Agents | Set up named agents with their own chats, memory notes, and routines. Choose a template and review a proposal before creating an agent. | Starting the home chat and running routines can use model credits. New routines start paused. Turning the preview off prevents new routine turns and keeps your settings and chats. |
 | `coordinator-picture` | Coordinator working picture | Lets the designated coordinator keep short notes about readable work, shown on Home. | Needs Coordinator chat. Notes can contain work details; access to each source is rechecked. Finished notes expire after seven days. |

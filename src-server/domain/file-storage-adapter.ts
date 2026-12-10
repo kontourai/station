@@ -159,6 +159,8 @@ export class FileStorageAdapter implements IStorageAdapter {
           hasKnowledge: hasLocalKnowledgeMetadata(this.projectHomeDir, name),
           defaultProviderId:
             withoutLockedProjectOverrides(config).defaultProviderId,
+          defaultApprovalMode: config.defaultApprovalMode,
+          defaultApprovalModeSelection: config.defaultApprovalModeSelection,
           ...(config.position !== undefined
             ? { position: config.position }
             : {}),

@@ -2102,6 +2102,12 @@ export class StationRuntime {
         projectHomeDir,
         this.logger,
       );
+      this.featurePreviews.bind({
+        id: 'permissions-preview',
+        label: 'Preview approval modes',
+        description:
+          'See which saved approval mode a new chat would start with.',
+      });
       if (
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()

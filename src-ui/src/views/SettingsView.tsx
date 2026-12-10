@@ -83,9 +83,7 @@ import { AccountSharingSection } from './settings/AccountSharingSection';
 import { AgentDefaultsSection } from './settings/AgentDefaultsSection';
 import { AnswerSharesSection } from './settings/AnswerSharesSection';
 import { AutomationsSection } from './settings/AutomationsSection';
-import { AutopilotGrantSettings } from './settings/AutopilotGrantSettings';
 import { BrowserDevicesSection } from './settings/BrowserDevicesSection';
-import { DelegationGrantSettings } from './settings/DelegationGrantSettings';
 import { DeviceHostsSection } from './settings/DeviceHostsSection';
 import { downloadDiagnosticsBundle } from './settings/diagnostics-download';
 import { EnvironmentStatus } from './settings/EnvironmentStatus';
@@ -97,6 +95,7 @@ import { ModelPickerPreferencesRow } from './settings/ModelPickerPreferencesRow'
 import { OfflineReadingSection } from './settings/OfflineReadingSection';
 import { OpenAppearanceButton } from './settings/OpenAppearanceButton';
 import { PairingSection } from './settings/PairingSection';
+import { PermissionsSettings } from './settings/PermissionsSettings';
 import { PluginVisibilitySection } from './settings/PluginVisibilitySection';
 import {
   buildProjectOverrideUpdate,
@@ -1186,8 +1185,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             than one of them, and the sentence beside it names exactly what a
             project may override — the selector governs attribution for the
             whole page, but only these settings are a project's to change. */}
-            {(sectionVisible('agent-runs') ||
-              sectionVisible('permissions')) && (
+            {sectionVisible('agent-runs') && (
               <div className="settings__project-scope">
                 <label
                   className="settings__project-scope-label"
@@ -1313,8 +1311,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   workload-budget-settings Feature Preview; workloads Station
                   couldn't stop show either way. */}
                     <WorkloadBudgetSettings />
-                    <DelegationGrantSettings />
-                    <AutopilotGrantSettings />
                   </EnvironmentStatus>
                 )}
 
@@ -1513,14 +1509,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 </div>
 
                 {sectionVisible('permissions') && (
-                  <StationConfigSection
-                    section="permissions"
-                    icon="◆"
+                  <PermissionsSettings
                     config={config}
-                    provenance={provenance}
+                    savedConfig={savedConfig}
+                    provenance={stationProvenance}
                     onChange={setConfig}
-                    containerScope="station"
-                    projectOverride={projectOverride}
+                    projects={projects ?? []}
                   />
                 )}
 
