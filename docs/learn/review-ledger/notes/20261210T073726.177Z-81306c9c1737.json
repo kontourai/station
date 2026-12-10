@@ -1,0 +1,7 @@
+{
+  "revision": "f36cd3711a6cd5038ea2f36a225b5d93eca9e7b6",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the connection.ts change: hasConfigurableEngineProgram now calls Object.prototype.hasOwnProperty.call instead of Object.hasOwn so packages built against an older lib typecheck. It answers the same question for the same four engine ids, so nothing this page says about config.binaryPath, the program order, the 404 feature_preview_disabled, or the command permission changes.","inputs":["docs/reference/api.md","packages/contracts/src/connection.ts"]}
+  ]
+}

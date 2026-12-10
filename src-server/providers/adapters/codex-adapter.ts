@@ -51,10 +51,11 @@ import {
   ConfinementRefusedError,
   observedConfinementRecord,
 } from '../../security/confinement/confinement-provider.js';
+import { managedEnginePrerequisites } from '../../security/managed-engine-limits.js';
 import {
-  managedEngineBinaryPath,
-  managedEnginePrerequisites,
-} from '../../security/managed-engine-limits.js';
+  engineProgramPrerequisite,
+  resolveEngineProgram,
+} from '../../services/connections/engine-program.js';
 import type { engineProxyLaunch } from '../../services/connections/engine-proxy-routing.js';
 import { engineSpawnTmpDirPath } from '../../services/infra/engine-spawn-tmpdir.js';
 import { prepareManagedEngineWorkspace } from '../../services/infra/managed-engine-workspace.js';
@@ -252,6 +253,7 @@ interface CodexAdapterOptions {
     appHomeEnv?: Record<string, string>,
     extraArgs?: string[],
     tmpDir?: string,
+    binaryPath?: unknown,
   ) => ReturnType<typeof createCodexProcess>;
   now?: () => Date;
   /**
@@ -1117,11 +1119,9 @@ export class CodexAdapter implements ProviderAdapterShape {
 
   private readonly transport: CodexAdapterTransport;
   readonly goals: CodexGoals;
-  private readonly processFactory: (
-    appHomeEnv?: Record<string, string>,
-    extraArgs?: string[],
-    tmpDir?: string,
-  ) => ReturnType<typeof createCodexProcess>;
+  private readonly processFactory: NonNullable<
+    CodexAdapterOptions['processFactory']
+  >;
   private readonly now: () => Date;
   private modelCatalogCache: {
     value: ProviderAdapterModelCatalog;
@@ -1147,9 +1147,15 @@ export class CodexAdapter implements ProviderAdapterShape {
   constructor(private readonly options: CodexAdapterOptions = {}) {
     // The binary a session spawn resolves (`spawnCodexProcess`).
     this.toolFamilyQualification = new CodexToolFamilyQualification(
-      () =>
-        managedEngineBinaryPath('codex') ??
-        (options.findBinary ?? findCliBinary)(CODEX_CLI_COMMAND),
+      async () => {
+        const program = resolveEngineProgram(
+          'codex',
+          await this.resolveConnectionLaunch(),
+        );
+        return program.command
+          ? (options.findBinary ?? findCliBinary)(program.command)
+          : null;
+      },
       (command, args) => (options.runCommand ?? runCliCommand)(command, args),
       () => this.now().getTime(),
     );
@@ -1157,8 +1163,8 @@ export class CodexAdapter implements ProviderAdapterShape {
       this.continuity.nativeReturn = 'same-binding';
     this.processFactory =
       options.processFactory ??
-      ((env, extraArgs, tmpDir) =>
-        createCodexProcess(undefined, env, extraArgs, tmpDir));
+      ((env, extraArgs, tmpDir, binaryPath) =>
+        createCodexProcess(undefined, env, extraArgs, tmpDir, binaryPath));
     this.now = options.now ?? (() => new Date());
     this.transport = new CodexAdapterTransport(
       this.now,
@@ -1248,6 +1254,9 @@ export class CodexAdapter implements ProviderAdapterShape {
       'Codex',
     );
     if (managed) return managed;
+    const launch = await this.resolveConnectionLaunch();
+    const program = resolveEngineProgram('codex', launch);
+    const programOptions = engineProgramPrerequisite(program);
     // An engine that is not added and turned on is only looked for on the
     // path, and its sign-in is read from the credential file in the home the
     // connection would use, as the Accounts read does. `codex login status`
@@ -1257,11 +1266,11 @@ export class CodexAdapter implements ProviderAdapterShape {
     if (options?.detectOnly)
       return buildCliRuntimePrerequisites({
         command: CODEX_CLI_COMMAND,
+        ...programOptions,
         displayName: 'Codex',
         versionArgs: ['--version'],
         detectOnly: true,
         detectAuthStateFromFiles: async (): Promise<CliAuthState> => {
-          const launch = await this.resolveConnectionLaunch();
           // A proxy-routed connection authenticates with the route's key.
           if (launch.route) return 'authenticated';
           const home = defaultCodexGlobalConfigDir({
@@ -1286,11 +1295,11 @@ export class CodexAdapter implements ProviderAdapterShape {
     // Resolve the LAUNCH, not just the env: the route is part of the answer
     // for a proxy-routed connection (see the `detectAuthState` comment below),
     // and only the launch resolves it.
-    const launch = await this.resolveConnectionLaunch();
     const connectionEnv = launch.env;
     const runCommand = this.options.runCommand ?? runCliCommand;
     const prerequisites = await buildCliRuntimePrerequisites({
       command: CODEX_CLI_COMMAND,
+      ...programOptions,
       displayName: 'Codex',
       versionArgs: ['--version'],
       authArgs: ['login', 'status'],
@@ -1325,10 +1334,9 @@ export class CodexAdapter implements ProviderAdapterShape {
       // a proxy route, keep the plain probe under the connection env, where
       // a configured configHome (→ CODEX_HOME) is the account it reports on.
       detectAuthState: async () => {
-        const launch = await this.resolveConnectionLaunch();
         if (launch.route) return 'authenticated';
         const result = await runCommand(
-          'codex',
+          program.command,
           ['login', 'status'],
           options?.signal,
           launch.env,
@@ -1395,9 +1403,7 @@ export class CodexAdapter implements ProviderAdapterShape {
       const quotaEnv = appHomeEnv
         ? { ...connectionEnvForQuota, ...appHomeEnv }
         : connectionEnvForQuota;
-      processHandle = quotaLaunch.args.length
-        ? this.processFactory(quotaEnv, quotaLaunch.args)
-        : this.processFactory(quotaEnv);
+      processHandle = this.createConnectionProcess(quotaLaunch, quotaEnv);
       detachStdout = onNdjsonLines(processHandle.stdout, (line) => {
         let message: any;
         try {
@@ -1718,12 +1724,10 @@ export class CodexAdapter implements ProviderAdapterShape {
     // pin above) — profile homes are per-account credential state, the
     // connection env is connection-level routing.
     const connectionLaunch = await this.resolveConnectionLaunch();
-    const connectionEnv = connectionLaunch.env;
-    const processHandle = connectionLaunch.args.length
-      ? this.processFactory(connectionEnv, connectionLaunch.args)
-      : connectionEnv
-        ? this.processFactory(connectionEnv)
-        : this.processFactory();
+    const processHandle = this.createConnectionProcess(
+      connectionLaunch,
+      connectionLaunch.env,
+    );
     let termination: Promise<void> | null = null;
     const terminate = () => {
       termination ??= terminateCodexProcess(processHandle);
@@ -2080,14 +2084,13 @@ export class CodexAdapter implements ProviderAdapterShape {
     const externalThreadId = `codex-maintenance:${crypto.randomUUID()}`;
     // station#2072: routing keys ride this maintenance child; the source
     // home always owns CODEX_HOME (same precedence as the session spawn).
-    const connectionEnvForMaintenance = await this.resolveConnectionEnv();
+    const launch = await this.resolveConnectionLaunch();
     const record = createCodexSessionRecord({
       externalThreadId,
-      process: this.processFactory({
-        ...connectionEnvForMaintenance,
-        ...sourceHomeEnv,
-        CODEX_HOME: sourceHome,
-      }),
+      process: this.createConnectionProcess(
+        { ...launch, args: [] },
+        { ...launch.env, ...sourceHomeEnv, CODEX_HOME: sourceHome },
+      ),
       provider: this.provider,
       threadId: externalThreadId,
       model: '',
@@ -2485,16 +2488,18 @@ export class CodexAdapter implements ProviderAdapterShape {
     };
     // Without a session folder the call is exactly the two-argument one
     // the workload change made.
-    const processHandle = sessionTmpDir
-      ? this.processFactory(
-          sessionSpawnEnv,
-          spawnArgs.length ? spawnArgs : undefined,
-          sessionTmpDir,
-        )
-      : this.processFactory(
-          sessionSpawnEnv,
-          spawnArgs.length ? spawnArgs : undefined,
-        );
+    const extraArgs = spawnArgs.length ? spawnArgs : undefined;
+    const processHandle =
+      connectionLaunch.binaryPath !== undefined
+        ? this.processFactory(
+            sessionSpawnEnv,
+            extraArgs,
+            sessionTmpDir,
+            connectionLaunch.binaryPath,
+          )
+        : sessionTmpDir
+          ? this.processFactory(sessionSpawnEnv, extraArgs, sessionTmpDir)
+          : this.processFactory(sessionSpawnEnv, extraArgs);
     const record = createCodexSessionRecord({
       externalThreadId: input.threadId,
       process: processHandle,
@@ -3529,6 +3534,22 @@ export class CodexAdapter implements ProviderAdapterShape {
    * block a spawn (the credential-profile branch of `resolveAppHomeEnv`
    * above stays the only fail-closed one).
    */
+  private createConnectionProcess(
+    launch: ReturnType<typeof engineProxyLaunch>,
+    env: Record<string, string> | undefined,
+  ): ReturnType<typeof createCodexProcess> {
+    if (launch.binaryPath !== undefined)
+      return this.processFactory(
+        env,
+        launch.args.length ? launch.args : undefined,
+        undefined,
+        launch.binaryPath,
+      );
+    if (launch.args.length) return this.processFactory(env, launch.args);
+    if (env) return this.processFactory(env);
+    return this.processFactory();
+  }
+
   private async resolveConnectionLaunch(
     guard?: ConnectionLaunchGuard,
   ): Promise<ReturnType<typeof engineProxyLaunch>> {

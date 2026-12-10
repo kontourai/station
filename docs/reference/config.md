@@ -55,6 +55,13 @@ A [managed policy](../guides/managed-policy.md#pinned-launch-fields) that locks
 the engine's environment stops `proxyConnectionId`, `env` and `configHome` from
 being applied.
 
+Claude Code, Codex, Muse Code and GitHub Copilot SDK can set
+`agentConnections.<engine>.config.binaryPath` to a full path on the Station
+host. A locked organization pin wins, followed by this path, then an unlocked
+pin, then automatic discovery. Choosing a program is the `engine-launch-settings`
+Feature Preview: with it off, changing `binaryPath` through `PUT /config/app`
+returns 404 `feature_preview_disabled`, and a saved path keeps working. See [engine program and environment settings](../guides/connections.md#choose-the-program-and-manage-environment-values).
+
 ## app.json
 
 **Location:** `<STATION_HOME>/config/app.json`

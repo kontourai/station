@@ -3923,13 +3923,36 @@ field under `agentConnections.<engine>.config`. A save may send those names
 back to retain their saved values. Entries supplied in `config.env` replace
 the corresponding values, including an empty string to mask an inherited
 variable. Omit a name from both fields to remove it. While a save retains any
-value via `envConfigured`, it may keep unchanged environment entries or remove
-entries. Adding or changing an entry, changing the engine type, or changing the
-proxy, configuration home, effective app-home selection, or a sign-in home
-selector in the environment requires supplying
-every environment value to keep. A configured name Station cannot recover
+value via `envConfigured`, it may add or replace credential-named entries
+such as `OPENAI_API_KEY` or `ANTHROPIC_AUTH_TOKEN` and remove ordinary variables.
+Other additions and replacements, routing or execution variable removals, and
+changes to the engine type, proxy, program, configuration home, effective
+app-home selection, or sign-in home selector require supplying every
+environment value to keep. A configured name Station cannot recover
 refuses the save. Changes to the sign-in namespace require engine sign-in
 permission on both write routes. The settings files store the values.
+
+Claude Code, Codex, Muse Code and GitHub Copilot SDK connections expose the
+optional `config.binaryPath` setting (or `agentConnections.<engine>.config.binaryPath`
+on the app configuration route). Send a full path on the Station host or a
+path starting with `~/`. Omit the field on a whole-connection save to clear
+it. A locked organization pin wins over the connection path, which wins over an
+unlocked pin, which wins over automatic discovery. A new path with bad syntax
+returns 400; sending back the value a read returned (including the empty value
+shown for an invalid saved path) is not a change. While the
+`engine-launch-settings` Feature Preview is off, changing or clearing the
+program on either route returns 404 `feature_preview_disabled` with the preview
+id and its Settings path, and an unchanged value still passes; environment
+writes are not part of the preview. Changing the program of an
+engine with a locked pin returns 403 `managed_setting_locked`; an unlocked pin
+does not refuse it.
+
+Setting, changing or clearing the program, adding or replacing a
+variable whose name does more than supply a credential, or removing a routing
+or execution variable requires the operator or a device with
+`coding:exec` on both `PUT /api/connections/:id` and `PUT /config/app`.
+Without that permission the write returns 403 `command-not-granted` and saves
+nothing.
 
 Saved ACP connection responses use `argsConfigured` and
 `interactiveArgsConfigured` when arguments are set. For updates, an omitted or
