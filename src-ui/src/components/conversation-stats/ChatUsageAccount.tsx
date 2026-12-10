@@ -75,12 +75,12 @@ function ModelUsage({ scope, id }: { scope: ApiRequestScope; id: string }) {
   });
   const connection = models.data?.find((item) => item.id === id);
   if (models.isLoading)
-    return <Skeleton variant="line" aria-label="Reading model connection" />;
+    return <Skeleton variant="line" aria-label="Reading provider" />;
   if (models.isError)
     return (
       <ErrorState
         variant="compact"
-        title="Couldn't load model connection"
+        title="Couldn't load provider"
         action={<Button onClick={() => void models.refetch()}>Retry</Button>}
       />
     );

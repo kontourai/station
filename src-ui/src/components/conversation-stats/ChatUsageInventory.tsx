@@ -63,7 +63,7 @@ export function ChatUsageInventory({
             <div key={status}>
               <dt>{label}</dt>
               <dd>
-                {countsArePartial ? '≥' : ''}
+                {countsArePartial ? 'At least ' : ''}
                 {count.toLocaleString()}
               </dd>
             </div>

@@ -361,7 +361,9 @@ test('sparse usage keeps measured counts and derives lower-bound tool outcomes f
     screen.getByRole('region', { name: 'Tool call outcomes' }),
   );
   for (const label of ['Succeeded', 'Failed', 'Cancelled', 'No result'])
-    expect(strip.getByText(label).nextElementSibling?.textContent).toBe('≥1');
+    expect(strip.getByText(label).nextElementSibling?.textContent).toBe(
+      'At least 1',
+    );
 });
 
 test.each([false, true])(
