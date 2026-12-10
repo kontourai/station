@@ -2,8 +2,12 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
 import { Hono } from 'hono';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import {
+  ensureIntegrationInstanceId,
+  saveIntegrationConfig,
+} from '../../../domain/config-loader-storage.js';
 import { createUntrustedContentRoutes } from '../../../routes/agents/untrusted-content-routes.js';
 import { MCPToolProvenanceGeneration } from '../../../services/orchestration/mcp-tool-provenance.js';
 import { UntrustedContentLedger } from '../../../services/plugins/untrusted-content-policy.js';
@@ -25,6 +29,22 @@ vi.mock('../../../telemetry/metrics.js', () => ({
 }));
 
 const { toolDenials } = await import('../../../telemetry/metrics.js');
+
+const makeFixtureHome = trackTempDirs({ lifetime: 'file' });
+const mcpServerInstances: Record<string, string> = {};
+let fixtureHome: string;
+beforeAll(async () => {
+  fixtureHome = makeFixtureHome('station-untrusted-hook-tools-');
+  for (const id of ['mail', 'tracker']) {
+    await saveIntegrationConfig(fixtureHome, id, {
+      id,
+      kind: 'mcp',
+      transport: 'streamable-http',
+      endpoint: `https://${id}.example/mcp`,
+    });
+    mcpServerInstances[id] = await ensureIntegrationInstanceId(fixtureHome, id);
+  }
+});
 
 /**
  * #3483: the outbound-after-untrusted-content permission, through the Station
@@ -137,6 +157,7 @@ function setup(
       name: 'Assistant',
       prompt: '',
       tools: {
+        mcpServerInstances,
         autoApprove: [
           'mcp/mail/*',
           'mcp/tracker/*',
@@ -148,6 +169,7 @@ function setup(
     },
     appConfig: {},
     configLoader: {
+      getProjectHomeDir: () => fixtureHome,
       loadAgent: vi.fn(),
       loadIntegration: vi.fn(async (id: string) => {
         if (options.unreadable?.includes(id))
