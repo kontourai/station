@@ -131,17 +131,9 @@ test.describe('Project layout render storm', () => {
       await seedRenderStormRoutes(page);
       await page.goto('/projects/dev/layouts/code?chat=conv-1');
 
-      // A phone lands on the Chat page, which is its maximized dock; the
-      // detector samples a drilled-in pane, as the desktop case does. Collapse
-      // is the dock header's own control since #3144 (Chat actions keeps only
-      // Full screen / Exit full screen); it rides the same collapsed snap.
-      const dock = page.locator('#chat-dock');
-      await expect(dock).toHaveClass(/is-maximized/, { timeout: 20_000 });
-      await page
-        .getByTestId('chat-dock-mobile-header')
-        .getByRole('button', { name: 'Collapse chat' })
-        .click();
-      await expect(dock).not.toHaveClass(/is-maximized/);
+      await expect(
+        page.getByRole('region', { name: 'Chat', exact: true }),
+      ).toBeVisible();
       await selectCodingPane(page, 'Files');
       await expect(
         page.getByRole('searchbox', { name: 'Filter files', exact: true }),

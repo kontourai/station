@@ -1337,11 +1337,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
       exact: true,
     });
     const continuation = continueCard.getByRole('button', {
-      name: 'Worker task · task first home, station',
-      exact: true,
+      name: /^Worker task · task first home .+ Idle · Station Codex$/,
     });
     await expect(continuation).toBeVisible();
-    await expect(continueCard).toContainText('Codex · station');
     // With work on the page the start composer is the compact one: no
     // "Using …" caption (design round 2026-10, V1); the Agent chip names
     // what Start will use. It is the one the dock's draft opens with,
@@ -1381,8 +1379,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     const codingChat = page.getByRole('region', { name: 'Chat', exact: true });
     await expect(
       codingChat.getByRole('button', {
-        name: 'Worker task · task first home, station',
-        exact: true,
+        name: /^Worker task · task first home Station Codex Idle .+$/,
       }),
     ).toHaveAttribute('aria-current', 'true');
 
@@ -2662,10 +2659,6 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await page.evaluate(() =>
         (window as any).__setTaskFirstViewport(520, 260),
       );
-      // Delegate/Commands/Files/Task-context collapse into one grouped "+"
-      // menu (docs/design/chat-composer.md §3.2); the "+" trigger is the
-      // only persistently mounted anchor, so it — not an individual item —
-      // is what launched surfaces restore focus to on close.
       const launcherTrigger = page.getByRole('button', {
         name: 'Composer actions',
       });
@@ -2676,29 +2669,41 @@ test.describe('Task-first Home (#332, mocked)', () => {
         ).toBeVisible();
       };
 
-      await expect(launcherTrigger).toBeVisible();
-      await openActionsMenu();
-      const taskContextTrigger = page.getByRole('menuitemcheckbox', {
-        name: 'Task context',
+      const chatActionsTrigger = page.getByRole('button', {
+        name: 'Chat actions',
+        exact: true,
       });
-      const mobileFilesTrigger = page.getByRole('menuitemcheckbox', {
-        name: 'Files (1)',
+      const chatMenu = page.getByRole('menu', { name: 'Chat actions' });
+      const openChatActions = async () => {
+        await chatActionsTrigger.click();
+        await expect(chatMenu).toBeVisible();
+      };
+      const taskContextTrigger = chatMenu.getByRole('menuitemcheckbox', {
+        name: 'Task context',
+        exact: true,
+      });
+      const mobileFilesTrigger = chatMenu.getByRole('menuitemcheckbox', {
+        name: 'Changed files (1)',
+        exact: true,
       });
       const launcherItem = page.getByRole('menuitem', {
         name: 'Open command launcher',
       });
-      for (const trigger of [
-        launcherTrigger,
-        launcherItem,
-        mobileFilesTrigger,
-        taskContextTrigger,
-      ]) {
+      const expectTouchTarget = async (trigger: Locator) => {
         await expect(trigger).toBeVisible();
         const bounds = await trigger.boundingBox();
         expect(bounds).not.toBeNull();
         expect(bounds?.width ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
         expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-      }
+      };
+      await openChatActions();
+      await expectTouchTarget(chatActionsTrigger);
+      await expectTouchTarget(mobileFilesTrigger);
+      await expectTouchTarget(taskContextTrigger);
+      await page.keyboard.press('Escape');
+      await openActionsMenu();
+      await expectTouchTarget(launcherTrigger);
+      await expectTouchTarget(launcherItem);
       await launcherItem.click();
       const launcher = page.getByRole('dialog', { name: 'Command launcher' });
       await expect(launcher).toBeVisible();
@@ -2758,7 +2763,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await closeLauncher.click();
       await expect(launcher).toHaveCount(0);
       await expect(launcherTrigger).toBeFocused();
-      await openActionsMenu();
+      await openChatActions();
       await taskContextTrigger.click();
       const dialog = page.getByRole('dialog', { name: 'Task context' });
       await expect(dialog).toBeVisible();
@@ -2816,16 +2821,22 @@ test.describe('Task-first Home (#332, mocked)', () => {
       expect(geometry.documentOverflows).toBe(false);
       await page.getByRole('button', { name: 'Close task context' }).click();
       await expect(dialog).toHaveCount(0);
-      await expect(launcherTrigger).toBeFocused();
+      await expect(chatActionsTrigger).toBeFocused();
       await expect(page.locator('.chat-dock textarea')).toBeVisible();
 
-      await page.getByRole('button', { name: 'Chat actions' }).click();
-      await page
-        .getByRole('menu', { name: 'Chat actions' })
-        .getByRole('menuitem', { name: 'Full screen', exact: true })
-        .click();
+      const fullScreen = page.getByRole('button', {
+        name: 'Full screen chat',
+        exact: true,
+      });
+      const restoreSize = page.getByRole('button', {
+        name: 'Restore chat size',
+        exact: true,
+      });
+      await restoreSize.click();
+      await expect(page.locator('.chat-dock')).not.toHaveClass(/is-maximized/);
+      await fullScreen.click();
       await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
-      await openActionsMenu();
+      await openChatActions();
       await taskContextTrigger.click();
       await page.getByRole('button', { name: 'Open project context' }).click();
       await expect(dialog).toHaveCount(0);
@@ -2844,26 +2855,19 @@ test.describe('Task-first Home (#332, mocked)', () => {
       expect(projectUrl.searchParams.get('maximize')).toBeNull();
       await expect(page.locator('.chat-dock')).not.toHaveClass(/is-maximized/);
       await expect(page.locator('.chat-dock')).toHaveClass(/is-collapsed/);
-      // Collapse and expand live on the header's toggle (the actions sheet
-      // keeps only the named, reversible Full screen entry).
-      await page.getByRole('button', { name: 'Expand chat' }).click();
-      await expect(page.locator('.chat-dock')).not.toHaveClass(/is-collapsed/);
-      await page.getByRole('button', { name: 'Chat actions' }).click();
-      const dockMenu = page.getByRole('menu', { name: 'Chat actions' });
-      await expect(
-        dockMenu.getByRole('menuitem', { name: 'Full screen', exact: true }),
-      ).toBeVisible();
-      await page.keyboard.press('Escape');
-      await page.getByRole('button', { name: 'Collapse chat' }).click();
-      await expect(page.locator('.chat-dock')).toHaveClass(/is-collapsed/);
-      await page.getByRole('button', { name: 'Chat actions' }).click();
-      await page
-        .getByRole('menu', { name: 'Chat actions' })
-        .getByRole('menuitem', { name: 'Full screen', exact: true })
-        .click();
-      await expect(page.locator('.chat-dock')).not.toHaveClass(/is-collapsed/);
-      await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
-      await openActionsMenu();
+      const dock = page.locator('#chat-dock');
+      await dock.getByRole('button', { name: /^Open chat:/ }).click();
+      await expect(dock).not.toHaveClass(/is-collapsed/);
+      await expect(fullScreen).toBeVisible();
+      await dock
+        .getByRole('separator', { name: 'Resize chat dock', exact: true })
+        .press('ArrowDown');
+      await expect(dock).toHaveClass(/is-collapsed/);
+      await fullScreen.click();
+      await expect(dock).not.toHaveClass(/is-collapsed/);
+      await expect(dock).toHaveClass(/is-maximized/);
+      await expect(restoreSize).toBeVisible();
+      await openChatActions();
       await mobileFilesTrigger.click();
       const filesDialog = page.getByRole('dialog', {
         name: 'Active work files',
@@ -2873,11 +2877,10 @@ test.describe('Task-first Home (#332, mocked)', () => {
         .getByRole('button', { name: 'Open src-ui/src/App.tsx in editor' })
         .click();
       await expect(filesDialog).toHaveCount(0);
-      await expect
-        .poll(() => new URL(page.url()).pathname)
-        .toBe('/projects/station/layouts/coding');
-      expect(new URL(page.url()).searchParams.get('previewPath')).toBe(
-        'src-ui/src/App.tsx',
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === '/projects/station/layouts/coding' &&
+          url.searchParams.get('previewPath') === 'src-ui/src/App.tsx',
       );
     });
   });
@@ -3407,7 +3410,12 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
       has: page.getByRole('button', { name: 'Refresh', exact: true }),
     });
     await expect(heldRead).toBeVisible();
-    await expect(heldRead).toHaveText(/^From \d{1,2}:\d{2}\s*[AP]MRefresh$/);
+    await expect(
+      heldRead.getByText(/^From \d{1,2}:\d{2}\s*[AP]M$/),
+    ).toBeVisible();
+    await expect(
+      heldRead.getByRole('button', { name: 'Refresh', exact: true }),
+    ).toBeEnabled();
     await expect(
       recentWork.getByText(freshTitle, { exact: true }),
     ).toBeVisible();

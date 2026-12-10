@@ -309,8 +309,8 @@ async function fillCron(
   cron: [string, string, string, string, string],
 ) {
   await page
-    .getByRole('group', { name: 'Schedule type', exact: true })
-    .getByRole('button', { name: 'Cron', exact: true })
+    .getByRole('group', { name: 'Repeats', exact: true })
+    .getByRole('button', { name: 'Custom', exact: true })
     .click();
   const labels = ['minute', 'hour', 'day', 'month', 'weekday'];
   for (const [index, value] of cron.entries()) {
@@ -619,13 +619,15 @@ test.describe('Schedule Page', () => {
       exact: true,
     });
     await expect(saveChanges).toBeEnabled();
-    const savedJob = page.waitForRequest(
-      (request) =>
-        request.method() === 'PUT' &&
-        new URL(request.url()).pathname === '/scheduler/jobs/weekly-brief',
+    const saveResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        new URL(response.url()).pathname === '/scheduler/jobs/weekly-brief',
     );
     await saveChanges.press('Enter');
-    expect((await savedJob).postDataJSON()).toMatchObject({
+    const saved = await saveResponse;
+    expect(saved.ok()).toBe(true);
+    expect(saved.request().postDataJSON()).toMatchObject({
       prompt: instructions,
     });
     await expect(editDialog).toBeHidden();
