@@ -82,7 +82,8 @@ beforeEach(() => {
 });
 test('an inline reply composer can grow inside an attention card', () => {
   const style = document.createElement('style');
-  style.textContent = inputReplyStyles;
+  // jsdom has no mobile viewport. Apply the phone composer limits from index.css.
+  style.textContent = `.chat-input { max-height: 100%; overflow: hidden; }\n${inputReplyStyles}`;
   document.head.append(style);
   try {
     mount();
