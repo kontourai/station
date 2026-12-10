@@ -51,7 +51,7 @@ interface ConversationHistoryProps {
   onDelete: (sessionId: string) => void;
   onSelect: (sessionId: string) => void;
   onOpenImportedSession?: (threadId: string) => void;
-  onOpenConversation: (conversation: ConversationListItem) => void;
+  onOpenConversation: (conversation: ConversationListItem) => Promise<boolean>;
   onClose: () => void;
 }
 
@@ -147,14 +147,18 @@ export function ConversationHistory({
     scopedConversations.map((conversation) => [conversation.id, conversation]),
   );
 
-  const handleSelectConversation = (conversation: ConversationListItem) => {
-    const existing = sessions.find((s) => s.conversationId === conversation.id);
+  const handleSelectConversation = async (
+    conversation: ConversationListItem,
+  ) => {
+    const existing = sessions.find(
+      (session) => session.conversationId === conversation.id,
+    );
     if (existing) {
       onSelect(existing.id);
-    } else {
-      onOpenConversation(conversation);
+      onClose();
+    } else if (await onOpenConversation(conversation)) {
+      onClose();
     }
-    onClose();
   };
 
   return (
