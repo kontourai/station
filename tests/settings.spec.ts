@@ -296,22 +296,27 @@ test.describe('Settings', () => {
   test('topic navigation keeps persistence scopes visible beside the controls', async ({
     page,
   }) => {
-    await expect(
-      page.getByText('Saved to this Station.', { exact: true }),
-    ).toBeVisible();
+    const controlScope = page
+      .getByRole('region', { name: 'Control settings', exact: true })
+      .getByTitle('Saved on the connected Station.', { exact: true });
+    await expect(controlScope).toBeVisible();
+    await expect(controlScope).toHaveText('Station');
+
     await page.getByRole('link', { name: 'Appearance', exact: true }).click();
-    await expect(
-      page.getByText('Saved to this device.', { exact: true }),
-    ).toBeVisible();
+    const deviceScope = page
+      .locator('[data-catalog-id="terminal-screen-reader"]')
+      .getByTitle('Saved only on this device.', { exact: true });
+    await expect(deviceScope).toBeVisible();
+    await expect(deviceScope).toHaveText('This device');
+
     await page
       .getByRole('link', { name: 'Your knowledge', exact: true })
       .click();
-    await expect(
-      page.getByText(
-        'Saved to this Station — available from every device that connects to it.',
-        { exact: true },
-      ),
-    ).toBeVisible();
+    const knowledgeScope = page
+      .getByRole('region', { name: 'Knowledge settings', exact: true })
+      .getByTitle('Saved on the connected Station.', { exact: true });
+    await expect(knowledgeScope).toBeVisible();
+    await expect(knowledgeScope).toHaveText('Station');
     await expect(page.getByLabel('Where settings are saved')).toHaveCount(0);
   });
 
