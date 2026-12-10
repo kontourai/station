@@ -1,8 +1,8 @@
 {
-  "stationControlToolListJsonBytes": 100515,
-  "stationControlDelegatedToolListJsonBytes": 79249,
+  "stationControlToolListJsonBytes": 100502,
+  "stationControlDelegatedToolListJsonBytes": 79236,
   "stationControlFamilyIndexToolListJsonBytes": 423,
-  "codexBoundToolsJsonBytes": 116270,
+  "codexBoundToolsJsonBytes": 116257,
   "stationBrowserToolListJsonBytes": 12534,
   "stationKnowledgeToolListJsonBytes": 2008,
   "stationDocsToolListJsonBytes": 1580,

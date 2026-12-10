@@ -36,9 +36,9 @@ const input = {
 async function fixture(
   options: {
     checkLedgerBeforeCreate?: boolean;
-    automationChatHold?: Parameters<
-      typeof createTaskRoutes
-    >[1]['automationChatHold'];
+    automationChatHold?: NonNullable<
+      Parameters<typeof createTaskRoutes>[1]
+    >['automationChatHold'];
   } = {},
   outcome: SessionAssistantTurnQueryOutcome = {
     status: 'found',

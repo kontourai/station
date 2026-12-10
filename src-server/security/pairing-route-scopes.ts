@@ -5115,6 +5115,13 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/orchestration/sessions' },
     { method: 'GET', path: '/api/orchestration/sessions/:threadId' },
     { method: 'GET', path: '/api/orchestration/sessions/:threadId/goal' },
+    // #5869: whether an automation rule started this Session's Task and
+    // whether the chat is held in place, read with Session read authority.
+    // Two booleans about a Session the caller can already read.
+    {
+      method: 'GET',
+      path: '/api/orchestration/sessions/:threadId/automation-hold',
+    },
     // #4771: the Session's one worktree output record, read with Session
     // read authority; it names the Session's own repository, worktree path
     // and branch, which the Session's own events already disclose.

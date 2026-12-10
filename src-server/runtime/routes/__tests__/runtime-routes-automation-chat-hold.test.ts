@@ -7,8 +7,6 @@
  * pipeline and support services are stubbed for the same reason as
  * `runtime-routes-project-task-room-principal.test.ts`.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   AUTOMATION_CHAT_HELD_CODE,
@@ -18,6 +16,7 @@ import { CONVERSATION_FORK_REFUSAL_CODES } from '@kontourai/station-contracts/or
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
@@ -76,17 +75,15 @@ const CONVERSATIONS: Record<string, string> = {
 };
 
 describe('a chat an automation rule started, through the runtime routes (#5869)', () => {
-  const directories: string[] = [];
+  // Created first, so its directories go after the stores below close.
+  const makeTempDir = trackTempDirs();
   const stores: EventStore[] = [];
   afterEach(() => {
     for (const store of stores.splice(0)) store.close();
-    for (const directory of directories.splice(0))
-      rmSync(directory, { recursive: true, force: true });
   });
 
   async function compose(previewOn: boolean) {
-    const directory = mkdtempSync(join(tmpdir(), 'station-automation-hold-'));
-    directories.push(directory);
+    const directory = makeTempDir('station-automation-hold-');
     const store = new EventStore(join(directory, 'orchestration.sqlite'));
     stores.push(store);
     Reflect.set(store, 'readProjectTaskRoomExecutionBinding', (id: string) =>
