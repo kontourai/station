@@ -1803,7 +1803,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         (JSON.parse(memberLayoutsText) as { data: { slug: string }[] }).data
           .map((layout) => layout.slug)
           .sort(),
-      ).toEqual(['replacement-board']);
+      ).toEqual(['replacement-board', 'tasks']);
       expect(memberLayoutsText).not.toContain('deleted-project-board');
       expect(memberLayoutsText).not.toContain('stranger-personal-board');
       await h.membershipStorage!.createLayout('private-project', {
