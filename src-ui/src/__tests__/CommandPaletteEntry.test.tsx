@@ -341,7 +341,6 @@ describe('CommandPalette empty query (navigation-22)', () => {
           name: chatWorkspace
             ? 'Search tasks and messages'
             : 'Search Tasks and messages',
-          exact: true,
         }),
       ).toBeTruthy();
 

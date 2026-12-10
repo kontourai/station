@@ -2857,7 +2857,7 @@ test('with Chat workspace off, an unnamed setup keeps the Current Agent label', 
     availableModels: [],
   });
   expect(
-    screen.getByRole('button', { name: 'Current Agent', exact: true }),
+    screen.getByRole('button', { name: 'Current Agent' }),
   ).toBe(screen.getByTestId('run-setup-trigger'));
 });
 

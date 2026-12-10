@@ -334,7 +334,7 @@ describe('NewChatModal engine chips', () => {
       ).toBeNull();
       // An effort change keeps the picker open.
       const effort = within(
-        await reopened.findByRole('group', { name: effortTitle, exact: true }),
+        await reopened.findByRole('group', { name: effortTitle }),
       );
       fireEvent.click(effort.getByRole('radio', { name: 'High' }));
       expect(screen.getByRole('dialog', { name: pickerTitle })).toBeTruthy();
