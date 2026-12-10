@@ -17,9 +17,9 @@ import { useCallback, useState } from 'react';
 import { checkHostCompatibility } from '../lib/compatibilityLoader';
 import { triggerHaptic } from '../platform/native/haptics';
 
-export const INCOMPATIBLE_STATION_COPY =
+const INCOMPATIBLE_STATION_COPY =
   'This Station and this app can’t work together until one of them is updated.';
-export const UNVERIFIED_COMPATIBILITY_COPY =
+const UNVERIFIED_COMPATIBILITY_COPY =
   'Station compatibility could not be verified. Check that this device can reach the Station, then try again.';
 
 export function useCodePairing({
