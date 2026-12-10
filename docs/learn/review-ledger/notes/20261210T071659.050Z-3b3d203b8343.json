@@ -1,0 +1,7 @@
+{
+  "revision": "0ef6025bc698dc7db3e53ca2d2bab175aded482b",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the running glyph in the header when a subagent count is shown below. The corners, elapsed text and spoken status retain their existing contracts.","inputs":["src-ui/src/components/inbox-row/ChatRowCorners.tsx"]}
+  ]
+}
