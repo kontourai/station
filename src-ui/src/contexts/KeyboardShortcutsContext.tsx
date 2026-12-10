@@ -367,6 +367,11 @@ function editingChordOwnsKey(
   targetElement: Element | null,
   ownerDocument: Document,
 ): boolean {
+  if (
+    (shortcut.id === 'chats.previous' || shortcut.id === 'chats.next') &&
+    isTextEntryTarget(targetElement)
+  )
+    return true;
   const editingId = EDITING_CHORD_SIGNATURES.get(
     effectiveChordSignature(shortcut),
   );
@@ -394,11 +399,6 @@ export function shouldIgnoreShortcut(
   const desktopQuit = shortcut.id === KERNEL_RESERVED_SHORTCUTS.desktopQuit.id;
   if (desktopQuit && event.isComposing) return true;
   if (editingChordOwnsKey(shortcut, targetElement, ownerDocument)) return true;
-  if (
-    (shortcut.id === 'chats.previous' || shortcut.id === 'chats.next') &&
-    isTextEntryTarget(targetElement)
-  )
-    return true;
   if (
     !desktopQuit &&
     targetElement?.closest('[data-live-surface-keyboard]') &&
