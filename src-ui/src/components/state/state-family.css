@@ -145,6 +145,7 @@
 
 .empty--glyph > .empty__action .button--small.button--ghost {
   margin-inline-start: calc(-1 * var(--k-space-1));
+  border-inline-width: 0;
 }
 
 .empty.empty--compact.empty--glyph:not(:has(> .empty__icon)) {
