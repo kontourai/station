@@ -246,6 +246,10 @@ import {
 } from '../../workspace-panes/agents/childWorkSelectors';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
+import {
+  ChatTurnPatchContext,
+  type ChatTurnPatchTarget,
+} from '../chat/ChatTurnPatchContext';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { publishReferenceableConversations } from '../chat/conversationReferenceDrag';
 import type {
@@ -793,7 +797,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     onBoundSend?: (result: 'verified' | 'refused') => void;
   } | null>(null);
   const boundSend = useBoundSendOwnership(pendingGoalSend);
-  const { captureCredentialEvidence } = useConnections();
+  const { activeConnection, captureCredentialEvidence } = useConnections();
   const mentionCredentialEvidence = captureCredentialEvidence();
   const mentionAuthority = mentionCredentialEvidence
     ? durableMentionAuthority({
@@ -3226,34 +3230,34 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [sessionContextReturnFocus, setSessionContextReturnFocus] =
     useState<HTMLElement | null>(null);
   const inspectorId = useId();
-  const [inlineInspector, setInlineInspector] = useState<{
+  const inspectorBesideChat = inspectorInline && workspaceWidth >= 1140;
+  const [inspectorSelection, setInspectorSelection] = useState<{
     chatId: string | null;
     tab: ChatInspectorTab;
-  } | null>();
-  const [overlayInspector, setOverlayInspector] = useState<{
+  } | null>(null);
+  const [turnPatch, setTurnPatch] = useState<{
     chatId: string | null;
-    tab: ChatInspectorTab | null;
-  }>();
-  const inspectorTab = inspectorInline
-    ? inlineInspector === null
-      ? null
-      : inlineInspector?.chatId === activeSessionId
-        ? inlineInspector.tab
-        : 'details'
-    : overlayInspector?.chatId === activeSessionId
-      ? overlayInspector.tab
+    target: ChatTurnPatchTarget;
+  } | null>(null);
+  const inspectorTab =
+    chatWorkspace && inspectorSelection?.chatId === activeSessionId
+      ? inspectorSelection.tab
       : null;
   const selectInspectorTab = useCallback(
     (tab: ChatInspectorTab | null) => {
-      if (inspectorInline) {
-        setInlineInspector(tab ? { chatId: activeSessionId, tab } : null);
-        if (tab === null) sessionContextChipRef.current?.focus();
-      } else {
-        setOverlayInspector({ chatId: activeSessionId, tab });
+      setInspectorSelection(tab ? { chatId: activeSessionId, tab } : null);
+      if (tab === null) {
+        setTurnPatch(null);
+        if (inspectorBesideChat) sessionContextReturnFocus?.focus();
       }
     },
-    [activeSessionId, inspectorInline],
+    [activeSessionId, inspectorBesideChat, sessionContextReturnFocus],
   );
+  const openTurnPatch = (target: ChatTurnPatchTarget, trigger: HTMLElement) => {
+    setSessionContextReturnFocus(trigger);
+    setTurnPatch({ chatId: activeSessionId, target });
+    selectInspectorTab('changes');
+  };
   const openChatDetails = useCallback(
     (trigger: HTMLElement) => {
       setSessionContextReturnFocus(trigger);
@@ -4975,6 +4979,61 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           usage: activeSession.conversationId && <ChatDetailsUsage />,
         }
       : undefined;
+  const activeFork =
+    activeSession?.conversationId && hostConversation
+      ? inventoryById.get(activeSession.conversationId)?.forkProvenance
+      : undefined;
+  const inspectorEffort =
+    activeOrchestrationSession?.effectiveModelOptions?.effort ??
+    activeOrchestrationSession?.effectiveModelOptions?.reasoningEffort;
+  const inspectorEngine =
+    activeOrchestrationSession?.provider ?? activeSession?.provider;
+  const inspectorData = {
+    conversationId: activeSession?.conversationId ?? '',
+    apiBase: conversationConnection?.targetApiBase ?? apiBase,
+    requestScope:
+      conversationConnection?.requestScope ??
+      (hostConversation ? requestAuthority : null),
+    station: conversationConnection ?? undefined,
+    accountScope: hostConversation
+      ? (requestAuthority ?? undefined)
+      : undefined,
+    connectionId: ['claude', 'codex', 'muse'].includes(inspectorEngine ?? '')
+      ? chatEngineConnection?.id
+      : undefined,
+    agent: activeChatAgent?.name ?? activeSession?.agentName,
+    engine: inspectorEngine,
+    model: activeChatModelLabel ?? undefined,
+    effort:
+      typeof inspectorEffort === 'string'
+        ? inspectorEffort.charAt(0).toUpperCase() + inspectorEffort.slice(1)
+        : undefined,
+    where:
+      conversationConnection?.stationName ??
+      (hostConversation ? activeConnection?.name : undefined),
+    since:
+      activeSession?.openTurnStartedAt ?? activeOrchestrationSession?.createdAt,
+    toolServers: activeSession?.engineMcpServers,
+    onOpenTools: hostConversation
+      ? () => navigate('/customize/tools')
+      : undefined,
+    lineage: activeFork
+      ? {
+          parent: activeFork.forkedFrom?.sourceConversationId,
+          children: (activeFork.forkedTo ?? [])
+            .filter(({ relation }) => relation === 'side-chat')
+            .map(({ targetConversationId }) => targetConversationId),
+          inventory: inventoryById,
+          onOpen: selectChatsRouteChat,
+        }
+      : undefined,
+    onOpenModel: conversationCanMutate
+      ? () => {
+          selectInspectorTab(null);
+          chatInput.handleModelOpen();
+        }
+      : undefined,
+  };
   const codingLayoutSlug = sessionCodingLayout?.slug ?? null;
   const conversationProjectDirectory = conversationProjectSlug
     ? (projects.find((project) => project.slug === conversationProjectSlug)
@@ -6077,9 +6136,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             open: inChatsRoute
                               ? inspectorTab === 'details'
                               : isSessionContextSheetOpen,
-                            inline: inspectorInline,
+                            inline: inspectorBesideChat,
                             controlsId:
-                              inspectorInline && inspectorTab
+                              inspectorBesideChat && inspectorTab
                                 ? inspectorId
                                 : undefined,
                             trigger: sessionContextChipRef,
@@ -7148,8 +7207,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             componentProps={{
                               id: inspectorId,
                               tab: inspectorTab,
+                              data: inspectorData,
+                              patch:
+                                turnPatch?.chatId === activeSessionId
+                                  ? turnPatch.target
+                                  : undefined,
+                              onClearPatch: () => setTurnPatch(null),
                               onSelect: selectInspectorTab,
-                              inline: inspectorInline,
+                              inline: inspectorBesideChat,
                               returnFocusTarget: sessionContextReturnFocus,
                               anchorRef: sessionContextChipRef,
                               onClose: () => selectInspectorTab(null),
@@ -7546,7 +7611,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       source={usageSource}
       readTarget={conversationConnection ?? null}
     >
-      {pane}
+      <ChatTurnPatchContext.Provider
+        value={inChatsRoute && !readerCovered ? openTurnPatch : null}
+      >
+        {pane}
+      </ChatTurnPatchContext.Provider>
     </SharedChatUsage>
   );
 }

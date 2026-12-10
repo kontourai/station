@@ -8,6 +8,7 @@ import type {
   ThreadUsageReportedCost,
   ThreadUsageTree,
 } from '@kontourai/station-contracts/thread-usage-tree';
+import { formatMeasuredCostUsd } from '@kontourai/station-shared/usage-measurement';
 import { useState } from 'react';
 import { formatDuration } from '../../utils/relativeTime';
 import { Button } from '../Button';
@@ -75,16 +76,19 @@ function formatMoney(amount: number, currency: string): string {
   }
 }
 
-function formatCostBuckets(
+export function formatCostBuckets(
   reported: readonly ThreadUsageReportedCost[] | undefined,
   estimated: readonly ThreadUsageEstimatedCost[] | undefined,
+  estimateLabel = 'estimated',
 ): string | undefined {
   const parts = [
     ...(reported ?? []).map(
       (bucket) => `${formatMoney(bucket.amount, bucket.currency)} reported`,
     ),
-    ...(estimated ?? []).map(
-      (bucket) => `~${formatMoney(bucket.amount, bucket.currency)} estimated`,
+    ...(estimated ?? []).map((bucket) =>
+      estimateLabel === 'est.'
+        ? `${bucket.currency === 'USD' ? formatMeasuredCostUsd(bucket.amount) : formatMoney(bucket.amount, bucket.currency)} est.`
+        : `~${formatMoney(bucket.amount, bucket.currency)} estimated`,
     ),
   ];
   // Listed side by side, never joined with "+": these amounts are not

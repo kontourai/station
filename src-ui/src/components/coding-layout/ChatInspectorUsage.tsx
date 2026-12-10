@@ -1,0 +1,78 @@
+import { useConversationUsageTreeQuery } from '@kontourai/station-sdk';
+import type { StationConnection } from '../../connections/station-connection';
+import { Button } from '../Button';
+import { ChatDetailsUsage } from '../conversation-stats/ContextPercentage';
+import { formatCostBuckets } from '../conversation-stats/ThreadUsageBreakdown';
+import { ErrorState, SkeletonBlock } from '../state';
+
+export function ChatInspectorUsage({
+  conversationId,
+  apiBase,
+  station,
+  weeklyRemaining,
+}: {
+  conversationId: string;
+  apiBase: string;
+  station?: StationConnection;
+  weeklyRemaining?: number;
+}) {
+  const canRead = station?.routeKind !== 'relay';
+  const usage = useConversationUsageTreeQuery(conversationId, apiBase, {
+    readTarget: station,
+    enabled: canRead,
+    refetchInterval: 15_000,
+  });
+  const total = usage.data?.total;
+  const cost =
+    total &&
+    formatCostBuckets(
+      total.cost.reportedCost,
+      total.cost.estimatedCost,
+      'est.',
+    );
+  return (
+    <>
+      <ChatDetailsUsage />
+      {canRead && conversationId && usage.isLoading && (
+        <SkeletonBlock count={1} label="Loading usage with children" />
+      )}
+      {usage.isError && (
+        <ErrorState
+          variant="compact"
+          title="Couldn’t read usage with children"
+          action={<Button onClick={() => void usage.refetch()}>Retry</Button>}
+        />
+      )}
+      {total && (
+        <dl className="chat-inspector__facts">
+          <div>
+            <dt>Tokens with children</dt>
+            <dd>
+              {total.tokens.totalTokens?.toLocaleString() ?? 'Not reported'}
+            </dd>
+          </div>
+          <div>
+            <dt>Cost with children</dt>
+            <dd>{cost ?? 'Not reported'}</dd>
+          </div>
+          {(!total.tokens.complete || !total.cost.complete) && (
+            <div>
+              <dt>Coverage</dt>
+              <dd>{total.partialReasons.join(' · ') || 'Partial'}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+      <dl className="chat-inspector__facts">
+        <div>
+          <dt>Weekly limit</dt>
+          <dd>
+            {weeklyRemaining === undefined
+              ? 'Not reported'
+              : `${weeklyRemaining}% left`}
+          </dd>
+        </div>
+      </dl>
+    </>
+  );
+}
