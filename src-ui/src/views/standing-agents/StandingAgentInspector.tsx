@@ -214,6 +214,10 @@ function StandingAgentRoutines({
   const [feedback, setFeedback] =
     useState<StandingAgentRoutineRun['outcome']>();
   const available = agent.home.started && agent.host.kind === 'local';
+  const unavailableReason =
+    agent.host.kind === 'peer'
+      ? placement?.reason
+      : 'Start the home chat to add routines.';
   const query = useStandingAgentRoutines(scope, agent.id, available);
   const eventSources = useStandingAgentDetails(
     scope,
@@ -463,13 +467,9 @@ function StandingAgentRoutines({
             <Button onClick={() => setShowForm(true)}>Add routine</Button>
           )}
         </>
-      ) : (
-        <p>
-          {agent.host.kind === 'peer'
-            ? (placement?.reason ?? 'Checking the peer Station…')
-            : 'Start the home chat to add routines.'}
-        </p>
-      )}
+      ) : unavailableReason ? (
+        <p>{unavailableReason}</p>
+      ) : null}
     </section>
   );
 }

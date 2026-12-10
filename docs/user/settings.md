@@ -373,7 +373,7 @@ the proposal to keep that chat's approval settings. Choose a chat with
 restricted access. Station refuses to bind a chat with **Full access**.
 
 In the home chat inspector, **Routines** accepts a UTC cron schedule or a
-[signed inbound webhook](../guides/inbound-webhooks.md#wake-a-standing-agent-routine).
+[signed inbound webhook](https://github.com/kontourai/station/blob/main/docs/guides/inbound-webhooks.md#wake-a-standing-agent-routine).
 New routines start paused. Turn on **Scheduled** or **Enabled** to activate
 the trigger. **Run now** runs the routine once, even when paused. The home
 chat receives the saved routine prompt, instructions, and memory notes.

@@ -35,7 +35,7 @@ export function StandingAgentChannels({
         />
       ) : null}
       {query.data?.length === 0 ? (
-        <Empty label="No channels configured for this chat" />
+        <Empty label="Set up a Discord channel for this chat" />
       ) : null}
       {query.data?.map(({ id, kind, label, state, bound }) => (
         <div
