@@ -8,6 +8,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { ProviderSessionSourceAffinity } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { PROVIDER_TURN_TRIGGER } from '@kontourai/station-contracts/runtime-events';
 import { CLAUDE_TRANSCRIPT_NAMESPACE } from '@kontourai/station-shared/extension-transcript-markers';
 import { isRecord } from '../../utils/is-record.js';
 import { createLogger } from '../../utils/logger.js';
@@ -579,15 +580,22 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
         : previousCursor.offset;
     const cursorEventIndex =
       typeof previousCursor === 'number' ? 0 : (previousCursor.eventIndex ?? 0);
-    let activeTurnId =
-      typeof previousCursor === 'number' ? undefined : previousCursor.turnId;
-    let usage =
-      typeof previousCursor === 'number' ? undefined : previousCursor.usage;
-    const recordTurns = decodeRecordTurns(
+    const sourceState =
       typeof previousCursor === 'number'
         ? undefined
-        : previousCursor.sourceState,
-    );
+        : previousCursor.sourceState;
+    let activeTurn: ClaudeRecordTurn | undefined;
+    if (typeof previousCursor !== 'number' && previousCursor.turnId) {
+      activeTurn = {
+        turnId: previousCursor.turnId,
+        ...(sourceState?.activeTurnTrigger === PROVIDER_TURN_TRIGGER
+          ? { trigger: PROVIDER_TURN_TRIGGER }
+          : {}),
+      };
+    }
+    let usage =
+      typeof previousCursor === 'number' ? undefined : previousCursor.usage;
+    const recordTurns = decodeRecordTurns(sourceState);
     if (!recordTurns) {
       return {
         outcome: 'rejected_candidate',
@@ -636,14 +644,14 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
         previousCursor.sourceState === undefined &&
         previousCursor.usageAggregationVersion === 1 &&
         usage &&
-        activeTurnId &&
+        activeTurn &&
         cursorOffset > 0 &&
         cursorOffset <= stat.size
       ) {
         await this.bootstrapRecordTurns(
           canonical,
           cursorOffset,
-          activeTurnId,
+          activeTurn,
           recordTurns,
         );
       }
@@ -673,11 +681,11 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
           cursor: {
             offset: windowStart + content.length,
             usageAggregationVersion: 1,
-            ...(activeTurnId ? { turnId: activeTurnId } : {}),
+            ...(activeTurn ? { turnId: activeTurn.turnId } : {}),
             ...(usage ? { usage } : {}),
             ...(usageDeferred ? { usageDeferred } : {}),
             sourceState: {
-              ...encodeRecordTurns(recordTurns),
+              ...encodeRecordTurns(recordTurns, activeTurn),
               skipPartialLine: true,
             },
           },
@@ -696,7 +704,7 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
             windowStart + start,
             content.length - start,
             this.maxLineBytes,
-            activeTurnId,
+            activeTurn?.turnId,
             session.createdAt,
           ),
         ],
@@ -704,11 +712,11 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
         cursor: {
           offset: windowStart + content.length,
           usageAggregationVersion: 1,
-          ...(activeTurnId ? { turnId: activeTurnId } : {}),
+          ...(activeTurn ? { turnId: activeTurn.turnId } : {}),
           ...(usage ? { usage } : {}),
           ...(usageDeferred ? { usageDeferred } : {}),
           sourceState: {
-            ...encodeRecordTurns(recordTurns),
+            ...encodeRecordTurns(recordTurns, activeTurn),
             skipPartialLine: true,
           },
         },
@@ -753,7 +761,7 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
             windowStart + lineStart,
             lineLength,
             this.maxLineBytes,
-            activeTurnId,
+            activeTurn?.turnId,
             events.at(-1)?.createdAt ?? session.createdAt,
           ),
         );
@@ -773,11 +781,11 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
         record,
         session,
         windowStart + lineStart,
-        activeTurnId,
+        activeTurn,
         recordTurns,
       );
-      // `turn_duration` is only an optional early close signal. A recognized user
-      // prompt definitively starts the next turn, so flush the prior complete
+      // `turn_duration` is only an optional early close signal. A user prompt or
+      // provider turn starts the next turn, so flush the prior complete
       // accumulator before mapping that new turn. A final file turn remains in
       // the cursor at EOF (93 of 2,075 turns across the 120 most recently
       // modified local transcripts): emitting it partially here would mislabel
@@ -789,11 +797,15 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
       let nextUsage = usage;
       let nextUsageDeferred = usageDeferred;
       if (mapped.startsTurn) {
-        nextUsage = { turnId: mapped.nextTurnId! };
+        nextUsage = { turnId: mapped.nextTurn!.turnId };
         nextUsageDeferred = false;
       }
       if (mapped.usage && !nextUsageDeferred) {
-        nextUsage = addClaudeUsage(nextUsage, mapped.usage, mapped.nextTurnId!);
+        nextUsage = addClaudeUsage(
+          nextUsage,
+          mapped.usage,
+          mapped.nextTurn!.turnId,
+        );
       }
       const usageEventAtTurnDuration =
         mapped.completesTurn &&
@@ -830,24 +842,24 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
             offset: absoluteLineStart,
             usageAggregationVersion: 1,
             eventIndex: alreadyEmitted + capacity,
-            ...(activeTurnId ? { turnId: activeTurnId } : {}),
+            ...(activeTurn ? { turnId: activeTurn.turnId } : {}),
             ...(usage ? { usage } : {}),
             ...(usageDeferred ? { usageDeferred } : {}),
-            sourceState: encodeRecordTurns(recordTurns),
+            sourceState: encodeRecordTurns(recordTurns, activeTurn),
           },
         };
       }
       events.push(...remaining);
       const recordId = isRecord(record) ? text(record.uuid) : undefined;
-      const recordTurn = mapped.completesTurn?.turnId ?? mapped.nextTurnId;
+      const recordTurn = mapped.completesTurn ?? mapped.nextTurn;
       if (
         recordId &&
         recordTurn &&
         (mapped.events.length > 0 || mapped.usage || mapped.startsTurn)
       ) {
-        retainRecordTurn(recordTurns, recordId, recordTurn);
+        retainRecordTurn(recordTurns, recordId, recordTurn, mapped.nextTurn);
       }
-      activeTurnId = mapped.nextTurnId;
+      activeTurn = mapped.nextTurn;
       usage =
         mapped.completesTurn?.turnId === nextUsage?.turnId
           ? undefined
@@ -864,10 +876,10 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
       cursor: {
         offset: windowStart + offset,
         usageAggregationVersion: 1,
-        ...(activeTurnId ? { turnId: activeTurnId } : {}),
+        ...(activeTurn ? { turnId: activeTurn.turnId } : {}),
         ...(usage ? { usage } : {}),
         ...(usageDeferred ? { usageDeferred } : {}),
-        sourceState: encodeRecordTurns(recordTurns),
+        sourceState: encodeRecordTurns(recordTurns, activeTurn),
       },
     };
   }
@@ -875,11 +887,11 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
   private async bootstrapRecordTurns(
     file: string,
     cursorOffset: number,
-    activeTurnId: string,
-    recordTurns: Map<string, string>,
+    activeTurn: ClaudeRecordTurn,
+    recordTurns: Map<string, StoredClaudeRecordTurn>,
   ): Promise<void> {
     // Older aggregation cursors have counters but no ancestry. Recover only
-    // identities after their exact user boundary, never counters or events.
+    // identities after their exact turn boundary, never counters or events.
     const start = Math.max(0, cursorOffset - this.maxBytes);
     const content = readWindow(file, start, cursorOffset - start);
     const startsAtBoundary =
@@ -903,20 +915,26 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
       if (!isRecord(raw)) continue;
       const message = isRecord(raw.message) ? raw.message : undefined;
       const recordId = text(raw.uuid) ?? `offset-${start + lineStart}`;
+      const notification =
+        raw.type === 'user' && claudeTaskNotification(raw, message?.content);
       const startsTurn =
-        raw.type === 'user' && claudeUserPrompt(raw, message) !== undefined;
-      if (startsTurn) inActiveTurn = recordId === activeTurnId;
+        raw.type === 'user' &&
+        (notification || claudeUserPrompt(raw, message) !== undefined);
+      if (startsTurn) {
+        inActiveTurn = recordId === activeTurn.turnId;
+        if (inActiveTurn && notification)
+          activeTurn.trigger = PROVIDER_TURN_TRIGGER;
+      }
       if (
         inActiveTurn &&
         message &&
         (startsTurn ||
           raw.type === 'assistant' ||
           (raw.type === 'user' &&
-            (Array.isArray(message.content)
-              ? message.content.some(isClaudeToolResult)
-              : claudeTaskNotification(raw, message.content) !== undefined)))
+            Array.isArray(message.content) &&
+            message.content.some(isClaudeToolResult)))
       ) {
-        retainRecordTurn(recordTurns, recordId, activeTurnId);
+        retainRecordTurn(recordTurns, recordId, activeTurn, activeTurn);
       }
     }
   }
@@ -1089,22 +1107,25 @@ interface CachedLeadingIdentity {
   identity: LeadingIdentity;
 }
 
-// The CLI records background-task notices as a standalone wrapper in a
-// string-valued user message. Older rows can lack turn-origin metadata.
 function claudeTaskNotification(
   record: Record<string, unknown>,
   content: unknown,
 ) {
-  if (
-    record.promptSource === 'typed' ||
-    record.promptSource === 'sdk' ||
-    typeof content !== 'string' ||
-    !content.trimStart().startsWith('<task-notification>') ||
-    !content.trimEnd().endsWith('</task-notification>')
-  ) {
+  if (record.promptSource === 'typed' || record.promptSource === 'sdk')
     return undefined;
-  }
-  const status = /^<status>([^<\r\n]*)<\/status>\r?$/m.exec(content)?.[1];
+  const origin = isRecord(record.origin) ? text(record.origin.kind) : undefined;
+  // Older transcripts only identify the notice by its standalone wrapper.
+  const isNotice =
+    origin === undefined
+      ? typeof content === 'string' &&
+        content.trimStart().startsWith('<task-notification>') &&
+        content.trimEnd().endsWith('</task-notification>')
+      : origin === 'task-notification';
+  if (!isNotice) return undefined;
+  const status =
+    typeof content === 'string'
+      ? /^<status>([^<\r\n]*)<\/status>\r?$/m.exec(content)?.[1]
+      : undefined;
   switch (status) {
     case 'completed':
       return 'background-task-finished';
@@ -1131,11 +1152,7 @@ function claudeUserPrompt(
     return undefined;
   }
   const content = message?.content;
-  if (typeof content === 'string') {
-    return claudeTaskNotification(record, content) === undefined
-      ? content
-      : undefined;
-  }
+  if (typeof content === 'string') return content;
   // The CLI stamps SDK prompts with both fields. Text-shaped reminders and
   // tool follow-ups can also use the user role without being SDK prompts.
   if (
@@ -1159,25 +1176,31 @@ function claudeUserPrompt(
   return blocks.length > 0 ? blocks.join('') : undefined;
 }
 
+interface ClaudeRecordTurn {
+  turnId: string;
+  trigger?: typeof PROVIDER_TURN_TRIGGER;
+}
+
+type StoredClaudeRecordTurn = string | [string, typeof PROVIDER_TURN_TRIGGER];
+
 function mapClaudeRecord(
   raw: unknown,
   session: AttachedSessionDescriptor,
   lineOffset: number,
-  activeTurnId: string | undefined,
-  recordTurns: ReadonlyMap<string, string>,
+  activeTurn: ClaudeRecordTurn | undefined,
+  recordTurns: ReadonlyMap<string, StoredClaudeRecordTurn>,
 ): {
   events: CanonicalRuntimeEvent[];
-  nextTurnId?: string;
+  nextTurn?: ClaudeRecordTurn;
   startsTurn?: { createdAt: string; recordId: string; threadId: string };
   usage?: ClaudeUsage;
-  completesTurn?: {
+  completesTurn?: ClaudeRecordTurn & {
     createdAt: string;
     recordId: string;
     threadId: string;
-    turnId: string;
   };
 } {
-  if (!isRecord(raw)) return { events: [], nextTurnId: activeTurnId };
+  if (!isRecord(raw)) return { events: [], nextTurn: activeTurn };
   const type = text(raw.type);
   const recordId = text(raw.uuid) ?? `offset-${lineOffset}`;
   const createdAt = timestamp(raw.timestamp);
@@ -1190,7 +1213,41 @@ function mapClaudeRecord(
   const message = isRecord(raw.message) ? raw.message : undefined;
 
   if (type === 'user') {
-    const content = message ? message.content : undefined;
+    const content = message?.content;
+    const notification = claudeTaskNotification(raw, content);
+    if (notification) {
+      const turn: ClaudeRecordTurn = {
+        turnId: recordId,
+        trigger: PROVIDER_TURN_TRIGGER,
+      };
+      return {
+        events: [
+          {
+            ...base,
+            turnId: activeTurn?.turnId,
+            eventId: eventId(
+              session.sessionId,
+              recordId,
+              0,
+              'task-notification',
+            ),
+            method: 'extension.notification',
+            namespace: CLAUDE_TRANSCRIPT_NAMESPACE,
+            type: notification,
+            payload: {},
+          },
+          {
+            ...base,
+            turnId: turn.turnId,
+            eventId: eventId(session.sessionId, recordId, 0, 'provider-turn'),
+            method: 'turn.started',
+            metadata: { trigger: turn.trigger },
+          },
+        ],
+        nextTurn: turn,
+        startsTurn: { createdAt, recordId, threadId: session.threadId },
+      };
+    }
     const prompt = claudeUserPrompt(raw, message);
     if (prompt !== undefined) {
       const turnId = recordId;
@@ -1212,50 +1269,28 @@ function mapClaudeRecord(
             ...(bounded.metadata ? { metadata: bounded.metadata } : {}),
           },
         ],
-        nextTurnId: turnId,
+        nextTurn: { turnId },
         startsTurn: { createdAt, recordId, threadId: session.threadId },
       };
     }
-    const notification = claudeTaskNotification(raw, content);
-    if (notification) {
-      return {
-        events: [
-          {
-            ...base,
-            turnId: activeTurnId,
-            eventId: eventId(
-              session.sessionId,
-              recordId,
-              0,
-              'task-notification',
-            ),
-            method: 'extension.notification',
-            namespace: CLAUDE_TRANSCRIPT_NAMESPACE,
-            type: notification,
-            payload: {},
-          },
-        ],
-        nextTurnId: activeTurnId,
-      };
-    }
     if (Array.isArray(content)) {
-      const turnId = activeTurnId ?? parentId ?? recordId;
+      const turn = activeTurn ?? { turnId: parentId ?? recordId };
       const events = content.flatMap((block, index) =>
         mapToolResult(
           block,
-          { ...base, turnId },
+          { ...base, turnId: turn.turnId },
           session.sessionId,
           recordId,
           index,
         ),
       );
-      return { events, nextTurnId: events.length ? turnId : activeTurnId };
+      return { events, nextTurn: events.length ? turn : activeTurn };
     }
-    return { events: [], nextTurnId: activeTurnId };
+    return { events: [], nextTurn: activeTurn };
   }
 
   if (type === 'assistant' && message) {
-    const turnId = activeTurnId ?? parentId ?? recordId;
+    const turn = activeTurn ?? { turnId: parentId ?? recordId };
     const content = Array.isArray(message.content) ? message.content : [];
     const usage = decodeClaudeUsage(message.usage);
     return {
@@ -1263,14 +1298,14 @@ function mapClaudeRecord(
         ...content.flatMap((block, index) =>
           mapAssistantBlock(
             block,
-            { ...base, turnId },
+            { ...base, turnId: turn.turnId },
             session.sessionId,
             recordId,
             index,
           ),
         ),
       ],
-      nextTurnId: turnId,
+      nextTurn: turn,
       ...(usage ? { usage } : {}),
     };
   }
@@ -1278,31 +1313,38 @@ function mapClaudeRecord(
   if (type === 'system' && text(raw.subtype) === 'turn_duration') {
     // A late completion's parent can belong to an earlier turn; unknown
     // ancestry cannot close or clear the current turn's accumulator.
-    const turnId = parentId
-      ? (recordTurns.get(recordKey(parentId)) ??
-        (parentId === activeTurnId ? activeTurnId : undefined))
-      : activeTurnId;
-    if (!turnId) return { events: [], nextTurnId: activeTurnId };
+    const parentTurn = parentId
+      ? recordTurns.get(recordKey(parentId))
+      : undefined;
+    const turn = Array.isArray(parentTurn)
+      ? { turnId: parentTurn[0], trigger: parentTurn[1] }
+      : parentTurn
+        ? { turnId: parentTurn }
+        : !parentId || parentId === activeTurn?.turnId
+          ? activeTurn
+          : undefined;
+    if (!turn) return { events: [], nextTurn: activeTurn };
     return {
       events: [
         {
           ...base,
-          turnId,
+          turnId: turn.turnId,
           eventId: eventId(session.sessionId, recordId, 0, 'completed'),
           method: 'turn.completed',
           finishReason: 'stop',
+          ...(turn.trigger ? { metadata: { trigger: turn.trigger } } : {}),
         },
       ],
-      nextTurnId: activeTurnId,
+      nextTurn: activeTurn,
       completesTurn: {
         createdAt,
         recordId,
         threadId: session.threadId,
-        turnId,
+        ...turn,
       },
     };
   }
-  return { events: [], nextTurnId: activeTurnId };
+  return { events: [], nextTurn: activeTurn };
 }
 
 function recordKey(recordId: string): string {
@@ -1310,18 +1352,25 @@ function recordKey(recordId: string): string {
 }
 
 function encodeRecordTurns(
-  recordTurns: ReadonlyMap<string, string>,
+  recordTurns: ReadonlyMap<string, StoredClaudeRecordTurn>,
+  activeTurn?: ClaudeRecordTurn,
 ): Record<string, unknown> {
-  return { version: 1, recordTurns: [...recordTurns] };
+  return {
+    version: 1,
+    recordTurns: [...recordTurns],
+    ...(activeTurn?.trigger ? { activeTurnTrigger: activeTurn.trigger } : {}),
+  };
 }
 
 function decodeRecordTurns(
   raw: Record<string, unknown> | undefined,
-): Map<string, string> | null {
+): Map<string, StoredClaudeRecordTurn> | null {
   if (raw === undefined) return new Map();
   if (
     !isRecord(raw) ||
     raw.version !== 1 ||
+    (raw.activeTurnTrigger !== undefined &&
+      raw.activeTurnTrigger !== PROVIDER_TURN_TRIGGER) ||
     (raw.skipPartialLine !== undefined &&
       typeof raw.skipPartialLine !== 'boolean') ||
     !Array.isArray(raw.recordTurns) ||
@@ -1329,36 +1378,49 @@ function decodeRecordTurns(
     Buffer.byteLength(JSON.stringify(raw), 'utf8') > MAX_RECORD_TURN_STATE_BYTES
   )
     return null;
-  const result = new Map<string, string>();
+  const result = new Map<string, StoredClaudeRecordTurn>();
   for (const entry of raw.recordTurns) {
     if (
       !Array.isArray(entry) ||
       entry.length !== 2 ||
       typeof entry[0] !== 'string' ||
-      !/^[a-f0-9]{64}$/.test(entry[0]) ||
-      typeof entry[1] !== 'string' ||
-      entry[1].length === 0 ||
-      entry[1].length > 512
+      !/^[a-f0-9]{64}$/.test(entry[0])
     )
       return null;
-    result.set(entry[0], entry[1]);
+    const value: unknown = entry[1];
+    const turnId = Array.isArray(value) ? value[0] : value;
+    if (
+      typeof turnId !== 'string' ||
+      turnId.length === 0 ||
+      turnId.length > 512
+    )
+      return null;
+    if (Array.isArray(value)) {
+      if (value.length !== 2 || value[1] !== PROVIDER_TURN_TRIGGER) return null;
+      result.set(entry[0], [turnId, PROVIDER_TURN_TRIGGER]);
+    } else {
+      result.set(entry[0], turnId);
+    }
   }
   return result;
 }
 
 function retainRecordTurn(
-  recordTurns: Map<string, string>,
+  recordTurns: Map<string, StoredClaudeRecordTurn>,
   recordId: string,
-  turnId: string,
+  { turnId, trigger }: ClaudeRecordTurn,
+  activeTurn?: ClaudeRecordTurn,
 ): void {
   if (turnId.length > 512) return;
   const key = recordKey(recordId);
   recordTurns.delete(key);
-  recordTurns.set(key, turnId);
+  recordTurns.set(key, trigger ? [turnId, trigger] : turnId);
   while (
     recordTurns.size > MAX_RECORD_TURNS ||
-    Buffer.byteLength(JSON.stringify(encodeRecordTurns(recordTurns)), 'utf8') >
-      MAX_RECORD_TURN_STATE_BYTES
+    Buffer.byteLength(
+      JSON.stringify(encodeRecordTurns(recordTurns, activeTurn)),
+      'utf8',
+    ) > MAX_RECORD_TURN_STATE_BYTES
   ) {
     const oldest = recordTurns.keys().next().value;
     if (oldest === undefined) break;

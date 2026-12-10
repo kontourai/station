@@ -10,6 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PROVIDER_TURN_TRIGGER } from '@kontourai/station-contracts/runtime-events';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { MAX_EVENT_STORE_INGRESS_BYTES } from '../../../services/orchestration/event-store.js';
@@ -1483,14 +1484,34 @@ describe('ClaudeTranscriptSessionSource', () => {
   });
 
   test.each([
-    ['<status>completed</status>', 'Background task finished'],
-    ['<status>failed</status>', 'Background task failed'],
-    ['<status>killed</status>', 'Background task stopped'],
-    ['<status>stopped</status>', 'Background task stopped'],
-    ['<event>updated</event>', 'Background task update'],
+    [
+      '<task-notification>\n<status>completed</status>\n</task-notification>',
+      undefined,
+      'Background task finished',
+    ],
+    [
+      '<task-notification>\n<status>failed</status>\n</task-notification>',
+      undefined,
+      'Background task failed',
+    ],
+    [
+      '<task-notification>\n<status>killed</status>\n</task-notification>',
+      undefined,
+      'Background task stopped',
+    ],
+    [
+      '<task-notification>\n<status>stopped</status>\n</task-notification>',
+      undefined,
+      'Background task stopped',
+    ],
+    [
+      'Monitor reported an update',
+      { kind: 'task-notification' },
+      'Background task update',
+    ],
   ])(
-    'projects %s as one background task event without starting a turn',
-    async (status, label) => {
+    'projects a trailing notice (%s) without adding a message bubble',
+    async (content, origin, label) => {
       const root = fixtureDir();
       const directory = join(root, 'projects', 'encoded-project');
       mkdirSync(directory, { recursive: true });
@@ -1512,25 +1533,9 @@ describe('ClaudeTranscriptSessionSource', () => {
           },
           {
             ...metadata,
-            type: 'user',
-            uuid: 'notice-1',
-            parentUuid: 'user-1',
-            message: {
-              role: 'user',
-              content: [
-                '<task-notification>',
-                '<task-id>task-1</task-id>',
-                status,
-                '<summary>Checked the sample file</summary>',
-                '</task-notification>',
-              ].join('\n'),
-            },
-          },
-          {
-            ...metadata,
             type: 'assistant',
             uuid: 'assistant-1',
-            parentUuid: 'notice-1',
+            parentUuid: 'user-1',
             message: { content: [{ type: 'text', text: 'Checked.' }] },
           },
           {
@@ -1540,6 +1545,15 @@ describe('ClaudeTranscriptSessionSource', () => {
             uuid: 'done-1',
             parentUuid: 'assistant-1',
           },
+          {
+            ...metadata,
+            type: 'user',
+            uuid: 'notice-1',
+            parentUuid: 'done-1',
+            promptSource: 'system',
+            origin,
+            message: { role: 'user', content },
+          },
         ]
           .map(record)
           .join(''),
@@ -1548,17 +1562,189 @@ describe('ClaudeTranscriptSessionSource', () => {
       const [session] = (await source.discover()).sessions;
       const { events } = await source.read(session);
 
-      expect(
-        events.filter((event) => event.method === 'turn.started'),
-      ).toMatchObject([{ turnId: 'user-1', prompt }]);
-      expect(events.at(-1)).toMatchObject({
-        method: 'turn.completed',
-        turnId: 'user-1',
-      });
       expect(projectRuntimeEventsToMessages(events)).toMatchObject([
         { role: 'user', parts: [{ text: prompt }] },
         { role: 'assistant', parts: [{ text: 'Checked.' }] },
         { role: 'system', parts: [{ type: 'transcript-marker', text: label }] },
+      ]);
+    },
+  );
+
+  test.each(['turn_duration', 'stop_hook_summary'])(
+    'keeps the reply to a task notice in its own provider turn after %s',
+    async (subtype) => {
+      const root = fixtureDir();
+      const directory = join(root, 'projects', 'encoded-project');
+      mkdirSync(directory, { recursive: true });
+      const transcript = join(directory, 'session-a.jsonl');
+      writeFileSync(
+        transcript,
+        [
+          {
+            type: 'user',
+            uuid: 'user-1',
+            sessionId: 'session-a',
+            cwd: '/workspace/project',
+            promptSource: 'typed',
+            message: {
+              role: 'user',
+              content: 'Check the links in the background.',
+            },
+          },
+          {
+            type: 'assistant',
+            uuid: 'assistant-1',
+            parentUuid: 'user-1',
+            message: {
+              content: [{ type: 'text', text: 'The link checker is running.' }],
+              usage: { input_tokens: 10, output_tokens: 2 },
+            },
+          },
+          {
+            type: 'system',
+            subtype,
+            uuid: 'done-1',
+            parentUuid: 'assistant-1',
+          },
+          {
+            type: 'user',
+            uuid: 'notice-1',
+            parentUuid: 'done-1',
+            promptSource: 'system',
+            origin: { kind: 'task-notification' },
+            message: {
+              role: 'user',
+              content:
+                '<task-notification>\n<status>completed</status>\n</task-notification>',
+            },
+          },
+        ]
+          .map(record)
+          .join(''),
+      );
+      const source = new ClaudeTranscriptSessionSource({ configDir: root });
+      const [session] = (await source.discover()).sessions;
+      const beforeReply = await source.read(session);
+
+      writeFileSync(
+        transcript,
+        [
+          {
+            type: 'assistant',
+            uuid: 'tool-use',
+            parentUuid: 'notice-1',
+            message: {
+              content: [
+                {
+                  type: 'tool_use',
+                  id: 'read-links',
+                  name: 'Read',
+                  input: { file_path: 'links.txt' },
+                },
+              ],
+              usage: { input_tokens: 20, output_tokens: 3 },
+            },
+          },
+          {
+            type: 'user',
+            uuid: 'tool-result',
+            parentUuid: 'tool-use',
+            message: {
+              role: 'user',
+              content: [
+                {
+                  type: 'tool_result',
+                  tool_use_id: 'read-links',
+                  content: 'All links passed.',
+                },
+              ],
+            },
+          },
+          {
+            type: 'assistant',
+            uuid: 'assistant-2',
+            parentUuid: 'tool-result',
+            message: {
+              content: [{ type: 'text', text: 'All links passed.' }],
+              usage: { input_tokens: 30, output_tokens: 4 },
+            },
+          },
+          {
+            type: 'system',
+            subtype: 'turn_duration',
+            uuid: 'done-2',
+            parentUuid: 'assistant-2',
+          },
+        ]
+          .map(record)
+          .join(''),
+        { flag: 'a' },
+      );
+      const resumed = new ClaudeTranscriptSessionSource({ configDir: root });
+      const [resumedSession] = (await resumed.discover()).sessions;
+      const afterReply = await resumed.read(
+        resumedSession,
+        JSON.parse(JSON.stringify(beforeReply.cursor)),
+      );
+      const events = [...beforeReply.events, ...afterReply.events];
+
+      expect(
+        events.filter((event) => event.method === 'turn.completed'),
+      ).toMatchObject([
+        ...(subtype === 'turn_duration' ? [{ turnId: 'user-1' }] : []),
+        { turnId: 'notice-1', metadata: { trigger: PROVIDER_TURN_TRIGGER } },
+      ]);
+      expect(
+        events.filter((event) => event.method === 'token-usage.updated'),
+      ).toMatchObject([
+        { turnId: 'user-1', totalTokens: 12 },
+        { turnId: 'notice-1', totalTokens: 57 },
+      ]);
+      expect(
+        events.slice(
+          events.findIndex(
+            (event) => event.method === 'extension.notification',
+          ),
+          -2,
+        ),
+      ).toMatchObject([
+        { method: 'extension.notification', type: 'background-task-finished' },
+        {
+          method: 'turn.started',
+          turnId: 'notice-1',
+          metadata: { trigger: PROVIDER_TURN_TRIGGER },
+        },
+        { method: 'tool.started', turnId: 'notice-1', toolName: 'Read' },
+        { method: 'tool.completed', turnId: 'notice-1' },
+        { method: 'content.text-delta', turnId: 'notice-1' },
+      ]);
+      expect(projectRuntimeEventsToMessages(events)).toMatchObject([
+        {
+          role: 'user',
+          parts: [{ text: 'Check the links in the background.' }],
+        },
+        {
+          role: 'assistant',
+          parts: [{ text: 'The link checker is running.' }],
+        },
+        {
+          role: 'system',
+          parts: [
+            { type: 'transcript-marker', text: 'Background task finished' },
+          ],
+        },
+        {
+          role: 'assistant',
+          metadata: { turnId: 'notice-1', sender: { kind: 'provider' } },
+          parts: [
+            {
+              type: 'tool-invocation',
+              toolName: 'Read',
+              args: { file_path: 'links.txt' },
+            },
+            { type: 'text', text: 'All links passed.' },
+          ],
+        },
       ]);
     },
   );
