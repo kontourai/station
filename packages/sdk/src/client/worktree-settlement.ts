@@ -1,14 +1,34 @@
-import type {
-  SessionWorktreeFacts,
-  WorktreeDiscardInspection,
-  WorktreeOutputSettlement,
+import {
+  type SessionWorktreeFacts,
+  WORKTREE_DISCARD_REFUSAL_DETAIL,
+  type WorktreeDiscardInspection,
+  type WorktreeOutputSettlement,
 } from '@kontourai/station-contracts/workspace-isolation';
+import { envelopeError } from './api-error-message';
+import { ChatHttpError } from './chatHttpError';
 import {
   type ClientRequestOptions,
   getJson,
   mutateJson,
   readEnvelopeData,
+  readJsonBody,
 } from './http';
+import { hasStationEnvelopeMarker } from './station-envelope';
+
+/** The sentence Station marked for display in the discard dialog. */
+export function discardRefusalMessage(error: unknown): string | undefined {
+  if (
+    error instanceof ChatHttpError &&
+    error.stationEnvelope &&
+    typeof error.code === 'string' &&
+    error.details !== null &&
+    typeof error.details === 'object' &&
+    'kind' in error.details &&
+    error.details.kind === WORKTREE_DISCARD_REFUSAL_DETAIL
+  )
+    return error.serverMessage;
+  return undefined;
+}
 
 /** What Station knows of the worktree a chat holds. */
 export interface SessionWorktreeSettlementRead {
@@ -60,10 +80,20 @@ export async function discardSessionWorktree(
   },
   options?: ClientRequestOptions,
 ): Promise<{ settlement: WorktreeOutputSettlement }> {
-  return read<{ settlement: WorktreeOutputSettlement }>(
-    await mutateJson(path(apiBase, sessionId), 'POST', options, {
-      ...request,
-      outcome: 'discarded',
-    }),
-  );
+  const response = await mutateJson(path(apiBase, sessionId), 'POST', options, {
+    ...request,
+    outcome: 'discarded',
+  });
+  if (response.ok) return read(response);
+  const body = await readJsonBody(response);
+  const failure = envelopeError(response, body, 'Worktree unavailable');
+  if (
+    hasStationEnvelopeMarker(response) &&
+    typeof body === 'object' &&
+    body !== null &&
+    'success' in body &&
+    body.success === false
+  )
+    throw new ChatHttpError(failure, true);
+  throw failure;
 }

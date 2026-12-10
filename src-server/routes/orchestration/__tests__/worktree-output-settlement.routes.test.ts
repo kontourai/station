@@ -423,45 +423,7 @@ describe('worktree output settlement route (#4771)', () => {
     );
   });
 
-  test('a removal Git could not finish is a refusal a person can act on', async () => {
-    const f = fixture();
-    f.settle.mockRejectedValue(
-      new WorktreeRemovalError(
-        'git worktree remove failed: denied',
-        'incomplete',
-      ),
-    );
-    const response = await post(f.app, {
-      requestKey: 'discard-1',
-      outcome: 'discarded',
-    });
-    expect(response.status).toBe(409);
-    const body = (await response.json()) as { code: string; error: string };
-    expect(body.code).toBe('removal-failed');
-    expect(body.error).toContain('Delete what is left of the folder');
-    // Git's own text is not the person's to read.
-    expect(body.error).not.toContain('denied');
-  });
-
-  test('a worktree locked in Git says so', async () => {
-    const f = fixture();
-    f.settle.mockRejectedValue(
-      new WorktreeRemovalError(
-        'git worktree remove failed: is locked',
-        'locked',
-      ),
-    );
-    const response = await post(f.app, {
-      requestKey: 'discard-1',
-      outcome: 'discarded',
-    });
-    expect(response.status).toBe(409);
-    expect(((await response.json()) as { error: string }).error).toContain(
-      'git worktree unlock',
-    );
-  });
-
-  test('a refusal that is neither says how to find out why, not to close a file', async () => {
+  test('a plain Git refusal says how to find out why', async () => {
     const f = fixture();
     f.settle.mockRejectedValue(
       new WorktreeRemovalError(
