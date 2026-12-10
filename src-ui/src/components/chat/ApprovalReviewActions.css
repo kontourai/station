@@ -75,3 +75,8 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.approval-review-row__new {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-xs);
+}

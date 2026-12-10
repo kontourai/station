@@ -522,6 +522,7 @@ function ToolCallRow({
               requestEventId: toolCall.approvalEventId,
             }}
             onApprove={onApprove}
+            toolCall={toolCall}
             contentGate={contentGate}
             grantToolName={grantToolName}
             serverGrant={
@@ -885,11 +886,13 @@ function ToolApprovalControls({
   summary,
   details,
   request,
+  toolCall,
   ...props
 }: ToolApprovalControlProps & {
   summary: ReactNode;
   details: ReactNode;
   request: { requestId: string; threadId?: string; requestEventId?: string };
+  toolCall: ToolCallData;
 }) {
   const isMobile = useIsMobile();
   const approvalSheet = useApprovalSheet();
@@ -918,7 +921,11 @@ function ToolApprovalControls({
       />
     );
   const review = approvalSheet?.review;
-  if (review && request.requestEventId) {
+  if (
+    review &&
+    request.requestEventId &&
+    !review.requiresIndividualApproval(toolCall)
+  ) {
     const first = review.first;
     if (
       first?.requestId !== request.requestId ||

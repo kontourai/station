@@ -1,7 +1,4 @@
-import {
-  SESSION_ALL_GRANT_LABEL,
-  toolRequestNeedsPerson,
-} from '@kontourai/station-shared/tool-request-preview';
+import { SESSION_ALL_GRANT_LABEL } from '@kontourai/station-shared/tool-request-preview';
 import {
   type ReactNode,
   useCallback,
@@ -9,7 +6,13 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
+import {
+  getApprovalAnswerVersion,
+  readApprovalAnswerState,
+  subscribeApprovalAnswers,
+} from '../../hooks/orchestration/answerRequest';
 import {
   isSettledRequest,
   rememberSettledRequest,
@@ -22,6 +25,7 @@ import { attentionWord } from '../../views/home/work-status';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { Dialog } from '../Dialog';
 import { ArrowDownGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
@@ -29,7 +33,10 @@ import {
   REVEAL_APPROVAL_EVENT,
   type RevealApprovalDetail,
 } from '../status/approvalReveal';
-import { ApprovalSheetContext } from './ApprovalSheetContext';
+import {
+  ApprovalSheetContext,
+  requiresIndividualApproval,
+} from './ApprovalSheetContext';
 import { RequestSheet } from './RequestSheet';
 import { type ToolApprovalOutcome, ToolCallDisplay } from './ToolCallDisplay';
 import './ApprovalReviewActions.css';
@@ -56,6 +63,8 @@ const isToolApproval = (request: PendingApprovalRequest) =>
   pendingRequestKind(request) === 'approval' &&
   !request.inputRequest &&
   !request.inputRequestUrl;
+const isReviewApproval = (request: PendingApprovalRequest) =>
+  isToolApproval(request) && !requiresIndividualApproval(request);
 const loadInputRequest = () =>
   import('./InputRequestRequest').then((module) => ({
     default: module.InputRequestRequest,
@@ -96,6 +105,34 @@ export function ApprovalSheetProvider({
   onSettledElsewhere?: (request: PendingApprovalRequest) => void;
 }) {
   const mobile = useIsMobile();
+  const authorityKey =
+    useOptionalConversationConnection()?.requestScope?.authorityKey;
+  useSyncExternalStore(
+    subscribeApprovalAnswers,
+    getApprovalAnswerVersion,
+    getApprovalAnswerVersion,
+  );
+  const isAnswering = useCallback(
+    (request: PendingApprovalRequest) =>
+      apiBase !== undefined &&
+      Boolean(
+        request.approvalThreadId &&
+          request.approvalId &&
+          request.approvalEventId &&
+          readApprovalAnswerState({
+            apiBase,
+            authorityKey,
+            threadId: request.approvalThreadId,
+            requestId: request.approvalId,
+            requestEventId: request.approvalEventId,
+          }),
+      ),
+    [apiBase, authorityKey],
+  );
+  const [selection, setSelection] = useState<{
+    initial: Set<string>;
+    selected: Set<string>;
+  }>();
   const [open, setOpen] = useState(false);
   // Bumped whenever the module-wide settled set changes, so the filter reruns.
   const [settledVersion, setSettledVersion] = useState(0);
@@ -159,6 +196,18 @@ export function ApprovalSheetProvider({
     }
   }, [open, catchingUp, requests, onCheck, settledElsewhere]);
 
+  const openSheet = useCallback(() => {
+    if (reviewInPlace) {
+      const initial = requests.filter(isReviewApproval);
+      const keys = new Set(initial.map(identity));
+      const selected = new Set(
+        initial.filter((request) => !isAnswering(request)).map(identity),
+      );
+      setSelection((current) => current ?? { initial: keys, selected });
+    }
+    setOpen(true);
+  }, [isAnswering, requests, reviewInPlace]);
+
   const show = useCallback(
     (detail: RevealApprovalDetail) => {
       if (
@@ -175,10 +224,10 @@ export function ApprovalSheetProvider({
         document.activeElement instanceof HTMLElement
           ? document.activeElement
           : null;
-      setOpen(true);
+      openSheet();
       return true;
     },
-    [mobile, reviewInPlace, requests],
+    [mobile, openSheet, reviewInPlace, requests],
   );
   useEffect(() => {
     const reveal = (event: Event) => {
@@ -214,7 +263,7 @@ export function ApprovalSheetProvider({
     [requests, onCheck, settledElsewhere],
   );
   const context = useMemo(() => {
-    const approvals = requests.filter(isToolApproval);
+    const approvals = requests.filter(isReviewApproval);
     const first = approvals[0];
     return {
       apiBase,
@@ -231,6 +280,7 @@ export function ApprovalSheetProvider({
               }
             : undefined,
           approvalCount: approvals.length,
+          requiresIndividualApproval,
         },
       }),
     };
@@ -241,11 +291,14 @@ export function ApprovalSheetProvider({
   );
   const dismiss = () => {
     for (const request of requests) remember(dismissed, identity(request));
-    setExcluded(new Set());
+    setSelection(undefined);
     setOpen(false);
   };
   useEffect(() => {
-    if (requests.length === 0) setOpen(false);
+    if (requests.length === 0) {
+      setSelection(undefined);
+      setOpen(false);
+    }
   }, [requests.length]);
   const answer = async (
     request: PendingApprovalRequest,
@@ -266,15 +319,13 @@ export function ApprovalSheetProvider({
     }
   };
   const bulkEligible = requests.filter(
-    (request) =>
-      isToolApproval(request) &&
-      !request.approvalContentEvent &&
-      !toolRequestNeedsPerson(request.approvalToolName, request.toolKind),
+    (request) => isReviewApproval(request) && !isAnswering(request),
   );
-  const [excluded, setExcluded] = useState<Set<string>>(() => new Set());
-  const selected = bulkEligible.filter(
-    (request) => !excluded.has(identity(request)),
-  );
+  const selected = reviewInPlace
+    ? bulkEligible.filter((request) =>
+        selection?.selected.has(identity(request)),
+      )
+    : bulkEligible;
   const canGrantTool = (request: PendingApprovalRequest) =>
     Boolean(
       request.approvalSessionGrant && request.approvalSessionGrant !== 'none',
@@ -297,12 +348,17 @@ export function ApprovalSheetProvider({
       if (
         action === 'trust-all' &&
         (!sessionWide ||
+          isAnswering(sessionWide) ||
           (await answer(sessionWide, action).catch(() => null)) !== 'answered')
       ) {
         return;
       }
       for (const request of selected) {
-        if (action === 'trust-all' && request === sessionWide) continue;
+        if (
+          isAnswering(request) ||
+          (action === 'trust-all' && request === sessionWide)
+        )
+          continue;
         await answer(request, action === 'trust' ? 'trust' : 'once').catch(
           () => undefined,
         );
@@ -337,7 +393,11 @@ export function ApprovalSheetProvider({
     onSelect: () => void allowAll('trust'),
   };
   const bulkActions =
-    bulkEligible.length > 1 ? (
+    bulkEligible.length > 1 ||
+    (reviewInPlace &&
+      bulkEligible.some(
+        (request) => !selection?.initial.has(identity(request)),
+      )) ? (
       reviewInPlace ? (
         <ActionRow
           className="approval-review-footer"
@@ -375,7 +435,9 @@ export function ApprovalSheetProvider({
       )
     ) : null;
   const hasApprovals = requests.some(
-    (request) => pendingRequestKind(request) === 'approval',
+    reviewInPlace
+      ? isReviewApproval
+      : (request) => pendingRequestKind(request) === 'approval',
   );
   const title =
     reviewInPlace && context.review && context.review.approvalCount > 0
@@ -401,29 +463,33 @@ export function ApprovalSheetProvider({
             key={key}
             className={reviewInPlace ? 'approval-review-row' : undefined}
           >
-            {reviewInPlace &&
-              bulkEligible.length > 1 &&
-              bulkEligible.includes(request) && (
-                <label className="approval-review-row__select">
-                  <input
-                    type="checkbox"
-                    checked={!excluded.has(key)}
-                    disabled={bulk !== null}
-                    onChange={(event) => {
-                      const checked = event.currentTarget.checked;
-                      setExcluded((previous) => {
-                        const next = new Set(previous);
-                        if (checked) next.delete(key);
-                        else next.add(key);
-                        return next;
-                      });
-                    }}
-                  />
-                  <span className="sr-only">
-                    Include {request.toolName || request.name} in Allow all
+            {reviewInPlace && bulkActions && bulkEligible.includes(request) && (
+              <label className="approval-review-row__select">
+                <input
+                  type="checkbox"
+                  checked={selection?.selected.has(key) ?? false}
+                  disabled={bulk !== null}
+                  onChange={(event) => {
+                    const checked = event.currentTarget.checked;
+                    setSelection((previous) => {
+                      if (!previous) return previous;
+                      const selected = new Set(previous.selected);
+                      if (checked) selected.add(key);
+                      else selected.delete(key);
+                      return { ...previous, selected };
+                    });
+                  }}
+                />
+                {selection && !selection.initial.has(key) && (
+                  <span className="approval-review-row__new" aria-hidden="true">
+                    New
                   </span>
-                </label>
-              )}
+                )}
+                <span className="sr-only">
+                  Include {request.toolName || request.name} in Allow all
+                </span>
+              </label>
+            )}
             <div inert={bulk !== null}>
               <ToolCallDisplay
                 toolCall={request}
@@ -448,7 +514,7 @@ export function ApprovalSheetProvider({
             <span>
               A decision needs attention. Open approvals to check its status.
             </span>
-            <Button onClick={() => setOpen(true)}>Open approvals</Button>
+            <Button onClick={openSheet}>Open approvals</Button>
           </div>
         )}
       {(mobile || reviewInPlace) && requests.length > 0 && (

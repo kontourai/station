@@ -372,23 +372,23 @@ describe('#2316 inline approval card', () => {
       await act(async () => fireEvent.click(allowAll));
       await waitFor(() => {
         expect(
-          within(sheet)
-            .getByRole('button', { name: 'Allow all 2 once' })
-            .hasAttribute('disabled'),
-        ).toBe(false);
+          calls
+            .filter((call) => call.method === 'POST')
+            .map((call) => call.body),
+        ).toEqual([
+          expect.objectContaining({
+            requestId: 'req-claude-b',
+            decision: 'accept',
+          }),
+          expect.objectContaining({
+            requestId: permissionId,
+            decision: 'accept',
+          }),
+        ]);
       });
       expect(
-        calls.filter((call) => call.method === 'POST').map((call) => call.body),
-      ).toEqual([
-        expect.objectContaining({
-          requestId: 'req-claude-b',
-          decision: 'accept',
-        }),
-        expect.objectContaining({
-          requestId: permissionId,
-          decision: 'accept',
-        }),
-      ]);
+        within(sheet).queryByRole('button', { name: /Allow all/ }),
+      ).toBeNull();
       fireEvent.change(within(sheet).getByRole('textbox', { name: /Branch/ }), {
         target: { value: 'main' },
       });
