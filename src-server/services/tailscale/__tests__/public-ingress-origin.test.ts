@@ -321,6 +321,67 @@ describe('createPublicIngressOriginResolver', () => {
     ]);
   });
 
+  test('resolveOwned offers only the origins this Station owns, from the same cached lookup (#6048)', async () => {
+    // :443 serves this Station alone; :8443 also hands /other/ to another
+    // app, so a page there is refused as Origin and must not be offered.
+    const serve = JSON.stringify({
+      TCP: { '443': { HTTPS: true }, '8443': { HTTPS: true } },
+      Web: {
+        'station.example.ts.net:443': {
+          Handlers: { '/': { Proxy: 'http://127.0.0.1:3000' } },
+        },
+        'station.example.ts.net:8443': {
+          Handlers: {
+            '/': { Proxy: 'http://127.0.0.1:3000' },
+            '/other/': { Proxy: 'http://127.0.0.1:5000' },
+          },
+        },
+      },
+    });
+    const { cli, calls } = cliFrom({
+      'status --json': { stdout: STATUS_JSON, exitCode: 0 },
+      'serve status --json': { stdout: serve, exitCode: 0 },
+    });
+    const resolver = createPublicIngressOriginResolver({
+      localPorts: [3000],
+      cli,
+    });
+    await expect(resolver.resolve()).resolves.toEqual([
+      'https://station.example.ts.net',
+      'https://station.example.ts.net:8443',
+    ]);
+    await expect(resolver.resolveOwned()).resolves.toEqual([
+      'https://station.example.ts.net',
+    ]);
+    // One daemon read answered both.
+    expect(calls).toHaveLength(2);
+  });
+
+  test('resolveOwned is undefined when Serve shares every Station origin with another app', async () => {
+    const serve = JSON.stringify({
+      TCP: { '443': { HTTPS: true } },
+      Web: {
+        'station.example.ts.net:443': {
+          Handlers: {
+            '/': { Proxy: 'http://127.0.0.1:3000' },
+            '/other/': { Proxy: 'http://127.0.0.1:5000' },
+          },
+        },
+      },
+    });
+    const resolver = createPublicIngressOriginResolver({
+      localPorts: [3000],
+      cli: cliFrom({
+        'status --json': { stdout: STATUS_JSON, exitCode: 0 },
+        'serve status --json': { stdout: serve, exitCode: 0 },
+      }).cli,
+    });
+    await expect(resolver.resolve()).resolves.toEqual([
+      'https://station.example.ts.net',
+    ]);
+    await expect(resolver.resolveOwned()).resolves.toBeUndefined();
+  });
+
   test('reports the MagicDNS name from the same cached lookup, even without Serve', async () => {
     const calls: string[][] = [];
     const { cli } = cliFrom(

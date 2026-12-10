@@ -1,0 +1,7 @@
+{
+  "revision": "7aa1aae8e87f1214572f9343c7b91d81efe9afb0",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Re-ran the ratchet after synchronizing with main through 35ceb7d4f0. Refreshed the initial baseline for source already on that revision and confirmed the guide's defaults, exclusions, parser, and shrink-only update rules against the refreshed snapshot.","inputs":["docs/guides/testing.md","scripts/source-size-baseline.json"]}
+  ]
+}

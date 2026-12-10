@@ -1,0 +1,7 @@
+{
+  "revision": "495a8fd3c12f2f0fdf6051215a4a52b01073e7de",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Rechecked parser-backed callback sizes after using literal call arguments to identify callbacks. The same 113 functions and 253 files are measured above the defaults. Four callback baseline keys changed and their ceilings stayed equal.","inputs":["docs/guides/testing.md","scripts/source-size-baseline.json","scripts/source-size-ratchet.mjs"]}
+  ]
+}

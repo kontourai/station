@@ -31,9 +31,6 @@ vi.mock('@kontourai/station-sdk', () => ({ authenticatedFetch: vi.fn() }));
 vi.mock('../../../components/managed/ManagedRemoteClientsNote', () => ({
   ManagedRemoteClientsNote: () => null,
 }));
-vi.mock('../../../components/PairingEndpointSuggestions', () => ({
-  PairingEndpointSuggestions: () => null,
-}));
 vi.mock('../../../components/registry/StationExtensionsAccess', () => ({
   StationExtensionsAccess: () => null,
 }));

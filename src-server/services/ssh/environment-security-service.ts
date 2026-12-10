@@ -746,6 +746,10 @@ export class EnvironmentSecurityService {
               request.path === '/api/pairing/reachability/tailnet/remove')) ||
           (request.method.toUpperCase() === 'POST' &&
             request.path === '/api/pairing/offers') ||
+          // #6048: checking the address a new code will carry, for whoever
+          // may create that code.
+          (request.method.toUpperCase() === 'POST' &&
+            request.path === '/api/pairing/endpoint-check') ||
           (request.method.toUpperCase() === 'DELETE' &&
             /^\/api\/pairing\/offers\/[^/]+$/.test(request.path)))
       ) {
