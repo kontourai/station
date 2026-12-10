@@ -104,6 +104,7 @@ export function WorktreeDiscardControl({
     refusalMessage !== undefined &&
     discard.error instanceof ChatHttpError &&
     (discard.error.code === 'branch-moved' ||
+      discard.error.code === 'worktree-replaced' ||
       discard.error.code === 'folder-is-worktree' ||
       discard.error.code === 'discard-not-empty');
   const genericBlocked = losses.blocked
