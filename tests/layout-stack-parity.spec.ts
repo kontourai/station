@@ -284,7 +284,7 @@ test.describe('layout contract fields: built-in Coding and a plugin layout behav
       await page.goto(route);
       await expect(centreChat(page)).toBeVisible();
       await railItem(page, 'Work lanes').click();
-      const work = page.getByRole('region', { name: 'Work lanes' });
+      const work = drillInPage(page);
       const standing = page.getByRole('button', { name: 'Standing Agents' });
       await expect(
         work.getByRole('heading', { name: /^Needs you/ }),
@@ -309,6 +309,9 @@ test.describe('layout contract fields: built-in Coding and a plugin layout behav
 
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(route);
+      await page
+        .getByRole('button', { name: 'Switch tool, current: Chat' })
+        .click();
       await railItem(page, 'Work lanes').click();
       await expect(
         work.getByRole('heading', { name: /^Needs you/ }),
@@ -322,7 +325,10 @@ test.describe('layout contract fields: built-in Coding and a plugin layout behav
         path: testInfo.outputPath('ops-cockpit-390.png'),
         animations: 'disabled',
       });
-      await page.goBack();
+      await page
+        .getByRole('navigation', { name: 'Ops Cockpit navigation' })
+        .getByRole('button', { name: 'Chat', exact: true })
+        .click();
       await expect(centreChat(page)).toBeVisible();
     } finally {
       expect((await preview(false)).ok).toBe(true);
