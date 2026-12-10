@@ -8,24 +8,27 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 const fixture = `
   import React from 'react';
   import { createRoot } from 'react-dom/client';
+  import { ChatWorkspacePreviewContext, DEFAULT_CHAT_WORKSPACE_PREVIEW } from './src-ui/src/app-shell/chat-workspace-preview';
   import { ApprovalSheetProvider } from './src-ui/src/components/chat/ApprovalSheetProvider';
   import { MessageContent } from './src-ui/src/components/chat/message-bubble/MessageContent';
 
   const requests = ['first', 'second'].map((id) => ({
-    type: 'tool-invocation', toolCallId: id, toolName: 'Bash',
+    type: 'tool-invocation', toolCallId: id, toolName: 'Write', startedAt: '2026-12-10T19:20:00Z',
     args: { command: 'echo ' + id, path: 'path-' + id + '-' + 'long'.repeat(70) },
     needsApproval: true, state: 'awaiting-approval', approvalId: id,
     approvalThreadId: 'thread', approvalEventId: 'approval-' + id,
-    approvalToolName: 'Bash', approvalSessionGrant: 'tool',
+    approvalToolName: 'Write', approvalSessionGrant: 'tool',
   }));
   createRoot(document.getElementById('root')).render(
-    <main style={{ padding: '16px' }}>
+    <ChatWorkspacePreviewContext.Provider value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}>
+    <main style={{ maxWidth: '300px', marginInline: 'auto' }}>
       <ApprovalSheetProvider requests={requests} reviewInPlace onApprove={async () => 'answered'}>
         <MessageContent contentParts={requests} textContent="" chatFontSize={16}
           showReasoning={false} showToolDetails={false} isStreamingMessage={false}
           onToolApproval={async () => 'answered'} />
       </ApprovalSheetProvider>
-    </main>,
+    </main>
+    </ChatWorkspacePreviewContext.Provider>,
   );
 `;
 
@@ -47,6 +50,14 @@ test('a grouped approval fits the phone, with one inline decision and reachable 
     });
     await allow.waitFor();
     expect(await allow.count()).toBe(1);
+    const label = await group.locator('.tool-call-batch__label').boundingBox();
+    const chevron = await group
+      .locator('.tool-call-batch__chevron')
+      .boundingBox();
+    expect(label).not.toBeNull();
+    expect(chevron).not.toBeNull();
+    expect(chevron!.y).toBeLessThan(label!.y + label!.height);
+    expect(chevron!.y + chevron!.height).toBeGreaterThan(label!.y);
     for (const control of [
       review,
       allow,

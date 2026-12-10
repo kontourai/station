@@ -18,6 +18,7 @@ import {
   visibleModelChoices,
 } from '../../settings/modelPickerSelection';
 import {
+  catalogModelCapabilities,
   groupModelsByCanonicalIdentity,
   type ModelProviderOption,
   type SelectableModel,
@@ -153,21 +154,27 @@ export function SessionModelPicker({
       ).size
     : 0;
   const activeModel = currentModel || defaultModel;
-  const matchingModels = scopedModels.filter(
+  const routeModels = scopedModels.filter(
     (model) =>
-      model.id === activeModel &&
       model.executionAgentId === currentExecutionAgentId &&
       (!currentProviderId || model.providerId === currentProviderId),
   );
+  const matchingModels = routeModels.filter(
+    (model) => model.id === activeModel,
+  );
   const selectedModel =
     matchingModels.length === 1 ? matchingModels[0] : undefined;
-  const capabilities = selectedModel?.capabilities;
+  const capabilities =
+    matchingModels.length > 1
+      ? undefined
+      : catalogModelCapabilities(selectedModel, activeModel, routeModels);
   const hasRuntimeOptions = Boolean(
     onRuntimeOptionChange &&
       ((capabilities?.supportsEffort &&
         capabilities.supportedEffortLevels?.length) ||
         capabilities?.supportsAdaptiveThinking ||
-        (!agentEngineScoped && capabilities?.supportsFastMode) ||
+        (capabilities?.supportsFastMode &&
+          !capabilities.serviceTiers?.length) ||
         (capabilities?.serviceTiers?.length ?? 0) >
           (agentEngineScoped ? 1 : 0) ||
         capabilities?.supportsAutoMode),

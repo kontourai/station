@@ -1012,6 +1012,40 @@ describe('SessionModelPicker', () => {
     }
   });
 
+  test.each([false, true])(
+    'sets Claude Fast mode with agent scope %s even when a catalog alias reports it',
+    (agentEngineScoped) => {
+      const props = renderPicker({
+        agentEngineScoped,
+        models: [
+          {
+            id: 'claude-opus-5-5',
+            name: 'Opus 5.5',
+          },
+          {
+            id: 'default',
+            name: 'Default (recommended)',
+            resolvedModel: 'claude-opus-5-5',
+            capabilities: { supportsFastMode: true },
+          },
+          {
+            id: 'opus',
+            name: 'Opus 5.5',
+            resolvedModel: 'claude-opus-5-5',
+            capabilities: { supportsFastMode: true },
+          },
+        ],
+        currentModel: 'claude-opus-5-5',
+        runtimeOptions: { fastMode: false },
+      });
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Fast mode' }));
+      expect(props.onRuntimeOptionChange).toHaveBeenCalledWith(
+        'fastMode',
+        true,
+      );
+    },
+  );
+
   // archive#1806: the selected-model check glyph renders through its own
   // class (the CSS spans and centers it; jsdom cannot show that), and only on
   // the selected option, so it is a truthful selection indicator.

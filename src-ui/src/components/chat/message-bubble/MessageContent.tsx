@@ -274,7 +274,7 @@ export function TranscriptParts({
                 />
               );
             // A solo call stays inline. Calls with reasoning or sibling
-            // calls share one summary line that opens the sheet —
+            // calls share one summary line. The
             // live and settled share this threshold so a run does not
             // change shape when the turn completes.
             // A subagent a call spawned is drawn after the run, outside any

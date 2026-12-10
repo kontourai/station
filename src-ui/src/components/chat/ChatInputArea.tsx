@@ -1608,7 +1608,7 @@ export function ChatInputArea({
                 hostTitleId={modelPickerTitleId}
                 agentControl={modelAgentControl}
                 favoriteCatalog={modelFavoriteCatalog}
-                agentEngineScoped={Boolean(agentLabel)}
+                agentEngineScoped={chatWorkspace && Boolean(agentLabel)}
                 models={pickerModels ?? availableModels}
                 loading={modelsLoading}
                 stale={modelsStale}

@@ -52,6 +52,7 @@ function composer(
   nextTurn: boolean,
   {
     model = 'claude-sonnet-4-5-20250929',
+    effort = '',
     to = 'OpenCode Zen gateway (work)',
     reopenFreshContext = false,
     staged = false,
@@ -86,7 +87,7 @@ function composer(
       return <ChatWorkspacePreviewContext.Provider value={{enabled:${preview},foldLeft:false,foldRight:false,foldSidebar:false,spanDock:false,workspaceWidth:window.innerWidth}}>
         <div className="chat-dock__body" style={{height:700,display:'flex',flexDirection:'column',justifyContent:'flex-end'}}>
         {fresh && <output id="sent-continuation">{sent}</output>}
-        <ChatInputArea agentSlug="reviewer" sessionId="fixture" input={text} textareaRef={textareaRef} attachments={[]} disabled={!canSend} turnInFlight={false} modelSupportsAttachments={false} fontSize={14} dockHeight={700} apiBase="http://station.test" canModelSelect={true} availableModels={[]} modelQuery={null} commandQuery={null} slashCommands={[]}
+        <ChatInputArea agentSlug="reviewer" sessionId="fixture" input={text} textareaRef={textareaRef} attachments={[]} disabled={!canSend} turnInFlight={false} modelSupportsAttachments={false} fontSize={14} dockHeight={700} apiBase="http://station.test" canModelSelect={true} availableModels={${effort ? `[{id:"${model}", name:'Opus 5.5', capabilities:{ supportsEffort:true, supportedEffortLevels:['high'] }}]` : '[]'}} modelQuery={null} commandQuery={null} slashCommands={[]}
           agentLabel="Release reviewer (work)" onOpenAgentHandoff={noop}
           executionEngineLabel="Claude Code (work)"
           agentEngineMove={{to:'${to}', nextTurn:chatNextTurnStartsSession({
@@ -109,7 +110,7 @@ function composer(
               onOpenDelegation: noop, onOpenCommandLauncher: noop,
             },
           } : {})}
-          currentModel="${model}"
+          currentModel="${model}" modelRuntimeOptions={{ effort: "${effort}" }}
           executionMode="external"
           acpSessionModes={[{id:'build',name:'build'},{id:'plan',name:'plan'}]} acpCurrentModeId="build" onAcpSessionModeChange={noop}
           acpApproval={{control:'engine', engineName:'OpenCode Zen gateway (work)', engineId:'opencode'}}
@@ -226,7 +227,8 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
   const { browser, page, errors } = await mounted(
     composer(false, {
       preview: true,
-      model: 'opencode-zen-gateway-reasoning-model-preview-2026-11',
+      model: 'claude-opus-5-5',
+      effort: 'high',
     }),
     true,
   );
@@ -261,9 +263,11 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
               const buttons = [...row.querySelectorAll('button')]
                 .map((button) => button.getBoundingClientRect())
                 .filter((box) => box.width && box.height)
-                .map(({ left, right, width, height }) => ({
+                .map(({ left, right, top, bottom, width, height }) => ({
                   left,
                   right,
+                  top,
+                  bottom,
                   width,
                   height,
                 }));
@@ -279,15 +283,31 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
             ' / ',
           );
           expect(overflow, scenario).toBeLessThanOrEqual(1);
-          let previousRight = left;
-          for (const button of buttons) {
-            expect(button.left, scenario).toBeGreaterThanOrEqual(
-              previousRight - 1,
+          if (width === 390) {
+            const value = row.locator(
+              '.chat-input__model-btn--workspace .composer-choice__value',
             );
+            expect(await value.textContent()).toBe('Opus 5.5 · High');
+            expect(
+              await value.evaluate(
+                (node) => node.scrollWidth - node.clientWidth,
+              ),
+              scenario,
+            ).toBeLessThanOrEqual(1);
+          }
+          for (const [index, button] of buttons.entries()) {
+            expect(button.left, scenario).toBeGreaterThanOrEqual(left - 1);
             expect(button.right, scenario).toBeLessThanOrEqual(right + 1);
             expect(button.width, scenario).toBeGreaterThanOrEqual(44);
             expect(button.height, scenario).toBeGreaterThanOrEqual(44);
-            previousRight = button.right;
+            for (const previous of buttons.slice(0, index)) {
+              const overlaps =
+                previous.right > button.left + 1 &&
+                previous.left < button.right - 1 &&
+                previous.bottom > button.top + 1 &&
+                previous.top < button.bottom - 1;
+              expect(overlaps, scenario).toBe(false);
+            }
           }
           expect(await setup.getByText('Default differs').isVisible()).toBe(
             false,

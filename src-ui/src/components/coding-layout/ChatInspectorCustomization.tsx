@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { devicePaneStorage } from '../../workspace-panes/devicePaneStateStorage';
 import { Button } from '../Button';
 
 const STORAGE_KEY = 'station.chat-inspector.sections';
@@ -20,7 +21,7 @@ const defaults: SectionPreference[] = [
 function readSections(): SectionPreference[] {
   try {
     const stored: unknown = JSON.parse(
-      localStorage.getItem(STORAGE_KEY) ?? 'null',
+      devicePaneStorage()?.getItem(STORAGE_KEY) ?? 'null',
     );
     if (!Array.isArray(stored)) return defaults;
     const sections = new Map<DetailSectionId, SectionPreference>();
@@ -48,8 +49,9 @@ export function useChatInspectorCustomization() {
     save(next: SectionPreference[]) {
       setSections(next);
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        setStorageFailed(false);
+        const storage = devicePaneStorage();
+        storage?.setItem(STORAGE_KEY, JSON.stringify(next));
+        setStorageFailed(!storage);
       } catch {
         setStorageFailed(true);
       }

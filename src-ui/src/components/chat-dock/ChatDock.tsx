@@ -155,6 +155,7 @@ import { useACPConnections } from '../../hooks/useACPConnections';
 import { useSendMessage } from '../../hooks/useActiveChatSessionMessaging';
 import { useRehydrateSessions } from '../../hooks/useActiveChatSessions';
 import { useActiveProject } from '../../hooks/useActiveProject';
+import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import {
   useChatBackgroundTasksLimited,
   useChatBackgroundTasksRunningCount,
@@ -224,6 +225,7 @@ import {
   isSessionWorkActive,
   isTurnStreamLive,
 } from '../../utils/execution';
+import { effortLabel } from '../../utils/modelCapabilities';
 import { displayProvider, sessionTitle } from '../../utils/sessionDisplay';
 import { COMPUTERS_PATH } from '../../views/connections-hub/connection-sections';
 import { withConversationInventory } from '../../views/home/conversation-inventory-facts';
@@ -797,7 +799,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     onBoundSend?: (result: 'verified' | 'refused') => void;
   } | null>(null);
   const boundSend = useBoundSendOwnership(pendingGoalSend);
-  const { activeConnection, captureCredentialEvidence } = useConnections();
+  const { captureCredentialEvidence } = useConnections();
   const mentionCredentialEvidence = captureCredentialEvidence();
   const mentionAuthority = mentionCredentialEvidence
     ? durableMentionAuthority({
@@ -4979,8 +4981,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const inspectorEffort =
     activeOrchestrationSession?.effectiveModelOptions?.effort ??
     activeOrchestrationSession?.effectiveModelOptions?.reasoningEffort;
+  const inspectorIdentity = useAgentModelLabel({
+    agent: activeChatAgent?.name ?? activeSession?.agentName,
+    modelId:
+      activeOrchestrationSession?.reportedModel ??
+      activeOrchestrationSession?.appliedModel ??
+      activeChatModelId ??
+      undefined,
+    models: effectiveModels,
+    effort:
+      typeof inspectorEffort === 'string'
+        ? effortLabel(inspectorEffort)
+        : undefined,
+  });
   const inspectorEngine =
     activeOrchestrationSession?.provider ?? activeSession?.provider;
+  const { activeConnection } = useConnections();
   const inspectorData = inspectorTab
     ? {
         conversationId: activeSession?.conversationId ?? '',
@@ -5003,18 +5019,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           ? chatEngineConnection?.id
           : undefined,
         agent: activeChatAgent?.name ?? activeSession?.agentName,
-        engine: inspectorEngine,
-        model:
-          chatModelLabel(
-            activeOrchestrationSession?.reportedModel ??
-              activeOrchestrationSession?.appliedModel ??
-              activeChatModelId,
-            effectiveModels,
-          ) ?? undefined,
-        effort:
-          typeof inspectorEffort === 'string'
-            ? inspectorEffort.charAt(0).toUpperCase() + inspectorEffort.slice(1)
-            : undefined,
+        engine: chatEngineConnection?.name ?? inspectorEngine,
+        model: inspectorIdentity.model,
+        effort: inspectorIdentity.effort,
         where:
           conversationConnection?.stationName ??
           (hostConversation ? activeConnection?.name : undefined),

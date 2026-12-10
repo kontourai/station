@@ -89,6 +89,12 @@
       "evidence": "Composes the covered RequestSheet owner. tests/mobile-request-sheet.spec.ts verifies grouped auto-open, exact session decision, dismissal/reopen, full command and error containment at 320/390, focus and controls; ApprovalSheetProvider.test.tsx verifies kept-mounted cross-surface pending and resolved recovery without extra decision sends."
     },
     {
+      "path": "src-ui/src/components/chat/ToolCallBatchSheet.tsx",
+      "strategy": "covered",
+      "contract": "ResponsiveDialogSurface",
+      "evidence": "src-ui/src/__tests__/ToolCallBatch.test.tsx covers preview-off details and their close control"
+    },
+    {
       "path": "src-ui/src/components/chat/RequestSheet.tsx",
       "strategy": "covered",
       "contract": "ResponsiveDialogSurface",

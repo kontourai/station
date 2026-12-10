@@ -416,18 +416,16 @@ connection. Returning to an earlier Session of the selected Agent can resume
 its engine context when Station verifies the original binding and engine
 support.
 
-With the Chat workspace preview enabled, the reply composer’s **Agent & model**
-chip opens a searchable picker anchored to the chip on desktop and in a sheet
-on phones. The agent choices open the existing handoff flow.
+With the Chat workspace preview enabled, the reply composer's model chip opens a
+searchable picker anchored to the chip on desktop and in a sheet on phones. It
+uses the current engine's catalog for changes within this chat and shows
+thinking effort on the selected model. The other engines appear under one
+**New chat** action. A compatible Agent uses the existing handoff flow.
 
-Start and reply composers use `SessionModelPicker`. An agent-bound picker
-uses the catalog for that agent’s engine. **Favorites**, **Recent**, **All**,
-and search share that scope. The picker counts saved favorites it found on
-other engines, which stay saved for those engines’ pickers. **Effort** lists
-the levels the selected model reports. **Speed** is offered when the model
-reports multiple service tiers. The unscoped picker retains its provider rail.
-Handoff runtime settings stay with the exact request when a lost response
-requires a safe retry.
+New chat, the default reply composer and the handoff dialog use the shared model picker.
+Their catalogs prefer the executing engine's models; another engine's profile
+aliases are not offered. Handoff runtime settings are retained with the exact
+request when a lost response requires a safe retry.
 On an engine override, **Use Agent defaults** returns to the authored engine and
 model through that handoff when the switch is open. Whenever it is not, the
 picker's reset is disabled with the reason (the open resolution's refusal reads
@@ -898,8 +896,9 @@ With two or more eligible approvals waiting, the sheet can allow them once
 or apply the grants offered by each request. In the preview, the person
 chooses which approvals to include. **For this session** also offers
 **Allow everything for this session** when a selected request offers it and
-the selection belongs to a single session. Each answer keeps its own authority
-check. Questions keep their individual answer controls.
+the selection belongs to a single session. New approvals appear unchecked
+with a **New** label. Decisions in progress are excluded from bulk actions.
+Questions and requests with separately loaded content keep individual controls.
 An in-flight decision shows on its chosen button (Allowing…, Denying…) with no
 status sentence. Background work keeps the pill visible after the
 main turn ends, using the server count and oldest reported start. Failed history or
@@ -1108,10 +1107,10 @@ On desktop and mobile, a settled answer folds its tool activity into a summary. 
 the first to the last, and the narration between them, folds into a single
 summary where the first call was. The intent before it and the outcome after it
 stay visible. Opening the row reveals calls and narration in place, in their
-original order. A failed call shows a short excerpt below its label. A group
-with recorded timestamps shows when it started and how long it took. While a
-call is running, it stays below the other calls. **Show N earlier calls**
-reveals older settled calls in an open group. Files, UI blocks, MCP app preview candidates, runtime errors
+original order with Chat workspace on. A group with recorded timestamps
+shows when it started and how long it took. A failed call shows a short
+excerpt. **Show N earlier calls** reveals older settled calls in a running
+group. With the preview off, the row opens the tool call sheet. Files, UI blocks, MCP app preview candidates, runtime errors
 appearance proposal cards and calls still waiting on a grant stay outside the fold, and so does the last narration when no text
 follows the last call. While the turn is live it keeps the shape it streamed
 with. Tool calls linked to subagent cards keep their place in the transcript. On desktop and mobile, the activity on either side of these cards folds separately.
@@ -1149,11 +1148,11 @@ In the summary, a failure is counted as **retried** rather than
 **failed** when a later call in the same summary ran the same tool with
 identical, recorded arguments and succeeded. A steer inside a turn does not
 start a new exchange. With the Chat workspace preview enabled, a settled
-reply shows its model, reported tokens, cost and duration beside Copy and the
-More menu. Cost comes from the turn's own report or its recorded price
-snapshot, marked **est.**. Figures missing from the record are labelled.
-The signature appears when the turn settles. Exchanges are divided by a thin
-rule.
+reply shows the model, tokens, cost and duration available for that turn
+beside Copy and More. Desktop also shows the time the turn settled. Cost
+comes from the engine report, including the turn's share of a cumulative
+report, or from the recorded price snapshot, marked **est.**. Exchanges are
+divided by a thin rule.
 
 On every screen size, a failed command, read or search row keeps the
 completed verb ("Ran …") beside its Failed badge, because that verb only says
@@ -1440,8 +1439,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   engine's product and claims no move. When the Agent now points elsewhere, the caption
   marks the Agent row. The stacked engine icon opens the current engine and Agent default. On narrow phones a dot replaces the text badge.
   The picker identifies the connection in scope. Saving a model choice says
-  "Model selected" while the engine has yet to serve a turn. The closed composer
-  settings trigger says "Default differs" (see Agent & model in the composer toolbar). Once the Session's
+  "Model selected" while the engine has yet to serve a turn. The closed Run
+  setup trigger says "Default differs" (see Agent & model in the composer toolbar). Once the Session's
   engine binding has ended (`exited`, `closed`, `dead` or `error`), the caption says
   "Next turn on …", because the next turn starts a successor
   there. Since the closed trigger has no room for a destination name, the composer also
@@ -1459,9 +1458,10 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   effort keeps it open. The reset names the default it restores by its source
   (**Use project default**, **Use agent default**), or **Use source turn** for
   a fork's own Agent, never the choice it clears.
-- Agent-bound search spans the selected engine. The **All** collection shows
-  its model count. Change agents to see another engine’s models. The unscoped
-  picker retains provider navigation and shows why unavailable routes are disabled.
+- Search spans all ready Providers. A compact rail exposes Favorites, All, and
+  each Provider without teaching internal connection categories.
+- Unavailable Providers explain their status and are disabled. They can never
+  create a new invalid chat selection.
 - Favorites, recents, hidden models, and explicit order use one versioned
   account preference on this Station when signed in, with a device-local fallback.
   Pending actions compose locally; a stale composite replacement is refused
@@ -2003,6 +2003,17 @@ Enter to open. Ctrl+Enter (Command+Enter on Mac) opens the selected chat in the
 dock. Choose **Search messages** to search message contents. With **Side
 chats** enabled, the palette places a side chat beneath its parent when both
 rows are visible. The conversation inventory supplies the parent relationship.
+
+### Agent-scoped model picker
+
+**Agent & model** opens next to the composer on desktop and in a sheet on
+phones. **Favorites**, **Recent**, **All** and search use the agent’s engine
+catalog. Saved favorites on other engines stay available in those engines’
+pickers. Agent choices open the existing handoff flow.
+
+**Effort** lists the levels the selected model reports. **Speed** appears
+when there are multiple service tiers. If the model reports a Fast mode
+toggle instead, it is available with either preview setting.
 
 ## Inbox shelves and conversation resolution
 

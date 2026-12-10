@@ -22,6 +22,7 @@ import {
 } from '@kontourai/station-shared/usage-fold';
 import { type SemanticTone } from '@kontourai/ui/react';
 import { useMemo, useState } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import type {
   BackgroundTaskEntry,
   BackgroundTaskState,
@@ -169,6 +170,7 @@ export function TaskRow({
   outcomeChip?: BackgroundTaskState;
   onOpenTranscript: (threadId: string, title?: string) => void;
 }) {
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const [expanded, setExpanded] = useState(false);
   const readTarget = station;
   const delegateThreadId = entry.delegateThreadId ?? '';
@@ -302,7 +304,7 @@ export function TaskRow({
     </span>
   );
 
-  if (chatPanelChild && opens) {
+  if (chatWorkspace && chatPanelChild && opens) {
     return (
       <li>
         <DelegatedWorkCard

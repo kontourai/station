@@ -1,5 +1,6 @@
 import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
 import { memo, useMemo } from 'react';
+import { useChatWorkspacePreview } from '../../../app-shell/chat-workspace-preview';
 import { sessionTitle } from '../../../utils/sessionDisplay';
 import { useOptionalConversationConnection } from '../../conversation/ConversationConnectionContext';
 import { OutboxGlyph } from '../../icons/Glyph';
@@ -68,6 +69,10 @@ export const OutgoingSessionMessage = memo(function OutgoingSessionMessage({
       ? `Refused: ${call.reason}`
       : OUTCOME_LABEL[call.outcome];
   const text = preview(call.text);
+  const accent =
+    useChatWorkspacePreview().enabled && senderSessionId
+      ? agentAccentStyle({ sessionId: senderSessionId })
+      : undefined;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a named group around one transcript row, not a set of form controls
     <div
@@ -75,11 +80,8 @@ export const OutgoingSessionMessage = memo(function OutgoingSessionMessage({
       role="group"
       data-station-send-request={call.requestKey}
       aria-label={`${lead} ${title}: ${outcome}`}
-      style={
-        senderSessionId
-          ? agentAccentStyle({ sessionId: senderSessionId })
-          : undefined
-      }
+      data-agent-accent={accent ? '' : undefined}
+      style={accent}
     >
       <div className="agent-outgoing__line">
         <span className="agent-outgoing__icon" aria-hidden="true">

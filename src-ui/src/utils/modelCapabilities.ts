@@ -156,6 +156,21 @@ export function resolvedModelLabel(
   return prettifyModelId(resolved);
 }
 
+/** An engine can report settings on a catalog alias for the concrete model. */
+export function catalogModelCapabilities(
+  selected: SelectableModel | undefined,
+  modelId: string | undefined,
+  models: readonly SelectableModel[],
+) {
+  if (selected?.capabilities || !modelId) return selected?.capabilities;
+  const aliases = models.filter(
+    (model) => model.resolvedModel === modelId && model.capabilities,
+  );
+  const named = aliases.filter((model) => model.id !== ENGINE_DEFAULT_MODEL_ID);
+  const candidates = named.length ? named : aliases;
+  return candidates.length === 1 ? candidates[0]?.capabilities : undefined;
+}
+
 /**
  * The alias id every engine catalog publishes for "whatever this engine ships
  * by default". Its catalog NAME is picker copy — Claude Code publishes

@@ -1,4 +1,5 @@
 import {
+  catalogModelCapabilities,
   MODEL_NOT_REPORTED,
   modelIdentityLabel,
   requestedEffortLabel,
@@ -41,7 +42,10 @@ export function selectAgentModelLabel({
   const knownModel = model === MODEL_NOT_REPORTED ? undefined : model;
   const effort = knownModel
     ? (reportedEffort ??
-      requestedEffortLabel(option?.capabilities, runtimeOptions))
+      requestedEffortLabel(
+        catalogModelCapabilities(option, modelId, catalog),
+        runtimeOptions,
+      ))
     : undefined;
   const alias = resolvedModelLabel(option, catalog);
   const modelIdentity = alias

@@ -2655,10 +2655,31 @@ div.chat-input
 }
 
 @container (max-width: 420px) {
+  .chat-input .chat-controls-row:has(.chat-input__model-btn--workspace) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .chat-controls-row:has(.chat-input__model-btn--workspace)
+    > .chat-controls-row__spacer {
+    flex-basis: 100%;
+  }
+
+  .chat-controls-row
+    > .chat-input__settings:has(> .chat-input__model-btn--workspace) {
+    margin-inline-start: auto;
+  }
+
   .composer-choices.chat-input__settings
     > .choice-trigger.composer-choice.chat-input__model-btn--workspace {
     flex: 0 1 auto;
     min-width: var(--touch-target-min, 44px);
+    max-width: none;
+  }
+
+  .chat-input__model-btn--workspace
+    > :is(.composer-choice__icon, .choice-caret) {
+    display: none;
   }
 
   .composer-choices:has(> .chat-input__model-btn--workspace)

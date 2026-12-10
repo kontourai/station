@@ -104,11 +104,14 @@
   margin: var(--space-4) 0;
   padding: var(--space-4) var(--space-6);
   border: 1px solid var(--border-primary);
-  border-inline-end: 4px solid var(--agent-accent);
   border-radius: var(--radius-md);
   background: var(--bg-secondary);
   color: var(--text-primary);
   font-size: var(--st-body);
+}
+
+.agent-outgoing[data-agent-accent] {
+  border-inline-end: 4px solid var(--agent-accent);
 }
 
 .agent-outgoing__line {
@@ -120,8 +123,12 @@
 
 .agent-outgoing__icon {
   display: inline-flex;
-  color: var(--agent-accent);
+  color: var(--text-muted);
   font-size: var(--st-heading);
+}
+
+.agent-outgoing[data-agent-accent] .agent-outgoing__icon {
+  color: var(--agent-accent);
 }
 
 .agent-outgoing__label {

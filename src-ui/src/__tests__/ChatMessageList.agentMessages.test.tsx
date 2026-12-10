@@ -77,6 +77,10 @@ vi.mock('../hooks/orchestration/useSessionEventWindow', () => ({
 }));
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { ChatMessageList } from '../components/chat/ChatMessageList';
 import { ActiveChatsProvider } from '../contexts/ActiveChatsContext';
 import { navigationStore } from '../contexts/navigation-store';
@@ -171,14 +175,18 @@ function TranscriptHarness({ session }: { session: ChatSession }) {
   );
 }
 
-function renderTranscript(session = chatSession()) {
+function renderTranscript(session = chatSession(), chatWorkspace = false) {
   // The app mounts one QueryClientProvider above every surface; the sender's
   // row reads the Sessions list through it.
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <ActiveChatsProvider>
-        <TranscriptHarness session={session} />
-      </ActiveChatsProvider>
+      <ChatWorkspacePreviewContext.Provider
+        value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: chatWorkspace }}
+      >
+        <ActiveChatsProvider>
+          <TranscriptHarness session={session} />
+        </ActiveChatsProvider>
+      </ChatWorkspacePreviewContext.Provider>
     </QueryClientProvider>,
   );
 }
@@ -600,123 +608,127 @@ describe('the sending call in the sender’s transcript (#3419)', () => {
     }),
   ];
 
-  test('a start, a steer and a refusal each read as "Sent to <Session>" with their outcome and a link to it', async () => {
-    windowEvents.current = recipientEvents();
-    const incomingTranscript = renderTranscript();
-    const incoming = await screen.findByRole('group', {
-      name: 'Message from another agent: Fix login, Claude Code',
-    });
-    const incomingRow = incoming.closest<HTMLElement>('.message-row');
-    const senderAccents = ['--agent-accent-light', '--agent-accent-dark'].map(
-      (property) => incomingRow?.style.getPropertyValue(property),
-    );
-    expect(senderAccents).toEqual([
-      expect.stringMatching(/^#[0-9a-f]{6}$/u),
-      expect.stringMatching(/^#[0-9a-f]{6}$/u),
-    ]);
-    incomingTranscript.unmount();
-
-    windowEvents.current = [
-      runtimeEvent({
-        threadId: SENDER_THREAD,
-        method: 'turn.started',
-        turnId: 's1',
-        prompt: 'Tell them',
-      }),
-      ...send('c1', 'start', {
-        success: true,
-        data: {
-          outcome: 'started',
-          sessionId: 'other-recipient',
-          turnId: 'turn-9',
-          eventCursor: 0,
-        },
-      }),
-      ...send('c2', 'steer', {
-        success: true,
-        data: {
-          outcome: 'steered',
-          sessionId: 'other-recipient',
-          turnId: 'turn-9',
-          eventCursor: 4,
-        },
-      }),
-      ...send('c3', 'start', {
-        success: false,
-        code: 'session_busy',
-        error: 'The Session is running a turn, so a start was refused.',
-        outcome: 'session_busy',
-        reason: 'turn-active',
-        sessionId: 'other-recipient',
-      }),
-      runtimeEvent({
-        threadId: SENDER_THREAD,
-        method: 'turn.completed',
-        turnId: 's1',
-      }),
-    ];
-    renderTranscript(
-      chatSession({
-        conversationId: SENDER_THREAD,
-        currentSessionId: SENDER_THREAD,
-      }),
-    );
-
-    const rows = await waitFor(() => {
-      const found = [
-        ...document.querySelectorAll<HTMLElement>('.agent-outgoing'),
-      ];
-      expect(found).toHaveLength(3);
-      return found;
-    });
-    // Each is its own row, not folded into a "used 3 tools" batch.
-    await waitFor(() => {
-      expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
-        'Sent to Release notes: Started a turn',
-        'Sent to Release notes: Steered the running turn',
-        'Sent to Release notes: Refused: Session is busy',
-      ]);
-    });
-    expect(
-      rows.map(
-        (row) => row.querySelector('.agent-outgoing__outcome')?.textContent,
-      ),
-    ).toEqual([
-      'Started a turn',
-      'Steered the running turn',
-      'Refused: Session is busy',
-    ]);
-    for (const row of rows) {
-      expect(
-        ['--agent-accent-light', '--agent-accent-dark'].map((property) =>
-          row.style.getPropertyValue(property),
-        ),
-      ).toEqual(senderAccents);
-      expect(row.querySelector('svg')).not.toBeNull();
-      expect(row.querySelector('.agent-outgoing__text')?.textContent).toBe(
-        'Please rebase onto main.',
+  test.each([false, true])(
+    'Chat workspace %s: a start, a steer and a refusal each read as "Sent to <Session>" with their outcome and a link to it',
+    async (chatWorkspace) => {
+      windowEvents.current = recipientEvents();
+      const incomingTranscript = renderTranscript();
+      const incoming = await screen.findByRole('group', {
+        name: 'Message from another agent: Fix login, Claude Code',
+      });
+      const incomingRow = incoming.closest<HTMLElement>('.message-row');
+      const senderAccents = ['--agent-accent-light', '--agent-accent-dark'].map(
+        (property) => incomingRow?.style.getPropertyValue(property),
       );
+      expect(senderAccents).toEqual([
+        expect.stringMatching(/^#[0-9a-f]{6}$/u),
+        expect.stringMatching(/^#[0-9a-f]{6}$/u),
+      ]);
+      incomingTranscript.unmount();
+
+      windowEvents.current = [
+        runtimeEvent({
+          threadId: SENDER_THREAD,
+          method: 'turn.started',
+          turnId: 's1',
+          prompt: 'Tell them',
+        }),
+        ...send('c1', 'start', {
+          success: true,
+          data: {
+            outcome: 'started',
+            sessionId: 'other-recipient',
+            turnId: 'turn-9',
+            eventCursor: 0,
+          },
+        }),
+        ...send('c2', 'steer', {
+          success: true,
+          data: {
+            outcome: 'steered',
+            sessionId: 'other-recipient',
+            turnId: 'turn-9',
+            eventCursor: 4,
+          },
+        }),
+        ...send('c3', 'start', {
+          success: false,
+          code: 'session_busy',
+          error: 'The Session is running a turn, so a start was refused.',
+          outcome: 'session_busy',
+          reason: 'turn-active',
+          sessionId: 'other-recipient',
+        }),
+        runtimeEvent({
+          threadId: SENDER_THREAD,
+          method: 'turn.completed',
+          turnId: 's1',
+        }),
+      ];
+      renderTranscript(
+        chatSession({
+          conversationId: SENDER_THREAD,
+          currentSessionId: SENDER_THREAD,
+        }),
+        chatWorkspace,
+      );
+
+      const rows = await waitFor(() => {
+        const found = [
+          ...document.querySelectorAll<HTMLElement>('.agent-outgoing'),
+        ];
+        expect(found).toHaveLength(3);
+        return found;
+      });
+      // Each is its own row, not folded into a "used 3 tools" batch.
+      await waitFor(() => {
+        expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
+          'Sent to Release notes: Started a turn',
+          'Sent to Release notes: Steered the running turn',
+          'Sent to Release notes: Refused: Session is busy',
+        ]);
+      });
       expect(
-        row.querySelector('a.agent-outgoing__link')?.getAttribute('href'),
-      ).toContain('/?surface=chat&session=other-recipient');
-    }
-    expect(
-      new URL(rows[0]!.querySelector('a')!.href).searchParams.get(
-        'messageRequest',
-      ),
-    ).toBe('key-c1');
-    expect(
-      new URL(rows[1]!.querySelector('a')!.href).searchParams.get(
-        'messageDirection',
-      ),
-    ).toBe('received');
-    expect(
-      new URL(rows[2]!.querySelector('a')!.href).searchParams.has(
-        'messageRequest',
-      ),
-    ).toBe(false);
-    expect(screen.queryByText(/Used \d tools/u)).toBeNull();
-  });
+        rows.map(
+          (row) => row.querySelector('.agent-outgoing__outcome')?.textContent,
+        ),
+      ).toEqual([
+        'Started a turn',
+        'Steered the running turn',
+        'Refused: Session is busy',
+      ]);
+      for (const row of rows) {
+        expect(
+          ['--agent-accent-light', '--agent-accent-dark'].map((property) =>
+            row.style.getPropertyValue(property),
+          ),
+        ).toEqual(chatWorkspace ? senderAccents : ['', '']);
+        expect(row.querySelector('svg')).not.toBeNull();
+        expect(row.querySelector('.agent-outgoing__text')?.textContent).toBe(
+          'Please rebase onto main.',
+        );
+        expect(
+          row.querySelector('a.agent-outgoing__link')?.getAttribute('href'),
+        ).toContain('/?surface=chat&session=other-recipient');
+      }
+      expect(
+        new URL(rows[0]!.querySelector('a')!.href).searchParams.get(
+          'messageRequest',
+        ),
+      ).toBe('key-c1');
+      expect(
+        new URL(rows[1]!.querySelector('a')!.href).searchParams.get(
+          'messageDirection',
+        ),
+      ).toBe('received');
+      expect(
+        new URL(rows[2]!.querySelector('a')!.href).searchParams.has(
+          'messageRequest',
+        ),
+      ).toBe(false);
+      expect(screen.queryByText(/Used \d tools/u)).toBeNull();
+    },
+  );
 
   test('a send that has not answered says it is sending, never that it sent', async () => {
     windowEvents.current = [

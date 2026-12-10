@@ -222,21 +222,19 @@ export function ModelRuntimeOptionFields({
           </select>
         </div>
       )}
-      {!agentEngineScoped &&
-        serviceTiers.length === 0 &&
-        capabilities?.supportsFastMode === true && (
-          <div className={className}>
-            <label htmlFor={`${idPrefix}-fast-mode`}>
-              {capabilities.fastModeLabel ?? 'Fast mode'}
-            </label>
-            <Checkbox
-              id={`${idPrefix}-fast-mode`}
-              checked={runtimeOptions.fastMode === true}
-              disabled={disabled}
-              onChange={(checked) => onRuntimeOptionChange('fastMode', checked)}
-            />
-          </div>
-        )}
+      {serviceTiers.length === 0 && capabilities?.supportsFastMode === true && (
+        <div className={className}>
+          <label htmlFor={`${idPrefix}-fast-mode`}>
+            {capabilities.fastModeLabel ?? 'Fast mode'}
+          </label>
+          <Checkbox
+            id={`${idPrefix}-fast-mode`}
+            checked={runtimeOptions.fastMode === true}
+            disabled={disabled}
+            onChange={(checked) => onRuntimeOptionChange('fastMode', checked)}
+          />
+        </div>
+      )}
       {capabilities?.supportsAutoMode === true && (
         <div className={className}>
           <label htmlFor={`${idPrefix}-auto-mode`}>Auto mode</label>

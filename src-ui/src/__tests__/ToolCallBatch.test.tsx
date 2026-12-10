@@ -3,8 +3,12 @@ import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
  * @vitest-environment jsdom
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { MessageContent } from '../components/chat/message-bubble/MessageContent';
 import {
   __resetReasoningDisclosureIntents,
@@ -19,6 +23,16 @@ import {
   type ToolCallRun,
 } from '../components/chat/tool-call-runs';
 import type { ChatContentPart } from '../contexts/active-chats-state';
+
+function renderInline(node: React.ReactNode) {
+  return render(
+    <ChatWorkspacePreviewContext.Provider
+      value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}
+    >
+      {node}
+    </ChatWorkspacePreviewContext.Provider>,
+  );
+}
 
 function renderCall(part: ToolCallLike, index: number) {
   return (
@@ -96,7 +110,7 @@ describe.each(['streaming', 'settled', 'folded'] as const)(
     }
 
     test('one call and reasoning share a disclosure that keeps both records reachable', async () => {
-      render(message(true));
+      renderInline(message(true));
       const summary = await screen.findByRole('button', {
         name: /Read source.ts · 1 reasoning step/,
       });
@@ -118,7 +132,7 @@ describe.each(['streaming', 'settled', 'folded'] as const)(
     });
 
     test('hidden reasoning leaves a solo tool inline without exposing a step count', async () => {
-      render(message(false));
+      renderInline(message(false));
       expect(await screen.findByText('Read source.ts')).toBeTruthy();
       expect(
         screen.queryByRole('button', { name: /reasoning|Reasoning/ }),
@@ -155,7 +169,7 @@ describe('ToolCallBatch', () => {
     expect(button.tagName).toBe('BUTTON');
   });
 
-  test('opening the summary button reveals every individual call', async () => {
+  test('with Chat workspace off, the summary opens the tool call sheet', async () => {
     const run = runFor([
       {
         type: 'tool-invocation',
@@ -187,9 +201,14 @@ describe('ToolCallBatch', () => {
 
     fireEvent.click(screen.getByRole('button', { name: summary }));
 
-    expect(await screen.findByTestId('tool-call-detail-0')).toBeTruthy();
-    expect(screen.getByTestId('tool-call-detail-1')).toBeTruthy();
-    expect(screen.getByTestId('tool-call-detail-2')).toBeTruthy();
+    const sheet = within(await screen.findByRole('dialog'));
+    expect(sheet.getByTestId('tool-call-detail-0')).toBeTruthy();
+    expect(sheet.getByTestId('tool-call-detail-1')).toBeTruthy();
+    expect(sheet.getByTestId('tool-call-detail-2')).toBeTruthy();
+    fireEvent.click(
+      sheet.getByRole('button', { name: 'Close tool call details' }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   test('a single-call run renders the plain call detail with no batch button', () => {
@@ -374,7 +393,7 @@ test('two consecutive tool calls collapse to the batch summary, not two rows', a
 });
 
 test('a UI milestone remains the same mounted node while an adjacent batch toggles', async () => {
-  render(
+  renderInline(
     <MessageContent
       contentParts={[
         {
@@ -413,7 +432,7 @@ test('a UI milestone remains the same mounted node while an adjacent batch toggl
 
 test('a collapsed run still surfaces Allow once under the summary', async () => {
   const onToolApproval = vi.fn();
-  render(
+  renderInline(
     <MessageContent
       contentParts={[
         {

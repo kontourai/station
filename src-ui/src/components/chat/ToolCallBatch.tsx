@@ -1,7 +1,9 @@
 import { type ReactNode, useId, useMemo, useState } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { attentionWord } from '../../views/home/work-status';
 import { BrainGlyph, PlugGlyph } from '../icons/Glyph';
 import { useStationSessionTitle } from './station-session-titles';
+import { ToolCallBatchSheet } from './ToolCallBatchSheet';
 import { ToolCallBatchTiming } from './ToolCallBatchTiming';
 import { ToolCallGlyph } from './ToolCallDisplay';
 import { ToolCallElapsed } from './ToolCallElapsed';
@@ -44,6 +46,7 @@ export function ToolCallBatch<P extends ToolCallLike>({
   renderInterlude,
   disclosure,
 }: ToolCallBatchProps<P>) {
+  const inline = useChatWorkspacePreview().enabled;
   const run = useRunWithObservedRunningCalls(recordedRun);
   const [localOpen, setLocalOpen] = useState(false);
   const [showEarlier, setShowEarlier] = useState(false);
@@ -74,7 +77,9 @@ export function ToolCallBatch<P extends ToolCallLike>({
         type="button"
         className="tool-call-batch__summary"
         aria-expanded={isOpen}
-        aria-controls={rowsId}
+        data-inline={inline || undefined}
+        aria-haspopup={inline ? undefined : 'dialog'}
+        aria-controls={inline ? rowsId : undefined}
         onClick={toggle}
       >
         {!reasoning && kinds.size === 1 ? (
@@ -87,60 +92,62 @@ export function ToolCallBatch<P extends ToolCallLike>({
             <Glyph />
           </span>
         )}
-        <span className="tool-call-batch__label">{group.summary}</span>
-        {/* A collapsed batch must disclose failure without being opened
+        <span className="tool-call-batch__summary-content">
+          <span className="tool-call-batch__label">{group.summary}</span>
+          {/* A collapsed batch must disclose failure without being opened
             (station#2652 redesign) — the summary alone would bury it. */}
-        {group.failedCount > 0 && (
-          <span className="tool-call-batch__failed">
-            {group.failedCount === 1
-              ? '1 failed'
-              : `${group.failedCount} failed`}
-          </span>
-        )}
-        {/* station#1569 (item 3): the verb alone can only decline to claim
+          {group.failedCount > 0 && (
+            <span className="tool-call-batch__failed">
+              {group.failedCount === 1
+                ? '1 failed'
+                : `${group.failedCount} failed`}
+            </span>
+          )}
+          {/* station#1569 (item 3): the verb alone can only decline to claim
             completion — it cannot say HOW MANY of these calls may never have
             run. Same disclosure duty as the failure count beside it. */}
-        {/* A failure a later identical call recovered is history, not the
+          {/* A failure a later identical call recovered is history, not the
             outcome: named neutrally so it is not read as still broken. */}
-        {group.recoveredCount > 0 && (
-          <span className="tool-call-batch__retried">
-            {`${group.recoveredCount} retried`}
-          </span>
-        )}
-        {group.unresolvedCount > 0 && (
-          <span className="tool-call-batch__unresolved">
-            {group.unresolvedCount === 1
-              ? '1 with no result'
-              : `${group.unresolvedCount} with no result`}
-          </span>
-        )}
-        {group.awaitingApprovalCount > 0 && (
-          <span className="tool-call-batch__awaiting">
-            {group.awaitingApprovalCount === 1
-              ? attentionWord('approval')
-              : `${group.awaitingApprovalCount} need approval`}
-          </span>
-        )}
-        {group.deniedCount > 0 && (
-          <span className="tool-call-batch__failed">
-            {group.deniedCount === 1
-              ? '1 denied'
-              : `${group.deniedCount} denied`}
-          </span>
-        )}
-        {group.cancelledCount > 0 && (
-          <span className="tool-call-batch__unresolved">
-            {group.cancelledCount === 1
-              ? '1 cancelled'
-              : `${group.cancelledCount} cancelled`}
-          </span>
-        )}
-        <ToolCallBatchTiming group={group} />
+          {group.recoveredCount > 0 && (
+            <span className="tool-call-batch__retried">
+              {`${group.recoveredCount} retried`}
+            </span>
+          )}
+          {group.unresolvedCount > 0 && (
+            <span className="tool-call-batch__unresolved">
+              {group.unresolvedCount === 1
+                ? '1 with no result'
+                : `${group.unresolvedCount} with no result`}
+            </span>
+          )}
+          {group.awaitingApprovalCount > 0 && (
+            <span className="tool-call-batch__awaiting">
+              {group.awaitingApprovalCount === 1
+                ? attentionWord('approval')
+                : `${group.awaitingApprovalCount} need approval`}
+            </span>
+          )}
+          {group.deniedCount > 0 && (
+            <span className="tool-call-batch__failed">
+              {group.deniedCount === 1
+                ? '1 denied'
+                : `${group.deniedCount} denied`}
+            </span>
+          )}
+          {group.cancelledCount > 0 && (
+            <span className="tool-call-batch__unresolved">
+              {group.cancelledCount === 1
+                ? '1 cancelled'
+                : `${group.cancelledCount} cancelled`}
+            </span>
+          )}
+          {inline && <ToolCallBatchTiming group={group} />}
+        </span>
         <span className="tool-call-batch__chevron" aria-hidden="true">
           ›
         </span>
       </button>
-      {!isOpen && <LiveCallRows group={group} />}
+      {(!isOpen || !inline) && <LiveCallRows group={group} />}
       {!isOpen &&
         group.calls
           .filter(
@@ -156,17 +163,27 @@ export function ToolCallBatch<P extends ToolCallLike>({
               {renderCall(call.part, call.index, true)}
             </div>
           ))}
-      <div id={rowsId} className="tool-call-batch__details" hidden={!isOpen}>
-        {isOpen && (
-          <ToolCallBatchRows
-            group={group}
-            renderCall={renderCall}
-            renderInterlude={renderInterlude}
-            showEarlier={showEarlier}
-            toggleEarlier={() => setShowEarlier((shown) => !shown)}
-          />
-        )}
-      </div>
+      {inline ? (
+        <div id={rowsId} className="tool-call-batch__details" hidden={!isOpen}>
+          {isOpen && (
+            <ToolCallBatchRows
+              group={group}
+              renderCall={renderCall}
+              renderInterlude={renderInterlude}
+              showEarlier={showEarlier}
+              toggleEarlier={() => setShowEarlier((shown) => !shown)}
+            />
+          )}
+        </div>
+      ) : isOpen ? (
+        <ToolCallBatchSheet
+          group={group}
+          renderCall={renderCall}
+          renderInterlude={renderInterlude}
+          titleId={rowsId}
+          onClose={toggle}
+        />
+      ) : null}
     </div>
   );
 }

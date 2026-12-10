@@ -52,6 +52,7 @@ import '../chat/chat.css';
 import '../control-surfaces.css';
 import './StartComposer.css';
 
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
 
 const SessionModelPicker = React.lazy(() =>
@@ -585,6 +586,7 @@ function StationScopedModelPicker(
     onEnvironmentChange: (id: string) => void;
   },
 ) {
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const environmentId = props.choice?.environmentId ?? 'current';
   const catalog = useExecutionStationCatalog(
     props.profile,
@@ -667,7 +669,7 @@ function StationScopedModelPicker(
             </>
           }
           models={models}
-          agentEngineScoped
+          agentEngineScoped={chatWorkspace}
           loading={remote ? catalog.loading : props.loading}
           providers={modelPickerProviders(models, props.modelConnections)}
           currentProviderId={

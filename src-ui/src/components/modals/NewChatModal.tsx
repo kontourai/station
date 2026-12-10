@@ -1,3 +1,4 @@
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import type { StationConnection } from '../../connections/station-connection';
 import { useConversationStartTarget } from '../../hooks/useConversationStartTarget';
 import './TaskChatStart.css';
@@ -419,6 +420,7 @@ export function NewChatModal({
       experience &&
       sameSkillExperienceIdentity(entry.identity, experience.identity),
   );
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const isMobile = useIsMobile();
   const devicePresentation = useDevicePresentation();
   const requestActive = useRef(true);
@@ -2874,7 +2876,7 @@ export function NewChatModal({
               <SessionModelPicker
                 returnFocusTarget={modelPickerTrigger.current}
                 models={modelPickerModels}
-                agentEngineScoped
+                agentEngineScoped={chatWorkspace}
                 loading={modelPickerLoading}
                 providers={pickerProviders}
                 currentProviderId={
