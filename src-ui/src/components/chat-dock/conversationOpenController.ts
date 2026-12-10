@@ -15,7 +15,7 @@ import type { workObservation } from '../../contexts/work-observation';
 import { newerConversationActivity } from '../../utils/conversation-activity';
 
 export type ConversationOpenRecovery = {
-  conversation: ConversationListItem;
+  conversation: Pick<ConversationListItem, 'id' | 'title'>;
   status: 'missing-session' | 'unavailable' | 'error';
   /** The server's answer for this caller; absent when the read failed. */
   callerAccess?: ConversationOpenResolution['callerAccess'];
@@ -354,7 +354,7 @@ export function conversationOpenPatch(
 
 /** Resolve, open, and bind one picker/recovery row as a single UI command. */
 export async function openConversationForDock(
-  conversation: ConversationListItem | string,
+  conversation: ConversationOpenRecovery['conversation'] | string,
   effects: ConversationOpenDockEffects,
 ): Promise<boolean> {
   const generation = effects.observation?.streamEpochGeneration();
