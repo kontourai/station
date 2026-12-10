@@ -7644,13 +7644,38 @@ function projectCoordinationScreens(): Screen[] {
               await expect(
                 body.getByText('Unsaved changes', { exact: true }),
               ).toBeVisible();
-              await expect(
-                body.getByRole('button', { name: 'Discard', exact: true }),
-              ).toBeVisible();
+              const discard = body.getByRole('button', {
+                name: 'Discard',
+                exact: true,
+              });
+              const save = body.getByRole('button', {
+                name: 'Save',
+                exact: true,
+              });
+              await expect(discard).toBeVisible();
+              if (size === 'mobile') {
+                await goal.blur();
+                await goal.evaluate((field) =>
+                  field.scrollIntoView({ block: 'center' }),
+                );
+                await expect(save).toBeInViewport({ ratio: 1 });
+                await expect
+                  .poll(() =>
+                    save.evaluate((button) => {
+                      const { x, y, width, height } =
+                        button.getBoundingClientRect();
+                      return button.contains(
+                        document.elementFromPoint(
+                          x + width / 2,
+                          y + height / 2,
+                        ),
+                      );
+                    }),
+                  )
+                  .toBe(true);
+              }
               if (section === 'refused') {
-                await body
-                  .getByRole('button', { name: 'Save', exact: true })
-                  .click();
+                await save.click();
                 await expect(
                   body.getByText('Not saved', { exact: true }),
                 ).toBeVisible();

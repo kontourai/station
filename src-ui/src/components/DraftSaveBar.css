@@ -7,7 +7,7 @@
 
 .draft-save-bar--sticky {
   position: sticky;
-  inset-block-end: 0;
+  inset-block-end: var(--dock-bottom-clearance, 0px);
   z-index: 1;
   padding: var(--k-space-3) 0;
   background: var(--k-bg);
