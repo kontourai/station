@@ -44,6 +44,7 @@ const ROUTES: readonly string[] = [
   '/settings',
   '/standing-agents',
   '/station',
+  '/station/fleet',
 ];
 
 /**
@@ -178,6 +179,11 @@ test.describe('Mobile surface sweep at 390x844', () => {
           success: true,
           data: [
             { id: 'standing-agents', label: 'Standing Agents', enabled: true },
+            {
+              id: 'station-fleet-dashboard',
+              label: 'Stations (Execution hosts)',
+              enabled: true,
+            },
           ],
         },
       }),
@@ -190,6 +196,12 @@ test.describe('Mobile surface sweep at 390x844', () => {
       if (route === '/standing-agents') {
         await expect(
           page.getByRole('heading', { name: 'Standing Agents', exact: true }),
+        ).toBeVisible();
+      }
+      if (route === '/station/fleet') {
+        await expect(page).toHaveURL((url) => url.pathname === route);
+        await expect(
+          page.getByRole('region', { name: 'Execution hosts', exact: true }),
         ).toBeVisible();
       }
       // The shell paints its own frame before a lazy route chunk resolves, so
