@@ -4,7 +4,10 @@ import {
   PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY,
   STATION_INSTRUCTIONS_TURN_METADATA_KEY,
 } from '@kontourai/station-contracts/provider';
-import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import type {
+  CanonicalRuntimeEvent,
+  EngineReportedCost,
+} from '@kontourai/station-contracts/runtime-events';
 import {
   TURN_ENGINE_DISPLAY_NAME_METADATA_KEY,
   TURN_PROVENANCE_ENVELOPE_VERSION,
@@ -330,12 +333,15 @@ function replyMetrics(
   const events = accumulator.usageEvents.filter(
     (event) => event.provider === terminal.provider,
   );
-  const reported = events.findLast(
-    (event) =>
-      event.reportedCost?.scope === 'turn' &&
-      measuredAmount(event.reportedCost.amount) &&
-      Boolean(event.reportedCost.unit.trim()),
-  )?.reportedCost;
+  const reported = events.reduce<EngineReportedCost | undefined>(
+    (latest, { reportedCost }) =>
+      reportedCost?.scope === 'turn' &&
+      measuredAmount(reportedCost.amount) &&
+      reportedCost.unit.trim()
+        ? reportedCost
+        : latest,
+    undefined,
+  );
   const legacyAmounts =
     providerCostScope(terminal.provider) === 'per-turn'
       ? events.flatMap((event) =>
