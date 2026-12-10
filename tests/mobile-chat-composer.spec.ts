@@ -3338,7 +3338,7 @@ test('keeps delegation actions reachable above the mobile keyboard', async ({
     })
     .toBeLessThanOrEqual(524);
 
-  const task = dialog.getByLabel('Task');
+  const task = dialog.getByRole('textbox', { name: 'Task', exact: true });
   await task.fill('Verify the mobile delegation flow');
   const requestPromise = page.waitForRequest(
     (request) =>

@@ -434,9 +434,19 @@ test.describe('Project channels on a phone (#4795)', () => {
       // Every reply sent from the thread page answers its root, not only
       // the first (#4855 review 2).
       const reply = room.getByRole('textbox', { name: 'Reply in thread' });
+      const channelMessages = `/api/projects/${slug}/channels/${seeded.channels.get('team-12')}/messages`;
       for (const text of ['A reply in the thread', 'A second reply']) {
         await reply.fill(text);
-        await room.getByRole('button', { name: 'Send message' }).click();
+        const [receipt] = await Promise.all([
+          page.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              new URL(response.url()).pathname === channelMessages &&
+              response.request().postDataJSON()?.text === text,
+          ),
+          room.getByRole('button', { name: 'Send message' }).click(),
+        ]);
+        expect(receipt.ok()).toBe(true);
         await expect(room.getByText(text, { exact: true })).toBeVisible();
       }
       await expect(room.getByText('2 replies', { exact: true })).toBeVisible();
