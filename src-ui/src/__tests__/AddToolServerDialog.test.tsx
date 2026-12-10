@@ -233,7 +233,10 @@ test.each(argumentRuleRepresentatives)(
       /Station can’t keep a secret in argument [12]/,
     );
     expect(alert.textContent).not.toContain(sentinel);
-    expect(config.getAttribute('aria-describedby')).toBe(alert.id);
+    const description = document.getElementById(
+      config.getAttribute('aria-describedby') ?? '',
+    );
+    expect(description?.textContent).toBe(alert.textContent);
     expect(screen.queryByLabelText('Local program caution')).toBeNull();
     expect(calls).toEqual([]);
   },

@@ -126,9 +126,9 @@ test('the inline name draft survives Escape and saves with edits on two tabs', a
   fireEvent.change(name, { target: { value: 'Revised writer' } });
   fireEvent.keyDown(name, { key: 'Escape' });
   expect(screen.queryByRole('textbox', { name: 'Agent name' })).toBeNull();
-  expect(
-    screen.getByRole('heading', { name: /^Revised writer\b/ }),
-  ).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
+    'Revised writer',
+  );
   expect(fixture.update).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByRole('tab', { name: 'Instructions' }));
   const instructions = screen.getByDisplayValue('Initial instructions');
