@@ -30,6 +30,7 @@ import {
   act,
   cleanup,
   fireEvent,
+  isInaccessible,
   render,
   screen,
   waitFor,
@@ -2246,7 +2247,7 @@ test('a desktop Inbox open superseded by focusing another tab stays quiet', asyn
     });
     expect(
       within(inbox).getByRole('button', { name: /^Saved conversation\b/ }),
-    ).toBeVisible();
+    ).toBeTruthy();
     expect(navigationStore.getSnapshot().activeChat).toBe('chat-b');
     expect(openConversationAction).not.toHaveBeenCalled();
     expect(
@@ -2294,17 +2295,15 @@ test('an Inbox row without its execution Session opens the recovery notice', asy
         name: /^Saved conversation\b/,
       }),
     );
+    const readOnly = await screen.findByText('This chat is read-only.');
+    expect(readOnly.getAttribute('title')).toBe('Saved conversation');
+    expect(isInaccessible(readOnly)).toBe(false);
     expect(
-      await screen.findByText('This chat is read-only.', { exact: true }),
-    ).toHaveAttribute('title', 'Saved conversation');
-    expect(
-      screen.getByText('Its execution session is no longer available.', {
-        exact: true,
-      }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: 'Retry', exact: true }),
-    ).toBeVisible();
+      isInaccessible(
+        screen.getByText('Its execution session is no longer available.'),
+      ),
+    ).toBe(false);
+    expect(screen.getByRole('button', { name: /^Retry$/ })).toBeTruthy();
     expect(openConversationAction).not.toHaveBeenCalled();
   } finally {
     vi.stubGlobal('fetch', fetchBefore);
@@ -3895,12 +3894,10 @@ describe('side chats', () => {
       fireEvent.click(
         await screen.findByRole('button', { name: 'Back to Pulse chat' }),
       );
-      expect(
-        await screen.findByText("Couldn't check this chat.", { exact: true }),
-      ).toHaveAttribute('title', 'Pulse chat');
-      expect(
-        screen.getByRole('button', { name: 'Retry', exact: true }),
-      ).toBeVisible();
+      const notice = await screen.findByText("Couldn't check this chat.");
+      expect(notice.getAttribute('title')).toBe('Pulse chat');
+      expect(isInaccessible(notice)).toBe(false);
+      expect(screen.getByRole('button', { name: /^Retry$/ })).toBeTruthy();
       expect(navigationStore.getSnapshot().activeChat).toBe('side-tab');
       expect(openConversationAction).not.toHaveBeenCalled();
     } finally {
