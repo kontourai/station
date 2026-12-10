@@ -1,0 +1,13 @@
+{
+  "revision": "10c231c456e2f14973038282f34e4dfe4e0eebe0",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"The Add view capture waits for its actual choices and for finite animations inside the picker to settle. The separate reduced-motion scenarios retain their existing coverage.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The named gallery fixtures give Workspace a display-only checkout path. Add view waits for the supported and unsupported app choices before capture, using the existing per-screen route cleanup.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The Project Settings and Add view fixtures run after the common gallery boot. They leave initial first-run consensus and the sample automation fixture unchanged.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The gallery still covers desktop and 390px mobile. The new Workspace viewport height and populated Add view picker affect only their lane M scenarios.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

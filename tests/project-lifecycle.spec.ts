@@ -281,6 +281,21 @@ async function seedProjectRoutes(page: Page) {
       return;
     }
 
+    if (path === '/api/projects/demo/worktrees' && method === 'GET') {
+      await route.fulfill(
+        json({
+          success: true,
+          data: {
+            kept: [],
+            unrecorded: [],
+            repositories: [],
+            inventoryLimited: false,
+          },
+        }),
+      );
+      return;
+    }
+
     const projectMatch = path.match(/^\/api\/projects\/([^/]+)$/);
     if (projectMatch) {
       const slug = decodeURIComponent(projectMatch[1]);
