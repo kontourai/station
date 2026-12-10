@@ -49,6 +49,7 @@ export interface ResponsiveDialogSurfaceProps {
   onClose: () => void;
   ariaLabel?: string;
   ariaLabelledBy?: string;
+  ariaDescribedBy?: string;
   /**
    * `alertdialog` for a prompt that INTERRUPTS with something the user must
    * act on — an unsaved-changes confirmation, a destructive action. ARIA
@@ -231,6 +232,7 @@ function ResponsiveDialogFrame({
   onClose,
   ariaLabel,
   ariaLabelledBy,
+  ariaDescribedBy,
   overlayClassName = '',
   panelClassName = '',
   insetSheetMinHeight,
@@ -619,6 +621,7 @@ function ResponsiveDialogFrame({
     'aria-modal': preservedTextarea ? undefined : true,
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
+    'aria-describedby': ariaDescribedBy,
     tabIndex: -1,
     onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
       if (!onPanelKeyDown?.(event)) containFocus(event);

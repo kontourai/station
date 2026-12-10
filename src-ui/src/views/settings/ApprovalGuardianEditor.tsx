@@ -10,6 +10,7 @@
  * Lazy-loaded via `React.lazy` (low-traffic — see `composite-editors.tsx`).
  */
 import type { ApprovalGuardianConfig } from '@kontourai/station-contracts/config';
+import { Select } from '@kontourai/ui/react';
 import { InfoTip } from '../../components/InfoTip';
 import { ProvenanceBadge } from '../../components/ProvenanceBadge';
 import { Toggle } from '../../components/Toggle';
@@ -20,6 +21,7 @@ import { SettingsPageRow as PageRow } from './SettingsPageRow';
 export function ApprovalGuardianEditor({
   definition,
   value,
+  readOnly,
   provenance,
   onChange,
 }: RegistryRowComponentProps) {
@@ -45,6 +47,7 @@ export function ApprovalGuardianEditor({
         control={
           <Toggle
             checked={!!guardian.enabled}
+            disabled={readOnly}
             onChange={(checked) => update({ enabled: checked })}
             label={definition.label}
           />
@@ -56,9 +59,10 @@ export function ApprovalGuardianEditor({
             label="Guardian mode"
             description="Calls the guardian clears run without asking. Review sends its denials to you; Enforce blocks them."
             control={
-              <select
+              <Select
                 className="editor-select"
                 aria-label="Guardian mode"
+                disabled={readOnly}
                 value={guardian.mode ?? 'review'}
                 onChange={(event) =>
                   update({ mode: event.target.value as 'review' | 'enforce' })
@@ -66,7 +70,7 @@ export function ApprovalGuardianEditor({
               >
                 <option value="review">Review</option>
                 <option value="enforce">Enforce</option>
-              </select>
+              </Select>
             }
           />
           <PageRow
@@ -77,6 +81,7 @@ export function ApprovalGuardianEditor({
                 type="text"
                 className="editor-input"
                 aria-label="Guardian model"
+                disabled={readOnly}
                 value={guardian.model ?? ''}
                 placeholder="e.g. anthropic.claude-3-5-sonnet"
                 onChange={(event) =>
@@ -94,6 +99,7 @@ export function ApprovalGuardianEditor({
                 restating DEFAULT_GUARDIAN_PROMPT's own decision rules. */}
             <textarea
               aria-label="Guardian instructions"
+              disabled={readOnly}
               className="editor-textarea settings__guardian-instructions"
               rows={6}
               placeholder={

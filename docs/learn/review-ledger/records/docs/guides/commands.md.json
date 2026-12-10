@@ -38,7 +38,11 @@
 
     "src-ui/src/__tests__/skill-commands.test.ts",
 
-    "src-ui/src/views/AgentEditorForm.tsx"
+    "src-ui/src/views/AgentEditorForm.tsx",
+
+    "src-ui/src/slashCommands/usage.ts",
+
+    "src-ui/src/__tests__/slash-usage.test.ts"
   ],
 
   "checks": [

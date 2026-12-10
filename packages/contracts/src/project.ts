@@ -275,6 +275,9 @@ export interface ProjectMetadata {
   layoutCount: number;
   /** A local document metadata file exists in the current or legacy layout. */
   hasKnowledge: boolean;
+  /** Saved approval settings for new chats. The caller's resolved mode is read separately. */
+  defaultApprovalMode?: ProjectChatApprovalPosture;
+  defaultApprovalModeSelection?: ProjectChatDefaultSelection;
   defaultProviderId?: string;
   /** See {@link ProjectConfig.position}; the list route returns projects sorted by it. */
   position?: number;

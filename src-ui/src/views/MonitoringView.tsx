@@ -1,4 +1,7 @@
-import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
+import {
+  useFeaturePreviewsQuery,
+  useOrchestrationSessionsQuery,
+} from '@kontourai/station-sdk';
 import { K } from '@shared/monitoring-keys';
 import {
   lazy,
@@ -48,6 +51,36 @@ const StationUsagePanel = lazy(() =>
     default: module.StationUsagePanel,
   })),
 );
+const UsageViews = lazy(() =>
+  import('../components/usage-stats/UsageViews').then((module) => ({
+    default: module.UsageViews,
+  })),
+);
+
+function MonitoringUsage() {
+  const previews = useFeaturePreviewsQuery();
+  const views = previews.data?.some(
+    (preview) => preview.id === 'usage-views' && preview.enabled,
+  );
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  if (!views)
+    return (
+      <>
+        <StationUsagePanel />
+        <UsageRollupPanel />
+      </>
+    );
+  return (
+    <>
+      <UsageViews />
+      <StationUsagePanel />
+      <details onToggle={(event) => setSourcesOpen(event.currentTarget.open)}>
+        <summary>Usage across Stations and source coverage</summary>
+        {sourcesOpen && <UsageRollupPanel />}
+      </details>
+    </>
+  );
+}
 
 function MonitoringView() {
   const [view, setView] = useState('activity');
@@ -366,8 +399,7 @@ function MonitoringView() {
         ) : view === 'usage' ? (
           <div className="monitoring-page__scroll monitoring-page__usage">
             <Suspense fallback={<p role="status">Reading usage…</p>}>
-              <StationUsagePanel />
-              <UsageRollupPanel />
+              <MonitoringUsage />
             </Suspense>
           </div>
         ) : view === 'routing' ? (

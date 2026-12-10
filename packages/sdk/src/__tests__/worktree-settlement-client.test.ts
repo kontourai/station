@@ -74,6 +74,25 @@ test('a discard names its outcome and sends what the person accepted', async () 
   });
 });
 
+test.each([
+  { requestKey: 'leave', leaveFolder: true, expectedHead: 'b'.repeat(40) },
+  { requestKey: 'clear', expectedAbsent: true },
+] as const)('sends the exact $requestKey discard choice', async (request) => {
+  transport.mutateJson.mockResolvedValue(
+    answer({ success: true, data: { settlement: { state: 'settled' } } }, 201),
+  );
+  await discardSessionWorktree(
+    'http://station.test',
+    'session/a',
+    request,
+    options,
+  );
+  expect(transport.mutateJson).toHaveBeenCalledWith(path, 'POST', options, {
+    ...request,
+    outcome: 'discarded',
+  });
+});
+
 test('a refusal keeps its status and its code for the caller', async () => {
   transport.mutateJson.mockResolvedValue(
     answer(

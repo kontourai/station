@@ -2,11 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { type RefObject, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useProject } from '../../contexts/ProjectsContext';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { Button } from '../Button';
 import {
   type SessionContextCardProps,
   SessionContextRows,
 } from '../chat-dock/SessionContextCard';
+import { ChatDetailsUsage } from '../conversation-stats/ContextPercentage';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -22,6 +24,7 @@ import './ChatCodingInspectorPanel.css';
 
 const chatInspectorTabs = [
   { key: 'details', label: 'Details' },
+  { key: 'usage', label: 'Usage' },
   { key: 'changes', label: 'Changes' },
   { key: 'files', label: 'Files' },
   { key: 'terminal', label: 'Terminal' },
@@ -51,13 +54,22 @@ export function ChatInspectorPanel({
   onClose: () => void;
 }) {
   const [filePath, setFilePath] = useState<string | null>(null);
+  const usageOnPhone = useIsMobile() && tab === 'usage';
   const content = (
     <>
-      <ResponsiveDialogHeader
-        title="This chat"
-        closeLabel="Close inspector"
-        onClose={onClose}
-      />
+      {usageOnPhone ? (
+        <div className="responsive-dialog-header">
+          <Button variant="ghost" onClick={onClose}>
+            ‹ Chat
+          </Button>
+        </div>
+      ) : (
+        <ResponsiveDialogHeader
+          title="This chat"
+          closeLabel="Close inspector"
+          onClose={onClose}
+        />
+      )}
       <Tabs
         id={id}
         items={chatInspectorTabs}
@@ -76,7 +88,7 @@ export function ChatInspectorPanel({
           id={tabPanelElementId(id, key)}
           role="tabpanel"
           aria-labelledby={tabElementId(id, key)}
-          className="chat-inspector__panel"
+          className={`chat-inspector__panel${key === 'usage' ? ' chat-inspector__panel--usage' : ''}`}
           hidden={tab !== key}
         >
           {tab !== key ? null : key === 'details' ? (
@@ -86,6 +98,8 @@ export function ChatInspectorPanel({
                 onOpenChanges={() => onSelect('changes')}
               />
             </div>
+          ) : key === 'usage' ? (
+            <ChatDetailsUsage />
           ) : !project ? (
             <Empty variant="compact" label="This chat has no project folder" />
           ) : key === 'terminal' ? (
@@ -142,7 +156,8 @@ export function ChatInspectorPanel({
       anchorRef={anchorRef}
       returnFocusTarget={returnFocusTarget}
       overlayClassName="session-context-sheet-overlay"
-      panelClassName="session-context-sheet-panel chat-inspector chat-inspector--overlay"
+      panelClassName={`session-context-sheet-panel chat-inspector chat-inspector--overlay${usageOnPhone ? ' chat-inspector--usage-page' : ''}`}
+      sheetGesture={!usageOnPhone}
     >
       {content}
     </ResponsiveDialogSurface>

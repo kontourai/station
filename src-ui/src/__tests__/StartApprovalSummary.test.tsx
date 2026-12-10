@@ -6,7 +6,10 @@ import { describe, expect, test, vi } from 'vitest';
 import { DialogHistoryHostBoundary } from '../components/DialogHistoryHost';
 import type { AgentData } from '../contexts/AgentsContext';
 import { ManagedPolicyContext } from '../contexts/ManagedPolicyContext';
-import { approvalModeChipLabel } from '../utils/approvalMode';
+import {
+  APPROVAL_MODE_OPTIONS,
+  approvalModeChipLabel,
+} from '../utils/approvalMode';
 
 const agents: AgentData[] = [];
 const connections: {
@@ -121,7 +124,14 @@ describe('StartApprovalSummary under a managed ceiling', () => {
       </DialogHistoryHostBoundary>,
     );
     const chip = screen.getByRole('button', { name: /^Permissions: / });
-    expect(chip.textContent).toContain(approvalModeChipLabel('ask'));
+    const [askOption] = APPROVAL_MODE_OPTIONS.filter(
+      ({ value }) => value === 'ask',
+    );
+    expect(askOption.chipLabel).toBe('Ask');
+    expect(askOption.label).toBe('Ask first');
+    expect(chip.textContent).toContain(`Permissions ${askOption.chipLabel}`);
+    expect(chip.getAttribute('aria-label')).toContain(askOption.label);
+    expect(chip.getAttribute('title')).toContain(askOption.label);
     expect(chip.textContent).not.toContain(approvalModeChipLabel('auto'));
     expect(chip.getAttribute('title')).toContain("lowered by Acme's policy");
 

@@ -66,7 +66,6 @@ interface ChatDockContentAreaProps {
   projectScope?: { slug: string; name: string } | null;
   chatFontSize: number;
   dockHeight: number;
-  showStatsPanel: boolean;
   /** Whether the composer shows the context meter for this chat. */
   showContextMeter?: boolean;
   showReasoning: boolean;
@@ -143,7 +142,6 @@ function ChatDockContentAreaImpl({
   projectScope,
   chatFontSize,
   dockHeight,
-  showStatsPanel,
   showContextMeter = false,
   showReasoning,
   showToolDetails,
@@ -294,7 +292,6 @@ function ChatDockContentAreaImpl({
               onRetryOrchestrationSessions={onRetryOrchestrationSessions}
               chatFontSize={chatFontSize}
               dockHeight={dockHeight}
-              showStatsPanel={showStatsPanel}
               showContextMeter={showContextMeter}
               showReasoning={showReasoning}
               showToolDetails={showToolDetails}

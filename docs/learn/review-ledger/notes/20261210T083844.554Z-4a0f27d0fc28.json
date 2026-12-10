@@ -1,0 +1,13 @@
+{
+  "revision": "960f6ae9146ef05600d459a857fbb0488c19b14d",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the header Usage capsule inventory entry against the real dialog caller and 390px and 1440px Chromium captures. The shared surface still supplies dismissal and responsive positioning. The inventory describes this caller's coverage without changing styling, platform or backend requirements.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the header Usage capsule inventory entry against the real dialog caller and 390px and 1440px Chromium captures. The shared surface still supplies dismissal and responsive positioning. The inventory describes this caller's coverage without changing styling, platform or backend requirements.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the header Usage capsule inventory entry against the real dialog caller and 390px and 1440px Chromium captures. The shared surface still supplies dismissal and responsive positioning. The inventory describes this caller's coverage without changing styling, platform or backend requirements.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the header Usage capsule inventory entry against the real dialog caller and 390px and 1440px Chromium captures. The shared surface still supplies dismissal and responsive positioning. The inventory describes this caller's coverage without changing styling, platform or backend requirements.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}
