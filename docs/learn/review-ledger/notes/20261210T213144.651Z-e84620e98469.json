@@ -1,0 +1,7 @@
+{
+  "revision": "f8fd3205af5e7dce81ee034406409d2c5f19e61e",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked Monitoring coverage and UX-12 claims against the browser journey. It observes the time-bounded history GET after both cold reloads and still requires the exact five rows before testing tool and trace filters. This is fixture history and browser coverage; it establishes no new producer or release claim.","inputs":["tests/monitoring.spec.ts"]}
+  ]
+}
