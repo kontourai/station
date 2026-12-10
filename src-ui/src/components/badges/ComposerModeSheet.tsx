@@ -56,7 +56,6 @@ interface ComposerModeSheetProps {
   /** The selected mode is this chat's own pick, not an inherited default. */
   chatOverride?: boolean;
   isNewSession?: boolean;
-  autopilot?: ReactNode;
   draftAutopilot?: { seconds?: number; onPick: (seconds?: number) => void };
   /**
    * `dialog` when the trigger sits in a dialog (the dock's New chat), so the
@@ -103,7 +102,6 @@ function ComposerModeSheetContent({
   activeMode,
   chatOverride,
   isNewSession,
-  autopilot,
   draftAutopilot,
   layer = 'popover',
 }: ComposerModeSheetProps) {
@@ -309,15 +307,14 @@ function ComposerModeSheetContent({
       )}
       {!pendingEscalation && (
         <>
-          {autopilot ??
-            (isNewSession &&
-              queryClient &&
-              (!target?.station || target.station.routeKind === 'host') && (
-                <DraftAutopilotSection
-                  selection={draftAutopilot}
-                  blocked={aboveCeiling('never')}
-                />
-              ))}
+          {isNewSession &&
+            queryClient &&
+            (!target?.station || target.station.routeKind === 'host') && (
+              <DraftAutopilotSection
+                selection={draftAutopilot}
+                blocked={aboveCeiling('never')}
+              />
+            )}
           {engineConnectionId && (
             <details
               className="composer-mode-sheet__notes"

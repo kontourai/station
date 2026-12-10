@@ -191,7 +191,6 @@ interface ChatInputAreaProps {
    * state no longer takes a strip and a full-width button above the composer.
    */
   autopilot?: React.ReactNode;
-  approvalAutopilot?: React.ReactNode;
   // Session info
   /**
    * The active chat session's stable identity (thread id) — used only to
@@ -675,7 +674,6 @@ export function ChatInputArea({
   layoutReservationRef,
   contextMeter,
   autopilot,
-  approvalAutopilot,
   sessionId,
   activeConversationId,
   input,
@@ -2364,8 +2362,7 @@ export function ChatInputArea({
           )}
           <span className="chat-controls-row__spacer" />
           {contextMeter}
-          {(!approvalAutopilot || !showApprovalMode || !onApprovalModeChange) &&
-            autopilot}
+          {autopilot}
           <div className="composer-choices chat-input__settings">
             {chatWorkspace && !childReply && (
               <ComposerChoice
@@ -2665,7 +2662,6 @@ export function ChatInputArea({
                     stationDefault={approvalModeStationDefault}
                     lastAppliedApprovalMode={lastAppliedApprovalMode}
                     reportedApprovalReviewer={reportedApprovalReviewer}
-                    autopilot={approvalAutopilot}
                     onChange={onApprovalModeChange}
                   />
                 )

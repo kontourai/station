@@ -1123,7 +1123,7 @@ describe('Home and the dock start the same way', () => {
     fireEvent.click(await screen.findByRole('radio', { name: /^Ask first/ }));
     expect(
       await within(setupOf(home)).findByRole('button', {
-        name: /^Permissions: Ask\. Chosen for this chat/,
+        name: /^Permissions: Ask first\. Chosen for this chat/,
       }),
     ).toBeTruthy();
     await typeAndStart(home);

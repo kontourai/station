@@ -3383,14 +3383,6 @@ function LiveConversationBody({
                 conversationId={activeSession.conversationId}
               />
             }
-            approvalAutopilot={
-              <AutopilotPostureControl
-                inline
-                apiBase={apiBase}
-                sessionId={activeOrchestrationSession?.threadId}
-                conversationId={activeSession.conversationId}
-              />
-            }
             activityRef={setScrollControlsTarget}
             layoutReservationRef={composerLayoutReservationRef}
             hasQuotedContext={chatInput.quotes.length > 0}
