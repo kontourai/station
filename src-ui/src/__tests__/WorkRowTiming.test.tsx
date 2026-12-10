@@ -1,12 +1,20 @@
 // @vitest-environment jsdom
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen, within } from '@testing-library/react';
-import { createRef } from 'react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { createRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InboxRow } from '../components/chat-dock/ChatDockInboxRows';
 import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
 import { WorkspaceChatRow } from '../components/chat-dock/WorkspaceChatRows';
+import { ConversationStopControl } from '../components/conversation/ConversationStopControl';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import type { WorkFactsById } from '../views/home/work-facts';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
@@ -53,6 +61,37 @@ function renderSheetHost(item: HomeWorkItem, workFacts?: WorkFactsById) {
         workFacts={workFacts}
       />
     </QueryClientProvider>,
+  );
+}
+
+function StopJourney({
+  item,
+  turnStartedAt,
+}: {
+  item: HomeWorkItem;
+  turnStartedAt: string;
+}) {
+  const [stopping, setStopping] = useState(false);
+  const workFacts: WorkFactsById = new Map([
+    [
+      item.id,
+      {
+        activity: { turnStartedAt },
+        ownedWorkState: stopping ? 'stopping' : 'running',
+      },
+    ],
+  ]);
+  return (
+    <>
+      <ConversationStopControl onCancel={() => setStopping(true)} />
+      <WorkspaceChatRow
+        item={item}
+        now={NOW}
+        snoozed={false}
+        onActivate={vi.fn()}
+        workFacts={workFacts}
+      />
+    </>
   );
 }
 
@@ -117,6 +156,72 @@ describe('work row timing', () => {
       description: '',
     });
     expect(within(row).queryByText(/^(?:just )?now$/)).toBeNull();
+  });
+
+  it('leaves the mobile Chats time slot blank without a recorded turn start', () => {
+    renderSheetHost(workItem({ updatedAt: NOW - 500 }));
+
+    const row = screen.getByRole('button', {
+      name: /Shared row title.*Running/,
+      description: '',
+    });
+    expect(within(row).queryByText(/^(?:just )?now$/)).toBeNull();
+  });
+
+  it.each([
+    [66_000, '1m', '1 minute'],
+    [5_649_000, '1h 34m', '1 hour 34 minutes'],
+  ])(
+    'shows compact running time in mobile Chats after %i ms',
+    (ms, visible, spoken) => {
+      const item = workItem();
+      const activity = { turnStartedAt: new Date(NOW - ms).toISOString() };
+      renderSheetHost(item, new Map([[item.id, { activity }]]));
+
+      const row = screen.getByRole('button', {
+        name: /Shared row title.*Running/,
+        description: `Running for ${spoken}`,
+      });
+      expect(within(row).getByText(visible)).toBeTruthy();
+    },
+  );
+
+  it.each([
+    ['waiting-on-peer', 'Waiting on another Station process'],
+    ['unknown', 'Unknown'],
+  ] as const)(
+    'describes the %s row without running elapsed time',
+    (ownedWorkState, word) => {
+      const item = workItem();
+      const activity = { turnStartedAt: isoMinutesAgo(12) };
+      renderChatsRow(item, new Map([[item.id, { activity, ownedWorkState }]]));
+
+      const row = screen.getByRole('button', {
+        name: new RegExp(`Shared row title.*${word}`),
+        description: '',
+      });
+      expect(within(row).queryByText('12m')).toBeNull();
+    },
+  );
+
+  it('drops the running announcement when the host reports Stopping after Stop', async () => {
+    render(<StopJourney item={workItem()} turnStartedAt={isoMinutesAgo(12)} />);
+    const row = screen.getByRole('button', {
+      name: /Shared row title.*Running/,
+      description: 'Running for 12 minutes',
+    });
+
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Stop' })),
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: /Shared row title.*Stopping/,
+        description: '',
+      }),
+    ).toBe(row);
+    expect(within(row).queryByText('12m')).toBeNull();
   });
 
   it.each(['Chats', 'mobile Inbox', 'desktop Inbox'])(

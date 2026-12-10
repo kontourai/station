@@ -43,6 +43,7 @@ function session(
 
 function renderSession(
   overrides: Partial<OrchestrationSessionSummary> = {},
+  chrome: 'hover' | 'touch' = 'touch',
 ): void {
   const sessions = [session(overrides)];
   const items = buildHomeWorkItems({ chats: {}, agents: [], sessions });
@@ -59,7 +60,7 @@ function renderSession(
           workFacts: buildWorkFacts({ items, sessions }),
           detailsFor: null,
           setDetailsFor: () => {},
-          chrome: 'touch',
+          chrome,
         },
       })}
     </ul>,
@@ -127,25 +128,56 @@ describe('HomeWorkRow status line from the server projections (station#4054)', (
     expect(visibleStatus()).toBe('Running');
   });
 
-  test('renders the exact watchdog silence marker on the status line', () => {
-    vi.spyOn(Date, 'now').mockReturnValue(
-      new Date('2026-08-24T12:04:12.000Z').valueOf(),
-    );
-    renderSession({
-      turnProgress: {
-        lastProgressEventAt: LAST_PROGRESS_AT,
-        progressSilence: {
-          detectedAt: '2026-08-24T12:03:00.000Z',
-          windowMs: 180_000,
-          silentSinceEventAt: LAST_PROGRESS_AT,
-          provider: 'bedrock',
+  test.each([
+    ['touch', undefined, 'quiet 4m', 'Quiet for 4 minutes'],
+    [
+      'hover',
+      '2026-08-24T11:57:00.000Z',
+      '7m · quiet 4m',
+      'Running for 7 minutes, quiet for 4 minutes',
+    ],
+  ] as const)(
+    'puts the watchdog marker in the %s row time slot',
+    (chrome, startedAt, duration, description) => {
+      vi.spyOn(Date, 'now').mockReturnValue(
+        new Date('2026-08-24T12:04:12.000Z').valueOf(),
+      );
+      renderSession(
+        {
+          conversationActivity: startedAt
+            ? {
+                conversationId: 'turn-progress-observation',
+                currentThreadId: 'turn-progress-observation',
+                asOfSequence: 3,
+                openTurn: {
+                  turnId: 'turn-1',
+                  threadId: 'turn-progress-observation',
+                  startedAt,
+                },
+              }
+            : undefined,
+          turnProgress: {
+            lastProgressEventAt: LAST_PROGRESS_AT,
+            progressSilence: {
+              detectedAt: '2026-08-24T12:03:00.000Z',
+              windowMs: 180_000,
+              silentSinceEventAt: LAST_PROGRESS_AT,
+              provider: 'bedrock',
+            },
+          },
         },
-      },
-    });
+        chrome,
+      );
 
-    expect(visibleStatus()).toBe('No progress');
-    expect(screen.getByText('for 4m 12s')).toBeTruthy();
-  });
+      expect(visibleStatus()).toBe('No progress');
+      expect(screen.getByText(duration).getAttribute('aria-hidden')).toBe(
+        'true',
+      );
+      expect(
+        screen.getByRole('button', { name: /No progress/, description }),
+      ).toBeTruthy();
+    },
+  );
 
   test('renders no quiet wording when the watchdog holds no marker', () => {
     vi.spyOn(Date, 'now').mockReturnValue(

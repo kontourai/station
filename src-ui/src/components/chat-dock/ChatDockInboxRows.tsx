@@ -788,6 +788,7 @@ function InboxRowSummary({
   statusId: string;
   children: ReactNode;
 }) {
+  const quietSince = status.rung === 'quiet' ? status.since : undefined;
   return (
     <>
       <InboxRowTitle title={item.title} pinned={pinned} /> {children}{' '}
@@ -805,10 +806,10 @@ function InboxRowSummary({
               : status.word}
           </span>
         </span>{' '}
-        {status.rung === 'quiet' && status.since !== undefined ? (
+        {status.turnStartedAt !== undefined || quietSince !== undefined ? (
           <WorkRunDuration
             startedAt={status.turnStartedAt}
-            quietSince={status.since}
+            quietSince={quietSince}
             className="inbox-row__elapsed"
             descriptionId={`${statusId}-duration`}
           />
@@ -821,7 +822,7 @@ function InboxRowSummary({
           />
         ) : status.rung === 'scheduled' && item.nextWakeUpAt ? (
           <span>Check at {clockTime(Date.parse(item.nextWakeUpAt), now)}</span>
-        ) : item.updatedAt > 0 ? (
+        ) : status.rung !== 'running' && item.updatedAt > 0 ? (
           <span className="inbox-row__time">
             {relativeTime(
               status.rung === 'done' || status.rung === 'cutOff'
@@ -1205,9 +1206,10 @@ export function InboxRow({
     .filter(Boolean)
     .join(', ');
   const quietSince = status.rung === 'quiet' ? status.since : undefined;
-  const chatListHasDuration =
-    chatList &&
-    (status.turnStartedAt !== undefined || quietSince !== undefined);
+  const hasRunDuration =
+    status.turnStartedAt !== undefined || quietSince !== undefined;
+  const showRelativeTime =
+    hasTime && status.rung !== 'running' && status.rung !== 'quiet';
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: hover/focus host for the metadata card; the keyboard paths are the row button (focus opens the card) and Escape (the card closes itself).
     <div
@@ -1350,7 +1352,7 @@ export function InboxRow({
         }
         data-working-chat-origin={chatList && !chatList.option ? '' : undefined}
         aria-describedby={
-          chatListHasDuration
+          size === 'slim' && hasRunDuration
             ? [describedBy, durationId].filter(Boolean).join(' ')
             : describedBy
         }
@@ -1454,16 +1456,14 @@ export function InboxRow({
                 </span>
               )}
             </span>{' '}
-            {chatListHasDuration ? (
+            {hasRunDuration ? (
               <WorkRunDuration
                 startedAt={status.turnStartedAt}
                 quietSince={quietSince}
                 className="inbox-row__time"
                 descriptionId={durationId}
               />
-            ) : hasTime &&
-              (!chatList ||
-                (status.rung !== 'running' && status.rung !== 'quiet')) ? (
+            ) : showRelativeTime ? (
               <span className="inbox-row__time inbox-row__time--relative">
                 {relativeTime(item.updatedAt, now)}
               </span>
@@ -1476,13 +1476,18 @@ export function InboxRow({
                 hover actions take over. */}
             <span className="inbox-row__headline">
               <InboxRowTitle title={item.title} pinned={pinned} />{' '}
-              {/* Never a fabricated duration: an item with no real
-                  timestamp shows no time. */}
-              {hasTime && (
+              {hasRunDuration ? (
+                <WorkRunDuration
+                  startedAt={status.turnStartedAt}
+                  quietSince={quietSince}
+                  className="inbox-row__time"
+                  descriptionId={durationId}
+                />
+              ) : showRelativeTime ? (
                 <span className="inbox-row__time">
                   {relativeTime(item.updatedAt, now)}
                 </span>
-              )}
+              ) : null}
             </span>{' '}
             <span className="inbox-row__state">
               <InboxRowStatusLine

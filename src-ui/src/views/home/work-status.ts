@@ -232,7 +232,6 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
             ownedState === 'unknown'
               ? facts?.ownedStopReasons?.join(' ')
               : undefined,
-          turnStartedAt,
         };
       const children = activity?.childWorkCount ?? 0;
       if (children > 0) {
