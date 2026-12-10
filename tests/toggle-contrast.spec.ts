@@ -130,7 +130,13 @@ function Gallery() {
       <Feature label="Feature on" initial={true} />
       <PageRowToggle label="Row off" initial={false} />
       <PageRowToggle label="Row on" initial={true} />
-      <BrowserAgentSettingsPanel apiBase="" api={api} projectSlug="alpha" />
+      {/* The panel mounts in the Settings page flow, not inside a scroller. The
+          pane class is here for its switch styling only: its own overflow auto
+          would clip the switch hit area at the bottom edge (the panel is its
+          last child), so the fixture lets it overflow. */}
+      <div className="browser-pane" style={{ height: 'auto', overflow: 'visible' }}>
+        <BrowserAgentSettingsPanel apiBase="" api={api} projectSlug="alpha" />
+      </div>
     </div>
   );
 }
@@ -176,17 +182,26 @@ test.beforeAll(async () => {
   ).toContain('.station-toggle__thumb');
 });
 
+/**
+ * The fixture's own origin. `page.setContent` leaves the document at
+ * about:blank, whose storage is denied, and the navigation store the real
+ * panel imports reads `localStorage` in its constructor
+ * (`SecurityError: Access is denied for this document`). Serving the page from
+ * an HTTP origin, answered by a route so nothing leaves the machine, gives the
+ * document real storage and leaves the measured cascade as it was.
+ */
+const FIXTURE_ORIGIN = 'http://toggle-contrast.localhost/';
+
 async function mount(page: Page, theme: (typeof THEMES)[number]) {
-  const origin = 'http://toggle-contrast.localhost/';
-  await page.route(origin, (route) =>
+  await page.route(FIXTURE_ORIGIN, (route) =>
     route.fulfill({
       contentType: 'text/html',
       body: `<!doctype html><html data-theme="${theme}"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="margin:0"><div id="host" style="padding:16px;color:var(--text-primary)"><div id="root"></div><span data-testid="paint-probe">Probe</span></div></body></html>`,
     }),
   );
-  await page.goto(origin);
-  await page.unroute(origin);
+  await page.goto(FIXTURE_ORIGIN);
+  await page.unroute(FIXTURE_ORIGIN);
   await page.addStyleTag({ content: harnessStyles });
   // A reading taken mid-transition reports the previous state's colour.
   await page.addStyleTag({
@@ -199,6 +214,36 @@ async function mount(page: Page, theme: (typeof THEMES)[number]) {
       name: "Let agents run JavaScript in this Project's pages",
     }),
   ).toBeVisible();
+}
+
+/** What sits at each of the four points `hitAreaReach` tests, when it is not the switch. */
+function hitAreaOccluders(sw: Locator) {
+  return sw.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    return [
+      [cx, cy - 20],
+      [cx, cy + 20],
+      [cx - 20, cy],
+      [cx + 20, cy],
+    ].map(([x, y]) => {
+      const hit = document.elementFromPoint(x, y);
+      return hit === el || el.contains(hit)
+        ? null
+        : `${hit?.tagName.toLowerCase()}.${hit?.className} at ${Math.round(x)},${Math.round(y)}; switch ${Math.round(r.top)}-${Math.round(r.bottom)}; clipped by ${(() => {
+            const names: string[] = [];
+            for (let n = el.parentElement; n; n = n.parentElement) {
+              const o = getComputedStyle(n);
+              if (o.overflowY !== 'visible')
+                names.push(
+                  `${n.tagName.toLowerCase()}.${n.className}(${o.overflowY} ${Math.round(n.getBoundingClientRect().top)}-${Math.round(n.getBoundingClientRect().bottom)})`,
+                );
+            }
+            return names.join(' > ') || 'nothing';
+          })()}; ::before ${getComputedStyle(el, '::before').height} ${getComputedStyle(el, '::before').top}`;
+    });
+  });
 }
 
 /**
@@ -476,7 +521,7 @@ test.describe('shared Toggle track contrast (#2441)', () => {
       expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
       expect(
         await hitAreaReach(sw),
-        'Browser settings switch 44px hit area around the track',
+        `Browser settings switch 44px hit area around the track. Occluders: ${JSON.stringify(await hitAreaOccluders(sw))}`,
       ).toEqual([true, true, true, true]);
       expect(
         await page.evaluate(

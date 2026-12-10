@@ -595,7 +595,7 @@ export function AgentsWorkspacePane({
         variant="compact"
         title={
           readModelFailed
-            ? 'Could not load agent work'
+            ? "Couldn't load agent work"
             : 'Could not refresh agent work'
         }
         description="Delegated tasks come from this Station's session list, which did not answer."
@@ -632,7 +632,7 @@ export function AgentsWorkspacePane({
         )}
         {readModelFailed && (
           <p className="agents-pane__note" role="status">
-            Delegated tasks could not be loaded.{' '}
+            Couldn't load delegated tasks.{' '}
             <Button size="sm" variant="ghost" tone="link" onClick={retry}>
               Retry
             </Button>

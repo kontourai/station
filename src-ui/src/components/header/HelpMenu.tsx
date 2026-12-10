@@ -7,6 +7,7 @@ interface HelpMenuProps {
   prompts: HeaderHelpPrompt[];
   onClose: () => void;
   onSelectPrompt: (prompt: string) => void;
+  returnFocusTarget?: HTMLElement | null;
 }
 
 /**
@@ -24,11 +25,12 @@ export function HelpMenu({
   prompts,
   onClose,
   onSelectPrompt,
+  returnFocusTarget,
 }: HelpMenuProps) {
   if (!isOpen) return null;
 
   return (
-    <HelpMenuSurface onClose={onClose}>
+    <HelpMenuSurface onClose={onClose} returnFocusTarget={returnFocusTarget}>
       <div className="menu-group">
         <div className="menu-group__label">Ask Station</div>
         {prompts.map((promptConfig) => (

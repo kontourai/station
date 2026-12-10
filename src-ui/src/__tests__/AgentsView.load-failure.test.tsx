@@ -78,7 +78,7 @@ describe('AgentsView after a failed agents read', () => {
       <AgentsView agents={[]} availableModels={[]} onNavigate={vi.fn()} />,
     );
 
-    expect(screen.getByText('Couldn’t load agents')).toBeTruthy();
+    expect(screen.getByText("Couldn't load agents")).toBeTruthy();
     expect(screen.queryByText('Couldn’t refresh agents')).toBeNull();
     expect(screen.queryByText('No agents yet')).toBeNull();
     expect(screen.queryByText('No agents of your own yet')).toBeNull();
@@ -96,7 +96,7 @@ describe('AgentsView after a failed agents read', () => {
 
     expect(screen.getByText('Couldn’t refresh agents')).toBeTruthy();
     expect(screen.getByText('This list may be out of date.')).toBeTruthy();
-    expect(screen.queryByText('Couldn’t load agents')).toBeNull();
+    expect(screen.queryByText("Couldn't load agents")).toBeNull();
     expect(screen.getByText('Writer')).toBeTruthy();
     const retry = screen.getAllByRole('button', { name: 'Retry' });
     expect(retry).toHaveLength(1);

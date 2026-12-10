@@ -1407,7 +1407,7 @@ test.describe('compatibility-aware reconnect', () => {
                 .tap();
               await expect(
                 page.getByRole('heading', {
-                  name: 'Connect a phone or computer',
+                  name: 'Connect a device',
                   exact: true,
                 }),
               ).toBeVisible();
@@ -2321,7 +2321,7 @@ test.describe('compatibility-aware reconnect', () => {
                 name: 'Enter a pairing code',
               });
               await expect(
-                enter.getByRole('button', { name: 'Enter manually' }),
+                enter.getByRole('button', { name: 'Enter a pairing code' }),
               ).toHaveAttribute('aria-pressed', 'true');
               await expect(
                 enter.getByRole('button', { name: 'Connect', exact: true }),
@@ -2367,7 +2367,7 @@ test.describe('compatibility-aware reconnect', () => {
               await expect(fallback.getByLabel('Pairing code')).toBeVisible();
               await expect(
                 fallback.getByRole('button', {
-                  name: 'Scan code',
+                  name: 'Scan a QR code',
                   exact: true,
                 }),
               ).toHaveCount(0);
@@ -2424,7 +2424,7 @@ test.describe('compatibility-aware reconnect', () => {
                 })
                 .tap();
               const invite = page.getByRole('dialog', {
-                name: 'Connect a phone or computer',
+                name: 'Connect a device',
               });
               await expect(invite).toBeVisible();
               await invite

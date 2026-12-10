@@ -124,7 +124,7 @@ describe('starting a chat with a just-connected engine', () => {
     expect(intents).toEqual([]);
     expect(view.result.current.pending).toBe(false);
     expect(view.result.current.notice).toBe(
-      "Slow Engine's Agent is still starting. Try again in a moment.",
+      "Slow Engine's Agent is still starting.",
     );
     // It re-read both lists while it waited.
     expect(state.invalidate).toHaveBeenCalledWith({ queryKey: ['agents'] });

@@ -11,7 +11,7 @@
   gap: 8px;
   cursor: pointer;
   padding: 4px 8px;
-  border-radius: 8px;
+  border-radius: var(--st-radius-control);
   transition: background-color var(--motion-base) var(--ease-standard);
   position: relative;
 }
@@ -108,7 +108,7 @@
   height: 32px;
   padding: 6px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--st-radius-control);
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
@@ -277,7 +277,7 @@
   gap: var(--space-3);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--st-radius-control);
   color: var(--text-secondary);
   cursor: pointer;
   transition:
@@ -301,7 +301,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 999px;
+  border-radius: var(--st-radius-pill);
   /* Danger as a solid fill under white text is --error-fill's job, not
      --status-error's: --status-error aliases the FOREGROUND token, and white
      on dark's #ff6b6b measures 2.78:1 (station#1125's exact defect, reached
@@ -310,7 +310,7 @@
   background: var(--error-fill);
   color: white;
   font-size: var(--k-text-xs);
-  font-weight: 700;
+  font-weight: var(--st-w-strong);
   line-height: 1;
 }
 
@@ -416,7 +416,7 @@
   top: 8px;
   right: 8px;
   font-family: var(--font-mono);
-  font-size: 0.65em;
+  font-size: var(--st-meta);
   color: var(--text-muted);
   text-decoration: none;
   opacity: 0.4;
@@ -435,7 +435,7 @@
   padding: 0.25rem;
   background: var(--bg-secondary);
   border: 1px solid var(--border-primary);
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
   cursor: pointer;
   opacity: 0.6;
   display: flex;
@@ -531,7 +531,7 @@
   padding: 3px 4px;
   background: none;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
   cursor: pointer;
   font-size: var(--st-meta);
   line-height: 1;
@@ -577,7 +577,7 @@
   background: var(--bg-secondary);
   border: 1px solid var(--border-primary);
   color: var(--text-primary);
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
   padding: 3px 6px;
   font-family: inherit;
   outline: none;
@@ -714,7 +714,7 @@
   font-weight: 500;
 }
 .message-delivery__label[data-tone="not-sent"] {
-  color: var(--error-text, var(--k-negative));
+  color: var(--st-danger-ink);
   font-weight: 500;
 }
 /* The announcer speaks the received fact or the exception line; the visible
@@ -753,7 +753,7 @@
 }
 .message-delivery__action--danger {
   border-color: var(--k-negative);
-  color: var(--error-text, var(--k-negative));
+  color: var(--st-danger-ink);
 }
 .message-delivery__notice {
   color: var(--text-primary);
@@ -822,7 +822,7 @@
   font-size: var(--k-text-sm);
   background: var(--bg-tertiary);
   border: 1px solid var(--border-primary);
-  border-radius: 6px;
+  border-radius: var(--st-radius-control);
 }
 
 .composer-attachments__chip--blocked {
@@ -857,7 +857,7 @@
   min-height: 44px;
   padding: 4px 9px;
   border: 1px solid var(--border-primary);
-  border-radius: 999px;
+  border-radius: var(--st-radius-pill);
   color: var(--text-primary);
   background: var(--bg-tertiary);
   white-space: nowrap;
@@ -871,9 +871,9 @@
   overflow-y: auto;
   padding: 6px;
   border: 1px solid var(--border-primary);
-  border-radius: 10px;
+  border-radius: var(--st-radius-card);
   background: var(--bg-primary);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--st-elev-2);
 }
 
 .file-mention-picker__option {
@@ -884,7 +884,7 @@
   min-height: var(--touch-target-min, 40px);
   padding: 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--st-radius-control);
   color: var(--text-primary);
   background: transparent;
   text-align: left;
@@ -917,7 +917,7 @@
   min-width: 28px;
   height: 28px;
   object-fit: cover;
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
 }
 
 .composer-attachments__thumb-button {
@@ -928,7 +928,7 @@
   padding: 0;
   background: none;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
   cursor: zoom-in;
 }
 
@@ -962,7 +962,7 @@
   white-space: nowrap;
   background: var(--bg-secondary);
   border: 1px solid var(--border-primary);
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
 }
 
 .composer-attachments__remove {
@@ -975,7 +975,7 @@
   line-height: 1;
   background: none;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
   cursor: pointer;
 }
 
@@ -1007,7 +1007,7 @@
 .composer-attachments__action {
   flex: 0 0 auto;
   border: 0;
-  border-radius: 0.25rem;
+  border-radius: var(--st-radius-control);
   background: transparent;
   /* --accent-primary, not a --accent no theme root defines: the unresolvable
      name rendered as inherited text color, so the stage button was not
@@ -1523,10 +1523,10 @@
      independently of the panel's actual width. */
   --composer-popover-width: 380px;
   width: min(var(--composer-popover-width), calc(100vw - 24px));
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-lg);
-  background: var(--bg-primary);
-  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
   color: var(--text-primary);
   overflow: hidden;
 }
@@ -1701,7 +1701,7 @@
   margin-top: 6px;
   padding: 4px 10px;
   border: 1px solid var(--border-primary);
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
   background: var(--bg-primary);
   color: var(--text-secondary);
   cursor: pointer;
@@ -1799,7 +1799,7 @@
   min-height: 28px;
   padding: 0 var(--k-space-2);
   border: 1px solid var(--border-primary);
-  border-radius: 4px;
+  border-radius: var(--st-radius-control);
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
@@ -2030,6 +2030,17 @@
   padding-top: var(--k-space-2);
   border-top: var(--k-border-thin) solid var(--k-line);
 }
+/* With no other Station to list, the footer follows the header's own rule:
+   one rule, not two with an empty band between them. Only when the menu list
+   comes straight after the header: a Retry or notice row above it keeps the
+   footer's rule. */
+.station-switcher__header
+  + [role="menu"]
+  > .station-switcher__footer:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
 
 /* Compact actions keep their names reachable by hover, focus and touch hold. */
 .composer-icon-action {
@@ -2145,8 +2156,8 @@
 }
 
 .chat-input .chat-input__send-mode--active {
-  background: var(--k-action);
-  color: var(--k-action-contrast);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
 }
 /* :not(:disabled) lifts this past the shared `.chat-input button` hover dim
    (index.css), which would otherwise leave this half at 0.8 opacity. */
@@ -2235,7 +2246,7 @@
     position: absolute;
     top: 6px;
     inset-inline-start: calc(var(--k-space-2) + 6px);
-    font-weight: 700;
+    font-weight: var(--st-w-strong);
     line-height: 1;
     pointer-events: none;
   }
@@ -2444,12 +2455,12 @@
 }
 
 .chat-input .chat-input__send-btn--active {
-  background: var(--k-action);
-  color: var(--k-action-contrast);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
 }
 
 .chat-input .chat-input__send-btn--active:hover:not(:disabled) {
-  background: var(--k-action);
+  background: var(--st-accent);
 }
 
 .chat-input {
@@ -2619,7 +2630,7 @@
   overflow-wrap: anywhere;
 }
 .message-details__menu > .turn-footer__overflow-item--danger {
-  color: var(--error-text, var(--k-negative));
+  color: var(--st-danger-ink);
 }
 
 /* Tools lead; setup and Send share the trailing edge without wrapping. */
@@ -2719,7 +2730,7 @@ div.chat-input
 
 .chat-input [data-follow-up-mode] {
   --follow-up-fill: var(--k-action);
-  --follow-up-ink: var(--k-action-contrast);
+  --follow-up-ink: var(--st-on-accent);
 }
 
 .chat-input [data-follow-up-mode="queue"] {

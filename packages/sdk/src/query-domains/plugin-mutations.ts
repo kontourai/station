@@ -548,7 +548,9 @@ export function usePluginRegistryInstallMutation() {
         skip,
         agentEngines,
       }),
-    onSuccess: () => {
+    // Settled, not succeeded: an install whose answer never came may have
+    // landed, and the Library must read the installed list either way.
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['registry', 'plugins'] });
       queryClient.invalidateQueries({
         queryKey: ['registry', 'plugins', 'installed'],

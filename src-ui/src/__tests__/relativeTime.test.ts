@@ -17,6 +17,7 @@ import {
   relativeTimeAgoFromIso,
   relativeTimeFromIso,
 } from '../utils/relativeTime';
+import { durationText, runInstant } from '../utils/runTime';
 
 const NOW = Date.parse('2026-10-01T17:32:00.000Z');
 const DAY = 86_400_000;
@@ -141,4 +142,35 @@ it.each([
   [Number.NaN, '0s'],
 ])('elapsed formatter pins %s as %s', (ms, text) => {
   expect(formatDuration(ms)).toBe(text);
+});
+
+describe('run times: one formatter for every schedule surface', () => {
+  const at = new Date(2026, 10, 20, 8, 5).getTime();
+  const same = (a: string, b: string) => expect(a).toBe(b);
+
+  it('names only the parts it is asked for, always with the hour and minute', () => {
+    const clock = runInstant(at);
+    const withWeekday = runInstant(at, { weekday: true });
+    const withDate = runInstant(at, { date: true });
+    expect(withWeekday).toContain(clock);
+    expect(withDate).toContain(clock);
+    expect(withDate).toMatch(/20/);
+    expect(runInstant(at, { weekday: true, date: true })).toContain(clock);
+    // The zone label is only there when asked, for an instant read beside a
+    // rule stated in another zone.
+    expect(runInstant(at, { zone: true }).length).toBeGreaterThan(clock.length);
+    same(runInstant(at), runInstant(at, {}));
+  });
+
+  it('says a stamp that is not a time plainly instead of throwing', () => {
+    expect(runInstant(Number.NaN)).toBe('Invalid Date');
+  });
+
+  it('a run under a minute is seconds, longer is minutes, and no measurement is a dash', () => {
+    expect(durationText(4.4)).toBe('4 sec');
+    expect(durationText(59.6)).toBe('60 sec');
+    expect(durationText(120)).toBe('2 min');
+    expect(durationText(undefined)).toBe('—');
+    expect(durationText(Number.POSITIVE_INFINITY)).toBe('—');
+  });
 });

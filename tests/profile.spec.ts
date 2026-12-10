@@ -299,7 +299,12 @@ test.describe('Profile retained usage', () => {
     await expect(
       page
         .getByRole('tabpanel', { name: 'Feedback' })
-        .getByText(/^No ratings yet\./),
+        .getByText(
+          'Rate agent messages to start building your feedback profile.',
+          {
+            exact: true,
+          },
+        ),
     ).toBeVisible();
     await page.getByRole('tab', { name: 'Usage', exact: true }).click();
     await expect(

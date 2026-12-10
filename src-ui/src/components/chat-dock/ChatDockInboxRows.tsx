@@ -54,6 +54,7 @@ import {
   CopyGlyph,
   DiscardGlyph,
   EditGlyph,
+  FolderGlyph,
   MessageGlyph,
   MoreGlyph,
   PinGlyph,
@@ -730,11 +731,14 @@ function InboxRowProjectLine({
   hasUnsentDraft,
   compact = true,
   remoteProject = false,
+  folder = false,
   children,
   showTaskPrefix = true,
 }: Pick<InboxRowProps, 'item' | 'projectIcon' | 'projectAccent' | 'compact'> & {
   statusId: string;
   contextLabel: string;
+  /** The label names the folder the chat runs in, not a project. */
+  folder?: boolean;
   stationLabel?: string;
   hasUnsentDraft?: boolean;
   remoteProject?: boolean;
@@ -760,6 +764,9 @@ function InboxRowProjectLine({
           name={contextLabel}
           fallback={compact || remoteProject ? 'initials' : 'dot'}
         />
+      )}
+      {folder && (
+        <FolderGlyph className="inbox-row__folder-glyph" aria-hidden="true" />
       )}
       <span className="inbox-row__project">{contextLabel}</span>
       {stationLabel && (
@@ -935,7 +942,7 @@ export function InboxRow({
   const directoryContext =
     !item.projectSlug && item.projectLabel === 'No project' && item.cwdLabel;
   const contextLabel = directoryContext
-    ? `Directory · ${directoryContext}`
+    ? directoryContext
     : compact &&
         !remoteProject &&
         facts?.hostDetails !== false &&
@@ -1180,6 +1187,7 @@ export function InboxRow({
       item={item}
       statusId={statusId}
       contextLabel={contextLabel}
+      folder={Boolean(directoryContext)}
       compact={summary}
       projectAccent={projectAccent}
       projectIcon={projectIcon}

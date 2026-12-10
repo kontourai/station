@@ -240,8 +240,8 @@
   padding: 0 var(--k-space-1);
   border: 0;
   border-radius: var(--k-radius-pill, 999px);
-  background: var(--k-action);
-  color: var(--k-action-contrast);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
   font: inherit;
   font-size: var(--k-text-sm);
   font-variant-numeric: tabular-nums;
@@ -293,6 +293,15 @@
 .chat-dock-inbox__toolbar > button {
   min-inline-size: 44px;
   min-block-size: 44px;
+}
+/* The refresh glyph has its own slot, held while idle, so the search field is
+   the same width whether the list is refreshing or not. */
+.chat-dock-inbox__toolbar > .list-refresh__status {
+  justify-content: center;
+  inline-size: var(--st-icon-sm);
+}
+.chat-dock-inbox__toolbar > .list-refresh__status:empty {
+  display: flex;
 }
 
 .chat-dock-inbox__section-header {

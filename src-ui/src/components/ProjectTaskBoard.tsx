@@ -77,6 +77,11 @@ export interface ProjectTaskBoardProps {
   projectBranch?: string;
   /** Tasks whose action is in flight; their button shows it. */
   pendingTaskIds?: ReadonlySet<string>;
+  /**
+   * Tasks the one dispatch decision refuses (a known claim by someone else, no
+   * agent): their Start is shown blocked rather than offered and then refused.
+   */
+  startBlockedTaskIds?: ReadonlySet<string>;
   /** Shown above the lanes, such as the pull request wait. */
   notice?: ReactNode;
   onOpenTask(taskId: string): void;
@@ -98,6 +103,7 @@ export function ProjectTaskBoard({
   settled,
   projectBranch,
   pendingTaskIds,
+  startBlockedTaskIds,
   notice,
   onOpenTask,
   onAction,
@@ -173,6 +179,7 @@ export function ProjectTaskBoard({
           }
           projectBranch={projectBranch}
           pending={pendingTaskIds?.has(taskId) ?? false}
+          startBlocked={startBlockedTaskIds?.has(taskId) ?? false}
           onOpenTask={onOpenTask}
           onAction={onAction}
         />
@@ -303,6 +310,7 @@ function TaskCard({
   presentation,
   projectBranch,
   pending,
+  startBlocked,
   onOpenTask,
   onAction,
 }: {
@@ -311,6 +319,7 @@ function TaskCard({
   presentation: TaskStatusPresentation;
   projectBranch?: string;
   pending: boolean;
+  startBlocked: boolean;
   onOpenTask(taskId: string): void;
   onAction(taskId: string, action: TaskNextAction): void;
 }) {
@@ -444,6 +453,7 @@ function TaskCard({
           <Button
             size="sm"
             pending={pending}
+            disabled={startBlocked && action.kind === 'dispatch'}
             aria-label={`${action.label.replace('…', '')} ${task.title}`}
             onClick={() => onAction(task.id, action)}
           >

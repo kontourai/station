@@ -140,6 +140,23 @@ test('preview precedes upload and lost acknowledgement retains only a recovery p
   expect(state.resume).not.toHaveBeenCalled();
 });
 
+test('a permission still being read is a wait, never the sentence that says it is missing (PR-04)', () => {
+  saved();
+  const view = render(
+    <ProjectDocumentImport {...props} canManage={false} permissionPending />,
+  );
+  expect(
+    screen.getByRole('status', { name: 'Checking permission' }),
+  ).toBeTruthy();
+  expect(screen.queryByText(/operator permission is required/i)).toBeNull();
+
+  view.rerender(<ProjectDocumentImport {...props} canManage={false} />);
+  expect(screen.getByText(/operator permission is required/i)).toBeTruthy();
+  expect(
+    screen.queryByRole('status', { name: 'Checking permission' }),
+  ).toBeNull();
+});
+
 test('uncertain retry needs explicit confirmation and cannot dispatch after permission loss', async () => {
   saved();
   const view = render(<ProjectDocumentImport {...props} />);
@@ -262,22 +279,93 @@ test('held import receipts cannot authorize continuation or an already open unce
   expect(confirm.hasAttribute('disabled')).toBe(true);
   fireEvent.click(confirm);
   expect(state.resume).not.toHaveBeenCalled();
-  expect(screen.queryByText('Import status: uncertain')).toBeNull();
+  expect(screen.queryByText("Couldn't confirm")).toBeNull();
   expect(screen.getByText(/Saved import:/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   state.data = { ...state.data!, phase: 'partial' };
   view.rerender(<ProjectDocumentImport {...props} />);
-  expect(
-    screen.queryByRole('button', { name: 'Continue saved import' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
   state.placeholder = false;
   view.rerender(<ProjectDocumentImport {...props} />);
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Continue saved import' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   expect(state.resume).toHaveBeenCalledWith({
     expectedRoot: root,
     requestId: state.data.requestId,
     retryUncertain: false,
   });
+});
+
+test.each([
+  ['pending', 'Not finished', 'Continue'],
+  ['partial', 'Partly imported', 'Continue'],
+  ['imported', 'Imported', undefined],
+  ['uncertain', "Couldn't confirm", 'Check'],
+  ['unavailable', "Can't reach store", 'Check'],
+] as const)(
+  'a %s import reads as one chip, %s, and no raw phase word',
+  (phase, chip, action) => {
+    saved();
+    state.data = { ...state.data!, phase, documents: [] };
+    render(<ProjectDocumentImport {...props} />);
+    expect(screen.getByText(chip)).toBeTruthy();
+    if (action)
+      expect(screen.getByRole('button', { name: action })).toBeTruthy();
+    else
+      expect(
+        screen.queryByRole('button', { name: /Continue|Check/ }),
+      ).toBeNull();
+    expect(
+      screen.queryByText(new RegExp(`Import status|: ${phase}$`)),
+    ).toBeNull();
+    expect(document.body.textContent).not.toContain(`status: ${phase}`);
+  },
+);
+
+test('a receipt that cannot be read reads Couldn’t confirm · Check', () => {
+  saved();
+  state.error = true;
+  render(<ProjectDocumentImport {...props} />);
+  expect(screen.getByText("Couldn't confirm")).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Check' })).toBeTruthy();
+});
+
+test('an uncertain import says Couldn’t confirm once: its files repeat nothing the import’s chip already says', () => {
+  saved();
+  render(<ProjectDocumentImport {...props} />);
+  expect(screen.getAllByText("Couldn't confirm")).toHaveLength(1);
+});
+
+test('a file whose phase differs from the import’s says its own, with no action of its own', () => {
+  saved();
+  state.data = {
+    ...state.data!,
+    phase: 'partial',
+    documents: [{ ...state.data!.documents[0]!, phase: 'imported' }],
+  };
+  render(<ProjectDocumentImport {...props} />);
+  const item = document.querySelector('li')!;
+  expect(item.textContent).toContain('Imported');
+  expect(item.querySelector('button')).toBeNull();
+});
+
+test('the import’s files are a list of rows, not a bulleted list', () => {
+  saved();
+  render(<ProjectDocumentImport {...props} />);
+  const list = document.querySelector('li')!.closest('ul')!;
+  expect(list.classList.contains('project-sources__import-files')).toBe(true);
+  expect(list.textContent).toContain('research.md');
+});
+
+test('the source registration is not called unavailable while the sources are still being read (PR-04)', () => {
+  saved();
+  const view = render(
+    <ProjectDocumentImport {...props} roots={[]} permissionPending />,
+  );
+  expect(
+    screen.queryByText(/original source registration is unavailable/i),
+  ).toBeNull();
+  view.rerender(<ProjectDocumentImport {...props} roots={[]} />);
+  expect(
+    screen.getByText(/original source registration is unavailable/i),
+  ).toBeTruthy();
 });

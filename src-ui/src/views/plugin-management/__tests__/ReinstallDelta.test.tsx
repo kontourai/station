@@ -198,10 +198,8 @@ describe('#2323 S4 reinstall delta', () => {
     renderModal(preview(), null);
     expect(screen.queryByTestId('reinstall-delta')).toBeNull();
     expect(
-      screen.getByRole('heading', { name: 'Install Preview' }),
+      screen.getByRole('heading', { name: 'Install preview' }),
     ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Confirm Install' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Install' })).toBeTruthy();
   });
 });

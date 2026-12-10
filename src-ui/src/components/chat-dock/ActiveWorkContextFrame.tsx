@@ -1,24 +1,13 @@
 import type { GitStatusResult } from '@kontourai/station-sdk';
-import {
-  captureReturnFocus,
-  restoreReturnFocus,
-} from '@kontourai/station-shared/return-focus';
-import {
-  type CSSProperties,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-} from 'react';
-import { createPortal } from 'react-dom';
+import type { ReactNode } from 'react';
 import type { ChatSession, FileAttachment } from '../../types';
-import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../../utils/focusable';
-import { ResponsiveDialogCloseButton } from '../ResponsiveDialogSurface';
+import {
+  ResponsiveDialogCloseButton,
+  ResponsiveDialogSurface,
+} from '../ResponsiveDialogSurface';
 import { Empty } from '../state';
 
 export type ActiveWorkPanel = 'files' | 'context';
-type VisualViewportStyle = CSSProperties | Record<string, string>;
 
 export function ActiveWorkModalBoundary({
   active,
@@ -44,7 +33,6 @@ interface ActiveWorkContextFrameProps {
   session: ChatSession;
   gitStatus: GitStatusResult | null | undefined;
   canOpenFiles: boolean;
-  visualViewportStyle?: VisualViewportStyle;
   returnFocusTarget?: HTMLElement | null;
   onClose: () => void;
   onOpenFile: (path: string) => void;
@@ -96,65 +84,11 @@ export function ActiveWorkContextFrame({
   session,
   gitStatus,
   canOpenFiles,
-  visualViewportStyle,
   returnFocusTarget,
   onClose,
   onOpenFile,
   onOpenProjectContext,
 }: ActiveWorkContextFrameProps) {
-  const sheetRef = useRef<HTMLDivElement>(null);
-  const returnFocusRef = useRef<HTMLElement[]>([]);
-  const backdropPointerDismissRef = useRef(false);
-
-  const closeAndRestoreFocus = useCallback(() => {
-    const chain = returnFocusRef.current;
-    const sheet = sheetRef.current;
-    onClose();
-    restoreReturnFocus(chain, sheet);
-  }, [onClose]);
-
-  const dismissBackdropOnMouseDown = useCallback(() => {
-    backdropPointerDismissRef.current = true;
-    closeAndRestoreFocus();
-  }, [closeAndRestoreFocus]);
-
-  const dismissBackdropOnClick = useCallback(() => {
-    if (backdropPointerDismissRef.current) {
-      backdropPointerDismissRef.current = false;
-      return;
-    }
-    closeAndRestoreFocus();
-  }, [closeAndRestoreFocus]);
-
-  useLayoutEffect(() => {
-    if (!isMobile) return;
-    returnFocusRef.current = captureReturnFocus(returnFocusTarget);
-    const firstControl =
-      sheetRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-    firstControl?.focus();
-  }, [isMobile, returnFocusTarget]);
-
-  useEffect(() => {
-    if (!isMobile) return;
-    const containFocus = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        closeAndRestoreFocus();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      wrapTabFocus(
-        event,
-        Array.from(
-          sheetRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ??
-            [],
-        ).filter((element) => element.getAttribute('aria-hidden') !== 'true'),
-      );
-    };
-    document.addEventListener('keydown', containFocus);
-    return () => document.removeEventListener('keydown', containFocus);
-  }, [closeAndRestoreFocus, isMobile]);
-
   const attachments = collectAttachedContext(session);
   const panelContent = (
     <aside
@@ -168,7 +102,7 @@ export function ActiveWorkContextFrame({
         </div>
         <ResponsiveDialogCloseButton
           label={`Close ${panel === 'files' ? 'files' : 'task context'}`}
-          onClick={isMobile ? closeAndRestoreFocus : onClose}
+          onClick={onClose}
         />
       </header>
 
@@ -177,7 +111,7 @@ export function ActiveWorkContextFrame({
           gitStatus={gitStatus}
           canOpenFiles={canOpenFiles}
           onOpenFile={(path) => {
-            if (isMobile) closeAndRestoreFocus();
+            if (isMobile) onClose();
             onOpenFile(path);
           }}
         />
@@ -187,7 +121,7 @@ export function ActiveWorkContextFrame({
           gitStatus={gitStatus}
           attachments={attachments}
           onOpenProjectContext={() => {
-            if (isMobile) closeAndRestoreFocus();
+            if (isMobile) onClose();
             onOpenProjectContext();
           }}
         />
@@ -197,43 +131,22 @@ export function ActiveWorkContextFrame({
 
   if (!isMobile) return panelContent;
 
-  return createPortal(
-    <div
-      className="active-work-frame__overlay responsive-surface-overlay"
-      data-responsive-layer="dialog"
-      data-no-dock-drag=""
-      style={visualViewportStyle}
+  // The phone sheet is the shared responsive surface: Escape, the Tab trap,
+  // the backdrop and return focus are its, not this frame's. Opening a file
+  // closes the sheet first; focus another surface claimed in the same frame
+  // stays where it is.
+  return (
+    <ResponsiveDialogSurface
+      layer="dialog"
+      onClose={onClose}
+      ariaLabel={panel === 'files' ? 'Active work files' : 'Task context'}
+      returnFocusTarget={returnFocusTarget}
+      initialFocusPolicy="always"
+      overlayClassName="active-work-frame__overlay responsive-sheet"
+      panelClassName="active-work-frame__sheet"
     >
-      <button
-        type="button"
-        aria-label={
-          panel === 'files'
-            ? 'Dismiss active work files'
-            : 'Dismiss task context'
-        }
-        onMouseDown={dismissBackdropOnMouseDown}
-        onClick={dismissBackdropOnClick}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          border: 0,
-          padding: 0,
-          background: 'transparent',
-          cursor: 'default',
-        }}
-      />
-      <div
-        className="active-work-frame__sheet responsive-surface-panel"
-        ref={sheetRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={panel === 'files' ? 'Active work files' : 'Task context'}
-        style={{ position: 'relative', zIndex: 1 }}
-      >
-        {panelContent}
-      </div>
-    </div>,
-    document.body,
+      {panelContent}
+    </ResponsiveDialogSurface>
   );
 }
 

@@ -238,8 +238,7 @@ function NewProjectMoreOptions({
 }
 
 const NAME_HINTS: Record<NewProjectSource, string> = {
-  empty:
-    'Click the badge to pick an icon. You can rename the project any time.',
+  empty: 'Pick an icon from the badge. You can rename the project any time.',
   folder: 'Taken from the folder name until you edit it.',
   clone: 'Taken from the repository name until you edit it.',
 };

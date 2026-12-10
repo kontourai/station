@@ -6,6 +6,7 @@ import {
   agentFixRoute,
 } from '../../components/AgentReadinessCell';
 import type { AgentRunnability } from '../../components/agent-runnability';
+import { Button } from '../../components/Button';
 import { EngineChip } from '../../components/badges/EngineChip';
 import { DetailHeader } from '../../components/DetailHeader';
 import { AgentIcon } from '../../components/icons/AgentIcon';
@@ -289,25 +290,13 @@ export function AgentsViewEditorPane({
                       dirty indicator and Create/Save wording that row used
                       to, rather than a plainer stand-in nobody would notice
                       differs. */}
-                  <button
-                    type="button"
-                    className="editor-btn editor-btn--primary agent-editor__save-btn"
-                    onClick={onSave}
+                  <AgentSaveButton
+                    dirty={dirty}
+                    isSaving={isSaving}
+                    isCreating={isCreating}
                     disabled={isSaving || locked || createBlocked}
-                  >
-                    {dirty && !isSaving && (
-                      <span
-                        className="agent-inline-editor__dirty-dot"
-                        role="img"
-                        aria-label="Unsaved changes"
-                      />
-                    )}
-                    {isSaving
-                      ? 'Saving…'
-                      : isCreating
-                        ? 'Create agent'
-                        : 'Save changes'}
-                  </button>
+                    onSave={onSave}
+                  />
                 </>
               ) : undefined
             }
@@ -395,25 +384,13 @@ export function AgentsViewEditorPane({
                 header-row button rendering unconditionally there is what
                 put two Save controls on screen at once. */}
             {!isAcp && !showPicker && !isMobile && (
-              <button
-                type="button"
-                className="editor-btn editor-btn--primary agent-editor__save-btn"
-                onClick={onSave}
+              <AgentSaveButton
+                dirty={dirty}
+                isSaving={isSaving}
+                isCreating={isCreating}
                 disabled={isSaving || locked || createBlocked}
-              >
-                {dirty && !isSaving && (
-                  <span
-                    className="agent-inline-editor__dirty-dot"
-                    role="img"
-                    aria-label="Unsaved changes"
-                  />
-                )}
-                {isSaving
-                  ? 'Saving…'
-                  : isCreating
-                    ? 'Create agent'
-                    : 'Save changes'}
-              </button>
+                onSave={onSave}
+              />
             )}
           </DetailHeader>
 
@@ -468,8 +445,8 @@ export function AgentsViewEditorPane({
           ) : (
             toolsActivationTimedOut && (
               <div className="agent-editor__error-banner" role="alert">
-                This agent hasn’t finished activating, so its tools couldn’t be
-                loaded. Everything else here is saved and editable.
+                This agent hasn’t finished activating, and couldn't load its
+                tools. Everything else here is saved and editable.
                 <div className="agent-editor__state-actions">
                   <button
                     type="button"
@@ -646,5 +623,41 @@ export function AgentsViewEditorPane({
         />
       )}
     </>
+  );
+}
+
+/**
+ * The one Save for an agent, built once: it sits in the mobile footer on a
+ * phone and in the header everywhere else, never both.
+ */
+function AgentSaveButton({
+  dirty,
+  isSaving,
+  isCreating,
+  disabled,
+  onSave,
+}: {
+  dirty: boolean;
+  isSaving: boolean;
+  isCreating: boolean;
+  disabled: boolean;
+  onSave: () => void;
+}) {
+  return (
+    <Button
+      variant="primary"
+      className="agent-editor__save-btn"
+      onClick={onSave}
+      disabled={disabled}
+    >
+      {dirty && !isSaving && (
+        <span
+          className="agent-inline-editor__dirty-dot"
+          role="img"
+          aria-label="Unsaved changes"
+        />
+      )}
+      {isSaving ? 'Saving…' : isCreating ? 'Create agent' : 'Save changes'}
+    </Button>
   );
 }

@@ -1014,7 +1014,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
           await expect.poll(() => blockedRequests).toBeGreaterThan(0);
           const error = page
             .getByRole('alert')
-            .filter({ hasText: 'Unable to load this part of Station.' });
+            .filter({ hasText: "Couldn't load this part of Station." });
           await expect(error).toBeVisible();
           await page.screenshot({
             path: testInfo.outputPath('help-unavailable.png'),

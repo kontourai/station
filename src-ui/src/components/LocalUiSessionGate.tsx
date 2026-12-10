@@ -30,6 +30,7 @@ import { ElapsedWait } from './ElapsedWait';
 import { LazyBoundary } from './LazyBoundary';
 import { StartupHandoff } from './StartupHandoff';
 import { StartupScreen } from './StartupScreen';
+import { StatusChipFrame } from './StatusChipFrame';
 import { SkeletonBlock } from './state';
 import './LocalUiSessionGate.css';
 
@@ -53,22 +54,14 @@ interface LocalUiSessionGateProps {
 }
 
 /**
- * The retry the resolution is currently making, in both of the gate's pending
- * treatments (#1639). Not a new surface: the wait already had a sentence and a
- * degraded alert, and this says which attempt they are waiting on.
- *
- * Renders nothing on the first attempt, so an ordinary resolution reads exactly
- * as it did. Only a real retry — a host that answered `unavailable` and is being
- * asked again — puts a sentence on screen.
+ * What the wait chip says: "Waiting · 10s", and after the host answered
+ * `unavailable` and is being asked again (#1639), "Try 2 of 3 · 10s". The
+ * attempt rides on the chip, so the screen keeps one line of words.
  */
-function RetryAttempt({ attempt }: { attempt: number }) {
-  if (attempt <= 1) return null;
-  return (
-    <p>
-      Station&rsquo;s host was not ready. Asking again — attempt {attempt} of{' '}
-      {LOCAL_UI_SESSION_ATTEMPT_LIMIT}.
-    </p>
-  );
+function waitLabel(attempt: number): string {
+  return attempt <= 1
+    ? 'Waiting'
+    : `Try ${attempt} of ${LOCAL_UI_SESSION_ATTEMPT_LIMIT}`;
 }
 
 /**
@@ -365,25 +358,35 @@ export function LocalUiSessionGate({
     // the same contract every other bounded wait in the app uses.
     if (accessCheck === 'degraded') {
       return (
-        <main aria-live="polite">
+        <main aria-live="polite" className="local-ui-session-wait">
           <StartupHandoff recovery />
-          <p role="alert">
-            Station is taking longer than expected to answer this
-            browser&rsquo;s access check.
-          </p>
-          <RetryAttempt attempt={identityAttempt} />
-          <ElapsedWait startedAt={accessStartedAt} />
-          <button type="button" onClick={() => window.location.reload()}>
-            Retry
-          </button>
+          <p role="alert">Station is taking longer than expected.</p>
+          <div className="local-ui-session-wait__actions">
+            <StatusChipFrame tone="neutral">
+              <ElapsedWait
+                startedAt={accessStartedAt}
+                label={waitLabel(identityAttempt)}
+              />
+            </StatusChipFrame>
+            <Button
+              variant="secondary"
+              onClick={() => window.location.reload()}
+            >
+              Retry
+            </Button>
+          </div>
         </main>
       );
     }
     return (
-      <main aria-live="polite">
+      <main aria-live="polite" className="local-ui-session-wait">
         <StartupScreen message="Checking this browser's Station access…" />
-        <RetryAttempt attempt={identityAttempt} />
-        <ElapsedWait startedAt={accessStartedAt} />
+        <StatusChipFrame tone="neutral">
+          <ElapsedWait
+            startedAt={accessStartedAt}
+            label={waitLabel(identityAttempt)}
+          />
+        </StatusChipFrame>
       </main>
     );
   }

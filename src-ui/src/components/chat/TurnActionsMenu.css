@@ -16,10 +16,10 @@
      assumes this extent before the box is laid out. */
   min-width: 180px;
   padding: 4px;
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-md);
-  background: var(--bg-primary);
-  box-shadow: var(--shadow-menu);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
 }
 
 .turn-footer__overflow-menu [role="menuitem"] {
@@ -43,7 +43,7 @@
 
 /* A destructive row (Discard unsent message) reads as one. */
 .turn-footer__overflow-menu .turn-footer__overflow-item--danger {
-  color: var(--error-text, var(--k-negative));
+  color: var(--st-danger-ink);
 }
 
 /* The Task picker's trigger is a row like its neighbours here, not the muted

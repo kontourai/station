@@ -186,7 +186,7 @@ export function SharedTaskHistoryList<T extends HistoryRecord>({
       variant="compact"
       title={
         records.length
-          ? 'Couldn’t load more history.'
+          ? "Couldn't load more history."
           : 'Shared history is unavailable.'
       }
       action={<Button onClick={onRetry}>Retry</Button>}

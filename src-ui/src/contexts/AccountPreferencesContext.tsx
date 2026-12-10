@@ -8,7 +8,7 @@ import type { useHostRequestAuthorityScope } from './ApiBaseContext';
 interface PreferenceState {
   status: 'loading' | 'account' | 'device' | 'error';
   saving: boolean;
-  savingApprovalDefaults?: boolean;
+  savingNonPickerPreferences?: boolean;
   retrying: boolean;
   waitingForConnection: boolean;
   error: boolean;
@@ -32,6 +32,13 @@ interface PreferenceState {
     onResult?: (saved: boolean) => void,
   ) => void;
   retry: () => void;
+  /**
+   * Resolves `true` once every preference write in flight has settled (at once
+   * when none is), and `false` if they have not settled within `waitMs`. A
+   * caller that starts something from the saved preferences waits on this
+   * instead of refusing while a save is still going.
+   */
+  whenSaved?: (waitMs?: number) => Promise<boolean>;
   requestScope?: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }
 export const AccountPreferencesContext = createContext<PreferenceState>({

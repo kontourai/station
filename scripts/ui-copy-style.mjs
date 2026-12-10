@@ -21,6 +21,24 @@
  * - `emoji`: an Extended_Pictographic character. ©, ®, ™, arrows and
  *   geometric shapes are typography, not emoji.
  * - `em-dash`: a string containing " — ". DESIGN.md prefers a full stop.
+ * - `load-variant`: a failed read worded other than "Couldn't load {thing}":
+ *   "Could not load", "Couldn’t load" (curly), "Unable to load" or "Failed to
+ *   load". One phrase per state (CONSISTENCY K); the retry is the Retry
+ *   button, and a refresh that failed over held rows says "Couldn't refresh".
+ * - `retry-filler`: "Try again in a moment", a sentence that tells the reader
+ *   to do what the Retry control already offers. Say "Still starting" for a
+ *   real wait, or nothing.
+ * - `status-prefix`: a string that opens with "Error:" or "Warning:". The
+ *   icon and tone carry severity; a toast, notice or card does not repeat it
+ *   as a word.
+ * - `http-status`: "HTTP 503" in rendered text. Say what happened to the
+ *   person's work; the code belongs in a details disclosure or a log.
+ * - `slug`: visible text (an element's text, a `title` or `label`) that is
+ *   nothing but a kebab-case id ("built-in", "built-in-coding"), or holds one
+ *   of three or more parts in a sentence ("Failure for built-in-coding"). Show
+ *   the name the person gave it, not the id behind it. Placeholders and
+ *   other attribute values are examples or identifiers, not shown names, and
+ *   are not read.
  * - `title-dup`: a JSX element whose literal `title` equals its own
  *   non-empty literal visible text. The tooltip repeats what is already on
  *   screen. An icon-only control's `title` matching its `aria-label` is not
@@ -108,6 +126,24 @@ const ASCII_ELLIPSIS = /\.\.\./;
 // are Extended_Pictographic but not emoji.
 const EMOJI = /(?![©®™←-⇿■-◿])\p{Extended_Pictographic}/u;
 const EM_DASH = / — /;
+// The one phrase is "Couldn't load" (straight apostrophe); these are the
+// variants it replaces.
+const LOAD_VARIANT =
+  /\b(?:could not|unable to|failed to) load\b|\bcouldn\u2019t load\b|\bcould not be loaded\b|\bcouldn(?:'|\u2019)t be loaded\b/i;
+const RETRY_FILLER = /\btry again in a moment\b/i;
+const STATUS_PREFIX = /^(?:Error|Warning):(?:\s|$)/;
+const HTTP_STATUS = /\bHTTP \d{3}\b/;
+// A whole string that is an id ("built-in", "built-in-coding"), or three or
+// more kebab parts inside a sentence ("Failure for built-in-coding"). Two parts
+// inside a sentence are ordinary compounds ("read-only"), so they pass.
+const SLUG_ALONE = /^[a-z0-9]+(?:-[a-z0-9]+)+$/;
+const SLUG_IN_TEXT =
+  /(?<![\w./@:-])[a-z0-9]+(?:-[a-z0-9]+){2,}(?![\w/@:-]|\.\w)/;
+const SLUG = {
+  test: (text) => SLUG_ALONE.test(text) || SLUG_IN_TEXT.test(text),
+};
+const VISIBLE_NAME_KEY =
+  /^(?:text:|attr:(?:title|label)$|prop:(?:title|label)$)/;
 
 /** Style findings for one piece of copy, one per kind it matches. */
 export function styleKinds(text) {
@@ -120,6 +156,10 @@ export function styleKinds(text) {
   if (ASCII_ELLIPSIS.test(text)) kinds.push('ascii-ellipsis');
   if (EMOJI.test(text)) kinds.push('emoji');
   if (EM_DASH.test(text)) kinds.push('em-dash');
+  if (LOAD_VARIANT.test(text)) kinds.push('load-variant');
+  if (RETRY_FILLER.test(text)) kinds.push('retry-filler');
+  if (STATUS_PREFIX.test(text)) kinds.push('status-prefix');
+  if (HTTP_STATUS.test(text)) kinds.push('http-status');
   return kinds;
 }
 
@@ -181,15 +221,27 @@ export function titleDuplicates(
 export function inspectUiCopyStyle(file, source) {
   const findings = [];
   const ast = parseUiSource(file, source);
-  for (const { text } of collectUiCopy(file, source, {
+  for (const { key, text } of collectUiCopy(file, source, {
     words: true,
     accessibleNames: true,
     ast,
-  }))
+  })) {
     for (const kind of styleKinds(text)) findings.push({ kind, text });
+    if (VISIBLE_NAME_KEY.test(key) && SLUG.test(text))
+      findings.push({ kind: 'slug', text });
+  }
   for (const text of titleDuplicates(file, source, ast))
     findings.push({ kind: 'title-dup', text });
   return findings;
+}
+
+/**
+ * What a rewritten baseline would add over the one on disk: any per-file,
+ * per-kind count that grows, or a file that appears. `--update` may tighten a
+ * baseline; it may not quietly accept new findings.
+ */
+export function baselineGrowth(counts, previous) {
+  return compareUiCopy(counts, previous, 'UI copy style').added;
 }
 
 /** Per-file kind counts, plus the texts behind each count for messages. */
@@ -215,6 +267,17 @@ const truncate = (text, max = 120) =>
 function main() {
   const { counts, texts } = uiCopyStyleInventory();
   if (process.argv.includes('--update')) {
+    const previous = JSON.parse(readFileSync(BASELINE_PATH, 'utf8')).files;
+    const growth = baselineGrowth(counts, previous);
+    if (growth.length > 0 && !process.argv.includes('--allow-growth')) {
+      for (const g of growth)
+        console.error(`${g.file}: ${g.key} (+${g.added})`);
+      console.error(
+        'Refusing to write a baseline that grows. Rewrite the copy, or pass --allow-growth for a deliberate, reviewed absorb.',
+      );
+      process.exitCode = 1;
+      return;
+    }
     const total = Object.values(counts)
       .flatMap((byKind) => Object.values(byKind))
       .reduce((sum, count) => sum + count, 0);

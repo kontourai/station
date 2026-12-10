@@ -12,6 +12,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -451,7 +452,7 @@ describe('device pairing panels', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Choose method' }));
 
     expect(onReviewDismissed).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: 'Scan code' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Scan a QR code' })).toBeTruthy();
   });
 
   test('keeps a same-origin access request pending until explicit authority approves it', async () => {
@@ -540,8 +541,8 @@ describe('device pairing panels', () => {
     installCamera();
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
 
-    const scan = screen.getByRole('button', { name: 'Scan code' });
-    const manual = screen.getByRole('button', { name: 'Enter manually' });
+    const scan = screen.getByRole('button', { name: 'Scan a QR code' });
+    const manual = screen.getByRole('button', { name: 'Enter a pairing code' });
     expect(scan.getAttribute('aria-pressed')).toBe('true');
     expect(manual.getAttribute('aria-pressed')).toBe('false');
 
@@ -2818,7 +2819,9 @@ describe('device pairing panels', () => {
     installCamera();
     render(<JoinDevicePairingPanel onPaired={onPaired} onCancel={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enter a pairing code' }),
+    );
     fireEvent.change(screen.getByLabelText('Station server address'), {
       target: { value: 'https://station.example.test' },
     });
@@ -2917,7 +2920,9 @@ describe('device pairing panels', () => {
     installCamera();
     render(<JoinDevicePairingPanel onPaired={onPaired} onCancel={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enter a pairing code' }),
+    );
     fireEvent.change(screen.getByLabelText('Station server address'), {
       target: { value: 'station.bare.test' },
     });
@@ -2986,7 +2991,9 @@ describe('device pairing panels', () => {
     installCamera();
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enter a pairing code' }),
+    );
     fireEvent.change(screen.getByLabelText('Station server address'), {
       target: { value: 'https://station.example.test' },
     });
@@ -3011,7 +3018,9 @@ describe('device pairing panels', () => {
     installCamera();
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enter a pairing code' }),
+    );
     fireEvent.change(screen.getByLabelText('Station server address'), {
       target: { value: 'not a url at all' },
     });
@@ -3030,7 +3039,9 @@ describe('device pairing panels', () => {
   test('manual HTTP entry requires an explicit exception for the exact origin', async () => {
     installCamera();
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enter a pairing code' }),
+    );
     const address = screen.getByLabelText('Station server address');
     const hint = /Messages sent this way are not encrypted/i;
     // Connect stays disabled until both fields are filled.
@@ -3094,7 +3105,9 @@ describe('device pairing panels', () => {
     installCamera();
     render(<JoinDevicePairingPanel onPaired={onPaired} onCancel={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enter a pairing code' }),
+    );
     fireEvent.change(screen.getByLabelText('Station server address'), {
       target: { value: window.location.origin },
     });
@@ -4360,6 +4373,53 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
     return { request, created, deleted };
   }
 
+  test.each([
+    ['stable', 'Station', /^station-stable:\/\/pair\?/],
+    ['nightly', 'Station Nightly', /^station-nightly:\/\/pair\?/],
+  ] as const)(
+    'says under the QR code which app it opens, %s, and Change reaches the choice (#6048)',
+    async (channel, appName, link) => {
+      const { request } = quickPairRequest();
+      render(
+        <HostDevicePairingPanel
+          quickPair
+          apiBase="http://127.0.0.1:3774"
+          publicEndpoint="http://127.0.0.1:3774"
+          getCredential={() => 'device'}
+          request={request}
+          onCancel={vi.fn()}
+          initialClientChannel={channel}
+        />,
+      );
+      const qr = await screen.findByTestId('pairing-qr');
+      // The line names the app the link in the QR code opens.
+      expect(qr.getAttribute('data-payload')).toMatch(link);
+      const opens = screen.getByTestId('pairing-qr-opens');
+      expect(opens.textContent).toBe(
+        `Scan it with your phone’s Camera app. Opens ${appName}. Change`,
+      );
+      const more = screen.getByText('More options').closest('details')!;
+      expect(more.open).toBe(false);
+      fireEvent.click(
+        within(opens).getByRole('button', {
+          name: 'Change which app the QR code opens',
+        }),
+      );
+      expect(more.open).toBe(true);
+      const select = screen.getByLabelText(
+        'Pairing client channel',
+      ) as HTMLSelectElement;
+      expect(document.activeElement).toBe(select);
+      // Choosing the other app changes the line and the link together.
+      fireEvent.change(select, {
+        target: { value: channel === 'stable' ? 'nightly' : 'stable' },
+      });
+      expect(screen.getByTestId('pairing-qr-opens').textContent).toContain(
+        channel === 'stable' ? 'Opens Station Nightly.' : 'Opens Station.',
+      );
+    },
+  );
+
   test('opens straight to a pairing code on the best reachable route', async () => {
     const { request, created } = quickPairRequest();
     render(
@@ -4597,7 +4657,7 @@ describe('pairing by code without a camera', () => {
     const address = screen.getByLabelText('Station server address');
     expect(document.activeElement).toBe(address);
     expect(screen.getByLabelText('Pairing code')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Scan code' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Scan a QR code' })).toBeNull();
     expect(screen.queryByText(/Camera error/)).toBeNull();
     // Say why scanning is missing, as a note rather than an error.
     const reason = screen.getByText(
@@ -4614,7 +4674,7 @@ describe('pairing by code without a camera', () => {
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
 
     expect(screen.getByLabelText('Pairing code')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Scan code' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Scan a QR code' })).toBeNull();
     expect(screen.queryByText(/Camera scanning requires/)).toBeNull();
   });
 
@@ -4639,7 +4699,7 @@ describe('pairing by code without a camera', () => {
     await waitFor(() => expect(getUserMedia).toHaveBeenCalledOnce());
     expect(
       screen
-        .getByRole('button', { name: 'Scan code' })
+        .getByRole('button', { name: 'Scan a QR code' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
     expect(document.querySelector('video')).toBeTruthy();
@@ -4664,7 +4724,7 @@ describe('pairing by code without a camera', () => {
       }).textContent,
     ).toBe('No camera here. Type the code instead.');
     expect(screen.queryByText(/not found|Camera error/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Scan code' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Scan a QR code' })).toBeNull();
     // The camera API exists, so no secure-connection reason is given.
     expect(screen.queryByText(/Camera scanning requires/)).toBeNull();
   });
@@ -4684,7 +4744,7 @@ describe('pairing by code without a camera', () => {
     // The field renders one commit before the effect that focuses it.
     await waitFor(() => expect(document.activeElement).toBe(code));
     expect(screen.queryByText(/Not supported/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Scan code' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Scan a QR code' })).toBeNull();
   });
 
   test('a code-entry panel keeps offering the scanner when the device list is empty', async () => {
@@ -4701,7 +4761,7 @@ describe('pairing by code without a camera', () => {
     await Promise.resolve();
 
     expect(enumerateDevices).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Scan code' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Scan a QR code' })).toBeTruthy();
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByLabelText('Station server address'),
@@ -4715,7 +4775,7 @@ describe('pairing by code without a camera', () => {
 
     expect(
       screen
-        .getByRole('button', { name: 'Scan code' })
+        .getByRole('button', { name: 'Scan a QR code' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
     await waitFor(() => expect(getUserMedia).toHaveBeenCalledOnce());
@@ -4744,7 +4804,7 @@ describe('pairing by code without a camera', () => {
       ),
     );
     // The camera exists, so scanning stays on offer and needs no reason.
-    expect(screen.getByRole('button', { name: 'Scan code' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Scan a QR code' })).toBeTruthy();
     expect(
       screen.queryByText(/Camera scanning requires HTTPS or localhost\.$/),
     ).toBeNull();

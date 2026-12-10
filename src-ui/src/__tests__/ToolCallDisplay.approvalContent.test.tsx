@@ -124,9 +124,7 @@ describe('approval card with content stored out of line', () => {
   test('offers retry, and still no Allow, when the load fails', () => {
     query.state = { isError: true };
     card();
-    expect(
-      screen.getByText('The full request could not be loaded'),
-    ).toBeTruthy();
+    expect(screen.getByText("Couldn't load the full request")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(query.refetch).toHaveBeenCalled();

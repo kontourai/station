@@ -160,7 +160,7 @@ export function WorkspacePaneRouteView({
   if (catalog.isError && catalog.data === undefined) {
     return (
       <ErrorState
-        title="Couldn’t load this pane"
+        title="Couldn't load this pane"
         action={
           <Button
             onClick={() => void catalog.refetch()}

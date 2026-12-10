@@ -718,9 +718,9 @@
 }
 
 .project-dashboard__modal {
-  background: var(--k-bg);
-  border: 1px solid var(--k-line);
-  border-radius: 12px;
+  background: var(--st-overlay);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
   padding: 24px;
   width: 90%;
   max-width: 500px;
@@ -766,12 +766,12 @@
 }
 
 .knowledge-section__dropzone:hover {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   color: var(--text-secondary);
 }
 
 .knowledge-section__dropzone--active {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   background: color-mix(in srgb, var(--k-brand) 6%, transparent);
   color: var(--k-action);
 }

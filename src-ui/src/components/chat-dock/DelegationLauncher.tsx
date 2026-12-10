@@ -12,14 +12,12 @@ import {
   useSshEnvironmentsQuery,
 } from '@kontourai/station-sdk';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
   useScopedProjectIdentityQuery,
   useScopedProjectQuery,
 } from '../../contexts/ProjectsContext';
-import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import {
   CONNECTION_SETUP_RETURN_EVENT,
   openConnectionsModal,
@@ -34,11 +32,11 @@ import {
 } from '../../utils/peerEnvironmentOptions';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
+import { Dialog } from '../Dialog';
 import {
   ENVIRONMENTS_UNAVAILABLE_NOTICE,
   MISSING_ENVIRONMENT_NOTICE,
 } from '../EnvironmentPicker';
-import { ResponsiveDialogCloseButton } from '../ResponsiveDialogSurface';
 
 interface DelegationLauncherProps {
   isOpen: boolean;
@@ -105,7 +103,7 @@ const PORTABLE_IDENTITY_DENIED_NOTICE =
 const PORTABLE_IDENTITY_DENIED_GUIDANCE =
   'Nothing was sent. Check access and retry.';
 const PORTABLE_IDENTITY_UNAVAILABLE_NOTICE =
-  'This Project\u2019s placement details couldn\u2019t be loaded.';
+  "Couldn't load this Project's placement details.";
 const PORTABLE_IDENTITY_UNAVAILABLE_GUIDANCE =
   'Nothing was sent. Retry when ready.';
 const PORTABLE_OFFER_UNVERIFIED_NOTICE =
@@ -181,7 +179,7 @@ export function DelegationLauncher({
   onClose,
   onDelegated,
 }: DelegationLauncherProps) {
-  const visualViewport = useMobileVisualViewport();
+  const formId = useId();
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const wasOpenRef = useRef(false);
   const {
@@ -632,89 +630,44 @@ export function DelegationLauncher({
     }
   };
 
-  const containFocus = (event: React.KeyboardEvent<HTMLFormElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-      return;
-    }
-    if (event.key !== 'Tab') return;
-    const controls = Array.from(
-      event.currentTarget.querySelectorAll<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]',
-      ),
-    ).filter(
-      (element) =>
-        !(element instanceof HTMLButtonElement && element.disabled) &&
-        !(element instanceof HTMLInputElement && element.disabled) &&
-        !(element instanceof HTMLSelectElement && element.disabled) &&
-        !(element instanceof HTMLTextAreaElement && element.disabled) &&
-        element.getAttribute('tabindex') !== '-1' &&
-        element.getAttribute('aria-hidden') !== 'true',
-    );
-    if (controls.length === 0) return;
-    const first = controls[0];
-    const last = controls.at(-1)!;
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
-
-  // #1180: mounted from both `ChatDock` (a sibling of `<main>`, never inside
-  // a `PageFrame`) and `SessionsView`'s Activity placement (a plain sibling of
-  // `SplitPaneLayout`, inside the frame `PageFrame` marks `inert` while that
-  // layout's mobile detail sheet is open — PageFrame.tsx:155). This is a
-  // hand-rolled overlay, not a `ResponsiveDialogSurface` consumer, so unlike
-  // the other sites in this class it never had a shared portal to inherit;
-  // rendered in place on the Activity surface it fell inside the inert subtree, visible
-  // but with `.focus()` a no-op and every control unclickable. `createPortal`
-  // to `document.body` — the same escape `ConfirmModal` and `PluginModalStack`
-  // (#1131) already use — is unconditional, so the ChatDock mount is
-  // unaffected: `.delegation-launcher__overlay` is already `position: fixed;
-  // inset: 0` with a global z-index, so moving its DOM location changes
-  // nothing visually there. Return focus is already owned by both callers
-  // (`ChatDock`'s `restoreComposerMenuFocus`, `SessionsView`'s
-  // `captureReturnFocus`/`restoreReturnFocus` around `openDelegation` /
-  // `closeDelegation`) via element refs, which resolve the same regardless of
-  // where in the DOM this node lives — so nothing else here needed to change.
-  return createPortal(
-    <div
-      className="delegation-launcher__overlay responsive-surface-overlay"
-      style={visualViewport.style}
-      role="presentation"
-      onPointerDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+  return (
+    <Dialog
+      title={title}
+      subtitle={`Start resumable work${projectName ? ` for ${projectName}` : ''}.`}
+      closeLabel="Close delegation"
+      onClose={onClose}
+      size="lg"
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            disabled={
+              mutation.isPending ||
+              isDiscovering ||
+              Boolean(discoveryError) ||
+              !prompt.trim() ||
+              !selectedTarget?.ready ||
+              overrideUnavailable ||
+              environmentUnavailable ||
+              portableBlocked ||
+              sshProjectBlocked
+            }
+          >
+            {mutation.isPending ? 'Starting…' : submitLabel}
+          </Button>
+        </>
+      }
     >
       <form
-        className="delegation-launcher"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="delegation-launcher-title"
-        onKeyDown={containFocus}
+        id={formId}
         onSubmit={(event) => {
           event.stopPropagation();
           void submit(event);
         }}
       >
-        <header className="delegation-launcher__header">
-          <div>
-            <h2 id="delegation-launcher-title">{title}</h2>
-            <p>
-              Start resumable work{projectName ? ` for ${projectName}` : ''}.
-            </p>
-          </div>
-          <ResponsiveDialogCloseButton
-            label="Close delegation"
-            onClick={onClose}
-          />
-        </header>
-
         <div className="delegation-launcher__body">
           {parentTaskId && (
             <div className="delegation-launcher__parent">
@@ -803,7 +756,7 @@ export function DelegationLauncher({
                   ? 'Project details could not be verified. Retry before placing this task.'
                   : 'Checking Project details before placing this task.'
                 : projectFailed
-                  ? 'Project execution defaults could not be loaded.'
+                  ? "Couldn't load the Project's execution defaults."
                   : 'Checking Project execution defaults before choosing a Station.'}
               {(projectFailed || portableProjectInvalid) && (
                 <Button
@@ -1080,31 +1033,7 @@ export function DelegationLauncher({
             </p>
           )}
         </div>
-
-        <footer className="delegation-launcher__footer">
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="delegation-launcher__submit"
-            disabled={
-              mutation.isPending ||
-              isDiscovering ||
-              Boolean(discoveryError) ||
-              !prompt.trim() ||
-              !selectedTarget?.ready ||
-              overrideUnavailable ||
-              environmentUnavailable ||
-              portableBlocked ||
-              sshProjectBlocked
-            }
-          >
-            {mutation.isPending ? 'Starting…' : submitLabel}
-          </button>
-        </footer>
       </form>
-    </div>,
-    document.body,
+    </Dialog>
   );
 }

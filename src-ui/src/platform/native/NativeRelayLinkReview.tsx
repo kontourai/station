@@ -266,7 +266,7 @@ function Review({
             <details>
               <summary>Details</summary>
               <p>{delivery.message}</p>
-              <p>Error: {delivery.code}</p>
+              <p>Code: {delivery.code}</p>
             </details>
           </>
         ) : (

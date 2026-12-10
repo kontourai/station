@@ -3,8 +3,9 @@ import {
   redactStackLocations,
 } from '@kontourai/station-shared/redaction';
 import { useState } from 'react';
+import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
-import { WarningGlyph } from '../components/icons/Glyph';
+import { ErrorState } from '../components/state';
 import { copyToClipboard } from '../lib/clipboard';
 import './WorkspacePaneFailure.css';
 
@@ -115,7 +116,7 @@ export function WorkspacePaneFailure({
       className={`workspace-pane-failure${className ? ` ${className}` : ''}`}
       aria-label={`${paneName} unavailable`}
     >
-      <div className="workspace-pane-failure__card" role="alert">
+      <div className="workspace-pane-failure__card">
         {context?.dismiss ? (
           <button
             type="button"
@@ -125,40 +126,48 @@ export function WorkspacePaneFailure({
             {context.dismiss.label}
           </button>
         ) : null}
-        <span className="workspace-pane-failure__icon" aria-hidden="true">
-          <WarningGlyph />
-        </span>
-        <h2 className="workspace-pane-failure__title">
-          {paneName} couldn’t open
-        </h2>
-        {context?.subject ? (
-          <p className="workspace-pane-failure__subject">
-            <span className="workspace-pane-failure__subject-label">
-              {context.subject.label}
-            </span>
-            <span
-              className="workspace-pane-failure__subject-name"
-              title={context.subject.name}
-            >
-              {cappedSubject(context.subject.name)}
-            </span>
-          </p>
-        ) : null}
-        <p className="workspace-pane-failure__reason">
-          Station hit an unexpected error while showing this{' '}
-          {paneName.toLowerCase()}.{' '}
-          {context?.back
-            ? `Try again, or ${context.back.label.toLowerCase()} and open something else.`
-            : 'Try again to reload just this pane.'}
-        </p>
-        <div className="workspace-pane-failure__actions">
-          <Button variant="primary" onClick={onRetry}>
-            Retry
-          </Button>
-          {context?.back ? (
-            <Button onClick={context.back.onBack}>{context.back.label}</Button>
-          ) : null}
-        </div>
+        <ErrorState
+          variant="prominent"
+          title={`${paneName} couldn’t open`}
+          description={
+            <>
+              {context?.subject ? (
+                <span className="workspace-pane-failure__subject">
+                  <span className="workspace-pane-failure__subject-label">
+                    {context.subject.label}
+                  </span>
+                  <span
+                    className="workspace-pane-failure__subject-name"
+                    title={context.subject.name}
+                  >
+                    {cappedSubject(context.subject.name)}
+                  </span>
+                </span>
+              ) : null}
+              {context?.back
+                ? `Try again, or ${context.back.label.toLowerCase()} and open something else.`
+                : null}
+            </>
+          }
+          action={
+            <ActionRow
+              overflowLabel={`More ${paneName} actions`}
+              primaryFirst
+              primary={
+                <Button variant="primary" onClick={onRetry}>
+                  Retry
+                </Button>
+              }
+              secondary={
+                context?.back ? (
+                  <Button onClick={context.back.onBack}>
+                    {context.back.label}
+                  </Button>
+                ) : undefined
+              }
+            />
+          }
+        />
         {/* Inside the card, under its actions: the raw error belongs to
             this failure, not to the page around it. */}
         <details className="workspace-pane-failure__details">

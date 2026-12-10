@@ -264,7 +264,7 @@
   width: var(--inbox-row-unread-dot);
   height: var(--inbox-row-unread-dot);
   border-radius: 50%;
-  background: var(--k-action, var(--k-brand));
+  background: var(--st-accent);
 }
 
 /* #3075 review: read status unknown (the server could not read it). A hollow
@@ -457,7 +457,7 @@
   padding: 0 var(--space-1);
   border-radius: var(--radius-pill);
   background: var(--bg-tertiary);
-  box-shadow: var(--k-elevation-overlay);
+  box-shadow: var(--st-elev-2);
   opacity: 0;
   pointer-events: none;
 }
@@ -587,7 +587,7 @@
   width: var(--inbox-row-unread-dot);
   height: var(--inbox-row-unread-dot);
   border-radius: 50%;
-  background: var(--k-action, var(--k-brand));
+  background: var(--st-accent);
   pointer-events: none;
 }
 
@@ -880,7 +880,7 @@
 }
 .inbox-row__swipe-actions > .inbox-row__swipe-done {
   color: var(--k-action);
-  background: color-mix(in srgb, var(--k-action) 12%, var(--k-panel-raised));
+  background: color-mix(in srgb, var(--st-accent) 12%, var(--k-panel-raised));
 }
 .inbox-row__swipe-actions svg {
   width: 22px;
@@ -912,7 +912,7 @@
 }
 
 .inbox-row.is-current .inbox-row__open {
-  background: color-mix(in srgb, var(--k-action) 14%, var(--k-panel));
+  background: color-mix(in srgb, var(--st-accent) 14%, var(--k-panel));
   border-color: color-mix(in srgb, var(--k-action) 60%, var(--k-line));
   box-shadow: inset 3px 0 0 var(--k-action);
 }
@@ -925,7 +925,7 @@
 .inbox-row__slim-remote {
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-sm);
-  background: color-mix(in srgb, var(--k-action) 10%, transparent);
+  background: color-mix(in srgb, var(--st-accent) 10%, transparent);
   color: var(--k-text);
 }
 .inbox-row .inbox-row__open:has(.inbox-row__status-column),
@@ -1048,11 +1048,11 @@
   border-radius: var(--k-radius-sm);
 }
 .inbox-row__open[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--k-action) 11%, var(--k-panel));
+  background: color-mix(in srgb, var(--st-accent) 11%, var(--k-panel));
 }
 .inbox-row__open[aria-pressed="true"] .inbox-row__selection-mark {
   color: var(--k-panel);
-  background: var(--k-action);
+  background: var(--st-accent);
 }
 .inbox-row__selection-mark svg {
   width: var(--k-space-4);
@@ -1082,4 +1082,15 @@
 
 .inbox-row__question-link {
   padding: 0 var(--k-space-3) var(--k-space-2);
+}
+
+/* A chat that runs in a folder, not a project: a folder mark before the name,
+   so a folder never reads as a project. */
+.inbox-row__folder-glyph {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: var(--k-space-1);
+  color: var(--st-text-muted);
+  vertical-align: -2px;
 }

@@ -177,7 +177,7 @@ export function ChildWorkTranscript({
           variant="compact"
           title={
             entries.length > 0
-              ? 'Could not load earlier messages'
+              ? "Couldn't load earlier messages"
               : 'Could not read the transcript'
           }
           description={failureText(transcript.error)}

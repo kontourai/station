@@ -764,7 +764,7 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
     capturedOnError?.(new Error('Agent not found'));
 
     expect(showToastMock).toHaveBeenCalledWith(
-      'Error: Try again in a moment.',
+      'Try again in a moment.',
       'error',
     );
   });
@@ -788,7 +788,7 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
     capturedOnError?.(new Error('Agent not found'));
 
     expect(showToastMock).toHaveBeenCalledWith(
-      'Error: Try again in a moment.',
+      'Try again in a moment.',
       'error',
     );
   });

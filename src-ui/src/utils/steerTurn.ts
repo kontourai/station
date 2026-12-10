@@ -24,7 +24,7 @@ export function steerRefusalMessage(
     case 'no-active-turn':
       return 'The turn ended before the steer could be sent.';
     case 'concurrent-steer':
-      return 'Another steer is in progress — try again in a moment.';
+      return 'Another steer is in progress.';
     case 'confinement-changed':
       return 'Access to this conversation changed, so the running turn can’t take new instructions. Your message was not added to it and is kept for the next turn, which runs confined.';
     default: {

@@ -7,11 +7,16 @@ import {
   type SchedulerSchedule,
 } from '@kontourai/station-contracts/scheduler';
 import {
+  StationHttpError,
   useScheduledConversationTargetCapability,
   useSchedulerJobDisplayNameCapability,
 } from '@kontourai/station-sdk';
+import { randomCorrelationId } from '@kontourai/station-shared/random-id';
+import { Select } from '@kontourai/ui/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import '../Segmented.css';
 import { useAgentCatalogRead, useAgents } from '../../contexts/AgentsContext';
+import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import type { SchedulerProviderInfo } from '../../hooks/useScheduler';
 import {
   useAddJob,
@@ -24,9 +29,10 @@ import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { SkeletonList } from '../state';
 import { Toggle } from '../Toggle';
+import { WriteOutcome } from '../WriteOutcome';
 import { AgentPicker } from './AgentPicker';
 import { CronPreview } from './CronEditor';
-import { jobLabel, slugForJobName } from './jobName';
+import { freeAutomationName, jobLabel, slugForJobName } from './jobName';
 import {
   parseFriendlySchedule,
   ScheduleModeEditor,
@@ -137,10 +143,75 @@ export function JobFormModal({
   const displayNameSupport = useSchedulerJobDisplayNameCapability().data;
   const displayNames = displayNameSupport === true;
   const existingJobs = useSchedulerJobs();
-  const [nameTouched, setNameTouched] = useState(false);
+  // A create answers on one chip beside Create. Its request key makes a retry
+  // after a timeout return the first automation instead of storing a second,
+  // but only on a Station that says it replays keys: an older one strips the
+  // key, so there a create whose answer never came is never sent again.
+  // The key changes whenever the submitted values do, so an edited form is
+  // never answered with the earlier one.
+  const requestKey = useRef<{ fingerprint: string; key: string } | null>(null);
+  const typedName = useRef('');
   const [selectedProvider, setSelectedProvider] = useState(
     job?.provider || providers[0]?.id || 'built-in',
   );
+  const replays = Boolean(
+    providers
+      .find((provider) => provider.id === selectedProvider)
+      ?.capabilities?.includes('request-key-replay'),
+  );
+  const create = useConfirmedWrite<Record<string, unknown>>({
+    write: (body) =>
+      new Promise<unknown>((resolve, reject) =>
+        addJob.mutate(body as Parameters<typeof addJob.mutate>[0], {
+          onSuccess: resolve,
+          onError: reject,
+        }),
+      ),
+    // A Station that replays answers the same request again with the first
+    // result, so Check may send it. Any other Station is only read again; the
+    // list below it refreshes, and nothing is sent that could make a second.
+    replayable: replays,
+    readBack: async () => {
+      await existingJobs.refetch();
+      return 'unknown';
+    },
+    // A refusal the Station made before storing anything, named by its own
+    // structured answer: a taken name (fixed by choosing another) or the
+    // shared validation answer (fixed by editing the field it names). A bare
+    // status is not one: a proxy answers 409 and 404 too.
+    refusal: (error) => {
+      if (!(error instanceof StationHttpError)) return undefined;
+      if (
+        error.persisted === false &&
+        error.code === SCHEDULER_JOB_NAME_TAKEN
+      ) {
+        const suggestion = freeAutomationName(
+          typedName.current,
+          existingJobs.data,
+        );
+        return {
+          said: 'Another automation already uses this name.',
+          retryable: false,
+          fix: {
+            chip: 'Name taken',
+            action: suggestion ? `Use ${suggestion}` : 'Rename',
+          },
+        };
+      }
+      // The shared validation answer, marked as made before storing. A 400
+      // with `details` and no marker may be a proxy's or another service's:
+      // it stays an unknown outcome.
+      if (
+        error.status === 400 &&
+        error.details !== undefined &&
+        error.persisted === false
+      )
+        return { said: userFacingErrorMessage(error), retryable: false };
+      return undefined;
+    },
+    onSaved: () => onClose(),
+  });
+  const [nameTouched, setNameTouched] = useState(false);
   const activeProvider = providers.find((p) => p.id === selectedProvider);
   const extraFields: SchedulerProviderInfo['formFields'] =
     activeProvider?.formFields || [];
@@ -524,45 +595,74 @@ export function JobFormModal({
                 (existingJobs.data ?? []).map((existing) => existing.name),
               ),
             );
-      addJob.mutate(
-        {
-          ...(name === undefined ? {} : { name }),
-          ...(displayName === name ? {} : { displayName }),
-          provider: selectedProvider,
-          // #1536 L1: a bare `cron` string cannot carry a timezone, so sending
-          // one silently dropped the zone the expression depends on. The
-          // `schedule` shape carries both and the server accepts either.
-          ...(nextSchedule.kind === 'cron' && !nextSchedule.timezone
-            ? { cron: nextSchedule.expr }
-            : { schedule: nextSchedule }),
-          prompt: form.prompt,
-          ...(runIn === 'project' && projectId
-            ? { projectId, agent: form.agent || undefined }
-            : target
-              ? { target }
-              : {
-                  ...(form.monitorType === 'none'
-                    ? { agent: form.agent || undefined }
-                    : {}),
-                  retryCount: form.retryCount || undefined,
-                  retryDelaySecs: form.retryCount
-                    ? form.retryDelaySecs
-                    : undefined,
-                  monitor,
-                }),
-          ...Object.fromEntries(
-            extraFields
-              .map((f) => [f.key, form[f.key] || undefined])
-              .filter(([, v]) => v),
-          ),
-        },
-        { onSuccess: onClose },
-      );
+      const body = {
+        ...(name === undefined ? {} : { name }),
+        ...(displayName === name ? {} : { displayName }),
+        provider: selectedProvider,
+        // #1536 L1: a bare `cron` string cannot carry a timezone, so sending
+        // one silently dropped the zone the expression depends on. The
+        // `schedule` shape carries both and the server accepts either.
+        ...(nextSchedule.kind === 'cron' && !nextSchedule.timezone
+          ? { cron: nextSchedule.expr }
+          : { schedule: nextSchedule }),
+        prompt: form.prompt,
+        ...(runIn === 'project' && projectId
+          ? { projectId, agent: form.agent || undefined }
+          : target
+            ? { target }
+            : {
+                ...(form.monitorType === 'none'
+                  ? { agent: form.agent || undefined }
+                  : {}),
+                retryCount: form.retryCount || undefined,
+                retryDelaySecs: form.retryCount
+                  ? form.retryDelaySecs
+                  : undefined,
+                monitor,
+              }),
+        ...Object.fromEntries(
+          extraFields
+            .map((f) => [f.key, form[f.key] || undefined])
+            .filter(([, v]) => v),
+        ),
+      };
+      const fingerprint = JSON.stringify(body);
+      if (requestKey.current?.fingerprint !== fingerprint)
+        requestKey.current = { fingerprint, key: randomCorrelationId() };
+      void create.run({ ...body, requestKey: requestKey.current.key });
     }
   };
 
-  const pending = addJob.isPending || editJob.isPending;
-  const mutationError = addJob.error ?? editJob.error;
+  typedName.current = form.name.trim();
+  // A create whose answer never came is not sent again by Create, whatever
+  // the Station: only Check settles it (by a keyed replay where Station
+  // promises one), so an edited form can never become a second automation.
+  const unsettled =
+    create.state.kind === 'unconfirmed' || create.state.kind === 'checking';
+  const nameTaken =
+    create.state.kind === 'refused' && create.state.fix !== undefined;
+  // The refusal names the field to fix, so focus goes there: the Create button
+  // it came from was off while the write was pending, and focus must not rest
+  // on `body`, where Escape would do nothing.
+  useEffect(() => {
+    if (nameTaken) document.getElementById('schedule-name')?.focus();
+  }, [nameTaken]);
+  const fillSuggestedName = () => {
+    const suggestion = freeAutomationName(form.name.trim(), existingJobs.data);
+    create.reset();
+    if (suggestion) setForm((current) => ({ ...current, name: suggestion }));
+    const field = document.getElementById('schedule-name');
+    field?.focus();
+    if (field instanceof HTMLInputElement) field.select();
+  };
+  const mutationError = editJob.error;
+  // A refusal the person fixes by editing a field says which one, in words.
+  const refusedWords =
+    create.state.kind === 'refused' &&
+    !create.state.fix &&
+    !create.state.retryable
+      ? create.state.said
+      : undefined;
   const nameValid = isSchedulerJobDisplayName(form.name.trim());
   // Said once the person has typed in the field, and always on Edit, where an
   // empty name was a choice.
@@ -572,14 +672,6 @@ export function JobFormModal({
         ? 'Use letters, numbers or symbols, on one line.'
         : 'Give the automation a name.'
       : undefined;
-  // A create's 409 is always a taken name: an older host refuses only a
-  // duplicate slug with it (and sends no code), and this form never sends a
-  // proposal, the route's other 409. A newer host says `job_name_taken`.
-  const createError = addJob.error;
-  const nameTaken =
-    createError instanceof Error &&
-    (('code' in createError && createError.code === SCHEDULER_JOB_NAME_TAKEN) ||
-      ('status' in createError && createError.status === 409));
   const renameLocked = isEdit && !displayNames;
   // Only a host that answered without the flag is known to be older. While
   // its answer is arriving, or when its handshake could not be read, the
@@ -639,13 +731,21 @@ export function JobFormModal({
   if (hidden) return null;
   return (
     <Dialog
-      title={isEdit ? `Edit: ${jobLabel(job)}` : 'New automation'}
+      title={isEdit ? `Edit ${jobLabel(job)}` : 'New automation'}
       closeLabel="Close automation editor"
       onClose={onClose}
       size="lg"
       panelClassName="schedule__modal"
       footer={
         <>
+          <WriteOutcome
+            lead
+            id="schedule-create-outcome"
+            state={create.state}
+            onCheck={() => void create.check()}
+            onRetry={() => void create.retry()}
+            onFix={fillSuggestedName}
+          />
           {submitBlocker && (
             <span id={SUBMIT_BLOCKER_ID} className="schedule__submit-hint">
               {submitBlocker}
@@ -657,9 +757,13 @@ export function JobFormModal({
           <Button
             variant="primary"
             onClick={handleSubmit}
-            pending={pending}
+            // A create's pending state is said once, by the chip beside it:
+            // the button keeps its resting label, off and marked busy. An
+            // edit has no chip, so its button says it.
+            pending={editJob.isPending}
             pendingLabel="Saving…"
-            disabled={submitDisabled}
+            aria-busy={create.pending || undefined}
+            disabled={create.pending || unsettled || submitDisabled}
             aria-describedby={submitBlocker ? SUBMIT_BLOCKER_ID : undefined}
           >
             {isEdit ? 'Save Changes' : 'Create automation'}
@@ -668,17 +772,16 @@ export function JobFormModal({
       }
     >
       <div className="schedule__modal-body">
-        {mutationError && (
+        {(mutationError || refusedWords) && (
           <div role="alert" className="schedule__field-error">
-            {nameTaken
-              ? 'Another automation already uses this name. Choose a different name.'
-              : userFacingErrorMessage(mutationError)}
+            {refusedWords ?? userFacingErrorMessage(mutationError)}
           </div>
         )}
         {!isEdit && providers.length > 1 && (
-          <label className="schedule__field">
+          <label className="schedule__field" htmlFor="schedule-run-with">
             <span className="schedule__field-label">Run with</span>
-            <select
+            <Select
+              id="schedule-run-with"
               value={selectedProvider}
               onChange={(e) => setSelectedProvider(e.target.value)}
             >
@@ -687,7 +790,7 @@ export function JobFormModal({
                   {p.displayName}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
         <label className="schedule__field">
@@ -715,7 +818,7 @@ export function JobFormModal({
         {!agentsSettled && <SkeletonList count={1} label="Loading agents" />}
         {agentsFailed && (
           <span className="schedule__field-error" id={AGENT_CATALOG_ERROR_ID}>
-            Station could not load the Agent catalog.{' '}
+            Couldn't load the Agent catalog.{' '}
             {/* #1536 D7: a retry that looks idle while it is in flight invites a
                 second click at the one moment a second request helps least. */}
             <button
@@ -744,8 +847,8 @@ export function JobFormModal({
               <span className="schedule__field-error">
                 {needsAgentSetup
                   ? anyEngine
-                    ? 'Scheduled jobs need an agent that is set up and ready.'
-                    : "Scheduled jobs need an agent that runs on Station's engine."
+                    ? 'Automations need an agent that is set up and ready.'
+                    : "Automations need an agent that runs on Station's engine."
                   : jobAgentRunnability.reason}
               </span>
             )}
@@ -782,9 +885,10 @@ export function JobFormModal({
           </div>
         )}
         {runIn !== 'project' && (targetsSupported || (isEdit && targeted)) && (
-          <label className="schedule__field">
+          <label className="schedule__field" htmlFor="schedule-run-in">
             <span className="schedule__field-label">Run in</span>
-            <select
+            <Select
+              id="schedule-run-in"
               aria-label="Run in"
               value={runIn}
               onChange={(event) => {
@@ -803,7 +907,7 @@ export function JobFormModal({
               {(runInForJob(job) === 'file' || !isEdit) && (
                 <option value="file">Station engine, output file</option>
               )}
-            </select>
+            </Select>
             <span className="schedule__field-hint">
               {runIn === 'file'
                 ? 'Runs on Station’s engine and saves the output to a file.'
@@ -871,9 +975,10 @@ export function JobFormModal({
           </>
         )}
         {!targeted && (
-          <label className="schedule__field">
+          <label className="schedule__field" htmlFor="schedule-monitor-type">
             <span className="schedule__field-label">Monitor type</span>
-            <select
+            <Select
+              id="schedule-monitor-type"
               value={form.monitorType}
               onChange={(event) =>
                 setForm((current) => {
@@ -898,7 +1003,7 @@ export function JobFormModal({
             >
               <option value="none">None</option>
               <option value="github-pull-request">GitHub pull request</option>
-            </select>
+            </Select>
           </label>
         )}
         {!targeted && form.monitorType === 'github-pull-request' && (
@@ -942,7 +1047,7 @@ export function JobFormModal({
               the summary under the editor (#1536 D8/R6), which names the
               zone the job is evaluated in. */}
           <fieldset
-            className="schedule-mode-editor__tabs"
+            className="segmented schedule-mode-editor__tabs"
             aria-labelledby="schedule-repeats-label"
           >
             {(
@@ -956,7 +1061,7 @@ export function JobFormModal({
               <button
                 key={kind}
                 type="button"
-                className="schedule-mode-editor__tab"
+                className="segmented__option schedule-mode-editor__tab"
                 aria-pressed={repeat === kind}
                 onClick={() => selectRepeat(kind)}
               >
@@ -997,7 +1102,7 @@ export function JobFormModal({
                   }))
                 }
               />
-              <select
+              <Select
                 aria-label="Interval unit"
                 value={form.everyUnit}
                 onChange={(event) =>
@@ -1011,7 +1116,7 @@ export function JobFormModal({
                 <option value="minutes">minutes</option>
                 <option value="hours">hours</option>
                 <option value="days">days</option>
-              </select>
+              </Select>
             </label>
           )}
           {form.scheduleKind === 'at' && (
@@ -1057,18 +1162,21 @@ export function JobFormModal({
             value={form.name}
             onChange={(event) => {
               setNameTouched(true);
+              if (nameTaken) create.reset();
               set('name')(event);
             }}
             maxLength={SCHEDULER_JOB_DISPLAY_NAME_MAX_CHARS}
             placeholder="Daily briefing"
             readOnly={renameLocked}
-            aria-invalid={nameError ? true : undefined}
+            aria-invalid={nameError || nameTaken ? true : undefined}
             aria-describedby={
-              nameError
-                ? 'schedule-name-error'
-                : renameUnsupported
-                  ? 'schedule-name-locked'
-                  : undefined
+              nameTaken
+                ? 'schedule-create-outcome'
+                : nameError
+                  ? 'schedule-name-error'
+                  : renameUnsupported
+                    ? 'schedule-name-locked'
+                    : undefined
             }
           />
           {nameError && (

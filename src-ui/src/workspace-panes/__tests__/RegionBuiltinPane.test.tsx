@@ -74,7 +74,7 @@ test('a descriptor the region built-in map lacks is reported by the boundary', a
 
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toContain(
-        'Unable to load this part of Station.',
+        "Couldn't load this part of Station.",
       ),
     );
   } finally {
@@ -142,7 +142,7 @@ test('the Device occurrence resolves to a renderer and an impostor does not', as
 /**
  * #90 D9 B1: a Browser pane placed in a region (the float-over-chat's "Open
  * in right panel") reaches its renderer. Without the Browser descriptor in
- * `REGION_BUILTIN_DESCRIPTORS` this renders the boundary's "Unable to load"
+ * `REGION_BUILTIN_DESCRIPTORS` this renders the boundary's "Couldn\'t load"
  * — what the live verify saw, and what survived a reload.
  */
 test('a Browser occurrence placed in a region resolves to its renderer', async () => {

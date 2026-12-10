@@ -108,7 +108,6 @@ function Library({
       <Dialog
         open={!busy}
         title="Apps"
-        eyebrow="YOUR WORKSPACE"
         closeLabel="Close Apps"
         subtitle="Your personal Boards and plugin layouts, ready to open."
         size="lg"
@@ -144,7 +143,7 @@ function Library({
             description={
               query.data
                 ? 'Showing the last loaded library.'
-                : 'Your Boards could not be loaded.'
+                : "Couldn't load your Boards."
             }
             action={
               <Button onClick={() => void query.refetch()}>Retry apps</Button>

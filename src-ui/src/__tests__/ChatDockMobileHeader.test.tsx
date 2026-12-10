@@ -412,7 +412,7 @@ describe('mobile conversation focus', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Chat actions' }));
       const failure = await screen.findByRole('alert');
       expect(failure.getAttribute('data-lazy-surface')).toBe('chat-actions');
-      expect(failure.textContent).toContain('Unable to load Chat actions.');
+      expect(failure.textContent).toContain("Couldn't load Chat actions.");
       actionSheetFailure.active = false;
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(

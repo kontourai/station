@@ -40,7 +40,7 @@ describe('Logs tab error recovery (station#2645 follow-up)', () => {
         <LogsTab />
       </QueryClientProvider>,
     );
-    expect(screen.getByText('Unable to load server logs.')).toBeTruthy();
+    expect(screen.getByText("Couldn't load server logs.")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalled();
   });
