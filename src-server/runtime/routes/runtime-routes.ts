@@ -11544,7 +11544,8 @@ export function configureRuntimeRoutes(
   );
   const personalLayoutResolver =
     buildProjectResolutionRouteDeps(context).resolver;
-  // #6000: adding an installed plugin's pane as a person's own app.
+  // #6000: adding an installed plugin's pane as a person's own app, and
+  // #5462 its layout.
   const paneAppsPreview = context.featurePreviews.bind({
     id: 'pane-apps',
     label: 'Plugin apps',
@@ -11621,6 +11622,23 @@ export function configureRuntimeRoutes(
         layoutCatalog.listPluginWorkspacePaneContributions(),
       paneAppsEnabled: () =>
         paneAppsPreview.select({ enabled: () => true, disabled: () => false }),
+      // #5462: an installed, enabled plugin layout, for adding it as an app.
+      resolvePluginLayout: (plugin, layoutSlug) => {
+        const item = layoutCatalog
+          .listLayouts()
+          .find(
+            (candidate) =>
+              candidate.source === 'plugin' &&
+              candidate.plugin === plugin &&
+              (layoutSlug === undefined || candidate.slug === layoutSlug),
+          );
+        if (!item) return undefined;
+        try {
+          return layoutCatalog.resolveForApply(item.id);
+        } catch {
+          return undefined;
+        }
+      },
     }),
   );
   // #3276: `GET /api/projects` and `/api/boot`'s `projects` section answer

@@ -165,9 +165,42 @@ export function PluginPermissionsSection({
         </div>
       )}
 
+      <PermissionTierMeanings
+        tiers={[...granted, ...missing].map((entry) => entry.tier)}
+      />
+
       <p className="plugin-permissions__hint">
         Removing a permission stops new use right away.
       </p>
     </div>
+  );
+}
+
+const TIER_ORDER: readonly PermissionTier[] = ['passive', 'active', 'trusted'];
+
+/**
+ * What each tier shown above means, in plain words (#5462, `apps-04`
+ * change 3). Only the tiers this app's permissions are in are explained.
+ */
+export function PermissionTierMeanings({
+  tiers,
+}: {
+  tiers: readonly PermissionTier[];
+}) {
+  const shown = TIER_ORDER.filter((tier) => tiers.includes(tier));
+  if (shown.length === 0) return null;
+  return (
+    <dl className="plugin-permissions__meanings">
+      {shown.map((tier) => (
+        <div key={tier} className="plugin-permissions__meaning">
+          <dt
+            className={`plugin-permissions__tier plugin-permissions__tier--${tier}`}
+          >
+            {TIER_LABEL[tier]}
+          </dt>
+          <dd>{TIER_MEANING[tier]}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

@@ -852,13 +852,15 @@ describe('#2323 S5 plugin lifecycle proposal row', () => {
   test('links into Plugins, names who proposed it, and dismisses through the proposal route', async () => {
     render(<AttentionCard item={proposalItem()} />);
     // The row's actions load on demand (off the first paint).
-    await screen.findByRole('link', { name: 'Open in Apps' });
+    await screen.findByRole('link', { name: 'Review and add…' });
     expect(screen.getByText('Needs approval')).toBeTruthy();
     expect(
       screen.getByTestId('attention-plugin-proposal-author').textContent,
     ).toBe('Proposed by station in conversation c1');
     expect(
-      screen.getByRole('link', { name: 'Open in Apps' }).getAttribute('href'),
+      screen
+        .getByRole('link', { name: 'Review and add…' })
+        .getAttribute('href'),
     ).toBe('/plugins?proposal=p1');
     // No approve-shaped control: the row decides nothing.
     expect(
@@ -868,6 +870,20 @@ describe('#2323 S5 plugin lifecycle proposal row', () => {
     expect(dismissProposal).toHaveBeenCalledWith('p1');
     // It is decision-resolved, so the acknowledge affordance is absent.
     expect(acknowledge).not.toHaveBeenCalled();
+  });
+
+  test('#5462: an update proposal still opens in Apps, since nothing is added', async () => {
+    render(
+      <AttentionCard
+        item={proposalItem({
+          proposalKind: 'update',
+          pluginSource: undefined,
+          pluginName: 'pulse',
+        })}
+      />,
+    );
+    await screen.findByRole('link', { name: 'Open in Apps' });
+    expect(screen.queryByRole('link', { name: 'Review and add…' })).toBeNull();
   });
 
   test('review M2/L1: the host and path render apart, and the rationale is quoted as the agent’s words with bidi removed', async () => {
@@ -880,7 +896,7 @@ describe('#2323 S5 plugin lifecycle proposal row', () => {
       />,
     );
     // The row's actions load on demand (off the first paint).
-    await screen.findByRole('link', { name: 'Open in Apps' });
+    await screen.findByRole('link', { name: 'Review and add…' });
     expect(
       screen.getByTestId('attention-plugin-proposal-host').textContent,
     ).toBe('evil.example');
@@ -906,7 +922,7 @@ describe('#2323 S5 plugin lifecycle proposal row', () => {
       />,
     );
     // The row's actions load on demand (off the first paint).
-    await screen.findByRole('link', { name: 'Open in Apps' });
+    await screen.findByRole('link', { name: 'Review and add…' });
     expect(
       screen.getByTestId('attention-plugin-proposal-author').textContent,
     ).toBe(

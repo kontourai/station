@@ -2914,6 +2914,28 @@ Each relationship has one clear home:
   global background/scheduled Project credential context is not established by
   this path. Disconnect is checked again by subsequent retained-tool calls.
 
+## Invite a device from a terminal
+
+`station environment offer` (`station-nightly environment offer` for Nightly)
+prints a one-time pairing code, QR and link for the Station running on this
+computer, whether `station start` or the desktop app started it: both leave a
+record in the Station home that the command reads, and remove it when that
+Station stops. Run it with the same home and channel as that Station.
+
+A plain offer carries a loopback address, which a phone cannot reach. With
+`--tailscale` the command publishes this Station on your tailnet through
+Tailscale Serve, using the Tailscale app on macOS even when `tailscale` is not
+on PATH. It reuses an HTTPS address that already serves this Station;
+otherwise it takes HTTPS port 443, or, when another app holds 443, the first
+free port of 8443, 8444, 8445 and 10000, and prints which one it chose. It never
+replaces a mapping that serves something else. `--tailscale-serve-port=<port>`
+asks for exactly one port and refuses when that port is taken. The address it
+publishes serves only this Station, so Station accepts it as its own origin
+without an `--allowed-origin` setting
+([peer enrollment](#saved-station-addresses) uses the same rule). Remove the
+mapping with the `tailscale serve --https=<port> off` command the offer prints.
+See the [CLI reference](../reference/cli.md#environment) for every flag.
+
 ## Pairing scopes on this computer
 
 Device-pairing scopes apply to protected HTTP requests even when a desktop app
