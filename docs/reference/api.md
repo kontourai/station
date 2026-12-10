@@ -206,8 +206,8 @@ callers are refused. The strict body is one of
 `{requestKey, outcome:'released', pullRequest:{provider, host, repository:{owner, name}, ref}}`.
 `requestKey` is 1–128 characters of `A-Z a-z 0-9 . _ : -`. A body that names
 an `actor` is refused with 400: the actor is the request's principal.
-`expectedHead` is the commit id the person was shown; a branch whose head is
-another commit is refused with `branch-moved` and nothing is removed. The
+`expectedHead` is the commit the person was shown. If its branch has moved,
+Station returns `branch-moved` and leaves the checkout and branch intact. The
 Session must have started in a worktree of its own, and no turn may be running
 in it. A discard removes files the repository ignores without
 `acceptUncommittedLoss`; the record counts the ignored paths `git status`
@@ -216,10 +216,10 @@ the record carries `folderAlreadyMissing: true`; its last uncommitted state
 and ignored files could not be read. If Git still lists that path on the
 chat's branch, Station removes the entry with `git worktree remove`. A worktree with
 submodule data is refused even when the folder is missing or
-`acceptUncommittedLoss` is true. A discard is refused while the branch has moved on
-or another checkout has it; only when it completes an earlier discard whose
-worktree is already gone does it keep the branch in those cases, and the
-record says so (`branchKept`). When a checkout starts during ref deletion,
+`acceptUncommittedLoss` is true. A fresh discard refuses a branch that moved
+or is checked out elsewhere. A retry can finish when the worktree is already
+gone. It records why Station kept the branch in `branchKept`. When a checkout
+starts during ref deletion,
 Station restores the ref at the recorded head if it is still absent. A branch
 used for a rebase is kept even if its checkout folder is offline.
 
@@ -234,10 +234,10 @@ settle an empty record. Station rechecks the absence of the folder, Git's
 record, and the branch without changing Git. A pending discard or an item
 that reappeared is refused with `discard-not-empty`.
 
-A `kept` base must name a local or
-remote-tracking branch: a branch name is read as that branch even when a tag
-shares it, any spelling of `HEAD` is the branch it has checked out, and a
-detached checkout, a tag or a commit id is refused. The cleanup record's
+A `kept` base must name a local or remote-tracking branch. Station reads a
+branch name as that branch even when a tag shares its name. `HEAD` names the
+currently checked-out branch. A detached checkout, tag, or commit id is
+refused. The cleanup record's
 `afterCleanup` reports what was observed gone afterwards, not who removed it.
 
 A new record answers 201 with `data:{status:'recorded', settlement}`; a replay
