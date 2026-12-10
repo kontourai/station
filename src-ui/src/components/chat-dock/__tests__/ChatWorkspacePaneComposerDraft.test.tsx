@@ -2902,12 +2902,15 @@ test('History opens the saved title and selects that chat from an empty dock', a
     recoveryActions: [],
   };
   const fetchBefore = globalThis.fetch;
-  const reply = Promise.withResolvers<Response>();
+  let replyToOpen: ((response: Response) => void) | undefined;
+  const openResponse = new Promise<Response>((resolve) => {
+    replyToOpen = resolve;
+  });
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
       String(input).endsWith('/api/conversations/saved-conversation/open')
-        ? reply.promise
+        ? openResponse
         : fetchBefore(input, init),
     ),
   );
@@ -2948,7 +2951,7 @@ test('History opens the saved title and selects that chat from an empty dock', a
       screen.queryByRole('region', { name: 'New chat picker' }),
     ).toBeNull();
 
-    reply.resolve(Response.json({ success: true, data: resolution }));
+    replyToOpen!(Response.json({ success: true, data: resolution }));
     await waitFor(() => {
       expect(activeChatsStore.getSnapshot()['late-saved-tab']?.title).toBe(
         'Saved conversation',
