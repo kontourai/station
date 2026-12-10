@@ -770,7 +770,7 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
     expect(activeChatsStore.getSnapshot()[threadId]).toMatchObject({
       queuedMessages: ['first', 'second'],
       queuedMessageFailure: {
-        message: 'Try again in a moment.',
+        message: 'Request failed.',
       },
     });
   });
@@ -919,7 +919,7 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
       expect.objectContaining({
         id: expect.any(String),
         content: 'refused message',
-        reason: 'Try again in a moment.',
+        reason: 'Request failed.',
         at: expect.any(Number),
       }),
     ]);
@@ -1554,7 +1554,7 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
     expect(kept.unsentMessages ?? []).toEqual([]);
     expect(kept.queuedMessageFailure).toMatchObject({
       code: 'provider_session_start_failed',
-      message: 'Try again in a moment.',
+      message: 'Request failed.',
     });
     await vi.advanceTimersByTimeAsync(5_000);
     await vi.dynamicImportSettled();

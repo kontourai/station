@@ -41,7 +41,7 @@ describe('ProjectKnowledgeRulesEditor (#771)', () => {
     );
 
     expect(screen.getByText("Couldn't load project rules")).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
   });
 
   test('renders the editor once rules have loaded successfully', () => {

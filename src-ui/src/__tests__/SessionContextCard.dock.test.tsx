@@ -799,17 +799,24 @@ describe('the Activity row speaks the status ladder', () => {
 });
 
 describe('each row opens the existing surface', () => {
-  test('Branch opens the Active work changed files panel', async () => {
+  test('closing Changed files returns keyboard focus to the Branch action', async () => {
     renderDock();
     await waitFor(() => expect(card()).not.toBeNull());
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: /^Branch feature\/parser\s*2 changed files/,
-      }),
-    );
+    const opener = screen.getByRole('button', {
+      name: /^Branch feature\/parser\s*2 changed files/,
+    });
+    opener.focus();
+    fireEvent.click(opener);
+    const panel = await screen.findByRole('complementary', {
+      name: 'Active work files',
+    });
+    const close = within(panel).getByRole('button', { name: 'Close files' });
+    close.focus();
+    fireEvent.click(close);
     expect(
-      await screen.findByRole('complementary', { name: 'Active work files' }),
-    ).not.toBeNull();
+      screen.queryByRole('complementary', { name: 'Active work files' }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(opener);
   });
 
   test('Activity opens Background tasks', async () => {
@@ -1534,7 +1541,7 @@ describe('the chat’s own worktree', () => {
     ).toBe(true);
   });
 
-  // "Try again in a moment" hid the one thing a person could do. Git fails
+  // "Request failed" hid the one thing a person could do. Git fails
   // a removal in three ways, so the server's own sentence is shown, and the
   // next try is a new request.
   test('a removal Git could not finish says what to check, and the next try is a new request', async () => {
@@ -1564,7 +1571,7 @@ describe('the chat’s own worktree', () => {
     await within(dialog).findByText(/check that it is writable/);
     // One instruction, not two: the fixed words stay out when the server spoke.
     expect(dialog.textContent).not.toContain('read-only or locked in Git');
-    expect(dialog.textContent).not.toContain('Try again in a moment');
+    expect(dialog.textContent).not.toContain('Request failed');
     expect(dialog.textContent).not.toContain('refused by the server');
     await waitFor(() =>
       expect(discardButton()).toHaveProperty('disabled', false),
@@ -1606,7 +1613,7 @@ describe('the chat’s own worktree', () => {
         name: 'Discard worktree and changes',
       }),
     );
-    await within(dialog).findByText('Try again in a moment.');
+    await within(dialog).findByText('Request failed.');
     expect(dialog.textContent).not.toContain('Internal settlement wording');
   });
 

@@ -98,7 +98,7 @@ describe('Station authority failure translation', () => {
       describeStationFailure(
         Object.assign(new Error('raw'), { name: 'EngineDidNotConnectError' }),
       ).body,
-    ).toBe('Try again in a moment.');
+    ).toBe('Request failed.');
   });
   it('reconstructs typed engine-start and unsupported-history guidance without the diagnostic message', () => {
     const starting = new EngineStillStartingError('Kiro CLI');
@@ -142,7 +142,7 @@ describe('Station authority failure translation', () => {
   it('does not mistake a credential-management read failure for model authentication', () => {
     expect(
       describeStationFailure(new Error('credential recovery unavailable')).body,
-    ).toBe('Try again in a moment.');
+    ).toBe('Request failed.');
   });
   it('keeps approval recovery uncertain and blocks blind retry', () => {
     expect(

@@ -304,7 +304,7 @@ test('a stale revision refuses honestly, refreshes, and never retries the mutati
   fireEvent.click(
     await screen.findByRole('button', { name: 'Confirm change' }),
   );
-  expect(await screen.findByText(/Try again in a moment/)).toBeTruthy();
+  expect(await screen.findByText(/Request failed/)).toBeTruthy();
   expect(stub.posts).toHaveLength(1);
 });
 

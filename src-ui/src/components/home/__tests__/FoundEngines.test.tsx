@@ -635,7 +635,7 @@ describe('Home — what Station found', () => {
     expect(alert.textContent).toContain(
       "Kiro CLI couldn't be added. Open it in Customize › Engines to see what it needs.",
     );
-    expect(alert.textContent).not.toContain('Try again in a moment');
+    expect(alert.textContent).not.toContain('Request failed');
     expect(alert.querySelector('.empty')).toBeTruthy();
     expect(container.querySelector('p[role="alert"]')).toBeNull();
   });
@@ -669,7 +669,7 @@ describe('Home — what Station found', () => {
     expect(alert.textContent).toContain(
       "Station couldn't start Kiro CLI. Check that it's installed",
     );
-    expect(alert.textContent).not.toContain('Try again in a moment');
+    expect(alert.textContent).not.toContain('Request failed');
     expect(alert.textContent).not.toContain('ENOENT');
   });
 

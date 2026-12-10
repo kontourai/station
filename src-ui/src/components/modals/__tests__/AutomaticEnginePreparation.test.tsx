@@ -174,7 +174,7 @@ test('keeps a still-starting notice alongside another app failure', async () => 
   expect(text).toContain(
     'Open it in Customize › Engines to see what it needs.',
   );
-  expect(text).not.toContain('Try again in a moment.');
+  expect(text).not.toContain('Request failed.');
   expect(text).not.toContain('spawn: not installed');
   expect(text).toContain('Kiro CLI is still starting for the first time.');
   expect(preparationFeedbackText('failed.', undefined)).toBe('failed.');

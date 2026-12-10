@@ -157,7 +157,7 @@ describe('FileTreePanel', () => {
     filesState.error = new Error('The workspace could not be read');
     renderPanel();
 
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('The workspace could not be read')).toBeNull();
     expect(refetchFiles).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

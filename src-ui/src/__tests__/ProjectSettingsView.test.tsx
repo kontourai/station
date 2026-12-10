@@ -1203,7 +1203,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     expectPageFullRoot(container);
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(screen.getByText("Couldn't load project settings")).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('Project not found')).toBeNull();
     expect(screen.queryByLabelText('Loading project')).toBeNull();
     expect(container.querySelectorAll('.skeleton')).toHaveLength(0);
@@ -1507,7 +1507,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toBeTruthy();
     expect(screen.getByText('Could not save project settings')).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('Name rejected by policy')).toBeNull();
     expect(screen.getByText('unsaved')).toBeTruthy();
   });
@@ -1571,7 +1571,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Try again in a moment.',
+      'Request failed.',
     );
     expect(screen.queryByText('Station connection was interrupted')).toBeNull();
     expect(screen.getByRole('alertdialog')).toBeTruthy();

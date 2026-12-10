@@ -258,9 +258,7 @@ describe('ShareAnswerButton', () => {
     mintState.error = new Error('That turn has no answer on this Station.');
     render(<ShareAnswerButton provenance={envelope()} />);
 
-    expect(screen.getByRole('alert').textContent).toBe(
-      'Try again in a moment.',
-    );
+    expect(screen.getByRole('alert').textContent).toBe('Request failed.');
     expect(screen.queryByText(/share#t=/)).toBeNull();
   });
 
@@ -290,9 +288,7 @@ describe('ShareAnswerButton', () => {
     );
     render(<ShareAnswerButton provenance={envelope()} />);
 
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Try again in a moment.',
-    );
+    expect(screen.getByRole('alert').textContent).toContain('Request failed.');
     expect(screen.queryByText('PAIRING PATH OFFERED')).toBeNull();
   });
 });

@@ -283,9 +283,7 @@ test('lost creation and starter responses recover after remount without duplicat
   await waitFor(() => expect(projectPosts).toBe(1));
   expect(localStorage.getItem(storageKey())).toContain(requestId);
   await waitFor(() =>
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Try again in a moment.',
-    ),
+    expect(screen.getByRole('alert').textContent).toContain('Request failed.'),
   );
   first.unmount();
   first.client.clear();
@@ -299,9 +297,7 @@ test('lost creation and starter responses recover after remount without duplicat
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await waitFor(() => expect(starterPosts).toBe(1));
   await waitFor(() =>
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Try again in a moment.',
-    ),
+    expect(screen.getByRole('alert').textContent).toContain('Request failed.'),
   );
   second.unmount();
   second.client.clear();
@@ -394,9 +390,7 @@ test('storage failure refuses dispatch, and malformed retained setup requires ex
     });
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await waitFor(() =>
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Try again in a moment.',
-    ),
+    expect(screen.getByRole('alert').textContent).toContain('Request failed.'),
   );
   expect(posts).not.toHaveBeenCalled();
   write.mockRestore();

@@ -742,9 +742,7 @@ describe('DelegationLauncher', () => {
       />,
     );
 
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Try again in a moment.',
-    );
+    expect(screen.getByRole('alert').textContent).toContain('Request failed.');
     expect((screen.getByLabelText('Task') as HTMLTextAreaElement).value).toBe(
       'Keep this task draft',
     );
@@ -1812,9 +1810,7 @@ describe('DelegationLauncher', () => {
       'This Station does not currently offer execution for the requested Project resource.',
     );
     rerender(<DelegationLauncher {...props} />);
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Try again in a moment.',
-    );
+    expect(screen.getByRole('alert').textContent).toContain('Request failed.');
     expect((screen.getByLabelText('Task') as HTMLTextAreaElement).value).toBe(
       'Keep this refused draft',
     );

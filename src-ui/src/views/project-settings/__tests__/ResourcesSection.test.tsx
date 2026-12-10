@@ -500,7 +500,7 @@ describe('loading and error states use the canonical primitives', () => {
     expect(
       screen.getByText("Could not read this project's resources"),
     ).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('the server said no')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledTimes(1);
@@ -521,7 +521,7 @@ describe('MEDIUM-4 — the refusal path, driven through the real callbacks', () 
     act(() => bindOptions?.onError?.(new Error(reason), '/Users/dev/code/api'));
 
     expect(screen.getByText('That checkout was not recorded')).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText(reason)).toBeNull();
   });
 
@@ -574,13 +574,13 @@ describe('MEDIUM-4 — the refusal path, driven through the real callbacks', () 
     fireEvent.change(input, { target: { value: '/one' } });
     fireEvent.click(screen.getByRole('button', { name: 'Point at checkout' }));
     act(() => bindOptions?.onError?.(new Error('first refusal'), '/one'));
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('first refusal')).toBeNull();
 
     fireEvent.change(input, { target: { value: '/two' } });
     fireEvent.click(screen.getByRole('button', { name: 'Point at checkout' }));
 
-    expect(screen.queryByText('Try again in a moment.')).toBeNull();
+    expect(screen.queryByText('Request failed.')).toBeNull();
     expect(screen.queryByText('That checkout was not recorded')).toBeNull();
   });
 
@@ -712,13 +712,13 @@ describe('LOW-1 — a state transition remounts the repair form', () => {
     const view = render(<ResourcesSection slug="acme" />);
     fireEvent.click(screen.getByRole('button', { name: 'Re-point' }));
     act(() => bindOptions?.onError?.(new Error('stale refusal'), '~/code/api'));
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('stale refusal')).toBeNull();
 
     queryState = { data: backing([DRIFTED]) };
     view.rerender(<ResourcesSection slug="acme" />);
 
-    expect(screen.queryByText('Try again in a moment.')).toBeNull();
+    expect(screen.queryByText('Request failed.')).toBeNull();
   });
 });
 

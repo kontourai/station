@@ -69,7 +69,7 @@ test('turns an unavailable authority into visible feedback without an unhandled 
       vi.fn(),
     ),
   ).resolves.toBeUndefined();
-  expect(notify).toHaveBeenLastCalledWith('Try again in a moment.');
+  expect(notify).toHaveBeenLastCalledWith('Request failed.');
   expect(dismiss).toHaveBeenCalledWith('loading-toast');
   expect(open).not.toHaveBeenCalled();
 });

@@ -1403,7 +1403,7 @@ describe('ACPConnectionSetupPanel', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).toContain(
-        'Try again in a moment.',
+        'Request failed.',
       );
       expect(screen.queryByText('Command could not start')).toBeNull();
     });

@@ -315,7 +315,7 @@ describe('DiffPanel', () => {
       error: { message: 'boom' },
     };
     render(<DiffPanel workingDir="/repo" projectSlug="project" />);
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('boom')).toBeNull();
   });
 

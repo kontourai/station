@@ -12,8 +12,8 @@ import { isStationTransportFailure } from './stationTransportFailure';
 /** Shared with `describeReadFailure` so a read and a request say the same thing. */
 export const STATION_FAILURE_UNREADABLE =
   'Station sent a response this app could not read.';
-export const STATION_FAILURE_UNREACHABLE =
-  'Could not reach Station. Check the connection, then try again.';
+export const STATION_FAILURE_GENERIC = 'Request failed.';
+export const STATION_FAILURE_UNREACHABLE = "Couldn't reach Station.";
 
 const TERMINAL_RECOVERY_COPY = new Map([
   [
@@ -194,7 +194,7 @@ export function describeStationFailure(
       : translated.title === 'Error'
         ? {
             title: 'Request failed',
-            body: 'Try again in a moment.',
+            body: STATION_FAILURE_GENERIC,
             disclosureRaw: true,
             unexplained: true,
           }

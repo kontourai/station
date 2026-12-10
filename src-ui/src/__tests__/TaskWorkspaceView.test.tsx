@@ -2530,7 +2530,7 @@ describe('TaskWorkspaceView', () => {
         else if (kind === 'refusal') {
           await waitFor(() =>
             expect(screen.getByRole('alert').textContent).toContain(
-              'Try again in a moment.',
+              'Request failed.',
             ),
           );
           expect(screen.getByRole('alert').textContent).not.toContain(
@@ -3169,7 +3169,7 @@ describe('TaskWorkspaceView', () => {
     render(<TaskWorkspaceView taskId="task-alpha" />);
 
     expect(screen.getByRole('alert').textContent).toContain(
-      "Couldn't load Task outputs: Try again in a moment.",
+      "Couldn't load Task outputs: Request failed.",
     );
     expect(screen.getByRole('alert').textContent).not.toContain('Offline');
     fireEvent.click(screen.getByRole('button', { name: 'Retry outputs' }));
@@ -3254,7 +3254,7 @@ describe('TaskWorkspaceView', () => {
     const [, options] = deleteOutputMutation.mutate.mock.calls[0];
     act(() => options.onError(new Error('Still in use')));
     expect(screen.getByRole('alert').textContent).toMatch(
-      /Couldn’t delete.*Try again in a moment\./i,
+      /Couldn’t delete.*Request failed\./i,
     );
     expect(screen.getByRole('alert').textContent).not.toContain('Still in use');
   });

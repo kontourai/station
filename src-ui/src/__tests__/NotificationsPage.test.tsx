@@ -864,7 +864,7 @@ describe('NotificationsPage', () => {
 
     expect(screen.getByText("Couldn't load notifications")).toBeTruthy();
     // Station named no cause, so the Retry button says it all.
-    expect(screen.queryByText('Try again in a moment.')).toBeNull();
+    expect(screen.queryByText('Request failed.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(invalidateQueries).toHaveBeenCalledWith({
@@ -1221,7 +1221,7 @@ describe('NotificationsPage', () => {
     await waitFor(() =>
       expect(
         within(screen.getByRole('dialog')).getByText(
-          /1 of 2 could not be dismissed: Try again in a moment/,
+          /1 of 2 could not be dismissed: Request failed/,
         ),
       ).toBeTruthy(),
     );
@@ -1924,7 +1924,7 @@ describe('NotificationsPage snoozed items (Feature Preview)', () => {
 
       await waitFor(() =>
         expect(
-          screen.getByText(/Couldn't wake it:.*Try again in a moment/),
+          screen.getByText(/Couldn't wake it:.*Request failed/),
         ).toBeTruthy(),
       );
       expect(screen.getByText('Snoozed failure')).toBeTruthy();

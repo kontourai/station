@@ -231,7 +231,7 @@ describe('TroubleshootHost', () => {
     const failure = mocks.upsertToast.mock.calls
       .map(([options]) => options as Record<string, any>)
       .find((options) => options.tone === 'error');
-    expect(failure).toMatchObject({ detail: 'Try again in a moment.' });
+    expect(failure).toMatchObject({ detail: 'Request failed.' });
     expect(failure!.actions.map((a: { label: string }) => a.label)).toEqual([
       'Report a problem',
       'Copy station triage',

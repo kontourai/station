@@ -118,7 +118,7 @@ test('preview precedes upload and lost acknowledgement retains only a recovery p
   await screen.findByText(/SHA-256:/);
   expect(state.upload).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Import 1 documents' }));
-  await screen.findByText('Try again in a moment.');
+  await screen.findByText('Request failed.');
   expect(screen.queryByText('Connection lost')).toBeNull();
   expect(state.upload).toHaveBeenCalledTimes(1);
   expect(state.upload.mock.calls[0]?.[0]).toMatchObject({
@@ -226,7 +226,7 @@ test('stale tabs retain separate import pointers and setting aside cannot delete
     });
     await tab.findByText(/SHA-256:/);
     fireEvent.click(tab.getByRole('button', { name: 'Import 1 documents' }));
-    await tab.findByText('Try again in a moment.');
+    await tab.findByText('Request failed.');
     expect(tab.queryByText('Lost response')).toBeNull();
   }
   const ids = state.upload.mock.calls.map(([input]) => input.requestId);

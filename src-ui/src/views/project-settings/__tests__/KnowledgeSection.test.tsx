@@ -150,7 +150,7 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
     render(<KnowledgeSection slug="demo-project" />);
     fireEvent.click(screen.getByRole('button', { name: /Index directory/ }));
     await waitFor(() =>
-      expect(screen.getByText('Try again in a moment.')).toBeTruthy(),
+      expect(screen.getByText('Request failed.')).toBeTruthy(),
     );
     expect(screen.queryByText(/Indexed 0 files/)).toBeNull();
   });
@@ -262,9 +262,7 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
       },
     });
     await waitFor(() => {
-      expect(
-        screen.getByText('failed.md: Try again in a moment.'),
-      ).toBeTruthy();
+      expect(screen.getByText('failed.md: Request failed.')).toBeTruthy();
     });
     expect(knowledgeMocks.save).toHaveBeenCalledTimes(2);
     expect(knowledgeMocks.save).toHaveBeenLastCalledWith({

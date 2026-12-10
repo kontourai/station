@@ -648,7 +648,7 @@ describe('#2344: the toast reports what happened to its answer', () => {
 
     await vi.waitFor(() =>
       expect(showToast).toHaveBeenCalledWith(
-        'Your decision on Bash was not delivered: Try again in a moment.',
+        'Your decision on Bash was not delivered: Request failed.',
         'thread-1',
         9000,
         undefined,

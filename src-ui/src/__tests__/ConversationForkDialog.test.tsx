@@ -205,7 +205,7 @@ describe('conversationRefusalMessage', () => {
       if (code === CONVERSATION_FORK_REFUSAL_CODES.invalidRequest) continue;
       expect(
         conversationRefusalMessage(Object.assign(new Error('x'), { code })),
-      ).not.toBe('Try again in a moment.');
+      ).not.toBe('Request failed.');
     }
   });
 });

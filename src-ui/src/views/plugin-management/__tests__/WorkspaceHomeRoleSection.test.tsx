@@ -167,7 +167,7 @@ test('a native-broker refusal surfaces safe recovery without granting', async ()
   fireEvent.click(screen.getByRole('button', { name: 'Use as Home…' }));
 
   await waitFor(() =>
-    expect(screen.queryByText('Try again in a moment.')).not.toBeNull(),
+    expect(screen.queryByText('Request failed.')).not.toBeNull(),
   );
   expect(open).not.toHaveBeenCalled();
 });

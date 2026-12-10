@@ -1142,7 +1142,7 @@ describe('member passkeys (#4303)', () => {
       }),
     );
     expect(
-      await within(confirmation).findByText('Try again in a moment.'),
+      await within(confirmation).findByText('Request failed.'),
     ).toBeTruthy();
     expect(screen.getByRole('alertdialog')).toBe(confirmation);
     const retry = within(confirmation).getByRole('button', {

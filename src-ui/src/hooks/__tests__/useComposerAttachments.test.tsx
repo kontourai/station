@@ -1025,10 +1025,10 @@ describe('useComposerAttachments', () => {
           expect.objectContaining({
             clientAttachmentId: retryable.id,
             state: 'retryable',
-            error: 'Try again in a moment.',
+            error: 'Request failed.',
           }),
         ]);
-        expect(result.current.error).toBe('Try again in a moment.');
+        expect(result.current.error).toBe('Request failed.');
       });
       expect(stageComposerAttachments).toHaveBeenCalledTimes(2);
     } finally {

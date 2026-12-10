@@ -730,7 +730,7 @@ describe('PlatformProfile derivation', () => {
     const alert = await screen.findByRole('alert', {
       name: 'Station couldn’t finish starting',
     });
-    expect(alert.textContent).toContain('Try again in a moment.');
+    expect(alert.textContent).toContain('Request failed.');
     expect(alert.textContent).not.toContain('saved Station directory');
     expect(screen.getByRole('button', { name: 'Reload Station' })).toBeTruthy();
     expect(screen.queryByTestId('protected-shell')).toBeNull();

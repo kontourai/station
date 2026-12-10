@@ -662,7 +662,7 @@ describe('ProjectPage (#762 query-failure regression)', () => {
 
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(screen.getByText("Couldn't load project")).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(container.querySelector('.project-page__loading')).toBeNull();
     expect(screen.queryByText('Loading…')).toBeNull();
 

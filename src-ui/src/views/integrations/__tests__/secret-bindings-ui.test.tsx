@@ -513,9 +513,7 @@ describe('secret binding operator UI', () => {
         requireSave={false}
       />,
     );
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Try again in a moment.',
-    );
+    expect(screen.getByRole('alert').textContent).toContain('Request failed.');
     fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
     expect(mocks.bindingRefetch).toHaveBeenCalledOnce();
     expect(mocks.integrationRefetch).toHaveBeenCalledOnce();

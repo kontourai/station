@@ -12,8 +12,7 @@ describe('agent editor read state', () => {
         isCreating: false,
       }),
     ).toMatchObject({
-      blockingLoadError:
-        'Could not reach Station. Check the connection, then try again.',
+      blockingLoadError: "Couldn't reach Station.",
       notFound: false,
       visibleRefreshError: null,
     });
@@ -31,7 +30,7 @@ describe('agent editor read state', () => {
     ).toMatchObject({
       blockingLoadError: null,
       notFound: false,
-      visibleRefreshError: 'Try again in a moment.',
+      visibleRefreshError: 'Request failed.',
     });
   });
 

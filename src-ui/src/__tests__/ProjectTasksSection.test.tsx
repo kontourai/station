@@ -783,7 +783,7 @@ describe('ProjectTasksSection', () => {
       target: { value: 'Starter task' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
-    expect(await screen.findByText(/Try again in a moment/)).toBeTruthy();
+    expect(await screen.findByText(/Request failed/)).toBeTruthy();
     const operationId = launchStarterTask.mock.calls[0][0].operationId;
     first.unmount();
 
@@ -1383,7 +1383,7 @@ describe('ProjectTasksSection', () => {
       fireEvent.click(screen.getByText('Linked work item for the Tasks board'));
       fireEvent.click(screen.getByRole('button', { name: 'Start Task' }));
       expect((await screen.findByRole('alert')).textContent).toContain(
-        'Try again in a moment.',
+        'Request failed.',
       );
       expect(navigate).not.toHaveBeenCalled();
     });
@@ -1803,7 +1803,7 @@ describe('ProjectTasksSection error state (Review H1)', () => {
 
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(screen.getByText("Couldn't load tasks")).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('No tasks yet.')).toBeNull();
   });
 

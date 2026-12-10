@@ -252,7 +252,7 @@ describe('SplitPaneLayout', () => {
 
     expect(screen.queryByText('No installed skills yet')).toBeNull();
     expect(screen.getByText("Couldn't load skills")).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
@@ -283,7 +283,7 @@ describe('SplitPaneLayout', () => {
 
     expect(screen.getByText('Pizza skill')).toBeTruthy();
     expect(screen.queryByText("Couldn't load skills")).toBeNull();
-    expect(screen.queryByText('Try again in a moment.')).toBeNull();
+    expect(screen.queryByText('Request failed.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 

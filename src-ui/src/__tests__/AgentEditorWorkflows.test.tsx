@@ -223,9 +223,7 @@ describe('AgentEditorWorkflows', () => {
         target: { value: 'draft.ts' },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Create workflow' }));
-      expect(screen.getByRole('alert').textContent).toBe(
-        'Try again in a moment.',
-      );
+      expect(screen.getByRole('alert').textContent).toBe('Request failed.');
     } finally {
       createSucceeds = true;
     }

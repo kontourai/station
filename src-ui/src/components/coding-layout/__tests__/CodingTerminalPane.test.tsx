@@ -342,9 +342,7 @@ test('terminates an agent terminal after its chat view detached and exposes a re
   fireEvent.click(screen.getByRole('button', { name: 'Close Agent: alpha' }));
   await screen.findByRole('alert');
   expect(screen.getByRole('tab', { name: 'Agent: alpha' })).toBeTruthy();
-  expect(screen.getByRole('alert').textContent).toContain(
-    'Try again in a moment.',
-  );
+  expect(screen.getByRole('alert').textContent).toContain('Request failed.');
 
   fireEvent.click(screen.getByRole('button', { name: 'Retry close' }));
   await waitFor(() =>

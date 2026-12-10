@@ -14,7 +14,7 @@ describe('ErrorState', () => {
     render(
       <ErrorState
         title="Something went wrong"
-        description="Try again in a moment."
+        description="Request failed."
         action={
           <button type="button" onClick={onRetry}>
             Retry
@@ -24,7 +24,7 @@ describe('ErrorState', () => {
     );
 
     expect(screen.getByText('Something went wrong')).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalledTimes(1);

@@ -221,9 +221,7 @@ describe('TrustPanel', () => {
     bundlesState.error = new Error('scan failed');
     render(<TrustPanel projectSlug="dev" />);
     expandPanel();
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Try again in a moment.',
-    );
+    expect(screen.getByRole('alert').textContent).toContain('Request failed.');
   });
 
   // archive#3092 — a project (or bundle) switch must not blank a populated

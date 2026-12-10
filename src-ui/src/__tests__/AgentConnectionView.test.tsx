@@ -1482,9 +1482,7 @@ describe('AgentConnectionView', () => {
     expect(screen.getByRole('alert').textContent).toContain(
       "Claude Code couldn't be added.",
     );
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Try again in a moment.',
-    );
+    expect(screen.getByRole('alert').textContent).toContain('Request failed.');
     expect(screen.getByRole('alert').textContent).not.toContain(
       'Could not add Claude Code',
     );
@@ -2393,7 +2391,7 @@ describe('AgentConnectionView', () => {
     const lab = frameHeader();
     expect(lab.heading.textContent).toMatch(/Lab EngineNot connected$/);
     lab.unmount();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('Timed out after 10000ms')).toBeNull();
     expect(screen.getByRole('button', { name: 'Retry check' })).toBeTruthy();
     // A custom engine (no catalogue entry names it) can be edited too.
@@ -2659,7 +2657,7 @@ describe('AgentConnectionView', () => {
 
     refetchAgentConnections.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     // The status beside it is re-read, so it does not keep claiming Ready.
     expect(refetchAgentConnections).toHaveBeenCalled();
   });
@@ -4235,7 +4233,7 @@ describe('AgentConnectionView', () => {
     await openAdvanced();
 
     expect(screen.getByText("Couldn't load accounts")).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('credential recovery unavailable')).toBeNull();
     expect(screen.queryByText('None added yet.')).toBeNull();
 
@@ -4432,7 +4430,7 @@ describe('AgentConnectionView', () => {
       .getAllByRole('alert')
       .map((alert) => alert.textContent)
       .join(' ');
-    expect(errorText).toContain('Try again in a moment.');
+    expect(errorText).toContain('Request failed.');
     for (const message of [
       'Could not save profile',
       'Could not remove profile',

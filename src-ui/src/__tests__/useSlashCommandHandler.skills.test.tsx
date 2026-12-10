@@ -283,7 +283,7 @@ describe('typing a command skill', () => {
     expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
       role: 'system',
       endsWhen: 'next-send',
-      content: 'Could not read /release-check: Try again in a moment.',
+      content: 'Could not read /release-check: Request failed.',
     });
     expect(mocks.runSkill).not.toHaveBeenCalled();
     // It did not run: the line stays in the composer to correct (#5491).

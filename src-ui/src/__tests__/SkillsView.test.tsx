@@ -228,7 +228,7 @@ describe('SkillsView', () => {
     expect(screen.queryByText('No skills yet')).toBeNull();
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(screen.getByText("Couldn't load skills")).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('skills read failed')).toBeNull();
   });
 
@@ -284,7 +284,7 @@ describe('SkillsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Import 1' }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Try again in a moment.',
+      'Request failed.',
     );
     expect(screen.queryByText('Import route unavailable')).toBeNull();
   });
@@ -960,7 +960,7 @@ describe('SkillsView', () => {
 
       expect(screen.getByRole('alert')).toBeTruthy();
       expect(screen.getByText("Couldn't load skill")).toBeTruthy();
-      expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+      expect(screen.getByText('Request failed.')).toBeTruthy();
       expect(screen.queryByText('detail read failed')).toBeNull();
       expect(
         (

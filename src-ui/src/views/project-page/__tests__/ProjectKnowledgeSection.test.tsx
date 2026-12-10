@@ -93,7 +93,7 @@ describe('ProjectKnowledgeSection — rules query error threading (#771)', () =>
     fireEvent.click(screen.getByRole('button', { name: 'Rules' }));
 
     expect(screen.getByText("Couldn't load project rules")).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('project rules unavailable')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
 
@@ -110,7 +110,7 @@ describe('ProjectKnowledgeSection — rules query error threading (#771)', () =>
     });
 
     expect(screen.getByText("Couldn't load project knowledge")).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('knowledge list unavailable')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -134,11 +134,9 @@ describe('ProjectKnowledgeSection — rules query error threading (#771)', () =>
     });
 
     expect(await screen.findByText("Couldn't upload notes.md")).toBeTruthy();
-    expect(screen.getByText('notes.md: Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('notes.md: Request failed.')).toBeTruthy();
     expect(
-      screen
-        .getByText('notes.md: Try again in a moment.')
-        .closest('[role="alert"]'),
+      screen.getByText('notes.md: Request failed.').closest('[role="alert"]'),
     ).toBeTruthy();
   });
 });

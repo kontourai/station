@@ -336,7 +336,7 @@ describe('FolderBrowserModal', () => {
       />,
     );
 
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
   });
 
   test('renders a loading skeleton instead of entries while the query is in flight', () => {

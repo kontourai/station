@@ -855,8 +855,8 @@ describe('settings catalog completeness', () => {
     const { container } = await renderSettings();
 
     expect(container.querySelector('.settings__skeleton')).toBeNull();
-    expect(screen.getByText('Unable to load settings')).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText("Couldn't load settings")).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     // 6-OPS-23: the frame the page owns does not depend on the read — the
     // title is the page frame's (page-frame-registry.ts), rendered by the
     // shell above this body, so the page itself renders only the failure.
@@ -871,7 +871,7 @@ describe('settings catalog completeness', () => {
     const { container } = await renderSettings();
 
     expect(container.querySelector('.settings__skeleton')).toBeTruthy();
-    expect(screen.queryByText('Unable to load settings')).toBeNull();
+    expect(screen.queryByText("Couldn't load settings")).toBeNull();
   });
 
   test('Host options lists engine workloads Station couldn’t stop, with the budget preview off', async () => {
@@ -1207,7 +1207,7 @@ describe('settings catalog completeness', () => {
       expect(container.querySelector('#section-host-runtime')).toBeTruthy();
       await waitFor(() =>
         expect(document.activeElement).toBe(
-          screen.getByRole('textbox', { name: 'Terminal shell' }),
+          container.querySelector('#section-host-runtime .page-section__title'),
         ),
       );
       expect(
@@ -1229,7 +1229,7 @@ describe('settings catalog completeness', () => {
       expect(container.querySelector('#section-agent-runs')).toBeTruthy();
       await waitFor(() =>
         expect(document.activeElement).toBe(
-          screen.getByLabelText('Default max turns'),
+          container.querySelector('#section-agent-runs .page-section__title'),
         ),
       );
       expect(
@@ -1810,7 +1810,7 @@ describe('settings catalog completeness', () => {
     );
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole('combobox', { name: 'Automatic server download' }),
+        container.querySelector('#section-system .page-section__title'),
       ),
     );
     expect(window.location.search).toBe('?keep=1&view=system');
@@ -1906,7 +1906,13 @@ describe('settings catalog completeness', () => {
       });
       const row = button.closest('#device-setup');
       expect(row).not.toBeNull();
-      await waitFor(() => expect(document.activeElement).toBe(row));
+      await waitFor(() =>
+        expect(document.activeElement).toBe(
+          row
+            ?.closest('[data-page-section]')
+            ?.querySelector('.page-section__title'),
+        ),
+      );
       expect(scroll.mock.instances).toContain(row);
       expect(window.location.search).toBe('?view=browser-devices');
     } finally {
@@ -1935,7 +1941,7 @@ describe('settings catalog completeness', () => {
     );
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        container.querySelector('#desktop-app-updates'),
+        container.querySelector('#section-system .page-section__title'),
       ),
     );
     expect(
@@ -1968,12 +1974,9 @@ describe('settings catalog completeness', () => {
       expect(target?.pathname).toBe('/settings');
       navigationStore.navigate(target!.pathname, target!.params);
       await waitFor(() => {
-        const target =
-          destination === 'serverUpdates'
-            ? screen.getByRole('combobox', {
-                name: 'Automatic server download',
-              })
-            : container.querySelector(`#${id}`);
+        const target = container.querySelector(
+          '#section-system .page-section__title',
+        );
         expect(document.activeElement).toBe(target);
       });
       expect(
@@ -2003,7 +2006,7 @@ describe('settings catalog completeness', () => {
     expect(screen.getByText('Available in the desktop app.')).toBeTruthy();
   });
 
-  test('repeats the same mounted leaf request and focuses its editable control', async () => {
+  test('repeats the same mounted leaf request and focuses its section heading', async () => {
     Element.prototype.scrollIntoView = vi.fn();
     window.history.replaceState(
       {},
@@ -2014,7 +2017,7 @@ describe('settings catalog completeness', () => {
 
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        container.querySelector<HTMLInputElement>('#chatFontSize'),
+        container.querySelector('#section-chat .page-section__title'),
       ),
     );
     window.history.pushState(
@@ -2119,7 +2122,7 @@ describe('settings catalog completeness', () => {
     expect(matchingSettingsRows(query).map((entry) => entry.id)).toContain(id);
   });
 
-  test('focuses a deep-linked editable field in the Agent runs section', async () => {
+  test('focuses the Agent runs heading for a deep-linked field', async () => {
     // The `.agent-defaults__disclosure` assertion that used to close this
     // test is gone with the disclosure itself: these fields render directly
     // under the section intro, so there is nothing left to open. The focus
@@ -2133,7 +2136,7 @@ describe('settings catalog completeness', () => {
 
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        container.querySelector<HTMLInputElement>('#region'),
+        container.querySelector('#section-agent-runs .page-section__title'),
       ),
     );
     expect(container.querySelector('.agent-defaults__disclosure')).toBeNull();
@@ -2505,7 +2508,7 @@ describe('settings catalog completeness', () => {
 
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        container.querySelector('#host-runtime'),
+        container.querySelector('#section-host-runtime .page-section__title'),
       ),
     );
     expect(window.location.search).toBe('?view=host-runtime');
@@ -4236,7 +4239,7 @@ describe('settings catalog completeness', () => {
     });
   });
 
-  test('falls back to the labeled Backup and Reset rows, never hidden or destructive controls', async () => {
+  test('focuses the System heading from Backup and Reset links', async () => {
     for (const target of ['backup-restore', 'reset-defaults'] as const) {
       window.history.replaceState(
         {},
@@ -4245,7 +4248,13 @@ describe('settings catalog completeness', () => {
       );
       const { container, unmount } = await renderSettings();
       const row = container.querySelector<HTMLElement>(`#${target}`)!;
-      await waitFor(() => expect(document.activeElement).toBe(row));
+      await waitFor(() =>
+        expect(document.activeElement).toBe(
+          row
+            ?.closest('[data-page-section]')
+            ?.querySelector('.page-section__title'),
+        ),
+      );
       expect(row.querySelector('input[type="file"]')).not.toBe(
         document.activeElement,
       );

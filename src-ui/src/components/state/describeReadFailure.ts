@@ -1,11 +1,12 @@
 import type { StationConnection } from '../../connections/station-connection';
 import {
   describeStationFailure,
+  STATION_FAILURE_GENERIC,
   STATION_FAILURE_UNREACHABLE,
   STATION_FAILURE_UNREADABLE,
 } from '../../utils/stationFailure';
 
-export const READ_FAILURE_FALLBACK = 'Try again in a moment.';
+export const READ_FAILURE_FALLBACK = STATION_FAILURE_GENERIC;
 export const READ_FAILURE_UNREADABLE = STATION_FAILURE_UNREADABLE;
 export const READ_FAILURE_UNREACHABLE = STATION_FAILURE_UNREACHABLE;
 

@@ -168,7 +168,7 @@ describe('#3284 an MCP prompt as a slash command', () => {
     expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
       role: 'system',
       endsWhen: 'next-send',
-      content: 'Could not run /fixture:summarize: Try again in a moment.',
+      content: 'Could not run /fixture:summarize: Request failed.',
     });
     // It did not run: the line stays in the composer to correct (#5491).
     expect(mocks.updateChat).not.toHaveBeenCalledWith('session-1', {

@@ -1698,7 +1698,7 @@ describe('Run now', () => {
     );
     press();
     expect(await screen.findByText("Ran · didn't work")).toBeTruthy();
-    expect(screen.queryByText(/Try again in a moment/)).toBeNull();
+    expect(screen.queryByText(/Request failed/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'See run' }));

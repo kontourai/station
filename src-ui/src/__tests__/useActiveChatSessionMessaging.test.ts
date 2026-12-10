@@ -3592,7 +3592,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     });
     expect(activeChatsStore.getSnapshot()[sessionId]).toMatchObject({
       status: 'error',
-      error: 'Discard failed: Try again in a moment.',
+      error: 'Discard failed: Request failed.',
     });
   });
 
@@ -3609,7 +3609,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
 
     expect(activeChatsStore.getSnapshot()[sessionId]).toMatchObject({
       status: 'error',
-      error: 'Try again in a moment.',
+      error: 'Request failed.',
     });
   });
 
@@ -5529,7 +5529,7 @@ describe('useCancelMessage', () => {
 
     expect(outcome).toEqual({
       kind: 'failed',
-      reason: 'Try again in a moment.',
+      reason: 'Request failed.',
     });
     expect(describeStopTurnOutcome(outcome as StopTurnOutcome)).toContain(
       'Stop failed',

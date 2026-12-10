@@ -225,7 +225,7 @@ describe('AnswerSharesSection', () => {
       await waitFor(() => expect(fixture.pending.has('share-1')).toBe(true));
       fixture.retire();
       fixture.finish('share-1');
-      expect(await screen.findByText(/Try again in a moment/)).toBeTruthy();
+      expect(await screen.findByText(/Request failed/)).toBeTruthy();
       expect(
         screen
           .getByRole('button', { name: 'Revoke share of turn turn-2' })

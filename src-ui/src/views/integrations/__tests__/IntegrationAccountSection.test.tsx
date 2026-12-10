@@ -202,7 +202,7 @@ test('retains sign-in recovery after refusal while removing the submitted callba
     target: { value: 'http://localhost/?code=private-code' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Finish sign-in' }));
-  await screen.findByText('Try again in a moment.');
+  await screen.findByText('Request failed.');
   expect(
     (screen.getByLabelText('Redirected URL') as HTMLInputElement).value,
   ).toBe('');

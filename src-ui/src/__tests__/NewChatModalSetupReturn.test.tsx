@@ -832,7 +832,7 @@ test('a refused setup navigation restores the draft with feedback instead of lea
     fireEvent.click(screen.getByRole('button', { name: 'Connect Assistant' }));
     await screen.findByRole('alert');
     expect(screen.getByRole('alert').textContent).toBe(
-      "Couldn't recheck chat setupTry again in a moment.Retry connections",
+      "Couldn't recheck chat setupRequest failed.Retry connections",
     );
     expect(screen.getByRole('region', { name: 'New Chat' })).toBeTruthy();
     expect(

@@ -316,7 +316,7 @@ describe('a provider the saved list leaves out (real query cache)', () => {
     expect(screen.queryByText("This provider isn't here")).toBeNull();
     // A failure that may pass is described by what it was and can be asked
     // again.
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
 

@@ -380,9 +380,7 @@ describe('ActionOperationsSection', () => {
     render(<ActionOperationsSection />);
     openOperations();
     expect(screen.getByRole('status').textContent).toContain('Reconnecting');
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Try again in a moment.',
-    );
+    expect(screen.getByRole('alert').textContent).toContain('Request failed.');
   });
 });
 

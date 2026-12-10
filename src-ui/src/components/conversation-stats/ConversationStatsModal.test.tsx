@@ -297,7 +297,7 @@ describe('ConversationStatsModal read failure', () => {
     expect(
       screen.getByText("Couldn't load conversation statistics"),
     ).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('stats read failed')).toBeNull();
 
     screen.getByRole('button', { name: 'Retry' }).click();

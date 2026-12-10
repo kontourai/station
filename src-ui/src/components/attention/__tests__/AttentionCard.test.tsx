@@ -661,9 +661,7 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     mockAcknowledgeError = new Error('Could not record dismissal');
     renderCard(basePairing());
 
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Try again in a moment.',
-    );
+    expect(screen.getByRole('alert').textContent).toContain('Request failed.');
   });
 });
 

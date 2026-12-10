@@ -276,7 +276,7 @@ test('a publish refusal shows safe recovery and lists the detected secret', asyn
   await openDialog();
   typeAddress();
   fireEvent.click(publishButton());
-  expect(await screen.findByText('Try again in a moment.')).toBeTruthy();
+  expect(await screen.findByText('Request failed.')).toBeTruthy();
 
   mutateJsonMock.mockResolvedValueOnce(
     jsonResponse(409, {

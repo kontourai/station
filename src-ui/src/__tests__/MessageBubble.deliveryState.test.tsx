@@ -332,7 +332,7 @@ describe('MessageBubble delivery state', () => {
     );
     await waitFor(() => expect(outbox.discard).toHaveBeenCalledWith(KEY));
     expect((await within(bubble).findByRole('alert')).textContent).toContain(
-      'Try again in a moment.',
+      'Request failed.',
     );
     expect(
       activeChatsStore

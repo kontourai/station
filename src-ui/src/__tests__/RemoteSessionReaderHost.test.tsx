@@ -179,7 +179,7 @@ describe('RemoteSessionReaderHost', () => {
     const shown = (await screen.findByTestId('remote-session-error'))
       .textContent;
     expect(shown).not.toContain('raw diagnostic');
-    expect(shown).toBe('Try again in a moment.');
+    expect(shown).toBe('Request failed.');
   });
 
   test('without a resolvable Station the reader reads nothing and offers a retry', async () => {

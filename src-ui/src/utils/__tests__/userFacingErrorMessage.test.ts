@@ -39,9 +39,9 @@ describe('userFacingErrorMessage', () => {
           details: { current: 4 },
         }),
       ),
-    ).toBe('Try again in a moment.');
+    ).toBe('Request failed.');
     expect(userFacingErrorMessage(new StationHttpError(502))).toBe(
-      'Try again in a moment.',
+      'Request failed.',
     );
   });
 
@@ -64,8 +64,8 @@ describe('userFacingErrorMessage', () => {
 
   test('unknown errors and non-errors use safe shared copy', () => {
     expect(userFacingErrorMessage(new Error('Read-only skill'))).toBe(
-      'Try again in a moment.',
+      'Request failed.',
     );
-    expect(userFacingErrorMessage('nope')).toBe('Try again in a moment.');
+    expect(userFacingErrorMessage('nope')).toBe('Request failed.');
   });
 });

@@ -197,9 +197,7 @@ describe('ReadinessPanel', () => {
   test('shows the error state when readiness fails', () => {
     queryState.error = new Error('veritas readiness exited with code 2');
     render(<ReadinessPanel projectSlug="dev" />);
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Try again in a moment.',
-    );
+    expect(screen.getByRole('alert').textContent).toContain('Request failed.');
     expect(screen.getByRole('alert').textContent).not.toContain(
       'veritas readiness exited with code 2',
     );

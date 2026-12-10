@@ -67,7 +67,7 @@ describe('SecretBindingPicker load failure', () => {
       />,
     );
     expect(screen.getByRole('alert').textContent).toContain(
-      "Couldn't load the linked secrets: Try again in a moment.",
+      "Couldn't load the linked secrets: Request failed.",
     );
   });
 });

@@ -395,9 +395,7 @@ describe('FlowRunConsole', () => {
   test('shows an error state when runs cannot be listed', () => {
     runsState.error = new Error('workspace unavailable');
     render(<FlowRunConsole />);
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Try again in a moment.',
-    );
+    expect(screen.getByRole('alert').textContent).toContain('Request failed.');
     expect(screen.queryByText('workspace unavailable')).toBeNull();
   });
 

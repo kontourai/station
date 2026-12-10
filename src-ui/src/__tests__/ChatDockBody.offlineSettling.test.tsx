@@ -446,7 +446,7 @@ describe('ChatDockBody offline settling (station#2605)', () => {
       expect(document.querySelector('.conversation-loading')).toBeNull();
       expect(screen.queryByLabelText('Loading chat')).toBeNull();
       expect(screen.queryByText('Loading offline messages')).toBeNull();
-      expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+      expect(screen.getByText('Request failed.')).toBeTruthy();
       expect(screen.queryByText(/Station unreachable/)).toBeNull();
     }
 

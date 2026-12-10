@@ -228,7 +228,7 @@ describe('CoreUpdateLaunchCheck notices', () => {
       expect(notices).toEqual([
         expect.objectContaining({
           target: 'desktop',
-          detail: 'Try again in a moment.',
+          detail: 'Request failed.',
           actionLabel: 'Retry update check',
         }),
       ]),
@@ -278,9 +278,7 @@ describe('CoreUpdateLaunchCheck notices', () => {
         url,
       });
       renderCheck(feedProps);
-      await waitFor(() =>
-        expect(notices[0]?.detail).toBe('Try again in a moment.'),
-      );
+      await waitFor(() => expect(notices[0]?.detail).toBe('Request failed.'));
       expect(notices.some((notice) => notice.href)).toBe(false);
     },
   );

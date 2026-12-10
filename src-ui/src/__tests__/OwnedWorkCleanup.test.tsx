@@ -112,9 +112,9 @@ test('a refused release stays visible and keeps the session tracked', async () =
       name: 'Release and remove',
     }),
   );
-  await screen.findByText('Try again in a moment.');
+  await screen.findByText('Request failed.');
   expect(screen.getByRole('alertdialog').textContent).toContain(
-    'Try again in a moment.',
+    'Request failed.',
   );
   expect(removed).not.toHaveBeenCalled();
 });

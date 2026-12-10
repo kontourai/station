@@ -248,7 +248,7 @@ test('lost acknowledgement freezes intent and an explicit retry reuses the opera
   );
   await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(2));
   await screen.findByText(
-    'Try again in a moment. The original request is still unconfirmed.',
+    'Request failed. The original request is still unconfirmed.',
   );
   expect(screen.queryByText(/Retry preflight unavailable/)).toBeNull();
   expect(textbox.matches(':disabled')).toBe(true);

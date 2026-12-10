@@ -120,7 +120,7 @@ describe('OutboundQueuedMessages (station#2522)', () => {
         expect(
           screen.getByText(
             outcome === 'error'
-              ? 'Try again in a moment.'
+              ? 'Request failed.'
               : 'Station still can’t confirm it.',
           ),
         ).toBeTruthy(),
@@ -947,7 +947,7 @@ describe('OutboundQueuedMessages (station#2522)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
     await waitFor(() =>
       expect(onError).toHaveBeenCalledWith(
-        'New chat created; old queued turn kept: Try again in a moment.',
+        'New chat created; old queued turn kept: Request failed.',
       ),
     );
   });

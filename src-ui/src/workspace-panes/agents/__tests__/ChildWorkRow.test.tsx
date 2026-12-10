@@ -177,7 +177,7 @@ test('a failed provider Stop is translated once by the shared control', async ()
   mount(row({}, { stop: 'provider-task-stop' }));
   fireEvent.click(screen.getByRole('button', { name: 'Stop Survey the repo' }));
   const alert = await screen.findByRole('alert');
-  expect(alert.textContent).toBe('Try again in a moment.');
+  expect(alert.textContent).toBe('Request failed.');
   expect(screen.getAllByRole('alert')).toHaveLength(1);
   expect(document.body.textContent).not.toContain(
     'private_stop_machine_failure',

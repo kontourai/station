@@ -423,7 +423,7 @@ describe('Notifications inbox: a paired-Station input question (bound answers)',
     );
     expect(
       (await within(questionCard()).findByRole('alert')).textContent,
-    ).toContain('Try again in a moment.');
+    ).toContain('Request failed.');
     expect(questionCard().textContent).not.toMatch(
       /private_request_changed|could not confirm/i,
     );

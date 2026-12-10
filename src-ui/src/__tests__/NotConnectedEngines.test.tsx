@@ -161,7 +161,7 @@ describe('a saved engine that never connected', () => {
         "Station saved this engine but couldn't connect. Its agent appears once it connects.",
       ),
     ).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'Check connection' }),
     ).toBeNull();
@@ -184,7 +184,7 @@ describe('a saved engine that never connected', () => {
     expect(callout.textContent).toContain(
       "Station saved this engine but couldn't connect.",
     );
-    expect(callout.textContent).toContain('Try again in a moment.');
+    expect(callout.textContent).toContain('Request failed.');
     // Retry check is the header's: the callout offers only Troubleshoot.
     expect(
       within(callout).queryByRole('button', { name: 'Retry check' }),
@@ -255,7 +255,7 @@ describe('a saved engine that never connected', () => {
     try {
       render(<Page index={0} custom={false} />);
       expect(screen.getByText(message)).toBeTruthy();
-      expect(screen.queryByText('Try again in a moment.')).toBeNull();
+      expect(screen.queryByText('Request failed.')).toBeNull();
     } finally {
       unregistered[0] = original!;
     }
@@ -280,7 +280,7 @@ describe('a saved engine that never connected', () => {
           "Kiro (KAS, no CLI) isn't installed yet. Install it from its sign-in panel.",
         ),
       ).toBeTruthy();
-      expect(screen.queryByText('Try again in a moment.')).toBeNull();
+      expect(screen.queryByText('Request failed.')).toBeNull();
     } finally {
       unregistered[0] = original!;
     }

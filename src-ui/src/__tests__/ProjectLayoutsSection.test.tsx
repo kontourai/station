@@ -966,7 +966,7 @@ describe('layout apply and removal failures (4-HOME-014)', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain("Couldn't add that layout");
-    expect(alert.textContent).toContain('Try again in a moment.');
+    expect(alert.textContent).toContain('Request failed.');
     expect(alert.textContent).not.toContain('Layout storage is unavailable');
     expect(screen.getByRole('dialog', { name: 'Add layout' })).toBeTruthy();
   });
@@ -983,7 +983,7 @@ describe('layout apply and removal failures (4-HOME-014)', () => {
       expect(
         screen
           .getAllByRole('alert')
-          .some((node) => node.textContent?.includes('Try again in a moment.')),
+          .some((node) => node.textContent?.includes('Request failed.')),
       ).toBe(true),
     );
   });
@@ -1031,7 +1031,7 @@ describe('layout apply and removal failures (4-HOME-014)', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain("Couldn't remove that layout");
-    expect(alert.textContent).toContain('Try again in a moment.');
+    expect(alert.textContent).toContain('Request failed.');
     expect(alert.textContent).not.toContain('Project storage is unavailable');
   });
 });

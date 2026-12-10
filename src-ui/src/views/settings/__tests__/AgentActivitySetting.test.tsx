@@ -169,7 +169,7 @@ describe('AgentActivitySetting', () => {
 
     fireEvent.click(await toggle());
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'Try again in a moment.',
+      'Request failed.',
     );
     expect((await toggle()).getAttribute('aria-checked')).toBe('false');
   });

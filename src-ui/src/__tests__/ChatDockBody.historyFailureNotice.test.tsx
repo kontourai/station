@@ -438,7 +438,7 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
       await vi.advanceTimersByTimeAsync(120_000);
     });
     expect(stalledSignal?.aborted).toBe(true);
-    expect(screen.getByText(/Try again in a moment/)).toBeTruthy();
+    expect(screen.getByText(/Request failed/)).toBeTruthy();
     const retry = screen.getByRole('button', {
       name: 'Status unavailable — resync this conversation',
     });
@@ -458,7 +458,7 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
     expect(
       screen.queryByRole('button', { name: /resync this conversation/ }),
     ).toBeNull();
-    expect(screen.queryByText(/Try again in a moment/)).toBeNull();
+    expect(screen.queryByText(/Request failed/)).toBeNull();
   });
 
   test.each(['caught-up', 'closed'] as const)(
@@ -516,7 +516,7 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
     const notice = screen.getByRole('alert');
     expect(notice.className).toBe('session-history-error');
     expect(notice.textContent).toBe(
-      'Session history is unavailable. Could not reach Station. Check the connection, then try again.Retry',
+      "Session history is unavailable. Couldn't reach Station.Retry",
     );
 
     const retry = screen.getByRole('button', { name: 'Retry' });

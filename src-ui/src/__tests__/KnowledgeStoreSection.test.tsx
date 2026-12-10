@@ -241,7 +241,7 @@ describe('KnowledgeStoreSection', () => {
     render(<KnowledgeStoreSection />);
 
     expect(screen.getByText("Couldn't load your knowledge store")).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('network down')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalled();
@@ -282,7 +282,7 @@ describe('KnowledgeStoreSection', () => {
     expect(
       screen.getByText("Couldn't create your knowledge store"),
     ).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(
       screen.queryByText('Unknown adapterId: kit-missing-store'),
     ).toBeNull();

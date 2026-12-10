@@ -108,7 +108,7 @@ describe('the session detail renders that same component', () => {
     );
 
     expect(screen.getByTestId('session-failure')).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('internal_machine_code')).toBeNull();
   });
 });

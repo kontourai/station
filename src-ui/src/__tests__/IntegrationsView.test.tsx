@@ -215,7 +215,7 @@ describe('IntegrationsView (#771)', () => {
 
     renderView();
 
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('Request failed.')).toBeTruthy();
     expect(screen.queryByText('No tool servers yet')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

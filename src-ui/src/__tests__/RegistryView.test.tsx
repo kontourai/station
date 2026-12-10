@@ -511,7 +511,7 @@ describe('RegistryView', () => {
         </QueryClientProvider>,
       );
       try {
-        await screen.findByText('Try again in a moment.');
+        await screen.findByText('Request failed.');
         expect(screen.queryByText('Catalog offline')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Retry catalog' }));
         await waitFor(() => {
@@ -520,13 +520,13 @@ describe('RegistryView', () => {
             screen.getByRole('button', { name: 'Retry catalog' }),
           ).toHaveProperty('disabled', false);
         });
-        expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+        expect(screen.getByText('Request failed.')).toBeTruthy();
         expect(screen.queryByText('Still offline')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Retry catalog' }));
         await screen.findByRole('button', {
           name: `View ${registryItems[tab][0]!.displayName} details`,
         });
-        expect(screen.queryByText('Try again in a moment.')).toBeNull();
+        expect(screen.queryByText('Request failed.')).toBeNull();
         expect(catalogRecovery.fetch).toHaveBeenCalledTimes(3);
       } finally {
         unmount();

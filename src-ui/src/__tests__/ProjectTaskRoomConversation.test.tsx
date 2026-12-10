@@ -381,7 +381,7 @@ test.each(['task_room_reply_refused', 'receiver_execution_authority_changed'])(
     });
     fireEvent.click(within(thread).getByRole('button', { name: 'Send reply' }));
     expect(
-      await within(thread).findByText('Not delivered · Try again in a moment.'),
+      await within(thread).findByText('Not delivered · Request failed.'),
     ).toBeTruthy();
     expect(
       within(thread).queryByText(/This Session has a successor/),
@@ -411,7 +411,7 @@ test('an uncertain reply retains its draft and offers full-run inspection', asyn
   fireEvent.click(within(thread).getByRole('button', { name: 'Send reply' }));
   expect(
     await within(thread).findByText(
-      'Not delivered · Try again in a moment. Check the full run before resending.',
+      'Not delivered · Request failed. Check the full run before resending.',
     ),
   ).toBeTruthy();
   expect(
