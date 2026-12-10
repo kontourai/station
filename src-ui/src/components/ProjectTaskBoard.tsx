@@ -336,9 +336,10 @@ function TaskShelf({
         {waiting > 0 && (
           <>
             {' · '}
-            <span aria-label={`${waiting} waiting on you`}>
+            <span aria-hidden="true">
               <Count value={waiting} attention />
             </span>
+            <span className="sr-only">{waiting} waiting on you</span>
           </>
         )}
       </DisclosureToggle>

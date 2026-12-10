@@ -241,9 +241,10 @@ describe('ProjectTaskBoard', () => {
       within(lane('In progress')).getByText('Waiting on you'),
     ).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Needs you' })).toBeNull();
-    const shelf = screen.getByRole('button', { name: /Blocked/ });
+    const shelf = screen.getByRole('button', {
+      name: /Blocked · 1 · 1 waiting on you/,
+    });
     expect(shelf.getAttribute('aria-expanded')).toBe('false');
-    expect(within(shelf).getByLabelText('1 waiting on you')).toBeTruthy();
     fireEvent.click(shelf);
     expect(screen.getByRole('link', { name: 'Work blocked' })).toBeTruthy();
   });
