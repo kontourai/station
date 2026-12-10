@@ -1,0 +1,7 @@
+{
+  "revision": "7ba2ea55a8f482a2c2da00073df0d06808f4774f",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Checked the sibling file lock from merge validation through publication. A kind-limit refusal precedes companion writes, and a rejected main-file revision leaves sibling values untouched.","inputs":["src-server/services/identity/account-preferences.ts"]}
+  ]
+}
