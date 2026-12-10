@@ -692,7 +692,7 @@ test.describe
         .locator('summary', { hasText: 'Answer details' })
         .click();
       await expect(
-        page.getByRole('heading', { name: 'Kept answers', exact: true }),
+        page.getByRole('heading', { name: 'Answer details', exact: true }),
       ).toBeVisible();
       await expect(
         page
@@ -732,7 +732,7 @@ test.describe
       });
 
       await expect(
-        page.getByRole('heading', { name: 'Kept answers', exact: true }),
+        page.getByRole('heading', { name: 'Answer details', exact: true }),
       ).toBeVisible();
       await expect(
         page.evaluate(
