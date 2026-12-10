@@ -125,9 +125,14 @@ Use the same endpoint, headers and signing procedure with this body:
 The request uses the routine's saved prompt and contains only the routine
 ID. Station requires the exact credential bound to the routine. A disabled
 preview, paused routine, removed routine, or home chat with **Full access**
-refuses the wake. A `202` response carries the scheduler's `outcome` and,
-when available, `runId`. Use the outcome to check whether it completed.
-The run appears in Automations and uses the existing home conversation.
+refuses the wake. Once the scheduler claims the run, Station responds with
+`202` and `{"success":true,"data":{"outcome":"started","runId":"<run ID>"}}`.
+The routine runs in the existing home conversation. Follow its progress and
+final outcome in Automations using the run ID.
+
+A fresh signed request for the same routine while its run is active gets
+`409 routine_busy`. Resending the same signed request within the replay
+window gets `403 replay`, including after an accepted run finishes.
 
 ## What the turn is
 
@@ -185,7 +190,7 @@ signature.
 
 | Status | Code | Cause |
 | --- | --- | --- |
-| 202 | | The turn started (body above) |
+| 202 | | The new chat turn started, or the scheduler claimed a Standing Agent routine run |
 | 403 | `policy_unavailable` | The configuration file is invalid (checked before the token), or the replay ledger cannot be read or written or is full (checked after the signature) |
 | 403 | `disabled` | `enabled` is not `true`; checked before the token, so any token ID gets this |
 | 401 | `unknown_token` | The token header is missing, malformed or names no token |
@@ -194,9 +199,11 @@ signature.
 | 403 | `stale_timestamp` | The timestamp is more than 5 minutes from the server's clock |
 | 403 | `invalid_signature` | Stage 3: the signature header is missing, malformed or does not match |
 | 403 | `replay` | The token, timestamp and nonce were already used |
-| 403 | `forbidden_start` | Stage 4: the token's grants do not allow that Agent and Project |
+| 403 | `forbidden_start` | The token's grants do not allow that Agent and Project, or the Standing Agent routine could not be authorized |
+| 409 | `routine_busy` | The Standing Agent routine already has an active run (`retryable: false`) |
 | 429 | `rate_limited` | Too many attempts (`retryable: true`) |
 | 503 | `turn_start_failed` | The request was valid but the turn could not start (`retryable: true`, with a new nonce) |
+| 503 | `routine_wake_failed` | Station could not confirm a scheduler claim for the Standing Agent routine (`retryable: false`) |
 | 503 | `not_listening` | The webhook intake could not start (`retryable: true`) |
 | 403 | `managed-policy-approval-ceiling` | The Agent's engine could only run above the machine's [managed approval ceiling](managed-policy.md#approval-mode-ceiling); `error` names the reason and the support link (`retryable: false`) |
 

@@ -5,7 +5,10 @@ import type {
   StandingAgentRoutineLink,
 } from '@kontourai/station-contracts/standing-agents';
 import { getJson, mutateJson, useApiQuery } from '@kontourai/station-sdk';
-import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import {
+  type ApiRequestScope,
+  StationHttpError,
+} from '@kontourai/station-sdk/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 const root = '/api/orchestration/standing-agents';
@@ -77,6 +80,8 @@ export function useStandingAgentDetails<K extends keyof AgentDetails>(
       );
       if (response.status === 404)
         throw new Error('Check Feature previews or update this Station.');
+      if (key === 'channels' && response.status === 403)
+        throw new StationHttpError(403);
       return data<AgentDetails[K]>(response);
     },
     { enabled },

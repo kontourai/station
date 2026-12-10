@@ -857,9 +857,11 @@ test('Reach from requires a bound, enabled channel and linked owner for Discord 
   const core = new ChatAppCore(directory);
   const socket = new FakeSocket();
   const bus = new FakeEventBus();
-  const executeForegroundMessage = vi.fn(async () => ({
-    providerTurnId: 'reached-turn',
-  }));
+  const executeForegroundMessage = vi
+    .fn(async () => ({ providerTurnId: 'reached-turn' }))
+    .mockResolvedValueOnce({
+      providerTurnId: 'turn-with-unavailable-admission',
+    });
   const deliverMessage = vi.fn(async () => ({
     externalMessageId: 'discord-reply',
   }));
@@ -891,9 +893,8 @@ test('Reach from requires a bound, enabled channel and linked owner for Discord 
       throw new Error('Existing home chat');
     },
   });
-  gateway.setStandingAgentAdmission((...args) =>
-    service.channelAdmission(...args),
-  );
+  const admission = vi.fn(service.channelAdmission.bind(service));
+  gateway.setStandingAgentAdmission(admission);
   const routes = new Hono().route(
     '/',
     createStandingAgentRoutes({
@@ -990,6 +991,23 @@ test('Reach from requires a bound, enabled channel and linked owner for Discord 
         message: 'hello Station',
       }),
     );
+    admission.mockImplementationOnce(() => {
+      throw new Error('Standing Agent admission temporarily unavailable');
+    });
+    bus.emitTurnCompleted(
+      'turn-with-unavailable-admission',
+      conversationId,
+      'The requested summary.',
+    );
+    await settle();
+    expect(deliverMessage).not.toHaveBeenCalled();
+    emitMessage(socket, { id: 'after-admission-recovers' });
+    await settle();
+    expect(executeForegroundMessage).toHaveBeenCalledTimes(2);
+    expect(logged()).toMatchObject([
+      { outcome: { state: 'delivered' } },
+      { outcome: { state: 'delivered' } },
+    ]);
     expect((await change(path, 'DELETE', channel)).status).toBe(200);
     bus.emitTurnCompleted(
       'reached-turn',
@@ -998,9 +1016,9 @@ test('Reach from requires a bound, enabled channel and linked owner for Discord 
     );
     emitMessage(socket, { id: 'after-unbind' });
     await settle();
-    expect(executeForegroundMessage).toHaveBeenCalledTimes(1);
+    expect(executeForegroundMessage).toHaveBeenCalledTimes(2);
     expect(deliverMessage).not.toHaveBeenCalled();
-    expect(logged()).toHaveLength(1);
+    expect(logged()).toHaveLength(2);
   } finally {
     await gateway.stop();
   }

@@ -206,11 +206,16 @@ export class StandingAgentsService {
         'peer_unpaired')
       : 'peer_unauthorized';
     person.recheck();
-    const status = person.operator?.() ? observed : 'peer_unauthorized';
+    if (!person.operator?.())
+      return {
+        status: 'peer_unauthorized',
+        canManageRoutines: false,
+        reason: 'Only the Station operator can check this peer Station.',
+      };
     return {
-      status,
+      status: observed,
       canManageRoutines: false,
-      reason: PEER_REASON[status],
+      reason: PEER_REASON[observed],
     };
   }
 
@@ -657,25 +662,16 @@ export class StandingAgentsService {
     if (action === 'delete') await scheduler.removeJob(name, job);
   }
 
-  async wakeWebhookRoutine(routineId: string, tokenId: string) {
+  wakeWebhookRoutine(routineId: string, tokenId: string) {
     if (!this.ports.enabled() || !standingAgentIdForRoutine(routineId)) return;
-    const scheduler = this.scheduler();
-    const jobs = await scheduler.listBuiltinJobs();
-    const job = jobs.find((job) => job.name === routineId);
-    if (
-      !job?.enabled ||
-      job.eventTrigger?.tokenId !== tokenId ||
-      !this.ports.webhookSources?.().some((source) => source.id === tokenId) ||
-      this.routineRefusal(job)
-    )
-      return;
-    try {
-      const { outcome, runId } = await scheduler.runWebhookEvent(job, tokenId);
-      return { outcome, runId };
-    } catch (error) {
-      if (error instanceof SchedulerJobNotFoundError) return;
-      throw error;
-    }
+    return this.scheduler().startWebhookEvent(routineId, {
+      tokenId,
+      allows: (job) =>
+        this.ports
+          .webhookSources?.()
+          .some((source) => source.id === tokenId) === true &&
+        this.routineRefusal(job) === undefined,
+    });
   }
 
   routineRefusal(
@@ -769,7 +765,10 @@ export class StandingAgentsService {
         reason: HOME_FULL_ACCESS,
       };
     const runId = clientTurnId.slice(`standing-agent:${id}:scheduler:`.length);
-    if (!this.ports.scheduler()?.containsClaimedBuiltinJob(runId))
+    const jobNamePrefix = `${STANDING_AGENT_ROUTINE_PREFIX}${id}-`;
+    if (
+      !this.ports.scheduler()?.containsClaimedBuiltinJob(runId, jobNamePrefix)
+    )
       return {
         reasonCode: 'standing_agent_binding_unavailable',
         reason: BINDING_UNAVAILABLE,

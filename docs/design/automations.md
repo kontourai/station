@@ -1065,7 +1065,9 @@ Four findings shape the design.
   payload shape and the token's grants (bound to the token its own lookup
   returned) and emits only the fields it uses; a refusal releases the key.
   For a new chat, Station answers 202 after the turn starts. For a Standing
-  Agent routine, the response includes the scheduler's outcome for the run.
+  Agent routine, Station answers 202 with the run ID once the scheduler claims
+  it. The run history records the final outcome. An active run for the same
+  routine produces `409 routine_busy`.
   [Authorization](../../src-server/services/webhooks/inbound-webhook-authorization.ts)
   supplies Telltale's credential, replay and audit bindings and keeps the
   grant check.

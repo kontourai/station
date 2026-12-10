@@ -35,6 +35,7 @@ import {
   type PreparedStarterScheduledRun,
   SchedulerJobNotFoundError,
 } from './builtin-scheduler.js';
+import type { SchedulerWebhookAdmission } from './scheduler-ledger.js';
 
 export interface SchedulerServiceOptions {
   logger: Logger;
@@ -337,17 +338,12 @@ export class SchedulerService {
       : p.runJob(target);
   }
 
-  runWebhookEvent(job: SchedulerJob, tokenId: string) {
-    return this.builtin.runJob(
-      job.name,
-      job.unattendedPrincipal?.jobId,
-      undefined,
-      tokenId,
-    );
+  startWebhookEvent(target: string, admission: SchedulerWebhookAdmission) {
+    return this.builtin.startWebhookEvent(target, admission);
   }
 
-  containsClaimedBuiltinJob(runId: string): boolean {
-    return this.builtin.containsClaimedJob(runId);
+  containsClaimedBuiltinJob(runId: string, jobNamePrefix: string): boolean {
+    return this.builtin.containsClaimedJob(runId, jobNamePrefix);
   }
 
   prepareStarterManualIntent(operationId: string): PreparedStarterScheduledRun {

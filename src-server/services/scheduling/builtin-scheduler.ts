@@ -64,6 +64,7 @@ import {
   SchedulerStorageCorruptError,
   SchedulerStorageUnavailableError,
   type SchedulerUnavailable,
+  type SchedulerWebhookAdmission,
   type StoredSchedulerJob,
 } from './scheduler-ledger.js';
 
@@ -934,18 +935,20 @@ export class BuiltinScheduler implements ISchedulerProvider {
       return;
     }
     this.lastTickAt = Date.now();
-    for (const receipt of receipts) {
-      void this.executeJob(receipt).catch(() =>
-        this.observe(() =>
-          this.options.logger?.warn('Scheduler execution lifecycle failed', {
-            jobId: receipt.jobId,
-            runId: receipt.id,
-            targetKind: receipt.job.target?.kind ?? 'untargeted',
-            errorClass: 'SchedulerExecutionError',
-          }),
-        ),
-      );
-    }
+    for (const receipt of receipts) this.executeInBackground(receipt);
+  }
+
+  private executeInBackground(receipt: SchedulerDispatchReceipt): void {
+    void this.executeJob(receipt).catch(() =>
+      this.observe(() =>
+        this.options.logger?.warn('Scheduler execution lifecycle failed', {
+          jobId: receipt.jobId,
+          runId: receipt.id,
+          targetKind: receipt.job.target?.kind ?? 'untargeted',
+          errorClass: 'SchedulerExecutionError',
+        }),
+      ),
+    );
   }
 
   /** Single-flight: a slow poll is never overlapped by the next tick's. */
@@ -2416,8 +2419,8 @@ export class BuiltinScheduler implements ISchedulerProvider {
       throw new Error(PROJECT_JOB_EXCLUSIVE_MESSAGE);
   }
 
-  containsClaimedJob(runId: string): boolean {
-    const found = this.ledger.containsClaimedJob(runId);
+  containsClaimedJob(runId: string, jobNamePrefix: string): boolean {
+    const found = this.ledger.containsClaimedJob(runId, jobNamePrefix);
     return found.kind === 'available' && found.value;
   }
 
@@ -2553,7 +2556,6 @@ export class BuiltinScheduler implements ISchedulerProvider {
     target: string,
     expectedJobId?: string,
     requestKey?: string,
-    eventTokenId?: string,
   ): Promise<SchedulerManualRunReceipt> {
     const held = this.heldRunRefusal(target);
     if (held) throw new Error(held);
@@ -2562,7 +2564,6 @@ export class BuiltinScheduler implements ISchedulerProvider {
       Date.now(),
       expectedJobId,
       requestKey,
-      eventTokenId,
     );
     if (claimed.kind === 'unavailable') throw storageError(claimed);
     // The same key again is the same run: answered as it stands, never
@@ -2581,6 +2582,28 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (claimed.kind === 'busy')
       throw new Error(`Job '${target}' is already running`);
     return this.executeManualClaim(target, claimed.receipt);
+  }
+
+  startWebhookEvent(target: string, admission: SchedulerWebhookAdmission) {
+    if (this.stopping) throw new Error('Scheduler is stopping');
+    const claimed = this.ledger.claimManual(
+      target,
+      Date.now(),
+      undefined,
+      undefined,
+      admission,
+    );
+    if (claimed.kind === 'unavailable') throw storageError(claimed);
+    if (claimed.kind === 'busy') return { outcome: 'busy' } as const;
+    if (claimed.kind !== 'claimed') return;
+    const { receipt } = claimed;
+    const runId = createScheduleRunId(
+      this.id,
+      receipt.job.name,
+      `${receipt.id}-${receipt.attempt}`,
+    );
+    this.executeInBackground(receipt);
+    return { outcome: 'started', runId } as const;
   }
 
   prepareStarterManualIntent(operationId: string): PreparedStarterScheduledRun {

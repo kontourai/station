@@ -358,6 +358,11 @@ export type SchedulerClaimOutcome =
   | { kind: 'busy' }
   | SchedulerUnavailable;
 
+export type SchedulerWebhookAdmission = {
+  tokenId: string;
+  allows(job: StoredSchedulerJob): boolean;
+};
+
 export const SCHEDULER_STARTER_MANUAL_INTENT_CAPACITY = 100;
 export const SCHEDULER_STARTER_CHECK_JOB_NAME = 'station-starter-check';
 export const SCHEDULER_STARTER_CHECK_EVERY_MS = 86_400_000;
@@ -705,7 +710,10 @@ export interface SchedulerLedger {
   ): SchedulerUpdateOutcome;
   remove(name: string, expectedJobId?: string): SchedulerRemoveOutcome;
   list(): SchedulerReadOutcome<StoredSchedulerJob[]>;
-  containsClaimedJob(runId: string): SchedulerReadOutcome<boolean>;
+  containsClaimedJob(
+    runId: string,
+    jobNamePrefix: string,
+  ): SchedulerReadOutcome<boolean>;
   listViews(now?: number): SchedulerReadOutcome<SchedulerJob[]>;
   rowIssues(): SchedulerReadOutcome<SchedulerRowIssue[]>;
   /**
@@ -722,7 +730,7 @@ export interface SchedulerLedger {
     now: number,
     expectedJobId?: string,
     requestKey?: string,
-    eventTokenId?: string,
+    webhook?: SchedulerWebhookAdmission,
   ): SchedulerClaimOutcome;
   claimStarterManualIntent(
     operationId: string,
@@ -1569,14 +1577,18 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     return this.read(() => this.listUnsafe());
   }
 
-  containsClaimedJob(runId: string): SchedulerReadOutcome<boolean> {
+  containsClaimedJob(
+    runId: string,
+    jobNamePrefix: string,
+  ): SchedulerReadOutcome<boolean> {
     return this.read(
       () =>
         this.db
           .prepare(
-            'SELECT 1 FROM scheduler_claims JOIN scheduler_jobs USING (job_id) WHERE run_id = ?',
+            `SELECT 1 FROM scheduler_claims JOIN scheduler_jobs USING (job_id)
+              WHERE run_id = ? AND instr(job_name, ?) = 1`,
           )
-          .get(runId) !== undefined,
+          .get(runId, jobNamePrefix) !== undefined,
     );
   }
 
@@ -1775,7 +1787,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     now: number,
     expectedJobId?: string,
     requestKey?: string,
-    eventTokenId?: string,
+    webhook?: SchedulerWebhookAdmission,
   ): SchedulerClaimOutcome {
     const refused = this.refuseIfCorrupt();
     if (refused) return refused;
@@ -1789,8 +1801,10 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           return { kind: 'not-found' };
         const job = parseStoredJob(row.data);
         if (
-          eventTokenId !== undefined &&
-          (!job.enabled || job.eventTrigger?.tokenId !== eventTokenId)
+          webhook &&
+          (!job.enabled ||
+            job.eventTrigger?.tokenId !== webhook.tokenId ||
+            !webhook.allows(job))
         )
           return { kind: 'not-found' };
         // A key that already started a run is answered with that run, and

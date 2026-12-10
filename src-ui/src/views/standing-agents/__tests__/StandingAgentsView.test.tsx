@@ -133,6 +133,9 @@ test('reviews an intent-first proposal before creating an agent and shows its in
   expect(
     screen.getByRole('complementary', { name: 'Standing Agent inspector' }),
   ).toBeTruthy();
+  expect(
+    screen.getByText('Start the home chat to manage channels.'),
+  ).toBeTruthy();
   expect(writes).toEqual([
     {
       name: 'Morning brief',
@@ -298,6 +301,44 @@ test('binds an available channel and allows unbinding after the channel is disab
     ['POST', { kind: 'discord', id: 'workspace/channel' }],
     ['DELETE', { kind: 'discord', id: 'workspace/channel' }],
   ]);
+});
+
+test('explains that the operator manages channels without offering a retry on 403', async () => {
+  const root = `${context.scope.apiBase}/api/orchestration/standing-agents`;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url === `${root}/standing-brief/channels`)
+        return Response.json({ success: false }, { status: 403 });
+      if (url === `${root}/standing-brief/routines`)
+        return Response.json({ success: true, data: [] });
+      expect(url).toBe(root);
+      return Response.json({
+        success: true,
+        data: {
+          agents: [
+            {
+              id: 'standing-brief',
+              name: 'Morning brief',
+              agentSlug: 'station',
+              instructions: '',
+              host: { kind: 'local' },
+              home: { conversationId: 'brief-chat', started: true },
+              memory: [],
+              channels: [],
+            },
+          ],
+          peers: [],
+        },
+      });
+    }),
+  );
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Morning brief' }));
+  expect(
+    await screen.findByText('The Station operator manages channels.'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 });
 
 test('shows why routines are held on an unreachable peer', async () => {

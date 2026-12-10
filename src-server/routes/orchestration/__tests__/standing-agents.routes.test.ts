@@ -610,8 +610,6 @@ test('a signed event wakes only its enabled routine in the existing chat', async
     (conversationId, key) => world.inbox.entry(conversationId, key),
   );
   await world.busy();
-  world.adapter.holdTurns = false;
-  world.adapter.complete();
   f.configureWebhooks();
   await f.registry.setEnabled('standing-agents', true);
   const agent = await f.createAgent({ ...draft, conversationId: CONVERSATION });
@@ -640,24 +638,67 @@ test('a signed event wakes only its enabled routine in the existing chat', async
   expect(
     (await f.signedEvent(routine.id, undefined, 'other-source')).status,
   ).toBe(403);
-  expect(
-    (await f.signedEvent(routine.id, undefined, tokenId, 'incorrect')).status,
-  ).not.toBe(202);
+  const invalid = await f.signedEvent(
+    routine.id,
+    undefined,
+    tokenId,
+    'incorrect',
+  );
+  expect(invalid.status).toBe(403);
+  expect(await invalid.json()).toMatchObject({ code: 'invalid_signature' });
   f.chatHasFullAccess.mockReturnValue(true);
   expect((await f.signedEvent(routine.id)).status).toBe(403);
   f.chatHasFullAccess.mockReturnValue(false);
   await f.registry.setEnabled('standing-agents', false);
   expect((await f.signedEvent(routine.id)).status).toBe(403);
   await f.registry.setEnabled('standing-agents', true);
+  f.chatHasFullAccess.mockImplementationOnce(() => {
+    throw new Error('Home chat policy is temporarily unavailable');
+  });
+  const unavailable = await f.signedEvent(routine.id);
+  expect(unavailable.status).toBe(503);
+  expect(await unavailable.json()).toMatchObject({
+    code: 'routine_wake_failed',
+  });
+  expect(await scheduler.listRunSummaries({ sourceId: routine.id })).toEqual(
+    [],
+  );
   expect(world.prompts()).toEqual(['read the file']);
 
   const nonce = 'standing_agent_webhook_replay';
-  const wake = await f.signedEvent(routine.id, nonce);
-  expect(wake.status).toBe(202);
-  expect(await wake.json()).toMatchObject({
-    data: { outcome: 'completed', runId: expect.any(String) },
+  let wake: Response | undefined;
+  const pending = f.signedEvent(routine.id, nonce).then((response) => {
+    wake = response;
+    return response;
   });
-  expect((await f.signedEvent(routine.id, nonce)).status).not.toBe(202);
+  let runId: string;
+  try {
+    await eventually(() => expect(wake?.status).toBe(202), 1_000);
+    const { data } = (await (await pending).json()) as {
+      data: { outcome: string; runId: string };
+    };
+    expect(data).toEqual({ outcome: 'started', runId: expect.any(String) });
+    runId = data.runId;
+    expect(await scheduler.readRunSummary(runId)).toMatchObject({
+      status: 'running',
+    });
+    const busy = await f.signedEvent(routine.id);
+    expect(busy.status).toBe(409);
+    expect(await busy.json()).toMatchObject({ code: 'routine_busy' });
+    expect(world.prompts()).toEqual(['read the file']);
+  } finally {
+    world.adapter.holdTurns = false;
+    world.adapter.complete();
+    await pending;
+  }
+  await eventually(async () =>
+    expect(await scheduler.readRunSummary(runId)).toMatchObject({
+      status: 'completed',
+    }),
+  );
+  const replay = await f.signedEvent(routine.id, nonce);
+  expect(replay.status).toBe(403);
+  expect(await replay.json()).toMatchObject({ code: 'replay' });
   expect(world.prompts()).toEqual([
     'read the file',
     expect.stringContaining(eventDraft.prompt),
@@ -673,6 +714,35 @@ test('a signed event wakes only its enabled routine in the existing chat', async
   expect((await f.request('DELETE', `/${agent.id}`)).status).toBe(200);
   expect((await f.signedEvent(second.id)).status).toBe(403);
   expect(await scheduler.listBuiltinJobs()).toEqual([]);
+});
+
+test('a signed event cannot wake a routine created by someone other than the Standing Agent owner', async () => {
+  const f = fixture(CONVERSATION);
+  const submit = vi.fn<ScheduledConversationRunsPorts['submit']>(() => {
+    throw new Error('A mismatched routine must never reach the inbox');
+  });
+  const { scheduler } = f.schedulerWith(submit, () => undefined);
+  f.configureWebhooks();
+  await f.registry.setEnabled('standing-agents', true);
+  const agent = await f.createAgent({ ...draft, conversationId: CONVERSATION });
+  const name = `standing-agent-${agent.id}-${randomUUID()}`;
+  await scheduler.addJob({
+    name,
+    prompt: eventDraft.prompt,
+    eventTrigger: eventDraft.eventTrigger,
+    enabled: true,
+    target: { kind: 'conversation', conversationId: CONVERSATION },
+    createdBy: { userId: other },
+  });
+  expect(await scheduler.listBuiltinJobs()).toMatchObject([
+    { name, enabled: true, createdBy: { userId: other } },
+  ]);
+
+  const response = await f.signedEvent(name);
+  expect(response.status).toBe(403);
+  expect(await response.json()).toMatchObject({ code: 'forbidden_start' });
+  expect(await scheduler.listRunSummaries({ sourceId: name })).toEqual([]);
+  expect(submit).not.toHaveBeenCalled();
 });
 
 test.each([

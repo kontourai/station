@@ -1,9 +1,6 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { ExecutionTarget } from '@kontourai/station-contracts/execution-target';
-import {
-  type StandingAgentRoutineRun,
-  standingAgentIdForRoutine,
-} from '@kontourai/station-contracts/standing-agents';
+import { standingAgentIdForRoutine } from '@kontourai/station-contracts/standing-agents';
 import {
   FailureBudget,
   type SourceApi,
@@ -165,6 +162,11 @@ type InboundWebhookDecision =
       tokenId?: string;
     };
 
+type RoutineWake =
+  | { outcome: 'started'; runId: string }
+  | { outcome: 'busy' }
+  | undefined;
+
 /** Thrown from `emit` so Telltale releases the replay reservation. */
 class InboundWebhookStationRefusal extends Error {
   constructor() {
@@ -199,7 +201,7 @@ export function createInboundWebhookRoutes(options: {
   wakeRoutine?(
     routineId: string,
     credentialId: string,
-  ): Promise<StandingAgentRoutineRun | undefined>;
+  ): RoutineWake | Promise<RoutineWake>;
   logger: Pick<Logger, 'warn'>;
   authorization?: InboundWebhookAuthorizationService;
   /**
@@ -429,9 +431,17 @@ export function createInboundWebhookRoutes(options: {
         );
         if (!receipt)
           return refuse('forbidden_start', 403, decision.credentialId);
+        if (receipt.outcome === 'busy') {
+          recordOutcome('routine_busy');
+          return c.json(
+            { success: false, code: 'routine_busy', retryable: false },
+            409,
+          );
+        }
         recordOutcome('accepted');
         return c.json({ success: true, data: receipt }, 202);
       } catch {
+        recordOutcome('routine_wake_failed');
         options.logger.warn('Inbound webhook routine wake failed');
         return c.json(
           { success: false, code: 'routine_wake_failed', retryable: false },

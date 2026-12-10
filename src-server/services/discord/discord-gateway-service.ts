@@ -694,6 +694,9 @@ export class DiscordGatewayService {
   ): Promise<void> {
     const relay = this.relayStore.findByTurnId(event.turnId);
     if (!relay) return;
+    // Consume the relay before authorization reads or delivery. A failed read
+    // must release the channel, and a duplicate completion must not send twice.
+    this.relayStore.remove(event.turnId);
     const standingReplyAllowed = () => {
       const admission = this.checkStandingAgent(
         this.configurationStore.read(),
@@ -704,10 +707,7 @@ export class DiscordGatewayService {
       );
       return admission.kind !== 'refused';
     };
-    if (!standingReplyAllowed()) {
-      this.relayStore.remove(event.turnId);
-      return;
-    }
+    if (!standingReplyAllowed()) return;
 
     // Capability is deliberately re-resolved at delivery time. A user who
     // may start a turn but may not read transcripts gets only the completion
@@ -724,7 +724,6 @@ export class DiscordGatewayService {
         relay.channelId,
         `Station completed the turn. View it in Station: ${stationSessionPointer(relay.sessionId)}`,
       );
-      this.relayStore.remove(event.turnId);
       recordGatewayEvent('relay_acknowledged');
       return;
     }
@@ -734,9 +733,6 @@ export class DiscordGatewayService {
         sessionId: relay.sessionId,
         turnId: event.turnId,
       }) || 'Station completed the turn.';
-    // Claim the relay before sending: a duplicate completion must never replay
-    // chunks already delivered or whose transport outcome is unknown.
-    this.relayStore.remove(event.turnId);
     const iterator = splitChatText(transcript, DISCORD_MESSAGE_MAX_CHARS);
     const chunks: string[] = [];
     for (const chunk of iterator) {
@@ -760,7 +756,6 @@ export class DiscordGatewayService {
           ? { overflow: true }
           : {}),
       };
-      if (!standingReplyAllowed()) return;
       const authorization = this.authorization.authorize({
         discordUserId: relay.discordUserId,
         guildId: relay.guildId,
@@ -769,7 +764,7 @@ export class DiscordGatewayService {
         expectedSessionId: relay.sessionId,
         replyChunk,
       });
-      if (!authorization.allowed) return;
+      if (!authorization.allowed || !standingReplyAllowed()) return;
       const delivered = await this.deliverAcknowledgement(
         relay.guildId,
         relay.channelId,
