@@ -1,0 +1,7 @@
+{
+  "revision": "1043c8b81de7d977cf26c58ce50a109c1133194f",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Reviewed Running and No progress vocabulary against the status ladder. The Responsive UI guide records the compact Chats and Inbox duration formats. The glossary timing examples await a follow-up because they fall in the reserved hunk distance of PR 6100.","inputs":["docs/glossary.md","src-ui/src/views/home/work-status.ts"]}
+  ]
+}
