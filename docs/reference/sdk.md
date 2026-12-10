@@ -2177,6 +2177,10 @@ explicit captured scope. The generic wrapper does not add authority, validate a
 response, or partition an arbitrary caller-supplied key. Follow each operation's
 scope contract rather than assuming every SDK query is interchangeable.
 
+The outbound peer inventory (`usePeerCredentialsQuery`) uses the configured
+Station. A refused HTTP response carries its status in `StationHttpError`.
+For remote callers, this inventory requires the `access:manage` grant.
+
 ### Remote session history
 
 `fetchRemoteSessionHistory(environmentId, threadId, { cursor?, turnLimit? },
@@ -6854,11 +6858,17 @@ See the [client](../../packages/sdk/src/client/project-worktrees.ts).
 and discards it. `getSessionWorktreeSettlement(apiBase, sessionId, options)`
 returns `{settlement, worktree}`; with `inspect: true` it also returns
 `inspection`, what a discard would lose now, which makes Station run Git.
+`containsSubmodules` means the host blocks the discard and returns
+`blockedDetail` for display. When a folder is already missing, use the
+inspection's `head` if present and show that its uncommitted state is unknown.
 `discardSessionWorktree(apiBase, sessionId, {requestKey, expectedHead,
 acceptUncommittedLoss})` removes the folder and the branch; only a signed-in
-person may, and a retry reuses its `requestKey`. Any Session of the chat names
+person may, a retry reuses its `requestKey`, and a host with submodule data
+refuses with `worktree-has-submodules`. Use `discardRefusalMessage(error)`
+to show the sentence only when a verified Station reply marked it for display.
+Any Session of the chat names
 the worktree. Pass the captured `requestScope` in the request options. See
-[Worktree output settlement](api.md#worktree-output-settlement) and the
+[Session worktree settlement](api.md#session-worktree-settlement) and the
 [client](../../packages/sdk/src/client/worktree-settlement.ts).
 
 ## Pull request agent feedback

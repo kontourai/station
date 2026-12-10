@@ -12,6 +12,13 @@ export const STATION_SECTION_GLYPHS: Readonly<
       <path d="M8 21h8M12 17v4" />
     </>,
   ),
+  fleet: glyph(
+    <>
+      <rect x="2" y="3" width="9" height="18" rx="2" />
+      <rect x="15" y="7" width="7" height="14" rx="2" />
+      <path d="M6.5 7h.01M18.5 11h.01" />
+    </>,
+  ),
   devices: glyph(
     <>
       <rect x="7" y="2" width="10" height="20" rx="2" />

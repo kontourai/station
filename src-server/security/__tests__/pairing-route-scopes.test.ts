@@ -1279,7 +1279,8 @@ describe('pairing-route-scopes: table-driven lookups', () => {
     // archive#1398 §10 OQ-2: the model-inventory leaf override.
     ['GET', '/api/connections/model-inventory', 'inference:invoke'],
     ['HEAD', '/api/connections/model-inventory', 'inference:invoke'],
-    ['GET', '/api/connections/codex/quota', 'orchestration:read'],
+    // Quota starts the engine and reads the same account limits as account-usage.
+    ['GET', '/api/connections/codex/quota', 'access:manage'],
     // archive#1398: the fleet receipt leaves
     // name OTHER Stations — peer ids, operator-facing labels, contributed
     // model ids, and the fingerprints of peers that called in. Their source,
