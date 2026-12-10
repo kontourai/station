@@ -1142,10 +1142,12 @@ and the calls running now stay visible below it. Opening that line lists the row
 In the summary, a failure is counted as **retried** rather than
 **failed** when a later call in the same summary ran the same tool with
 identical, recorded arguments and succeeded. A steer inside a turn does not
-start a new exchange. Under each settled answer, a muted time beside the copy
-and ⋯ buttons gives the turn's completion time from its provenance envelope. An
-answer without a readable envelope time shows no time. Exchanges are divided
-by a thin rule.
+start a new exchange. With the Chat workspace preview enabled, a settled
+reply shows its model, reported tokens, cost and duration beside Copy and the
+More menu. Cost comes from the turn's own report or its recorded price
+snapshot, marked **est.**. Figures missing from the record are labelled.
+The signature appears when the turn settles. Exchanges are divided by a thin
+rule.
 
 On every screen size, a failed command, read or search row keeps the
 completed verb ("Ran …") beside its Failed badge, because that verb only says

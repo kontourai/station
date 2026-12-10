@@ -5,7 +5,7 @@ import type {
   UsageReceipt,
 } from '@kontourai/station-contracts/usage-rollup';
 import { isPublishedTariffBasis } from '@kontourai/station-contracts/usage-rollup';
-import { providerPromptCacheInclusivity } from '@kontourai/station-shared/usage-fold';
+import { providerPromptCacheInclusivity } from './usage-semantics.js';
 
 /**
  * An immutable view over an already-captured Station pricing catalog. It is
@@ -57,8 +57,29 @@ export function stampUsageReceiptPrice(
   receipt: Omit<UsageReceipt, 'pricing' | 'estimatedCost'>,
   reader: UsagePricingSnapshotReader,
 ): UsageReceipt {
-  if (!receipt.model) return { ...receipt, pricing: { status: 'unpriced' } };
-  const snapshot = reader.snapshotFor(receipt.provider, receipt.model);
+  const snapshot = receipt.model
+    ? reader.snapshotFor(receipt.provider, receipt.model)
+    : undefined;
+  return { ...receipt, ...priceUsageObservation(receipt, snapshot) };
+}
+
+type UsagePriceInput = Pick<
+  UsageReceipt,
+  | 'provider'
+  | 'model'
+  | 'occurredAt'
+  | 'route'
+  | 'inputTokens'
+  | 'outputTokens'
+  | 'cacheReadTokens'
+  | 'cacheWriteTokens'
+  | 'reasoningTokens'
+>;
+
+export function priceUsageObservation(
+  receipt: UsagePriceInput,
+  snapshot: PricingSnapshot | undefined,
+): Pick<UsageReceipt, 'pricing' | 'retailEquivalent' | 'estimatedCost'> {
   // A reader is an adapter boundary. Do not trust a result for a different
   // model/provider, or malformed prompt rates, as pricing provenance.
   if (
@@ -66,10 +87,10 @@ export function stampUsageReceiptPrice(
     snapshot.provider !== receipt.provider ||
     snapshot.model !== receipt.model
   )
-    return { ...receipt, pricing: { status: 'unpriced' } };
+    return { pricing: { status: 'unpriced' } };
   const retailEquivalent = publishedRateRetailEquivalent(receipt, snapshot);
   if (snapshot.publishedTariff)
-    return { ...receipt, pricing: { status: 'unpriced' }, retailEquivalent };
+    return { pricing: { status: 'unpriced' }, retailEquivalent };
   const input = receipt.inputTokens;
   const output = receipt.outputTokens;
   const cacheRead = receipt.cacheReadTokens;
@@ -102,7 +123,7 @@ export function stampUsageReceiptPrice(
     model: snapshot.model,
     currency: snapshot.currency,
   } as const;
-  if (status !== 'priced') return { ...receipt, pricing, retailEquivalent };
+  if (status !== 'priced') return { pricing, retailEquivalent };
   const amount =
     ((input ?? 0) * (snapshot.inputPerMillion ?? 0) +
       (output ?? 0) * (snapshot.outputPerMillion ?? 0) +
@@ -110,7 +131,6 @@ export function stampUsageReceiptPrice(
       (cacheWrite ?? 0) * (snapshot.cacheWritePerMillion ?? 0)) /
     1_000_000;
   return {
-    ...receipt,
     pricing,
     retailEquivalent,
     estimatedCost: {
@@ -129,7 +149,7 @@ function validRate(value: number | undefined): value is number {
 
 /** Retail is a separate, route-bound observation; an engine-reported zero never fills it. */
 function publishedRateRetailEquivalent(
-  receipt: Omit<UsageReceipt, 'pricing' | 'estimatedCost'>,
+  receipt: UsagePriceInput,
   snapshot: PricingSnapshot,
 ): PublishedRateRetailEquivalent {
   const basis = snapshot.publishedTariff;

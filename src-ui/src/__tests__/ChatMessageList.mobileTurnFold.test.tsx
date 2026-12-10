@@ -75,6 +75,10 @@ vi.mock('../hooks/orchestration/useSessionEventWindow', () => ({
   }),
 }));
 
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { ChatMessageList } from '../components/chat/ChatMessageList';
 import { preloadToolCallBatch } from '../components/chat/ToolCallBatchBoundary';
 import { ActiveChatsProvider } from '../contexts/ActiveChatsContext';
@@ -389,6 +393,104 @@ describe('transcript: one work row per settled turn', () => {
     await waitFor(() => expect(screen.getByText(/OUTCOME:/)).toBeTruthy());
     expect(within(answerRow()).getByText(/BETWEEN:/)).toBeTruthy();
   });
+
+  test.each([
+    ['estimate', undefined, '$0.24 est.'],
+    ['reported cost', { amount: 0.12, unit: 'USD', scope: 'turn' }, '$0.12'],
+  ])(
+    'shows the reply signature only on settlement, with its %s',
+    async (_source, reportedCost, expectedCost) => {
+      const turnId = 'signature';
+      const provider = 'claude';
+      const model = 'claude-opus-4-5';
+      windowEvents.current = [
+        runtimeEvent({
+          method: 'turn.started',
+          turnId,
+          provider,
+          prompt: 'Summarize the update',
+        }),
+        runtimeEvent({
+          method: 'content.text-delta',
+          turnId,
+          provider,
+          itemId: 'signature-text',
+          delta: 'The update is ready.',
+        }),
+        runtimeEvent({
+          method: 'token-usage.updated',
+          turnId,
+          provider,
+          promptTokens: 1_000,
+          completionTokens: 500,
+          totalTokens: 1_500,
+          reportedCost,
+          reportedCostUsd: 7,
+          pricingSnapshot: {
+            id: 'captured-price',
+            provider,
+            model,
+            capturedAt: '2026-10-06T09:00:01.000Z',
+            currency: 'USD',
+            inputPerMillion: 40,
+            outputPerMillion: 400,
+          },
+        }),
+      ];
+      const tree = (live: boolean) => (
+        <ChatWorkspacePreviewContext.Provider
+          value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}
+        >
+          <ActiveChatsProvider>
+            <TranscriptHarness
+              session={chatSession(
+                live
+                  ? {
+                      status: 'sending',
+                      orchestrationTurnOpen: true,
+                      openTurnId: turnId,
+                    }
+                  : {},
+              )}
+            />
+          </ActiveChatsProvider>
+        </ChatWorkspacePreviewContext.Provider>
+      );
+      const view = render(tree(true));
+      await screen.findByText('The update is ready.');
+      expect(
+        screen.queryByRole('group', { name: 'Reply signature' }),
+      ).toBeNull();
+
+      windowEvents.current = [
+        ...windowEvents.current,
+        runtimeEvent({
+          method: 'turn.completed',
+          turnId,
+          provider,
+          finishReason: 'stop',
+          createdAt: '2026-10-06T09:01:53.000Z',
+          metadata: { reportedModel: model },
+        }),
+      ];
+      view.rerender(tree(false));
+
+      const signature = await screen.findByRole('group', {
+        name: 'Reply signature',
+      });
+      expect(within(signature).getByText('Opus 4.5')).toBeTruthy();
+      expect(within(signature).getByText('1,500 tokens')).toBeTruthy();
+      expect(within(signature).getByText(expectedCost)).toBeTruthy();
+      expect(within(signature).getByText('1m 52s')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Copy answer' })).toBeTruthy();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'More answer actions' }),
+      );
+      expect(
+        await screen.findByRole('menuitem', { name: 'Answer details' }),
+      ).toBeTruthy();
+    },
+  );
 
   test('a call still waiting on a grant stays visible and answers its request through the sheet outside the fold', async () => {
     const answers: Array<{ url: string; method: string; body: unknown }> = [];
