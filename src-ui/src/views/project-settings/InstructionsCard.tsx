@@ -164,9 +164,8 @@ export function InstructionsCard({
       {showOffer && !!rules.data?.length && (
         <div>
           <p>
-            Station still sends these rules from Project knowledge to agents
-            using Station’s engine. Copy them into Instructions or dismiss the
-            notice to stop sending them from Knowledge when you save.
+            Station still sends these rules to agents on its engine. Copy or
+            dismiss, then Save to stop sending them from Knowledge.
           </p>
           <Button
             pending={copying}
