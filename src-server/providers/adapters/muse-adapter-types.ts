@@ -338,6 +338,7 @@ export interface MuseSessionRecord {
    * exec turn of the session spawns under it. Absent: the user's own config.
    */
   appHomeEnv?: Record<string, string>;
+  binaryPath?: unknown;
   externalThreadId: string;
   /**
    * The `--session-id` handed to every `muse exec` for this thread. Muse's

@@ -111,6 +111,7 @@ export type ProviderReadiness =
   | 'Found, not connected'
   /** An engine whose program was not found on the host. */
   | 'Not installed'
+  | 'Program not found'
   /**
    * The endpoint answered but exposes no usable model catalogue. Reachability
    * is proven; chat is not. Never Ready, never a refusal.

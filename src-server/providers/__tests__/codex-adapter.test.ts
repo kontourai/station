@@ -767,7 +767,10 @@ describe('CodexAdapter', () => {
     expect(processFactory).toHaveBeenNthCalledWith(1, {
       CODEX_HOME: '/profile',
     });
-    expect(processFactory).toHaveBeenNthCalledWith(2, undefined);
+    // The global read passes no profile environment (no arguments at all).
+    expect(
+      (processFactory.mock.calls[1] as unknown[] | undefined)?.[0],
+    ).toBeUndefined();
   });
 
   test('merges a sparse rolling update onto its pull baseline without clearing null account metadata', async () => {

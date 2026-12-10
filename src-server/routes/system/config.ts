@@ -96,6 +96,10 @@ import {
   projectConnectionEnv,
   restoreConnectionEnv,
 } from '../../services/connections/connection-env.js';
+import {
+  connectionBinaryPath,
+  keepUnchangedInvalidProgram,
+} from '../../services/connections/engine-program.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { PendingConsentTiers } from '../../services/telemetry-local-state.js';
 import {
@@ -111,6 +115,7 @@ import {
 } from '../../services/usage-telemetry-service.js';
 import { configOps } from '../../telemetry/metrics.js';
 import type { Logger } from '../../utils/logger.js';
+import { engineLaunchWriteRefusal } from '../connections/engine-launch-write.js';
 import {
   fullAccessRefusal,
   managedApprovalCeilingRefusal,
@@ -119,6 +124,12 @@ import {
 /** Thrown inside the serialized config mutation; mapped to the 403 below. */
 const FULL_ACCESS_DEFAULT_NOT_GRANTED = 'FULL_ACCESS_DEFAULT_NOT_GRANTED';
 const DEFAULT_ABOVE_MANAGED_CEILING = 'DEFAULT_ABOVE_MANAGED_CEILING';
+
+class EngineLaunchWriteRefused extends Error {
+  constructor(readonly response: Response) {
+    super('Engine launch settings were refused.');
+  }
+}
 
 import {
   COMMAND_NOT_GRANTED_CODE,
@@ -130,6 +141,7 @@ import {
 } from '../../services/connections/engine-proxy-routing.js';
 import { parseTrustedConsentOrigin } from '../../services/consent/consent-origin.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   appConfigUpdateSchema,
   errorMessage,
@@ -214,11 +226,24 @@ function persistAgentConnectionSettings(
 ): NonNullable<AppConfig['agentConnections']> {
   return Object.fromEntries(
     Object.entries(agentConnections).map(([id, settings]) => {
-      const restored = settings?.config
+      const config = settings?.config;
+      const restored = config
         ? {
             ...settings,
+            // The kept program goes in before the environment is restored, so
+            // the retention check sees a program that did not change.
             config: restoreConnectionEnv(
-              settings.config,
+              keepUnchangedInvalidProgram(
+                id,
+                config?.binaryPath === undefined
+                  ? config
+                  : {
+                      ...config,
+                      binaryPath: connectionBinaryPath(config.binaryPath),
+                    },
+                config,
+                current?.[id]?.config,
+              ),
               current?.[id]?.config,
             ),
           }
@@ -401,6 +426,10 @@ export function createConfigRoutes(
       'id' | 'capabilities'
     >[];
   },
+  // The `engine-launch-settings` Feature Preview. Without it, a change to an
+  // engine's program is refused as the preview being off; the command check
+  // does not depend on it.
+  engineLaunchPreview?: FeaturePreviewSelector,
 ) {
   const app = new Hono();
   const logLevelEdits = new LogLevelEditService(configLoader);
@@ -1210,6 +1239,25 @@ export function createConfigRoutes(
       const update = async (beginMutation: () => void) => {
         const updated = await configLoader.mutateAppConfig(async (current) => {
           const engineSettings = accepted.agentConnections;
+          if (Object.hasOwn(accepted, 'agentConnections')) {
+            const before = current.agentConnections ?? {};
+            const after = (engineSettings ?? {}) as NonNullable<
+              AppConfig['agentConnections']
+            >;
+            for (const id of new Set([
+              ...Object.keys(before),
+              ...Object.keys(after),
+            ])) {
+              const refused = engineLaunchWriteRefusal(
+                c,
+                id,
+                after[id]?.config,
+                before[id]?.config,
+                engineLaunchPreview,
+              );
+              if (refused) throw new EngineLaunchWriteRefused(refused);
+            }
+          }
           // Resolve configured names against the settings this write replaces.
           const updates =
             engineSettings &&
@@ -1706,6 +1754,7 @@ export function createConfigRoutes(
           403,
         );
       }
+      if (error instanceof EngineLaunchWriteRefused) return error.response;
       if (error instanceof ManagedSettingLockedError) {
         logRefusal('managed_setting_locked');
         return managedSettingRefusal(c, error);
