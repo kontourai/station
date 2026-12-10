@@ -1,9 +1,9 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { useMemo } from 'react';
-import { Button } from '../../components/Button';
 import { jobLabel } from '../../components/scheduler/jobName';
 import { browserTimeZone } from '../../components/scheduler/scheduleValue';
 import { ErrorState, SkeletonBlock } from '../../components/state';
+import { useOnline } from '../../hooks/useOnline';
 import { useSchedulerJobs } from '../../hooks/useScheduler';
 import {
   type ForecastDay,
@@ -165,6 +165,7 @@ export function ScheduleNextDays({
   onOpen: OpenAutomation;
   now?: number;
 }) {
+  const online = useOnline();
   const zone = browserTimeZone() ?? 'UTC';
   const [thisWeek, nextWeek] = forecastWeekStarts(now, zone);
   const first = useSchedulerJobs(thisWeek, zone);
@@ -187,18 +188,15 @@ export function ScheduleNextDays({
     return (
       <ErrorState
         variant="compact"
-        title="The next 7 days can't be shown"
-        description="The list of automations below is up to date."
-        action={
-          <Button
-            size="sm"
-            onClick={() => {
-              void first.refetch();
-              void second.refetch();
-            }}
-          >
-            Retry
-          </Button>
+        title="Couldn't load the next 7 days"
+        retrying={first.isFetching || second.isFetching}
+        onRetry={
+          online
+            ? () => {
+                void first.refetch();
+                if (nextWeek) void second.refetch();
+              }
+            : undefined
         }
       />
     );

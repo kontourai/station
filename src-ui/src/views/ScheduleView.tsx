@@ -279,44 +279,22 @@ export function ScheduleView() {
   // It is the family's compact row in the list's place, under the list's own
   // title, with the page's action still in the frame.
   const firstFailure =
-    ((jobsError && statusError) || retryFailure) && !jobsHeld
+    ((jobsError && statusError) || retryFailure) && !jobsHeld && online
       ? (retryFailure ?? selectSchedulerFailure(jobsFailure, statusFailure))
       : null;
 
   const providers = Object.values(status?.providers ?? {});
   const rowIssues = status?.providers['built-in']?.rowIssues ?? [];
 
-  // Runs are on this page when a link names a run whose automation is gone:
-  // the Scheduled run section lists it from the cached run history.
   const runsOnPage = Boolean(exactRun) && !matchedDeepLinkedJob;
-  const runsHeldFailed = runsOnPage && Boolean(runsFailure?.held);
-  // One held note for the whole page, whichever of its reads failed or while
-  // offline. It sits under the list's title, so a failed jobs read and a failed
-  // runs read never say it twice.
-  // Offline, every held read is as old as the oldest of them.
-  const heldTimes = [
-    ...(refreshFailed || !runsHeldFailed ? [jobsUpdatedAt] : []),
-    ...(runsHeldFailed || (!online && runsOnPage)
-      ? [runsQuery.dataUpdatedAt ?? 0]
-      : []),
-  ].filter((time) => time > 0);
   const heldNote = (
     <HeldReadNote
-      since={heldTimes.length ? Math.min(...heldTimes) : 0}
-      failed={Boolean(refreshFailed) || runsHeldFailed}
-      retrying={
-        fetchingJobs ||
-        fetchingStatus ||
-        (runsHeldFailed && Boolean(runsQuery.isFetching))
-      }
+      since={jobsUpdatedAt}
+      failed={refreshFailed}
+      retrying={fetchingJobs || fetchingStatus}
       onRefresh={
-        (!refreshFailed ||
-          readFailureRetryable(jobsFailure ?? statusFailure)) &&
-        (!runsHeldFailed || runsFailure?.retryable)
-          ? () => {
-              if (refreshFailed || !runsHeldFailed) void refreshReads();
-              if (runsHeldFailed) void runsQuery.refetch();
-            }
+        readFailureRetryable(jobsFailure ?? statusFailure)
+          ? () => void refreshReads()
           : undefined
       }
     />
@@ -346,7 +324,7 @@ export function ScheduleView() {
             <ErrorState
               variant="compact"
               title="Couldn't load automations"
-              description={firstFailure.description}
+              description={firstFailure.detail}
               retrying={Boolean(retryFailure) || fetchingJobs || fetchingStatus}
               onRetry={async () => {
                 returnRetryFocus.current =
@@ -366,7 +344,7 @@ export function ScheduleView() {
               for a refresh that failed, and for being offline; the status
               notice speaks only when the list itself read fine. */}
           <SchedulerNotice
-            statusError={statusError && !refreshFailed}
+            statusError={online && statusError && !refreshFailed}
             providers={providers}
             onRetry={() => void refetchStatus()}
           />
@@ -405,8 +383,17 @@ export function ScheduleView() {
           )}
 
           {exactRun && !matchedDeepLinkedJob && (
-            <section aria-label="Scheduled run">
-              <h2>Scheduled run</h2>
+            <PageSection title="Scheduled run" className="automations-section">
+              <HeldReadNote
+                since={runsQuery.dataUpdatedAt}
+                failed={runsFailure?.held}
+                retrying={runsQuery.isFetching}
+                onRefresh={
+                  runsFailure?.retryable
+                    ? () => void runsQuery.refetch()
+                    : undefined
+                }
+              />
               <p>The job was removed, but this run was kept.</p>
               <JobDetail
                 name={exactRun.sourceId ?? qualifiedRun?.jobName ?? ''}
@@ -414,13 +401,13 @@ export function ScheduleView() {
                 autoOpenRun={runTarget}
                 showHistoryNotice={false}
               />
-            </section>
+            </PageSection>
           )}
 
           {jobs.length === 0 ? (
             <>
               {heldNote}
-              {!exactRun && (
+              {online && !exactRun && (
                 <ScheduleEmptyState
                   onSelectTemplate={(template) => {
                     if (authority)
@@ -459,6 +446,7 @@ export function ScheduleView() {
                   <FilteredEmpty
                     query={filterText}
                     noun="automations"
+                    clearLabel="Show all"
                     onClear={() => setFilterText('')}
                   />
                 ) : (

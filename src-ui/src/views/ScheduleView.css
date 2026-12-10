@@ -49,6 +49,10 @@
 /* ── Failure State ── */
 /* The first failure is the family's compact row in the list's place, under
    "All automations": it sits where the rows would, not centred on the page. */
+.automations-section .held-read-note {
+  padding-inline: 0;
+}
+
 .schedule__failure {
   min-width: 0;
 }

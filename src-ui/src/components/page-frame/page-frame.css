@@ -72,13 +72,12 @@
 }
 
 .page__label {
-  font-family: var(--font-mono);
-  font-size: var(--k-text-sm);
-  font-weight: 500;
-  letter-spacing: 0.15em;
+  font-size: var(--st-meta);
+  font-weight: var(--st-w-strong);
+  letter-spacing: var(--st-label-tracking);
   text-transform: uppercase;
-  color: var(--accent-primary);
-  margin-bottom: 0.5rem;
+  color: var(--st-text-muted);
+  margin-block-end: var(--k-space-2);
 }
 
 .page__title {

@@ -193,7 +193,11 @@ export function useSchedulerEvents(enabled = true) {
             runningRef.current.delete(evt.job);
             missedRef.current.delete(evt.job);
             clearRunTimeout(evt.job);
-            if (!recentErrorRef.current.has(evt.job)) {
+            // Built-in failures already publish a durable notification.
+            if (
+              evt.provider !== 'built-in' &&
+              !recentErrorRef.current.has(evt.job)
+            ) {
               showToast(
                 `${eventJobLabel(qc, evt.job)} failed${evt.error ? `: ${evt.error}` : ''}`,
                 undefined,

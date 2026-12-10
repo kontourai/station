@@ -368,16 +368,16 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     expect(screen.queryByText("Couldn't load automations")).toBeNull();
   });
 
-  test('an unreachable server is the only case that gets connection advice', async () => {
+  test('an unreachable scheduler has no server detail', async () => {
     bothQueriesFail(await transportErrorFor());
     render(<ScheduleView />);
 
     expect(screen.getByText("Couldn't load automations")).toBeTruthy();
     expect(
-      screen.getByText(
+      screen.queryByText(
         'Could not connect to the scheduler service. Check that the server is running.',
       ),
-    ).toBeTruthy();
+    ).toBeNull();
   });
 
   test('a 500 naming a repair command shows that command, not connection advice', async () => {
@@ -397,7 +397,7 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     expect(screen.getByText("Couldn't load automations")).toBeTruthy();
     expect(
       screen.getByText(
-        'The scheduler service answered with HTTP 500: The scheduler ledger is corrupt. Run `station home restore` to recover it.',
+        'The scheduler ledger is corrupt. Run `station home restore` to recover it.',
       ),
     ).toBeTruthy();
     // The defect this issue is about: advice about a server that answered.
@@ -413,10 +413,10 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     render(<ScheduleView />);
 
     expect(
-      screen.getByText(
+      screen.queryByText(
         'The scheduler service answered with HTTP 502 but gave no reason.',
       ),
-    ).toBeTruthy();
+    ).toBeNull();
     expect(screen.queryByText(/Check that the server is running/)).toBeNull();
   });
 
@@ -446,7 +446,7 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
 
     expect(
       screen.getByText(
-        'The scheduler service answered with HTTP 500: Scheduler ledger is corrupt. Run `station home restore`.',
+        'Scheduler ledger is corrupt. Run `station home restore`.',
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/Check that the server is running/)).toBeNull();
@@ -1143,10 +1143,10 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
 
     expect(screen.queryByText(/\[object Object\]/)).toBeNull();
     expect(
-      screen.getByText(
+      screen.queryByText(
         'The scheduler service answered with HTTP 403 but gave no reason.',
       ),
-    ).toBeTruthy();
+    ).toBeNull();
   });
 });
 
@@ -1580,7 +1580,7 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     expect(
       screen.getByText('Nothing in automations matches “no such automation”'),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
     expect(screen.getAllByTestId(/^job-row-/)).toHaveLength(16);
   });
 
@@ -1761,7 +1761,7 @@ describe('Next 7 days', () => {
     };
     seed([job], { '2026-11-16': [job], '2026-11-23': [job] });
     render(<ScheduleView />);
-    expect(screen.getByText("The next 7 days can't be shown")).toBeTruthy();
+    expect(screen.getByText("Couldn't load the next 7 days")).toBeTruthy();
     expect(screen.queryByText('Nothing scheduled')).toBeNull();
     expect(screen.getByRole('link', { name: 'older' })).toBeTruthy();
   });

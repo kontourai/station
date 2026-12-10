@@ -120,10 +120,10 @@ function AutomationDetail({
   );
   const title = useMemo(
     () => (
-      <>
-        {label}
+      <span className="automation-page__title">
+        <span>{label}</span>
         <AutomationStatusPill status={status} />
-      </>
+      </span>
     ),
     [label, status],
   );

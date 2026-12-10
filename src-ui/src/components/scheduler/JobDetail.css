@@ -28,8 +28,25 @@
   border-bottom: none;
 }
 .schedule__log--focused:focus {
-  outline: 2px solid var(--k-action);
-  outline-offset: -2px;
+  outline: none;
+  --run-focus-top: inset 0 2px var(--st-link);
+  --run-focus-bottom: inset 0 -2px var(--st-link);
+  --run-focus-leading: inset 2px 0 var(--st-link);
+  --run-focus-trailing: inset -2px 0 var(--st-link);
+}
+
+.schedule__log--focused:focus > td {
+  box-shadow: var(--run-focus-top), var(--run-focus-bottom);
+}
+
+.schedule__log--focused:focus > td:first-child {
+  box-shadow:
+    var(--run-focus-top), var(--run-focus-bottom), var(--run-focus-leading);
+}
+
+.schedule__log--focused:focus > td:last-child {
+  box-shadow:
+    var(--run-focus-top), var(--run-focus-bottom), var(--run-focus-trailing);
 }
 
 /* The run-output overlay and panel are gone with the hand-rolled dialog they
@@ -95,4 +112,53 @@
   position: sticky;
   inset-inline-end: 0;
   background: var(--k-panel);
+}
+
+.schedule__logs[data-stacked],
+.schedule__logs[data-stacked] tbody {
+  display: block;
+}
+
+.schedule__logs[data-stacked] thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.schedule__logs[data-stacked] tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.schedule__logs[data-stacked] td:nth-child(4),
+.schedule__logs[data-stacked] td:nth-child(5) {
+  display: none;
+}
+
+.schedule__logs[data-stacked] td:last-child {
+  position: static;
+  justify-self: stretch;
+  text-align: end;
+}
+
+.schedule__logs[data-stacked] .schedule__failure-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.schedule__logs[data-stacked] .schedule__failure-row td {
+  text-align: start;
+}
+
+.schedule__logs[data-stacked] .schedule__log--focused:focus {
+  box-shadow:
+    var(--run-focus-top), var(--run-focus-bottom), var(--run-focus-leading),
+    var(--run-focus-trailing);
+}
+
+.schedule__logs[data-stacked] .schedule__log--focused:focus > td {
+  box-shadow: none;
+  background: transparent;
 }

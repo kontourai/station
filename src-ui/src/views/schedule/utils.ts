@@ -124,6 +124,12 @@ export function describeSchedulerFailure(
   };
 }
 
+export function schedulerFailureDetail(error: unknown): string | undefined {
+  return error instanceof SchedulerResponseError
+    ? error.detail || undefined
+    : undefined;
+}
+
 /**
  * Picks which of the two failed scheduler queries to speak for. An answered
  * failure outranks an unobserved one because it is the only one carrying what
@@ -133,9 +139,12 @@ export function describeSchedulerFailure(
 export function selectSchedulerFailure(
   jobsError: unknown,
   statusError: unknown,
-): SchedulerFailureNotice {
-  const jobs = describeSchedulerFailure(jobsError);
-  if (jobs.kind === 'answered') return jobs;
-  const status = describeSchedulerFailure(statusError);
-  return status.kind === 'answered' ? status : jobs;
+): { detail?: string } {
+  return {
+    detail: schedulerFailureDetail(
+      describeSchedulerFailure(jobsError).kind === 'answered'
+        ? jobsError
+        : statusError,
+    ),
+  };
 }

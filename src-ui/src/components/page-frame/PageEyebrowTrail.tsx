@@ -9,8 +9,7 @@ export interface EyebrowSegment {
 
 /**
  * The page header's eyebrow when the route sits under something — a project,
- * a section. Renders inside `.page__label`, so it is the same mono uppercase
- * teal line every framed route shows; only the linking is per route.
+ * a section. Renders inside `.page__label`, so it is the same muted label every framed route shows; only the linking is per route.
  *
  * Memoise the element at the call site (`useMemo` on the segment inputs)
  * before handing it to `usePageHeader` — see that hook's identity contract.

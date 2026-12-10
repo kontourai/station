@@ -1,6 +1,7 @@
 import type { RunStatus, RunSummary } from '@kontourai/station-contracts/runs';
 import { Fragment, useMemo, useRef } from 'react';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   useResolveIndeterminateJobMonitor,
   useRestartJobMonitor,
@@ -9,7 +10,7 @@ import {
 } from '../../hooks/useScheduler';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { relativeTimeAgo } from '../../utils/relativeTime';
-import { durationText, runInstant } from '../../utils/runTime';
+import { durationText, keepMeridiem, runInstant } from '../../utils/runTime';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { PageSection } from '../PageSection';
@@ -130,6 +131,7 @@ export function JobDetail({
   linkArrival?: number;
 }) {
   const { navigate } = useNavigation();
+  const phone = useIsMobile();
   const runsQuery = useRunsQuery();
   const { data: runs = [] } = runsQuery;
   const historyFailure = useRetainedReadFailure(runsQuery, { held: true });
@@ -314,7 +316,7 @@ export function JobDetail({
     <div className="schedule__detail-logs-wrap">
       {monitorDetail}
       {notice}
-      <table className="schedule__logs">
+      <table className="schedule__logs" data-stacked={phone || undefined}>
         <thead>
           <tr>
             <th>Started at</th>
@@ -349,7 +351,13 @@ export function JobDetail({
                   data-run-id={r.runId}
                   tabIndex={focused ? -1 : undefined}
                 >
-                  <td>{runInstant(Date.parse(r.startedAt), { date: true })}</td>
+                  <td>
+                    <time dateTime={r.startedAt}>
+                      {keepMeridiem(
+                        runInstant(Date.parse(r.startedAt), { date: true }),
+                      )}
+                    </time>
+                  </td>
                   {/* No aria-label/title here: the status word is now visible
                     text inside the cell, and an element name overrides its
                     contents — labelling this "Failed" would have hidden the

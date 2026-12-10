@@ -301,7 +301,10 @@ function AutomationRow({
           {keepMeridiem(scheduleSentence(scheduleForJob(job), readerZone))}
         </span>
         <span className="automations-row__muted">
-          {keepMeridiem(nextRunText(job, now))}
+          {keepMeridiem(nextRunText(job, now)).replace(
+            / (?=\d{1,2}:\d{2})/,
+            '\u00a0',
+          )}
         </span>
       </div>
       <div className="automations-row__runs">

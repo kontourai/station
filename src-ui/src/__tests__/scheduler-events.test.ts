@@ -197,6 +197,25 @@ describe('scheduler toasts name the automation by its display name', () => {
     unmount();
   });
 
+  test('a built-in failure updates the list without duplicating its durable alert', () => {
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const { unmount } = renderHook(() => useSchedulerEvents(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client }, children),
+    });
+    emitSchedulerEvent({
+      event: 'job.failed',
+      provider: 'built-in',
+      job: 'digest',
+      id: 'run-1',
+      error: 'boom',
+    });
+    expect(showToast).not.toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['runs'] });
+    unmount();
+  });
+
   test('the toast action is sentence case', () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },

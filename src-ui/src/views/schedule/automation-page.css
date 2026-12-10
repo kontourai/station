@@ -9,7 +9,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--k-space-2);
-  margin-inline-start: var(--k-space-3);
   vertical-align: middle;
   padding: var(--k-space-1) var(--k-space-3);
   border: 1px solid var(--k-line);
@@ -17,6 +16,13 @@
   background: var(--k-panel);
   font-size: var(--k-text-sm);
   font-weight: 600;
+}
+
+.automation-page__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1) var(--k-space-3);
 }
 
 .automation-pill--active {
