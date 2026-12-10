@@ -151,7 +151,7 @@ export function ChatInspectorPanel({
                   ))}
                 </ConversationConnectionProvider>
               ) : !details.details?.runningWork ? (
-                <Empty variant="compact" label="No delegated work recorded" />
+                <Empty variant="compact" label="Nothing here yet" />
               ) : null}
             </div>
           ) : key === 'changes' && patch ? (
