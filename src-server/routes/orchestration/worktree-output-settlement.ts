@@ -94,6 +94,10 @@ const DISCARD_REFUSAL_COPY: Partial<
 > = {
   'folder-left-behind': FOLDER_AT_PATH,
   'worktree-replaced': FOLDER_AT_PATH,
+  'worktree-other-branch':
+    "Git lists a different branch name here. Rename the branch back or switch to the chat's branch, then open Discard.",
+  'worktree-detached':
+    "Git lists this folder with no branch checked out. Finish any rebase or bisect, then switch back to the chat's branch.",
   'worktree-path-not-a-directory':
     'Something other than a folder is at this worktree’s path. Move it, then discard again.',
   'settlement-pending':
@@ -112,6 +116,11 @@ const DISCARD_REFUSAL_COPY: Partial<
 function discardBlocker(
   inspection: WorktreeDiscardInspection,
 ): WorktreeOutputSettlementRefusal | undefined {
+  if (inspection.state === 'left-behind') return 'folder-left-behind';
+  if (inspection.state === 'different-checkout')
+    return inspection.checkout === 'other-branch'
+      ? 'worktree-other-branch'
+      : 'worktree-detached';
   if (inspection.state !== 'present' && inspection.state !== 'missing')
     return undefined;
   if (inspection.state === 'missing' && inspection.nothingLeftToDiscard)
@@ -127,6 +136,8 @@ const REFUSAL_STATUS: Record<WorktreeOutputSettlementRefusal, 404 | 409> = {
   'authority-changed': 404,
   'session-running': 409,
   'branch-checked-out-elsewhere': 409,
+  'worktree-other-branch': 409,
+  'worktree-detached': 409,
   'worktree-path-not-a-directory': 409,
   'worktree-replaced': 409,
   'repository-missing': 409,
@@ -142,6 +153,7 @@ const REFUSAL_STATUS: Record<WorktreeOutputSettlementRefusal, 404 | 409> = {
   'uncommitted-changes': 409,
   'worktree-has-submodules': 409,
   'branch-moved': 409,
+  'branch-unreadable': 409,
   'removal-failed': 409,
   'folder-left-behind': 409,
   'no-new-commits': 409,
@@ -228,7 +240,11 @@ export function createWorktreeOutputSettlementRoutes(deps: {
         ? await settlements.inspectForDiscard({ sessionId: owner, metadata })
         : undefined;
     const blocker = inspection && discardBlocker(inspection);
-    const blockedDetail = blocker && DISCARD_REFUSAL_COPY[blocker];
+    const blockedDetail =
+      (inspection?.state === 'missing' || inspection?.state === 'present') &&
+      inspection.locked
+        ? REMOVAL_FAILED.locked
+        : blocker && DISCARD_REFUSAL_COPY[blocker];
     return c.json(
       {
         success: true,

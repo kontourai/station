@@ -95,6 +95,7 @@ export async function mockTaskFirstHome(
     historyRefresh?: HomeHistoryRefresh;
     commands?: Array<Record<string, unknown>>;
     workflowTasks?: Array<Record<string, unknown>>;
+    delegatedConversation?: boolean;
     nativeExecution?: { model: string };
     /**
      * The project's own default Model, a second model the Codex runtime
@@ -117,6 +118,13 @@ export async function mockTaskFirstHome(
     isLoaded: true,
     isPersisted: true,
     eventCount: options.sessionEvents?.length ?? 8,
+    ...(options.delegatedConversation
+      ? {
+          conversationId: 'task-first-home',
+          controlMode: 'station-owned',
+          answerability: { answerable: true },
+        }
+      : {}),
     delegation: {
       taskId: 'task:task-first-home',
       environmentId: 'environment-current',

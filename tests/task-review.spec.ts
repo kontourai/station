@@ -487,10 +487,11 @@ syncBuiltinESMExports();
         name: 'Plan content',
         exact: true,
       });
-      // A normal paragraph click selects its source block; C opens the composer.
-      await content
-        .getByText('Keep the review loop easy to use.', { exact: true })
-        .click();
+      const anchor = content.getByText('Keep the review loop easy to use.', {
+        exact: true,
+      });
+      await expect(anchor).toHaveCount(1);
+      await anchor.click();
       await content.press('c');
       const composer = page.getByRole('dialog', { name: 'New review comment' });
       await composer

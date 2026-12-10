@@ -32,7 +32,7 @@ import {
   type HomeWorkItem,
 } from '../../../views/home/home-view-model';
 import { buildWorkFacts, type WorkFacts } from '../../../views/home/work-facts';
-import { workStatus } from '../../../views/home/work-status';
+import { workStatus, workStatusText } from '../../../views/home/work-status';
 import {
   CONVERSATION_REFERENCE_DRAG_TYPE,
   draggedConversationReference,
@@ -180,16 +180,6 @@ function describedText(): string {
     .join(' ');
 }
 
-const SILENCE = {
-  lastProgressEventAt: '2026-09-30T09:55:15.000Z',
-  progressSilence: {
-    detectedAt: '2026-09-30T10:00:15.000Z',
-    windowMs: 300_000,
-    silentSinceEventAt: '2026-09-30T09:55:15.000Z',
-    provider: 'claude',
-  },
-} satisfies OrchestrationSessionSummary['turnProgress'];
-
 const FAILED = {
   lifecycleState: 'failed',
   hasActiveTurn: false,
@@ -235,7 +225,9 @@ describe('the row says exactly what the ladder says', () => {
     const row = rowFor(over);
     renderRow(row);
     const status = workStatus(row.item, NOW, row.facts);
-    expect(statusText()).toBe(status.line);
+    expect(statusText()).toBe(
+      status.rung === 'running' ? workStatusText(status) : status.line,
+    );
     const element = screen.getByTestId('inbox-row');
     expect(element.dataset.statusRung).toBe(status.rung);
     expect(element.dataset.lane).toBe(status.lane);
@@ -294,8 +286,26 @@ describe('the row says exactly what the ladder says', () => {
     expect(healthyTone).toBe('active');
     healthy.unmount();
 
-    renderRow(rowFor({ turnProgress: SILENCE }));
-    expect(statusText()).toBe('No progress · Bash · 6m 0s');
+    const now = Date.parse('2026-09-30T10:06:05.000Z');
+    vi.setSystemTime(now);
+    const quiet = FOLD_FIXTURES.silentRun.summary;
+    const activity = quiet.conversationActivity;
+    if (!activity?.openTurn) throw new Error('Expected the quiet turn start');
+    renderRow(
+      rowFor({
+        ...quiet,
+        conversationActivity: {
+          ...activity,
+          openTurn: {
+            ...activity.openTurn,
+            startedAt: '2026-09-30T09:59:03.000Z',
+          },
+        },
+      }),
+      { now },
+    );
+    expect(statusText()).toBe('No progress');
+    expect(screen.getByText('7m · quiet 6m')).toBeTruthy();
     expect(screen.getByTestId('inbox-row-status').dataset.tone).toBe('caution');
     expect(glyphPath()).toBeTruthy();
     expect(glyphPath()).not.toBe(healthyGlyph);
@@ -305,30 +315,28 @@ describe('the row says exactly what the ladder says', () => {
 });
 
 describe('what a screen reader and a ticking clock each get', () => {
-  it('names the visible status once and describes the coarse duration', () => {
+  it('names the visible status and describes the compact running duration', () => {
     renderRow(rowFor());
-    expect(statusText()).toBe('Running · Bash · 1m 12s');
-    // The per-second number is hidden from the description; a duration that
-    // only moves with the host's clock stands in for it.
+    expect(statusText()).toBe('Running · Bash');
+    expect(screen.getByText('1m').getAttribute('aria-hidden')).toBe('true');
     expect(
       screen.getByRole('button', {
         name: /^Migrate sessions table.*Running · Bash.*station/,
-        description: /^for about 1 minute$/,
+        description: 'Running for 1 minute',
       }),
     ).toBeTruthy();
-    expect(describedText()).toBe('for about 1 minute');
   });
 
-  it('ticks once a second', () => {
+  it('updates the time slot at the next elapsed minute', () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     renderRow(rowFor());
-    expect(statusText()).toBe('Running · Bash · 1m 12s');
+    expect(screen.getByText('1m')).toBeTruthy();
     act(() => {
       vi.advanceTimersByTime(48_000);
     });
     // 72s + 48s: the shared clock moved the duration to the next minute.
-    expect(statusText()).toBe('Running · Bash · 2m 0s');
+    expect(screen.getByText('2m')).toBeTruthy();
   });
 
   it('shows the real elapsed time even when the list clock is 30s stale', () => {
@@ -337,11 +345,11 @@ describe('what a screen reader and a ticking clock each get', () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     renderRow(rowFor(), { now: NOW - 30_000 });
-    expect(statusText()).toBe('Running · Bash · 1m 12s');
+    expect(screen.getByText('1m')).toBeTruthy();
     act(() => {
       vi.advanceTimersByTime(48_000);
     });
-    expect(statusText()).toBe('Running · Bash · 2m 0s');
+    expect(screen.getByText('2m')).toBeTruthy();
   });
 
   it('a host re-rendering with a fresh now does not restart the ticker', () => {
@@ -368,7 +376,7 @@ describe('what a screen reader and a ticking clock each get', () => {
       </QueryClientProvider>,
     );
     expect(setIntervalSpy.mock.calls.length).toBe(started);
-    expect(statusText()).toBe('Running · Bash · 2m 0s');
+    expect(screen.getByText('2m')).toBeTruthy();
     setIntervalSpy.mockRestore();
   });
 

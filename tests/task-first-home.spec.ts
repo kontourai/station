@@ -1885,42 +1885,19 @@ test.describe('Task-first Home (#332, mocked)', () => {
     );
   });
 
-  // #1180: the Activity surface is one of the places where `SplitPaneLayout`'s
-  // mobile detail sheet marks the frame around it `inert` (PageFrame.tsx:155)
-  // while it is open. (station#928 retired the `/activity` route; the surface
-  // is reached by its canonical deep link, which is what this navigates to.) `DelegationLauncher` is a hand-rolled overlay (no
-  // `ResponsiveDialogSurface`), rendered as a plain sibling of
-  // `SplitPaneLayout` in `SessionsView`. Its own trigger ("Delegate subtask")
-  // lives in the list pane, which a phone hides the instant a session's
-  // mobile detail sheet is showing — so opening it AFTER a session is already
-  // selected on a phone is not reachable through the UI at all. The
-  // realistic ordering is the other way around: select the session and open
-  // the launcher while both panes are still visible (desktop — `SessionsView`
-  // selection is local state, not a URL/route change, so nothing here
-  // replays the route's entrance), then cross the mobile breakpoint
-  // underneath both of them — a window resize, a foldable rotation, or a
-  // narrowed split view all flip `useIsMobile()` the same way. The launcher's
-  // own state survives that (nothing about routing changed); `PageFrame`
-  // marking the frame `inert` is what used to trap it.
   test('the delegation launcher survives crossing the mobile breakpoint underneath it', async ({
     page,
   }) => {
     await installVisualViewportFixture(page);
-    await mockTaskFirstHome(page);
-    await page.goto('/?surface=activity');
+    await mockTaskFirstHome(page, { delegatedConversation: true });
+    await page.goto('/?surface=activity&session=task-first-home');
     await page
-      .getByRole('region', { name: 'Activity', exact: true })
-      .getByRole('button', { name: 'Expand dock region to workspace' })
+      .getByTestId('session-detail')
+      .getByRole('button', { name: 'More session actions', exact: true })
       .click();
-
-    const row = page.locator('.split-pane__item-row').filter({
-      has: page.getByRole('button', { name: /^Worker task · task first home/ }),
-    });
-    // A delegated row's "Delegate subtask…" lives in its row menu, opened
-    // from the list (in a maximized dock, selecting the row swaps the list
-    // for its detail).
-    await row.getByRole('button', { name: 'More actions' }).click();
-    await page.getByRole('menuitem', { name: 'Delegate subtask…' }).click();
+    await page
+      .getByRole('menuitem', { name: 'Delegate subtask', exact: true })
+      .click();
     const launcher = page.getByRole('dialog', { name: 'Delegate a task' });
     await expect(launcher).toBeVisible();
     await expect(launcher.getByLabel('Task')).toBeFocused();
@@ -1928,15 +1905,6 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(launcher).toBeVisible();
 
-    // `SplitPaneLayout` deliberately moves focus to its own "Back to list"
-    // button the instant its mobile sheet opens (a11y for the newly shown
-    // surface) — so focus right after the resize tells us nothing about this
-    // dialog. The real question is whether the ALREADY-OPEN launcher can
-    // still take focus back: unlike `ResponsiveDialogSurface`, this hand-rolled
-    // overlay has no effect that re-asserts focus when `isMobile` flips, so an
-    // explicit `.focus()` call is what proves (or disproves) reachability —
-    // `.focus()` on an element inside an `inert` ancestor is called and
-    // silently does nothing, exactly the symptom #1131's investigation named.
     await launcher.getByLabel('Task').focus();
     await expect(launcher.getByLabel('Task')).toBeFocused();
     await launcher.getByRole('button', { name: 'Cancel' }).click();
@@ -2422,8 +2390,14 @@ test.describe('Task-first Home (#332, mocked)', () => {
       page,
     }) => {
       const commands: Array<Record<string, unknown>> = [];
+      const reference = {
+        threadId: 'task-first-home',
+        requestId: 'request-private-identifier',
+        requestEventId: 'request-open-1',
+      };
       await mockTaskFirstHome(page, {
         commands,
+        delegatedConversation: true,
         sessionEvents: [
           {
             eventId: 'request-open-1',
@@ -2437,6 +2411,24 @@ test.describe('Task-first Home (#332, mocked)', () => {
           },
         ],
       });
+      await page.route(
+        '**/api/orchestration/sessions/task-first-home/requests/request-private-identifier?eventId=request-open-1',
+        (route) =>
+          route.request().method() === 'GET'
+            ? route.fulfill(
+                json({
+                  state: 'open',
+                  reference,
+                  requestType: 'approval',
+                  provider: 'codex',
+                  title: 'Allow shell command',
+                  openedAt: '2026-07-13T00:00:01Z',
+                  answerability: { answerable: true },
+                  canRespond: true,
+                }),
+              )
+            : rejectUnexpectedFixtureRequest(route),
+      );
       await page.goto('/?surface=activity&session=task-first-home');
 
       const detail = page.getByTestId('session-detail');
@@ -2444,12 +2436,21 @@ test.describe('Task-first Home (#332, mocked)', () => {
       const request = detail.getByTestId('session-transcript');
       await expect(request).toContainText('Allow shell command');
       await expect(request).not.toContainText('request-private-identifier');
+      const approval = page.getByRole('dialog', {
+        name: 'Needs approval',
+        exact: true,
+      });
+      await approval
+        .getByRole('button', { name: 'Close and answer later', exact: true })
+        .click();
+      await expect(approval).toBeHidden();
 
       const composer = detail.getByRole('textbox', {
         name: 'Message',
         exact: true,
       });
       await composer.focus();
+      await expect(composer).toBeFocused();
       await page.evaluate(() =>
         (window as any).__setTaskFirstViewport(420, 280),
       );
@@ -2472,14 +2473,14 @@ test.describe('Task-first Home (#332, mocked)', () => {
       const continueButton = page
         .getByTestId('session-detail')
         .getByRole('button', { name: 'Send', exact: true });
-      const approveButton = request.getByRole('button', { name: 'Approve' });
-      const declineButton = request.getByRole('button', { name: 'Decline' });
-      for (const control of [continueButton, approveButton, declineButton]) {
-        const bounds = await control.boundingBox();
-        expect(bounds).not.toBeNull();
-        expect(bounds?.width ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-        expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-      }
+      const continueBounds = await continueButton.boundingBox();
+      expect(continueBounds).not.toBeNull();
+      expect(continueBounds?.width ?? 0).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+      expect(continueBounds?.height ?? 0).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
 
       await continueButton.click();
       await expect.poll(() => commands.length).toBe(1);
@@ -2487,15 +2488,45 @@ test.describe('Task-first Home (#332, mocked)', () => {
         type: 'continueExecutionMessage',
         threadId: 'task-first-home',
         input: {
+          clientTurnId: expect.stringMatching(
+            /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+          ),
+          environment: { kind: 'current' },
           message: 'Continue from my phone',
         },
       });
+      const answer = request.getByRole('button', {
+        name: 'Answer',
+        exact: true,
+      });
+      await answer.focus();
+      await expect(answer).toBeFocused();
+      await answer.press('Enter');
+      const approveButton = approval.getByRole('button', {
+        name: 'Allow once',
+        exact: true,
+      });
+      const declineButton = approval.getByRole('button', {
+        name: 'Deny',
+        exact: true,
+      });
+      for (const control of [approveButton, declineButton]) {
+        const bounds = await control.boundingBox();
+        expect(bounds).not.toBeNull();
+        expect(bounds?.width ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+        expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+        expect((bounds?.y ?? 0) + (bounds?.height ?? 0)).toBeLessThanOrEqual(
+          geometry.visualBottom + 1,
+        );
+      }
+
       await approveButton.click();
       await expect.poll(() => commands.length).toBe(2);
       expect(commands[1]).toEqual({
         type: 'respondToRequest',
         threadId: 'task-first-home',
         requestId: 'request-private-identifier',
+        expectedRequestEventId: 'request-open-1',
         decision: 'accept',
       });
     });
@@ -2506,6 +2537,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       const longGateId =
         'verify-gate-with-a-deliberately-long-provider-scoped-identifier';
       await mockTaskFirstHome(page, {
+        delegatedConversation: true,
         workflowTasks: [
           {
             taskSlug: 'kontourai-station-592',
@@ -2533,7 +2565,13 @@ test.describe('Task-first Home (#332, mocked)', () => {
       // Project workflows are evidence: they live in the detail's collapsed
       // Details disclosure, which the reader opens.
       const detail = page.getByTestId('session-detail');
-      await detail.locator('summary', { hasText: /^Details$/ }).click();
+      await page
+        .getByRole('button', { name: 'Full screen chat', exact: true })
+        .click();
+      await detail
+        .getByTestId('session-details-disclosure')
+        .locator('summary', { hasText: /^Details$/ })
+        .click();
       const statusLine = detail
         .locator('.workflow-status-line')
         .filter({ hasText: 'kontourai-station-592' });
@@ -2553,26 +2591,27 @@ test.describe('Task-first Home (#332, mocked)', () => {
       expect(geometry.gateOverflowWrap).toBe('anywhere');
     });
 
-    test('offers Delegate subtask from the mobile row menu with touch-sized targets, then opens detail', async ({
+    test('offers Delegate subtask from the mobile session menu with touch-sized targets, then opens the conversation', async ({
       page,
     }) => {
-      await mockTaskFirstHome(page);
-      await page.goto('/?surface=activity');
+      await mockTaskFirstHome(page, { delegatedConversation: true });
+      await page.goto('/?surface=activity&session=task-first-home');
 
-      // The delegated row's own controls: the row itself and its one "⋯"
-      // menu, whose items include "Delegate subtask…".
-      const rowButton = page.getByRole('button', {
-        name: /^Worker task · task first home/,
+      const detail = page.getByTestId('session-detail');
+      await expect(
+        detail.getByRole('heading', {
+          name: 'Worker task · task first home',
+          exact: true,
+        }),
+      ).toBeVisible();
+      const menuTrigger = detail.getByRole('button', {
+        name: 'More session actions',
+        exact: true,
       });
-      await expect(rowButton).toBeVisible();
-      await expect(rowButton).toContainText('Delegated worker');
-      const menuTrigger = page
-        .locator('.split-pane__item-row')
-        .filter({ has: rowButton })
-        .getByRole('button', { name: 'More actions' });
       await menuTrigger.click();
       const delegate = page.getByRole('menuitem', {
-        name: 'Delegate subtask…',
+        name: 'Delegate subtask',
+        exact: true,
       });
       for (const control of [menuTrigger, delegate]) {
         const bounds = await control.boundingBox();
@@ -2642,11 +2681,20 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await expect(launcher).toHaveCount(0);
       await expect(menuTrigger).toBeFocused();
 
-      await rowButton.click();
-      await expect(page.getByTestId('session-detail')).toBeVisible();
-      const back = page.getByRole('button', { name: '← Back to list' });
+      await detail
+        .getByRole('button', { name: 'Open in chat', exact: true })
+        .click();
+      await expect(page).toHaveURL(
+        (url) => url.searchParams.get('chat') === 'task-first-home',
+      );
+      const back = page
+        .getByTestId('chat-dock-mobile-header')
+        .getByRole('button', { name: 'Chats', exact: true });
       await expect(back).toBeVisible();
-      await expect(back).toBeFocused();
+      await back.click();
+      await expect(
+        page.getByRole('region', { name: 'Chats', exact: true }),
+      ).toBeFocused();
 
       const geometry = await page.evaluate(() => ({
         overflow: document.documentElement.scrollWidth - window.innerWidth,
