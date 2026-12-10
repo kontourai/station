@@ -502,20 +502,19 @@ function App({
     currentView.type === 'chats' &&
     !chatWorkspace.enabled &&
     !chatsPreviewPending;
-  const dockProject = chatsUnavailable
+  let dockProjectSlug = chatsUnavailable
     ? new URLSearchParams(window.location.search).get(PROJECT_SELECT_QUERY_KEY)
     : null;
-  const dockProjectSlug =
-    dockProject && dockProject !== '.' && dockProject !== '..'
-      ? dockProject
-      : null;
-  const dockPath = dockProjectSlug
-    ? `/projects/${encodeURIComponent(dockProjectSlug)}`
-    : null;
+  if (dockProjectSlug === '.' || dockProjectSlug === '..')
+    dockProjectSlug = null;
   useEffect(() => {
-    if (dockPath)
-      navigate(dockPath, { dock: 'open', maximize: null }, { replace: true });
-  }, [dockPath, navigate]);
+    if (dockProjectSlug)
+      navigate(
+        `/projects/${encodeURIComponent(dockProjectSlug)}`,
+        { dock: 'open', maximize: null },
+        { replace: true },
+      );
+  }, [dockProjectSlug, navigate]);
   const displayCurrentView: NavigationView =
     window.location.pathname === '/'
       ? { type: 'home' }
@@ -719,7 +718,7 @@ function App({
   // swap this view for other states of the same URL, and a dialog taken down
   // by that swap must not travel history on its way out.
   const routedView =
-    chatsPreviewPending || dockPath ? (
+    chatsPreviewPending || dockProjectSlug ? (
       <HomeRoutePendingSkeleton />
     ) : (
       <DialogHistoryHostBoundary>

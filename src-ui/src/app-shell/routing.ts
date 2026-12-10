@@ -60,27 +60,20 @@ export function getLegacyPathRedirect(path: string): string | null {
   const search = queryIndex >= 0 ? path.slice(queryIndex + 1) : '';
   const preserveSearch = (canonicalPath: string) =>
     `${canonicalPath}${search ? `?${search}` : ''}`;
-  const retiredCoding = pathname.match(
-    /^\/projects\/([^/]+)\/layouts\/coding(?:\/[^/]+)?\/?$/,
-  );
-  if (retiredCoding) {
-    const slug = decodeUrlSelection(retiredCoding[1]);
-    return slug && slug !== '.' && slug !== '..'
-      ? `/chats?project=${encodeURIComponent(slug)}`
-      : '/projects/';
-  }
   const legacyProject = pathname.match(
-    /^\/projects\/([^/]+)(?:\/(edit|layouts\/review)(?:\/([^/]+))?)?\/?$/,
+    /^\/projects\/([^/]+)(?:\/(edit|layouts\/(?:coding|review))(?:\/[^/]+)?)?\/?$/,
   );
   if (legacyProject) {
     const [, encodedSlug, destination] = legacyProject;
+    const slug = decodeUrlSelection(encodedSlug);
+    const project =
+      slug && slug !== '.' && slug !== '..' ? encodeURIComponent(slug) : '';
+    const base = `/projects/${project}`;
+    if (destination === 'layouts/coding')
+      return project ? `/chats?project=${project}` : base;
+
     const params = new URLSearchParams(search);
     const section = params.get('section');
-    const projectSlug = decodeUrlSelection(encodedSlug);
-    const base =
-      projectSlug && projectSlug !== '.' && projectSlug !== '..'
-        ? `/projects/${encodeURIComponent(projectSlug)}`
-        : '/projects/';
     let target: string | undefined;
     if (destination === 'edit') {
       target = `${base}/settings`;
@@ -104,7 +97,7 @@ export function getLegacyPathRedirect(path: string): string | null {
       }
     }
     if (target) {
-      if (base === '/projects/') return base;
+      if (!project) return base;
       const rest = params.toString();
       return rest ? `${target}?${rest}` : target;
     }
