@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import { build } from 'esbuild';
 import { buildMcpAppsSandboxProxyDocument } from '../src-server/runtime/mcp/mcp-ui-frame-server.js';
+import { readMcpUiFrameOrigin } from './helpers/mcp-ui-frame';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -30,7 +31,6 @@ const BLOCKED_URL = 'https://blocked.mcp-ui.test/exfil';
  * the static srcdoc fallback, so these assertions exercise the interactive
  * Apps path.
  */
-const FRAME_ORIGIN = 'http://127.0.0.1:9789';
 const stationBaseUrl = process.env.PW_BASE_URL;
 if (!stationBaseUrl) {
   throw new Error('PW_BASE_URL is required for MCP UI browser tests.');
@@ -144,12 +144,14 @@ const SEC_LAYOUT = {
 };
 
 const SEED_STORAGE = `
-  window.localStorage.setItem('station-connect-connections', JSON.stringify([
-    { id: 'c1', name: 'Agent Proof', url: window.location.origin, lastConnected: Date.now() }
-  ]));
-  window.localStorage.setItem('station-connect-connections-active', 'c1');
-  window.localStorage.setItem('lastProject', 'sec-proof');
-  window.localStorage.setItem('lastProjectLayout', 'sec');
+  if (window === window.top) {
+    window.localStorage.setItem('station-connect-connections', JSON.stringify([
+      { id: 'c1', name: 'Agent Proof', url: window.location.origin, lastConnected: Date.now() }
+    ]));
+    window.localStorage.setItem('station-connect-connections-active', 'c1');
+    window.localStorage.setItem('lastProject', 'sec-proof');
+    window.localStorage.setItem('lastProjectLayout', 'sec');
+  }
 `;
 
 function jsonRoute(data: unknown) {
@@ -165,7 +167,8 @@ interface Hits {
   toolCall: number;
 }
 
-async function seedRoutes(page: Page): Promise<Hits> {
+async function seedRoutes(page: Page) {
+  const frameOrigin = await readMcpUiFrameOrigin();
   const hits: Hits = { blocked: 0, toolCall: 0 };
   const configWithFlag = jsonRoute({
     success: true,
@@ -173,7 +176,7 @@ async function seedRoutes(page: Page): Promise<Hits> {
       defaultModel: 'claude-sonnet',
       region: 'us-east-1',
       mcpUiHost: true,
-      mcpUiFrameOrigin: FRAME_ORIGIN,
+      mcpUiFrameOrigin: frameOrigin,
     },
   });
   await Promise.all([
@@ -234,7 +237,7 @@ async function seedRoutes(page: Page): Promise<Hits> {
       hits.blocked += 1;
       return r.fulfill({ status: 200, contentType: 'text/plain', body: 'ok' });
     }),
-    page.route(`${FRAME_ORIGIN}/mcp-ui/proxy`, (r) =>
+    page.route(`${frameOrigin}/mcp-ui/proxy`, (r) =>
       r.fulfill({
         status: 200,
         contentType: 'text/html',
@@ -266,7 +269,7 @@ async function seedRoutes(page: Page): Promise<Hits> {
     page.route('**/api/events', (r) => r.abort()),
     page.route('**/events', (r) => r.abort()),
   ]);
-  return hits;
+  return { hits, frameOrigin };
 }
 
 function frameHeight(page: Page) {
@@ -284,13 +287,16 @@ interface ViewWitness {
 
 // The View runs in the sandbox proxy's srcdoc child; Playwright can evaluate
 // in it directly, which the opaque origin denies to the host page.
-async function readViewWitness(page: Page): Promise<ViewWitness | null> {
+async function readViewWitness(
+  page: Page,
+  frameOrigin: string,
+): Promise<ViewWitness | null> {
   const view = page
     .frames()
     .find(
       (frame) =>
         frame.url() === 'about:srcdoc' &&
-        frame.parentFrame()?.url().startsWith(FRAME_ORIGIN),
+        frame.parentFrame()?.url() === `${frameOrigin}/mcp-ui/proxy`,
     );
   if (!view) return null;
   return view.evaluate(
@@ -480,17 +486,15 @@ test.describe('MCP-UI host security containment', () => {
   test('blocks an undeclared-domain fetch via connect-src deny-by-default', async ({
     page,
   }) => {
-    const hits = await seedRoutes(page);
+    const { hits, frameOrigin } = await seedRoutes(page);
     await openHostileView(page);
     // The View attempted the exfil fetch before resizing, and its own
     // document reported the connect-src violation: CSP, not a fetch that
     // never ran or a route this frame's requests never reach, is why the
     // exfil route stayed cold.
-    const witness = await readViewWitness(page);
-    expect(witness?.violations).toContainEqual({
-      blockedURI: BLOCKED_URL,
-      directive: 'connect-src',
-    });
+    await expect
+      .poll(async () => (await readViewWitness(page, frameOrigin))?.violations ?? [])
+      .toContainEqual({ blockedURI: BLOCKED_URL, directive: 'connect-src' });
     expect(hits.blocked).toBe(0);
   });
 
@@ -516,18 +520,17 @@ test.describe('MCP-UI host security containment', () => {
   test('denies a read-only tool call before it reaches the proxy', async ({
     page,
   }) => {
-    const hits = await seedRoutes(page);
+    const { hits, frameOrigin } = await seedRoutes(page);
     await openHostileView(page);
     // The View calls the tool only after the handshake, which can finish
     // after the resize that openHostileView waits for. Wait for the call to
     // settle in the View; a read-only policy rejects it host side, so the
     // /ui/call proxy is never invoked.
     await expect
-      .poll(async () => (await readViewWitness(page))?.toolCall, {
+      .poll(async () => (await readViewWitness(page, frameOrigin))?.toolCall, {
         timeout: 10_000,
       })
-      .not.toBe('pending');
-    expect((await readViewWitness(page))?.toolCall).toBe('rejected');
+      .toBe('rejected');
     expect(hits.toolCall).toBe(0);
   });
 });
