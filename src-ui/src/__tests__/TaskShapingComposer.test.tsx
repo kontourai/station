@@ -136,7 +136,10 @@ test.each(['alpha', undefined])(
 
 test('New Task waits for a cold Chat dock to take the Project draft', async () => {
   render(<TaskShapingHost />);
-  act(() => requestTaskShaping({ projectSlug: 'alpha' }));
+  act(() => {
+    requestTaskShaping({ projectSlug: 'alpha' });
+    requestTaskShaping({ projectSlug: 'alpha' });
+  });
   expect(host.setDockState).toHaveBeenCalledExactlyOnceWith(true, true);
 
   const takeDraft = vi.fn((event: Event) => event.preventDefault());
@@ -148,6 +151,24 @@ test('New Task waits for a cold Chat dock to take the Project draft', async () =
     });
   } finally {
     window.removeEventListener(OPEN_NEW_CHAT_EVENT, takeDraft);
+  }
+});
+
+test('New Task does not deliver a cold draft after leaving its Project', async () => {
+  render(<TaskShapingHost />);
+  const origin = window.location.href;
+  act(() => requestTaskShaping({ projectSlug: 'alpha' }));
+  const takeDraft = vi.fn((event: Event) => event.preventDefault());
+  window.addEventListener(OPEN_NEW_CHAT_EVENT, takeDraft);
+  try {
+    window.history.replaceState(window.history.state, '', '/projects/other');
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => resolve()),
+    );
+    expect(takeDraft).not.toHaveBeenCalled();
+  } finally {
+    window.removeEventListener(OPEN_NEW_CHAT_EVENT, takeDraft);
+    window.history.replaceState(window.history.state, '', origin);
   }
 });
 
