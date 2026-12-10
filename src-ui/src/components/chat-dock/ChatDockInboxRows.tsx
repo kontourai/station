@@ -822,7 +822,9 @@ function InboxRowSummary({
           />
         ) : status.rung === 'scheduled' && item.nextWakeUpAt ? (
           <span>Check at {clockTime(Date.parse(item.nextWakeUpAt), now)}</span>
-        ) : status.rung !== 'running' && item.updatedAt > 0 ? (
+        ) : status.rung !== 'running' &&
+          status.childWorkCount === undefined &&
+          item.updatedAt > 0 ? (
           <span className="inbox-row__time">
             {relativeTime(
               status.rung === 'done' || status.rung === 'cutOff'

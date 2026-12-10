@@ -112,6 +112,7 @@ export interface WorkStatus {
   since?: number;
   /** Start of the observed open turn, including quiet and sub-agent rungs. */
   turnStartedAt?: number;
+  childWorkCount?: number;
   /** The whole line as text at `now`. */
   line: string;
 }
@@ -242,6 +243,7 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
           word: `${children} sub-agent${children === 1 ? '' : 's'}`,
           since: turnStartedAt,
           turnStartedAt,
+          childWorkCount: children,
         };
       }
       // The watchdog's own silence marker, never a comparison of

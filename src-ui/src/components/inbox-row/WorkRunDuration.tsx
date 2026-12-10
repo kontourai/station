@@ -8,7 +8,7 @@ export function WorkRunDuration({
 }: {
   startedAt?: number;
   quietSince?: number;
-  className: string;
+  className?: string;
   descriptionId?: string;
 }) {
   return (

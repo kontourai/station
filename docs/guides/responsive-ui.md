@@ -347,10 +347,12 @@ Desktop and mobile Chats list cards allow two lines for the title. The
 metadata reads project first, then agent, as it does on Home. The status
 column shows elapsed time, a scheduled time, or recency. On Chats, Inbox and
 Home rows, an active turn uses compact elapsed time such as `1m` or `1h 34m`.
-A running row with no recorded start leaves the time slot blank. When the
-watchdog detects silence, the status reads **No progress** and the time slot
-shows both durations, as in `34m · quiet 5m`. If only the start of silence is
-known, the slot shows `quiet 5m`. Screen readers get the durations in words.
+A running row with no recorded start leaves the time slot blank. On phones,
+this also applies to sub-agent work without an open turn. When the watchdog
+detects silence, the status reads **No progress** and the time slot shows
+elapsed and quiet time, as in `34m · quiet 5m`. If only the start of silence
+is known, the slot shows `quiet 5m`. The hover card shows the same durations
+as the row. Screen readers get the durations in words.
 
 A task opens from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
 appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats over the Chats list. This list replaces the title-triggered Chats and tasks sheet

@@ -130,6 +130,7 @@ describe('HomeWorkRow status line from the server projections (station#4054)', (
 
   test.each([
     ['touch', undefined, 'quiet 4m', 'Quiet for 4 minutes'],
+    ['hover', undefined, 'quiet 4m', 'Quiet for 4 minutes'],
     [
       'hover',
       '2026-08-24T11:57:00.000Z',
@@ -137,7 +138,7 @@ describe('HomeWorkRow status line from the server projections (station#4054)', (
       'Running for 7 minutes, quiet for 4 minutes',
     ],
   ] as const)(
-    'puts the watchdog marker in the %s row time slot',
+    'puts the watchdog marker in the %s row time slot (turn start: %s)',
     (chrome, startedAt, duration, description) => {
       vi.spyOn(Date, 'now').mockReturnValue(
         new Date('2026-08-24T12:04:12.000Z').valueOf(),

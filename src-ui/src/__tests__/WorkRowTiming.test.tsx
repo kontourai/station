@@ -16,7 +16,7 @@ import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
 import { WorkspaceChatRow } from '../components/chat-dock/WorkspaceChatRows';
 import { ConversationStopControl } from '../components/conversation/ConversationStopControl';
 import type { HomeWorkItem } from '../views/home/home-view-model';
-import type { WorkFactsById } from '../views/home/work-facts';
+import type { WorkFacts, WorkFactsById } from '../views/home/work-facts';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
 vi.mock('../contexts/ProjectsContext', () => ({
@@ -158,15 +158,23 @@ describe('work row timing', () => {
     expect(within(row).queryByText(/^(?:just )?now$/)).toBeNull();
   });
 
-  it('leaves the mobile Chats time slot blank without a recorded turn start', () => {
-    renderSheetHost(workItem({ updatedAt: NOW - 500 }));
+  it.each<[string, WorkFacts, boolean]>([
+    ['Running', {}, false],
+    ['2 sub-agents', { activity: { childWorkCount: 2 } }, false],
+    ['Stopping', { ownedWorkState: 'stopping' }, true],
+  ])(
+    'shows recency for %s only when appropriate in mobile Chats',
+    (status, facts, showsRecency) => {
+      const item = workItem({ updatedAt: NOW - 500 });
+      renderSheetHost(item, new Map([[item.id, facts]]));
 
-    const row = screen.getByRole('button', {
-      name: /Shared row title.*Running/,
-      description: '',
-    });
-    expect(within(row).queryByText(/^(?:just )?now$/)).toBeNull();
-  });
+      const row = screen.getByRole('button', {
+        name: new RegExp(`Shared row title.*${status}`),
+        description: '',
+      });
+      expect(Boolean(within(row).queryByText('just now'))).toBe(showsRecency);
+    },
+  );
 
   it.each([
     [66_000, '1m', '1 minute'],
