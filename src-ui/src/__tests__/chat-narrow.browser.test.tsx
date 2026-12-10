@@ -60,6 +60,7 @@ test('a grouped approval fits the phone, with one inline decision and reachable 
       name: 'Allow once',
       exact: true,
     });
+    await group.locator('.tool-call-batch__timing time').waitFor();
     await allow.waitFor();
     expect(await allow.count()).toBe(1);
     const glyph = await group
