@@ -119,11 +119,13 @@ function Row({
   children,
   onSelect,
   actionHint,
+  workPanelOpener,
 }: {
   label: string;
   icon?: ReactNode;
   children: ReactNode;
   onSelect?: () => void;
+  workPanelOpener?: 'branch';
   /**
    * Where a button row goes, said to a screen reader after the words it shows.
    * The row is named by those words and not by a label of its own, so the name
@@ -153,6 +155,7 @@ function Row({
         <button
           type="button"
           className="session-context-card__action"
+          data-work-panel-opener={workPanelOpener}
           onClick={onSelect}
         >
           {body}
@@ -425,6 +428,7 @@ export function SessionContextRows({
         <Row
           label="Branch"
           icon={<BranchGlyph className="session-context-card__glyph" />}
+          workPanelOpener="branch"
           onSelect={details ? undefined : run(onOpenChanges)}
           actionHint={details ? undefined : 'Open changed files'}
         >
@@ -519,6 +523,7 @@ export function SessionContextRows({
           <button
             type="button"
             className="session-context-card__link"
+            data-work-panel-opener="changes"
             onClick={run(onOpenChanges)}
           >
             <DiffGlyph className="session-context-card__glyph" /> {changed}{' '}

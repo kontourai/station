@@ -746,6 +746,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const composerAgentTriggerRef = useRef<HTMLButtonElement>(null);
   const inboxTriggerRef = useRef<HTMLButtonElement>(null);
   const activeWorkOpener = useRef<HTMLElement | null>(null);
+  const activeWorkFocusReturn = useRef<string | null>(null);
   // Get data from contexts
   const { apiBase } = useApiBase();
   const workObservation = useWorkObservation();
@@ -2660,6 +2661,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       : undefined;
   const handleToggleActiveWorkPanel = useCallback(
     (panel: ActiveWorkPanel, opener?: HTMLElement | null) => {
+      activeWorkFocusReturn.current = null;
       activeWorkOpener.current =
         opener ??
         (document.activeElement instanceof HTMLElement &&
@@ -2674,7 +2676,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setActiveWorkPanel(null);
     const opener = activeWorkOpener.current;
     activeWorkOpener.current = null;
-    (opener?.isConnected ? opener : backgroundTasksTriggerRef.current)?.focus();
+    opener?.focus();
+    if (opener && document.activeElement === opener) return;
+    activeWorkFocusReturn.current = opener?.dataset.workPanelOpener ?? null;
+    backgroundTasksTriggerRef.current?.focus();
   };
   const desktopInboxAvailable = inboxPanelMounts({
     isMobile,
@@ -3185,6 +3190,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     useState(false);
   const sessionContextCardShown =
     sessionContextCardVisible && sessionContextCardPresent;
+  useEffect(() => {
+    const key = activeWorkFocusReturn.current;
+    if (!sessionContextCardShown || key === null) return;
+    activeWorkFocusReturn.current = null;
+    if (
+      document.activeElement !== backgroundTasksTriggerRef.current &&
+      document.activeElement !== document.body
+    )
+      return;
+    const openers = workspaceRowRef.current?.querySelectorAll<HTMLElement>(
+      '.session-context-card [data-work-panel-opener]',
+    );
+    Array.from(openers ?? [])
+      .find((button) => button.dataset.workPanelOpener === key)
+      ?.focus();
+  }, [backgroundTasksTriggerRef, sessionContextCardShown]);
   // The header chip stands in for the card while the dock is too narrow for
   // it. Both play an exit before they unmount (`SESSION_CONTEXT_EXIT_MS`), so
   // trading one for the other is a crossfade, not a snap.
