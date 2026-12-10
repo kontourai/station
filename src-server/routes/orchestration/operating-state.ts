@@ -215,7 +215,7 @@ export function createOperatingStateRoutes(
         return c.json(
           {
             success: false,
-            error: error.message,
+            error: errorMessage(error),
             code: error.worktreeRefusal.code,
             details: { worktreePath: error.worktreeRefusal.worktreePath },
           },
