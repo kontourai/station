@@ -104,17 +104,11 @@ function trackedTsxFiles(): readonly string[] {
     .filter((path) => path.endsWith('.tsx') && !isTestPath(path));
 }
 
-/** Every `settingsRow('…')` literal, with the file it was written in. */
-function settingsRowLiterals(
-  files: readonly string[],
-): ReadonlyMap<string, readonly string[]> {
+function rowLiterals(files: readonly string[], pattern: RegExp) {
   const byId = new Map<string, string[]>();
   for (const file of files) {
     const source = readFileSync(`${ROOT}/${file}`, 'utf8');
-    for (const match of source.matchAll(
-      /settingsRow\(\s*'([^']+)'\s*\)|<PreferenceRow\s+id="([^"]+)"/g,
-    )) {
-      const id = match[1] ?? match[2];
+    for (const [, id] of source.matchAll(pattern)) {
       const existing = byId.get(id);
       if (existing) existing.push(file);
       else byId.set(id, [file]);
@@ -125,7 +119,8 @@ function settingsRowLiterals(
 
 describe('settingsRow literal coverage', () => {
   const files = trackedTsxFiles();
-  const literals = settingsRowLiterals(files);
+  const literals = rowLiterals(files, /settingsRow\(\s*'([^']+)'\s*\)/g);
+  const preferences = rowLiterals(files, /<PreferenceRow\s+id="([^"]+)"/g);
   // Widened to `string` deliberately: the whole question is whether an
   // arbitrary source literal is in this set, and `Set<SettingsCatalogId>`
   // would refuse to be asked.
@@ -151,11 +146,18 @@ describe('settingsRow literal coverage', () => {
   });
 
   test('every settingsRow literal names a catalog entry', () => {
-    const descriptorIds = new Set(PREFERENCE_DESCRIPTORS.map(({ id }) => id));
     const unknown = [...literals]
-      .filter(([id]) => !catalogIds.has(id) && !descriptorIds.has(id))
+      .filter(([id]) => !catalogIds.has(id))
       .map(([id, where]) => `${id} (${where.join(', ')})`);
     expect(unknown).toEqual([]);
+  });
+
+  test('every PreferenceRow literal names a descriptor', () => {
+    const descriptorIds = new Set(PREFERENCE_DESCRIPTORS.map(({ id }) => id));
+    expect(preferences.size).toBeGreaterThan(0);
+    expect(
+      [...preferences.keys()].filter((id) => !descriptorIds.has(id)),
+    ).toEqual([]);
   });
 
   test('the placeholder title is what an unknown literal would render', () => {
@@ -184,7 +186,7 @@ describe('settingsRow literal coverage', () => {
       }
     }
     const orphans = SETTINGS_CATALOG.filter((entry) => {
-      if (literals.has(entry.id)) return false;
+      if (literals.has(entry.id) || preferences.has(entry.id)) return false;
       if (
         (entry.configKeys ?? []).some(
           (key) => (keyOwners.get(key) ?? []).length === 1,
