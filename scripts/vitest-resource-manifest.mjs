@@ -2073,6 +2073,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/__tests__/stdout-log-file-rotation.process.test.ts',
   // Boots the real server entrypoint as a child and stops it with SIGTERM.
   'src-server/__tests__/log-repeat-shutdown-flush.process.test.ts',
+  // #6048: boots the real server entrypoint as a desktop-style sidecar in a
+  // private home, reads its active-local record, and stops it with SIGTERM.
+  'src-server/__tests__/desktop-active-local-record.process.test.ts',
 ]);
 
 export const DOGFOOD_RECONCILE_PREFIX =

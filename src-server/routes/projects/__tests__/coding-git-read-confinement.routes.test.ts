@@ -164,6 +164,7 @@ function app() {
   mounted.route(
     '/',
     createCodingRoutes(new FileTreeService(), {
+      memberCaller: async () => undefined,
       resolveProjectFolder: (slug) => (slug === 'acme' ? project : undefined),
       // Commit is the operator's act; these requests are the operator's.
       visibility: {

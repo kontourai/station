@@ -83,6 +83,13 @@ export const PLUGIN_IDENTITY_ROUTES: readonly PluginIdentityRoute[] = [
       'Adds a plugin pane as the caller’s own app (#6000). A plugin outside the caller’s projection is refused with the same 404 body as a name nobody installed, before any pane is read, so the answer cannot tell hidden from absent.',
   },
   {
+    method: 'POST',
+    path: '/api/me/layouts/from-plugin-layout',
+    disposition: 'projected',
+    rationale:
+      'Adds a plugin layout as the caller’s own app (#5462). A plugin outside the caller’s projection is refused with the same 404 body as a name nobody installed, before its layout is resolved, so the answer cannot tell hidden from absent.',
+  },
+  {
     method: 'GET',
     path: '/api/plugins',
     disposition: 'projected',

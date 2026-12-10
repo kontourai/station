@@ -105,6 +105,13 @@ export type InstalledPluginRecord =
        * `commands`, only while the installation is ready; it is not authority.
        */
       installationGeneration?: string;
+      /**
+       * #5462: what the installed app is, derived from its manifest and
+       * layouts the way a catalog entry's are. Absent from an older server
+       * and when Station could not read them; read it through
+       * `parseRegistryAppFacts`.
+       */
+      app?: unknown;
     })
   | RejectedInstalledPluginRecord;
 
