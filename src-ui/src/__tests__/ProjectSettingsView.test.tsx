@@ -421,7 +421,9 @@ describe('stale checkout warning', () => {
     sdkMocks.checkoutFreshness = stale;
     renderProjectSettings();
     const notice = screen.getByTestId('project-checkout-stale');
-    expect(notice.closest('#section-workspace')).not.toBeNull();
+    expect(
+      screen.getByRole('group', { name: 'Workspace' }).contains(notice),
+    ).toBe(true);
     expect(notice.textContent).toContain(
       'Checkout is 183 commits behind origin/main',
     );

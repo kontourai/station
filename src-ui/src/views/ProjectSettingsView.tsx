@@ -736,6 +736,7 @@ function ProjectSettingsEditor({
             {unavailable ?? (
               <fieldset
                 className="project-settings__fields"
+                aria-labelledby={`section-${activeSection}`}
                 disabled={write.pending}
               >
                 {renderSection()}

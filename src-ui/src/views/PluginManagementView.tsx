@@ -1,8 +1,17 @@
 import { pluginLifecycleTargetName } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { readProjectSettingsCapabilities } from '@kontourai/station-sdk/client';
+import { useQuery } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { AppViewPickerSurface } from '../components/app-views/AppViewPickerSurface';
+import type { InstalledApp } from '../components/app-views/app-view-model';
 import { Button } from '../components/Button';
 import { PlugGlyph } from '../components/icons/Glyph';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
+import { ErrorState, SkeletonBlock } from '../components/state';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { useNavigationActions } from '../contexts/NavigationContext';
+import { useIsMobile } from '../hooks/useIsMobile';
 import './PluginManagementView.css';
 import './page-layout.css';
 import './editor-layout.css';
@@ -17,7 +26,8 @@ import { isRejectedPlugin } from './plugin-management/types';
 import { usePluginManagementViewModel } from './plugin-management/usePluginManagementViewModel';
 import { soleLayoutTargetProject } from './plugin-management/view-utils';
 
-/* ── Main View ── */
+const loadProjectPicker = () =>
+  import('../components/app-views/AddAppToProjectMenu');
 export function PluginManagementView() {
   const {
     activeProposal,
@@ -96,6 +106,18 @@ export function PluginManagementView() {
     updates,
   } = usePluginManagementViewModel();
   const [showNewPlugin, setShowNewPlugin] = useState(false);
+  const [appForProject, setAppForProject] = useState<InstalledApp>();
+  const pickerAnchor = useRef<HTMLButtonElement>(null);
+  const mobile = useIsMobile();
+  const { setLayout } = useNavigationActions();
+  const authority = useHostRequestAuthorityScope();
+  const capability = useQuery({
+    queryKey: ['project-settings-capabilities', authority?.apiBase],
+    queryFn: () => readProjectSettingsCapabilities(authority!.apiBase),
+    enabled: !!authority?.isCurrent() && !!selected,
+  });
+  const canAddView = capability.data?.views === true;
+  const closePicker = () => setAppForProject(undefined);
   const checkStatus = updateCheck.isError
     ? 'unavailable'
     : updateCheck.data?.status;
@@ -216,7 +238,9 @@ export function PluginManagementView() {
             onReloadRejected={() => void reloadRejectedPlugin()}
             reloadRejectedPending={reloadRejectedPending}
             layoutTargetProjectName={
-              soleLayoutTargetProject(projects)?.name ?? null
+              canAddView
+                ? null
+                : (soleLayoutTargetProject(projects)?.name ?? null)
             }
             addLayoutPending={assigningLayout}
             localSource={selectedLocalSource}
@@ -230,9 +254,17 @@ export function PluginManagementView() {
               if (isRejectedPlugin(selected) || !selectedLocalSource) return;
               reinstallFromSource(selected, selectedLocalSource);
             }}
-            onAddLayout={() => {
+            onAddLayout={(event) => {
               if (isRejectedPlugin(selected)) return;
-              void addPluginLayout(selected);
+              if (!canAddView) {
+                void addPluginLayout(selected);
+                return;
+              }
+              pickerAnchor.current = event.currentTarget;
+              setAppForProject({
+                name: selected.name,
+                displayName: selected.displayName,
+              });
             }}
             onRevokePermission={(entry) =>
               requestRevokePermission(
@@ -288,6 +320,44 @@ export function PluginManagementView() {
         <NewPluginModal onClose={() => setShowNewPlugin(false)} />
       )}
 
+      {appForProject && (
+        <LazyBoundary
+          load={loadProjectPicker}
+          componentProps={{
+            app: appForProject,
+            presentation: mobile ? 'sheet' : 'menu',
+            anchorRef: pickerAnchor,
+            onClose: closePicker,
+            onAdded: (projectSlug, viewSlug) => {
+              closePicker();
+              setLayout(projectSlug, viewSlug);
+            },
+          }}
+          pending={
+            <AppViewPickerSurface
+              title="Add to a project"
+              closeLabel="Close projects"
+              anchorRef={pickerAnchor}
+              onClose={closePicker}
+            >
+              <SkeletonBlock count={1} label="Loading projects" />
+            </AppViewPickerSurface>
+          }
+          unavailable={(retry) => (
+            <AppViewPickerSurface
+              title="Add to a project"
+              closeLabel="Close projects"
+              anchorRef={pickerAnchor}
+              onClose={closePicker}
+            >
+              <ErrorState
+                title="Couldn't open projects"
+                action={<Button onClick={retry}>Retry</Button>}
+              />
+            </AppViewPickerSurface>
+          )}
+        />
+      )}
       <PluginModalStack
         showInstallModal={showInstallModal}
         showFolderPicker={showFolderPicker}

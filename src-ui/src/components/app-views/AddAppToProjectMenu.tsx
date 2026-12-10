@@ -95,7 +95,6 @@ function ProjectOffer({
   );
 }
 
-// UNWIRED(#6096): Apps uses this picker when its project-view action lands.
 export default function AddAppToProjectMenu({
   app,
   onAdded,

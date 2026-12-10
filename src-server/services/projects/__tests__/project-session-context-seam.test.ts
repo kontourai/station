@@ -36,7 +36,9 @@ import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.j
 import { composeProjectCoordinationRuntime } from '../../../runtime/project-coordination-runtime.js';
 import { createLogger } from '../../../utils/logger.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import { resolveKnowledgeStorageDir } from '../../knowledge/knowledge-namespaces.js';
 import { KnowledgeService } from '../../knowledge/knowledge-service.js';
+import { mutateKnowledgeDocuments } from '../../knowledge/knowledge-storage.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { OrchestrationService } from '../../orchestration/orchestration-service.js';
@@ -425,21 +427,44 @@ describe('a new Session in a Project starts with its brief and memory on every e
   });
 
   test('starting a Session leaves legacy rules in knowledge until the operator adopts them', async () => {
+    const dataDir = join(tmp, 'home');
+    const projectSlug = 'billing';
+    const namespace = 'rules';
+    const legacy = 'Work the fixture queue before taking new requests.';
     const knowledge = new KnowledgeService(
       () => null,
       () => null,
-      join(tmp, 'home'),
+      dataDir,
     );
-    const legacy = 'Work the fixture queue before taking new requests.';
-    const document = await knowledge.uploadDocument(
-      'billing',
-      'project-rules.md',
-      legacy,
-      'upload',
-      'rules',
+    await mutateKnowledgeDocuments(
+      {
+        dataDir,
+        projectSlug,
+        namespace,
+        storageDir: resolveKnowledgeStorageDir(projectSlug, namespace, dataDir),
+        operation: 'fixture-document',
+      },
+      (files) => {
+        files.writeDocument('project-rules.md', legacy);
+        files.replaceMetadata([
+          {
+            id: 'fixture-rules',
+            path: 'project-rules.md',
+            filename: 'project-rules.md',
+            namespace,
+            source: 'upload',
+            chunkCount: 1,
+            createdAt: '2026-11-01T00:00:00.000Z',
+          },
+        ]);
+      },
     );
     expect(
-      await knowledge.getDocumentContent('billing', document.id, 'rules'),
+      await knowledge.getDocumentContent(
+        projectSlug,
+        'fixture-rules',
+        namespace,
+      ),
     ).toBe(legacy);
     const original = structuredClone(projects.billing);
     const fresh = await startIn('codex', 'billing');

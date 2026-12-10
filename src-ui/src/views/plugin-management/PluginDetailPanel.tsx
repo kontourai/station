@@ -6,6 +6,7 @@ import type {
   PluginProviderDetail,
   PluginSettingField,
 } from '@kontourai/station-sdk';
+import type { MouseEvent } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DetailHeader } from '../../components/DetailHeader';
@@ -140,7 +141,7 @@ export function PluginDetailPanel({
    * or null when the picker has to ask (no projects, or several).
    */
   layoutTargetProjectName: string | null;
-  onAddLayout: () => void;
+  onAddLayout: (event: MouseEvent<HTMLButtonElement>) => void;
   addLayoutPending: boolean;
 }) {
   if (isRejectedPlugin(selected)) {

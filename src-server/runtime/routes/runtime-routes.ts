@@ -10945,13 +10945,7 @@ export function configureRuntimeRoutes(
     },
   });
   if (projectLibrary) {
-    context.app.use('/api/projects/:slug/library/*', async (c, next) => {
-      roomRequestPrincipals.set(
-        c.req.raw,
-        resolveOrchestrationRequestPrincipal(c),
-      );
-      await next();
-    });
+    context.app.use('/api/projects/:slug/library/*', primeRoomRequestPrincipal);
     context.app.route(
       '/api/projects',
       createProjectLibraryRoutes(projectLibrary.project),

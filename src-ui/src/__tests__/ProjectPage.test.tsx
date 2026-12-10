@@ -616,7 +616,7 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     expect(
       await screen.findByText('Hidden file', { exact: false }),
     ).toBeTruthy();
-    expect(screen.getByText('Over 25 MB', { exact: false })).toBeTruthy();
+    expect(screen.getByText('research/large.txt · Over 25 MB')).toBeTruthy();
     expect(
       screen.getByText('Skipped because the Library is full', { exact: false }),
     ).toBeTruthy();
