@@ -21,8 +21,8 @@ names and the header stack at 390 and 1440 pixels in both themes. It checks
 presentation only; those fixture actors are not a real two-account browser
 journey or a deployed/native acceptance receipt.
 
-The workspace opens on **Overview**. **Conversation**, **Work chats**, **Plan**
-and **Details** remain directly accessible. The selected view is retained in
+The workspace opens on **Overview**, which includes **Linked chats**.
+**Chat**, **Plan** and **Details** remain directly accessible. The selected view is retained in
 the URL through authority re-verification; protected pane state is recreated
 for the current authority and Task incarnation.
 

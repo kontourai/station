@@ -2994,8 +2994,8 @@ describe('TaskWorkspaceView', () => {
     expect(
       screen
         .getByRole('tab', { name: 'Overview' })
-        .hasAttribute('aria-selected', 'true'),
-    ).toBe(true);
+        .getAttribute('aria-selected'),
+    ).toBe('true');
     expect(screen.getByRole('region', { name: 'Linked chats' })).toBeTruthy();
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Overview',
@@ -3159,14 +3159,15 @@ describe('TaskWorkspaceView', () => {
           content: 'The checks passed.',
           timestamp: '2026-07-19T00:01:00.000Z',
         },
+        support: { state: 'unassessed' },
       },
     ];
     taskOutputsResult.data = [
-      {
+      taskOutput({
         id: 'file-fixture',
         createdAt: '2026-07-19T00:02:00.000Z',
         materialization: { fileName: 'checklist.txt' },
-      },
+      }),
     ];
     const sdk = await import('@kontourai/station-sdk');
     const reader = vi.mocked(sdk.getJson);

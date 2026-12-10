@@ -48,6 +48,8 @@ function usePlanProgress(
  * and `running` is its derived lane. Any other Task makes no read at all, so
  * a board of idle and finished Tasks costs no activity reads.
  */
+const HALT_TEXT = { stopped: 'Stopped', waiting: 'Waiting' } as const;
+
 function TaskPlanProgressLine({
   progress,
   className,

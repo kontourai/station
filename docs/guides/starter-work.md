@@ -60,43 +60,35 @@ never creates another Task.
 4. Keep gate state, evidence, route-backs, and receipts with the work as it
    progresses.
 
-The Project’s **Tasks** section opens as a board that files each Task by what
-is true of it now (its run and its kept pull requests), not by its recorded
-status; see [Projects, Tasks, and Sessions](../user/concepts.md#projects-tasks-and-sessions).
-Each card has one next action, such as **Start**, **Open run**, **Open PR**,
-**Merge…** or **Mark done**. **List** shows each local Task's title, derived
-status word and assigned Agent when known; select its title or **Open Task**
-to enter its Task Room, and **Details** for inspection and dispatch controls.
-The list separates **Now** (ready, active, blocked or awaiting review),
-**Backlog**, and **History** by recorded status. Neither view changes status. A row or board card can also show its Session's agent-reported
-plan progress, which never changes status either; see
-[Getting started](../user/getting-started.md#start-your-first-task).
-**Refresh Tasks** reads current Task records.
-Status is not a percentage complete or proof that an Agent is running. A
-connected GitHub issue offers **Start Task**, which creates a Task with its
+The Project’s **Tasks** tab opens as a board. Board and List group Tasks by
+stored status. Agent activity, waiting work and pull requests appear on the
+card. Use **Needs you** in either view to see only waiting work. Tasks refresh
+when a Task's bound session changes and when the window regains focus. Select
+a Task to open its workspace. [Projects, Tasks, and Sessions](../user/concepts.md#projects-tasks-and-sessions)
+
+A connected GitHub issue offers **Start Task**, which creates a Task with its
 description and latest comments in the shared document, or opens its existing
 open Task. Other provider items remain read-only.
+
 The Task workspace opens on **Overview** with status, completion criteria,
-subtasks, decisions, blockers and kept deliverables. **Conversation** opens its
-shared discussion. **Plan** edits the autosaved document that supplies the goal
-and checklist. **Work chats** links canonical conversations that can open in
-the chat inbox; a link grants no transcript or execution access. **Plan** also
-shows the linked tracker item, Task memory and, for a done Task, lessons for the
-Project. **Details** contains identity, local workspace metadata, Basis,
-references and inspection.
-Subtask completion does not automatically complete its parent.
+Activity, Linked chats and any subtasks. **Chat** opens the shared discussion.
+**Plan** edits the autosaved document that supplies the goal and checklist.
+**Linked chats** opens Agent conversations with their own access rules.
+**Plan** also shows the linked tracker item, Task memory and, for a done Task,
+lessons for the Project. **Details** contains identity, workspace metadata,
+Basis, references and inspection. Subtask completion leaves the parent's
+status for its owner to decide.
 
 With **Task capabilities** enabled in **Settings → Advanced → Feature previews**,
-Overview connects three steps: **Plan**, **Work chats**, and **Artifacts and
-receipts**. Open **Inspect Project tools** to search the existing tool catalog
-for the Task's Project. Project Agent management access is required; viewers
-and contributors do not load the catalog. Closing inspection, leaving Overview,
-or disabling the preview stops its reads. While open, the SDK refreshes access
-and catalog setup every five seconds.
+Details includes the capability and evidence path. Open **Inspect Project
+tools** to search the existing catalog. Project Agent management access is
+required. Closing inspection, leaving Details, or disabling the preview stops
+its reads. While open, the SDK refreshes access and catalog setup every five
+seconds.
 
 For example, define a documentation change and its acceptance checks in Plan.
-Inspect the documentation tool source, then follow the Agent's linked Work chat.
-Return to Artifacts and receipts to inspect the recorded output and evidence.
+Inspect the documentation tool source in Details, then open the Agent's chat
+from Overview. Return to Details to inspect recorded output and evidence.
 Installation, source enablement and Project policy are catalog facts. They do
 not establish the chosen Agent's tool selection, engine support, account sign-in,
 or approval. Those checks remain with the execution owners. A completed chat

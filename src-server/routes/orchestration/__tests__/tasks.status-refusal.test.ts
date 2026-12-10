@@ -80,5 +80,5 @@ test('a forbidden move and a reserved Task give fixed, non-persisted 409 refusal
   expect(current.status).toBe(200);
   const projected = await current.json();
   expect(projected).toMatchObject({ data: { task: { statusLocked: true } } });
-  expect(projected.data.task).not.toHaveProperty('dispatchReservation');
+  expect(projected).not.toHaveProperty('data.task.dispatchReservation');
 });

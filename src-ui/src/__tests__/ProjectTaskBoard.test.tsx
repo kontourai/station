@@ -126,6 +126,8 @@ function Harness({
   live = false,
 }: {
   tasks: TaskRecord[];
+  onAction?: React.ComponentProps<typeof ProjectTaskBoard>['onAction'];
+  onOpenTask?: React.ComponentProps<typeof ProjectTaskBoard>['onOpenTask'];
   readPullRequests?: boolean;
   pendingTaskIds?: ReadonlySet<string>;
   live?: boolean;
@@ -249,7 +251,12 @@ describe('ProjectTaskBoard', () => {
         session('run', { lifecycleState: 'running', hasActiveTurn: true }),
       ],
     });
-    activeChatsStore.initChat('delivery-chat', { currentSessionId: 'run' });
+    activeChatsStore.initChat('delivery-chat', {
+      currentSessionId: 'run',
+      agentSlug: 'fixture-agent',
+      agentName: 'Agent',
+      title: 'Task execution',
+    });
     activeChatsStore.updateChat('delivery-chat', {
       outboundQueuedTurns: [
         {

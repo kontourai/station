@@ -9,6 +9,7 @@ const app = `
   import { deriveTaskLane, partitionTaskLanes } from '@kontourai/station-contracts/task-lane';
   import { ProjectTaskBoard } from './src-ui/src/components/ProjectTaskBoard';
   import { PageFrame } from './src-ui/src/components/page-frame';
+  import { NavigationProvider } from './src-ui/src/contexts/NavigationContext';
   import { TaskRoomHeader } from './src-ui/src/views/task-workspace/TaskRoomPage';
   import './src-ui/src/views/TaskWorkspaceView.css';
   import './src-ui/src/views/project-page/ProjectTasksSection.css';
@@ -19,7 +20,7 @@ const app = `
   };
   const derived = deriveTaskLane({task, session: undefined, pullRequests: []});
   createRoot(document.getElementById('root')).render(
-    <QueryClientProvider client={new QueryClient()}>
+    <NavigationProvider><QueryClientProvider client={new QueryClient()}>
       <PageFrame spec={{ title: 'Task', className: 'page-frame--workspace', body: 'fill' }} routeIdentity="fixture-task">
         <TaskRoomHeader task={task} projectId={task.projectId} projectSlug="fixture" derivation={derived} onDetails={() => {}} />
         <ProjectTaskBoard
@@ -33,7 +34,7 @@ const app = `
           onOpenTask={() => {}}
         />
       </PageFrame>
-    </QueryClientProvider>,
+    </QueryClientProvider></NavigationProvider>,
   );
 `;
 
@@ -79,7 +80,7 @@ test('on a phone the status and actions meet the touch floor and the selected la
     const status = page.getByRole('button', {
       name: 'Status: In review. Change status',
     });
-    await status.waitFor();
+    await expect.poll(async () => errors[0] ?? (await status.count())).toBe(1);
     const [statusBox, shareBox, actionsBox] = await Promise.all([
       status.boundingBox(),
       page.getByRole('button', { name: 'Share' }).boundingBox(),

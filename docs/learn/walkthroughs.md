@@ -40,9 +40,9 @@ interaction or Agent execution. Use [the getting-started guide](../user/getting-
 for the current controls.
 The Task
 document capture was replaced after actual single-user save/send/reopen checks.
-The current Task workspace opens on **Overview**. **Conversation** opens the
-shared discussion, **Plan** opens the document, and **Work chats** links separately
-authorized Agent conversations. **Details › Task identity and workspace** holds
+The current Task workspace opens on **Overview**, where **Linked chats** opens
+separately authorized Agent conversations. **Chat** opens the shared discussion
+and **Plan** opens the document. **Details › Task identity and workspace** holds
 technical identity and the **Local workspace** section. The older captures do
 not qualify the current layout or its responsive behavior. The captures above do not verify agent participation,
 two-human collaboration, or every issue in #2844. The [shared-work delivery ledger](../plans/shared-work-delivery.md)

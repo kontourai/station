@@ -392,20 +392,6 @@ export function TaskRoomRail({
     setEditingChecklist(true);
     setChecklistNotice('');
     try {
-      const fresh = await refetchAuthoritativeProjectTaskRoomDocument(
-        cache,
-        task.id,
-      );
-      if (
-        !fresh ||
-        !('revision' in fresh) ||
-        fresh.revision !== planDocument.revision
-      ) {
-        setChecklistNotice(
-          'The plan changed. Check the latest checklist and try again.',
-        );
-        return;
-      }
       const next = [...lines];
       next[item.index] =
         `${item.prefix}[${item.done ? ' ' : 'x'}] ${item.text}`;
@@ -418,6 +404,20 @@ export function TaskRoomRail({
       if (planned.kind === 'unchanged') return;
       if (planned.kind !== 'planned') {
         setChecklistNotice('Station refused the checklist edit.');
+        return;
+      }
+      const fresh = await refetchAuthoritativeProjectTaskRoomDocument(
+        cache,
+        task.id,
+      );
+      if (
+        !fresh ||
+        !('revision' in fresh) ||
+        fresh.revision !== planDocument.revision
+      ) {
+        setChecklistNotice(
+          'The plan changed. Check the latest checklist and try again.',
+        );
         return;
       }
       const result = await commit.mutateAsync({

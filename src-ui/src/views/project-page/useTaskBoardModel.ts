@@ -155,12 +155,11 @@ export function useTaskBoardModel({
 
   const queryClient = useQueryClient();
   const boundSessions = useMemo(() => {
-    const selected = new Map<string, OrchestrationSessionSummary>();
+    const selected = new Map<string, ReturnType<typeof currentExecution>>();
     for (const task of tasks) {
       const id = task.sessionId;
       if (!id) continue;
-      const session = currentExecution(sessionsById, id);
-      if (session !== 'unreadable') selected.set(id, session);
+      selected.set(id, currentExecution(sessionsById, id));
     }
     return selected;
   }, [tasks, sessionsById]);
@@ -174,7 +173,8 @@ export function useTaskBoardModel({
     if (
       previous?.projectSlug === projectSlug &&
       [...boundSessions].some(
-        ([id, session]) => previous.sessions.get(id) !== session,
+        ([id, session]) =>
+          previous.sessions.has(id) && previous.sessions.get(id) !== session,
       )
     ) {
       void queryClient.invalidateQueries({
@@ -191,7 +191,9 @@ export function useTaskBoardModel({
     >();
     if (!live) return bySession;
     const executionIds = new Set(
-      [...boundSessions.values()].map((session) => session.threadId),
+      [...boundSessions.values()].flatMap((session) =>
+        session === 'unreadable' ? [] : [session.threadId],
+      ),
     );
     for (const [chatId, chat] of Object.entries(chats)) {
       if (!chatBelongsToStation(chat)) continue;

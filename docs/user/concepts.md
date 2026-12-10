@@ -77,7 +77,7 @@ in the panel that reported the error.
 | **Station connection unavailable** | Open the Station menu at the top right and connect to a Station with access to the Project. |
 | **Couldn't load project** | Select **Retry** on the Project page. |
 | **Project is taking longer than expected** | Select **Retry** to reload the Project. |
-| **Couldn't load Tasks** | Select **Retry Tasks** in the Project overview. |
+| **Couldn't load Tasks**, **Couldn't read agent runs**, **Couldn't refresh pull requests** | Select **Retry Tasks** in the Project overview. |
 | **Unable to verify Task project** | Select **Retry** to check the Project again. |
 | **Couldn't load task** | Select **Retry** in the Task workspace. |
 | **Task not found** | Open the Task from its Project's Tasks list to confirm it is still available to you. |
@@ -110,13 +110,13 @@ in the panel that reported the error.
 
 | Message | Next step |
 | --- | --- |
-| **Couldn't load tasks**, **Couldn’t read agent runs.**, **Couldn’t refresh pull requests** | Select **Retry** in the Project's Tasks list or board. |
+| **Couldn't load Tasks**, **Couldn't read agent runs**, **Couldn't refresh pull requests** | Select **Retry** in the Project's Tasks list or board. |
 | **Subtasks unavailable.**, **Work chats unavailable.**, **Couldn't load kept answers**, **Couldn’t read the Task memory**, **Couldn't load the pull request watch** | Select **Retry** in the Task panel that reported the error. |
 | **Task room document is unavailable.** | Reopen the Task on its owning Station to check Room access. |
 | **Chat selection unavailable.** | Select **Retry selection** to reload the recent chat choices. |
 | **Chat link unavailable. Select a chat and try again.** | Select a chat again before retrying the link. |
 | **Couldn't load Task outputs:** | Select **Retry outputs**. |
-| **Couldn't load some results.** | Select **Retry results** in **Ready to review**. |
+| **Couldn't load some activity** | Select **Retry** in **Activity**. |
 | **Couldn’t refresh Timeline.** | Select **Retry Timeline**. |
 | **Some Screens are unavailable.** | Select **Retry unavailable Screens**. |
 | **Couldn’t refresh Review.** | Select **Retry Review**. |

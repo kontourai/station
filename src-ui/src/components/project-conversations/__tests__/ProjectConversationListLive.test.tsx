@@ -221,7 +221,7 @@ test('a message that lands while the stream is connecting still marks its row', 
   });
 });
 
-test('a member lists only shared Tasks whose room the member can read', async () => {
+test('the member conversation list keeps channels and makes no Task reads', async () => {
   _setApiBase('https://operator-inventory.example');
   const sharedAt = '2026-11-15T12:00:00Z';
   const publications: ProjectSharedTaskSummary[] = [
@@ -265,12 +265,8 @@ test('a member lists only shared Tasks whose room the member can read', async ()
       />
     </QueryClientProvider>,
   );
-  await screen.findByRole('button', {
-    name: 'Shared work room, Task room, 2 unread',
-  });
-  expect(
-    screen.queryByRole('button', { name: /Unavailable work room/ }),
-  ).toBeNull();
-  expect(memberSummaryTargets).toEqual([readableTask, refusedTask]);
+  await screen.findByRole('button', { name: 'general, 2 unread' });
+  expect(screen.queryByRole('button', { name: /work room/ })).toBeNull();
+  expect(memberSummaryTargets).toEqual([]);
   expect(ownerInventoryReads).toEqual([]);
 });
