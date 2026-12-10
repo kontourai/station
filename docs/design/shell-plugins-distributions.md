@@ -1264,7 +1264,7 @@ deleted or replaced in j:
 | `src-ui/src/components/chat-dock/useChatDockViewModel.ts:266` (read by `ChatDock.tsx` as `sessionCodingLayout`) | A contracts helper, `findPrimaryChatLayout(layouts)` |
 | `src-ui/src/views/ProjectPage.tsx:271` | The same helper |
 | `src-ui/src/views/home/useHomeViewModel.ts:251` | The same helper |
-| `src-ui/src/components/project-sidebar/ProjectLayoutChips.tsx:271` | The layout's own icon field |
+| [Retired project layout chips](https://github.com/kontourai/station/blob/e880e9c9203ef89410973ae3b33524a53cc2b8a5/src-ui/src/components/project-sidebar/ProjectLayoutChips.tsx#L271) | The layout's own icon field |
 | `src-ui/src/workspace-panes/LayoutWorkspacePane.tsx:318` | "Main only" derived from `presentation: 'stack'` |
 | `src-ui/src/workspace-panes/workspacePaneDirectRoute.ts:18` | A descriptor flag such as `directRoute` |
 | `src-ui/src/workspace-panes/builtinWorkspacePaneCanonical.ts` (lines 89-91, 106, 151, 168, 480; the `:coding` descriptor-id suffix checks and the `builtin:coding` source id) | Deleted with the built-in `coding` renderer |
