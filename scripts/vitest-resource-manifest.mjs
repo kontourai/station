@@ -843,6 +843,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/test-temp-dir-ratchet.test.ts',
   'scripts/__tests__/architecture-ratchet.test.ts',
   'scripts/__tests__/source-size-ratchet.test.ts',
+  // Runs `git init` and the repository's Biome once per case in a scratch
+  // repository, so the ledger exclusion is proven against the real config.
+  // Bounded single-shot children per case.
+  'scripts/__tests__/biome-ledger-scope.test.ts',
   // #2176: its real-tree half, split out for the repo-scans job; same
   // `git ls-files`/child-process shape as the file above.
   'scripts/__tests__/test-temp-dir-ratchet.scan.test.ts',

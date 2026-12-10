@@ -1451,7 +1451,6 @@ export function UsageTelemetryDisclosure({
         // dialog reads as a selection, not as "press this".
         initialFocusRef={keepRef}
         initialFocusPolicy="always"
-        eyebrow="Usage telemetry"
         title="What Station sends"
         size="lg"
         panelClassName="usage-telemetry-disclosure"

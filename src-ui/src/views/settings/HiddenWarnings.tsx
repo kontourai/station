@@ -3,6 +3,7 @@ import { Button } from '../../components/Button';
 import { useHiddenWarnings } from '../../components/notifications/hidden-warnings';
 import { PageRow } from '../../components/PageRow';
 import { PageSectionGroup } from '../../components/PageSection';
+import { Empty } from '../../components/state';
 
 export function HiddenWarnings() {
   const warnings = useHiddenWarnings();
@@ -18,7 +19,7 @@ export function HiddenWarnings() {
       }
       description="Warnings come back when the condition changes."
     >
-      {!warnings.length && <p>No hidden warnings</p>}
+      {!warnings.length && <Empty variant="compact" label="Nothing here yet" />}
       {warnings.map(({ id, label, showAgain }) => (
         <PageRow
           key={id}

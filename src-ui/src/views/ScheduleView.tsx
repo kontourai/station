@@ -6,6 +6,7 @@ import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import { JobDetail, relTime } from '../components/scheduler';
 import { jobLabel } from '../components/scheduler/jobName';
+import { useJustCreatedPage } from '../components/scheduler/justCreated';
 import { runMatchesLink } from '../components/scheduler/runLink';
 import {
   ErrorState,
@@ -70,6 +71,8 @@ function parseQualifiedScheduleRun(runId: string | null) {
 }
 
 export function ScheduleView() {
+  // A row made from this page says "Created" until the person leaves it.
+  useJustCreatedPage();
   const authority = useHostRequestAuthorityScope();
   const {
     data: jobs = [],

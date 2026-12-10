@@ -119,7 +119,11 @@ export function RunNowOutcome({
       <OutcomeChip
         tone="negative"
         chip="Ran · didn't work"
-        hover="The run started and ended in failure."
+        hover={
+          ranFailed.said
+            ? `It said: ${ranFailed.said}`
+            : 'The run started and ended in failure.'
+        }
         action={
           runId
             ? { label: 'See run', onClick: () => onSeeRun(runId) }

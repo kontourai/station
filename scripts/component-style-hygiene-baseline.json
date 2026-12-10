@@ -375,7 +375,6 @@
     "src-ui/src/components/attention/RequestInspectionDialog.css": {
       "legacy-token:--space-2": 2,
       "legacy-token:--text-secondary": 1,
-      "legacy-token:--accent-primary": 1,
       "legacy-token:--space-3": 1
     },
     "src-ui/src/components/attention/RequestInspectionDialog.tsx": {
@@ -468,9 +467,9 @@
       "literal-alert:div": 1
     },
     "src-ui/src/components/chat-dock/DelegationLauncher.tsx": {
-      "alert-with-action:div": 5,
+      "alert-with-action:div": 4,
       "raw-select:select": 3,
-      "literal-alert:div": 7,
+      "literal-alert:div": 6,
       "literal-alert:p": 4
     },
     "src-ui/src/components/chat-dock/ImportedConversationPane.css": {
@@ -1586,7 +1585,7 @@
       "legacy-token:--radius-sm": 1
     },
     "src-ui/src/index.css": {
-      "legacy-token:--accent-primary": 61,
+      "legacy-token:--accent-primary": 59,
       "legacy-token:--warning-text": 16,
       "legacy-token:--error-text": 17,
       "legacy-token:--accent-yellow": 3,
@@ -1595,7 +1594,7 @@
       "legacy-token:--bg-secondary": 32,
       "legacy-token:--text-primary": 69,
       "legacy-token:--text-secondary": 50,
-      "legacy-token:--border-primary": 80,
+      "legacy-token:--border-primary": 79,
       "legacy-token:--success-text": 9,
       "legacy-token:--accent-darker": 2,
       "legacy-token:--border-secondary": 8,
@@ -2550,7 +2549,7 @@
       "literal-alert:p": 1
     },
     "src-ui/src/views/station/NearbyDiscovery.tsx": {
-      "literal-alert:p": 1
+      "literal-alert:p": 2
     },
     "src-ui/src/views/station/PendingAccessRequests.tsx": {
       "literal-alert:span": 1

@@ -280,9 +280,6 @@
     "src-ui/src/components/room/RoomReactions.css": {
       "shadow-literal": 1
     },
-    "src-ui/src/components/scheduler/JobDetail.css": {
-      "radius-literal": 1
-    },
     "src-ui/src/components/session-failure/SessionFailureAlert.css": {
       "radius-literal": 1,
       "font-size-relative": 1
@@ -323,10 +320,10 @@
       "radius-literal": 1
     },
     "src-ui/src/index.css": {
-      "radius-literal": 69,
+      "radius-literal": 68,
       "numeric-z-index": 10,
       "font-size-relative": 36,
-      "heavy-weight": 8,
+      "heavy-weight": 7,
       "shadow-literal": 7,
       "infinite-animation": 6,
       "gradient": 3

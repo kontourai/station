@@ -70,6 +70,7 @@ const appConfigResponseSchema = zV3
                 config: zV3
                   .object({
                     envConfigured: zV3.array(zV3.string()).optional(),
+                    binaryPath: zV3.string().optional(),
                   })
                   .passthrough()
                   .optional(),
@@ -89,7 +90,10 @@ const engineInventoryResponseSchema = zV3
       zV3
         .object({
           config: zV3
-            .object({ envConfigured: zV3.array(zV3.string()).optional() })
+            .object({
+              envConfigured: zV3.array(zV3.string()).optional(),
+              binaryPath: zV3.string().optional(),
+            })
             .passthrough(),
           addedBy: zV3
             .literal('station')
@@ -121,7 +125,7 @@ const FIRST_PASS_PATHS: Record<
       summary: 'Update application configuration',
       tags: ['config'],
       responses: {
-        403: 'The setting is locked by managed policy or the caller lacks engine sign-in authority.',
+        403: 'The setting is locked by managed policy or the caller lacks engine sign-in or command authority.',
       },
     },
   },

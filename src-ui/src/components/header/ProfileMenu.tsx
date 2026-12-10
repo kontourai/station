@@ -9,7 +9,7 @@ import {
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
 import { AnchoredMenu } from '../AnchoredMenu';
-import { QuestionGlyph, SettingsGlyph } from '../icons/Glyph';
+import { QuestionGlyph, SettingsGlyph, ShieldGlyph } from '../icons/Glyph';
 import { MyAccessPanel } from '../profile/MyAccessPanel';
 import './HeaderMenu.css';
 
@@ -136,7 +136,7 @@ export function ProfileMenu({
       <StationToolLibraryProvider>
         <MyAccessPanel compact />
       </StationToolLibraryProvider>
-      {row('access', 'My access', <SettingsGlyph />, onOpenProfile)}
+      {row('access', 'My access', <ShieldGlyph />, onOpenProfile)}
       {row(
         'profile',
         'Profile',

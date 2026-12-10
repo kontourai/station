@@ -55,9 +55,6 @@
     "src-ui/src/components/refresh/ListRefresh.css": {
       "list-refresh__ring-badge": 1
     },
-    "src-ui/src/components/scheduler/JobDetail.css": {
-      "schedule__status-pill": 1
-    },
     "src-ui/src/components/status/live-status.css": {
       "chat-status-pill": 1,
       "voice-pill": 1

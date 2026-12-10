@@ -4,8 +4,10 @@ import type {
 } from '@kontourai/station-contracts/scheduler';
 import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
 import { WarningGlyph } from '../../components/icons/Glyph';
+import { StatusChip } from '../../components/StatusChip';
 import { relTime } from '../../components/scheduler/JobDetail';
 import { jobLabel } from '../../components/scheduler/jobName';
+import { useJustCreated } from '../../components/scheduler/justCreated';
 import {
   browserTimeZone,
   scheduleForJob,
@@ -14,6 +16,7 @@ import { Tag } from '../../components/Tag';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
+import { keepMeridiem } from '../../utils/runTime';
 import { RunNowOutcome } from './AutomationActions';
 import {
   automationAgentSlug,
@@ -29,6 +32,7 @@ import {
 } from './automationRow';
 import './automations-list.css';
 import { useRunNow } from './useRunNow';
+import { useScrollIntoViewWhenSettled } from './useScrollIntoViewWhenSettled';
 
 const OUTCOME_LABELS: Record<SchedulerRunOutcome, string> = {
   worked: 'Worked',
@@ -169,6 +173,15 @@ export function ScheduleAutomationList({
   now?: number;
 }) {
   const readerZone = browserTimeZone();
+  const justCreated = useJustCreated();
+  const isCreated = (job: SchedulerJob) =>
+    justCreated?.provider === job.provider && justCreated.name === job.name;
+  const createdRow = jobs.find(isCreated);
+  // The new row comes into view, wherever the list had been scrolled to, once
+  // the dialog that made it has closed and given focus back.
+  useScrollIntoViewWhenSettled(
+    createdRow ? automationRowId(createdRow) : undefined,
+  );
   return (
     <ul className="automations-list" aria-label="All automations">
       {jobs.map((job) => (
@@ -180,6 +193,7 @@ export function ScheduleAutomationList({
           projectName={projectName}
           onOpen={onOpen}
           running={isRunning(job.name)}
+          created={isCreated(job)}
           missed={getMissedCount(job.name)}
           pending={
             pendingAction?.name === job.name ? pendingAction.action : undefined
@@ -206,6 +220,7 @@ function AutomationRow({
   projectName,
   onOpen,
   running,
+  created,
   missed,
   pending,
   actions,
@@ -218,6 +233,8 @@ function AutomationRow({
   projectName: (id: string) => string | undefined;
   onOpen: (job: SchedulerJob) => void;
   running: boolean;
+  /** This row is the one the person just created. */
+  created: boolean;
   missed: number;
   pending: PendingRowAction['action'] | undefined;
   actions: AutomationRowActions;
@@ -239,6 +256,13 @@ function AutomationRow({
   // Automations that share a name are told apart by when they were made.
   const createdOn = automationCreatedOn(job, jobs, jobLabel, now);
   const runOutcome = Boolean(runNow.ranFailed) || runNow.state.kind !== 'idle';
+  // The new row says so in its status track, before its state, and keeps saying
+  // so until the person leaves the page.
+  const createdChip = created ? (
+    <StatusChip tone="positive" role="status">
+      Created
+    </StatusChip>
+  ) : null;
   return (
     <li
       className={`automations-row${runOutcome ? ' automations-row--outcome' : ''}`}
@@ -274,8 +298,12 @@ function AutomationRow({
         </p>
       </div>
       <div className="automations-row__when">
-        <span>{scheduleSentence(scheduleForJob(job), readerZone)}</span>
-        <span className="automations-row__muted">{nextRunText(job, now)}</span>
+        <span>
+          {keepMeridiem(scheduleSentence(scheduleForJob(job), readerZone))}
+        </span>
+        <span className="automations-row__muted">
+          {keepMeridiem(nextRunText(job, now))}
+        </span>
       </div>
       <div className="automations-row__runs">
         <OutcomeStrip job={job} />
@@ -292,6 +320,7 @@ function AutomationRow({
       </div>
       {runOutcome ? (
         <span className="automations-row__status">
+          {createdChip}
           <RunNowOutcome
             runNow={runNow}
             onSeeRun={(runId) =>
@@ -305,6 +334,7 @@ function AutomationRow({
         <span
           className={`automations-row__status automations-row__status--${status.toLowerCase()}`}
         >
+          {createdChip}
           <span className="automations-row__status-dot" aria-hidden="true" />
           {pending ? PENDING_WORDS[pending] : automationStatusLabel(status)}
         </span>

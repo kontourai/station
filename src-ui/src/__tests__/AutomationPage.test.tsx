@@ -1712,6 +1712,27 @@ describe('Run now', () => {
     });
   });
 
+  test('the reason the failed run gave is in the chip hover, in the Not saved pattern', async () => {
+    render(<AutomationPage name="digest" />);
+    run.mutate.mockImplementationOnce((_: unknown, options: Callbacks) =>
+      options.onError(
+        new SchedulerRunFailedError(
+          new StationHttpError(422, 'Scheduler job failed.'),
+          {
+            outcome: 'failed',
+            message: 'The engine was never invoked: no model is set.',
+            runId: 'schedule:built-in:digest:run-9',
+          },
+        ),
+      ),
+    );
+    press();
+    const chip = await screen.findByText("Ran · didn't work");
+    expect(chip.closest('[title]')?.getAttribute('title')).toBe(
+      'It said: The engine was never invoked: no model is set.',
+    );
+  });
+
   test('every press carries the id of the job it was made for', () => {
     state.jobs = [
       job({

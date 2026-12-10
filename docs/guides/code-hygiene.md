@@ -212,19 +212,30 @@ composite widget controls are separate interaction patterns. In the shell a
 state is a `StatusChip`, a kind or scope a `Tag` and a number a `Count`, and
 `Button` has four variants (`primary`, `secondary`, `ghost`, `danger`) in two
 sizes; `lint:component-style` reads those components through renamed imports,
-namespace imports (of a module that owns a `Button`, or the kit for badges)
-and one-hop aliases (`const Action = Button`, `const Action = UI . Button`).
-An alias resolves in the scope it is written in. The nearest enclosing block,
+namespace imports (of a module that owns a `Button`, or the kit for badges),
+one-hop aliases (`const Action = Button`, `const Action = UI . Button`), a
+member taken from a namespace (`const { Button } = UI`), a variable that is
+assigned later, whether it was declared bare or with another value
+(`var Action; Action = Button`, `let Action = Link; Action = Button`) and a
+local component that passes its props to the shared `Button`, by spread or by
+name (`function Button(props) { return <SharedButton {...props} /> }`,
+`<SharedButton variant={props.variant} />`). A write counts for a variable only
+when it resolves to that variable's own binding: an assignment to a `let` of the
+same name in a nested block or function is that block's variable. A forwarded
+prop counts only where its name still means the parameter, and a quoted key
+(`{ "variant": choice }`) is read by its value. A named import is read by the symbol it
+imports and the module it comes from, never by the local name: `import { Field
+as Button }` is a Field. An alias resolves in the scope it is written in. The nearest enclosing block,
 function or file that declares the name wins, so an alias in one function never
 reaches a same-named parameter or variable in another, and an inner `const`,
-`let`, import or parameter hides an outer alias. The resolver treats `var` as
-block-scoped, so a `var` declared inside a nested block does not hide an outer
-alias for code after that block. Station's TSX declares no `var`. Namespace and
-member names are read from the syntax tree, so spacing and line breaks around
-the dot do not matter. A name that is not a named or namespace import or a
-one-hop alias is matched by its own spelling. That covers an undeclared name, a
-default import, a parameter, a destructured binding, and a local function or
-class, so a parameter named `Button` is read as a Button. The operands that can supply a prop's
+`let`, import or parameter hides an outer alias. A `var` belongs to its function, so it hides an outer alias for the whole
+function, not only the block it is written in. Namespace and member names are
+read from the syntax tree, so spacing and line breaks around the dot do not
+matter. A name the file declares as something else (a parameter, a destructured
+binding, a local function or class, a variable that is not an alias) is not the
+shared component, whatever it is called, and a default import is a Button only
+when its module owns one. Only a name the file never declares is matched by its
+own spelling. The operands that can supply a prop's
 value are both conditional branches, both sides of `||` and `??`, and the right
 side of `&&` and of a comma expression; the condition of a conditional, a
 comparison and the left side of `&&` never become the value, so an alias does

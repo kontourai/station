@@ -796,6 +796,13 @@
     padding-left: var(--safe-left);
   }
 
+  /* The drawer opens under the pointer that opened it: the hamburger sits where
+     the header's home button then is, so the button read as hovered and filled
+     the moment the drawer opened. A keyboard ring still shows. */
+  .sidebar__home-button:hover:not(:focus-visible) {
+    background: none;
+  }
+
   /* Backdrop overlay */
   .sidebar-backdrop {
     display: block;

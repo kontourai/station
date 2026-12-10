@@ -215,10 +215,10 @@
       "letter-spacing": 1
     },
     "src-ui/src/index.css": {
-      "letter-spacing": 12,
-      "uppercase": 7,
+      "letter-spacing": 11,
+      "uppercase": 6,
       "font-size-small-em": 17,
-      "literal-spacing": 239
+      "literal-spacing": 238
     },
     "src-ui/src/pages/ProfilePage.css": {
       "letter-spacing": 4,

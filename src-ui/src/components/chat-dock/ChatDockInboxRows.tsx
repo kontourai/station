@@ -733,7 +733,6 @@ function InboxRowProjectLine({
   remoteProject = false,
   folder = false,
   children,
-  showTaskPrefix = true,
 }: Pick<InboxRowProps, 'item' | 'projectIcon' | 'projectAccent' | 'compact'> & {
   statusId: string;
   contextLabel: string;
@@ -743,7 +742,6 @@ function InboxRowProjectLine({
   hasUnsentDraft?: boolean;
   remoteProject?: boolean;
   children?: ReactNode;
-  showTaskPrefix?: boolean;
 }) {
   return (
     <span
@@ -755,7 +753,6 @@ function InboxRowProjectLine({
           : undefined
       }
     >
-      {showTaskPrefix && item.kind === 'task' && 'Task · '}
       {(!compact || item.projectSlug || item.projectLabel !== 'No project') && (
         <ProjectAccentSwatch
           size={compact ? 16 : 12}
@@ -938,7 +935,12 @@ export function InboxRow({
     unread,
   });
   // Provider identity does not establish which app originated a transcript.
-  const agentText = item.agentLabel;
+  // A Task no agent is assigned to carries the word "Task" as its agent label,
+  // which is the kind again, not an agent: the status line already says it.
+  const agentText =
+    item.kind === 'task' && item.agentLabel === 'Task'
+      ? undefined
+      : item.agentLabel;
   const directoryContext =
     !item.projectSlug && item.projectLabel === 'No project' && item.cwdLabel;
   const contextLabel = directoryContext
@@ -1809,8 +1811,9 @@ export function InboxTaskRow({
           statusId={id}
           pinned={pinned}
         >
+          {/* The status line already says "Task · …": the kind is said once,
+              then the project, then the source. */}
           <InboxRowProjectLine
-            showTaskPrefix={!attention}
             item={item}
             statusId={id}
             contextLabel={projectName ?? item.projectLabel}
@@ -1818,7 +1821,6 @@ export function InboxTaskRow({
             projectIcon={projectIcon}
             stationLabel={facts?.station?.label ?? item.environmentLabel}
           />
-          {attention && <span className="inbox-row__task-kind">Task</span>}
         </InboxRowSummary>
       </button>
       {rowActionsEnabled && context && rowButtonRef.current && (
