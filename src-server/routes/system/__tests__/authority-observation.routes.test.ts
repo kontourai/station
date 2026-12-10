@@ -282,9 +282,14 @@ async function createHarness(options?: {
       requesterPosition: 'unproven',
       source: 'same-origin',
     });
-    pairing.confirmRequest(pending.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      pending.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const { device, credential } = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -318,6 +323,7 @@ async function createHarness(options?: {
       pending.requestId,
       { kind: 'presented-credential' },
       { principalId: 'human:local:operator', kind: 'account' },
+      { matchNumber: pending.matchNumber, mayDeny: true },
     );
     const { device, credential } = pairing.exchange({
       offerId: offer.offerId,

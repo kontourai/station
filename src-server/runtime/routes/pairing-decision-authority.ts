@@ -44,26 +44,34 @@ interface PairingDecisionRequest {
 export function pairingDecisionAuthority(
   caller: PairingDecisionCaller,
   request: PairingDecisionRequest,
-): { approve: boolean; deny: boolean } {
-  if (caller.internal) return { approve: true, deny: true };
+): { approve: boolean; deny: boolean; numberEntry?: 'here' | 'passkey-page' } {
+  if (caller.internal)
+    return { approve: true, deny: true, numberEntry: 'here' };
   const scope = parsePairingScope(request.scope) ?? [];
   const promotes = scope.some(isProtectedPairingPromotionScope);
   if (caller.operatorSession) {
     // The passkey route answers only an ordinary device request and never
     // keeps a protected administration or consent scope. Deny has no kind rule
     // for a session.
+    const approve =
+      request.requireAccountBinding === true ||
+      (request.kind !== 'delegation' && !promotes);
     return {
-      approve:
-        request.requireAccountBinding === true ||
-        (request.kind !== 'delegation' && !promotes),
+      approve,
       deny: true,
+      ...(approve ? { numberEntry: 'passkey-page' } : {}),
     };
   }
   // A host-issued browser (or an owner device) never decides a delegation, in
   // either direction, and never keeps a protected promotion scope.
   const delegationRefused = caller.hostBrowser && request.kind === 'delegation';
   const deny = !delegationRefused;
-  if (request.requireAccountBinding) return { approve: deny, deny };
+  if (request.requireAccountBinding)
+    return {
+      approve: deny,
+      deny,
+      ...(deny ? { numberEntry: 'passkey-page' } : {}),
+    };
   if (delegationRefused || (caller.hostBrowser && promotes))
     return { approve: false, deny };
   // Full access or running commands is the operator's, a local grant's or an
@@ -75,5 +83,6 @@ export function pairingDecisionAuthority(
     caller.localGrant ||
     caller.ownerDevice ||
     caller.hostBrowser;
-  return { approve: !asksForExtras || mayKeepExtras, deny };
+  const approve = !asksForExtras || mayKeepExtras;
+  return { approve, deny, ...(approve ? { numberEntry: 'here' } : {}) };
 }

@@ -202,37 +202,29 @@ describe('remote Project sharing enable with operator passkey step-up (#4306)', 
       membership.close();
     });
 
-    const pair = (
-      name: string,
-      scope = PHONE_SCOPE,
-      homePossession = false,
-    ) => {
+    const pair = (name: string, scope = PHONE_SCOPE) => {
       const pairing = security.devicePairing;
       const offer = pairing.createOffer({
         endpoint: APP,
         scope,
-        ...(homePossession ? { homePossession: true } : {}),
       });
       const pending = pairing.requestPairing({
         offerId: offer.offerId,
         proof: offer.challenge,
         deviceName: name,
         requesterPosition: 'unproven',
-        source: homePossession ? 'same-origin' : 'pairing-code',
+        source: 'pairing-code',
       });
-      pairing.confirmRequest(pending.requestId, {
-        kind: homePossession ? 'local-grant' : 'presented-credential',
-      });
+      pairing.confirmRequest(
+        pending.requestId,
+        { kind: 'presented-credential' },
+        undefined,
+        { matchNumber: pending.matchNumber, mayDeny: true },
+      );
       return pairing.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,
         requestId: pending.requestId,
-        ...(homePossession
-          ? {
-              locality: 'home-possession',
-              mintKind: 'local-grant',
-            }
-          : {}),
       });
     };
     const pairPersonDevice = (login: string, name: string, scope: string) => {
@@ -251,6 +243,7 @@ describe('remote Project sharing enable with operator passkey step-up (#4306)', 
         pending.requestId,
         { kind: 'presented-credential' },
         { principalId: person.id, kind: 'verified-ingress' },
+        { matchNumber: pending.matchNumber, mayDeny: true },
       );
       return {
         person,
@@ -471,7 +464,12 @@ describe('remote Project sharing enable with operator passkey step-up (#4306)', 
 
   test('real Desktop credentials retain read access when People writes require an operator', async () => {
     const h = await setup();
-    const desktop = h.pair('Fixture Desktop', 'access:manage', true);
+    const desktop = h.security.devicePairing.mintDeviceSession({
+      endpoint: APP,
+      deviceName: 'Fixture Desktop',
+      locality: 'home-possession',
+      mintKind: 'local-grant',
+    });
     expect(
       h.security.devicePairing.isLocalGrantMintedCredential(desktop.credential),
     ).toBe(true);

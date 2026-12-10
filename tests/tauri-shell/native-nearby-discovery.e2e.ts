@@ -477,9 +477,13 @@ async function main() {
     await clickButton(driver, 'Request access');
     await driver.waitUntil(
       async () =>
-        (await driver.execute(() => document.body.textContent ?? '')).includes(
-          'Waiting for approval on',
-        ),
+        driver.execute(() => {
+          const number = document.querySelector('.match-number__value');
+          return (
+            Boolean(number?.getClientRects().length) &&
+            /^[0-9]{3} [0-9]{3}$/.test(number?.textContent ?? '')
+          );
+        }),
       {
         timeout: 30_000,
         timeoutMsg:
@@ -490,8 +494,10 @@ async function main() {
       remoteTraffic().every((entry) => !entry.authenticated),
       'No credential may reach the hinted origin before host approval',
     );
+    const requesterCapture = join(output, 'nearby-pending-access.png');
+    writeFileSync(requesterCapture, await driver.screenshot());
     console.log(
-      'NEARBY_NATIVE_APPROVAL_REQUIRED approve the one request on the owned remote host',
+      `NEARBY_NATIVE_APPROVAL_REQUIRED read the number in ${requesterCapture} and provide it to the owned remote fixture`,
     );
     await driver.waitUntil(
       async () =>
