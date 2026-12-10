@@ -56,6 +56,7 @@ import { NativeEngineInstall } from '../components/engine-install/NativeEngineIn
 import { PublicRegistryUpdateNotice } from '../components/engine-install/PublicRegistry';
 import { EngineSignInPanel } from '../components/engine-sign-in/EngineSignInPanel';
 import { hostLabel } from '../components/host-action/host-action-copy';
+import { InlineLink } from '../components/InlineLink';
 import { BrandIcon } from '../components/icons/BrandIcon';
 import { RefreshGlyph } from '../components/icons/Glyph';
 import {
@@ -587,8 +588,8 @@ export function AgentConnectionView({
     launchSettingsOn && form && hasConfigurableEngineProgram(form.type)
       ? engineProgramCommand(form.type)
       : null;
-  const programNotFound =
-    programCommand !== null && health?.label === 'Program not found';
+  const programMissing = health?.label === 'Program not found';
+  const programNotFound = programCommand !== null && programMissing;
   const [advancedChoice, setAdvancedChoice] = useState<{
     id: string;
     open: boolean;
@@ -813,6 +814,17 @@ export function AgentConnectionView({
                     devicePresentation={devicePresentation}
                   />
                 )}
+              {/* A saved program that cannot run is still reported with the preview
+                  off, but the field to change it is the preview's. */}
+              {programMissing && !launchSettingsOn && (
+                <p className="editor-help" role="note">
+                  To change the program, turn on{' '}
+                  <InlineLink to="/settings?view=feature-previews&highlight=feature-previews">
+                    Engine program and environment
+                  </InlineLink>{' '}
+                  in Feature previews.
+                </p>
+              )}
               <PublicRegistryUpdateNotice entry={registryEntry} />
               {(form.type === 'claude' || form.type === 'codex') && (
                 <EngineRunsThrough

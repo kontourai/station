@@ -1710,9 +1710,13 @@ not applied.
 The **Program** field and the **Environment** editor are a Feature Preview,
 **Engine program and environment** (`engine-launch-settings`), off by default.
 Turn it on in **Settings → Advanced → Feature previews**. Off, the engine page
-does not show them, a program or variable that was already saved stays in
-force, and saving one through the API or CLI needs the same permission as
-with the preview on.
+does not show them, and changing an engine's program through the API or CLI is
+refused with 404 `feature_preview_disabled`. A program or variable that was
+already saved stays in force, sending a saved program back unchanged is not a
+change, and environment writes keep their own rules. Changing a program or a
+code-affecting variable needs permission to run commands with the preview on or
+off. A missing saved program still shows **Program not found**, with install
+steps and a line pointing to the preview.
 
 On the engine page for Claude Code, Codex, Muse Code or GitHub Copilot SDK, open
 **Advanced → Program** and enter the full path to the executable on the

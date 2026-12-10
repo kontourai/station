@@ -195,10 +195,12 @@ export class FeaturePreviewRegistry {
       description:
         'Open a new chat draft from a link, and copy a link to a draft. You read the draft and press Start.',
     });
-    // UI-only: the engine page's Program field and Environment editor save
-    // through `PUT /api/connections/:id` and `PUT /config/app`, which keep
-    // their own command-authority checks whatever this choice is. Turning the
-    // preview off hides the controls; it does not loosen or skip a check.
+    // The engine page's Program field and Environment editor save through
+    // `PUT /api/connections/:id` and `PUT /config/app`. The UI reads this
+    // choice to show the controls, and those two routes (bound in
+    // `configureRuntimeRoutes`) read it to refuse a change to an engine's
+    // program while it is off. Their command-authority checks, and writes to
+    // an engine's environment, do not depend on it.
     this.rememberConsumer({
       id: 'engine-launch-settings',
       label: 'Engine program and environment',

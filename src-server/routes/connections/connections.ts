@@ -26,6 +26,7 @@ import {
   EngineProxyFormatError,
 } from '../../services/connections/engine-proxy-routing.js';
 import { ProviderCheckDestinationError } from '../../services/connections/provider-check-destination.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { boundFleetContributionManifest } from '../../services/inference/fleet-inference-service.js';
 import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
 import {
@@ -108,6 +109,11 @@ export function createConnectionRoutes(
     maySignIn?: (c: Context) => boolean;
     /** Whether the request's credential is still the one the boundary admitted. */
     requestCurrent?: (request: Request) => boolean;
+    /**
+     * The `engine-launch-settings` Feature Preview. Without it, a change to an
+     * engine's program is refused as the preview being off.
+     */
+    engineLaunchPreview?: FeaturePreviewSelector;
   } = {},
 ) {
   const app = new Hono();
@@ -460,6 +466,7 @@ export function createConnectionRoutes(
                 launchSettings?.type ?? id,
                 body.config,
                 launchSettings?.config,
+                options.engineLaunchPreview,
               );
               if (refused) return { refused };
             }

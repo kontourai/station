@@ -26,6 +26,7 @@ import { createConnectionServiceForTest } from '../../../services/connections/__
 import { browserCodeLoginManager } from '../../../services/connections/browser-code-login.js';
 import { ModelSelectionRequiredError } from '../../../services/connections/connection-service.js';
 import { deviceCodeLoginManager } from '../../../services/connections/device-code-login.js';
+import type { FeaturePreviewSelector } from '../../../services/feature-previews/feature-preview-registry.js';
 import { createLogger } from '../../../utils/logger.js';
 import { createConfigRoutes } from '../../system/config.js';
 import { createConnectionRoutes } from '../connections.js';
@@ -426,8 +427,25 @@ describe('Connection Routes', () => {
         }
         await next();
       });
-      app.route('/api/connections', createConnectionRoutes(service));
-      app.route('/config', createConfigRoutes(loader, logger));
+      // The `engine-launch-settings` Feature Preview, on unless a step turns it
+      // off. Both routes read it at each write.
+      const preview = { enabled: true };
+      const engineLaunchPreview: FeaturePreviewSelector = {
+        select: (branches) =>
+          preview.enabled ? branches.enabled() : branches.disabled(),
+      };
+      app.route(
+        '/api/connections',
+        createConnectionRoutes(service, { engineLaunchPreview }),
+      );
+      // Sixteen optional parameters sit between the logger and the preview.
+      const configArguments = [
+        loader,
+        logger,
+        ...Array.from({ length: 16 }, () => undefined),
+        engineLaunchPreview,
+      ] as unknown as Parameters<typeof createConfigRoutes>;
+      app.route('/config', createConfigRoutes(...configArguments));
       const routes = withOperatorPrincipal(app);
       const send = async (
         config: Record<string, unknown>,
@@ -741,7 +759,79 @@ describe('Connection Routes', () => {
           });
           const body = await json(response);
           expect(response.status, JSON.stringify(body)).toBe(200);
+          // Claude's bad saved program rode through the write untouched: it
+          // is not cleared by the other engine's save, and not rewritten.
+          const saved = JSON.parse(
+            readFileSync(join(home, 'config', 'app.json'), 'utf8'),
+          ).agentConnections;
+          expect(saved.claude.config.binaryPath).toBe('relative');
         }
+
+        // With the preview off, choosing a program is refused on both routes
+        // before anything else; a value sent back unchanged still passes; and
+        // the environment keeps its own checks, so a credential still saves.
+        await loader.updateAppConfig({
+          agentConnections: {
+            codex: {
+              enabled: false,
+              config: { binaryPath: program, env: { ENGINE_TOKEN: kept } },
+            },
+          },
+        });
+        preview.enabled = false;
+        const other = join(home, 'other-program.exe');
+        for (const [config, why] of [
+          [{ binaryPath: other, envConfigured: ['ENGINE_TOKEN'] }, 'change'],
+          [{ envConfigured: ['ENGINE_TOKEN'] }, 'clear'],
+        ] as const) {
+          const refused = await send(
+            config,
+            'exec',
+            404,
+            `${why} the program with the preview off`,
+          );
+          expect(refused).toMatchObject({
+            success: false,
+            code: 'feature_preview_disabled',
+            previewId: 'engine-launch-settings',
+            settingsPath:
+              '/settings?view=feature-previews&highlight=feature-previews',
+          });
+          expect(readDisk().binaryPath).toBe(program);
+          expect(readDisk().env).toEqual({ ENGINE_TOKEN: kept });
+        }
+        await send(
+          { binaryPath: program, envConfigured: ['ENGINE_TOKEN'] },
+          'device',
+          200,
+          'send the program back unchanged with the preview off',
+        );
+        await send(
+          {
+            binaryPath: program,
+            envConfigured: ['ENGINE_TOKEN'],
+            env: { OPENAI_API_KEY: added },
+          },
+          'device',
+          200,
+          'add a credential with the preview off',
+        );
+        expect(readDisk().env).toEqual({
+          ENGINE_TOKEN: kept,
+          OPENAI_API_KEY: added,
+        });
+        // Turned back on, the same change goes through to the command check.
+        preview.enabled = true;
+        const deniedOn = await send(
+          {
+            binaryPath: other,
+            envConfigured: ['ENGINE_TOKEN', 'OPENAI_API_KEY'],
+          },
+          'device',
+          403,
+          'change the program with the preview on, without command authority',
+        );
+        expect(deniedOn.code).toBe('command-not-granted');
         for (const value of [kept, added, replaced, edited, routing])
           expect(
             inspect(

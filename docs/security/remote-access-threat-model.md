@@ -1942,8 +1942,10 @@ sufficient, so the handlers narrow further (owner decision, 2026-09-23):
     also requires the caller to re-enter the values they want to keep. A
     program value sent back unchanged, including the empty value a read shows
     for an invalid saved path, is not a change and is kept as saved. The
-    `engine-launch-settings` Feature Preview only shows or hides the engine
-    page's controls; these routes refuse the same way with it on or off.
+    `engine-launch-settings` Feature Preview gates choosing a program (a
+    change answers 404 `feature_preview_disabled` while it is off); it grants
+    nothing, and the command check above applies the same way with it on or
+    off. Environment writes are not part of the preview.
   - `POST /acp/connections`, and `PUT /acp/connections/:id` when `command`,
     `args` or `cwd` change (an empty `args` or `cwd` is the same as none;
     renaming, toggling, listing, removing, reconnecting and checking are

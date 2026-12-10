@@ -119,6 +119,7 @@ import {
 import {
   assertEngineAllowedByManagedPolicy,
   managedEngineEnvironmentLocked,
+  managedEngineLaunchRefusal,
   managedEnginePrerequisites,
 } from '../../security/managed-engine-limits.js';
 import {
@@ -710,6 +711,15 @@ function launchedClaudeExecutable(
     throw new Error(claudeLauncherRefusal(resolution.resolved));
   if (resolution.reason === 'connection-override' && !resolution.spawnable)
     throw new Error(ENGINE_PROGRAM_UNAVAILABLE);
+  // A pinned program that cannot be spawned is never replaced by the bundled
+  // copy. A locked pin is also refused at the spawn (`managedClaudeLaunch`),
+  // but an unlocked one is not enforced there, so refuse here for both, with
+  // the spawn guard's own refusal.
+  if (resolution.reason === 'managed-pin' && !resolution.spawnable)
+    throw managedEngineLaunchRefusal(
+      'claude',
+      `the pinned executable ${resolution.resolved} could not be launched`,
+    );
   return resolution.launch === 'installed' ? resolution.spawnable : null;
 }
 

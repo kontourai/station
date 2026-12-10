@@ -12,7 +12,10 @@ import {
 } from '@kontourai/station-contracts/managed-policy';
 import { afterEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
-import { createClaudeEngineProcess } from '../../providers/adapters/claude-code-spawn.js';
+import {
+  createClaudeEngineProcess,
+  managedClaudeLaunch,
+} from '../../providers/adapters/claude-code-spawn.js';
 import { spawnCodexProcess } from '../../providers/adapters/codex-adapter-transport.js';
 import {
   createMuseProcess,
@@ -577,6 +580,38 @@ describe('merge rules', () => {
       );
     },
   );
+
+  // The SDK spawn guard refuses a Claude launch that is not the pinned
+  // program, but only for a locked pin. With an unlocked one the person's own
+  // program is the one handed to the SDK, and the guard must let it through.
+  describe('the Claude spawn guard', () => {
+    const own = {
+      command: '/home/me/bin/claude',
+      args: [] as string[],
+      env: {} as Record<string, string | undefined>,
+    };
+
+    test('an unlocked pin does not refuse the connection program', () => {
+      install({
+        instances: {
+          claude: { locked: false, binaryPath: '/opt/acme/claude' },
+        },
+      });
+      expect(managedClaudeLaunch(own).command).toBe('/home/me/bin/claude');
+    });
+
+    test('a locked pin refuses any other program, and admits the pinned one', () => {
+      install({
+        instances: { claude: { locked: true, binaryPath: '/opt/acme/claude' } },
+      });
+      expect(() => managedClaudeLaunch(own)).toThrow(
+        /pinned executable \/opt\/acme\/claude could not be launched/,
+      );
+      expect(
+        managedClaudeLaunch({ ...own, command: '/opt/acme/claude' }).command,
+      ).toBe('/opt/acme/claude');
+    });
+  });
 
   test('a locked pin overrides each field it sets and leaves the rest', () => {
     install({

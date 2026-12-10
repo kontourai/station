@@ -3851,7 +3851,11 @@ path starting with `~/`. Omit the field on a whole-connection save to clear
 it. A locked organization pin wins over the connection path, which wins over an
 unlocked pin, which wins over automatic discovery. A new path with bad syntax
 returns 400; sending back the value a read returned (including the empty value
-shown for an invalid saved path) is not a change. Changing the program of an
+shown for an invalid saved path) is not a change. While the
+`engine-launch-settings` Feature Preview is off, changing or clearing the
+program on either route returns 404 `feature_preview_disabled` with the preview
+id and its Settings path, and an unchanged value still passes; environment
+writes are not part of the preview. Changing the program of an
 engine with a locked pin returns 403 `managed_setting_locked`; an unlocked pin
 does not refuse it.
 

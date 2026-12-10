@@ -10,6 +10,10 @@ import {
 import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import {
+  parseManagedPolicyDocument,
+  summarizeManagedPolicy,
+} from '@kontourai/station-contracts/managed-policy';
 import type { ResolvedAgentToolServer } from '@kontourai/station-contracts/provider';
 import { AGENT_STATION_TOOLS_UNAVAILABLE_CODE } from '@kontourai/station-contracts/provider-failure';
 import * as childWorkload from '@kontourai/station-shared/child-workload';
@@ -25,6 +29,7 @@ import {
 import { scenarios as deliveryScenarios } from '../../../scripts/engine-delivery-probes.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { selectCredentialFromSettings } from '../../routes/connections/app-home.js';
+import { installManagedEngineLimits } from '../../security/managed-engine-limits.js';
 import { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
 import { createSessionAgentResolver } from '../../services/orchestration/session-agent-resolution.js';
 import { withSessionToolRestriction } from '../../services/orchestration/session-tool-restriction.js';
@@ -12691,6 +12696,23 @@ echo '{"loggedIn":true}'
   describe('#1551 installed Claude Code executable', () => {
     const INSTALLED = '/Users/example/.local/bin/claude';
 
+    /** A managed policy that pins Claude's program, until the test ends. */
+    function pinClaude(locked: boolean, binaryPath: string) {
+      const policy = parseManagedPolicyDocument({
+        schemaVersion: 1,
+        organization: 'Acme',
+        limits: {
+          engines: { instances: { claude: { locked, binaryPath } } },
+        },
+      });
+      if (!policy.ok) throw new Error(JSON.stringify(policy.problems));
+      installManagedEngineLimits({
+        document: policy.document,
+        summary: summarizeManagedPolicy(policy.document),
+      });
+      onTestFinished(() => installManagedEngineLimits(null));
+    }
+
     /** A `claude --version` result, exactly as the CLI prints it. */
     function versionResult(version: string) {
       return { stdout: `${version} (Claude Code)\n`, stderr: '', code: 0 };
@@ -12845,6 +12867,66 @@ echo '{"loggedIn":true}'
       expect(detected?.[0]?.description).toMatch(
         /Station can't launch a \.cmd launcher/,
       );
+    });
+
+    // A pin that cannot be launched is never answered with the bundled copy,
+    // locked or not: readiness says sessions do not start, so a start must
+    // not quietly run something else.
+    test.each([
+      ['an unlocked', false],
+      ['a locked', true],
+    ])(
+      '%s pin to a program that is missing refuses the start',
+      async (_kind, locked) => {
+        const pinned = join(tmpdir(), 'claude-pinned.exe');
+        pinClaude(locked, pinned);
+        const findBinary = vi.fn(async () => null);
+        const adapter = new ClaudeAdapter({
+          findBinary,
+          readBundledVersion: () => '2.1.224',
+        });
+        await expect(
+          adapter.startSession({
+            provider: 'claude',
+            threadId: 'thread-missing-pin',
+            cwd: '/workspace/project',
+            modelId: 'claude-sonnet-4-6',
+          }),
+        ).rejects.toThrow(
+          /pinned executable .*claude-pinned\.exe.* could not be launched/,
+        );
+        expect(findBinary).toHaveBeenCalledWith(pinned);
+        expect(findBinary).not.toHaveBeenCalledWith('claude');
+        expect(mockQuery).not.toHaveBeenCalled();
+      },
+    );
+
+    test('an unlocked pin does not stop the connection program from launching', async () => {
+      const selected = join(tmpdir(), 'claude-selected.exe');
+      pinClaude(false, join(tmpdir(), 'claude-pinned.exe'));
+      const findBinary = vi.fn(async (command: string) =>
+        command === selected ? selected : null,
+      );
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter({
+        getConnectionLaunch: async () => ({
+          binaryPath: selected,
+          env: undefined,
+          args: [],
+        }),
+        findBinary,
+        readBundledVersion: () => '2.1.224',
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-unlocked-pin-own-program',
+        cwd: '/workspace/project',
+        modelId: 'claude-sonnet-4-6',
+      });
+      expect(mockQuery.mock.calls[0][0].options).toMatchObject({
+        pathToClaudeCodeExecutable: selected,
+      });
+      await adapter.stopSession('thread-unlocked-pin-own-program');
     });
 
     test('a proxy route that cannot resolve leaves readiness reading "missing", not throwing', async () => {

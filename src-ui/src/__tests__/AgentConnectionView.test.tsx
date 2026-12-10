@@ -3246,8 +3246,29 @@ describe('AgentConnectionView', () => {
         expect(Boolean(screen.queryByLabelText('Program'))).toBe(
           !offersInstall,
         );
+        // With the preview off the page still says the program is missing, and
+        // points at the preview that holds the field to change it.
+        const hint = screen.queryByText(/To change the program, turn on/);
+        expect(Boolean(hint)).toBe(offersInstall);
+        if (offersInstall) {
+          const link = screen.getByRole('link', {
+            name: 'Engine program and environment',
+          });
+          expect(link.getAttribute('href')).toBe(
+            '/settings?view=feature-previews&highlight=feature-previews',
+          );
+        }
       },
     );
+
+    test('a healthy engine with the preview off has no hint about the program', async () => {
+      featurePreviews = [];
+      connectionQueryData = DEFAULT_AGENT_CONNECTIONS[0];
+      await render(
+        <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+      );
+      expect(screen.queryByText(/To change the program, turn on/)).toBeNull();
+    });
 
     test('Environment replaces a credential while preserving the other saved names', async () => {
       connectionQueryData = {

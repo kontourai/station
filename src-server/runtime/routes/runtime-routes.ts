@@ -12217,11 +12217,21 @@ export function configureRuntimeRoutes(
       connectionService: context.connectionService,
     }),
   );
+  // The same definition the registry's constructor offers, bound here for the
+  // two routes that save an engine's program. Only choosing a program is the
+  // preview's; their command-authority checks apply whether it is on or off.
+  const engineLaunchSettingsPreview = context.featurePreviews.bind({
+    id: 'engine-launch-settings',
+    label: 'Engine program and environment',
+    description:
+      'On the engine page, choose the program an engine starts and, for Claude Code and Codex, add write-only environment variables. Changing either needs permission to run commands.',
+  });
   context.app.route(
     '/api/connections',
     createConnectionRoutes(context.connectionService, {
       applyConfigurationMutation: context.applyAgentConfigurationMutation,
       requestCurrent: isRequestPrincipalCurrent,
+      engineLaunchPreview: engineLaunchSettingsPreview,
     }),
   );
   context.app.route(
@@ -14270,6 +14280,7 @@ export function configureRuntimeRoutes(
         listConnections: () =>
           context.providerService.listProviderConnections(),
       },
+      engineLaunchSettingsPreview,
     ),
   );
   context.app.route(
