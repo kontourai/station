@@ -223,15 +223,31 @@ final class StationRuntimeSmokeTests: XCTestCase {
         }
     }
 
-    /// WKWebView's input accessory bar closes the keyboard; without one the
-    /// keyboard stays and the next hittability check says so.
+    /// Closes the keyboard so controls below it can be tapped again. A fresh
+    /// simulator's first keyboard shows a one-time slide-to-type introduction
+    /// over itself, so that goes first. WKWebView's Previous/Next/Done
+    /// accessory bar is not always exposed as a toolbar, so Done is looked up
+    /// as any button; failing that, a tap above the keyboard blurs the field.
+    /// If the keyboard still stays, the next hittability check says so.
     private func dismissKeyboardIfPresent(in app: XCUIApplication) {
         guard app.keyboards.count > 0 else { return }
-        let done = app.toolbars.buttons["Done"]
-        if done.exists && done.isHittable {
-            done.tap()
-            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 2)
+        let intro = app.otherElements["UIContinuousPathIntroductionView"]
+            .buttons["Continue"]
+        if intro.exists && intro.isHittable {
+            intro.tap()
         }
+        let toolbarDone = app.toolbars.buttons["Done"]
+        let accessoryDone = app.buttons.matching(
+            NSPredicate(format: "label == %@", "Done")
+        ).firstMatch
+        if toolbarDone.exists && toolbarDone.isHittable {
+            toolbarDone.tap()
+        } else if accessoryDone.exists && accessoryDone.isHittable {
+            accessoryDone.tap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        }
+        _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 2)
     }
 
     /// The welcome is taller than the screen, so a control below the fold is
