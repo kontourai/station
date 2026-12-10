@@ -1444,7 +1444,7 @@ Plugins declare permissions in `plugin.json`. The server enforces them at instal
 | Tier | Behavior | Permissions |
 |------|----------|-------------|
 | `passive` | Auto-granted on install, no prompt | `navigation.dock` |
-| `active` | Requires user consent | `network.fetch`, `agents.invoke`, `tools.invoke`, `ui.confirm`, `layout.primaryChat` |
+| `active` | Requires user consent | `network.fetch`, `agents.invoke`, `tools.invoke`, `ui.confirm`, `layout.primaryChat`, `standing-agents.templates.register` |
 | `trusted` | Requires approval on a separate Station host page | `providers.register`, `system.config`, `plugin.server`, `events.subscribe`, `events.read-payload`, `chat.channels.register`, `automations.triggers.register` |
 
 ### Declaring Permissions
