@@ -1,4 +1,3 @@
-import type { ThreadToolResultRow } from '@kontourai/station-contracts/session-inventory';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import {
   SessionInventoryRequestError,
@@ -45,8 +44,8 @@ export function ChatUsageInventory({
     return <Skeleton variant="line" aria-label="Reading tool call outcomes" />;
   const execution = inventory.data?.group;
   if (!execution?.count) return null;
-  const results = execution.items.filter(
-    (item): item is ThreadToolResultRow => item.kind === 'thread-tool-result',
+  const results = execution.items.flatMap((item) =>
+    item.kind === 'thread-tool-result' ? [item.terminalStatus] : [],
   );
   const countsArePartial =
     execution.count.kind === 'at-least' || Boolean(execution.continuation);
@@ -59,9 +58,7 @@ export function ChatUsageInventory({
       </h4>
       <dl className="chat-details-usage__totals">
         {outcomes.map(([status, label]) => {
-          const count = results.filter(
-            ({ terminalStatus }) => terminalStatus === status,
-          ).length;
+          const count = results.filter((result) => result === status).length;
           return (
             <div key={status}>
               <dt>{label}</dt>
