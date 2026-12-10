@@ -193,7 +193,7 @@ test('a crashed Chat pane names the conversation, shows the error, and goes back
   // The raw details sit inside the failure card, under its actions.
   expect(
     within(failure)
-      .getByRole('button', { name: 'Retry' })
+      .getByRole('button', { name: 'Close this chat' })
       .closest('.workspace-pane-failure__card')
       ?.querySelector('details'),
   ).not.toBeNull();

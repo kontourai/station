@@ -353,8 +353,14 @@ function AccountCard({
           engineOn &&
           (canManage ? (
             <AccountLimits
-              warningId={JSON.stringify(['allowance', connectionId, ref])}
+              warningId={JSON.stringify([
+                'allowance',
+                connectionId,
+                ref,
+                account.namespace,
+              ])}
               accountName={`${engineName} · ${account.label}`}
+              allowRetainedReading={allowance?.enabled !== false}
               usage={usage}
               now={now}
             />
@@ -415,24 +421,31 @@ function AccountCard({
 function AccountLimits({
   warningId,
   accountName,
+  allowRetainedReading,
   usage,
   now,
 }: {
   warningId: string;
   accountName: string;
+  allowRetainedReading: boolean;
   usage: ReturnType<typeof useEngineAccountUsageQuery>;
   now: number;
 }) {
   const failure = useRetainedReadFailure(usage, { held: true });
   const current = usage.data?.status === 'ok' ? usage.data : undefined;
   const unknown = usage.data?.status === 'unknown' ? usage.data : undefined;
-  const lastReading = failure
-    ? failure.retryable && current?.windows.length
-      ? current
-      : undefined
-    : unknown?.history?.observations.findLast(
-        (reading) => reading.status === 'ok' && reading.windows.length > 0,
-      );
+  // History contains no source marker to distinguish private provider reads
+  // from official engine reads after the account's provider choice is off.
+  const previousObservation = unknown?.history?.observations
+    .filter((reading) => reading.status === 'ok' && reading.windows.length > 0)
+    .at(-1);
+  const retainedQueryReading =
+    failure?.retryable && current?.windows.length ? current : undefined;
+  const lastReading = allowRetainedReading
+    ? failure
+      ? retainedQueryReading
+      : previousObservation
+    : undefined;
   const exhausted = !failure && current?.exhausted;
   const reason = failure?.detail ?? unknown?.reason;
   const warningLabel = lastReading
@@ -463,7 +476,7 @@ function AccountLimits({
               ])
             : JSON.stringify(['unavailable', reason, lastReading?.fetchedAt]),
         }
-      : usage.isSuccess
+      : usage.isSuccess || failure
         ? null
         : undefined,
   );
@@ -485,6 +498,7 @@ function AccountLimits({
             retrying={usage.isFetching}
           >
             Couldn’t refresh the allowance.
+            {reason && <span> {reason}</span>}
           </WarningNote>
         )}
         <p className="engine-account-card__note">

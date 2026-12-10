@@ -133,12 +133,6 @@ export class FeaturePreviewRegistry {
         'See connection health and available activity for this Station and its enrolled execution hosts.',
     });
     this.rememberConsumer({
-      id: 'hidden-warnings',
-      label: 'Hide warnings until they change',
-      description:
-        'Hide allowance warnings on this device until their condition changes. Show them again from Notifications settings.',
-    });
-    this.rememberConsumer({
       id: 'chat-workspace',
       label: 'Chat workspace',
       description:

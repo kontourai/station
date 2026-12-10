@@ -609,7 +609,10 @@ test.each([
 /** An account page that has opted into the provider's allowance reading. */
 async function renderOptedInAccount(
   engineOn: boolean,
-  warningScenario?: { readUsage: () => EngineAccountUsage },
+  warningScenario?: {
+    readUsage: () => EngineAccountUsage;
+    providerAllowanceEnabled?: boolean;
+  },
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -660,7 +663,7 @@ async function renderOptedInAccount(
                   accountKey: 'b'.repeat(64),
                   notice: 'Station reads this from an undocumented endpoint.',
                   noticeRevision: '1',
-                  enabled: true,
+                  enabled: warningScenario?.providerAllowanceEnabled ?? true,
                 },
               },
               {
@@ -726,13 +729,21 @@ test('a hidden allowance warning survives the same fact and remount, then return
     windows: [{ id: 'weekly', label: 'Weekly limit', usedPercent: 73 }],
   };
   let reason = 'The provider is temporarily unavailable.';
+  let checkedAt = Date.parse('2026-12-01T09:00:00Z');
   const page = await renderOptedInAccount(true, {
-    readUsage: () => ({
-      status: 'unknown',
-      fetchedAt: new Date().toISOString(),
-      reason,
-      history: { status: 'ok', retentionDays: 30, observations: [oldReading] },
-    }),
+    readUsage: () => {
+      checkedAt += 1000;
+      return {
+        status: 'unknown',
+        fetchedAt: new Date(checkedAt).toISOString(),
+        reason,
+        history: {
+          status: 'ok',
+          retentionDays: 30,
+          observations: [oldReading],
+        },
+      };
+    },
   });
   const warning = 'Couldn’t refresh the allowance.';
   const hide = 'Hide until it changes';
@@ -783,6 +794,36 @@ test('a hidden allowance warning survives the same fact and remount, then return
     cleanup();
     page.client.clear();
     window.localStorage.clear();
+  }
+});
+
+test('an account with private allowance off does not substitute unclassified history', async () => {
+  const page = await renderOptedInAccount(true, {
+    providerAllowanceEnabled: false,
+    readUsage: () => ({
+      status: 'unknown',
+      fetchedAt: '2026-12-01T09:00:00Z',
+      reason: 'The engine did not report its allowance.',
+      history: {
+        status: 'ok',
+        retentionDays: 30,
+        observations: [
+          {
+            fetchedAt: '2026-12-01T08:00:00Z',
+            status: 'ok',
+            windows: [{ id: 'weekly', label: 'Weekly limit', usedPercent: 73 }],
+          },
+        ],
+      },
+    }),
+  });
+  try {
+    expect(await screen.findByText('Not visible to Station.')).toBeTruthy();
+    expect(screen.queryByText('27% left')).toBeNull();
+    expect(screen.queryByText(/Last reading/)).toBeNull();
+  } finally {
+    cleanup();
+    page.client.clear();
   }
 });
 

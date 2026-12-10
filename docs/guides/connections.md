@@ -250,10 +250,12 @@ access. Refused starts retain their reason; after a transport failure, check
 status before starting again because the server may still be running the login.
 
 **Allowance** shows limits reported by the Codex or Muse engine for the
-selected account, or **Limits unknown** if the engine supplies no quota windows
-or Station has no official reading. Selecting the default account leaves the
-active profile in use for runs. Existing allowance history is shown where
-available. See
+selected account. If a refresh fails, Station can show the last available
+reading with its age. When no reading is available, the account page shows
+**Not visible to Station**. Turning off a private provider reading also stops
+the account card from substituting readings from its allowance history.
+Selecting the default account leaves the active profile in use for runs.
+See
 [Provider honesty](../decisions/provider-honesty.md).
 
 The operator can turn on **Show allowance from Anthropic** for a Claude
