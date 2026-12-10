@@ -49,6 +49,7 @@ function response(data: unknown, status = 200) {
 const job = {
   name: 'daily-repo-digest',
   provider: 'built-in',
+  unattendedPrincipal: { kind: 'scheduled-job', jobId: 'replacement-job' },
   enabled: true,
   agent: 'release-helper',
   schedule: { kind: 'cron', expr: '0 8 * * 1-5', timezone: 'America/Denver' },
@@ -225,6 +226,13 @@ test.each([
       retryEligible: false,
       metadata: { durationSecs: 3, legacyLogId: 'cached-run' },
     };
+    const kept = {
+      ...cached,
+      runId: 'schedule:built-in:daily-repo-digest:kept-run',
+      status: 'failed',
+      failureMessage: 'The deleted automation had a run failure.',
+      metadata: { jobId: 'deleted-job', legacyLogId: 'kept-run' },
+    };
     const unexpected: string[] = [];
     let runReads = 0;
     const client = new QueryClient({
@@ -274,7 +282,7 @@ test.each([
           runReads += 1;
           if (runReads === 2)
             return response({ success: false, error: 'Refresh refused' }, 503);
-          return response({ success: true, data: [cached] });
+          return response({ success: true, data: [cached, kept] });
         }
         const request = `${method} ${url.href}`;
         unexpected.push(request);
@@ -295,6 +303,12 @@ test.each([
           ? screen.getByRole('table')
           : screen.getByRole('list', { name: 'Runs' });
       await waitFor(() => expect(cachedRuns()).toBeTruthy());
+      expect(
+        within(cachedRuns()).queryByText(
+          'The deleted automation had a run failure.',
+        ),
+      ).toBeNull();
+      expect(screen.getByText('It worked')).toBeTruthy();
       expect(document.querySelector('.held-read-note')).toBeNull();
       // A refresh is refused: the cached run stays, under the one held note.
       await act(async () => {

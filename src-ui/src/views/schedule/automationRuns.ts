@@ -69,7 +69,7 @@ function runConversationId(run: RunSummary): string | undefined {
  */
 export function automationRuns(
   runs: readonly RunSummary[],
-  job: Pick<SchedulerJob, 'name' | 'provider'>,
+  job: Pick<SchedulerJob, 'name' | 'provider' | 'unattendedPrincipal'>,
   limit = AUTOMATION_PAGE_RUNS,
 ): AutomationRun[] {
   // Group the attempts of each occurrence first. The scheduler gives every
@@ -81,7 +81,9 @@ export function automationRuns(
     if (
       run.source !== 'schedule' ||
       run.sourceId !== job.name ||
-      run.providerId !== job.provider
+      run.providerId !== job.provider ||
+      (typeof run.metadata?.jobId === 'string' &&
+        run.metadata.jobId !== job.unattendedPrincipal?.jobId)
     )
       continue;
     const occurrence = occurrenceOf(run);

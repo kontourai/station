@@ -229,6 +229,7 @@ export function AutomationRunsSection({
           <JobDetail
             name={job.name}
             providerId={job.provider}
+            currentJobId={job.unattendedPrincipal?.jobId}
             autoOpenRun={runTarget}
             showHistoryNotice={false}
             linkArrival={linkArrival}

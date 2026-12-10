@@ -116,12 +116,14 @@ export function JobDetail({
   autoOpenRun,
   providerId,
   showHistoryNotice = true,
+  currentJobId,
   historyJobId,
   linkArrival,
 }: {
   name: string;
   autoOpenRun?: string | null;
   providerId?: string;
+  currentJobId?: string;
   historyJobId?: string;
   /**
    * Draw the history's loading and failure notice beside the table. A caller
@@ -150,9 +152,12 @@ export function JobDetail({
           run.source === 'schedule' &&
           run.sourceId === name &&
           (!providerId || run.providerId === providerId) &&
-          (!historyJobId || run.metadata?.jobId === historyJobId),
+          (!historyJobId || run.metadata?.jobId === historyJobId) &&
+          (!currentJobId ||
+            typeof run.metadata?.jobId !== 'string' ||
+            run.metadata.jobId === currentJobId),
       ),
-    [name, providerId, historyJobId, runs],
+    [name, providerId, currentJobId, historyJobId, runs],
   );
   const reversedRuns = useMemo(
     () => [...scheduleRuns].reverse(),
@@ -161,6 +166,7 @@ export function JobDetail({
   const thisJob = jobs.find(
     (job) =>
       job.name === name &&
+      (!providerId || job.provider === providerId) &&
       (!historyJobId || job.unattendedPrincipal?.jobId === historyJobId),
   );
   const monitor = thisJob?.monitor;
