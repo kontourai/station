@@ -32,7 +32,7 @@ const fixture = `
   ];
   createRoot(document.getElementById('root')).render(
     <ChatWorkspacePreviewContext.Provider value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}>
-    <main style={{ maxWidth: '300px', marginInline: 'auto' }}>
+    <main style={{ maxWidth: '250px', marginInline: 'auto' }}>
       <ApprovalSheetProvider requests={requests} reviewInPlace onApprove={async () => 'answered'}>
         <MessageContent contentParts={[...earlier, ...requests]} textContent="" chatFontSize={16}
           showReasoning={false} showToolDetails={false} isStreamingMessage={false}
@@ -61,17 +61,18 @@ test('a grouped approval fits the phone, with one inline decision and reachable 
     });
     await allow.waitFor();
     expect(await allow.count()).toBe(1);
-    const label = await group.locator('.tool-call-batch__label').boundingBox();
+    const glyph = await group
+      .locator('.tool-call-batch__summary > .tool-call__glyph')
+      .boundingBox();
     const chevron = await group
       .locator('.tool-call-batch__chevron')
       .boundingBox();
     const row = await group.locator('.tool-call-batch__summary').boundingBox();
-    expect(label).not.toBeNull();
+    expect(glyph).not.toBeNull();
     expect(chevron).not.toBeNull();
     expect(row).not.toBeNull();
     expect(row!.x + row!.width - chevron!.x - chevron!.width).toBeLessThan(10);
-    expect(chevron!.y).toBeLessThan(label!.y + label!.height);
-    expect(chevron!.y + chevron!.height).toBeGreaterThan(label!.y);
+    expect(Math.abs(chevron!.y - glyph!.y)).toBeLessThan(5);
     for (const control of [
       review,
       allow,
@@ -87,7 +88,9 @@ test('a grouped approval fits the phone, with one inline decision and reachable 
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(390);
     }
-    const input = group.getByText(/path-first-longlong/);
+    const input = group
+      .locator('.tool-call__code')
+      .filter({ hasText: /path-first-longlong/ });
     expect(
       await input.evaluate((node) => node.scrollWidth - node.clientWidth),
     ).toBeLessThanOrEqual(1);
