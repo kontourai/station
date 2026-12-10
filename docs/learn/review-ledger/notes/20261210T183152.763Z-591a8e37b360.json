@@ -1,10 +1,10 @@
 {
-  "revision": "f77adec3fe749d8aba3e51c3b88806c8fc75f954",
+  "revision": "e2c900c7bf313fd83e3c5d18d815fc65db0cf4cc",
 
   "notes": [
     {"path":"docs/design/chat-composer.md","note":"Reviewed the device-settings contract delta. Show estimated costs participates in device preference reset. Composer settings and layout controls keep their existing definitions and scope.","inputs":["docs/design/chat-composer.md","packages/contracts/src/device-settings.ts"]},
 
-    {"path":"docs/design/placement.md","note":"Checked the device settings and reset lists. Region arrangement and layout panels remain direct-manipulation records outside preference reset. The estimated-cost visibility switch joins the resettable preference list.","inputs":["docs/design/placement.md","packages/contracts/src/device-settings.ts"]},
+    {"path":"docs/design/placement.md","note":"Checked the device settings and reset lists. Region arrangement and panel placement within a Layout stay outside preference reset. The estimated-cost visibility switch joins the resettable preference list.","inputs":["docs/design/placement.md","packages/contracts/src/device-settings.ts"]},
 
     {"path":"docs/design/settings-launch-triage.md","note":"Checked Show estimated costs against the device preference registry and buildDeviceResetPlan. Its device scope and default are unchanged. Restore device defaults now includes the switch when it is off.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/device-settings.ts"]},
 
@@ -12,10 +12,10 @@
 
     {"path":"docs/guides/starter-work.md","note":"Reviewed the device settings and reset change against the Starter Work prerequisites. The Developer tools setting and the Task capabilities preview still control the documented entry points.","inputs":["docs/guides/starter-work.md","packages/contracts/src/device-settings.ts"]},
 
-    {"path":"docs/guides/feature-previews.md","note":"Checked the constructor-owned Usage views entry and MonitoringView consumer. The catalog still offers the same default-off ID and the UI reads the live choice at the usage entry point. Catalog position changes.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+    {"path":"docs/guides/feature-previews.md","note":"Checked the constructor-owned Usage views entry and MonitoringView consumer. The catalog still offers the same default-off ID and the UI reads the live choice at the usage entry point. Catalog position changes.","inputs":["docs/guides/feature-previews.md","src-server/services/feature-previews/feature-preview-registry.ts","docs/user/settings.md"]},
 
     {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the offered Usage views ID, default and Monitoring entry point against the preview inventory guidance. Catalog position changes while feature availability and its device-local saved views remain consistent with the plan.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
 
-    {"path":"docs/user/settings.md","note":"Traced the Usage views catalog choice to MonitoringView and the device cost switch through PREFERENCE_DEVICE_KEYS and buildDeviceResetPlan into the device store reset. The published registry retains device scope and reset restores the true default.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts","src-server/services/feature-previews/feature-preview-registry.ts"]}
+    {"path":"docs/user/settings.md","note":"Traced the Usage views catalog choice to MonitoringView and the device cost switch through PREFERENCE_DEVICE_KEYS and buildDeviceResetPlan into the device store reset. The published registry retains device scope and reset restores the true default.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts","packages/contracts/src/device-settings.ts"]}
   ]
 }
