@@ -81,14 +81,15 @@ export {
   encodeDevicePairingPayload,
   exchangeDevicePairing,
   isTransportFailure,
+  knownOperatorCli,
   loadPendingExchange,
   observePendingPairingApproval,
+  PENDING_EXCHANGE_CHANGE_EVENT,
   requestCurrentStationAccess,
   requestDevicePairing,
   retirePendingExchangeAfterReview,
   savePendingExchange,
   setNativePairingExchangeTransport,
-  stationAddressForDisplay,
 } from './core/devicePairing';
 export type {
   EndpointCompatibility,
@@ -132,6 +133,10 @@ export {
   parsePairingDeepLink,
   readPairingCode,
 } from './core/pairingDeepLink';
+export {
+  describeAccessRequestFailure,
+  stationAddressForDisplay,
+} from './core/pairingFailureCopy';
 export type {
   CompletePaired,
   CompletePendingPairingOptions,
@@ -230,6 +235,9 @@ export {
   describeDeviceGrant,
   elevatedLabels,
   keptScopeForApproval,
+  MatchNumber,
+  MatchNumberApprovalLocations,
+  MatchNumberField,
   RequestedScopeChecklist,
   requestedScopeTokens,
 } from './react/RequestedAccess';

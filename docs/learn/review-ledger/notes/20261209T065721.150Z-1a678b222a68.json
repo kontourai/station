@@ -1,0 +1,17 @@
+{
+  "revision": "23bb854bd1c4ce4c6f9a81147755941ed0ee80f7",
+
+  "notes": [
+    {"path":"docs/learn/media/project-with-task.png","note":"Isolated built Station server and UI. Created the sample Project and Task through the shipped HTTP APIs, opened Tasks, expanded Backlog and observed the stored Task. Captured at 1440px in dark theme. Used a synthetic Station name and substituted the account display name in the browser status response. This frame records saved work and navigation. Dispatch and external providers were outside the capture.","inputs":["docs/learn/media/project-with-task.png","tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Isolated built Station UI with real Hono, OrchestrationService and SQLite behind a controlled fixture. Opened the fixture request through Notifications and checked Deny, Approve once and Close. Used a synthetic Station name and substituted the account display name in the browser status response. The capture stops before any decision.","inputs":["docs/learn/media/inspect-request.png","src-server/routes/orchestration/attention.ts","src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"9.92-second silent Chromium recording from an isolated built Station UI and the exact-request fixture. The clip opens Notifications, inspects the fixture request, expands its identity and closes it. The fixture recorded zero effects. Used a synthetic Station name and substituted the account display name in the browser status response.","inputs":["docs/learn/media/inspect-request.webm","src-server/routes/orchestration/attention.ts","src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the updated saved Task and request inspector images against the walkthrough. The new images show the current chrome and the clip follows the exact open, expand and close sequence with no decision.","inputs":["docs/learn/walkthroughs.md","docs/learn/media.json#/captures/0","docs/learn/media.json#/captures/3","docs/learn/media.json#/captures/4","docs/learn/media/inspect-request.png","docs/learn/media/inspect-request.webm","docs/learn/media/project-with-task.png"]},
+
+    {"path":"docs/design/outside-agent-mcp.md","note":"Reviewed the linked R2b evidence update. It recaptures the existing isolated registrar review while the protocol, visible target, and release guard stay as designed.","inputs":["docs/design/outside-agent-mcp.md","docs/design/outside-agent-mcp-r2b-evidence.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked cited media after regenerating the saved Backlog Task and request inspection. The current visuals support the stated persisted Task and inspection-without-decision claims.","inputs":["docs/guides/starter-work.md","docs/learn/media.json","docs/learn/media.json#/captures/0","docs/learn/media.json#/captures/3","docs/learn/media.json#/captures/4","docs/learn/media/inspect-request.png","docs/learn/media/inspect-request.webm","docs/learn/media/project-with-task.png"]}
+  ]
+}

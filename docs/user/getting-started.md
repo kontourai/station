@@ -223,7 +223,8 @@ nearby** on the computer, then choose **Find nearby Stations** on the native pho
 app (on the welcome screen it is under **More ways to connect**). Discovery is
 off by default and shows names and local addresses without
 granting access. Select the intended computer, confirm the exact address and any
-unencrypted HTTP warning, request access, and approve on the computer. Android
+unencrypted HTTP warning and request access. On the computer, review the request
+and type the six digits shown on the phone. Android
 versions before Android 14 offer QR and manual address entry instead. Browser
 clients do not browse the local network. Choose **Enter Station address** to
 type an address when discovery is unavailable or finds nothing.
@@ -255,8 +256,9 @@ this browser.
 
 A browser opened with the host's one-time sign-in link can create invitations
 and manage paired devices. Choose Read-only, Standard or Full device access
-before creating the invitation;
-anyone holding it can pair once before it expires, without another approval.
+before creating the invitation. When the phone requests access, review the
+device and type the six digits shown on the phone. The same approval applies
+when you make the Station reachable on your tailnet.
 Cancel an unused invitation to prevent it being redeemed. Revoking a paired
 device removes access it already received.
 
@@ -1775,13 +1777,33 @@ and its branch until you discard them. Open the chat's details and choose
 changes that are not committed, commits that are not on the branch the
 worktree started from, and files Git ignores, such as build output and local
 settings. Discarding removes the folder and the branch, and the chat cannot
-continue afterwards. Station does not discard while a turn is running in the
+continue afterwards. If you already deleted the folder, **Discard** can clear
+Git's record of it and remove the branch. Station cannot tell whether the
+missing folder held uncommitted changes. If you already removed the folder,
+Git's record, and the branch, Discard says there is nothing left to remove.
+Once Station records a discard, the Workspace row shows **Worktree discarded**
+and the composer says the chat cannot continue. The removed folder's path is
+no longer available to copy. Station does not discard while a turn is running in the
 worktree or while another folder has its branch checked out. If a discard
 cannot finish, for example because a file in the folder is open in another
 program, Station says what to check and the row reads **Discard did not
 finish**. If part of the folder is left behind, Station shows you its path:
 delete that folder yourself, then discard again. Station does not delete a
 folder it can no longer check with Git.
+
+Git can keep submodule repositories for a worktree even after you
+deinitialize the submodules or delete the worktree folder. Station keeps
+those repositories and blocks the discard until you remove the worktree
+with Git. Before doing so, check the submodules for uncommitted changes,
+local branches, unpushed commits, and stashes. Save anything you need outside the worktree.
+When you are ready to remove the folder and its submodule repositories, run
+the following from a terminal, using your repository and worktree paths.
+
+```bash
+git -C "/path/to/repository" worktree remove --force "/path/to/worktree"
+```
+
+Open **Discard** again to remove the chat's branch and record the discard.
 
 You can also open **Project settings → Chat workspace → Kept worktrees** to
 open a chat or discard its worktree. Other linked checkouts leave out Project

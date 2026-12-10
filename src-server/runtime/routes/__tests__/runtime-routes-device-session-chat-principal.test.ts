@@ -64,6 +64,7 @@ import {
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
   pairingScopePresetString,
 } from '@kontourai/station-contracts/environment-security';
+import { INPUT_REQUEST_SCHEMA } from '@kontourai/station-contracts/input-request';
 import type { LocalAccountView } from '@kontourai/station-contracts/local-accounts';
 import {
   humanPrincipal,
@@ -323,10 +324,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       source: 'tailnet',
       requester: { provider: 'tailscale-serve', login: 'owner@github' },
     });
-    pairing.confirmRequest(
-      request.requestId,
-      homePossession ? { kind: 'local-grant' } : operatorApproval,
-    );
+    pairing.confirmRequest(request.requestId, operatorApproval, undefined, {
+      matchNumber: request.matchNumber,
+      mayDeny: true,
+    });
     const paired = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -755,6 +756,12 @@ describe('device-session chat principal resolution over the REAL auth path (stat
                 orchestration!.readableEngineStartWaits.bind(orchestration),
               canUserReadSession:
                 orchestration!.canUserReadSession.bind(orchestration),
+              canUserMutateSession:
+                orchestration!.canUserMutateSession.bind(orchestration),
+              isReadOnlyAttachedSession:
+                orchestration!.isReadOnlyAttachedSession.bind(orchestration),
+              readSessionEventWindow:
+                orchestration!.readSessionEventWindow.bind(orchestration),
               ...(orchestrationExtras.extraOwners
                 ? {
                     readSessionMessages:
@@ -1105,7 +1112,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
               Authorization: `Bearer ${OPERATOR_SECRET}`,
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ bindVerifiedIdentity: true }),
+            body: JSON.stringify({
+              bindVerifiedIdentity: true,
+              matchNumber: pending.matchNumber,
+            }),
           },
           REMOTE_TAILNET_ENV,
         );
@@ -1328,6 +1338,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       const pairingBody = {
         deviceName: 'Bound collaborator',
         requireAccountBinding: true,
+        showsMatchNumber: true,
       };
       const pairingRequest = await request(
         PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
@@ -1347,6 +1358,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         requestId: string;
         offerId: string;
         proof: string;
+        matchNumber: string;
         requireAccountBinding: true;
         accountCandidate: { issuer: string; subject: string };
       };
@@ -1359,7 +1371,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       });
       const confirmed = await request(
         `/api/pairing/requests/${pending.requestId}/confirm`,
-        { bindAccountIdentity: true },
+        { bindAccountIdentity: true, matchNumber: pending.matchNumber },
         operator,
       );
       expect(confirmed.status, await confirmed.clone().text()).toBe(200);
@@ -2480,7 +2492,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       source: 'tailnet',
       requester: { provider: 'tailscale-serve', login: 'visitor@github' },
     });
-    pairing.confirmRequest(request.requestId, operatorApproval);
+    pairing.confirmRequest(request.requestId, operatorApproval, undefined, {
+      matchNumber: request.matchNumber,
+      mayDeny: true,
+    });
     const visitor = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -3086,6 +3101,65 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       'Content-Type': 'application/json',
     };
 
+    test('the mounted Session window gives the operator the sign-in link', async () => {
+      const url = 'https://sign-in.example.test/consent';
+      const { app } = await principalSetup({
+        seed: (store) => {
+          store.appendEvent({
+            eventId: 'fixture-sign-in',
+            threadId: 'operator-owned',
+            turnId: 'operator-owned:turn',
+            provider: 'claude',
+            createdAt: '2026-09-04T00:00:03Z',
+            method: 'request.opened',
+            requestId: 'fixture-sign-in',
+            requestType: 'approval',
+            title: 'Open the sign-in page',
+            payload: {
+              inputRequest: {
+                schema: INPUT_REQUEST_SCHEMA,
+                source: 'harness:fixture',
+                requester: 'Fixture tool server',
+                message: 'Open the sign-in page',
+                body: { kind: 'url', purpose: 'mcp-sign-in', url },
+              },
+            },
+          });
+        },
+      });
+      const response = await app.request(
+        '/api/orchestration/sessions/operator-owned/event-window',
+        { headers: operatorHeaders },
+        REMOTE_TAILNET_ENV,
+      );
+      expect(response.status).toBe(200);
+      const window = z
+        .object({
+          data: z.object({
+            events: z.array(
+              z.object({
+                event: z.object({
+                  eventId: z.string(),
+                  payload: z.unknown(),
+                }),
+              }),
+            ),
+          }),
+        })
+        .parse(await response.json());
+      const opened = window.data.events.find(
+        ({ event }) => event.eventId === 'fixture-sign-in',
+      );
+      const { inputRequest } = z
+        .object({ inputRequest: z.object({ body: z.unknown() }) })
+        .parse(opened?.event.payload);
+      expect(inputRequest.body).toEqual({
+        kind: 'url',
+        purpose: 'mcp-sign-in',
+        url,
+      });
+    });
+
     // #2568: the usage rollup reads receipts through the production usage
     // ref, with the request's own principal and the same personal-account
     // owner set transcript reads use. A peer Station calls with its device
@@ -3141,9 +3215,14 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         proof: peerOffer.challenge,
         deviceName: 'Peer Station',
       });
-      pairing.confirmRequest(peerRequest.requestId, {
-        kind: 'presented-credential',
-      });
+      pairing.confirmRequest(
+        peerRequest.requestId,
+        {
+          kind: 'presented-credential',
+        },
+        undefined,
+        { matchNumber: peerRequest.matchNumber, mayDeny: true },
+      );
       const peer = pairing.exchange({
         offerId: peerOffer.offerId,
         proof: peerOffer.challenge,
@@ -3233,7 +3312,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           {
             method: 'POST',
             headers: operatorHeaders,
-            body: JSON.stringify({ bindVerifiedIdentity: true }),
+            body: JSON.stringify({
+              bindVerifiedIdentity: true,
+              matchNumber: pending.matchNumber,
+            }),
           },
           REMOTE_TAILNET_ENV,
         );
@@ -4041,9 +4123,14 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         proof: offer.challenge,
         deviceName: 'Delegation peer',
       });
-      pairing.confirmRequest(request.requestId, {
-        kind: 'presented-credential',
-      });
+      pairing.confirmRequest(
+        request.requestId,
+        {
+          kind: 'presented-credential',
+        },
+        undefined,
+        { matchNumber: request.matchNumber, mayDeny: true },
+      );
       return pairing.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,

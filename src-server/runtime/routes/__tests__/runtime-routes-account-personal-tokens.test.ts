@@ -377,6 +377,7 @@ describe('account-tied personal access tokens over the production composition', 
         pending.requestId,
         { ...operatorApproval },
         { principalId: account.principalId, kind: 'account' },
+        { matchNumber: pending.matchNumber, mayDeny: true },
       );
       return pairing.exchange({
         offerId: offer.offerId,

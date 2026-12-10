@@ -1,3 +1,8 @@
+import {
+  STATION_ENVELOPE_HEADER,
+  STATION_ENVELOPE_HEADER_VALUE,
+} from '@kontourai/station-contracts/http';
+import { WORKTREE_DISCARD_REFUSAL_DETAIL } from '@kontourai/station-contracts/workspace-isolation';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 const transport = vi.hoisted(() => ({ getJson: vi.fn(), mutateJson: vi.fn() }));
@@ -9,6 +14,7 @@ vi.mock('../client/http', async (importOriginal) => ({
 }));
 
 import {
+  discardRefusalMessage,
   discardSessionWorktree,
   getSessionWorktreeSettlement,
 } from '../client/worktree-settlement';
@@ -88,6 +94,45 @@ test('a refusal keeps its status and its code for the caller', async () => {
     ),
   ).rejects.toMatchObject({ status: 409, code: 'branch-moved' });
 });
+
+test.each([
+  [true, true],
+  [true, false],
+  [false, true],
+])(
+  'uses the server copy only with the Station marker (%s) and discard detail (%s)',
+  async (verified, tagged) => {
+    const error = 'The branch changed since you opened Discard.';
+    transport.mutateJson.mockResolvedValue(
+      Response.json(
+        {
+          success: false,
+          code: tagged ? 'branch-moved' : 'already-settled',
+          error,
+          ...(tagged
+            ? { details: { kind: WORKTREE_DISCARD_REFUSAL_DETAIL } }
+            : {}),
+        },
+        {
+          status: 409,
+          headers: verified
+            ? { [STATION_ENVELOPE_HEADER]: STATION_ENVELOPE_HEADER_VALUE }
+            : {},
+        },
+      ),
+    );
+    const thrown = await discardSessionWorktree(
+      'http://station.test',
+      'session/a',
+      { requestKey: 'discard-1' },
+      options,
+    ).catch((failure: unknown) => failure);
+    expect(thrown).toBeInstanceOf(Error);
+    expect(discardRefusalMessage(thrown)).toBe(
+      verified && tagged ? error : undefined,
+    );
+  },
+);
 
 test('a Session id is required before any request is made', async () => {
   await expect(

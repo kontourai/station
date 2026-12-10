@@ -1,3 +1,4 @@
+import type { WorktreeOutputSettlement } from '@kontourai/station-contracts/workspace-isolation';
 import { useMemo, useRef } from 'react';
 import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
 import { triggerHaptic } from '../../platform/native/haptics';
@@ -36,12 +37,18 @@ export function useDockCopyActions(input: {
   sessionId?: string | null;
   /** The directory this dock's active session actually resolved to. */
   workingDirectory?: string | null;
+  worktreeSettlement?: WorktreeOutputSettlement | null;
 }): DockMoreAction[] {
   const copyWithToast = useCopyToClipboardToast();
   // Read through a ref: the rows change only when what they copy does.
   const copyRef = useRef(copyWithToast);
   copyRef.current = copyWithToast;
-  const { conversationId, sessionId, workingDirectory } = input;
+  const { conversationId, sessionId } = input;
+  const settlement = input.worktreeSettlement;
+  const workingDirectory =
+    settlement?.state === 'settled' && settlement.outcome === 'discarded'
+      ? undefined
+      : input.workingDirectory;
   // Stable for unchanged facts: the This chat card is memoised against the
   // dock's per-frame re-renders, and takes these rows as a prop.
   return useMemo(() => {

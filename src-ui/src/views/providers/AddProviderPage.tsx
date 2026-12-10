@@ -19,7 +19,7 @@ import {
   useState,
 } from 'react';
 import { Button } from '../../components/Button';
-import '../../components/ChoiceTile.css';
+import '@kontourai/station-sdk/choice-tile.css';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { InlineLink } from '../../components/InlineLink';
 import { BrandIcon } from '../../components/icons/BrandIcon';

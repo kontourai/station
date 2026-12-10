@@ -40,7 +40,10 @@ async function securityFixture() {
     proof: offer.challenge,
     deviceName: 'Native read fixture',
   });
-  pairing.confirmRequest(pending.requestId, approval);
+  pairing.confirmRequest(pending.requestId, approval, undefined, {
+    matchNumber: pending.matchNumber,
+    mayDeny: true,
+  });
   const device = pairing.exchange({
     offerId: offer.offerId,
     proof: offer.challenge,

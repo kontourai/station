@@ -10,6 +10,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { checkPairingAddress } from '../core/pairingAddressCheck';
 import { JoinDevicePairingPanel } from '../react/DevicePairingPanel';
+import { pairingHandshake } from './fixtures/pairing-handshake';
 
 const STATION = 'https://studio.example.test';
 
@@ -59,13 +60,13 @@ function stationFetch(
         deviceName: 'This browser',
         scope: 'station:interactive',
         createdAt: Date.now(),
+        expiresAt: Date.now() + DEVICE_PAIRING_OFFER_TTL_MS,
         status: 'pending',
+        matchNumber: '482913',
       },
       202,
     ),
-  handshake: () => Response | Promise<Response> = () => {
-    throw new TypeError('Failed to fetch');
-  },
+  handshake: () => Response | Promise<Response> = pairingHandshake,
 ) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const path = new URL(String(input)).pathname;
@@ -187,9 +188,13 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
   });
 
   test('an address that cannot be reached is not blocked as if it refused, and the code is kept', async () => {
-    const spy = stationFetch(() => {
-      throw new TypeError('Failed to fetch');
-    });
+    const spy = stationFetch(
+      () => {
+        throw new TypeError('Failed to fetch');
+      },
+      undefined,
+      olderStationHiddenRefusal,
+    );
     openManual();
     typeAddressAndCode();
     const note = await screen.findByRole('alert');
@@ -209,7 +214,7 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
     expect(codeRequests(spy)).toHaveLength(0);
   });
 
-  test('a Station that predates the check is not refused: Connect works as before', async () => {
+  test('an absent address check still permits Connect to a Station that supports matching numbers', async () => {
     const spy = stationFetch(() => json({ error: 'not_found' }, 404));
     openManual();
     typeAddressAndCode();
@@ -224,7 +229,7 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
     await waitFor(() => expect(codeRequests(spy)).toHaveLength(1));
   });
 
-  test('a Station from before the check, whose gate hides its refusal, is not refused when its handshake answers', async () => {
+  test('a Station whose gate hides its refusal needs an update if its handshake lacks matching numbers', async () => {
     const spy = stationFetch(olderStationHiddenRefusal, undefined, () =>
       json(OLDER_STATION_HANDSHAKE),
     );
@@ -238,7 +243,15 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
     );
     expect(screen.queryByText(/No answer from a Station/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
-    await waitFor(() => expect(codeRequests(spy)).toHaveLength(1));
+    expect(
+      await screen.findByText(
+        'The Station needs an update before it can take this request. Update it, then try again.',
+      ),
+    ).toBeTruthy();
+    expect(codeRequests(spy)).toHaveLength(0);
+    expect(
+      (screen.getByLabelText('Pairing code') as HTMLInputElement).value,
+    ).toBe('PAIRME2345');
   });
 
   test('Connect asks again at send time, so an answer that went stale never spends the code', async () => {
