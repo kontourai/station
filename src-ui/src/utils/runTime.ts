@@ -1,7 +1,7 @@
 // A module of its own, not part of `relativeTime.ts`: that one is on the eager
 // entry path (the held-read note and the Station switcher format with it), and
 // a lazy view importing a new export from an eager module makes the export
-// part of the entry bundle. Only the schedule surfaces read these two.
+// part of the entry bundle. Only the schedule surfaces read these.
 
 /**
  * A run's moment in the reader's own zone, the one formatter for the schedule
@@ -14,7 +14,12 @@
  */
 export function runInstant(
   at: number,
-  parts: { weekday?: boolean; date?: boolean; zone?: boolean } = {},
+  parts: {
+    weekday?: boolean;
+    date?: boolean;
+    zone?: boolean;
+    timeZone?: string;
+  } = {},
 ): string {
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return 'Invalid Date';
@@ -23,6 +28,7 @@ export function runInstant(
     ...(parts.date ? { day: 'numeric', month: 'short' } : {}),
     hour: 'numeric',
     minute: '2-digit',
+    timeZone: parts.timeZone,
     ...(parts.zone ? { timeZoneName: 'short' } : {}),
   });
 }
@@ -32,4 +38,13 @@ export function durationText(secs: number | undefined): string {
   if (secs === undefined || !Number.isFinite(secs)) return '—';
   if (secs < 60) return `${Math.max(0, Math.round(secs))} sec`;
   return `${Math.round(secs / 60)} min`;
+}
+
+/**
+ * A time and its AM or PM, joined by a no-break space (code point 0xA0), so a
+ * narrow row breaks at its separators and never between "8:00" and "AM".
+ * Apply it where the text is drawn, not to a string other code compares.
+ */
+export function keepMeridiem(text: string): string {
+  return text.replace(/\s([AP]M)\b/gi, `${String.fromCharCode(0xa0)}$1`);
 }

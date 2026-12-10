@@ -44,6 +44,7 @@ import {
   slugForJobName,
   suggestAutomationName,
 } from './jobName';
+import { noteJustCreated } from './justCreated';
 import { SchedulePresets } from './SchedulePresets';
 import {
   SCHEDULER_ENGINE_AGENT_NOTE,
@@ -251,11 +252,21 @@ export function JobFormModal({
       return undefined;
     },
     onSaved: (result, body) => {
+      const receipt = result ?? readReceipt.current;
       if (proposal) {
         if (!proposal.isCurrent()) return;
-        const receipt = result ?? readReceipt.current;
         if (receipt) proposal.onCreated(receipt, !body.proposalId);
       }
+      const name =
+        receipt?.name ??
+        (typeof body.name === 'string' ? body.name : undefined);
+      const provider =
+        result && 'provider' in result && typeof result.provider === 'string'
+          ? result.provider
+          : typeof body.provider === 'string'
+            ? body.provider
+            : selectedProvider;
+      if (name) noteJustCreated({ provider, name });
       onClose();
     },
   });

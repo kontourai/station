@@ -29,9 +29,12 @@ import {
 } from '@kontourai/station-shared/tool-request-preview';
 import {
   assertEngineAllowedByManagedPolicy,
-  managedEngineBinaryPath,
   managedEngineLaunch,
 } from '../../security/managed-engine-limits.js';
+import {
+  engineProgramForLaunch,
+  resolveEngineProgram,
+} from '../../services/connections/engine-program.js';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
 import {
   releaseOwnedChildAfterGroupExit,
@@ -113,13 +116,14 @@ export function createCodexProcess(
   extraEnv?: Record<string, string>,
   extraArgs?: string[],
   tmpDir?: string,
+  binaryPath?: unknown,
 ): CodexProcessLike {
   // archive#896 wave 2 / archive#1195: `extraEnv`/`extraArgs` only reach the real
   // spawn path — test-double factories are unaffected (they don't take
   // these arguments at all).
   return processFactory
     ? processFactory()
-    : spawnCodexProcess(extraEnv, extraArgs, tmpDir);
+    : spawnCodexProcess(extraEnv, extraArgs, tmpDir, binaryPath);
 }
 
 export function createCodexSessionRecord(options: {
@@ -1740,6 +1744,7 @@ export function spawnCodexProcess(
   extraArgs?: string[],
   /** A session's own Station-owned TMPDIR (`session-tmpdir.ts`), never env-supplied. */
   tmpDir?: string,
+  binaryPath?: unknown,
 ): ChildProcessWithoutNullStreams {
   // #4515: every `codex app-server` child (sessions, model listing) starts
   // here, so an engine the managed policy does not allow is refused before
@@ -1750,8 +1755,10 @@ export function spawnCodexProcess(
   const launch = managedEngineLaunch(
     'codex',
     {
-      command:
-        managedEngineBinaryPath('codex') ?? findCliBinary('codex') ?? 'codex',
+      command: engineProgramForLaunch(
+        resolveEngineProgram('codex', { binaryPath }),
+        findCliBinary,
+      ),
       args: ['app-server', ...(extraArgs ?? [])],
       env: {
         ...process.env,

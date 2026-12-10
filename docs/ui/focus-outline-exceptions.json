@@ -12,6 +12,16 @@
       "reason": "Programmatic section focus is not a visible control; the panel keeps its keyboard ring."
     },
     {
+      "path": "src-ui/src/components/chat-dock/MobileInboxPanel.css",
+      "selector": ".mobile-inbox:focus, .mobile-inbox:focus-visible",
+      "reason": "The phone dock sheet's panel takes programmatic focus (tabIndex -1) so the sheet is announced; it is a container, not a control, so it paints no ring. Every control inside keeps the global keyboard ring (phone-shell-polish.chromium.test.tsx checks both)."
+    },
+    {
+      "path": "src-ui/src/components/chat-dock/ChatDockInboxPanel.css",
+      "selector": ".chat-dock-inbox:focus, .chat-dock-inbox:focus-visible",
+      "reason": "The desktop dock chats panel takes programmatic focus (tabIndex -1) so it is announced; it is a container, not a control, so it paints no ring. Every control inside keeps the global keyboard ring (phone-shell-polish.chromium.test.tsx checks both)."
+    },
+    {
       "path": "src-ui/src/components/chat-start/StartComposer.css",
       "selector": ".start-composer__box .start-composer__input:focus-visible",
       "reason": "The rounded start-composer__box is the visible field and draws the 2px focus ring, as chat-input__capsule does, whenever its input matches :focus-visible, on any pointer. field-focus-ring.browser.test.tsx verifies the input has no second inner outline, the box is ringed, and a chip inside the box keeps its own outline."

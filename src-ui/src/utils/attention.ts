@@ -113,6 +113,25 @@ export function countPendingAttention(items: AttentionItem[]): number {
 }
 
 /**
+ * How many items still need the person right now: the projection's
+ * `pendingCount` (the badge's own population) less the rows already marked
+ * done and held behind their Undo, which read as gone everywhere. The bell
+ * badge, the bell list's heading and the Inbox page's heading all take their
+ * number from here, so the three agree at every moment, the Undo window
+ * included (slice 4.15). Undo puts the row back and the number follows.
+ */
+export function pendingAttentionTotal(
+  items: AttentionItem[],
+  pendingCount: number,
+  isMarkedDone: (item: AttentionItem) => boolean,
+): number {
+  const held = countPendingAttention(
+    pendingAttentionItems(items).filter(isMarkedDone),
+  );
+  return Math.max(0, pendingCount - held);
+}
+
+/**
  * Activity notifications that merely restate an attention item already on the
  * projection, suppressed in ONE place (#765 D5, archive#1780).
  *

@@ -96,10 +96,7 @@ export function ActiveWorkContextFrame({
       aria-label={panel === 'files' ? 'Active work files' : 'Task context'}
     >
       <header className="active-work-frame__header">
-        <div>
-          <span className="active-work-frame__eyebrow">Active work</span>
-          <h2>{panel === 'files' ? 'Changed files' : 'Task context'}</h2>
-        </div>
+        <h2>{panel === 'files' ? 'Changed files' : 'Task context'}</h2>
         <ResponsiveDialogCloseButton
           label={`Close ${panel === 'files' ? 'files' : 'task context'}`}
           onClick={onClose}
@@ -159,6 +156,13 @@ function FilesPanel({
   canOpenFiles: boolean;
   onOpenFile: (path: string) => void;
 }) {
+  // A folder with no Git repository is a fact about the project, not a failure
+  // to read: one line, and nothing to retry.
+  if (gitStatus && !gitStatus.isRepo) {
+    return (
+      <Empty variant="compact" label="This project has no Git repository" />
+    );
+  }
   if (!gitStatus?.isRepo) {
     return (
       <Empty

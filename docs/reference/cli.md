@@ -962,7 +962,8 @@ installed managed policy's locks and defaults applied and the same managed
 note (`config get --offline` reads it this way directly); that is not a
 reading of the unavailable target Station's configuration.
 Every read mode shows the names of saved engine environment variables in
-`envConfigured` and keeps their values private.
+`envConfigured` and keeps their values private. Engines with a selected
+program return the Station-host path in `config.binaryPath`.
 
 A mistyped action is a failure, not a listing: `station config sett` exits
 non-zero and names the valid actions.

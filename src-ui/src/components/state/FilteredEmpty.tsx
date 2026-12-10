@@ -6,7 +6,9 @@ export function FilteredEmpty({
   query,
   noun = 'items',
   title,
-  description = 'Clear the filter to see everything again.',
+  // The action says it ("Clear filter"); a line repeating it is a second
+  // statement of one step.
+  description = '',
   icon,
   variant = 'compact',
   onClear,

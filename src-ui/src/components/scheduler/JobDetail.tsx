@@ -1,5 +1,5 @@
 import type { RunStatus, RunSummary } from '@kontourai/station-contracts/runs';
-import { useMemo, useRef } from 'react';
+import { Fragment, useMemo, useRef } from 'react';
 import { useNavigation } from '../../contexts/NavigationContext';
 import {
   useResolveIndeterminateJobMonitor,
@@ -12,13 +12,8 @@ import { relativeTimeAgo } from '../../utils/relativeTime';
 import { durationText, runInstant } from '../../utils/runTime';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
-import {
-  CheckGlyph,
-  CloseGlyph,
-  TimeGlyph,
-  WarningGlyph,
-} from '../icons/Glyph';
 import { PageSection } from '../PageSection';
+import { StatusChip } from '../StatusChip';
 import {
   Empty,
   ErrorState,
@@ -32,6 +27,14 @@ import { occurrenceOf, runMatchesLink } from './runLink';
 import { useDeepLinkRunFocus } from './useDeepLinkRunFocus';
 import { useRunOutput } from './useRunOutput';
 import './JobDetail.css';
+
+/** A run's tone as the shared chip says it: green fine, red failed, amber waiting on you. */
+const RUN_TONE = {
+  ok: 'positive',
+  fail: 'negative',
+  attention: 'caution',
+  pending: 'active',
+} as const;
 
 /**
  * `RunStatus` is a 7-member tri-state, not a boolean: only `completed` is a
@@ -329,70 +332,82 @@ export function JobDetail({
                 ? ({ tone: 'attention', label: 'Indeterminate' } as const)
                 : runStatusVisual(r.status);
             const focused = r.runId === targetRunId;
-            const StatusGlyph =
-              visual.tone === 'ok'
-                ? CheckGlyph
-                : visual.tone === 'fail'
-                  ? CloseGlyph
-                  : visual.tone === 'attention'
-                    ? WarningGlyph
-                    : TimeGlyph;
             return (
-              <tr
-                key={r.runId}
-                ref={focused ? focusedRunRef : undefined}
-                className={focused ? 'schedule__log--focused' : undefined}
-                data-run-id={r.runId}
-                tabIndex={focused ? -1 : undefined}
-              >
-                <td>{runInstant(Date.parse(r.startedAt), { date: true })}</td>
-                {/* No aria-label/title here: the status word is now visible
+              <Fragment key={r.runId}>
+                <tr
+                  ref={focused ? focusedRunRef : undefined}
+                  className={
+                    [
+                      focused ? 'schedule__log--focused' : undefined,
+                      r.failureMessage
+                        ? 'schedule__log--has-reason'
+                        : undefined,
+                    ]
+                      .filter(Boolean)
+                      .join(' ') || undefined
+                  }
+                  data-run-id={r.runId}
+                  tabIndex={focused ? -1 : undefined}
+                >
+                  <td>{runInstant(Date.parse(r.startedAt), { date: true })}</td>
+                  {/* No aria-label/title here: the status word is now visible
                     text inside the cell, and an element name overrides its
                     contents — labelling this "Failed" would have hidden the
                     failure reason beside it from assistive technology. */}
-                <td
-                  className={`schedule__log-status schedule__log-status--${visual.tone}`}
-                >
-                  <span className="schedule__status-pill">
-                    <StatusGlyph />
-                    <span>{visual.label}</span>
-                  </span>
-                  {r.failureMessage && (
-                    <span className="schedule__failure-reason">
-                      {r.failureMessage}
-                    </span>
-                  )}
-                </td>
-                <td>
-                  {durationText(
-                    typeof r.metadata?.durationSecs === 'number'
-                      ? r.metadata.durationSecs
-                      : undefined,
-                  )}
-                </td>
-                <td>
-                  {(r.metadata?.missedCount as number | undefined) || '-'}
-                </td>
-                <td>
-                  {r.metadata?.manual ? 'manual' : 'cron'}
-                  {r.attempt > 1
-                    ? ` (retry ${r.attempt - 1}/${(r.maxAttempts ?? 1) - 1})`
-                    : ''}
-                </td>
-                <td>
-                  <Button
-                    size="sm"
-                    onClick={() => void output.open(r)}
-                    disabled={
-                      (!r.outputRef && !r.failureMessage) ||
-                      (output.selected?.run.runId === r.runId &&
-                        output.selected.view.kind === 'loading')
-                    }
+                  <td
+                    className={`schedule__log-status schedule__log-status--${visual.tone}`}
                   >
-                    Output
-                  </Button>
-                </td>
-              </tr>
+                    {/* The shared chip, as Imported and Not finished are drawn:
+                      a soft fill in the tone, not an outlined capsule. */}
+                    <StatusChip
+                      tone={RUN_TONE[visual.tone]}
+                      running={visual.tone === 'pending'}
+                    >
+                      {visual.label}
+                    </StatusChip>
+                  </td>
+                  <td>
+                    {durationText(
+                      typeof r.metadata?.durationSecs === 'number'
+                        ? r.metadata.durationSecs
+                        : undefined,
+                    )}
+                  </td>
+                  <td>
+                    {(r.metadata?.missedCount as number | undefined) || '-'}
+                  </td>
+                  <td>
+                    {r.metadata?.manual ? 'manual' : 'cron'}
+                    {r.attempt > 1
+                      ? ` (retry ${r.attempt - 1}/${(r.maxAttempts ?? 1) - 1})`
+                      : ''}
+                  </td>
+                  <td>
+                    <Button
+                      size="sm"
+                      onClick={() => void output.open(r)}
+                      disabled={
+                        (!r.outputRef && !r.failureMessage) ||
+                        (output.selected?.run.runId === r.runId &&
+                          output.selected.view.kind === 'loading')
+                      }
+                    >
+                      Output
+                    </Button>
+                  </td>
+                </tr>
+                {/* The reason sits under its run at the table's full width, so a
+                  narrow screen never wraps it a word to a line. */}
+                {r.failureMessage && (
+                  <tr className="schedule__failure-row">
+                    <td colSpan={6}>
+                      <span className="schedule__failure-reason">
+                        {r.failureMessage}
+                      </span>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             );
           })}
         </tbody>
@@ -402,7 +417,8 @@ export function JobDetail({
         // restoration — a dialog in appearance only. On the shared `Dialog` it
         // gets all three, plus the one dialog chrome (SHELL-02).
         <Dialog
-          title={`${thisJob ? jobLabel(thisJob) : name} — Run output`}
+          title="Run output"
+          subtitle={thisJob ? jobLabel(thisJob) : name}
           closeLabel="Close run output"
           onClose={output.close}
           size="lg"

@@ -18,6 +18,7 @@ import {
   SkeletonList,
   useRetainedReadFailure,
 } from '../state';
+import '../InlineLink.css';
 import './RequestInspectionDialog.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
@@ -372,7 +373,10 @@ export function RequestInspectionDialog({
       footer={
         <>
           {openHref ? (
-            <a className="request-inspection-session" href={openHref}>
+            <a
+              className="inline-link request-inspection-session"
+              href={openHref}
+            >
               Open chat
             </a>
           ) : null}

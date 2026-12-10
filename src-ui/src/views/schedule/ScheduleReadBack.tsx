@@ -7,16 +7,15 @@ import { useQuery } from '@tanstack/react-query';
 import { browserTimeZone } from '../../components/scheduler/scheduleValue';
 import { usePreviewSchedule } from '../../hooks/useScheduler';
 import { scheduleSentence } from '../../lib/scheduleSentence';
+import { runInstant } from '../../utils/runTime';
 import '../ScheduleView.css';
 
 export function scheduleMoment(time: number, timezone?: string): string {
-  return new Date(time).toLocaleString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    ...(timezone ? { timeZone: timezone, timeZoneName: 'short' } : {}),
+  return runInstant(time, {
+    weekday: true,
+    date: true,
+    zone: Boolean(timezone),
+    timeZone: timezone,
   });
 }
 

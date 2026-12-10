@@ -37,6 +37,7 @@ import {
   ENVIRONMENTS_UNAVAILABLE_NOTICE,
   MISSING_ENVIRONMENT_NOTICE,
 } from '../EnvironmentPicker';
+import { ErrorState } from '../state';
 
 interface DelegationLauncherProps {
   isOpen: boolean;
@@ -711,14 +712,15 @@ export function DelegationLauncher({
                   .join(' · ')}
               </small>
             </div>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               aria-expanded={showRouting}
               aria-controls="delegation-launcher-routing"
               onClick={() => setShowRouting((value) => !value)}
             >
               {showRouting ? 'Hide routing' : 'Change routing'}
-            </button>
+            </Button>
           </div>
 
           <Button
@@ -737,12 +739,11 @@ export function DelegationLauncher({
           </Button>
 
           {discoveryError && (
-            <div className="delegation-launcher__discovery-error" role="alert">
-              <span>{describeStationFailure(discoveryError).body}</span>
-              <button type="button" onClick={() => void retryDiscovery()}>
-                Retry
-              </button>
-            </div>
+            <ErrorState
+              variant="compact"
+              title={describeStationFailure(discoveryError).body}
+              onRetry={() => void retryDiscovery()}
+            />
           )}
           {(projectDefaultsUnavailable || portableProjectUnavailable) && (
             <p

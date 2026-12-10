@@ -2,6 +2,7 @@ import type {
   AppConfig,
   FirstRunState,
   FirstRunTransitionRequest,
+  LanListenerStatus,
   NewChatDefault,
 } from '@kontourai/station-contracts/config';
 import type { AgentMcpPromptListing } from '@kontourai/station-contracts/mcp-prompts';
@@ -668,6 +669,44 @@ export async function recordFirstRunDecision(
     throw new Error(result.error);
   }
   return result.data as FirstRunState;
+}
+
+/**
+ * "Use this network" for the Wi-Fi listener (#6048): `POST
+ * /config/lan-listener/network` records the network this Station's computer
+ * is on now, so a `paused` listener opens there. Only the local operator may;
+ * any other caller is refused (403, as is a managed policy without remote
+ * clients); 404 is the preview being off and 409 a listener that is off or a
+ * network that cannot be used. Resolves the listener's status.
+ */
+export async function confirmLanListenerNetwork(): Promise<LanListenerStatus> {
+  const apiBase = await _getApiBase();
+  const response = await authenticatedFetch(
+    `${apiBase}/config/lan-listener/network`,
+    { method: 'POST' },
+  );
+  const result = await response.json();
+  // The route's refusals are sentences for the person; `status` tells a
+  // caller it may show them.
+  if (!result.success)
+    throw Object.assign(new Error(result.error), {
+      code: result.code,
+      status: response.status,
+    });
+  return result.data as LanListenerStatus;
+}
+
+export function useConfirmLanListenerNetworkMutation(
+  options?: MutationOptions<LanListenerStatus, void>,
+) {
+  return useApiMutation<LanListenerStatus, void>(
+    () => confirmLanListenerNetwork(),
+    {
+      invalidateKeys: [['config']],
+      onSuccess: options?.onSuccess,
+      onError: options?.onError,
+    },
+  );
 }
 
 export function useRecordFirstRunDecisionMutation(

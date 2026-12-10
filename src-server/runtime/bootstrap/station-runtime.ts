@@ -17,6 +17,7 @@ import { createConversationMessageReader } from '../../routes/chat/conversation-
 import { agentTerminalsFor } from '../../services/acp/acp-session-terminals.js';
 import { engineSignIn } from '../../services/acp/engine-sign-in.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
+import { lanListenersFor } from '../../services/connections/lan-listener.js';
 import { NativeSurfaceRegistry } from '../../services/connections/native-surface-registry.js';
 import type { RelayInvitationOwner } from '../../services/connections/relay-invitation-owner.js';
 import {
@@ -1276,6 +1277,10 @@ export class StationRuntime {
       selectCredentialFromSettings('muse', settings),
   };
   private museAdapter = new MuseAdapter({
+    getConnectionLaunch: async () => ({
+      binaryPath: (await this.configLoader.loadAppConfig()).agentConnections
+        ?.muse?.config?.binaryPath,
+    }),
     // A host on a schema fingerprint nobody verified is checked against its
     // own schema export (`muse-serve-schema.ts`).
     serve: { schemaCommandRunner: runMuseSchemaCommand },
@@ -1308,6 +1313,11 @@ export class StationRuntime {
   // every selection takes the disabled branch.
   private copilotSdkPreview: FeaturePreviewSelector | undefined;
   private copilotSdkAdapter = new CopilotSdkAdapter({
+    getConnectionLaunch: async () => ({
+      binaryPath: (await this.configLoader.loadAppConfig()).agentConnections?.[
+        'copilot-sdk'
+      ]?.config?.binaryPath,
+    }),
     preview: {
       select: (branches) =>
         this.copilotSdkPreview
@@ -2040,10 +2050,14 @@ export class StationRuntime {
       if (
         this.managedPolicy &&
         !managedPolicyAllowsRemoteClients(this.managedPolicy.summary)
-      )
+      ) {
         lanDiscoveryFor(this.configLoader).refuseByManagedPolicy(
           managedRemoteClientsDenial(this.managedPolicy.summary),
         );
+        lanListenersFor(this.configLoader).refuseByManagedPolicy(
+          managedRemoteClientsDenial(this.managedPolicy.summary),
+        );
+      }
       // archive#3063: the built-in tool servers' spawn identity (dist path,
       // STATION_API_BASE/STATION_PORT) is THIS instance's property, resolved
       // fresh on every `loadIntegration` — never read from, and never
@@ -2209,6 +2223,20 @@ export class StationRuntime {
           description:
             'When a phone cannot reach this Station, Connect a device says why and can make it reachable on your tailnet with Tailscale Serve on a free HTTPS port.',
         });
+        // #6048: the listener reads this at every check (every 5 s), so
+        // turning the preview off closes the Wi-Fi listeners within one.
+        const lanListenerPreview = this.featurePreviews.bind({
+          id: 'lan-listener',
+          label: 'Wi-Fi connections',
+          description:
+            'Let a Station that accepts only local connections, such as the desktop app, also accept unencrypted connections from devices on the same Wi-Fi once its operator turns that on.',
+        });
+        lanListenersFor(this.configLoader).setPreview(() =>
+          lanListenerPreview.select({
+            enabled: () => true,
+            disabled: () => false,
+          }),
+        );
         this.reviewedTariffsPreview = this.featurePreviews.bind({
           id: 'reviewed-usage-tariffs',
           label: 'Reviewed tariff sources',
@@ -4289,6 +4317,7 @@ export class StationRuntime {
   }
 
   private applyPersistedNetworkConfiguration(config: AppConfig): void {
+    void lanListenersFor(this.configLoader).configure(config);
     void lanDiscoveryFor(this.configLoader).configure(config);
     this.usageTelemetry?.reconfigure(config, true);
     reconfigureOtelTelemetryDelivery(config);

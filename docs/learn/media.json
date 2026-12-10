@@ -779,7 +779,7 @@
       "alt": "Installed server release notes in the what\u2019s new dialog.",
       "caption": "Installed server release notes in the what\u2019s new dialog.",
       "scenario": "Updates: status hierarchy and changelogs",
-      "evidence": "Current production components and styles in the controlled server-older-banner Chromium fixture, recaptured at 148f721c5cb1 (the phone sheet drag handle is now on for every dismissible phone sheet). The four learning-media tests passed in Playwright Chromium on Windows and these PNGs were inspected. GitHub responses, update state and connection identity are controlled. No horizontal overflow or page errors; history selection and keyboard focus retained. This is presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
+      "evidence": "The centered release-notes panel as it was before the shared Dialog layout, in the controlled server-older-banner Chromium fixture, recaptured at 148f721c5cb1 (the phone sheet drag handle is now on for every dismissible phone sheet). The four learning-media tests passed in Playwright Chromium on Windows and these PNGs were inspected. GitHub responses, update state and connection identity are controlled. No horizontal overflow or page errors; history selection and keyboard focus retained. This is presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
       "capturedRevision": "148f721c5cb17a6b5d762e75aae30482fdf2f86a",
       "documents": [
         "docs/guides/nightly.md",

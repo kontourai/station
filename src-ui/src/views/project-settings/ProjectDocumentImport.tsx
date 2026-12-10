@@ -361,9 +361,6 @@ export function ProjectDocumentImport({
               ))}
             </select>
           </label>
-          <p>
-            Saved import: <code>{saved.requestId}</code>
-          </p>
           {permissionPending && !canManage ? (
             <SkeletonBlock count={1} label="Checking permission" />
           ) : !canManage ? (
