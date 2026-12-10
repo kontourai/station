@@ -627,14 +627,11 @@ draft, so text never moves between a thread and its channel. A thread link to
 a root older than the loaded history pages back to it, one window per settled
 page, within `PROJECT_ROOM_HISTORY_MAX_PAGES`. Reading only through a thread
 leaves the channel unread until the channel itself is shown. [`ProjectConversationList`](../../../src-ui/src/components/project-conversations/ProjectConversationList.tsx)
-lists a Project's live channels (the server's order) and the Task rooms the
-read-marker summary can read, newest updated first and capped, in one summary
-request per Project ([`useProjectConversationIndex`](../../../src-ui/src/components/project-conversations/useProjectConversationIndex.ts)).
-Unread is the summary's own `unread`; a failed summary keeps the rows at
-normal weight with its own retry. A Task room's working mark is its Task's
-Session in the Project's Running lane (`projectLiveLanes`). Channels have no
-working mark and no row has a mention mark until #4800 and #4799 supply them. The
-sidebar renders it under the expanded Project (lazily, off the shell bundle); a
+lists a Project's live channels in server order. The read-marker summary supplies
+their unread state in one request per Project ([`useProjectConversationIndex`](../../../src-ui/src/components/project-conversations/useProjectConversationIndex.ts)).
+A failed summary keeps the channel rows available with a retry. Channel rows
+can also show mentions and working Agent requests. Task rooms are opened from
+the Project's Tasks view. The sidebar renders it under the expanded Project (lazily, off the shell bundle); a
 phone renders it as the Project page, opens each channel as a full-screen
 conversation and restores the list's scroll position on return
 ([`useListScrollMemory`](../../../src-ui/src/views/project-page/useListScrollMemory.ts)).

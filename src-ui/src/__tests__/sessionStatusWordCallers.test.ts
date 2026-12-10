@@ -44,7 +44,6 @@ const LABEL_READERS = new Set([
   join('views', 'home', 'home-view-model.ts'),
   join('views', 'home', 'home-lane-model.ts'),
   join('views', 'sessions', 'sessions-lane-model.ts'),
-  join('views', 'project-page', 'project-live-work-model.ts'),
   join('components', 'kontour', 'station-tones.ts'),
   join('components', 'status', 'StatusGlyph.tsx'),
   join('contexts', 'open-chats-store.ts'),

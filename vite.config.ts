@@ -331,7 +331,7 @@ export default defineConfig(({ command, mode }) => {
     process.env.VITE_STATION_INTERACTIVE_WORKSPACE_PERFORMANCE === '1';
 
   const startupProjections = [
-    '/views/project-page/project-live-work-model.ts',
+    '/views/sessions/sessions-lane-model.ts',
     '/components/chat-dock/dockNewChatDraftPresence.ts',
     '/components/state/describeReadFailure.ts',
   ];
