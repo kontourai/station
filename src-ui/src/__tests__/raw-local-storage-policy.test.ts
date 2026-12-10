@@ -15,6 +15,7 @@ const ALLOWED_RAW_LOCAL_STORAGE_KEYS = [
   'station.transcriptTrace.overlay', // Opt-in transcript layout tracer's debug overlay toggle (only read while the `app:transcript-layout` debug namespace is on); developer tooling, not a product preference.
   'lastProject', // Navigation restore pointer to the last visited project.
   'lastProjectLayout', // Navigation restore pointer to the last visited layout.
+  'station-locations-v1', // Navigation restore memory: where this device last was on each saved Station (route, last Project and layout, dock Project), keyed by saved connection id and bounded to 20 (contexts/navigation-store.ts, #6116). Not a setting.
   'recentAgents', // Derived MRU used for picker ordering, not a setting.
   'station.room.recent-emoji', // Derived MRU of this viewer's reaction picks (bounded to 8) for the room reaction picker's ordering; not a setting.
   'station.switcher.recent', // Derived MRU of saved Station ids for switcher ordering (bounded to 20), not a setting.
