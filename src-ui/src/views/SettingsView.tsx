@@ -34,6 +34,7 @@ import {
   useUpdateProjectMutation,
 } from '@kontourai/station-sdk';
 import { updateAppLogLevel } from '@kontourai/station-sdk/app-config';
+import { Select } from '@kontourai/ui/react';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
@@ -1193,7 +1194,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 >
                   Defaults for
                 </label>
-                <select
+                <Select
                   id="settings-project-scope"
                   className="editor-select"
                   value={selectedProjectSlug ?? ''}
@@ -1207,7 +1208,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       {project.name ?? project.slug}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <span className="settings__field-hint">
                   Projects can override the model and new-chat workspace.
                 </span>

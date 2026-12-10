@@ -1,3 +1,5 @@
+import { INTERACTIVE_APPROVAL_ENGINES } from '@kontourai/station-contracts/account-preferences';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { ProjectMetadata } from '@kontourai/station-contracts/project';
 import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
@@ -20,10 +22,12 @@ export function PermissionExceptions({
   exceptions,
   projects,
   agents,
+  connectedEngines,
 }: {
   exceptions: readonly PermissionException[];
   projects: readonly ProjectMetadata[];
   agents: readonly AgentData[];
+  connectedEngines: ReadonlySet<string>;
 }) {
   const [target, setTarget] = useState('');
   return (
@@ -63,9 +67,19 @@ export function PermissionExceptions({
           onChange={(event) => setTarget(event.target.value)}
         >
           <option value="">Add exception…</option>
-          <option value="/settings?view=account-preferences&highlight=personal-codex-approval">
-            Engine
-          </option>
+          <optgroup label="Engines">
+            {INTERACTIVE_APPROVAL_ENGINES.filter(
+              (id) =>
+                id === 'codex' || id === 'claude' || connectedEngines.has(id),
+            ).map((id) => (
+              <option
+                key={id}
+                value={`/settings?view=account-preferences&highlight=personal-${id}-approval`}
+              >
+                {engineDisplayLabel(id) ?? id}
+              </option>
+            ))}
+          </optgroup>
           <optgroup label="Projects">
             {projects.map(({ slug, name }) => (
               <option

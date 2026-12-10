@@ -18,6 +18,7 @@ import {
   APPROVAL_MODE_OPTIONS,
   approvalModeLabel,
 } from '../../utils/approvalMode';
+import { connectionEngineId } from '../../utils/execution';
 import { stationSectionPath } from '../station/station-sections';
 import { useDevicesWithAccess } from '../station/useStationData';
 import { AgentPermissionRules } from './AgentPermissionRules';
@@ -222,6 +223,9 @@ export function PermissionsSettings({
           exceptions={exceptions}
           projects={projects}
           agents={agents}
+          connectedEngines={
+            new Set((engineQuery.data ?? []).map(connectionEngineId))
+          }
         />
         <PageSection headingAs="h4" title="Always-allowed rules">
           {agentQuery.isError || engineQuery.isError ? (

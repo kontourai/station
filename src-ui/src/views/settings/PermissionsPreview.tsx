@@ -86,9 +86,11 @@ export function PermissionsPreview({
     stationDefault,
   });
   const requestedMode =
-    resolved.source === 'session override'
-      ? resolved.mode
-      : managed.clamp(resolved.mode);
+    supported && managed.ceiling && resolved.mode === 'connection-default'
+      ? 'ask'
+      : resolved.source === 'session override'
+        ? resolved.mode
+        : managed.clamp(resolved.mode);
   const source =
     requestedMode !== resolved.mode
       ? 'Managed limit'
