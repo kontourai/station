@@ -857,11 +857,14 @@ describe('the card and its chip trade places without a snap', () => {
     await waitFor(() => expect(card()).toBeNull());
   });
 
-  test('a chip giving way to the card fades where it stands before it unmounts', async () => {
+  test('the chip fades and transfers focus to the card’s Chat inventory button', async () => {
     fixture.realExit = true;
     fixture.surfaceWidth = 600;
+    fixture.authority = AUTHORITY;
     renderDock();
     await waitFor(() => expect(chip()).not.toBeNull());
+    chip()?.focus();
+    expect(document.activeElement).toBe(chip());
 
     await resizeSurface(1200);
     await waitFor(() => expect(card()).not.toBeNull());
@@ -873,6 +876,9 @@ describe('the card and its chip trade places without a snap', () => {
     expect(leaving?.getAttribute('tabindex')).toBe('-1');
     await waitFor(() =>
       expect(document.querySelector('.session-context-chip')).toBeNull(),
+    );
+    expect(document.activeElement).toBe(
+      within(card()!).getByRole('button', { name: 'Chat inventory' }),
     );
   });
 

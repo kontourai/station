@@ -291,8 +291,10 @@ The chat header's **⋯** menu holds **Chat inventory** (the full reader) and
 **Browse turns** on desktop and phones; the **This chat** card's footer link
 opens the compact inventory beside the transcript. Keeping secondary actions there avoids wrapping the
 phone header onto a second line (#4192). This is separate from the compact Basis/answer inspection described
-above. Selecting a row reveals detail inline, within the existing scrollable
-reader; it does not add another modal. Closing returns focus to the opener.
+above. Selecting a row reveals detail inline within the existing scrollable
+reader. Closing the full reader returns focus to the menu button. Closing the
+compact inventory restores focus to the **This chat** chip, then to the card's
+**Chat inventory** button when the card has room again.
 
 ### Coding tools on phones
 
@@ -343,8 +345,18 @@ Station type roles to the published Kontour UI tokens: inside the sheet
 (18px). Those kit tokens follow the person's Text size like the roles do. Desktop density remains owned by each surface; the
 person's Comfortable or Compact choice sets only the base text tokens and
 never shrinks a touch target ([density and motion](theming.md#density-and-motion)).
-Desktop and mobile Chats list cards allow two lines for the title. The metadata reads project first, then agent, as it does on Home. The status column shows one elapsed, scheduled or recency time. A task opens
-from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
+Desktop and mobile Chats list cards allow two lines for the title. The
+metadata reads project first, then agent, as it does on Home. The status
+column shows elapsed time, a scheduled time, or recency. On Chats, Inbox and
+Home rows, an active turn uses compact elapsed time such as `1m` or `1h 34m`.
+A running row with no recorded start leaves the time slot blank. On phones,
+this also applies to sub-agent work without an open turn. When the watchdog
+detects silence, the status reads **No progress** and the time slot shows
+elapsed and quiet time, as in `34m · quiet 5m`. If only the start of silence
+is known, the slot shows `quiet 5m`. The hover card shows the same durations
+as the row. Screen readers get the durations in words.
+
+A task opens from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
 appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats over the Chats list. This list replaces the title-triggered Chats and tasks sheet
 and shares the desktop Chats list's scope and history preferences. It stays mounted
 behind a conversation, retaining its search and list position. While reading a

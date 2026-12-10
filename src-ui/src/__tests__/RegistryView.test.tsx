@@ -785,8 +785,8 @@ describe('RegistryView', () => {
     ).toBeNull();
   });
 
-  test('shows layout lifecycle truth and enables a disabled starter', () => {
-    render(<RegistryView initialTab="layouts" />);
+  test('refreshes the inspected layout after enabling the disabled starter', () => {
+    const view = render(<RegistryView initialTab="layouts" />);
 
     const detail = screen.getByTestId('registry-detail');
     expect(within(detail).getByText('Coding')).toBeTruthy();
@@ -803,6 +803,28 @@ describe('RegistryView', () => {
       action: 'enable',
       tab: 'layouts',
     });
+
+    const tasks = registryItems.layouts[1]!;
+    registryItems.layouts[1] = {
+      ...tasks,
+      lifecycle: { state: 'installed' },
+      enabled: true,
+    };
+    try {
+      view.rerender(<RegistryView initialTab="layouts" />);
+      expect(within(detail).getByText('Tasks')).toBeTruthy();
+      expect(
+        within(detail).getByText('installed', { exact: true }),
+      ).toBeTruthy();
+      expect(
+        within(detail).getByRole('button', { name: 'Disable' }),
+      ).toBeTruthy();
+      expect(
+        within(detail).queryByRole('button', { name: 'Enable' }),
+      ).toBeNull();
+    } finally {
+      registryItems.layouts[1] = tasks;
+    }
   });
 
   test('shows in-app empty-state guidance, not a terminal command', () => {

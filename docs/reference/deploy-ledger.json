@@ -1,5 +1,167 @@
 [
   {
+    "timestampUtc": "2026-12-10T11:29:24Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261210",
+    "sha": "acb7da653639dc1cf81ecbc2fe616022f8e31ee4",
+    "artifactBuiltAt": "2026-12-10T10:05:01.705Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/48520031278",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 48520031278)"
+    ],
+    "changelog": {
+      "previousSha": "827cd2f253261803493687ef29986d06b8362ccb",
+      "groups": {
+        "feat": [
+          "[#6058](https://github.com/kontourai/station/pull/6058) feat(connections): let Nearby find a loopback-only host through its app address",
+          "[#6096](https://github.com/kontourai/station/pull/6096) feat(apps): installed apps in the sidebar with an app row menu (#5463)",
+          "[#6124](https://github.com/kontourai/station/pull/6124) feat(usage): add Agent grouping to Usage rollups",
+          "[#6100](https://github.com/kontourai/station/pull/6100) feat(automation): a rule can start on a new issue or a new pull request, behind a preview (#5869)",
+          "[#6102](https://github.com/kontourai/station/pull/6102) feat(worktrees): Measure kept worktree sizes in the background and bound folder checks (#6049)",
+          "[#6075](https://github.com/kontourai/station/pull/6075) feat(pairing): require a matching number on access requests",
+          "[#6051](https://github.com/kontourai/station/pull/6051) feat(ui): preview Station Fleet execution hosts on the Station page",
+          "[#6093](https://github.com/kontourai/station/pull/6093) feat(apps): show an app's detail and an honest install review (#5462)"
+        ],
+        "fix": [
+          "[#6103](https://github.com/kontourai/station/pull/6103) fix(ui): repair browser accessibility, focus and Layout lifecycle",
+          "[#6122](https://github.com/kontourai/station/pull/6122) fix(ui): show elapsed time on running chat rows",
+          "[#6111](https://github.com/kontourai/station/pull/6111) fix(worktrees): preserve stale Task records and explain cleanup refusals (#6049)",
+          "[#6074](https://github.com/kontourai/station/pull/6074) fix(pairing): only suggest addresses this Station admits and check a typed address before making a code",
+          "[#6082](https://github.com/kontourai/station/pull/6082) fix(chat): align the Chat workspace preview with the owner rulings",
+          "[#6120](https://github.com/kontourai/station/pull/6120) fix(chat): show Claude background task notices as transcript events",
+          "[#6108](https://github.com/kontourai/station/pull/6108) fix(security): sign-in links only to callers who can answer, and quota reads need access:manage",
+          "[#6101](https://github.com/kontourai/station/pull/6101) fix(worktrees): discard works after the folder was deleted by hand, and a discarded worktree is shown as discarded (#6049)",
+          "[#6109](https://github.com/kontourai/station/pull/6109) fix(chat): keep live updates reconnecting after a conversation's lease retires",
+          "[#6059](https://github.com/kontourai/station/pull/6059) fix(cli): find the desktop Station and pick a free Tailscale Serve port",
+          "[#6098](https://github.com/kontourai/station/pull/6098) fix(ui): a press on the bell before the notification popover finished opening now closes it",
+          "[#6088](https://github.com/kontourai/station/pull/6088) fix(security): account members cannot reach project coding routes"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#6107](https://github.com/kontourai/station/pull/6107) test(e2e): restore conversation and browser fixture coverage on macOS",
+          "[#6110](https://github.com/kontourai/station/pull/6110) test(e2e): follow Project, Settings, and Customize journeys",
+          "[#6119](https://github.com/kontourai/station/pull/6119) build: ratchet source file and function size",
+          "[#6106](https://github.com/kontourai/station/pull/6106) chore(deps): update veritas to 1.12.4"
+        ]
+      },
+      "note": null,
+      "commitCount": 24
+    }
+  },
+  {
+    "timestampUtc": "2026-12-10T11:29:24Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261210",
+    "sha": "acb7da653639dc1cf81ecbc2fe616022f8e31ee4",
+    "artifactBuiltAt": "2026-12-10T10:03:29.984Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/48520031278",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 48520031278)"
+    ],
+    "changelog": {
+      "previousSha": "827cd2f253261803493687ef29986d06b8362ccb",
+      "groups": {
+        "feat": [
+          "[#6058](https://github.com/kontourai/station/pull/6058) feat(connections): let Nearby find a loopback-only host through its app address",
+          "[#6096](https://github.com/kontourai/station/pull/6096) feat(apps): installed apps in the sidebar with an app row menu (#5463)",
+          "[#6124](https://github.com/kontourai/station/pull/6124) feat(usage): add Agent grouping to Usage rollups",
+          "[#6100](https://github.com/kontourai/station/pull/6100) feat(automation): a rule can start on a new issue or a new pull request, behind a preview (#5869)",
+          "[#6102](https://github.com/kontourai/station/pull/6102) feat(worktrees): Measure kept worktree sizes in the background and bound folder checks (#6049)",
+          "[#6075](https://github.com/kontourai/station/pull/6075) feat(pairing): require a matching number on access requests",
+          "[#6051](https://github.com/kontourai/station/pull/6051) feat(ui): preview Station Fleet execution hosts on the Station page",
+          "[#6093](https://github.com/kontourai/station/pull/6093) feat(apps): show an app's detail and an honest install review (#5462)"
+        ],
+        "fix": [
+          "[#6103](https://github.com/kontourai/station/pull/6103) fix(ui): repair browser accessibility, focus and Layout lifecycle",
+          "[#6122](https://github.com/kontourai/station/pull/6122) fix(ui): show elapsed time on running chat rows",
+          "[#6111](https://github.com/kontourai/station/pull/6111) fix(worktrees): preserve stale Task records and explain cleanup refusals (#6049)",
+          "[#6074](https://github.com/kontourai/station/pull/6074) fix(pairing): only suggest addresses this Station admits and check a typed address before making a code",
+          "[#6082](https://github.com/kontourai/station/pull/6082) fix(chat): align the Chat workspace preview with the owner rulings",
+          "[#6120](https://github.com/kontourai/station/pull/6120) fix(chat): show Claude background task notices as transcript events",
+          "[#6108](https://github.com/kontourai/station/pull/6108) fix(security): sign-in links only to callers who can answer, and quota reads need access:manage",
+          "[#6101](https://github.com/kontourai/station/pull/6101) fix(worktrees): discard works after the folder was deleted by hand, and a discarded worktree is shown as discarded (#6049)",
+          "[#6109](https://github.com/kontourai/station/pull/6109) fix(chat): keep live updates reconnecting after a conversation's lease retires",
+          "[#6059](https://github.com/kontourai/station/pull/6059) fix(cli): find the desktop Station and pick a free Tailscale Serve port",
+          "[#6098](https://github.com/kontourai/station/pull/6098) fix(ui): a press on the bell before the notification popover finished opening now closes it",
+          "[#6088](https://github.com/kontourai/station/pull/6088) fix(security): account members cannot reach project coding routes"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#6107](https://github.com/kontourai/station/pull/6107) test(e2e): restore conversation and browser fixture coverage on macOS",
+          "[#6110](https://github.com/kontourai/station/pull/6110) test(e2e): follow Project, Settings, and Customize journeys",
+          "[#6119](https://github.com/kontourai/station/pull/6119) build: ratchet source file and function size",
+          "[#6106](https://github.com/kontourai/station/pull/6106) chore(deps): update veritas to 1.12.4"
+        ]
+      },
+      "note": null,
+      "commitCount": 24
+    }
+  },
+  {
+    "timestampUtc": "2026-12-10T10:06:53Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261210.48520031278",
+    "sha": "acb7da653639dc1cf81ecbc2fe616022f8e31ee4",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/48520031278",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261210.48520031278 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "827cd2f253261803493687ef29986d06b8362ccb",
+      "groups": {
+        "feat": [
+          "[#6058](https://github.com/kontourai/station/pull/6058) feat(connections): let Nearby find a loopback-only host through its app address",
+          "[#6096](https://github.com/kontourai/station/pull/6096) feat(apps): installed apps in the sidebar with an app row menu (#5463)",
+          "[#6124](https://github.com/kontourai/station/pull/6124) feat(usage): add Agent grouping to Usage rollups",
+          "[#6100](https://github.com/kontourai/station/pull/6100) feat(automation): a rule can start on a new issue or a new pull request, behind a preview (#5869)",
+          "[#6102](https://github.com/kontourai/station/pull/6102) feat(worktrees): Measure kept worktree sizes in the background and bound folder checks (#6049)",
+          "[#6075](https://github.com/kontourai/station/pull/6075) feat(pairing): require a matching number on access requests",
+          "[#6051](https://github.com/kontourai/station/pull/6051) feat(ui): preview Station Fleet execution hosts on the Station page",
+          "[#6093](https://github.com/kontourai/station/pull/6093) feat(apps): show an app's detail and an honest install review (#5462)"
+        ],
+        "fix": [
+          "[#6103](https://github.com/kontourai/station/pull/6103) fix(ui): repair browser accessibility, focus and Layout lifecycle",
+          "[#6122](https://github.com/kontourai/station/pull/6122) fix(ui): show elapsed time on running chat rows",
+          "[#6111](https://github.com/kontourai/station/pull/6111) fix(worktrees): preserve stale Task records and explain cleanup refusals (#6049)",
+          "[#6074](https://github.com/kontourai/station/pull/6074) fix(pairing): only suggest addresses this Station admits and check a typed address before making a code",
+          "[#6082](https://github.com/kontourai/station/pull/6082) fix(chat): align the Chat workspace preview with the owner rulings",
+          "[#6120](https://github.com/kontourai/station/pull/6120) fix(chat): show Claude background task notices as transcript events",
+          "[#6108](https://github.com/kontourai/station/pull/6108) fix(security): sign-in links only to callers who can answer, and quota reads need access:manage",
+          "[#6101](https://github.com/kontourai/station/pull/6101) fix(worktrees): discard works after the folder was deleted by hand, and a discarded worktree is shown as discarded (#6049)",
+          "[#6109](https://github.com/kontourai/station/pull/6109) fix(chat): keep live updates reconnecting after a conversation's lease retires",
+          "[#6059](https://github.com/kontourai/station/pull/6059) fix(cli): find the desktop Station and pick a free Tailscale Serve port",
+          "[#6098](https://github.com/kontourai/station/pull/6098) fix(ui): a press on the bell before the notification popover finished opening now closes it",
+          "[#6088](https://github.com/kontourai/station/pull/6088) fix(security): account members cannot reach project coding routes"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#6107](https://github.com/kontourai/station/pull/6107) test(e2e): restore conversation and browser fixture coverage on macOS",
+          "[#6110](https://github.com/kontourai/station/pull/6110) test(e2e): follow Project, Settings, and Customize journeys",
+          "[#6119](https://github.com/kontourai/station/pull/6119) build: ratchet source file and function size",
+          "[#6106](https://github.com/kontourai/station/pull/6106) chore(deps): update veritas to 1.12.4"
+        ]
+      },
+      "note": null,
+      "commitCount": 24
+    }
+  },
+  {
     "timestampUtc": "2026-12-09T23:12:39Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261209.1",
