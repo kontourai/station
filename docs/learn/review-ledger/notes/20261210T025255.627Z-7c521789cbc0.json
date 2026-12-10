@@ -1,0 +1,9 @@
+{
+  "revision": "6cc9df4246ebd3c45a5f9df55e5372bea94acf1b",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the deterministic Home fixture and guided action descriptions. The Project creation authority read now reports its real unavailable form for this fixture.","inputs":["tests/helpers/task-first-home.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the deterministic Home fixture and guided action descriptions. The Project creation authority read now reports its real unavailable form for this fixture.","inputs":["tests/helpers/task-first-home.ts"]}
+  ]
+}

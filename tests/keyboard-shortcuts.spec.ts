@@ -148,13 +148,16 @@ test.describe('Keyboard shortcuts cheatsheet', () => {
     // like every other dialog, so the surface owns Escape and the registry
     // suppresses its route-level `app.escapeUp` fallback while a modal is up.
     await page.goto('/settings');
+    await expect(
+      page.getByRole('searchbox', { name: 'Filter settings' }),
+    ).toBeVisible();
     await openCheatsheet(page);
+    const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    await expect(dialog).toBeFocused();
 
     await page.keyboard.press('Escape');
 
-    await expect(
-      page.getByRole('dialog', { name: 'Keyboard shortcuts' }),
-    ).toHaveCount(0, { timeout: 2_000 });
+    await expect(dialog).toHaveCount(0, { timeout: 2_000 });
     await expect(page).toHaveURL(/\/settings$/, { timeout: 2_000 });
   });
 

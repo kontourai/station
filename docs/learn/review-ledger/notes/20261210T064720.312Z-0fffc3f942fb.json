@@ -1,0 +1,11 @@
+{
+  "revision": "0773c4395937e22b8ff406645ea283027572a82c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the existing account scope and pending mutation map. Only the two interactive approval-default keys contribute to the first-send hold. Picker history still writes through the same account mutation, and all pending writes still contribute to the Settings save indicator.","inputs":["src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the existing account scope and pending mutation map. Only the two interactive approval-default keys contribute to the first-send hold. Picker history still writes through the same account mutation, and all pending writes still contribute to the Settings save indicator.","inputs":["src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the existing account scope and pending mutation map. Only the two interactive approval-default keys contribute to the first-send hold. Picker history still writes through the same account mutation, and all pending writes still contribute to the Settings save indicator.","inputs":["src-ui/src/contexts/AccountPreferencesProvider.tsx"]}
+  ]
+}

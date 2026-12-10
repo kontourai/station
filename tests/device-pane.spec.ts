@@ -152,9 +152,21 @@ test.describe('Device pane', () => {
     // and the real SDK client, and the card below is the pane's own reading
     // of it. It is the one assertion in this file that costs nothing to make
     // honest, and the one that would notice the route disappearing.
+    const inventory = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname ===
+          '/api/mobile-devices/hosts/local/devices',
+    );
     await page.goto('/?surface=device');
     const pane = devicePane(page);
     await expect(pane).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    const response = await inventory;
+    expect(response.ok()).toBe(true);
+    expect(await response.json()).toMatchObject({
+      success: true,
+      data: { state: 'unavailable', failure: 'not-configured' },
+    });
 
     await expect(
       pane.getByText('Set up devices to start a simulator', { exact: true }),

@@ -29,7 +29,7 @@ test.describe('Flow gate verdicts in session UI', () => {
   test('renders run-attached marker, route-back guidance, and pass card with report link', async ({
     page,
   }) => {
-    await page.goto('/projects/dev/layouts/code?chat=conv-1');
+    await page.goto('/?dock=open&maximize=true&chat=conv-1');
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
 
@@ -129,13 +129,26 @@ test.describe('Flow gate verdicts in session UI', () => {
       },
     });
 
-    await expect(page.getByText('Flow gates passed')).toBeVisible();
-    await expect(page.getByText('All gates satisfied.')).toBeVisible();
+    const passed = page.getByRole('region', {
+      name: 'Flow gate verdict: pass',
+      exact: true,
+    });
     await expect(
-      page.getByText('.kontourai/flow/runs/session-thread-1/report.md'),
+      passed.getByText('Flow gate passed', { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Copy run report (markdown) path' }),
+      passed.getByText('All gates satisfied.', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      passed.getByText('.kontourai/flow/runs/session-thread-1/report.md', {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      passed.getByRole('button', {
+        name: 'Copy Run report (markdown) path',
+        exact: true,
+      }),
     ).toBeVisible();
   });
 });

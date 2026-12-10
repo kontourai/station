@@ -1,0 +1,7 @@
+{
+  "revision": "0773c4395937e22b8ff406645ea283027572a82c",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the two approval preference keys and pending write tracking. First-send approval resolution and namespace ownership still hold, and picker history continues to use the same account preference store.","inputs":["docs/design/settings-architecture.md","src-ui/src/contexts/AccountPreferencesContext.tsx"]}
+  ]
+}

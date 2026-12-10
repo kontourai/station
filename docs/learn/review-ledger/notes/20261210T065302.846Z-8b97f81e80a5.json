@@ -1,0 +1,7 @@
+{
+  "revision": "0773c4395937e22b8ff406645ea283027572a82c",
+
+  "notes": [
+    {"path":"docs/guides/commands.md","note":"Checked the first-send commands and the focused send-hook regression. Pending approval-default changes remain a local first-send hold. Model history writes do not block or alter the command and dispatch authority paths.","inputs":["docs/guides/commands.md","src-ui/src/__tests__/useActiveChatSessionMessaging.test.ts"]}
+  ]
+}
