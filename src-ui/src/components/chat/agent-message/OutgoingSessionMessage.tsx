@@ -1,8 +1,10 @@
 import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
 import { memo, useMemo } from 'react';
 import { sessionTitle } from '../../../utils/sessionDisplay';
+import { useOptionalConversationConnection } from '../../conversation/ConversationConnectionContext';
 import { OutboxGlyph } from '../../icons/Glyph';
 import { AgentSessionLink } from './AgentSessionLink';
+import { agentAccentStyle } from './agentSenderAccent';
 import {
   describeStationControlCall,
   type SendToSessionCall,
@@ -37,14 +39,20 @@ function preview(text: string | undefined): string | undefined {
  */
 export const OutgoingSessionMessage = memo(function OutgoingSessionMessage({
   toolCall,
+  senderSessionId,
 }: {
   toolCall: Parameters<typeof describeStationControlCall>[0];
+  senderSessionId?: string;
 }) {
   const call = useMemo(
     () => describeStationControlCall(toolCall),
     [toolCall],
   ) as SendToSessionCall;
-  const { data: sessions } = useOrchestrationSessionsQuery();
+  const connection = useOptionalConversationConnection();
+  const { data: sessions } = useOrchestrationSessionsQuery(
+    connection?.station ? { readTarget: connection.station } : undefined,
+    connection?.requestScope,
+  );
   const target = call.targetSessionId
     ? sessions?.find((session) => session.threadId === call.targetSessionId)
     : undefined;
@@ -67,6 +75,11 @@ export const OutgoingSessionMessage = memo(function OutgoingSessionMessage({
       role="group"
       data-station-send-request={call.requestKey}
       aria-label={`${lead} ${title}: ${outcome}`}
+      style={
+        senderSessionId
+          ? agentAccentStyle({ sessionId: senderSessionId })
+          : undefined
+      }
     >
       <div className="agent-outgoing__line">
         <span className="agent-outgoing__icon" aria-hidden="true">
