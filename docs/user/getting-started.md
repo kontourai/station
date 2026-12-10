@@ -228,13 +228,21 @@ itself on your tailnet on a free HTTPS port, checks the address, and shows the
 code. **More options → Stop sharing on my tailnet** undoes it. See
 [Connections](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#make-this-station-reachable-from-connect-a-device).
 
-For local network access, enable **Settings → Pairing → Discover this Station
-nearby** on the computer, then choose **Find nearby Stations** on the native phone
+For local network access, turn on **Let nearby devices find this Station** on
+the computer (the Station page, under **Devices with access**), then choose
+**Find nearby Stations** on the native phone
 app (on the welcome screen it is under **More ways to connect**). Discovery is
 off by default and shows names and local addresses without
-granting access. Select the intended computer, confirm the exact address and any
-unencrypted HTTP warning and request access. On the computer, review the request
-and type the six digits shown on the phone. Android
+granting access. The desktop app accepts only local connections, so it can
+appear nearby only when it has one HTTPS Tailscale address and the **Dynamic
+HTTPS routes** preview is on; the phone then connects to that address and must
+be on your tailnet. Otherwise the computer says it can't be reached directly:
+scan its QR code or enter a pairing code instead. If nothing is found, the phone
+lists why: the computer isn't advertising, it only accepts local connections,
+the phone is on a different or guest Wi-Fi, or you reach it only over Tailscale,
+which local discovery can't see. Select the intended computer, confirm the exact
+address and any unencrypted HTTP warning and request access. On the computer,
+review the request and type the six digits shown on the phone. Android
 versions before Android 14 offer QR and manual address entry instead. Browser
 clients do not browse the local network. Choose **Enter Station address** to
 type an address when discovery is unavailable or finds nothing.
@@ -862,6 +870,26 @@ phone, **Edit and resend** is in the message's sheet and **Regenerate** is a row
 of the answer's sheet. For the message that started a chat, both start a new
 chat with the same Agent and Project. When earlier messages have no completed
 answer to fork from, neither is offered; **New chat from this message** remains.
+
+### Use the Chat workspace preview
+
+Turn on **Chat workspace** in **Settings → Advanced → Feature previews**.
+In the chat header, **More** offers **Jump to a turn…** and **New chat from here**
+once the chat has an answer. Project chats can offer **Turn into Task**.
+With **Open and Settled inbox** enabled, **Mark done** moves the chat to
+Settled and **Reopen** brings it back.
+
+Open **Details** to expand or collapse **Setup**, **Usage**, or **Work**.
+**Setup** holds the chat's goal where supported, plus quick controls for reasoning
+and tool details. Use **More in Settings** there to reach **Settings → Chat**
+for display and device preferences.
+
+To change engines, open the composer's model picker and choose a model under
+**Switches agent**. **Switch agent** shows what carries over and what starts
+fresh. With **Stage chat Agent changes** enabled,
+confirm the change and send your next message when you are ready. With that
+preview off, confirming starts the switch right away. Use **/model** to pick
+a model on the current engine.
 
 ### Open a side chat
 

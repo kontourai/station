@@ -1163,6 +1163,9 @@ gh api repos/kontourai/station/rules/branches/main
 
   Never poll the queue; a red or conflicted dequeue shows only on the PR
   itself. A red entry is removed and the entries behind it rebuild.
+- **Check source-size messages in the Windows portable floor.** The static
+  ratchets step reports growth for the merged candidate. See the
+  [source size ratchet](testing.md#source-size-ratchet) for rollout and fixes.
 - **Done means `MERGED`.** Arming and queueing are not completion: work that
   opens a pull request is done only when that PR's state reads `MERGED`
   (`gh pr view <n> --repo kontourai/station --json state`). Watch it with the

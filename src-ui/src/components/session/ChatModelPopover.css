@@ -60,7 +60,8 @@
   min-block-size: 0;
 }
 
-.chat-model-popover__catalog h3 {
+.chat-model-popover__catalog h3,
+.chat-model-popover__catalog h4 {
   margin: var(--k-space-2) 0;
   font-size: var(--st-meta);
   color: var(--k-text-muted);
@@ -108,7 +109,6 @@
   gap: var(--k-space-1);
 }
 
-.chat-model-popover__note,
 .chat-model-popover__footer {
   display: flex;
   flex-wrap: wrap;

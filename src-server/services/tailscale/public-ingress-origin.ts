@@ -41,6 +41,22 @@ import {
   type TailscaleCli,
 } from '@kontourai/station-shared/tailscale';
 
+/** `tailscale status --json` parses and does not report this node offline. */
+function reportsOnline(statusJson: string): boolean {
+  try {
+    const self = (JSON.parse(statusJson) as { Self?: { Online?: unknown } })
+      ?.Self;
+    return (
+      !!self &&
+      typeof self === 'object' &&
+      !Array.isArray(self) &&
+      self.Online !== false
+    );
+  } catch {
+    return false;
+  }
+}
+
 interface PublicIngressOriginResolver {
   /**
    * Daemon-validated origins in canonical order, or `undefined` whenever no
@@ -85,6 +101,18 @@ interface PublicIngressOriginResolver {
   isOwnedOrigin(origin: string): Promise<boolean>;
   ownedOrigins(localPorts?: readonly number[]): Promise<readonly string[]>;
   /**
+   * {@link ownedOrigins} with how the answer was reached, from the same
+   * one-second admission read. `answered`: the daemon stated its Serve
+   * configuration (an empty list is a real "none", including Funnel turning
+   * an address public). `unavailable`: no usable Tailscale CLI. `indeterminate`:
+   * the lookup failed, timed out, outlasted its trust bound, or the node was
+   * offline; its empty list says nothing about the configuration.
+   */
+  ownedOriginsObservation(localPorts?: readonly number[]): Promise<{
+    readonly outcome: IngressOutcome;
+    readonly origins: readonly string[];
+  }>;
+  /**
    * Forgets the cached suggestion lookup, so the next read asks the daemon
    * again. Called after Station itself changed Tailscale Serve, which must
    * show at once rather than after the 30-second cache expires.
@@ -92,11 +120,15 @@ interface PublicIngressOriginResolver {
   invalidate(): void;
 }
 
+type IngressOutcome = 'answered' | 'unavailable' | 'indeterminate';
+
 interface IngressLookup {
   readonly serveJson?: string;
   readonly host?: string;
   readonly origins?: readonly string[];
   readonly ownedOrigins?: readonly string[];
+  /** Absent on the legacy empty answer, which reads as indeterminate. */
+  readonly outcome?: IngressOutcome;
 }
 
 /**
@@ -138,12 +170,20 @@ export function createPublicIngressOriginResolver(input: {
   const lookup = async (): Promise<IngressLookup> => {
     try {
       const status = await input.cli(['status', '--json']);
-      if (status.exitCode !== 0) return {};
+      if (status.unavailable === true) return { outcome: 'unavailable' };
+      if (status.exitCode !== 0) return { outcome: 'indeterminate' };
       const host = parseMagicDnsHost(status.stdout);
-      if (!host) return {};
+      // Offline (as just after waking from sleep) or unreadable says nothing
+      // about Serve; an online node without a MagicDNS name owns no address.
+      if (!host)
+        return {
+          outcome: reportsOnline(status.stdout) ? 'answered' : 'indeterminate',
+        };
       const serve = await input.cli(['serve', 'status', '--json']);
-      if (serve.exitCode !== 0) return { host };
+      if (serve.unavailable === true) return { host, outcome: 'unavailable' };
+      if (serve.exitCode !== 0) return { host, outcome: 'indeterminate' };
       return {
+        outcome: 'answered',
         host,
         serveJson: serve.stdout,
         origins: parseServePublicOrigins(serve.stdout, host, input.localPorts),
@@ -154,7 +194,7 @@ export function createPublicIngressOriginResolver(input: {
         ),
       };
     } catch {
-      return {};
+      return { outcome: 'indeterminate' };
     }
   };
 
@@ -200,7 +240,10 @@ export function createPublicIngressOriginResolver(input: {
       const startedAt = now();
       let timer: ReturnType<typeof setTimeout> | undefined;
       const deadline = new Promise<IngressLookup>((resolveDeadline) => {
-        timer = setTimeout(() => resolveDeadline({}), admissionTimeoutMs);
+        timer = setTimeout(
+          () => resolveDeadline({ outcome: 'indeterminate' }),
+          admissionTimeoutMs,
+        );
         timer.unref?.();
       });
       let owned: IngressLookup = {};
@@ -211,7 +254,9 @@ export function createPublicIngressOriginResolver(input: {
       }
       // Evidence already older than the bound admits nothing (fail closed);
       // the next admission reads the daemon again.
-      const answer = within(startedAt, admissionTtlMs) ? owned : {};
+      const answer: IngressLookup = within(startedAt, admissionTtlMs)
+        ? owned
+        : { outcome: 'indeterminate' };
       if (started === generation) {
         // A fresh read also refreshes endpoint suggestions.
         cached = owned;
@@ -240,6 +285,23 @@ export function createPublicIngressOriginResolver(input: {
       return localPorts && snapshot.host && snapshot.serveJson
         ? parseServeOwnedOrigins(snapshot.serveJson, snapshot.host, localPorts)
         : (snapshot.ownedOrigins ?? []);
+    },
+    async ownedOriginsObservation(localPorts) {
+      const snapshot = await ownedForAdmission();
+      const outcome = snapshot.outcome ?? 'indeterminate';
+      return {
+        outcome,
+        origins:
+          outcome !== 'answered'
+            ? []
+            : localPorts && snapshot.host && snapshot.serveJson
+              ? parseServeOwnedOrigins(
+                  snapshot.serveJson,
+                  snapshot.host,
+                  localPorts,
+                )
+              : (snapshot.ownedOrigins ?? []),
+      };
     },
     async resolve() {
       return (await read()).origins;

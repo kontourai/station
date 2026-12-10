@@ -334,6 +334,10 @@
   gap: var(--k-space-2);
 }
 
+.station-nearby__action {
+  align-self: flex-start;
+}
+
 .station-fleet__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));

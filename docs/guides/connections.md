@@ -3079,23 +3079,52 @@ implicit service picker is not used while a foreground scan is owned; its
 Activity would pause Station and correctly cancel that scan. See Android's
 [local-network permission contract](https://developer.android.com/reference/android/net/nsd/NsdManager).
 
-On the host, open **Settings → Pairing → Discover this Station nearby**.
+On the host, open the Station page and, under **Devices with access**, turn on
+**Let nearby devices find this Station** (Settings → Pairing links there).
 This saved Station setting (`lanDiscoveryEnabled`) defaults to off. Only the
 Station's local operator may change it. Enabling it exposes the Station service
-name and local API address to nearby devices. The status below the switch is a
-runtime observation: a saved enabled choice does not prove publication. A
-loopback-only listener needs an explicitly configured LAN listener; discovery
-never changes the listener binding or firewall. Failed publication reports an
-unavailable state without stopping Station. Check network permissions and toggle
-off and on to retry. Private IPv4 LAN interfaces are supported; IPv6 listeners (including `::`, whose dual-stack reachability is not assumed)
+name and local API address to nearby devices. On a
+[loopback-only host](#loopback-only-hosts) it may instead share this computer's
+tailnet address (its MagicDNS name and HTTPS port) with the local network, on
+any Wi-Fi the computer joins, and the switch's description says so. The status below the switch is a
+runtime observation: a saved enabled choice does not prove publication.
+Discovery never changes the listener binding or firewall. Failed publication
+reports an unavailable state without stopping Station. Check network permissions
+and toggle off and on to retry. Private IPv4 LAN interfaces are supported; IPv6 listeners (including `::`, whose dual-stack reachability is not assumed)
 and public-only listeners report unavailable.
+
+<a id="loopback-only-hosts"></a>
+A Station whose API listens only on loopback (`127.x` or `::1`), as the desktop
+app does, cannot be reached from another device at a LAN address. Its Devices
+with access section says so whether the switch is on or off ("This computer only
+accepts local connections, so nearby devices can't reach it directly") and offers
+**Connect a device**. With the switch on, such a Station advertises only when the
+`dynamic-route-publications` preview finds exactly one HTTPS app address this
+Station owns: a Tailscale Serve mapping on this node's MagicDNS name whose every
+handler proxies to this Station's API or UI port, with Funnel off. It then
+publishes `_station._tcp` on every eligible private IPv4 interface with TXT
+`v=1`, `transport=https` and `appOrigin=<that address>`, and the status reads
+`published-app-origin` ("Nearby devices are pointed to https://… (they must be
+on your tailnet)"). The SRV port is that address's own port, and the address
+records are the LAN interfaces; neither is a listener, so clients connect only to
+`appOrigin`. Without such an address the state stays `loopback-only` and nothing
+is published. While advertised, the address is rechecked every five seconds;
+while there is none (no mapping, or no usable Tailscale), every 30 seconds. When
+Tailscale answers that the address changed, the advertisement is replaced, and
+when it answers that the address is gone (mapping removed, Funnel turned on,
+several addresses, or the preview turned off), the advertisement is withdrawn. A
+check that cannot answer (the CLI fails or times out, or Tailscale is offline,
+as just after waking) keeps the current advertisement until one can. The advertisement makes this node's MagicDNS name visible on the
+local network; devices that are not on the tailnet see it but cannot connect.
 
 The Node API publishes `_station._tcp.local` only after its listener binds,
 using that listener's actual port. TXT contains `v=1` and `transport=http`.
 The default-off `dynamic-route-publications` preview can also publish an
 `appOrigin` hint: an exact canonical HTTPS DNS origin for this Station's app.
 The native adapter still requires a resolved private LAN endpoint, prefers a
-valid HTTPS hint, and otherwise retains the legacy LAN URL.
+valid HTTPS hint, and otherwise retains the legacy LAN URL. A `transport=https`
+advertisement (a [loopback-only host](#loopback-only-hosts)) yields a candidate
+only with a valid `appOrigin` and never falls back to the LAN address and port.
 The adapter restricts address records and multicast sockets to private IPv4
 interfaces reachable through the actual listener binding. A specific bind does
 not advertise another interface. Disable, listener stop, port restart, and

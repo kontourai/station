@@ -155,6 +155,8 @@ interface ChatDockMobileHeaderProps {
   reportedStart?: ReactNode;
   routeLabel?: string;
   stationName?: string;
+  /** #5463: the app this chat was sent from (`apps-06` change 4). */
+  sentFromApp?: string;
   sessionProjectMismatchLabel?: string | null;
   agentIdentity: { name: string; slug: string; icon?: string } | null;
   projectScope?: { name: string; onClear: () => void };
@@ -183,6 +185,7 @@ export function ChatDockMobileHeader({
   reportedStart,
   routeLabel,
   stationName,
+  sentFromApp,
   sessionProjectMismatchLabel,
   agentIdentity,
   projectScope,
@@ -351,6 +354,7 @@ export function ChatDockMobileHeader({
                   ` · ${routeLabel}`}
                 {sessionProjectMismatchLabel &&
                   ` · ${sessionProjectMismatchLabel}`}
+                {sentFromApp && ` · Sent from ${sentFromApp}`}
               </span>
             )}
         </span>

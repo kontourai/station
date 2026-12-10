@@ -65,24 +65,38 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePersonalLayoutQuery: () => ({ ...boardQuery.state, refetch: vi.fn() }),
 }));
 
-vi.mock('../../core/SDKAdapter', () => ({
-  SDKAdapter: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
 const rendered = vi.hoisted(() => ({
   layout: undefined as any,
   canLaunchPrompts: 'unset' as unknown,
+  showIdentity: 'unset' as unknown,
+  appName: 'unset' as unknown,
+}));
+
+vi.mock('../../core/SDKAdapter', () => ({
+  SDKAdapter: ({
+    children,
+    appName,
+  }: {
+    children: React.ReactNode;
+    appName?: string;
+  }) => {
+    rendered.appName = appName;
+    return <>{children}</>;
+  },
 }));
 vi.mock('../../layouts', () => ({
   LayoutRenderer: ({
     layout,
     canLaunchPrompts,
+    showIdentity,
   }: {
     layout: unknown;
     canLaunchPrompts?: boolean;
+    showIdentity?: boolean;
   }) => {
     rendered.layout = layout;
     rendered.canLaunchPrompts = canLaunchPrompts;
+    rendered.showIdentity = showIdentity;
     return <div data-testid="layout-renderer" />;
   },
 }));
@@ -121,6 +135,10 @@ describe('PersonalBoardView (#2062, #2082)', () => {
     // #2171 M1: a Board has no launcher and now SAYS so; omitting the handler
     // alone left the header rendering the prompts wired to a no-op.
     expect(rendered.canLaunchPrompts).toBe(false);
+    // #5463: a person's own Board is not an app: no app bar name, and a chat
+    // it starts is not labelled as sent from an app.
+    expect(rendered.showIdentity).toBe(false);
+    expect(rendered.appName).toBeUndefined();
   });
 
   test('a plugin pane added as an app renders its plugin tab with no dashboard builder (#6000)', () => {
@@ -143,6 +161,9 @@ describe('PersonalBoardView (#2062, #2082)', () => {
     render(<PersonalBoardView boardSlug="drops" />);
 
     expect(rendered.layout).toMatchObject({ slug: 'drops', tabs: [tab] });
+    // #5463: the app bar names the app, and a chat it starts says so.
+    expect(rendered.showIdentity).toBe(true);
+    expect(rendered.appName).toBe('Drops');
     expect(
       screen.queryByRole('button', { name: 'Build dashboard' }),
     ).toBeNull();

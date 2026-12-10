@@ -17,6 +17,7 @@ async function openRunSetup(scope: Scope): Promise<Locator> {
     await scope
       .locator('.chat-controls-row, .start-composer__bar')
       .getByTestId('run-setup-trigger')
+      .filter({ visible: true })
       .last()
       .click();
   }

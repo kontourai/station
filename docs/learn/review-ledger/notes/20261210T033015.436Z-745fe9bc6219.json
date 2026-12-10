@@ -1,0 +1,27 @@
+{
+  "revision": "8e69b66f44744fdf4a312ea3934fc53ab033388e",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Traced the new Landing a pull request link to the Windows portable floor workflow's focused static ratchets step and the testing guide's advisory-first recovery instructions. Existing queue admission and verification receipts are outside this change.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed scanner selection, stable function IDs, Git rename and function move transfers, advisory and enforcing updates, and the base comparison against the routed CLI and Windows floor command. Both modes scanned the refreshed main composition with zero overages. This review covers contributor behavior and the local CLI, with hosted Windows qualification pending.","inputs":["docs/guides/testing.md","docs/guides/development.md","scripts/source-size-baseline.json","scripts/source-size-ratchet.mjs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The development guide now points from the merge queue's Windows portable floor to the source-size ratchet. The linked material describes contributor tooling, outside the mapped runtime modules.","inputs":["docs/architecture/module-map.md","docs/guides/development.md"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the testing guide's source-size ratchet as a static check with advisory and enforced stages. The verification-lane and promotion definitions still apply to their existing command owners.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked the new development guide link concerns the Windows merge-queue static step. The design still routes directly to the Linux service workload budgets section.","inputs":["docs/design/process-supervisor.md","docs/guides/development.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the testing guide's source-size outcomes and Windows floor routing against the checklist command and the workflow. The existing code-quality claims about pre-push, scoped evidence and hosted qualification remain accurate.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"packages/shared/README.md","note":"The development guide change sits in the contributor landing workflow. The README's Linux service workload budget link and child-workload contract retain their scope.","inputs":["packages/shared/README.md","docs/guides/development.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the source-size ratchet instructions and process tests against the scoped verification rules. The existing heavy-slot and fixture-fidelity routes apply.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed both guide changes. They add a contributor recovery path for source-size overages and leave the documented server lifecycle, route boundaries and focused-test guidance accurate.","inputs":["src-server/AGENTS.md","docs/guides/development.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the testing guide change. Source-size checks apply to tracked UI sources and leave the UI definition of done and existing copy and style gate instructions accurate.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the testing guide delta against test routing. The ratchet's process fixtures exercise the CLI and Git history, and the existing fixture-fidelity requirements apply.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

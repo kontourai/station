@@ -834,7 +834,10 @@ app and approval mappings distinct and preserve other applications' listeners.
 With LAN publication enabled, the preview can advertise a single discovered
 HTTPS app origin as Nearby Stations TXT `appOrigin`. Native discovery treats it
 only as an untrusted address hint after validating the resolved private LAN
-endpoint; rejected hints retain the legacy LAN URL. It grants no trust or
+endpoint; rejected hints retain the legacy LAN URL. A loopback-only Station,
+such as the desktop app, advertises only through this hint, with
+`transport=https`; such an advertisement has no LAN URL to fall back to. See
+[loopback-only hosts](connections.md#loopback-only-hosts). It grants no trust or
 consent and does not bypass Request Access or the identity handshake. Physical
 Android/iOS validation is still needed for multicast visibility, OS permissions,
 TLS, lifecycle and pairing; unit tests do not qualify those journeys or native
