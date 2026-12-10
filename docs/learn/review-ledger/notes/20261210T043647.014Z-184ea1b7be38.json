@@ -1,0 +1,11 @@
+{
+  "revision": "fedda98fab3f92505963c95c18fbe18d3d32995e",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Verified that delegated sessions use the Chat reader and that Cancel in Delegate subtask restores focus to the More session actions opener after a resize.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/session-detail/MutableSessionDetail.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Verified the Task-first Home cases at desktop and Pixel 7 widths. The mocked sessions exercise launcher persistence, touch targets, follow-up dispatch, and the bound approval sheet using Chromium.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/helpers/task-first-home.ts","tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the Task-first Home fixture against the current conversation open and bound request contracts. The browser keeps the original geometry, dispatch, and navigation checks when following the current Chat route.","inputs":["docs/guides/testing.md","tests/helpers/task-first-home.ts","tests/task-first-home.spec.ts"]}
+  ]
+}

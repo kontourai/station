@@ -2319,6 +2319,17 @@ that needs a project, a plugin the caller cannot see, and every call while the
 `pane-apps` Feature Preview is off. `isWorkspacePaneAppScreen` from the Pane
 subpath says which panes qualify.
 
+### `usePluginPaneAppRemovalCapability()`, `usePluginPaneAppBoardsQuery(plugin, config?)` and `useRemovePluginPaneAppsMutation(options?)`
+
+`usePluginPaneAppRemovalCapability()` reads whether the host advertises
+`pluginPaneAppRemoval`; `null` means its handshake could not be read.
+`usePluginPaneAppBoardsQuery(plugin)` reads
+`/api/me/layouts/from-plugin-pane/boards`: the caller's apps made from that
+plugin's panes, as `remove` (unchanged) and `keep` (changed).
+`useRemovePluginPaneAppsMutation()` posts `{ plugin, slugs }` to
+`/api/me/layouts/from-plugin-pane/remove`, which deletes the named apps that
+are still unchanged, and invalidates `['me', 'layouts']`.
+
 ### `usePluginLayoutAppsCapability(enabled?)` and `useAddPluginLayoutAppMutation(options?)`
 
 `usePluginLayoutAppsCapability()` reads whether the host advertises

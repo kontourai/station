@@ -24,6 +24,7 @@ import {
   usePluginUpdateCheckQuery,
   usePluginUpdateMutation,
   useReloadPluginsMutation,
+  useRemovePluginPaneAppsMutation,
   useRevokePluginPermissionMutation,
   waitForAgentHealth,
 } from '@kontourai/station-sdk';
@@ -43,6 +44,7 @@ import {
 import { useUrlSelection } from '../../hooks/useUrlSelection';
 import { installMatchesProposal } from '../../utils/pluginProposal';
 import { type AppPlacement, usePlaceInstalledApp } from './appPlacement';
+import { appsKeptMessage } from './RemovePluginModal';
 import {
   installedDependencyPermissions,
   isRejectedPlugin,
@@ -227,6 +229,7 @@ export function usePluginManagementViewModel() {
   } | null>(null);
   const updateMutation = usePluginUpdateMutation();
   const removeMutation = usePluginRemoveMutation();
+  const removeAppsMutation = useRemovePluginPaneAppsMutation();
   const toggleProviderMutation = usePluginProviderToggleMutation();
 
   const { data: providerDetails, isLoading: loadingProviderDetails } =
@@ -852,7 +855,8 @@ export function usePluginManagementViewModel() {
     setActiveProposal(null);
   }
 
-  function remove(name: string) {
+  /** `appSlugs`: the apps the remove question said go with the plugin. */
+  function remove(name: string, appSlugs: readonly string[] = []) {
     setRemoveConfirm(null);
     const proposalId =
       activeProposal?.kind === 'remove' && activeProposal.pluginName === name
@@ -888,6 +892,14 @@ export function usePluginManagementViewModel() {
           );
         } else setMessage(removed);
         deselectPlugin();
+        if (appSlugs.length > 0)
+          removeAppsMutation.mutate(
+            { plugin: name, slugs: [...appSlugs] },
+            {
+              onError: () =>
+                setMessage({ type: 'error', text: appsKeptMessage(name) }),
+            },
+          );
         await reloadClientPluginRegistry();
       },
       onError: (error) => setMessage({ type: 'error', text: error.message }),
