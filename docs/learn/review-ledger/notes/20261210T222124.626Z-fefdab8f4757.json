@@ -1,0 +1,9 @@
+{
+  "revision": "55333ac946f2fcdb6fb385ac8aad6d35bca28442",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Automations and dock journeys against the rendered pages. The Automation test checks the current Edit dialog name and keeps the weekday, time and meridiem together in the next-run label. The dock test reads the refresh status in the phone header and opens the approval row's portaled menu. The stored conversation and durable run claims in the matrix still apply.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed mobile dock markup and its browser test. The Chats header carries the refresh status while the list retains its position. The approval row action menu lives in the overlay layer, with Escape returning focus to the row action. The guide's shared portal behavior remains accurate.","inputs":["docs/guides/responsive-ui.md","tests/chat-dock-inbox-open.spec.ts"]}
+  ]
+}
