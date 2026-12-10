@@ -13,7 +13,7 @@ import {
   type EngineApprovalReviewer,
   isApprovalMode,
 } from '@kontourai/station-contracts/provider';
-import { useContext, useRef, useState } from 'react';
+import { type ReactNode, useContext, useRef, useState } from 'react';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useManagedPolicySummary } from '../../contexts/ManagedPolicyContext';
 import { personalApprovalMode } from '../../lib/account-preference-values';
@@ -54,6 +54,7 @@ interface ApprovalModeChipProps {
   engineConnectionId?: string | null;
   acpControl?: AcpApprovalControl;
   isNewSession?: boolean;
+  autopilot?: ReactNode;
   /**
    * Resolved from the bound connection's authoritative engine capability
    * matrix. Undefined is intentionally distinct from `unsupported`: this
@@ -134,6 +135,7 @@ function ApprovalModeChipContent({
   engineConnectionId,
   acpControl,
   isNewSession = false,
+  autopilot,
   toolPolicyDelivery,
   sessionOverride,
   agentDefault,
@@ -378,6 +380,7 @@ function ApprovalModeChipContent({
               ? approvalModeLabel(appliedMode)
               : undefined,
             isNewSession,
+            autopilot,
           }}
           pending={null}
         />
