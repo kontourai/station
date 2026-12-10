@@ -198,8 +198,10 @@ function taskWorktreeDispatchFailure(error: unknown) {
   };
 }
 
-function taskDispatchErrorMessage(error: unknown): string {
-  const worktree = taskWorktreeDispatchFailure(error);
+function taskDispatchErrorMessage(
+  error: unknown,
+  worktree: ReturnType<typeof taskWorktreeDispatchFailure>,
+): string {
   if (worktree) return worktree.message;
   const detail = describeReadFailure(error);
   return detail === READ_FAILURE_FALLBACK ? 'Couldn’t start the Task.' : detail;
@@ -612,7 +614,7 @@ export function ProjectTasksSection({
               ? 'Couldn’t start the Task. Open Details for the worktree path.'
               : worktreeFailure?.changedPaths.length
                 ? 'Couldn’t start the Task. Open Details for the changed files.'
-                : taskDispatchErrorMessage(error);
+                : taskDispatchErrorMessage(error, worktreeFailure);
             toastStore.show(guidance);
           } else {
             toastStore.show(
@@ -1285,8 +1287,10 @@ export function ProjectTasksSection({
               {selectedDispatchError && (
                 <div className="project-page__task-dispatch-error" role="alert">
                   <div>
-                    {worktreeFailure?.message ??
-                      taskDispatchErrorMessage(selectedDispatchError)}
+                    {taskDispatchErrorMessage(
+                      selectedDispatchError,
+                      worktreeFailure,
+                    )}
                   </div>
                   {worktreeFailure?.path && (
                     <code dir="ltr">{worktreeFailure.path}</code>

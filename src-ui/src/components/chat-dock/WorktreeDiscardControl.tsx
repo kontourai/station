@@ -103,11 +103,13 @@ export function WorktreeDiscardControl({
   const mustReopen =
     refusalMessage !== undefined &&
     discard.error instanceof ChatHttpError &&
-    (discard.error.code === 'branch-moved' ||
-      discard.error.code === 'worktree-replaced' ||
-      discard.error.code === 'folder-is-worktree' ||
-      discard.error.code === 'worktree-path-returned' ||
-      discard.error.code === 'discard-not-empty');
+    [
+      'branch-moved',
+      'worktree-replaced',
+      'folder-is-worktree',
+      'worktree-path-returned',
+      'discard-not-empty',
+    ].includes(discard.error.code ?? '');
   const genericBlocked = losses.blocked
     ? inspection.isPending
       ? 'Station is checking what this discard would remove.'
