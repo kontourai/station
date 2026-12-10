@@ -63,7 +63,7 @@
             "description": "Validation or request error"
           },
           "403": {
-            "description": "The setting is locked by managed policy or the caller lacks engine sign-in authority."
+            "description": "The setting is locked by managed policy or the caller lacks engine sign-in or command authority."
           },
           "500": {
             "description": "Server error"
@@ -1400,6 +1400,9 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "binaryPath": {
+                          "type": "string"
                         }
                       },
                       "additionalProperties": true
@@ -1499,6 +1502,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "binaryPath": {
+                      "type": "string"
                     }
                   },
                   "additionalProperties": true

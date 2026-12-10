@@ -512,10 +512,10 @@ runs, so they are off until you turn the preview on.
   program, asks you to enter the remaining values again, because it can change
   where a credential goes or what runs.
 
-The routes these controls save through (`PUT /api/connections/<id>` and
-`PUT /config/app`) refuse a program or environment change from a device that
-cannot run commands, with or without the preview. The preview hides the
-controls; it does not grant that permission. With the preview off, the engine
+Station refuses a program or environment change from a device that cannot run
+commands, whether the change comes from these controls, the CLI or the API,
+with the preview on or off. The preview hides the controls; it does not grant
+that permission. With the preview off, the engine
 page shows install steps for a missing program, as it did before, and the
 saved choices keep working.
 
