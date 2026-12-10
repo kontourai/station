@@ -85,6 +85,7 @@ const expectedDependencies = new Map(
       'pane-declaration',
     'src-server/telemetry/metrics.ts': 'operation-receipt',
     'src-ui/src/app-shell/ProjectLayoutRenderer.tsx': 'aggregate-host',
+    'src-ui/src/app-shell/ChatsRoute.tsx': 'navigation',
     // #1446: the aggregate host's dispatch decision (which renderer a
     // project layout reaches — the Coding host, a registry entry, or the
     // declared-tabs view) extracted into a pure module so `App.tsx` can read
@@ -216,14 +217,6 @@ const expectedDependencies = new Map(
     'src-ui/src/workspace-panes/ProjectWorkspacePaneCatalog.tsx':
       'presentation',
     'src-ui/src/index.css': 'presentation',
-    // #890: ProjectPage is the navigation composition seam that chooses a
-    // host before opening a layout-bound Workspace Pane. Every renderer in
-    // the current closed requirement set reads Coding layout configuration,
-    // so that coupling is intentional rather than a generic-host claim.
-    // Generalizing it requires a versioned WorkspacePaneDescriptor field for
-    // accepted layout types AND retained-LayoutTab/parser adaptation checks;
-    // a UI-only field would make contributed routing metadata unverifiable.
-    'src-ui/src/views/ProjectPage.tsx': 'navigation',
     // Home's Continue/work rows open a chat where it lives: the view model
     // reads the project's layout list and, when one is a Coding layout and
     // the device does not fold every region into one, navigates to it after

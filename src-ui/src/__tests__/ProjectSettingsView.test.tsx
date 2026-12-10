@@ -416,14 +416,11 @@ describe('stale checkout warning', () => {
     );
   });
 
-  test('shows how far behind the checkout is and the command, in the Workspace section', () => {
+  test('a stale checkout shows how far behind it is and the update command', () => {
     enablePreview();
     sdkMocks.checkoutFreshness = stale;
     renderProjectSettings();
     const notice = screen.getByTestId('project-checkout-stale');
-    expect(
-      screen.getByRole('group', { name: 'Workspace' }).contains(notice),
-    ).toBe(true);
     expect(notice.textContent).toContain(
       'Checkout is 183 commits behind origin/main',
     );

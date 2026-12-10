@@ -309,7 +309,6 @@ export async function projectAuthorityFixture() {
     });
   return {
     app,
-    runtime,
     membership,
     security,
     storage,

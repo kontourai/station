@@ -8,7 +8,7 @@ import {
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { ProjectIconPicker } from '../../components/project-icon/ProjectIconPicker';
-import { Empty } from '../../components/state';
+import { Empty, SkeletonBlock } from '../../components/state';
 import { useShowSurface } from '../../contexts/useShowSurface';
 import { InstructionsCard } from './InstructionsCard';
 import { ProjectLifecycleSection } from './ProjectLifecycleSection';
@@ -29,7 +29,7 @@ export default function GeneralSection({
   savedForm: ProjectForm;
   setForm: Dispatch<SetStateAction<ProjectForm | null>>;
   setField: SetProjectField;
-  instructionsAvailable: boolean;
+  instructionsAvailable?: boolean;
   graduated: boolean;
   pauseEnabled: boolean;
 }) {
@@ -136,7 +136,9 @@ export default function GeneralSection({
           />
         </PageRow>
       </PageSection>
-      {instructionsAvailable ? (
+      {instructionsAvailable === undefined ? (
+        <SkeletonBlock count={1} label="Loading instructions" />
+      ) : instructionsAvailable ? (
         <InstructionsCard
           slug={project.slug}
           form={form}

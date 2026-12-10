@@ -12,7 +12,7 @@ import {
 } from '../../contexts/ProjectsContext';
 import { Button } from '../Button';
 import { ErrorState, SkeletonBlock } from '../state';
-import { INSTALL_WORDS, WriteOutcome } from '../WriteOutcome';
+import { ADD_VIEW_WORDS, WriteOutcome } from '../WriteOutcome';
 import { AppViewPickerSurface } from './AppViewPickerSurface';
 import { AppViewRow } from './AppViewRow';
 import { appViewOffers, type InstalledApp } from './app-view-model';
@@ -87,7 +87,7 @@ function ProjectOffer({
       />
       <WriteOutcome
         state={write.state}
-        words={INSTALL_WORDS}
+        words={hidden ? undefined : ADD_VIEW_WORDS}
         onCheck={() => void write.check()}
         onRetry={() => void write.retry()}
       />

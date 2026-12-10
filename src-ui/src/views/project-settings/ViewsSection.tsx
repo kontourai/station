@@ -12,11 +12,13 @@ import { AppViewPickerSurface } from '../../components/app-views/AppViewPickerSu
 import { projectViewRows } from '../../components/app-views/app-view-model';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
+import { glyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { useProjectListReorder } from '../../components/project-sidebar/useProjectListReorder';
+import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { Toggle } from '../../components/Toggle';
@@ -27,6 +29,7 @@ import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { useIsMobile } from '../../hooks/useIsMobile';
 
 const loadAddViewMenu = () => import('../../components/app-views/AddViewMenu');
+const GripGlyph = glyph('M6 3h.1M10 3h.1M6 8h.1M10 8h.1M6 13h.1M10 13h.1');
 type View = ReturnType<typeof projectViewRows>[number];
 
 export default function ViewsSection({
@@ -139,7 +142,7 @@ export default function ViewsSection({
                         aria-label={`Move ${row.label}`}
                         {...reorder.handleProps}
                       >
-                        ⠿
+                        <GripGlyph />
                       </Button>
                     ) : undefined
                   }
@@ -148,29 +151,30 @@ export default function ViewsSection({
                       ? `From your app ${appName(row)} · this project only`
                       : undefined
                   }
-                >
-                  <div className="project-views__actions">
-                    <Tag>{row.hidden ? 'Hidden' : 'Shown'}</Tag>
-                    <Toggle
-                      label={`Show ${row.label} as a tab`}
-                      checked={!row.hidden}
-                      disabled={!canUpdateViews}
-                      onChange={(checked) => {
-                        const hidden = (preferences?.hidden ?? []).filter(
-                          (viewSlug) => viewSlug !== row.slug,
-                        );
-                        if (!checked && hidden.length < 64)
-                          hidden.push(row.slug);
-                        onChange({ ...preferences, hidden });
-                      }}
-                    />
-                    {!mobile && row.appId && (
-                      <Button variant="ghost" onClick={() => openRemove(row)}>
-                        Remove
-                      </Button>
-                    )}
-                  </div>
-                </PageRow>
+                  control={
+                    <ResponsiveSurfaceActions className="project-views__actions">
+                      <Tag>{row.hidden ? 'Hidden' : 'Shown'}</Tag>
+                      <Toggle
+                        label={`Show ${row.label} as a tab`}
+                        checked={!row.hidden}
+                        disabled={!canUpdateViews}
+                        onChange={(checked) => {
+                          const hidden = (preferences?.hidden ?? []).filter(
+                            (viewSlug) => viewSlug !== row.slug,
+                          );
+                          if (!checked && hidden.length < 64)
+                            hidden.push(row.slug);
+                          onChange({ ...preferences, hidden });
+                        }}
+                      />
+                      {!mobile && row.appId && (
+                        <Button variant="ghost" onClick={() => openRemove(row)}>
+                          Remove
+                        </Button>
+                      )}
+                    </ResponsiveSurfaceActions>
+                  }
+                />
               </div>
             );
           })}
@@ -217,18 +221,20 @@ export default function ViewsSection({
           onClose={() => setSelected(undefined)}
         >
           <div className="content-stack">
-            <Button
-              disabled={selectedIndex < 1}
-              onClick={() => rowReorderProps(selectedIndex).moveBy?.(-1)}
-            >
-              Move up
-            </Button>
-            <Button
-              disabled={selectedIndex >= rows.length - 1}
-              onClick={() => rowReorderProps(selectedIndex).moveBy?.(1)}
-            >
-              Move down
-            </Button>
+            <ResponsiveSurfaceActions>
+              <Button
+                disabled={selectedIndex < 1}
+                onClick={() => rowReorderProps(selectedIndex).moveBy?.(-1)}
+              >
+                Move up
+              </Button>
+              <Button
+                disabled={selectedIndex >= rows.length - 1}
+                onClick={() => rowReorderProps(selectedIndex).moveBy?.(1)}
+              >
+                Move down
+              </Button>
+            </ResponsiveSurfaceActions>
             {selectedRow.appId && (
               <Button onClick={() => openRemove(selectedRow)}>Remove</Button>
             )}

@@ -57,17 +57,3 @@ export type SetProjectField = <K extends keyof ProjectForm>(
   key: K,
   value: ProjectForm[K],
 ) => void;
-
-export interface DocMeta {
-  id: string;
-  filename: string;
-  chunkCount: number;
-  createdAt: string;
-}
-
-export interface KnowledgeStatus {
-  provider: string;
-  documentCount: number;
-  totalChunks: number;
-  lastIndexed: string | null;
-}

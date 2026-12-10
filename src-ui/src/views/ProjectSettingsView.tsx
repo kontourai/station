@@ -676,7 +676,12 @@ function ProjectSettingsEditor({
               savedForm,
               setForm,
               setField,
-              instructionsAvailable: graduated || coordinationOn,
+              instructionsAvailable:
+                graduated || coordinationOn
+                  ? true
+                  : capability.isPending || previewsLoading
+                    ? undefined
+                    : false,
               graduated,
               pauseEnabled: flags.has('project-pause-archive'),
             }}

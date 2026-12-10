@@ -458,6 +458,48 @@ test('Chat defaults keeps both last-used choices and the offered agent list in t
   );
 });
 
+test('Chat defaults offers Full access and keeps the selected draft when Station refuses it', async () => {
+  settings('chat-defaults');
+  const approvals = await screen.findByRole<HTMLSelectElement>('combobox', {
+    name: 'Approvals',
+  });
+  expect(Array.from(approvals.options, (option) => option.text)).toEqual([
+    'Station default (Ask first)',
+    'Ask first',
+    'Auto',
+    'Full access',
+  ]);
+  fireEvent.change(approvals, { target: { value: 'never' } });
+  const refusal = 'Full access requires permission.';
+  fixture.update.mockRejectedValueOnce(
+    new StationHttpError(403, refusal, { persisted: false }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Not saved')).toBeTruthy();
+  expect(approvals.value).toBe('never');
+  expect(screen.getByRole('status').textContent).toContain(refusal);
+  expect(fixture.update).toHaveBeenCalledWith(
+    expect.objectContaining({ defaultApprovalMode: 'never' }),
+  );
+});
+
+test('Chat defaults offers to clear stored Task effort only with the preview on', async () => {
+  fixture.project.taskEffort = 'low';
+  const notice = 'This project has older Task model and effort settings.';
+  const previewOff = settings('chat-defaults');
+  await screen.findByRole('combobox', { name: 'Agent' });
+  expect(screen.queryByText(notice)).toBeNull();
+  previewOff.unmount();
+
+  fixture.previews.add('project-coordination');
+  settings('chat-defaults');
+  expect(await screen.findByText(notice)).toBeTruthy();
+  expect(screen.queryByRole('combobox', { name: /effort/i })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear', exact: true }));
+  expect(screen.getByText('Unsaved changes')).toBeTruthy();
+  expect(fixture.update).not.toHaveBeenCalled();
+});
+
 test('Views keeps Overview and Files fixed and writes Tasks visibility only on Save', async () => {
   fixture.layouts = [
     { id: 'tasks', slug: 'tasks', name: 'Tasks', type: 'tasks' },
@@ -507,13 +549,15 @@ test('Views opens the shared apps-only picker and keeps the Discover project-vie
   }) as HTMLButtonElement;
   await waitFor(() => expect(add.disabled).toBe(false));
   fireEvent.click(add);
-  expect(await within(dialog).findByText('Added')).toBeTruthy();
-  expect(fixture.applyView).toHaveBeenCalledExactlyOnceWith(
-    fixture.scope.apiBase,
-    'dispatch',
-    'plugin:notes:docs',
-    expect.objectContaining({ requestScope: fixture.scope }),
+  await waitFor(() =>
+    expect(fixture.applyView).toHaveBeenCalledExactlyOnceWith(
+      fixture.scope.apiBase,
+      'dispatch',
+      'plugin:notes:docs',
+      expect.objectContaining({ requestScope: fixture.scope }),
+    ),
   );
+  expect(await within(dialog).findByText('Added')).toBeTruthy();
 });
 
 test('the picker can retry a failed apps read', async () => {

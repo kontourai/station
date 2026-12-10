@@ -11,7 +11,7 @@ import { Button } from '../Button';
 import { InlineLink } from '../InlineLink';
 import { PageSection } from '../PageSection';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
-import { INSTALL_WORDS, WriteOutcome } from '../WriteOutcome';
+import { ADD_VIEW_WORDS, WriteOutcome } from '../WriteOutcome';
 import { AppViewRow } from './AppViewRow';
 import {
   type AppViewOffer,
@@ -147,7 +147,7 @@ export default function AddViewMenu({
         )}
         <WriteOutcome
           state={write.state}
-          words={INSTALL_WORDS}
+          words={ADD_VIEW_WORDS}
           onCheck={() => void write.check()}
           onRetry={() => void write.retry()}
         />

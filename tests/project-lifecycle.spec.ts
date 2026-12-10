@@ -616,3 +616,51 @@ test.describe('Project lifecycle', () => {
     );
   });
 });
+
+test('phone Views keeps the switch tappable and opens reorder and remove actions from the row', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedProjectRoutes(page);
+  await page.route('**/api/projects/demo/layouts', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    await route.fulfill(
+      json({
+        success: true,
+        data: [
+          { id: 'tasks', slug: 'tasks', name: 'Tasks', type: 'tasks' },
+          {
+            id: 'notes',
+            slug: 'notes',
+            name: 'Notes',
+            type: 'custom',
+            plugin: 'notes',
+          },
+        ],
+      }),
+    );
+  });
+  await page.goto('/projects/demo/settings?section=views');
+  const notes = page.getByRole('switch', { name: 'Show Notes as a tab' });
+  await expect(notes).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Move Notes' })).toHaveCount(0);
+  const target = await notes.boundingBox();
+  expect(target?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  expect(target?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  await notes.click();
+  await expect(notes).not.toBeChecked();
+  await expect(page.getByText('Unsaved changes')).toBeVisible();
+  await page.getByRole('button', { name: 'Notes', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Notes' });
+  await expect(sheet.getByRole('button', { name: 'Move up' })).toBeEnabled();
+  await expect(sheet.getByRole('button', { name: 'Move down' })).toBeDisabled();
+  await expect(sheet.getByRole('button', { name: 'Remove' })).toBeEnabled();
+  await sheet.getByRole('button', { name: 'Move up' }).click();
+  await expect(sheet.getByRole('button', { name: 'Move down' })).toBeEnabled();
+  await sheet.getByRole('button', { name: 'Close view actions' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('tab', { name: 'Notes', exact: true }),
+  ).toHaveCount(0);
+});
