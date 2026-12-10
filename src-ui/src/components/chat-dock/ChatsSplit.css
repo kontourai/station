@@ -1,6 +1,7 @@
 .chats-split {
   display: flex;
   flex-direction: column;
+  order: -1;
   min-inline-size: 0;
   min-block-size: 0;
   background: var(--k-bg);

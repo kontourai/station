@@ -246,10 +246,7 @@ import {
 } from '../../workspace-panes/agents/childWorkSelectors';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
-import {
-  ChatTurnPatchContext,
-  type ChatTurnPatchTarget,
-} from '../chat/ChatTurnPatchContext';
+import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { publishReferenceableConversations } from '../chat/conversationReferenceDrag';
 import type {
@@ -6170,6 +6167,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     }
                     changes={previewChanges}
                     actions={previewActions}
+                    notice={workspaceShown ? <WorkspaceStationState /> : null}
                   />
                 ) : isMobile ? (
                   <ChatDockMobileHeader
@@ -6200,6 +6198,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         : activeSession?.sentFromApp
                     }
                     inboxToolsHostRef={setMobileInboxToolsHost}
+                    notice={
+                      workspaceShown && chatWorkspace ? (
+                        <WorkspaceStationState />
+                      ) : null
+                    }
                     showDrawerToggle={false}
                     showConnection={false}
                     sessionTitle={
@@ -6560,9 +6563,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
                 {(workspaceShown || showNewChatModal || isMobile) && (
                   <>
-                    {workspaceShown && chatWorkspace && (
-                      <WorkspaceStationState />
-                    )}
                     {/* The old second chrome bar (`ChatDockTabBar`) is retired on
                   desktop too (#3309) — mobile absorbed its rows into one bar
                   first (#1066), and the header above now carries its
@@ -6635,20 +6635,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     (the "Show chats/Hide chats" row of the header's More
                     menu since #1536 F, the single control for this now). */}
                       {workspaceShown &&
-                        chatWorkspace &&
-                        inChatsRoute &&
-                        !isMobile && (
-                          <LazyBoundary
-                            load={loadChatsSplit}
-                            shareAcrossMounts
-                            componentProps={{
-                              ...desktopInboxPanelProps,
-                              onNewChat: openNewChatFromDesktopInbox,
-                            }}
-                            pending={<SkeletonBlock label="Loading chats" />}
-                          />
-                        )}
-                      {workspaceShown &&
                         !chatWorkspace &&
                         desktopInboxAvailable &&
                         inboxPresence.mounted && (
@@ -6692,6 +6678,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             onOpenProjectContext={() =>
                               setProject(activeSession.projectSlug!)
                             }
+                          />
+                        )}
+                      {workspaceShown &&
+                        chatWorkspace &&
+                        inChatsRoute &&
+                        !isMobile && (
+                          <LazyBoundary
+                            load={loadChatsSplit}
+                            shareAcrossMounts
+                            componentProps={{
+                              ...desktopInboxPanelProps,
+                              onNewChat: openNewChatFromDesktopInbox,
+                            }}
+                            pending={<SkeletonBlock label="Loading chats" />}
                           />
                         )}
                       <div
@@ -7213,6 +7213,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                       : undefined
                                   }
                                   onOpenBackgroundTasks={showBackgroundTasks}
+                                  onOpenTurnPatch={
+                                    chatWorkspace &&
+                                    inChatsRoute &&
+                                    !readerCovered
+                                      ? openTurnPatch
+                                      : null
+                                  }
                                 />
                               </div>
                             ) : null}
@@ -7632,11 +7639,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       source={usageSource}
       readTarget={conversationConnection ?? null}
     >
-      <ChatTurnPatchContext.Provider
-        value={inChatsRoute && !readerCovered ? openTurnPatch : null}
-      >
-        {pane}
-      </ChatTurnPatchContext.Provider>
+      {pane}
     </SharedChatUsage>
   );
 }

@@ -1,4 +1,5 @@
 import {
+  type ReactNode,
   type RefObject,
   useEffect,
   useLayoutEffect,
@@ -63,6 +64,7 @@ interface ChatWorkspaceHeaderProps {
   };
   changes?: { count: number; open: boolean; onOpen: () => void };
   actions: readonly ChatWorkspaceAction[];
+  notice?: ReactNode;
 }
 
 const glyphs: Record<string, typeof InfoGlyph> = {
@@ -405,9 +407,14 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       </div>
     </div>
   );
-  if (model.docked && model.slots)
-    return model.slots.leading
-      ? createPortal(header, model.slots.leading)
-      : null;
-  return header;
+  const inlineHeader =
+    model.docked && model.slots
+      ? model.slots.leading && createPortal(header, model.slots.leading)
+      : header;
+  return (
+    <>
+      {inlineHeader}
+      {props.notice}
+    </>
+  );
 }
