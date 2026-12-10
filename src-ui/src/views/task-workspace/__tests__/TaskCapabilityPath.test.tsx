@@ -158,7 +158,7 @@ afterEach(() => {
 test('reads only when opened, presents setup restrictions, and links to the existing Task views without writes', async () => {
   mount();
   expect(calls).toEqual([]);
-  fireEvent.click(screen.getByRole('button', { name: 'Work chats' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Linked chats' }));
   fireEvent.click(
     screen.getByRole('button', { name: 'Artifacts and receipts' }),
   );

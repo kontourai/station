@@ -588,9 +588,11 @@ test.describe
           exact: true,
         })
         .click();
-      await moreAnswerActions.focus();
-      await moreAnswerActions.press('Enter');
-      await addToTask.click();
+      const phoneTaskAction = page
+        .getByRole('dialog', { name: 'Answer details and actions' })
+        .getByRole('button', { name: 'Add to Task: answer', exact: true });
+      await phoneTaskAction.focus();
+      await phoneTaskAction.press('Enter');
       const attachDialog = page.getByRole('dialog', {
         name: 'Add to Task',
         exact: true,
@@ -612,10 +614,9 @@ test.describe
       );
       await search.press('Escape');
       await expect(attachDialog).toHaveCount(0);
-      await expect(moreAnswerActions).toBeFocused();
+      await expect(phoneTaskAction).toBeFocused();
 
-      await moreAnswerActions.press('Enter');
-      await addToTask.press('Enter');
+      await phoneTaskAction.press('Enter');
       await expect(attachDialog).toBeVisible();
       await search.focus();
       await expect(search).toBeFocused();
