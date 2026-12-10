@@ -9,7 +9,6 @@ import type {
   ChildWorkDisplayStatus,
   ChildWorkItem,
 } from '@kontourai/station-contracts/child-work';
-import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 import {
   useInterruptDelegatedTaskMutation,
   useOrchestrationSessionActivityQuery,
@@ -36,6 +35,7 @@ import {
   type SessionIconAgent,
   sessionIconAgent,
 } from '../../utils/sessionDisplay';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { BackgroundTaskActivity } from '../chat/BackgroundTaskActivity';
 import { ChildWorkIdentity } from '../chat/ChildWorkIdentity';
 import { DelegatedWorkCard } from '../chat/DelegatedWorkCard';
@@ -51,7 +51,7 @@ import { StatusChip } from '../StatusChip';
 export { backgroundTaskElapsedMs } from '../chat/BackgroundTaskActivity';
 
 const OUTCOME_LABEL: Partial<Record<BackgroundTaskState, string>> = {
-  running: 'Running',
+  running: WORK_STATUS_WORDS.working,
   completed: 'Completed',
   stopped: 'Stopped',
   // station#1558: not "Stopped" and not "Failed" — the session ended before
@@ -60,7 +60,7 @@ const OUTCOME_LABEL: Partial<Record<BackgroundTaskState, string>> = {
   // #2459: never "Stopped" — nothing confirmed the stop took effect.
   'stopped-unconfirmed': 'Stop requested — not confirmed',
   interrupted: CHILD_WORK_STATUS_LABEL.interrupted,
-  failed: 'Failed',
+  failed: WORK_STATUS_WORDS.failed,
 };
 
 /**
@@ -78,7 +78,7 @@ function outcomeLabel(
   // A delegate whose latest reply stopped at the output limit is over, but
   // not whole: it reads as the chat's own status does.
   if (kind === 'agent' && state === 'completed' && cutOff)
-    return SESSION_STATUS_WORDS.cutOff;
+    return WORK_STATUS_WORDS.cutOff;
   if (kind === 'agent' && state === 'completed')
     return CHILD_WORK_STATUS_LABEL.completed;
   return OUTCOME_LABEL[state] ?? state;
@@ -121,7 +121,8 @@ export function WorkStatusPill({
   const pill = (
     <StatusChip
       tone={WORK_STATUS_TONE[status] ?? 'neutral'}
-      className={`work-status-pill work-status-pill--${status}`}
+      running={status === 'running'}
+      className={`work-status work-status--${status}`}
     >
       {label}
     </StatusChip>
@@ -410,13 +411,7 @@ export function TaskRow({
               <>
                 <dt>Status</dt>
                 <dd>
-                  {entry.state === 'running'
-                    ? 'Running'
-                    : outcomeLabel(
-                        entry.kind,
-                        entry.state,
-                        entry.cutOff === true,
-                      )}
+                  {outcomeLabel(entry.kind, entry.state, entry.cutOff === true)}
                 </dd>
               </>
             )}

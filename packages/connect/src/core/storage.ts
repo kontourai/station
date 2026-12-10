@@ -9,19 +9,29 @@ export class LocalStorageAdapter implements StorageAdapter {
     }
   }
 
-  set(key: string, value: string): void {
+  set(key: string, value: string): boolean {
     try {
       localStorage.setItem(key, value);
+      return true;
     } catch {
-      // ignore quota errors
+      return false;
     }
   }
 
-  remove(key: string): void {
+  remove(key: string): boolean {
     try {
       localStorage.removeItem(key);
+      return true;
     } catch {
-      // ignore
+      return false;
+    }
+  }
+
+  keysWithPrefix(prefix: string): string[] {
+    try {
+      return Object.keys(localStorage).filter((key) => key.startsWith(prefix));
+    } catch {
+      return [];
     }
   }
 }

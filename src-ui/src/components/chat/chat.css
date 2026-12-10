@@ -97,7 +97,7 @@
 
 .message__model-badge {
   font-family: var(--font-mono);
-  font-size: 0.64em;
+  font-size: max(var(--st-meta), calc(var(--st-label) / var(--st-font-scale)));
   color: var(--text-muted);
   margin-bottom: 4px;
   font-style: italic;
@@ -177,6 +177,7 @@
   margin-top: var(--k-space-1);
 }
 .message.user .load-full-content {
+  background: transparent;
   color: inherit;
   border-color: currentColor;
 }
