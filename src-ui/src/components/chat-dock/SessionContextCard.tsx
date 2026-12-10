@@ -1,4 +1,5 @@
 import type { GitStatusResult } from '@kontourai/station-sdk';
+import type { SessionWorktreeSettlementRead } from '@kontourai/station-sdk/worktree-settlement';
 import {
   type CSSProperties,
   memo,
@@ -16,7 +17,6 @@ import { BranchGlyph, DiffGlyph, FolderGlyph } from '../icons/Glyph';
 import { useConversationPullRequestLinks } from '../pull-requests/useConversationPullRequestLinks';
 import { SessionScheduledSection } from './SessionScheduledSection';
 import { SESSION_CONTEXT_CARD_WIDTH } from './sessionContextCardModel';
-import { useSessionWorktreeFacts } from './useSessionWorktree';
 import { WorktreeDiscardControl } from './WorktreeDiscardControl';
 import './SessionContextCard.css';
 
@@ -55,6 +55,7 @@ export interface SessionContextCardProps {
   /** The composer queue's own count ("N pending messages"). */
   pendingMessages: number;
   conversationId: string | null;
+  worktreeFacts?: SessionWorktreeSettlementRead;
   /** Chat details, where the linked pull requests are managed. */
   onOpenChatDetails?: () => void;
   /**
@@ -203,7 +204,6 @@ function PullRequestsRow({
 
 /** What became of a chat's worktree, in the row's own words. */
 const WORKTREE_OUTCOME = {
-  discarded: 'Discarded',
   kept: 'Merged into its base',
   released: 'In a pull request',
   'cleaned-up-without-decision': 'Removed when its Session ended',
@@ -214,17 +214,18 @@ const WORKTREE_OUTCOME = {
  * discards it, here. Shown only for a chat that holds one. The dialog is not
  * run through the rows' `wrap`: it opens over the sheet, which stays.
  */
-function WorktreeRow({ conversationId }: { conversationId: string }) {
-  const facts = useSessionWorktreeFacts(conversationId);
-  const now = useCoarseNow(undefined, {
-    enabled: Boolean(facts.data?.settlement?.settledAt),
-  });
-  const worktree = facts.data?.worktree;
-  if (!worktree) return null;
-  const settlement = facts.data?.settlement;
-  // Only a settled record is a decision. A pending one is a discard that
-  // did not finish (a file in the folder was open elsewhere): still open.
+function WorktreeRow({
+  conversationId,
+  facts,
+  now,
+}: {
+  conversationId: string;
+  facts: SessionWorktreeSettlementRead;
+  now: number;
+}) {
+  const { worktree, settlement } = facts;
   const settled = settlement?.state === 'settled' ? settlement : undefined;
+  if (!worktree || settled?.outcome === 'discarded') return null;
   const unfinished = settlement?.state === 'pending';
   const settledAgo = relativeTimeAgoFromIso(settled?.settledAt, now);
   return (
@@ -242,7 +243,6 @@ function WorktreeRow({ conversationId }: { conversationId: string }) {
           <WorktreeDiscardControl
             conversationId={conversationId}
             path={worktree.path}
-            unfinished={unfinished}
           />
         </span>
       )}
@@ -265,6 +265,7 @@ export function SessionContextRows({
   onOpenBackgroundTasks,
   pendingMessages,
   conversationId,
+  worktreeFacts,
   onOpenChatDetails,
   inventory,
   origin,
@@ -284,7 +285,14 @@ export function SessionContextRows({
 }) {
   const changed = gitStatus?.isRepo ? gitStatus.changes.length : 0;
   const startedAt = details?.startedAt;
-  const now = useCoarseNow(undefined, { enabled: Boolean(startedAt) });
+  const settlement = worktreeFacts?.settlement;
+  const discarded =
+    settlement?.state === 'settled' && settlement.outcome === 'discarded';
+  const discardedAt = discarded ? settlement.settledAt : undefined;
+  const now = useCoarseNow(undefined, {
+    enabled: Boolean(startedAt || settlement?.settledAt),
+  });
+  const discardedAgo = relativeTimeAgoFromIso(discardedAt, now);
   const relativeStart = relativeTimeAgoFromIso(startedAt, now);
   const run = (action?: () => void) =>
     action ? () => wrap(action) : undefined;
@@ -312,7 +320,25 @@ export function SessionContextRows({
       )}
       <ul className="session-context-card__rows">
         {details && <li className="session-context-card__section">Setup</li>}
-        {workspace && (workspace.projectName || workspace.directory) ? (
+        {discarded ? (
+          <Row
+            label="Workspace"
+            icon={<FolderGlyph className="session-context-card__glyph" />}
+          >
+            <span className="session-context-card__primary">
+              Worktree discarded
+            </span>
+            {discardedAt && discardedAgo ? (
+              <time
+                className="session-context-card__secondary"
+                dateTime={discardedAt}
+                title={formatDateTime(discardedAt)}
+              >
+                {discardedAgo}
+              </time>
+            ) : null}
+          </Row>
+        ) : workspace && (workspace.projectName || workspace.directory) ? (
           <Row
             label="Workspace"
             icon={<FolderGlyph className="session-context-card__glyph" />}
@@ -376,8 +402,12 @@ export function SessionContextRows({
             </span>
           </Row>
         ) : null}
-        {conversationId ? (
-          <WorktreeRow conversationId={conversationId} />
+        {conversationId && worktreeFacts && !discarded ? (
+          <WorktreeRow
+            conversationId={conversationId}
+            facts={worktreeFacts}
+            now={now}
+          />
         ) : null}
         {details?.agentModel && (
           <Row label="Agent and model">

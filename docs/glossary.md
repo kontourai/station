@@ -26,6 +26,10 @@ running on a Station distinct.
   system when it connects ("Windows · Chrome"), and its operator can rename it.
   A device is connected with a code, a scanned square code, or an approved
   access request, and is listed under Station › Devices with access.
+- **Matching number** — six digits a device shows while it waits for approval.
+  Whoever approves types it on the Station. A different number turns the
+  request down. A pairing code starts a connection, while a matching number
+  verifies a pending request. See the [remote-access threat model](security/remote-access-threat-model.md#matching-numbers-on-access-requests).
 - **Allowed address** — a web address, other than the Station's own, whose
   Station pages may connect to it with a code. A device connected there uses
   only its own access, and voice isn't available there. Changed under
@@ -526,7 +530,7 @@ release delivery.
 | This device's saved binding to one Station | **Station** (verbs: Add / Edit / **Forget**) |
 | A project's named view | **Layout** |
 | Something installable with a screen of its own | **App**: **Apps › Discover** finds them and **Apps › Library** manages what is installed. Not the Project's **Library** of files. "Plugin" stays the packaging and developer word |
-| The sidebar section after Projects | **Apps**: one row for each Layout you own, each with its own icon, then **Discover**, which opens **Apps › Discover**. Today's Boards are such Layouts, so both meanings of Apps are one: things with a screen of their own. |
+| The sidebar section after Projects | **Apps**: one row for each Layout you own, each with its own icon, then **Discover**, which opens **Apps › Discover**. Today's Boards are such Layouts, so both meanings of Apps are one: things with a screen of their own. An installed app reaches a row through **Add to my apps** on its detail or **Where it goes** in its install review; chat steps about plugins say "app" too ("Proposed adding an app"). |
 | An MCP server that provides tools | **Tool server** |
 | A catalogue of one kind of installable thing (skills, tool servers, layouts) | **Browse <kind>** ("Browse skills"), a page opened from where that kind is used. Not "Registry" |
 | A place at the edge of the window a surface can occupy | **Region** |

@@ -77,7 +77,10 @@ function pair(name: string, clientInstanceId?: string) {
     deviceName: name,
     clientInstanceId,
   });
-  service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+  service.confirmRequest(request.requestId, OPERATOR_APPROVAL, undefined, {
+    matchNumber: request.matchNumber,
+    mayDeny: true,
+  });
   return {
     offer,
     request,
@@ -127,7 +130,10 @@ describe('device pairing persistence faults (portable seam, station#3277/#3324)'
       deviceName: 'Replacement phone',
       clientInstanceId: CLIENT_INSTANCE_ID,
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    service.confirmRequest(request.requestId, OPERATOR_APPROVAL, undefined, {
+      matchNumber: request.matchNumber,
+      mayDeny: true,
+    });
 
     renameFault.armed = true;
     try {

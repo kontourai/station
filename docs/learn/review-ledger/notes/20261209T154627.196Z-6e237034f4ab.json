@@ -1,0 +1,7 @@
+{
+  "revision": "5edf638ac85644ee83f107f477ba80870c7c3861",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"#5462: app detail facts, Where it goes, from-plugin-layout","inputs":["docs/guides/plugins.md"]}
+  ]
+}

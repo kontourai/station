@@ -21,6 +21,29 @@ describe('pairing-state copy (station#3849)', () => {
     }
   });
 
+  it('the waiting copy carries the number only when given', () => {
+    expect(pairingStateCopy('waiting-for-approval', 'Example').message).toBe(
+      'Waiting for approval on Example…',
+    );
+    expect(
+      pairingStateCopy('waiting-for-code-approval', 'Example', {
+        matchNumber: '007120',
+      }),
+    ).toMatchObject({
+      message:
+        'Waiting for the code to be approved on Example. Your number is 007 120.',
+      matchNumberDescription:
+        'Waiting for approval. Your number is 0 0 7, 1 2 0.',
+    });
+    expect(PAIRING_STATE_COPY_IDS).toEqual(
+      expect.arrayContaining([
+        'mismatch-device',
+        'mismatch-access-request',
+        'legacy-pending',
+      ]),
+    );
+  });
+
   it('names the machine by the label it was given, in every entry that names one', () => {
     // The label is the browser-local connection name, and the whole point of
     // threading it through is that a banner about Station B does not read as

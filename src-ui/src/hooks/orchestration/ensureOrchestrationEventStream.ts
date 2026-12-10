@@ -98,6 +98,13 @@ function requestReadStateRefresh(
 interface OwnedStream {
   connection: FetchSseConnection;
   legacyGeneral?: FetchSseConnection;
+  /**
+   * #6099: the connection whose request scope this transport was opened
+   * with. The SDK refuses every request made under a scope that is no longer
+   * current before it reaches the network, so once this connection retires
+   * the transport can never reconnect and must be replaced.
+   */
+  source?: StationConnection;
   /** Waiting out a terminal (401/403) stop — see `onTerminal` below. */
   parked: boolean;
   /**
@@ -144,6 +151,36 @@ function clearDeferredParkedRetry(owned: OwnedStream): void {
   owned.deferredParkedRetry = undefined;
 }
 
+/** #6099: the transport's request scope belongs to a retired connection. */
+function boundToRetiredConnection(owned: OwnedStream): boolean {
+  return owned.source !== undefined && !owned.source.isCurrent();
+}
+
+/**
+ * #6099: the connection a new transport for `apiBase` should be opened with.
+ * Prefers the newest owner connection that is still current. A host stream
+ * with no current owner connection falls back to the ambient host credential,
+ * which the app-wide owners ensure under the same authority. `null` means a
+ * remote Station whose every connection has retired, which cannot be reached.
+ */
+function currentStreamSource(
+  apiBase: string,
+): StationConnection | undefined | null {
+  const bound = streamConnections.get(apiBase);
+  if (!bound || bound.isCurrent()) return bound;
+  const current = streamConnectionOwners
+    .get(apiBase)
+    ?.filter((connection) => connection.isCurrent())
+    .at(-1);
+  if (current) {
+    streamConnections.set(apiBase, current);
+    return current;
+  }
+  if (bound.routeKind !== 'host') return null;
+  streamConnections.delete(apiBase);
+  return undefined;
+}
+
 function retryParkedStream(owned: OwnedStream): void {
   clearDeferredParkedRetry(owned);
   if (!owned.parked || owned.ended || owned.connection.signal.aborted) return;
@@ -181,6 +218,12 @@ const ORCHESTRATION_STREAM_STALL_TIMEOUT_MS = 75_000;
  */
 const requestedBases = new Set<string>();
 const owners = new Map<string, number>();
+/**
+ * #6099: bumped when an authority switch drops every owner registration for
+ * an apiBase. A release from before the switch no longer owns anything, and
+ * must not count down (and close) the new owners' stream.
+ */
+const ownerGenerations = new Map<string, number>();
 const generalOwners = new Map<string, number>();
 const streamAuthorities = new Map<string, string | undefined>();
 const streamModes = new Map<string, boolean>();
@@ -213,7 +256,12 @@ const streamEpochs = new Map<string, string>();
 /** Re-read present-tense state when a previously viewed authority returns. */
 function notifyOrchestrationAuthorityChanged(apiBase: string): void {
   const owned = activeSources.get(apiBase);
-  if (owned && !owned.ended && !owned.connection.signal.aborted) {
+  if (
+    owned &&
+    !owned.ended &&
+    !owned.connection.signal.aborted &&
+    !boundToRetiredConnection(owned)
+  ) {
     owned.connection.restart();
   } else if (requestedBases.has(apiBase)) {
     connectOrchestrationEventStream(apiBase);
@@ -257,9 +305,14 @@ function announceGeneralEventsResumed(apiBase: string): void {
  * a refused credential.
  */
 export function wakeOrchestrationEventStreams(): void {
-  for (const owned of activeSources.values()) {
+  for (const [apiBase, owned] of [...activeSources]) {
     if (owned.parked || owned.ended || owned.connection.signal.aborted)
       continue;
+    // #6099: retrying a retired connection's scope cannot reach the server.
+    if (boundToRetiredConnection(owned)) {
+      connectOrchestrationEventStream(apiBase);
+      continue;
+    }
     owned.connection.retry();
     owned.legacyGeneral?.retry();
   }
@@ -611,7 +664,12 @@ export function ensureOrchestrationEventStream(
     owners.delete(apiBase);
     generalOwners.delete(apiBase);
     streamConnectionOwners.delete(apiBase);
+    // #6099: the previous authority's connection has no owner left here. Kept,
+    // it became the request scope of the replacement transport.
+    streamConnections.delete(apiBase);
+    ownerGenerations.set(apiBase, (ownerGenerations.get(apiBase) ?? 0) + 1);
   }
+  const ownerGeneration = ownerGenerations.get(apiBase) ?? 0;
   if (station && queryClient) workObservation(queryClient, station);
   const releaseClient = queryClient
     ? registerOrchestrationStreamQueryClient(
@@ -652,7 +710,9 @@ export function ensureOrchestrationEventStream(
     releaseClient();
     releaseTasks();
     releaseChildren();
-    if (station) {
+    // An authority switch already dropped this registration with the rest.
+    const superseded = (ownerGenerations.get(apiBase) ?? 0) !== ownerGeneration;
+    if (station && !superseded) {
       const connections = streamConnectionOwners.get(apiBase);
       const index = connections?.indexOf(station) ?? -1;
       if (index !== -1) connections?.splice(index, 1);
@@ -664,8 +724,9 @@ export function ensureOrchestrationEventStream(
       if (!connections?.length) streamConnectionOwners.delete(apiBase);
     }
     if (
-      authorityKey !== undefined &&
-      streamAuthorities.get(apiBase) !== authorityKey
+      superseded ||
+      (authorityKey !== undefined &&
+        streamAuthorities.get(apiBase) !== authorityKey)
     )
       return;
     if (general) {
@@ -681,6 +742,12 @@ export function ensureOrchestrationEventStream(
     const remaining = (owners.get(apiBase) ?? 1) - 1;
     if (remaining > 0) {
       owners.set(apiBase, remaining);
+      // #6099: the remaining owners still want the stream. If it was opened
+      // with this owner's connection, move it to one that is still current
+      // now, rather than waiting for its next retry to be refused.
+      const owned = activeSources.get(apiBase);
+      if (owned && boundToRetiredConnection(owned))
+        connectOrchestrationEventStream(apiBase);
       return;
     }
     owners.delete(apiBase);
@@ -710,7 +777,24 @@ function connectOrchestrationEventStream(
   apiBase: string,
   authorityKey?: string,
 ): void {
-  const source = streamConnections.get(apiBase);
+  const live = activeSources.get(apiBase);
+  if (
+    live &&
+    !live.ended &&
+    !live.connection.signal.aborted &&
+    boundToRetiredConnection(live)
+  ) {
+    // #6099: a transport opened with a retired connection keeps "retrying"
+    // forever without a request ever leaving the SDK. Replace it; the applied
+    // cursor survives in `appliedCursors`, so the new one resumes.
+    activeSources.delete(apiBase);
+    clearDeferredParkedRetry(live);
+    live.legacyGeneral?.close();
+    live.legacyGeneral = undefined;
+    live.connection.close();
+  }
+  const source = currentStreamSource(apiBase);
+  if (source === null) return;
   const station = source
     ? {
         ...source,
@@ -1146,6 +1230,14 @@ function connectOrchestrationEventStream(
         receiving = false;
         if (setStreamConnectionState(apiBase, 'interrupted'))
           recordReplayConnection(apiBase, 'interrupted');
+        // #6099: the connection this transport was opened with retired (its
+        // scope is refused before fetch), so no retry of it can succeed.
+        // Replace it once the SDK's catch has unwound.
+        if (boundToRetiredConnection(owned))
+          queueMicrotask(() => {
+            if (activeSources.get(apiBase) === owned)
+              connectOrchestrationEventStream(apiBase);
+          });
       },
       // station#2301: a TERMINAL (401/403) failure parks this stream IN PLACE,
       // still registered, until the SDK's origin-scoped credential wake
@@ -1198,6 +1290,7 @@ function connectOrchestrationEventStream(
 
   const owned: OwnedStream = {
     connection: authenticatedStream,
+    ...(source ? { source } : {}),
     parked: false,
     lastParkedRetryAt: 0,
     deferredParkedRetry: undefined,

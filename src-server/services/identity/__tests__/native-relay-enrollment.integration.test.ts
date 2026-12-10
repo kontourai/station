@@ -986,6 +986,7 @@ test('delegated native approval durably records the authenticated manager rather
     pending.requestId,
     { kind: 'presented-credential' },
     { principalId: 'human:local:operator', kind: 'verified-ingress' },
+    { matchNumber: pending.matchNumber, mayDeny: true },
   );
   const manager = h.pairing.exchange({
     offerId: offer.offerId,
