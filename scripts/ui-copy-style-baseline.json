@@ -61,9 +61,6 @@
     "src-ui/src/components/chat/ComposerStopButton.tsx": {
       "em-dash": 2
     },
-    "src-ui/src/components/chat/ConversationHistory.tsx": {
-      "load-variant": 1
-    },
     "src-ui/src/components/chat/OutboundQueuedMessages.tsx": {
       "em-dash": 1
     },
@@ -136,9 +133,6 @@
     "src-ui/src/components/plugins/framePaneHost.tsx": {
       "em-dash": 2
     },
-    "src-ui/src/components/profile/StationPeoplePanel.tsx": {
-      "jargon:binding": 1
-    },
     "src-ui/src/components/readiness/ReadinessPanel.tsx": {
       "em-dash": 1
     },
@@ -172,9 +166,6 @@
     },
     "src-ui/src/components/skill-experiences/SkillExperiencePanel.tsx": {
       "jargon:canonical": 2
-    },
-    "src-ui/src/components/state/describeReadFailure.ts": {
-      "retry-filler": 1
     },
     "src-ui/src/components/status/ChatStatusPill.tsx": {
       "em-dash": 1
@@ -303,12 +294,6 @@
     "src-ui/src/utils/skill-commands.ts": {
       "em-dash": 2
     },
-    "src-ui/src/utils/stationFailure.ts": {
-      "retry-filler": 1
-    },
-    "src-ui/src/views/AgentConnectionView.tsx": {
-      "slug": 1
-    },
     "src-ui/src/views/CredentialProfileEnrolment.tsx": {
       "em-dash": 1
     },
@@ -321,9 +306,6 @@
     "src-ui/src/views/IntegrationsView.tsx": {
       "em-dash": 2
     },
-    "src-ui/src/views/KnowledgeConnectionView.tsx": {
-      "em-dash": 1
-    },
     "src-ui/src/views/MonitoringLogControls.tsx": {
       "ascii-ellipsis": 1
     },
@@ -331,8 +313,7 @@
       "ascii-ellipsis": 1
     },
     "src-ui/src/views/SettingsView.tsx": {
-      "em-dash": 2,
-      "load-variant": 1
+      "em-dash": 2
     },
     "src-ui/src/views/SkillsView.tsx": {
       "em-dash": 2
@@ -409,9 +390,6 @@
     "src-ui/src/views/monitoring/MonitoringSidebar.tsx": {
       "ascii-ellipsis": 1
     },
-    "src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx": {
-      "load-variant": 1
-    },
     "src-ui/src/views/plugin-management/InstallPreviewModal.tsx": {
       "em-dash": 2
     },
@@ -428,9 +406,6 @@
     },
     "src-ui/src/views/project-page/ProjectKnowledgeStores.tsx": {
       "load-variant": 2
-    },
-    "src-ui/src/views/project-page/ProjectKnowledgeViewerModal.tsx": {
-      "load-variant": 1
     },
     "src-ui/src/views/project-page/ProjectRoom.tsx": {
       "jargon:authority": 1
@@ -471,9 +446,6 @@
       "load-variant": 1
     },
     "src-ui/src/views/providers/provider-rows.ts": {
-      "load-variant": 1
-    },
-    "src-ui/src/views/settings/AccountPreferencesSection.tsx": {
       "load-variant": 1
     },
     "src-ui/src/views/settings/AnswerSharesSection.tsx": {
@@ -523,9 +495,6 @@
     },
     "src-ui/src/views/task-workspace/TaskCapabilityPath.tsx": {
       "jargon:receipt": 2
-    },
-    "src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx": {
-      "jargon:receipt": 1
     },
     "src-ui/src/views/task-workspace/TaskTurnReferenceView.tsx": {
       "jargon:legacy": 1

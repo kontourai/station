@@ -13,9 +13,6 @@
       "radius-literal": 1,
       "hex-color": 1
     },
-    "src-ui/src/components/CommandPalette.css": {
-      "radius-literal": 1
-    },
     "src-ui/src/components/ComposerRunControl.css": {
       "numeric-z-index": 1,
       "radius-literal": 2
@@ -289,9 +286,6 @@
     "src-ui/src/components/room/RoomReactions.css": {
       "shadow-literal": 1
     },
-    "src-ui/src/components/scheduler/JobDetail.css": {
-      "radius-literal": 1
-    },
     "src-ui/src/components/session-failure/SessionFailureAlert.css": {
       "radius-literal": 1,
       "font-size-relative": 1
@@ -332,10 +326,10 @@
       "radius-literal": 1
     },
     "src-ui/src/index.css": {
-      "radius-literal": 71,
+      "radius-literal": 70,
       "numeric-z-index": 10,
       "font-size-relative": 36,
-      "heavy-weight": 8,
+      "heavy-weight": 7,
       "shadow-literal": 8,
       "infinite-animation": 6,
       "gradient": 3
@@ -366,10 +360,6 @@
     "src-ui/src/views/IntegrationsView.css": {
       "shadow-literal": 1
     },
-    "src-ui/src/views/KnowledgeConnectionView.css": {
-      "radius-literal": 2,
-      "heavy-weight": 1
-    },
     "src-ui/src/views/MonitoringWidgets.css": {
       "radius-literal": 26,
       "infinite-animation": 4,
@@ -384,7 +374,7 @@
     },
     "src-ui/src/views/ProjectPage.css": {
       "heavy-weight": 2,
-      "radius-literal": 32,
+      "radius-literal": 30,
       "shadow-literal": 1,
       "font-size-relative": 4
     },
