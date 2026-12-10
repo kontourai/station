@@ -314,7 +314,7 @@ describe('ChatInputArea', () => {
         preview={false}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Coder · Fast' }));
     const picker = within(
       await screen.findByRole('dialog', { name: 'Agent & model' }),
     );

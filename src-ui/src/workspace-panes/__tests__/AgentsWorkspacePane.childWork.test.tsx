@@ -558,7 +558,7 @@ test.each([false, true])(
     expect(within(row).getByText('Running')).toBeTruthy();
     fireEvent.click(
       within(row).getByRole('button', {
-        name: enabled ? 'Open chat' : /^Open Review the patch/,
+        name: enabled ? 'Open chat' : /^Open .*Review the patch/,
       }),
     );
     expect(showSurface).toHaveBeenCalledWith('chat', {
