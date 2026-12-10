@@ -327,7 +327,7 @@ test('runtime visual reply actions follow the current preview, Session and Task 
       request('/api/board/pin', { reference: board, htmlReply: reference });
     const keep = () =>
       request('/api/tasks/review/outputs', { htmlReply: reference });
-    const appPin = (requestHeaders = headers) =>
+    const appPin = (requestHeaders: Record<string, string> = headers) =>
       request(
         '/api/board/pin',
         { reference: board, mcpAppPreview },

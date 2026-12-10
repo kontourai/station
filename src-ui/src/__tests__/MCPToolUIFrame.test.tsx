@@ -113,7 +113,10 @@ function RightRegion() {
   const { regions } = useRegionModel();
   const surface = regions.right.occupant;
   const instance = surface?.startsWith('mcp-app-preview:')
-    ? regionSurfacePane(surface)?.instance()
+    ? regionSurfacePane(surface)?.instance({
+        projectId: null,
+        projectSlug: null,
+      })
     : undefined;
   return (
     <aside aria-label="Right region">
