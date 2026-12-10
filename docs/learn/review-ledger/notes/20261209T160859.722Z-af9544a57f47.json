@@ -1,0 +1,27 @@
+{
+  "revision": "0a860ba8d46e2b36e8a22e9ea1576488d548eabb",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"#5462: Biome formatting only after the reviewed promptActions change; checked the citing pages, whose RegistryAppFacts claims stand","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"#5462: Biome formatting only after the reviewed promptActions change; checked the citing pages, whose RegistryAppFacts claims stand","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#5462: Biome formatting only after the reviewed promptActions change; checked the citing pages, whose RegistryAppFacts claims stand","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#5462: Biome formatting only after the reviewed promptActions change; checked the citing pages, whose RegistryAppFacts claims stand","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"#5462: Biome formatting only after the reviewed promptActions change; checked the citing pages, whose RegistryAppFacts claims stand","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#5462: Biome formatting only after the reviewed from-plugin-layout addition; Board routes, policy and identity these pages describe are unchanged","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"#5462: Biome formatting only after the reviewed from-plugin-layout addition; Board routes, policy and identity these pages describe are unchanged","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#5462: Biome formatting only after the reviewed from-plugin-layout addition; Board routes, policy and identity these pages describe are unchanged","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"#5462: Biome formatting only after the reviewed from-plugin-layout addition; Board routes, policy and identity these pages describe are unchanged","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"#5462: Biome formatting only after the reviewed from-plugin-layout addition; Board routes, policy and identity these pages describe are unchanged","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"#5462: the review's Where it goes and Permissions sections, now formatted; plugins.md describes them","inputs":["src-ui/src/views/plugin-management/InstallPreviewModal.tsx"]}
+  ]
+}
