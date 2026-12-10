@@ -3253,11 +3253,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     [activeSessionId, inspectorBesideChat, sessionContextReturnFocus],
   );
-  const openTurnPatch = (target: ChatTurnPatchTarget, trigger: HTMLElement) => {
-    setSessionContextReturnFocus(trigger);
-    setTurnPatch({ chatId: activeSessionId, target });
-    selectInspectorTab('changes');
-  };
+  const openTurnPatch = useCallback(
+    (target: ChatTurnPatchTarget, trigger: HTMLElement) => {
+      setSessionContextReturnFocus(trigger);
+      setTurnPatch({ chatId: activeSessionId, target });
+      selectInspectorTab('changes');
+    },
+    [activeSessionId, selectInspectorTab],
+  );
   const openChatDetails = useCallback(
     (trigger: HTMLElement) => {
       setSessionContextReturnFocus(trigger);
@@ -4980,7 +4983,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         }
       : undefined;
   const activeFork =
-    activeSession?.conversationId && hostConversation
+    inspectorTab && activeSession?.conversationId && hostConversation
       ? inventoryById.get(activeSession.conversationId)?.forkProvenance
       : undefined;
   const inspectorEffort =
@@ -4988,63 +4991,69 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     activeOrchestrationSession?.effectiveModelOptions?.reasoningEffort;
   const inspectorEngine =
     activeOrchestrationSession?.provider ?? activeSession?.provider;
-  const inspectorData = {
-    conversationId: activeSession?.conversationId ?? '',
-    apiBase: conversationConnection?.targetApiBase ?? apiBase,
-    requestScope: conversationConnection
-      ? {
-          ...conversationConnection.requestScope,
-          isCurrent: conversationConnection.isCurrent,
-        }
-      : hostConversation
-        ? requestAuthority
-        : null,
-    station: conversationConnection ?? undefined,
-    accountScope: hostConversation
-      ? (requestAuthority ?? undefined)
-      : undefined,
-    connectionId: ['claude', 'codex', 'muse'].includes(inspectorEngine ?? '')
-      ? chatEngineConnection?.id
-      : undefined,
-    agent: activeChatAgent?.name ?? activeSession?.agentName,
-    engine: inspectorEngine,
-    model:
-      chatModelLabel(
-        activeOrchestrationSession?.reportedModel ??
-          activeOrchestrationSession?.appliedModel ??
-          activeChatModelId,
-        effectiveModels,
-      ) ?? undefined,
-    effort:
-      typeof inspectorEffort === 'string'
-        ? inspectorEffort.charAt(0).toUpperCase() + inspectorEffort.slice(1)
-        : undefined,
-    where:
-      conversationConnection?.stationName ??
-      (hostConversation ? activeConnection?.name : undefined),
-    since:
-      activeSession?.openTurnStartedAt ?? activeOrchestrationSession?.createdAt,
-    toolServers: activeSession?.engineMcpServers,
-    onOpenTools: hostConversation
-      ? () => navigate('/customize/tools')
-      : undefined,
-    lineage: activeFork
-      ? {
-          parent: activeFork.forkedFrom?.sourceConversationId,
-          children: (activeFork.forkedTo ?? [])
-            .filter(({ relation }) => relation === 'side-chat')
-            .map(({ targetConversationId }) => targetConversationId),
-          inventory: inventoryById,
-          onOpen: selectChatsRouteChat,
-        }
-      : undefined,
-    onOpenModel: conversationCanMutate
-      ? () => {
-          selectInspectorTab(null);
-          chatInput.handleModelOpen();
-        }
-      : undefined,
-  };
+  const inspectorData = inspectorTab
+    ? {
+        conversationId: activeSession?.conversationId ?? '',
+        apiBase: conversationConnection?.targetApiBase ?? apiBase,
+        requestScope: conversationConnection
+          ? {
+              ...conversationConnection.requestScope,
+              isCurrent: conversationConnection.isCurrent,
+            }
+          : hostConversation
+            ? requestAuthority
+            : null,
+        station: conversationConnection ?? undefined,
+        accountScope: hostConversation
+          ? (requestAuthority ?? undefined)
+          : undefined,
+        connectionId: ['claude', 'codex', 'muse'].includes(
+          inspectorEngine ?? '',
+        )
+          ? chatEngineConnection?.id
+          : undefined,
+        agent: activeChatAgent?.name ?? activeSession?.agentName,
+        engine: inspectorEngine,
+        model:
+          chatModelLabel(
+            activeOrchestrationSession?.reportedModel ??
+              activeOrchestrationSession?.appliedModel ??
+              activeChatModelId,
+            effectiveModels,
+          ) ?? undefined,
+        effort:
+          typeof inspectorEffort === 'string'
+            ? inspectorEffort.charAt(0).toUpperCase() + inspectorEffort.slice(1)
+            : undefined,
+        where:
+          conversationConnection?.stationName ??
+          (hostConversation ? activeConnection?.name : undefined),
+        since:
+          activeSession?.openTurnStartedAt ??
+          activeOrchestrationSession?.createdAt,
+        toolServers: activeSession?.engineMcpServers,
+        onOpenTools: hostConversation
+          ? () => navigate('/customize/tools')
+          : undefined,
+        lineage: activeFork
+          ? {
+              parent: activeFork.forkedFrom?.sourceConversationId,
+              children: (activeFork.forkedTo ?? [])
+                .filter(({ relation }) => relation === 'side-chat')
+                .map(({ targetConversationId }) => targetConversationId),
+              inventory: inventoryById,
+              onOpen: selectChatsRouteChat,
+            }
+          : undefined,
+        onOpenModel:
+          conversationCanMutate && chatInput.canModelSelect
+            ? () => {
+                selectInspectorTab(null);
+                chatInput.handleModelOpen();
+              }
+            : undefined,
+      }
+    : undefined;
   const codingLayoutSlug = sessionCodingLayout?.slug ?? null;
   const conversationProjectDirectory = conversationProjectSlug
     ? (projects.find((project) => project.slug === conversationProjectSlug)
@@ -7209,6 +7218,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       </div>
                       {inChatsRoute &&
                         inspectorTab &&
+                        inspectorData &&
                         !readerCovered &&
                         !showOpeningIdentity &&
                         sessionContextCardProps && (
