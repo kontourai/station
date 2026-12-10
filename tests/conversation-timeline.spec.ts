@@ -640,11 +640,12 @@ test('conversation timeline crosses execution history, preserves the live draft,
       appearance: 'none',
     }),
   );
-  expectTouchTarget(
-    await touchTargetSize(
-      page.getByRole('combobox', { name: 'Conversation section' }),
-    ),
-  );
+  const section = page.getByRole('combobox', { name: 'Conversation section' });
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect(section).toHaveCSS('appearance', 'auto');
+  await expect(section).toHaveCSS('background-image', 'none');
+  await page.emulateMedia({ forcedColors: 'none' });
+  expectTouchTarget(await touchTargetSize(section));
   for (const name of [
     'Previous turn',
     'Next turn',
