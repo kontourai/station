@@ -57,7 +57,7 @@ export function AgentProjectAvailability({
   if (projects.isPending)
     return <SkeletonList count={2} label="Loading projects" />;
   if (projects.isError && !projects.data)
-    return <ErrorState variant="compact" title="Projects are unavailable" />;
+    return <ErrorState variant="compact" title="Couldn't load projects" />;
   const visible = (projects.data ?? []).filter(
     (project): project is ProjectMetadata => !('kind' in project),
   );
@@ -109,7 +109,7 @@ function AgentAutomations({ slug }: { slug: string }) {
   if (jobs.isPending)
     return <SkeletonList count={2} label="Loading automations" />;
   if (jobs.isError && !jobs.data)
-    return <ErrorState variant="compact" title="Automations are unavailable" />;
+    return <ErrorState variant="compact" title="Couldn't load automations" />;
   const named =
     jobs.data?.filter((job) =>
       job.target?.kind === 'dedicated'
@@ -134,7 +134,7 @@ function AgentAutomations({ slug }: { slug: string }) {
           ))}
         </PageGroupList>
       ) : (
-        <Empty variant="compact" label="No automations use it" />
+        <Empty variant="compact" label="None yet" />
       )}
     </>
   );

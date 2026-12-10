@@ -158,7 +158,7 @@ export function IntegrationsView({
       />
       {list.error && (
         <ErrorState
-          title="Couldn’t reach your tool servers"
+          title="Couldn't load tool servers"
           action={<Button onClick={() => void list.refetch()}>Retry</Button>}
         />
       )}
