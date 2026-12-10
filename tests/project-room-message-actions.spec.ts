@@ -609,14 +609,6 @@ test.describe
       let windowStart = Date.now();
       let inWindow = 0;
       const post = async (text: string) => {
-        if (inWindow === 200) {
-          await new Promise((resolve) =>
-            setTimeout(resolve, Math.max(0, windowStart + 61_000 - Date.now())),
-          );
-          windowStart = Date.now();
-          inWindow = 0;
-        }
-        inWindow += 1;
         const sent = await operatorJson(
           `/api/projects/${SLUG}/channels/${channelId}/messages`,
           {
@@ -632,7 +624,32 @@ test.describe
         );
         expect(sent.status, JSON.stringify(sent.body)).toBe(200);
       };
-      for (let n = 1; n <= 520; n++) await post(`History ${n}`);
+      const postThrough = async (first: number, last: number) => {
+        for (let next = first; next <= last; ) {
+          if (inWindow === 200) {
+            await new Promise((resolve) =>
+              setTimeout(
+                resolve,
+                Math.max(0, windowStart + 61_000 - Date.now()),
+              ),
+            );
+            windowStart = Date.now();
+            inWindow = 0;
+          }
+          // Preserve the last row's position while overlapping the HTTP
+          // setup writes. Every row still comes from the real mutation API.
+          const burstSize =
+            next === last ? 1 : Math.min(6, last - next, 200 - inWindow);
+          await Promise.all(
+            Array.from({ length: burstSize }, (_, i) =>
+              post(`History ${next + i}`),
+            ),
+          );
+          inWindow += burstSize;
+          next += burstSize;
+        }
+      };
+      await postThrough(1, 520);
 
       const openChannel = async (client: Client, width: number) => {
         await client.page.setViewportSize({ width, height: 900 });
@@ -710,11 +727,21 @@ test.describe
         await limit(client).scrollIntoViewIfNeeded();
         await readable(client, limit(client));
       }
-      // Real incoming messages move the tail far enough to unload the oldest
-      // rows these clients loaded; each says so, on its own, without focus.
-      for (let n = 521; n <= 550; n++) await post(`History ${n}`);
+      // Open just the newest window in each browser before moving the tail
+      // past both that window and the 500-message retained reread span.
+      await openChannel(clientA, 1440);
+      await openChannel(clientB, 900);
       for (const client of [clientA, clientB]) {
-        await expect(client.room.getByText('History 550')).toBeVisible({
+        await expect(
+          client.room.getByRole('button', { name: 'Load earlier messages' }),
+        ).toBeVisible();
+      }
+      const latest = 1046;
+      await postThrough(521, latest);
+      for (const client of [clientA, clientB]) {
+        await expect(
+          client.room.getByText(`History ${latest}`, { exact: true }),
+        ).toBeVisible({
           timeout: 30_000,
         });
         await expect(unloaded(client)).toHaveCount(1, { timeout: 30_000 });
