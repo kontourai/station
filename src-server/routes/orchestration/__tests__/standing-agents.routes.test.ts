@@ -673,10 +673,12 @@ test('a signed event wakes only its enabled routine in the existing chat', async
 
   const nonce = 'standing_agent_webhook_replay';
   let wake: Response | undefined;
-  const pending = f.signedEvent(routine.id, nonce).then((response) => {
-    wake = response;
-    return response;
-  });
+  const pending = Promise.resolve(f.signedEvent(routine.id, nonce)).then(
+    (response) => {
+      wake = response;
+      return response;
+    },
+  );
   let runId: string;
   try {
     await eventually(() => expect(wake?.status).toBe(202), 2_000);
