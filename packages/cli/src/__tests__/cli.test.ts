@@ -739,6 +739,20 @@ describe('runCli', () => {
     expect(lifecycle.stop).not.toHaveBeenCalled();
   });
 
+  test.each([
+    { flags: ['--safe-mode'], safeMode: true },
+    { flags: [], safeMode: false },
+  ])(
+    'start passes safeMode=$safeMode to the lifecycle',
+    async ({ flags, safeMode }) => {
+      const { lifecycle, runCli } = await loadCliWithLifecycleMocks();
+      await runCli(['start', ...flags]);
+      expect(lifecycle.start).toHaveBeenCalledWith(
+        expect.objectContaining({ safeMode }),
+      );
+    },
+  );
+
   // station#3677: the consent listener's explicit override survives the whole
   // flag path — parsed, validated with the pair, and handed to start().
   test('start passes --consent-port through validation and into the lifecycle', async () => {
@@ -906,6 +920,7 @@ describe('runCli', () => {
       logFile: undefined,
       readinessFile: undefined,
       rotateLogOnRestart: false,
+      safeMode: false,
       serverPort: 3242,
       consentPort: 3245,
       uiPort: 5274,

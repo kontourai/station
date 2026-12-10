@@ -1,0 +1,13 @@
+{
+  "revision": "4cd3cdfc1f06c5e7a1f0614d14b44954cf9ce038",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the contracted workspace diff and File Preview repository reads against the coding route. The caller-classification comment leaves the shared confined repository read and pane contracts intact.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the membership and host-execution boundary against the composed routes. Covered member-session refusals for every Project coding leaf and the earlier allowlist refusal for an account-bound device or personal token.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the server verification guidance against the coding route follow-up. The route edit documents its caller classification and uniform refusal, and the expanded checks run through the existing focused test entry point.","inputs":["docs/guides/development.md","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked how scoped coding queries and mutations pass their Project to the server. The comment leaves the route and SDK contracts intact, including successful operator reads, the prospective-folder operator check, and the commit and push operator check.","inputs":["docs/reference/sdk.md","src-server/routes/projects/coding.ts"]}
+  ]
+}

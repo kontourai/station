@@ -1,0 +1,7 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Checked the Nearby row and section against the PlatformProfileContext registration gate (mobile, Windows, macOS Tauri), the station-discovery plugin cfg (desktop.rs for windows+macos, NWBrowser iOS, NsdManager Android) and desktop_discovery.rs admission. Linux desktop keeps QR/manual entry.","inputs":["docs/design/native-capabilities.md","src-desktop/plugins/station-discovery/src/lib.rs","src-desktop/src/lib.rs"]}
+  ]
+}

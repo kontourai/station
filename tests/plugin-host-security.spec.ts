@@ -12,6 +12,7 @@ import {
   E2E_STATION_CAPABILITIES,
   E2E_STATION_COMPATIBILITY,
 } from './helpers/current-station-contract';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 const REMOTE_ORIGIN = 'https://remote-plugin.station.test';
 const FRAME_ORIGIN = 'http://127.0.0.1:9789';
@@ -300,6 +301,7 @@ async function stageRemotePlugin(
     page.route('**/api/events', (route) => route.abort()),
     page.route('**/events', (route) => route.abort()),
   ]);
+  await mockShellRecoveryStatus(page, REMOTE_ORIGIN);
   await page.exposeFunction('recordPluginNavigation', () => {
     hits.navigations += 1;
   });

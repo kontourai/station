@@ -1,0 +1,9 @@
+{
+  "revision": "f0f805f47f44aa8e749511c217c0467f04e1716a",
+
+  "notes": [
+    {"path":"docs/design/project-membership.md","note":"Checked the typed Project worktree envelope in the mounted member fixture.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the mounted dialog assertion that focus moves to Cancel when Git leaves part of the checkout behind and Discard becomes disabled.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]}
+  ]
+}

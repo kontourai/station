@@ -4,6 +4,7 @@ import {
 } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
 import { StatusSummary } from '../../components/StatusSummary';
+import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import type { ConnectedServerUpdateContext } from '../../hooks/useConnectedServerUpdateContext';
 import {
   coreUpdateScopeFromContext,
@@ -117,14 +118,18 @@ function ServerIdentityDetails({
  * follows the correlated server identity: an established embedded sidecar
  * presents the desktop app as its update path, everything else keeps the
  * server-side source check gated on a settled identity and reachability.
+ *
+ * `variant="updates"` is the Updates dialog's shape: a built-in server is one
+ * muted line under the app, an independent server is a compact card, and
+ * identity facts go to the dialog's diagnostics instead of a Details fold.
+ * Source installation details are a developer disclosure in both shapes.
  */
 export function ConnectedServerUpdates({
   active = true,
   headingId,
   notices,
   downloadPolicy,
-  showReleaseNotes = false,
-  showUpdateOwnership = false,
+  variant = 'settings',
 }: {
   active?: boolean;
   /** Renders the server's name as the heading this id labels (Updates). */
@@ -132,10 +137,10 @@ export function ConnectedServerUpdates({
   /** Update notices for this server, shown under its header. */
   notices?: ReactNode;
   downloadPolicy?: ReactNode;
-  showReleaseNotes?: boolean;
-  showUpdateOwnership?: boolean;
+  variant?: 'settings' | 'updates';
 }) {
   const context = useConnectedServerUpdateContext();
+  const { developerToolsEnabled } = useDeviceSettings();
   // The same query (same key) CoreUpdateCheck and the source disclosure
   // mount: this observer never fetches on its own, it only reads the answer
   // they asked for.
@@ -148,14 +153,28 @@ export function ConnectedServerUpdates({
     },
   );
   const name = context.connectionName ?? serverHost(context.apiBase);
-  const title = showUpdateOwnership ? `${name} · Selected` : `Server · ${name}`;
+  const updates = variant === 'updates';
+  const title = updates ? name : `Server · ${name}`;
+  const sourceDisclosure = developerToolsEnabled && (
+    <SourceInstallerDisclosure context={context} />
+  );
 
   // CoreUpdateCheck owns hooks internally, so this is a conditional RETURN,
   // not a conditional prop: for a built-in sidecar the source check must not
   // mount — and therefore not request /api/system/core-update — at all. The
-  // advanced source disclosure below is the only path back to those facts,
+  // developer source disclosure below is the only path back to those facts,
   // and it fetches only while a person has it open.
   if (context.kind === 'embedded-sidecar') {
+    if (updates)
+      return (
+        <div className="server-update content-stack">
+          {notices}
+          <p className="updates-panel__built-in" role="status">
+            Built-in server updates with the app.
+          </p>
+          {sourceDisclosure}
+        </div>
+      );
     return (
       <div className="server-update content-stack">
         <StatusSummary title={title} headingId={headingId} />
@@ -163,7 +182,7 @@ export function ConnectedServerUpdates({
         <p className="settings__update-msg" role="status">
           Built-in server — updated with this desktop app.
         </p>
-        <SourceInstallerDisclosure context={context} />
+        {sourceDisclosure}
       </div>
     );
   }
@@ -176,7 +195,7 @@ export function ConnectedServerUpdates({
     // owner the correlation could not establish each keep the automatic
     // source check off.
     <CoreUpdateCheck
-      showReleaseNotes={showReleaseNotes}
+      compact={updates}
       downloadPolicy={downloadPolicy}
       active={active}
       apiBase={context.apiBase}
@@ -191,23 +210,20 @@ export function ConnectedServerUpdates({
       headingId={headingId}
       alerts={
         <>
-          {showUpdateOwnership &&
-            context.kind === 'installed-local-service' && (
-              <p className="settings__field-hint">
-                Runs on this computer · Updates separately from this app
-              </p>
-            )}
+          {updates && context.kind === 'installed-local-service' && (
+            <p className="settings__field-hint">
+              Runs on this computer · Updates separately from this app
+            </p>
+          )}
           {notices}
           <ServerIdentityAlerts context={context} status={status} />
         </>
       }
       details={
         <>
-          <ServerIdentityDetails context={context} />
+          {!updates && <ServerIdentityDetails context={context} />}
           {/* A prebuilt release has no source installation to disclose. */}
-          {!(status && isArchiveInstall(status)) && (
-            <SourceInstallerDisclosure context={context} />
-          )}
+          {!(status && isArchiveInstall(status)) && sourceDisclosure}
         </>
       }
     />

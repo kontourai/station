@@ -1,0 +1,23 @@
+{
+  "revision": "16ed7f342bff3dcbf13a2206574c89574d358377",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced the header's idle Help load, open-time retry, and retained launcher. Updated when the Help controller loads and what appears on first open after an idle failure. The captured request authority, answer guards and composer placement still use the existing launch path.","inputs":["docs/design/chat-composer.md","packages/sdk/src/query-domains/chatRuntimeOrchestration.ts","src-ui/src/__tests__/HeaderActionsDeferredMenus.test.tsx","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked the changed App host mounts. Recovery notices use the selected Station's status and sit with existing Station conditions. The documented developer surface, registration, and command and overlay owners are unchanged.","inputs":["docs/design/developer-surface.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Followed Home's App outlet, Station conditions, and eager Session inventory. The recovery notice stays in the same workspace region and its action opens Station Details. Session identity, authority scope, and region placement are unchanged.","inputs":["docs/design/placement.md","packages/sdk/src/query-domains/chatRuntimeOrchestration.ts","src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the header's Station control and management actions, the direct pending-device read, and the local Details dialog. The UI still enters the documented Station and connection flows with the same permission checks.","inputs":["docs/guides/connections.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Followed the existing project picker to the same layout catalog query key, retry rules, transport and invalidation across the extracted definition. Distribution membership and authority remain server-owned.","inputs":["docs/guides/distribution-profiles.md","packages/sdk/src/query-domains/workspaceProjects.ts","packages/sdk/src/query-domains/projectLayoutCatalog.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the App provider and notification lifecycle around the eagerly mounted recovery publisher. The registration, enable and disable paths still use the same notification owners and do not depend on the recovery source.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Followed fetchOrchestrationSessions back to its original exported implementation and verified scope, progress timeout, normalization and cache policy. Checked that the extracted Session tools and project layout catalog preserve their existing public exports, query keys, request authority and retry settings.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/chatRuntimeOrchestration.ts","packages/sdk/src/query-domains/orchestrationSessionInventory.ts","packages/sdk/src/query-domains/workspaceProjects.ts","packages/sdk/src/query-domains/chatRuntimeSessionTools.ts","packages/sdk/src/query-domains/projectLayoutCatalog.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the changed SDK implementation against the documented Station inventory and session behavior. The source split preserves exported call shapes, authority and server-owned Session reads. The published topic IDs and help entry points are unchanged.","inputs":["docs/reference/station-docs.md","packages/sdk/src/query-domains/chatRuntimeOrchestration.ts"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Retained the addendum as historical evidence. The current Help pending portal does not take the opener's focus, and the failure and prompts use the same menu surface. The historic run and its evidence boundaries remain as recorded.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]}
+  ]
+}

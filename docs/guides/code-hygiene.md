@@ -12,7 +12,8 @@ repository against a pinned list.
 
 ## Executable source and contract-test policies
 
-Station pins the registry-published Veritas 1.12.2 package and Oxlint 1.96.0.
+Station pins the registry-published Veritas and Oxlint versions in
+[`package.json`](../../package.json).
 The public `@kontourai/veritas/hygiene/oxlint` plugin is configured by
 `config/code-hygiene.oxlint.json`; the `code-hygiene` Repo Standard selects its
 `npm run lint:hygiene` Evidence Check. That check is required in readiness,

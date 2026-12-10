@@ -1,7 +1,8 @@
 import { useConnections } from '@kontourai/station-connect';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useStationProbes } from '../../hooks/useStationProbes';
+import { releaseVersionShortLabel } from '../../lib/releaseVersionLabel';
 import {
   describeStationRow,
   isProbeable,
@@ -33,6 +34,7 @@ export function SavedStationUpdates({
   const [switchingId, setSwitchingId] = useState<string | null>(null);
   const switching = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const headingId = useId();
   const otherStations = orderStations(connections, activeId, recent).filter(
     (station) => station.id !== activeId,
   );
@@ -58,7 +60,8 @@ export function SavedStationUpdates({
 
   if (!otherStations.length) return null;
   return (
-    <div className="content-stack">
+    <section className="content-stack" aria-labelledby={headingId}>
+      <h3 id={headingId}>Other Stations</h3>
       {error && (
         <ErrorState
           variant="compact"
@@ -91,6 +94,7 @@ export function SavedStationUpdates({
           const localService = local && native?.ownership === 'service';
           const version = differentStation ? undefined : probe?.serverVersion;
           const detail = [
+            version && releaseVersionShortLabel(version),
             builtIn && 'Updates with this app',
             localService && 'Runs on this computer',
             row.detail,
@@ -108,7 +112,6 @@ export function SavedStationUpdates({
             (station.injected && !station.url) ||
             probe?.reachability === 'unreachable' ||
             probe?.reachability === 'recovering';
-          const switchLabel = builtIn ? 'Switch Station' : 'Switch to check';
           return (
             <li key={station.id}>
               <PageRow
@@ -116,24 +119,17 @@ export function SavedStationUpdates({
                 status={<StatusChip tone="neutral">{availability}</StatusChip>}
                 statusPlacement="label"
                 description={
-                  version ? (
-                    <>
-                      Reported version <code>{version}</code>
-                      {detail && ` · ${detail}`}
-                    </>
-                  ) : (
-                    detail
-                  )
+                  version ? <span title={version}>{detail}</span> : detail
                 }
                 control={
                   !unavailable && (
                     <Button
                       size="sm"
                       disabled={switchingId !== null}
-                      aria-label={`${switchLabel}: ${station.name}`}
+                      aria-label={`Switch to ${station.name}`}
                       onClick={() => switchTo(station.id)}
                     >
-                      {switchLabel}
+                      Switch
                     </Button>
                   )
                 }
@@ -142,6 +138,6 @@ export function SavedStationUpdates({
           );
         })}
       </ul>
-    </div>
+    </section>
   );
 }

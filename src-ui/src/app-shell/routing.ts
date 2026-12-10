@@ -337,6 +337,12 @@ export function resolveViewFromPath(
   path = queryIndex >= 0 ? path.slice(0, queryIndex) : path;
   const exactDestination = APP_DESTINATION_REGISTRY.resolveExactRoute(path);
   if (exactDestination) return exactDestination;
+  const chats = path.match(/^\/chats(?:\/([^/]+))?\/?$/);
+  if (chats) {
+    const chatId = decodeUrlSelection(chats[1]);
+    if (chatId) return { type: 'chats', chatId };
+    if (!chats[1]) return { type: 'chats' };
+  }
 
   if (path.startsWith('/agents/')) {
     // Preserve the historically accepted trailing-slash spelling while the
@@ -634,6 +640,10 @@ export function getPathForView(view: NavigationView): string | null {
   switch (view.type) {
     case 'home':
       return '/';
+    case 'chats':
+      return view.chatId
+        ? `/chats/${encodeURIComponent(view.chatId)}`
+        : '/chats';
     case 'agents':
       return '/agents';
     case 'guidance':
@@ -676,6 +686,8 @@ export function getPathForView(view: NavigationView): string | null {
       return '/appearance';
     case 'developer':
       return view.tab ? `/developer/${view.tab}` : '/developer';
+    case 'standing-agents':
+      return '/standing-agents';
     case 'schedule':
       return '/automations';
     case 'automation':
@@ -733,6 +745,7 @@ export function getPathForView(view: NavigationView): string | null {
 export function getParentView(view: NavigationView): NavigationView | null {
   switch (view.type) {
     case 'home':
+    case 'chats':
       return null;
     // Top-level destinations: nothing above them to go up to.
     case 'agents':

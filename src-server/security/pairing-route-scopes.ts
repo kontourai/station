@@ -2106,6 +2106,17 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
     origin: 'explicit',
   },
+  ...READ_METHODS.map(
+    (method): PairingScopeRouteRule => ({
+      id: '/api/projects/:slug/worktrees:orchestration-read',
+      method,
+      prefix: '/api/projects/:slug/worktrees',
+      exact: true,
+      accountBoundPerson: true,
+      scope: PAIRING_SCOPE_ORCHESTRATION_READ,
+      origin: 'explicit',
+    }),
+  ),
   // Downloading the public agent registry makes this Station reach out to
   // the network on request, so it takes the same operate tier as the re-check.
   {
@@ -2352,6 +2363,24 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
       exact: true,
       scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
       origin: 'explicit',
+    }),
+  ),
+  ...(
+    [
+      ['GET', '/v1/models'],
+      ['HEAD', '/v1/models'],
+      ['POST', '/v1/chat/completions'],
+      ['POST', '/v1/messages'],
+    ] as const
+  ).map(
+    ([method, prefix]): PairingScopeRouteRule => ({
+      id: `${prefix}:${method}:local-inference`,
+      method,
+      prefix,
+      exact: true,
+      scope: PAIRING_SCOPE_INFERENCE_INVOKE,
+      origin: 'explicit',
+      personalTokens: 'refused',
     }),
   ),
   // Telemetry producer management mints and revokes ingest credentials.
@@ -4104,6 +4133,18 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     },
     { method: 'PUT', path: '/api/orchestration/coordinator' },
     { method: 'DELETE', path: '/api/orchestration/coordinator' },
+    { method: 'GET', path: '/api/orchestration/standing-agents' },
+    { method: 'POST', path: '/api/orchestration/standing-agents' },
+    { method: 'GET', path: '/api/orchestration/standing-agents/:id' },
+    { method: 'PATCH', path: '/api/orchestration/standing-agents/:id' },
+    { method: 'DELETE', path: '/api/orchestration/standing-agents/:id' },
+    { method: 'POST', path: '/api/orchestration/standing-agents/:id/start' },
+    { method: 'GET', path: '/api/orchestration/standing-agents/:id/routines' },
+    { method: 'POST', path: '/api/orchestration/standing-agents/:id/routines' },
+    {
+      method: 'POST',
+      path: '/api/orchestration/standing-agents/:id/routines/:name/:action',
+    },
     // #2061 Boards: the family read/mutate split is exactly right here —
     // every leaf resolves its owner from the request principal and can reach
     // no other principal's records, so none is more sensitive than the family.
@@ -4139,6 +4180,10 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // `POST /api/me/layouts` writes, from an installed plugin pane the caller
     // can see; it reads no other person's or Station's data.
     { method: 'POST', path: '/api/me/layouts/from-plugin-pane' },
+    // #5462 the same write for an installed plugin's layout: one of the
+    // caller's own Boards, from a plugin the caller can see; it reads no other
+    // person's or Station's data.
+    { method: 'POST', path: '/api/me/layouts/from-plugin-layout' },
     { method: 'PUT', path: '/api/projects/:slug/layout-policy' },
     // #5066 whether the Project's Tasks watch the pull requests they keep. It
     // writes one Project setting; the runtime Project guard admits only the
@@ -5055,6 +5100,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
       method: 'GET',
       path: '/api/orchestration/sessions/:threadId/worktree-settlement',
     },
+    { method: 'GET', path: '/api/projects/:slug/worktrees' },
     // Immutable experience history uses the same Session read authority;
     // the reader also authorizes every historical thread before publication.
     {
@@ -5981,6 +6027,10 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // only the operator credential, so a paired device that reaches it with
     // the family read scope is refused there; the scope is the floor.
     { method: 'GET', path: '/api/plugins/recovery-backups' },
+    // The plugin family scope admits the request. The recovery handler checks
+    // the caller and reserves changes to browser admission for the operator.
+    { method: 'GET', path: '/api/plugins/safe-mode' },
+    { method: 'PUT', path: '/api/plugins/safe-mode' },
     // archive#3677 PR 3: locality-gated in-handler (see the family comment
     // on PAIRING_SCOPE_DOMAIN_PREFIXES) — the scope tier is deliberately the
     // family default, and the home-possession check is the authority.

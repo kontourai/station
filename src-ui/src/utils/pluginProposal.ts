@@ -20,15 +20,24 @@ import type {
  */
 export function describeProposalAuthor(
   author: PluginLifecycleProposalAuthor | undefined,
+  /**
+   * #5462: the asking chat's title, when the reader found it. Only a
+   * runtime-reported conversation is named by title: a self-reported id is
+   * the agent's own words and stays as written.
+   */
+  chatTitle?: string,
 ): string {
   if (!author) return 'Proposed by an agent';
   if (author.principal === 'person') return 'Proposed from Station by a person';
   if (!author.agentSlug && !author.conversationId)
     return 'Proposed by an agent that did not say which';
   const agent = stripFormatCharacters(author.agentSlug ?? 'an agent');
-  const where = author.conversationId
-    ? ` in conversation ${stripFormatCharacters(author.conversationId)}`
-    : '';
+  const where =
+    chatTitle && author.reportedBy === 'runtime'
+      ? ` in the chat \u201c${stripFormatCharacters(chatTitle)}\u201d`
+      : author.conversationId
+        ? ` in conversation ${stripFormatCharacters(author.conversationId)}`
+        : '';
   return author.reportedBy === 'runtime'
     ? `Proposed by ${agent}${where}`
     : `Proposed by ${agent}${where} (self-reported by the agent)`;

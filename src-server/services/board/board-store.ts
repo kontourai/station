@@ -15,6 +15,10 @@ import {
   MAX_BOARD_TEXT_BYTES,
   MAX_BOARD_WIDGETS,
 } from '@kontourai/station-contracts/board';
+import {
+  type HtmlReplyReference,
+  isHtmlReplyReference,
+} from '@kontourai/station-contracts/html-reply';
 import type { UIBlock } from '@kontourai/station-contracts/ui-block';
 import { mutateJsonFile } from '../../domain/file-storage-helpers.js';
 
@@ -49,6 +53,8 @@ export class BoardWidgetNameConflictError extends Error {}
 /** Input to {@link BoardStore.pin} — the block is already host-accepted (archive#1399's pin-boundary gate runs before this store is ever called). */
 interface PinWidgetInput {
   readonly block: UIBlock;
+  readonly htmlReply?: HtmlReplyReference;
+  authorize?: () => void;
   readonly name: string;
   readonly tabId?: string;
   readonly tabTitle?: string;
@@ -127,6 +133,7 @@ function validWidget(value: unknown): value is BoardWidget {
       'revision',
       'generation',
       'pinnedAt',
+      ...('htmlReply' in widget ? ['htmlReply'] : []),
     ]) &&
     text(widget.id, 160) &&
     text(widget.name, MAX_BOARD_TEXT_BYTES) &&
@@ -136,6 +143,7 @@ function validWidget(value: unknown): value is BoardWidget {
     widget.position >= 0 &&
     (BOARD_WIDGET_SIZES as readonly string[]).includes(widget.size as string) &&
     looksLikeUIBlock(widget.block) &&
+    (!('htmlReply' in widget) || isHtmlReplyReference(widget.htmlReply)) &&
     typeof widget.revision === 'number' &&
     Number.isInteger(widget.revision) &&
     widget.revision >= 0 &&
@@ -406,10 +414,23 @@ export class BoardStore {
     }
     let created: BoardWidget | undefined;
     const board = await this.update(reference, (current) => {
+      input.authorize?.();
+      const existing = current.widgets.find(
+        (widget) => widget.name === input.name,
+      );
+      if (
+        existing?.htmlReply &&
+        input.htmlReply &&
+        existing.htmlReply.pageId === input.htmlReply.pageId &&
+        existing.htmlReply.sessionId === input.htmlReply.sessionId
+      ) {
+        created = existing;
+        return current;
+      }
       if (current.widgets.length >= MAX_BOARD_WIDGETS) {
         throw new BoardCapacityError('Board is at widget capacity.');
       }
-      if (current.widgets.some((w) => w.name === input.name)) {
+      if (existing) {
         throw new BoardWidgetNameConflictError(
           'Board widget name already exists.',
         );
@@ -436,6 +457,7 @@ export class BoardStore {
         position: 0,
         size: input.size ?? 'md',
         block: input.block,
+        ...(input.htmlReply ? { htmlReply: input.htmlReply } : {}),
         revision: 0,
         generation: randomUUID(),
         pinnedAt: new Date().toISOString(),

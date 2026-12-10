@@ -1,5 +1,6 @@
 import type { ConnectionReadinessEvidence } from '@kontourai/station-contracts/tool';
 import { expect, type Page, test } from '@playwright/test';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 /**
@@ -331,6 +332,7 @@ async function seedRoutes(
 
     await route.fulfill(json({ success: true, data: [] }));
   });
+  await mockShellRecoveryStatus(page);
 
   await page.route('**/integrations**', async (route) => {
     const request = route.request();

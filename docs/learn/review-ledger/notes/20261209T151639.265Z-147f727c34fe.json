@@ -1,0 +1,9 @@
+{
+  "revision": "b6acceb0948732beef6e925f17990e9c9efc82fe",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Rechecked Autopilot and a follow-up draft at 360 and 390 pixels. Setup shares the lower row with Send in both Chat workspace preview states. The isolated scripted turn and Chromium tests verified reachable controls. The documented several-model start and receipt rules are unchanged.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the shared composer stylesheet ownership and the existing narrow container condition. The repair adds a declaration to that condition without adding a responsive query. Chromium and the isolated scripted turn at 360 and 390 pixels verified the 44 px control floor and setup next to Send. Picker and dialog behavior are unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]}
+  ]
+}

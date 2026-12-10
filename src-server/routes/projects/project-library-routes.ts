@@ -150,7 +150,10 @@ async function readProjectLibrary(
       taskId: output.taskId,
       title: output.title,
       fileName: output.materialization.fileName,
-      sourcePath: output.source.relativePath,
+      sourcePath:
+        output.source.kind === 'workspace-file'
+          ? output.source.relativePath
+          : output.materialization.fileName,
       mediaType: output.materialization.mediaType,
       byteLength: output.materialization.byteLength,
       contentAvailable: output.materialization.contentAvailable,

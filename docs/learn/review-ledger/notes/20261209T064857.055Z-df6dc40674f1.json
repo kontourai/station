@@ -1,0 +1,9 @@
+{
+  "revision": "d41de8afb0a60dad54a1ac4f0a48f39bcdaae99d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the combined source citations for Setup Bundles and the chat workspace preview. The setup guide routes to the Setup Bundle service. The sidebar and palette still share the chat inventory and its controller.","inputs":["docs/architecture/module-map.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the combined generated corpus after the Setup Bundles merge. The published setup material and the preview chat ownership section are both present, and the Station Docs generation check passed.","inputs":["docs/reference/station-docs.md"]}
+  ]
+}

@@ -1,30 +1,21 @@
-import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
-import { telemetry, useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { useEffect, useState } from 'react';
-import { getPathForView } from '../../app-shell/routing';
-import type { AgentData } from '../../contexts/AgentsContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
-import type { useLaunchChat } from '../../hooks/useActiveChatSessions';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import type { NavigationView } from '../../types';
-import { resolveAgentExecution } from '../../utils/execution';
 import { getInitials } from '../../utils/layout';
 import { STATION_PATH } from '../../views/station/station-sections';
-import { selectHelpPromptTarget } from '../agent-selection-policy';
 import { subscribeHelpMenuRequests } from './helpMenuRequest';
-import { getHeaderBreadcrumb, getHelpPrompts } from './utils';
+import { getHeaderBreadcrumb } from './utils';
 
 interface UseHeaderViewModelOptions {
   currentView?: NavigationView;
-  agents: AgentData[];
   onNavigate: (view: NavigationView) => void;
 }
 
 export function useHeaderViewModel({
   currentView,
-  agents,
   onNavigate,
 }: UseHeaderViewModelOptions) {
   const { navigate } = useNavigationActions();
@@ -33,9 +24,6 @@ export function useHeaderViewModel({
   // navigating to `/` and showing whatever surface occupies `main`.
   const showSurface = useShowSurface();
   const { user: authUser } = useAuth();
-  const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
-    data?: ConnectionConfig[];
-  };
 
   const [showHelp, setShowHelp] = useState(false);
   const [showOverflow, setShowOverflow] = useState(false);
@@ -45,62 +33,12 @@ export function useHeaderViewModel({
   // current view's prompts and Project-scoped chat target.
   useEffect(() => subscribeHelpMenuRequests(() => setShowHelp(true)), []);
 
-  const helpPrompts = getHelpPrompts(currentView);
   const breadcrumb = getHeaderBreadcrumb(currentView);
   const userName = authUser?.name || authUser?.alias || 'User';
   const userInitials = getInitials(userName);
 
-  function handleHelpPrompt(
-    prompt: string,
-    launchChat: ReturnType<typeof useLaunchChat>,
-  ) {
-    setShowHelp(false);
-    // archive#1004 MED: thread the header's current project identity
-    // (if any) so a project-owned agent is never picked from the global
-    // context — the same A3 rule ChatDockTabBar's selection already
-    // applies.
-    const chatTarget = selectHelpPromptTarget({
-      agents,
-      agentConnections,
-      selectedProjectSlug: breadcrumb?.projectSlug,
-    });
-    if (!chatTarget) {
-      navigate(getPathForView({ type: 'connections-engines' })!);
-      telemetry.track('ui.chat.entry', {
-        source: 'header-help',
-        outcome: 'no-target',
-        projectScoped: breadcrumb?.projectSlug ? 1 : 0,
-      });
-      return;
-    }
-    void launchChat(
-      chatTarget.slug,
-      chatTarget.name,
-      prompt,
-      breadcrumb?.projectSlug,
-      undefined,
-      resolveAgentExecution(chatTarget),
-    ).then(
-      () => {
-        telemetry.track('ui.chat.entry', {
-          source: 'header-help',
-          outcome: 'launched',
-          projectScoped: breadcrumb?.projectSlug ? 1 : 0,
-        });
-      },
-      () => {
-        telemetry.track('ui.chat.entry', {
-          source: 'header-help',
-          outcome: 'send-failed',
-          projectScoped: breadcrumb?.projectSlug ? 1 : 0,
-        });
-      },
-    );
-  }
-
   return {
     breadcrumb,
-    helpPrompts,
     showHelp,
     showNotifications,
     showOverflow,
@@ -108,7 +46,6 @@ export function useHeaderViewModel({
     closeHelp: () => setShowHelp(false),
     closeNotifications: () => setShowNotifications(false),
     closeOverflow: () => setShowOverflow(false),
-    handleHelpPrompt,
     openConnectionModal: openConnectionsModal,
     openStation: () => navigate(STATION_PATH),
     /**

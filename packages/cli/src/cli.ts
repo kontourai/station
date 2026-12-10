@@ -1087,6 +1087,7 @@ function buildProgram(
       });
     }
     await start({
+      safeMode: args.includes('--safe-mode'),
       serverPort: lifecycleArgs.serverPort,
       uiPort: lifecycleArgs.uiPort,
       consentPort: lifecycleArgs.consentPort,

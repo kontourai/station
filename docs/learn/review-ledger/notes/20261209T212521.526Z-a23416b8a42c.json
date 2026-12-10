@@ -1,0 +1,7 @@
+{
+  "revision": "6441a5beb84c8b0233f2c517b18f3b0eef608b69",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked the Project settings discard fixture against the verified error response and the retry head. The guide’s Knowledge and Sources coverage stays accurate.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/ProjectSettingsView.test.tsx"]}
+  ]
+}
