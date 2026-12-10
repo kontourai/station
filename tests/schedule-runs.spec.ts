@@ -310,7 +310,7 @@ test.describe('Schedule run history', () => {
     await focusedRun.getByRole('button', { name: 'Output' }).click();
     await expect(
       page
-        .getByRole('dialog', { name: 'daily-report — Run Output' })
+        .getByRole('dialog', { name: 'daily-report — Run output' })
         .getByText('Daily report output from opaque run ref', { exact: true }),
     ).toBeVisible();
   });
