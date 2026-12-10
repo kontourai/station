@@ -12792,6 +12792,87 @@ echo '{"loggedIn":true}'
       },
     );
 
+    test('a selected Windows .cmd launcher is refused for what it is, not as a missing file', async () => {
+      const selected = join(tmpdir(), 'claude.cmd');
+      const findBinary = vi.fn(async (command: string) =>
+        command === selected ? selected : null,
+      );
+      const adapter = new ClaudeAdapter({
+        getConnectionLaunch: async () => ({
+          binaryPath: selected,
+          env: undefined,
+          args: [],
+        }),
+        findBinary,
+        executablePlatform: 'win32',
+        readBundledVersion: () => '2.1.224',
+      });
+      // The file exists, so the launch refusal names the launcher, and the
+      // engine is not started on a program it cannot run.
+      await expect(
+        adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-cmd-launcher',
+          cwd: '/workspace/project',
+          modelId: 'claude-sonnet-4-6',
+        }),
+      ).rejects.toThrow(
+        /Station can't launch a \.cmd launcher\. Choose claude\.exe or the CLI's \.js entry\./,
+      );
+      expect(mockQuery).not.toHaveBeenCalled();
+
+      // Readiness says the same: the shared builder, handed no spawnable
+      // program, would otherwise report "isn't at <path>".
+      mockBuildCliRuntimePrerequisites.mockResolvedValue([
+        {
+          id: 'claude-cli',
+          name: 'Claude CLI',
+          description: `The program set for this engine isn't at ${selected}.`,
+          status: 'missing',
+          category: 'required',
+        },
+      ]);
+      const readiness = await adapter.getPrerequisites?.();
+      expect(readiness?.[0]?.status).toBe('missing');
+      expect(readiness?.[0]?.description).toMatch(
+        /Station can't launch a \.cmd launcher/,
+      );
+      expect(readiness?.[0]?.description).not.toMatch(/isn't at/);
+
+      // An engine not yet added is read without running anything, and the
+      // same file reads the same way.
+      const detected = await adapter.getPrerequisites?.({ detectOnly: true });
+      expect(detected?.[0]?.description).toMatch(
+        /Station can't launch a \.cmd launcher/,
+      );
+    });
+
+    test('a proxy route that cannot resolve leaves readiness reading "missing", not throwing', async () => {
+      mockFindCliBinaryAsync.mockResolvedValue(null);
+      mockBuildCliRuntimePrerequisites.mockResolvedValue([
+        {
+          id: 'claude-cli',
+          name: 'Claude CLI',
+          description: 'Required to launch the Claude engine.',
+          status: 'missing',
+          category: 'required',
+        },
+      ]);
+      const adapter = new ClaudeAdapter({
+        // A disabled or removed model connection: launch reports it, readiness
+        // does not.
+        getConnectionLaunch: async () => {
+          throw new Error('The model connection this engine uses is disabled.');
+        },
+        readBundledVersion: () => '2.1.224',
+      });
+
+      const ready = await adapter.getPrerequisites?.();
+      expect(ready?.[0]?.status).toBe('missing');
+      const detected = await adapter.getPrerequisites?.({ detectOnly: true });
+      expect(detected?.[0]?.status).toBe('missing');
+    });
+
     test('passes the resolved executable to the adopted-session spawn', async () => {
       mockFindCliBinaryAsync.mockResolvedValue(INSTALLED);
       mockForkSession.mockResolvedValue({ sessionId: 'vendor-child' });

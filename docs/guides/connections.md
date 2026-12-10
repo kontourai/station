@@ -1304,7 +1304,9 @@ installed on your machine and the Claude Code bundled with the Claude Agent SDK:
 - The installed executable runs when Station cannot read the bundled version, so an unreadable
   Agent SDK never silently downgrades a working installation.
 - On a machine whose [managed policy](managed-policy.md#pinned-launch-fields) pins `binaryPath`
-  for Claude, Station runs that program and never the bundled copy; if it cannot, chats are refused.
+  for Claude with `locked: true`, Station runs that program and never the bundled copy; if it
+  cannot, chats are refused. An unlocked pin is used only when the connection sets no program of
+  its own.
 
 The Engine's readiness detail names the executable Station will launch and whichever versions it
 was able to read.
@@ -1705,10 +1707,21 @@ not applied.
 
 ### Choose the program and manage environment values
 
+The **Program** field and the **Environment** editor are a Feature Preview,
+**Engine program and environment** (`engine-launch-settings`), off by default.
+Turn it on in **Settings → Advanced → Feature previews**. Off, the engine page
+does not show them, a program or variable that was already saved stays in
+force, and saving one through the API or CLI needs the same permission as
+with the preview on.
+
 On the engine page for Claude Code, Codex, Muse Code or GitHub Copilot SDK, open
 **Advanced → Program** and enter the full path to the executable on the
-computer running Station. An organization pin takes precedence over your
-choice. Clear the field to return to automatic discovery. Claude uses a
+computer running Station, starting with `/`, a drive letter or `~/` (on
+Windows `~\` also works). A locked organization pin takes precedence over your
+choice; an unlocked pin only supplies a program when you have set none. Clear
+the field to return to automatic discovery. On Windows, choose `claude.exe` or
+the CLI's `.js` entry, not a `.cmd` launcher: Station cannot start one and says
+so. Claude uses a
 runnable program you select regardless of its version. If the chosen program
 is missing or cannot run, Station shows **Program not found** and offers
 **Change program path**. Changing or clearing the path from the page removes

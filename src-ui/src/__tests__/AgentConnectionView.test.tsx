@@ -293,6 +293,22 @@ const DEFAULT_AGENT_CATALOG: unknown[] = [
 let agentConnections: unknown[] = DEFAULT_AGENT_CONNECTIONS;
 let agentCatalog: unknown[] = DEFAULT_AGENT_CATALOG;
 /**
+ * The Feature Previews the page reads (`useSurfaceVisibilityFlags`). The engine
+ * page's Program field and Environment editor are the `engine-launch-settings`
+ * preview, so it is on by default here and the tests that prove it hidden
+ * turn it off.
+ */
+const LAUNCH_SETTINGS_ON = [{ id: 'engine-launch-settings', enabled: true }];
+let featurePreviews: { id: string; enabled: boolean }[] = LAUNCH_SETTINGS_ON;
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () =>
+    new Set(
+      featurePreviews
+        .filter((preview) => preview.enabled)
+        .map((preview) => preview.id),
+    ),
+}));
+/**
  * #592 slice 2: the merged Add-engine catalogue's second population. Empty
  * by default so every pre-existing native-only test is unchanged; tests that
  * exercise the ACP half set this explicitly.
@@ -613,6 +629,7 @@ import { AgentConnectionView } from '../views/AgentConnectionView';
 describe('AgentConnectionView', () => {
   beforeEach(() => {
     published.last = null;
+    featurePreviews = LAUNCH_SETTINGS_ON;
     smokeData = null;
     smokeError = null;
     acpRegistryPending = false;
@@ -3140,6 +3157,97 @@ describe('AgentConnectionView', () => {
         envConfigured: [],
       });
     });
+
+    // The Program field and the Environment editor are the
+    // `engine-launch-settings` Feature Preview. Off, or not offered at all,
+    // the page is what it was before them; on, both are there.
+    test.each([
+      ['off', [{ id: 'engine-launch-settings', enabled: false }]],
+      ['not offered', []],
+    ])(
+      'Program and Environment are hidden while the preview is %s',
+      async (_state, previews) => {
+        featurePreviews = previews;
+        connectionQueryData = {
+          ...DEFAULT_AGENT_CONNECTIONS[0],
+          config: { envConfigured: ['DEMO_TOKEN'] },
+        };
+        await render(
+          <AgentConnectionView
+            selectedRuntimeId="codex"
+            onNavigate={vi.fn()}
+          />,
+        );
+        await openAdvanced();
+        expect(screen.queryByLabelText('Program')).toBeNull();
+        expect(
+          screen.queryByRole('list', { name: 'Engine environment variables' }),
+        ).toBeNull();
+        expect(
+          screen.queryByRole('button', { name: 'Add variable' }),
+        ).toBeNull();
+        expect(screen.queryByText('DEMO_TOKEN')).toBeNull();
+        // The rest of the card is untouched.
+        expect(screen.getByLabelText('Provider')).toBeTruthy();
+      },
+    );
+
+    test('Program and Environment are shown while the preview is on', async () => {
+      connectionQueryData = {
+        ...DEFAULT_AGENT_CONNECTIONS[0],
+        config: { envConfigured: ['DEMO_TOKEN'] },
+      };
+      await render(
+        <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+      );
+      await openAdvanced();
+      expect(screen.getByLabelText('Program')).toBeTruthy();
+      expect(
+        screen.getByRole('list', { name: 'Engine environment variables' }),
+      ).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Add variable' })).toBeTruthy();
+    });
+
+    // With the preview off a missing program still shows the install steps,
+    // because there is no Program field to send the person to.
+    test.each([
+      ['on', LAUNCH_SETTINGS_ON, false],
+      ['off', [{ id: 'engine-launch-settings', enabled: false }], true],
+    ])(
+      'a missing selected program with the preview %s',
+      async (_state, previews, offersInstall) => {
+        featurePreviews = previews;
+        connectionQueryData = {
+          ...DEFAULT_AGENT_CONNECTIONS[0],
+          status: 'missing_prerequisites',
+          config: { binaryPath: '/opt/missing-codex' },
+          prerequisites: [
+            {
+              id: 'codex-cli',
+              name: 'Codex CLI',
+              description:
+                "The program set for this engine isn't at /opt/missing-codex.",
+              status: 'missing',
+              source: 'connection-override',
+              category: 'required',
+              installGuide: { steps: ['Change the program path.'] },
+            },
+          ],
+        };
+        await render(
+          <AgentConnectionView
+            selectedRuntimeId="codex"
+            onNavigate={vi.fn()}
+          />,
+        );
+        expect(Boolean(screen.queryByTestId('native-engine-install'))).toBe(
+          offersInstall,
+        );
+        expect(Boolean(screen.queryByLabelText('Program'))).toBe(
+          !offersInstall,
+        );
+      },
+    );
 
     test('Environment replaces a credential while preserving the other saved names', async () => {
       connectionQueryData = {

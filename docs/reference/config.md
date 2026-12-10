@@ -57,8 +57,9 @@ being applied.
 
 Claude Code, Codex, Muse Code and GitHub Copilot SDK can set
 `agentConnections.<engine>.config.binaryPath` to a full path on the Station
-host. The organization pin wins, followed by this path and then automatic
-discovery. See [engine program and environment settings](../guides/connections.md#choose-the-program-and-manage-environment-values).
+host. A locked organization pin wins, followed by this path, then an unlocked
+pin, then automatic discovery. Its controls on the engine page are the
+`engine-launch-settings` Feature Preview; the setting works either way. See [engine program and environment settings](../guides/connections.md#choose-the-program-and-manage-environment-values).
 
 ## app.json
 

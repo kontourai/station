@@ -689,17 +689,19 @@ fills only what the user left unset:
 
 | | `locked: true` | `locked: false` |
 | --- | --- | --- |
-| `binaryPath` | Always the program run. | Claude, Codex, Muse and Copilot SDK: wins over the connection path and automatic discovery. ACP: the connection's own command is used. |
+| `binaryPath` | Always the program run. The engine page's Program field is locked, and a program change is refused with `managed_setting_locked`. | Claude, Codex, Muse and Copilot SDK: used only when the connection sets no program of its own; the order is the connection's program, then the pin, then automatic discovery. The Program field stays editable. ACP: the connection's own command is used. |
 | `launchArgs` | Claude, Codex, Muse and Copilot SDK: added after Station's own arguments. ACP: replace the connection's arguments. | Claude, Codex, Muse and Copilot SDK: added after Station's own arguments. ACP: used only when the connection has none. |
 | `environment` | Each variable overrides every other value, and the connection's own environment, config folder (`configHome`) and **Runs through** proxy are not applied. | Each variable is set only where the launch does not already set it. |
 
 The pins apply to every launch of the engine that runs it: chats, Claude's
 model discovery, ACP availability probes and sign-in, and the OpenCode model
 listing. Claude's version and sign-in checks run the pinned program. The
-Customize › Engines program check uses the same pin as launch. A Claude
-launch that would not run the pinned program (for example because the path is
-missing, so the Agent SDK would fall back to its bundled copy) is refused
-rather than started. While an engine's entry is locked, a plugin cannot
+Customize › Engines program check uses the same pin as launch. With
+`locked: true`, a Claude launch that would not run the pinned program (for
+example because the path is missing, so the Agent SDK would fall back to its
+bundled copy) is refused rather than started. An unlocked `binaryPath` is a
+default: it is used when the connection sets no program, and the connection's
+own program, when set, is used instead. While an engine's entry is locked, a plugin cannot
 replace Station's built-in adapter for it, because a plugin runtime would not
 apply the pins.
 
@@ -894,7 +896,7 @@ Every value is in `HKLM\SOFTWARE\Policies\Kontour\Station`.
 | Allow updates | `Updates` (`REG_DWORD`) | `limits.updates.mode: "off"` when Disabled |
 | Update mirror | `UpdateMirror` (`REG_DWORD` state), `UpdateFeedUrl` (`REG_SZ`) | `limits.updates.feedUrl` |
 | Allow the nightly channel | `NightlyChannel` (`REG_DWORD`) | `limits.updates.allowNightly: false` when Disabled |
-| Allowed engines | `AllowedEngines` (`REG_DWORD` state), `EngineClaude`, `EngineCodex`, `EngineMuse`, `EngineAcp`, `EngineStationAgent`, `EngineRemoteTask` (`REG_DWORD` each, 1 checked) | `limits.engines.allowed`, the checked engine ids |
+| Allowed engines | `AllowedEngines` (`REG_DWORD` state), `EngineClaude`, `EngineCodex`, `EngineMuse`, `EngineCopilotSdk`, `EngineAcp`, `EngineStationAgent`, `EngineRemoteTask` (`REG_DWORD` each, 1 checked) | `limits.engines.allowed`, the checked engine ids |
 | Allow ACP registry agents | `AcpRegistryAgents` (`REG_DWORD`) | `limits.engines.acpRegistryAgents: false` when Disabled |
 | Allow Station to sign engines in | `EngineHostAuth` (`REG_DWORD`) | `limits.engines.engineHostAuth: "off"` when Disabled |
 | Allowed remote task engines | `RemoteTaskEngines` (`REG_DWORD` state), `RemoteTaskDevin`, `RemoteTaskGitHubCopilot`, `RemoteTaskCursor` (`REG_DWORD` each, 1 checked) | `limits.engines.remoteTasks`, the checked vendor ids. Not Configured allows none. |

@@ -92,7 +92,10 @@ import {
   projectConnectionEnv,
   restoreConnectionEnv,
 } from '../../services/connections/connection-env.js';
-import { connectionBinaryPath } from '../../services/connections/engine-program.js';
+import {
+  connectionBinaryPath,
+  keepUnchangedInvalidProgram,
+} from '../../services/connections/engine-program.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { PendingConsentTiers } from '../../services/telemetry-local-state.js';
 import {
@@ -222,13 +225,20 @@ function persistAgentConnectionSettings(
       const restored = config
         ? {
             ...settings,
+            // The kept program goes in before the environment is restored, so
+            // the retention check sees a program that did not change.
             config: restoreConnectionEnv(
-              config?.binaryPath === undefined
-                ? config
-                : {
-                    ...config,
-                    binaryPath: connectionBinaryPath(config.binaryPath),
-                  },
+              keepUnchangedInvalidProgram(
+                id,
+                config?.binaryPath === undefined
+                  ? config
+                  : {
+                      ...config,
+                      binaryPath: connectionBinaryPath(config.binaryPath),
+                    },
+                config,
+                current?.[id]?.config,
+              ),
               current?.[id]?.config,
             ),
           }

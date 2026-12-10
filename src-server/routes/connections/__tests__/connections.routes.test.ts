@@ -610,23 +610,47 @@ describe('Connection Routes', () => {
         const invalid = await send({ binaryPath: 'relative' }, 'exec', 400);
         expect(invalid.error).toMatch(/Enter the full path/);
 
-        const managed = parseManagedPolicyDocument({
-          schemaVersion: 1,
-          organization: 'Acme',
-          limits: {
-            engines: {
-              instances: { codex: { locked: false, binaryPath: program } },
+        const pin = (isLocked: boolean) => {
+          const managed = parseManagedPolicyDocument({
+            schemaVersion: 1,
+            organization: 'Acme',
+            limits: {
+              engines: {
+                instances: {
+                  codex: { locked: isLocked, binaryPath: program },
+                },
+              },
             },
-          },
-        });
-        if (!managed.ok) throw new Error(JSON.stringify(managed.problems));
-        installManagedEngineLimits({
-          document: managed.document,
-          summary: summarizeManagedPolicy(managed.document),
-        });
+          });
+          if (!managed.ok) throw new Error(JSON.stringify(managed.problems));
+          installManagedEngineLimits({
+            document: managed.document,
+            summary: summarizeManagedPolicy(managed.document),
+          });
+        };
+        // A locked pin owns the program: the user's own choice is refused.
+        pin(true);
         const locked = await send({ binaryPath: program }, 'exec', 403);
         expect(locked.code).toBe('managed_setting_locked');
         expect(readDisk()).not.toHaveProperty('binaryPath');
+        installManagedEngineLimits(null);
+
+        // An unlocked pin only fills what the user left unset, so the user's
+        // own program still saves, and still needs command authority.
+        pin(false);
+        const unlockedDenied = await send(
+          { binaryPath: program },
+          'device',
+          403,
+        );
+        expect(unlockedDenied.code).toBe('command-not-granted');
+        expect(readDisk()).not.toHaveProperty('binaryPath');
+        const unlocked = await send(
+          { binaryPath: program, envConfigured: [] },
+          'exec',
+        );
+        expect(unlocked.binaryPath).toBe(program);
+        expect(readDisk().binaryPath).toBe(program);
         installManagedEngineLimits(null);
 
         const change = await send(
@@ -647,6 +671,77 @@ describe('Connection Routes', () => {
           NODE_OPTIONS: edited,
         });
         expect(readDisk()).not.toHaveProperty('binaryPath');
+
+        // An invalid program saved by hand reads back as '' and is sent back
+        // unchanged with the rest of the engine's settings. That is not a new
+        // program choice, so it passes without command authority, even though
+        // a new empty or invalid path is refused (400 above).
+        await loader.updateAppConfig({
+          agentConnections: {
+            codex: {
+              enabled: false,
+              config: { binaryPath: 'relative', env: { ENGINE_TOKEN: kept } },
+            },
+          },
+        });
+        await send(
+          { binaryPath: '', envConfigured: ['ENGINE_TOKEN'] },
+          'device',
+          200,
+          'send an invalid saved program back unchanged',
+        );
+        expect(readDisk().env).toEqual({ ENGINE_TOKEN: kept });
+        // Unchanged means unchanged: the invalid choice that kept the engine
+        // from starting is still saved, not quietly replaced by a search.
+        expect(readDisk().binaryPath).toBe('relative');
+        // A different invalid value is still a change, and still refused.
+        await loader.updateAppConfig({
+          agentConnections: {
+            codex: {
+              enabled: false,
+              config: { binaryPath: program, env: { ENGINE_TOKEN: kept } },
+            },
+          },
+        });
+        const replacedInvalid = await send(
+          { binaryPath: '', envConfigured: ['ENGINE_TOKEN'] },
+          'device',
+          400,
+          'blank a valid saved program',
+        );
+        expect(replacedInvalid.error).toMatch(/Enter the full path/);
+        expect(readDisk().binaryPath).toBe(program);
+
+        if (path === '/config/app') {
+          // One engine's bad saved program must not block writes to another.
+          await loader.updateAppConfig({
+            agentConnections: {
+              claude: { enabled: false, config: { binaryPath: 'relative' } },
+              codex: {
+                enabled: false,
+                config: { env: { ENGINE_TOKEN: kept } },
+              },
+            },
+          });
+          const response = await routes.request(path, {
+            method: 'PUT',
+            headers: {
+              'content-type': 'application/json',
+              'x-fixture-grant': 'device',
+            },
+            body: JSON.stringify({
+              agentConnections: {
+                claude: { enabled: false, config: { binaryPath: '' } },
+                codex: {
+                  enabled: false,
+                  config: { envConfigured: ['ENGINE_TOKEN'] },
+                },
+              },
+            }),
+          });
+          const body = await json(response);
+          expect(response.status, JSON.stringify(body)).toBe(200);
+        }
         for (const value of [kept, added, replaced, edited, routing])
           expect(
             inspect(

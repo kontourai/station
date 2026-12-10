@@ -1939,7 +1939,11 @@ sufficient, so the handlers narrow further (owner decision, 2026-09-23):
     program setting, edits to environment variables whose names do more than
     supply credentials, and removal of variables that affect routing or
     execution. A save that changes the launch target or execution environment
-    also requires the caller to re-enter the values they want to keep.
+    also requires the caller to re-enter the values they want to keep. A
+    program value sent back unchanged, including the empty value a read shows
+    for an invalid saved path, is not a change and is kept as saved. The
+    `engine-launch-settings` Feature Preview only shows or hides the engine
+    page's controls; these routes refuse the same way with it on or off.
   - `POST /acp/connections`, and `PUT /acp/connections/:id` when `command`,
     `args` or `cwd` change (an empty `args` or `cwd` is the same as none;
     renaming, toggling, listing, removing, reconnecting and checking are

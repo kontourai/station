@@ -3824,9 +3824,12 @@ Claude Code, Codex, Muse Code and GitHub Copilot SDK connections expose the
 optional `config.binaryPath` setting (or `agentConnections.<engine>.config.binaryPath`
 on the app configuration route). Send a full path on the Station host or a
 path starting with `~/`. Omit the field on a whole-connection save to clear
-it. An organization pin wins over the connection path, which wins over
-automatic discovery. A bad path syntax returns 400. Changing a pinned
-program setting returns 403 `managed_setting_locked`.
+it. A locked organization pin wins over the connection path, which wins over an
+unlocked pin, which wins over automatic discovery. A new path with bad syntax
+returns 400; sending back the value a read returned (including the empty value
+shown for an invalid saved path) is not a change. Changing the program of an
+engine with a locked pin returns 403 `managed_setting_locked`; an unlocked pin
+does not refuse it.
 
 Setting, changing or clearing the program, adding or replacing a
 variable whose name does more than supply a credential, or removing a routing

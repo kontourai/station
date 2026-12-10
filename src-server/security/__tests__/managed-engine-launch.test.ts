@@ -542,6 +542,42 @@ describe('merge rules', () => {
     ).toEqual(['--acme']);
   });
 
+  // For Claude, Codex, Muse and Copilot SDK the launch's command is the one
+  // `resolveEngineProgram` chose: a locked pin, else the connection's own
+  // program, else an unlocked pin, else a search by name. This step must not
+  // put an unlocked pin back over the program the person chose.
+  test.each([
+    ['claude', 'station'],
+    ['codex', 'station'],
+    ['muse', 'station'],
+    ['copilot-sdk', 'station'],
+  ] as const)(
+    '%s: only a locked binaryPath replaces the command Station chose',
+    (engine, owner) => {
+      const chosen = {
+        command: '/home/me/bin/my-program',
+        args: [] as string[],
+        env: {} as Record<string, string | undefined>,
+      };
+      install({
+        instances: {
+          [engine]: { locked: false, binaryPath: '/opt/acme/agent' },
+        },
+      });
+      expect(managedEngineLaunch(engine, chosen, owner).command).toBe(
+        '/home/me/bin/my-program',
+      );
+      install({
+        instances: {
+          [engine]: { locked: true, binaryPath: '/opt/acme/agent' },
+        },
+      });
+      expect(managedEngineLaunch(engine, chosen, owner).command).toBe(
+        '/opt/acme/agent',
+      );
+    },
+  );
+
   test('a locked pin overrides each field it sets and leaves the rest', () => {
     install({
       instances: {

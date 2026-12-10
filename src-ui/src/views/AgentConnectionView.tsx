@@ -85,6 +85,7 @@ import { useDevicePresentation } from '../hooks/useDevicePresentation';
 import { useManagedEngineStateFor } from '../hooks/useManagedEngines';
 import { chatEngineConnectionId } from '../hooks/useNewChatDefaultEngineId';
 import { useSetEngineEnabled } from '../hooks/useSetEngineEnabled';
+import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import type { AgentSummary, NavigationView } from '../types';
 import { engineSettingsForSave } from '../utils/engineSettingsForSave';
 import { connectionEngineId } from '../utils/execution';
@@ -107,6 +108,7 @@ import { EngineModels } from './engines/EngineModels';
 import { EnginePrerequisites } from './engines/EnginePrerequisites';
 import { EngineProgramPathField } from './engines/EngineProgramPathField';
 import { EngineRunsThrough } from './engines/EngineRunsThrough';
+import { ENGINE_LAUNCH_SETTINGS_PREVIEW_ID } from './engines/engine-launch-settings-preview';
 import {
   isProxyEngine,
   proxyFormatRefusalWords,
@@ -574,6 +576,19 @@ export function AgentConnectionView({
   const devicePresentation = useDevicePresentation();
 
   const [checkOpen, setCheckOpen] = useState(false);
+  // The Program field and Environment editor are a Feature Preview. Off, the
+  // page is what it was before them: no field, no editor, and a missing
+  // program still shows the install steps. The routes they save through keep
+  // their own authority checks either way.
+  const launchSettingsOn = useSurfaceVisibilityFlags().has(
+    ENGINE_LAUNCH_SETTINGS_PREVIEW_ID,
+  );
+  const programCommand =
+    launchSettingsOn && form && hasConfigurableEngineProgram(form.type)
+      ? engineProgramCommand(form.type)
+      : null;
+  const programNotFound =
+    programCommand !== null && health?.label === 'Program not found';
   const [advancedChoice, setAdvancedChoice] = useState<{
     id: string;
     open: boolean;
@@ -581,12 +596,8 @@ export function AgentConnectionView({
   const advancedOpen =
     advancedChoice?.id === form?.id
       ? advancedChoice?.open === true
-      : health?.label === 'Program not found';
+      : programNotFound;
   const advancedId = useId();
-  const programCommand =
-    form && hasConfigurableEngineProgram(form.type)
-      ? engineProgramCommand(form.type)
-      : null;
   // Claude Code, Codex and Muse have accounts of their own to show, unless the
   // engine goes through a saved provider's key instead.
   const accountEngine: 'claude' | 'codex' | 'muse' | undefined =
@@ -814,6 +825,7 @@ export function AgentConnectionView({
                     void saveField('provider', { proxyId })
                   }
                   onConfigChange={(config) => saveField('provider', { config })}
+                  showEnvironment={launchSettingsOn}
                   feedback={commitFeedback('provider')}
                 />
               )}
@@ -847,7 +859,7 @@ export function AgentConnectionView({
               {/* Install sits under Sign-in: while the program is missing it holds the page's fix. Once installed it folds to "What the installer printed". */}
               {(form.type === 'claude' || form.type === 'codex') &&
               !form.config.proxyConnectionId &&
-              health?.label !== 'Program not found' ? (
+              !programNotFound ? (
                 <NativeEngineInstall
                   pageLevel
                   engineId={connectionEngineId(form) ?? form.type}
@@ -939,9 +951,12 @@ export function AgentConnectionView({
                           (item) => item.id === `${programCommand}-cli`,
                         )}
                         managed={Boolean(
-                          selectedManagedState?.pin?.fields.includes(
-                            'binaryPath',
-                          ),
+                          // An unlocked pin only fills what the person left
+                          // unset, so the field stays theirs.
+                          selectedManagedState?.pin?.locked === true &&
+                            selectedManagedState.pin.fields.includes(
+                              'binaryPath',
+                            ),
                         )}
                         hasSavedEnvironment={Boolean(
                           form.config.envConfigured?.length,

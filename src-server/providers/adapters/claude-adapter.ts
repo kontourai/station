@@ -635,6 +635,12 @@ type ClaudeLaunchReason =
    */
   | 'managed-pin'
   | 'connection-override'
+  /**
+   * The program set for this engine exists, but is a Windows launcher
+   * (`.cmd`, `.bat`, `.ps1`) that cannot be started without a shell. Never
+   * reported as "not at <path>": the file is there.
+   */
+  | 'connection-launcher'
   /** Installed CLI is the same version as the bundle or newer. */
   | 'installed-not-older'
   /** Installed CLI predates the bundle, so the SDK's own copy is safer. */
@@ -700,9 +706,17 @@ type ClaudeExecutableResolution = {
 function launchedClaudeExecutable(
   resolution: ClaudeExecutableResolution,
 ): string | null {
+  if (resolution.reason === 'connection-launcher')
+    throw new Error(claudeLauncherRefusal(resolution.resolved));
   if (resolution.reason === 'connection-override' && !resolution.spawnable)
     throw new Error(ENGINE_PROGRAM_UNAVAILABLE);
   return resolution.launch === 'installed' ? resolution.spawnable : null;
+}
+
+/** What to tell a person who chose a Windows launcher as the engine's program. */
+function claudeLauncherRefusal(path: string | null): string {
+  const extension = path ? nodePath.win32.extname(path).toLowerCase() : '';
+  return `Station can't launch a ${extension || '.cmd'} launcher. Choose claude.exe or the CLI's .js entry.`;
 }
 
 /**
@@ -723,6 +737,8 @@ function claudeExecutableSentence(
       return resolution.spawnable
         ? `Station launches ${resolution.spawnable}, the program set for this engine.`
         : ENGINE_PROGRAM_UNAVAILABLE;
+    case 'connection-launcher':
+      return claudeLauncherRefusal(resolution.resolved);
     case 'managed-pin':
       return resolution.spawnable
         ? `Station launches ${resolution.spawnable}, the Claude Code executable this computer's managed policy pins.`
@@ -4659,7 +4675,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     // install-status derivation (`findBinary`) and the description below, so
     // the executable this reports is the one the spawn path resolves — not a
     // label written beside it.
-    const connectionLaunch = await this.options.getConnectionLaunch?.();
+    const connectionLaunch = await this.readinessConnectionLaunch();
     const executable = await this.resolveClaudeExecutable(connectionLaunch);
     const prerequisites = await buildCliRuntimePrerequisites({
       command: CLAUDE_CLI_COMMAND,
@@ -4736,8 +4752,9 @@ export class ClaudeAdapter implements ProviderAdapterShape {
                   : {}),
                 description:
                   executable.program.source === 'connection'
-                    ? executable.spawnable &&
-                      prerequisite.status === 'installed'
+                    ? (executable.spawnable &&
+                        prerequisite.status === 'installed') ||
+                      executable.reason === 'connection-launcher'
                       ? sentence
                       : prerequisite.description
                     : prerequisite.description
@@ -4754,6 +4771,26 @@ export class ClaudeAdapter implements ProviderAdapterShape {
   }
 
   /**
+   * The connection's resolved launch, for a readiness read. Best effort: an
+   * unresolvable route (a disabled or removed model connection) is
+   * setup/launch's error to report, not readiness's, so program lookup then
+   * falls back to the installed CLI and the route label to none. A missing
+   * CLI still reads as "missing" rather than throwing.
+   */
+  private async readinessConnectionLaunch(): Promise<
+    | Awaited<
+        ReturnType<NonNullable<ClaudeAdapterOptions['getConnectionLaunch']>>
+      >
+    | undefined
+  > {
+    try {
+      return await this.options.getConnectionLaunch?.();
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
    * Whether `claude` is found and whether its sign-in files say signed in,
    * without starting any Claude Code program: no `--version` (so no choice
    * between the installed copy and the bundled one is made), no `auth status`,
@@ -4762,20 +4799,21 @@ export class ClaudeAdapter implements ProviderAdapterShape {
   private async detectPrerequisites(
     signal: AbortSignal | undefined,
   ): Promise<Prerequisite[]> {
-    const connectionLaunch = await this.options.getConnectionLaunch?.();
+    const connectionLaunch = await this.readinessConnectionLaunch();
     const program = resolveEngineProgram('claude', connectionLaunch);
     const found = program.command
       ? await (this.options.findBinary ?? findCliBinaryAsync)(program.command)
       : null;
-    return buildCliRuntimePrerequisites({
+    const checked =
+      found && program.source === 'connection'
+        ? this.spawnableInstalledClaude(found, true)
+        : null;
+    const prerequisites = await buildCliRuntimePrerequisites({
       command: CLAUDE_CLI_COMMAND,
       ...engineProgramPrerequisite(program),
       displayName: 'Claude',
       versionArgs: CLAUDE_VERSION_ARGS,
-      findBinary: () =>
-        found && program.source === 'connection'
-          ? this.spawnableInstalledClaude(found, true).executable
-          : (found ?? null),
+      findBinary: () => (checked ? checked.executable : (found ?? null)),
       detectOnly: true,
       // Credentials in the environment or in the config folder, read as files.
       // No probe is given, so `claude auth status` is never asked.
@@ -4793,6 +4831,15 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       authStep: 'Run `claude auth login` before starting Station.',
       signal,
     });
+    // The program set for this engine is there, but is a launcher: say that,
+    // not that it is missing.
+    return checked?.refusal === 'unfollowable-launcher'
+      ? prerequisites.map((prerequisite) =>
+          prerequisite.id === CLAUDE_CLI_PREREQUISITE_ID
+            ? { ...prerequisite, description: claudeLauncherRefusal(found) }
+            : prerequisite,
+        )
+      : prerequisites;
   }
 
   /**
@@ -4817,10 +4864,14 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     } catch {
       return undefined;
     }
-    const connectionEnv = claudeConnectionEnvForSpawn(
-      await this.resolveConnectionEnv(),
-      true,
-    );
+    let resolvedEnv: Record<string, string> | undefined;
+    try {
+      resolvedEnv = await this.resolveConnectionEnv();
+    } catch {
+      // An unresolvable route is launch's error to report, not readiness's.
+      return undefined;
+    }
+    const connectionEnv = claudeConnectionEnvForSpawn(resolvedEnv, true);
     const credential = confinedClaudeCredential(
       { ...process.env, ...connectionEnv },
       configDir,
@@ -6579,10 +6630,14 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     const find = this.options.findBinary ?? findCliBinaryAsync;
     if (program.source !== 'auto') {
       const found = program.command && (await find(program.command));
-      const spawnable = found
+      const checked = found
         ? this.spawnableInstalledClaude(found, program.source === 'connection')
-            .executable
         : null;
+      const spawnable = checked?.executable ?? null;
+      // The file is there, but it is a launcher no spawn can run.
+      const launcher =
+        program.source === 'connection' &&
+        checked?.refusal === 'unfollowable-launcher';
       const observed =
         program.source === 'connection' && spawnable
           ? await this.installedClaudeVersion(spawnable)
@@ -6596,7 +6651,11 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         bundledVersion: null,
         launch: 'installed',
         reason:
-          program.source === 'managed' ? 'managed-pin' : 'connection-override',
+          program.source === 'managed'
+            ? 'managed-pin'
+            : launcher
+              ? 'connection-launcher'
+              : 'connection-override',
       };
     }
     // Read before anything can fail, so every branch below — the catch

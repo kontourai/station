@@ -6,6 +6,9 @@ import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PathAutocomplete } from '../../components/PathAutocomplete';
 import { StatusChip } from '../../components/StatusChip';
 
+/** A drive-letter or UNC path, the way Windows writes one. */
+const WINDOWS_PATH = /^(?:[A-Za-z]:[\\/]|\\\\)/;
+
 export function EngineProgramPathField({
   binaryPath,
   program,
@@ -27,6 +30,11 @@ export function EngineProgramPathField({
   const [invalid, setInvalid] = useState(false);
   const broken =
     program?.source === 'connection-override' && program.status !== 'installed';
+  // The page does not know the host's system, so the example follows the paths
+  // the host has shown it: the program it found, the one saved, or the draft.
+  const windowsHost = [program?.programPath, binaryPath, draft].some(
+    (path) => path !== undefined && WINDOWS_PATH.test(path),
+  );
 
   function requestSave(value: string) {
     if (confirm || managed || disabled) return;
@@ -102,7 +110,11 @@ export function EngineProgramPathField({
           className={invalid ? 'editor-error' : 'editor-help'}
         >
           {invalid
-            ? 'Enter the full path to the program, like /usr/local/bin/claude.'
+            ? `Enter the full path to the program, like ${
+                windowsHost
+                  ? 'C:\\Users\\you\\AppData\\Roaming\\npm\\claude.exe'
+                  : '/usr/local/bin/claude'
+              }.`
             : 'Leave empty to let Station find it.'}
         </p>
       )}

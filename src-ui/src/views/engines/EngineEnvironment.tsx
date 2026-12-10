@@ -31,7 +31,6 @@ function EnvironmentValue({
   offerEmpty?: boolean;
 }) {
   const id = useId();
-  const [visible, setVisible] = useState(false);
   return (
     <div className="editor-field">
       <label className="editor-label" htmlFor={id}>
@@ -41,7 +40,7 @@ function EnvironmentValue({
         <input
           id={id}
           className="editor-input"
-          type={visible ? 'text' : 'password'}
+          type="password"
           autoComplete="new-password"
           spellCheck={false}
           disabled={disabled}
@@ -49,16 +48,6 @@ function EnvironmentValue({
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
-        <Button
-          size="sm"
-          type="button"
-          variant="secondary"
-          disabled={disabled}
-          aria-label={`${visible ? 'Hide' : 'Show'} ${label}`}
-          onClick={() => setVisible((current) => !current)}
-        >
-          {visible ? 'Hide' : 'Show'}
-        </Button>
         {offerEmpty && (
           <Button
             size="sm"
@@ -250,12 +239,10 @@ export function EngineEnvironment({
             />
           )}
           {reenter && (
-            <div className="editor-field">
-              <h4>Re-enter values</h4>
-              <p className="editor-help">
-                This setting can change where the engine connects or what it
-                runs. Enter the other saved values again to change it.
-              </p>
+            <PageSectionGroup
+              title="Re-enter values"
+              description="This setting can change where the engine connects or what it runs. Enter the other saved values again to change it."
+            >
               {remaining.map((key) => (
                 <EnvironmentValue
                   key={key}
@@ -268,7 +255,7 @@ export function EngineEnvironment({
                   }
                 />
               ))}
-            </div>
+            </PageSectionGroup>
           )}
           <div className="engine-setting-label">
             <Button

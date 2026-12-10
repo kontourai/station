@@ -43,6 +43,7 @@ export function EngineRunsThrough({
   engine,
   onChange,
   onConfigChange,
+  showEnvironment = false,
   saving,
   feedback,
   managedLocked = false,
@@ -58,6 +59,11 @@ export function EngineRunsThrough({
   onChange: (proxyId: string) => void;
   /** Save a config change, such as the environment editor's; true when it saved. */
   onConfigChange: (config: Record<string, unknown>) => Promise<boolean>;
+  /**
+   * Offer the write-only environment editor (the `engine-launch-settings`
+   * Feature Preview). Off, the card is what it was before the editor.
+   */
+  showEnvironment?: boolean;
   saving: boolean;
   feedback: ReactNode;
 }) {
@@ -275,15 +281,17 @@ export function EngineRunsThrough({
             : 'Custom CLI settings are active. Choosing your account or a saved proxy replaces those connection settings.'}
         </p>
       )}
-      {!selected && (engine === 'claude' || engine === 'codex') && (
-        <EngineEnvironment
-          key={connection.id}
-          names={envNames}
-          disabled={saving || apply.isPending}
-          managed={managedLocked}
-          onSave={onConfigChange}
-        />
-      )}
+      {showEnvironment &&
+        !selected &&
+        (engine === 'claude' || engine === 'codex') && (
+          <EngineEnvironment
+            key={connection.id}
+            names={envNames}
+            disabled={saving || apply.isPending}
+            managed={managedLocked}
+            onSave={onConfigChange}
+          />
+        )}
       {hasSavedEnv && (
         <p className="engine-runs-through__note">
           Changing providers clears this engine's saved environment variables.

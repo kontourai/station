@@ -1,9 +1,10 @@
 import {
   type ConfigurableProgramEngine,
   engineProgramCommand,
+  hasConfigurableEngineProgram,
   sanitizeConnectionBinaryPath,
 } from '@kontourai/station-contracts/connection';
-import { managedEngineBinaryPath } from '../../security/managed-engine-limits.js';
+import { managedEnginePin } from '../../security/managed-engine-limits.js';
 import { expandTilde } from '../../utils/paths.js';
 
 export function connectionBinaryPath(value: unknown): string | undefined {
@@ -11,6 +12,33 @@ export function connectionBinaryPath(value: unknown): string | undefined {
     value,
     process.platform === 'win32' ? 'win32' : 'posix',
   );
+}
+
+/**
+ * A program path saved by hand that is no longer valid reads back as `''`, and
+ * a client sends it back with the rest of the engine's settings. That is not a
+ * new choice, and dropping it would turn an engine that refuses to start into
+ * one that quietly starts a different program. Keep the saved value when the
+ * submitted one is that value or its `''` projection; any other value goes
+ * through as sanitized.
+ */
+export function keepUnchangedInvalidProgram(
+  engine: string,
+  sanitized: Record<string, unknown>,
+  submitted: Record<string, unknown> | undefined,
+  saved: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  const before = saved?.binaryPath;
+  if (
+    !hasConfigurableEngineProgram(engine) ||
+    before === undefined ||
+    connectionBinaryPath(before) !== undefined
+  )
+    return sanitized;
+  const echoed = submitted?.binaryPath;
+  return echoed === before || echoed === ''
+    ? { ...sanitized, binaryPath: before }
+    : sanitized;
 }
 
 export interface EngineProgram {
@@ -28,18 +56,26 @@ export function engineProgramPrerequisite(program: EngineProgram): {
   };
 }
 
+/**
+ * The program an engine starts: a locked organization pin, else the
+ * connection's own path, else an unlocked pin (which only fills what the
+ * connection left unset), else automatic lookup by name.
+ */
 export function resolveEngineProgram(
   engine: ConfigurableProgramEngine,
   config: { binaryPath?: unknown } | undefined,
 ): EngineProgram {
-  const pinned = managedEngineBinaryPath(engine);
-  if (pinned !== undefined) return { command: pinned, source: 'managed' };
+  const pin = managedEnginePin(engine);
+  const pinned = pin?.binaryPath;
+  if (pinned !== undefined && pin?.locked === true)
+    return { command: pinned, source: 'managed' };
   if (config?.binaryPath !== undefined) {
     const path = connectionBinaryPath(config.binaryPath);
     const command = path && connectionBinaryPath(expandTilde(path));
     // An invalid saved choice still blocks automatic lookup.
     return { command: command ?? '', source: 'connection' };
   }
+  if (pinned !== undefined) return { command: pinned, source: 'managed' };
   return { command: engineProgramCommand(engine), source: 'auto' };
 }
 

@@ -110,6 +110,7 @@ const OPENAI_ONLY = {
 function renderPicker(
   engine: 'claude' | 'codex' = 'claude',
   onChange: (proxyId: string) => void = vi.fn(),
+  showEnvironment?: boolean,
 ) {
   const name = engine === 'claude' ? 'Claude Code' : 'Codex';
   return render(
@@ -131,6 +132,7 @@ function renderPicker(
       engine={engine}
       onChange={onChange}
       onConfigChange={async () => true}
+      {...(showEnvironment === undefined ? {} : { showEnvironment })}
       saving={false}
       feedback={null}
     />,
@@ -460,5 +462,30 @@ describe('the route picker groups proxies by what the engine can use (customize-
     expect(
       within(screen.getByLabelText('Provider')).getByText(/Known/),
     ).toBeTruthy();
+  });
+});
+
+describe('the environment editor is the engine-launch-settings preview', () => {
+  test.each(['claude', 'codex'] as const)(
+    '%s: no Environment editor by default',
+    (engine) => {
+      renderPicker(engine);
+      expect(screen.queryByRole('button', { name: 'Add variable' })).toBeNull();
+      // The rest of the card is unaffected.
+      expect(screen.getByLabelText('Provider')).toBeTruthy();
+    },
+  );
+
+  test.each(['claude', 'codex'] as const)(
+    '%s: the editor shows when the preview is on',
+    (engine) => {
+      renderPicker(engine, vi.fn(), true);
+      expect(screen.getByRole('button', { name: 'Add variable' })).toBeTruthy();
+    },
+  );
+
+  test('the editor stays hidden when the preview is off', () => {
+    renderPicker('claude', vi.fn(), false);
+    expect(screen.queryByRole('button', { name: 'Add variable' })).toBeNull();
   });
 });

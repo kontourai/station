@@ -192,6 +192,16 @@ export class FeaturePreviewRegistry {
       description:
         'Open a new chat draft from a link, and copy a link to a draft. You read the draft and press Start.',
     });
+    // UI-only: the engine page's Program field and Environment editor save
+    // through `PUT /api/connections/:id` and `PUT /config/app`, which keep
+    // their own command-authority checks whatever this choice is. Turning the
+    // preview off hides the controls; it does not loosen or skip a check.
+    this.rememberConsumer({
+      id: 'engine-launch-settings',
+      label: 'Engine program and environment',
+      description:
+        'On the engine page, choose the program an engine starts and, for Claude Code and Codex, add write-only environment variables. Changing either needs permission to run commands.',
+    });
     this.state = new GrantsFileStore<FeaturePreviewState>({
       filePath: featurePreviewStatePath(homeDir),
       storeLabel: 'feature-previews',

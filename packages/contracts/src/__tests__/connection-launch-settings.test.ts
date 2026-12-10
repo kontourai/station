@@ -24,6 +24,22 @@ test.each([
   },
 );
 
+test('accepts a Windows home path with a backslash, but not on a POSIX host', () => {
+  expect(sanitizeConnectionBinaryPath('~\\bin\\claude.exe')).toBe(
+    '~\\bin\\claude.exe',
+  );
+  expect(sanitizeConnectionBinaryPath('~\\bin\\claude.exe', 'win32')).toBe(
+    '~\\bin\\claude.exe',
+  );
+  // On POSIX `~\bin` is an ordinary relative file name, not a home path.
+  expect(
+    sanitizeConnectionBinaryPath('~\\bin\\claude', 'posix'),
+  ).toBeUndefined();
+  expect(sanitizeConnectionBinaryPath('~/bin/claude', 'posix')).toBe(
+    '~/bin/claude',
+  );
+});
+
 test.each(['&', '|', '<', '>', '^', '%', '"'])(
   'refuses %s in Windows paths, including a path under home',
   (character) => {
@@ -65,7 +81,7 @@ test.each([
   'ОPENAI_API_KEY',
   'OPENAI_API_KEY\n',
 ])(
-  '%s cannot reuse saved credentials for a routing or execution edit',
+  '%s is not an inert credential name, and is classed as a routing or execution name',
   (name) => {
     expect(isInertCredentialEnvName(name)).toBe(false);
     expect(isRoutingConnectionEnvName(name)).toBe(true);

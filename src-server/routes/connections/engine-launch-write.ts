@@ -1,9 +1,14 @@
 import { hasConfigurableEngineProgram } from '@kontourai/station-contracts/connection';
 import type { Context } from 'hono';
-import { managedEngineBinaryPath } from '../../security/managed-engine-limits.js';
+import { managedEngineBinaryPathLocked } from '../../security/managed-engine-limits.js';
 import { connectionEnvChangesExecution } from '../../services/connections/connection-env.js';
 import { connectionBinaryPath } from '../../services/connections/engine-program.js';
 import { refuseUngrantedCommandChoice } from '../working-directory-authority.js';
+
+const PROGRAM_PATH_HELP =
+  'Enter the full path to the program, like /usr/local/bin/claude.';
+const PROGRAM_PATH_HELP_WINDOWS =
+  'Enter the full path to the program, like C:\\Users\\you\\AppData\\Roaming\\npm\\claude.exe.';
 
 export function engineLaunchWriteRefusal(
   c: Context,
@@ -14,7 +19,20 @@ export function engineLaunchWriteRefusal(
   const submittedPath = incoming?.binaryPath;
   const currentPath = current?.binaryPath;
   const path = connectionBinaryPath(submittedPath);
+  const savedPath = connectionBinaryPath(currentPath);
+  // A value the client read back and sent again is not a change, even when it
+  // is one Station would refuse as a new choice: an invalid saved path reads
+  // back as '' (`mergeRuntimeConfig`), and one engine's bad path must not stop
+  // writes to the others.
+  const unchanged =
+    submittedPath === currentPath ||
+    (path !== undefined && path === savedPath) ||
+    (submittedPath === '' &&
+      currentPath !== undefined &&
+      savedPath === undefined);
+
   if (
+    !unchanged &&
     submittedPath !== undefined &&
     (!hasConfigurableEngineProgram(engine) || path === undefined)
   )
@@ -22,15 +40,18 @@ export function engineLaunchWriteRefusal(
       {
         success: false,
         error:
-          'Enter the full path to the program, like /usr/local/bin/claude.',
+          process.platform === 'win32'
+            ? PROGRAM_PATH_HELP_WINDOWS
+            : PROGRAM_PATH_HELP,
         persisted: false,
       },
       400,
     );
 
-  const pathChanged =
-    path !== (connectionBinaryPath(currentPath) ?? currentPath);
-  if (pathChanged && managedEngineBinaryPath(engine) !== undefined)
+  const pathChanged = !unchanged;
+  // Only a locked pin owns the program. An unlocked one fills what the user
+  // left unset, so the user's own choice still saves.
+  if (pathChanged && managedEngineBinaryPathLocked(engine) !== undefined)
     return c.json(
       {
         success: false,

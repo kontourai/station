@@ -39,7 +39,9 @@ export function sanitizeConnectionBinaryPath(
   const path = value.trim();
   if (!path || path.length > 4096) return undefined;
 
-  const home = path.startsWith('~/');
+  // `~\` is a Windows home path; on a POSIX host it is an ordinary file name.
+  const home =
+    path.startsWith('~/') || (platform !== 'posix' && path.startsWith('~\\'));
   const windowsPath =
     /^[A-Za-z]:[\\/]/.test(path) || /^[\\/]{2}[^\\/]+[\\/][^\\/]+/.test(path);
   if (
