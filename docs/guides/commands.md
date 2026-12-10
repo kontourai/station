@@ -15,11 +15,11 @@ why a command is unavailable.
 | MCP prompt | A prompt offered by an MCP server in the Station agent's tool view, typed as `/<server>:<prompt>` | The server reads the prompt (`prompts/get`) with the typed arguments; its text is sent as the turn |
 | Engine command | Commands advertised by an engine connected through ACP | Raw command text sent to that engine |
 
-For an ACP connection, the catalog and handler use the engine's commands;
-Station does not first expand authored commands or command skills. Other
-connections check authored commands, then offered command skills, then MCP
-prompts, then built-in handlers. Unrecognized commands pass through for Claude and Codex chat
-providers; other providers get an unknown-command notice. A command appearing
+Station handles `/usage` and the hidden `/stats` alias before checking any
+other command source. ACP connections send the remaining slash commands to
+the engine directly. Other connections check authored commands, then offered
+command skills, then MCP prompts, then built-in handlers. Claude and Codex
+receive unrecognized commands, and other providers show an unknown-command notice. A command appearing
 in a catalog is not proof that a remote engine will accept it. A command that
 runs takes its line out of the composer and out of the chat's saved draft,
 which keeps its quotes. One that does not run (unknown, refused, or a line the
@@ -31,8 +31,7 @@ with text after it stays in the composer as typed. There is no built-in
 `/clear`: it only emptied the message list on screen, while the agent's memory
 and the stored transcript stayed. Typing `/clear` answers "/clear isn’t a
 Station command. Use /new for a new chat." and is not passed through, even for
-Claude and Codex. An ACP connection still receives every slash command,
-`/clear` included, as described above.
+Claude and Codex. An ACP connection still receives `/clear`.
 
 This guide describes Station's chat-client path. Sending a slash-prefixed
 string directly through the Session API does not invoke these UI handlers.
