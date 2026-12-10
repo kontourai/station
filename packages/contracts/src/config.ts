@@ -629,16 +629,29 @@ export function templateVariableFormatError(
 
 /** Runtime observation, never persisted as configuration or used as identity. */
 export interface LanDiscoveryStatus {
+  /**
+   * `published-app-origin`: the listener accepts only local connections, so
+   * the advertisement names this Station's one owned HTTPS app address
+   * (`appOrigin`) instead of a LAN address. A client must connect there.
+   */
   state:
     | 'disabled'
     | 'starting'
     | 'published'
+    | 'published-app-origin'
     | 'loopback-only'
     | 'unavailable';
   message: string;
   serviceName?: string;
   port?: number;
   addresses?: string[];
+  /** The HTTPS app address advertised in `published-app-origin`. */
+  appOrigin?: string;
+  /**
+   * True while the API listener accepts only connections from this computer,
+   * whatever the discovery choice. Absent when no listener is running.
+   */
+  localOnly?: boolean;
 }
 
 // ---------------------------------------------------------------------------

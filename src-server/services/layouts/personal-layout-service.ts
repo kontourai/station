@@ -94,6 +94,12 @@ export interface OwnedLayoutStore {
     layoutSlug: string,
     update: (current: LayoutConfig | undefined) => LayoutConfig,
   ): Promise<LayoutConfig>;
+  /** #5463: the order a person put their apps in. Absent: listed by slug. */
+  readOwnedLayoutOrder?(owner: LayoutOwner): string[];
+  writeOwnedLayoutOrder?(
+    owner: LayoutOwner,
+    slugs: readonly string[],
+  ): Promise<void>;
 }
 
 /**
@@ -163,6 +169,30 @@ export class PersonalBoardAuthoringRequired extends Error {
 }
 
 /** A Board the caller asked to create under a slug it already owns. */
+/** #5463: an order that names an app twice, or one the person does not hold. */
+export class PersonalLayoutOrderError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PersonalLayoutOrderError';
+  }
+}
+
+/** Items in `order`'s order, then the rest in their own order. */
+function orderBySlugs(
+  items: LayoutMetadata[],
+  order: readonly string[],
+): LayoutMetadata[] {
+  const rank = new Map(order.map((slug, index) => [slug, index]));
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => {
+      const ra = rank.get(a.item.slug) ?? order.length + a.index;
+      const rb = rank.get(b.item.slug) ?? order.length + b.index;
+      return ra - rb;
+    })
+    .map(({ item }) => item);
+}
+
 export class PersonalLayoutConflictError extends Error {
   readonly code = 'PERSONAL_LAYOUT_EXISTS';
   constructor(layoutSlug: string) {
@@ -296,8 +326,39 @@ export class PersonalLayoutService {
     );
   }
 
+  /**
+   * The owner's layouts: a person's in the order they put them (#5463), then
+   * any they have not ordered, by slug.
+   */
   list(owner: LayoutOwner): LayoutMetadata[] {
-    return this.#store.listOwnedLayouts(owner);
+    const items = this.#store.listOwnedLayouts(owner);
+    const order = this.#store.readOwnedLayoutOrder?.(owner) ?? [];
+    if (order.length === 0) return items;
+    return orderBySlugs(items, order);
+  }
+
+  /**
+   * Stores the order a person put their apps in (#5463). Every slug must be
+   * one the person holds, named once; the answer is the full list in its new
+   * order, which puts any layout the request did not name after those it did.
+   */
+  async reorder(
+    owner: LayoutOwner,
+    slugs: readonly string[],
+  ): Promise<LayoutMetadata[]> {
+    const write = this.#store.writeOwnedLayoutOrder;
+    if (owner.kind !== 'principal' || !write)
+      throw new PersonalLayoutOrderError('Only a person orders their own apps');
+    if (new Set(slugs).size !== slugs.length)
+      throw new PersonalLayoutOrderError('An app is named twice');
+    const held = new Set(
+      this.#store.listOwnedLayouts(owner).map((item) => item.slug),
+    );
+    const unknown = slugs.find((slug) => !held.has(slug));
+    if (unknown !== undefined)
+      throw new PersonalLayoutOrderError(`No app named ${unknown}`);
+    await write.call(this.#store, owner, slugs);
+    return this.list(owner);
   }
 
   /**

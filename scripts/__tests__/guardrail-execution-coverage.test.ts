@@ -153,6 +153,10 @@ const PROCESS_BOUNDARY_ACCEPT_RUNS = [
  */
 const EXECUTED_BY_OWN_TEST: ReadonlyArray<readonly [string, string]> = [
   [
+    'architecture-ratchet.mjs',
+    'scripts/__tests__/architecture-ratchet.test.ts',
+  ],
+  [
     'check-durability-provider-branches.mjs',
     'scripts/__tests__/durability-provider-branches.test.ts',
   ],
@@ -233,6 +237,7 @@ const EXECUTED_BY_OWN_TEST: ReadonlyArray<readonly [string, string]> = [
     'type-laundering-gate.mjs',
     'scripts/__tests__/type-laundering-gate.process.test.ts',
   ],
+  ['source-size-ratchet.mjs', 'scripts/__tests__/source-size-ratchet.test.ts'],
   ['ui-copy-length.mjs', 'scripts/__tests__/ui-copy-length.process.test.ts'],
   ['ui-copy-style.mjs', 'scripts/__tests__/ui-copy-style.process.test.ts'],
   ['ui-css-slop.mjs', 'scripts/__tests__/ui-css-slop.process.test.ts'],
@@ -253,6 +258,10 @@ const EXECUTED_BY_OWN_TEST: ReadonlyArray<readonly [string, string]> = [
  * growing it silently is what the exact-set assertion prevents.
  */
 const NOT_EXECUTED: ReadonlyArray<readonly [string, string]> = [
+  [
+    'check-provider-protocol-schemas.mjs',
+    'provider-protocol-schemas.test.ts exercises acceptance and rejection through the same verifier in-process',
+  ],
   [
     'agent-runtime-import-boundary-gate.mjs',
     'agent-runtime-import-boundary-gate.test.ts proves scanner acceptance and Station-coupling refusal in-process; it does not execute the CLI entry point as a child process',

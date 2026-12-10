@@ -1,7 +1,11 @@
 import {
+  useAddProjectLayoutFromPluginMutation,
   useDeletePersonalLayoutMutation,
+  usePersonalAppOrderCapability,
   usePersonalLayoutsQuery,
+  usePluginsQuery,
   usePromotePersonalLayoutMutation,
+  useReorderPersonalLayoutsMutation,
   useUpdatePersonalLayoutMutation,
 } from '@kontourai/station-sdk';
 import type { PointerEvent, ReactNode, RefObject } from 'react';
@@ -9,9 +13,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { boardPath } from '../../app-shell/board-route';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { useProjects } from '../../contexts/ProjectsContext';
+import { useToast } from '../../contexts/ToastContext';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { regionLabel } from '../../regions/region-model';
+import type { DockMode } from '../../types';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { DashboardGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
@@ -77,7 +84,16 @@ type RowMode =
   | { kind: 'rename'; slug: string }
   | { kind: 'menu'; slug: string }
   | { kind: 'confirm-delete'; slug: string }
-  | { kind: 'pick-project'; slug: string };
+  | { kind: 'pick-project'; slug: string }
+  | { kind: 'pick-view'; slug: string };
+
+/**
+ * #5463: where "Open beside chat" puts an app. The right edge where there is
+ * one, beside the chat in the main area; on a phone the only region offered.
+ */
+function besideChatRegion(regions: readonly DockMode[]): DockMode {
+  return regions.includes('right') ? 'right' : regions[0]!;
+}
 
 /** The General Undo identity of one of the viewer's Boards (#4688). */
 const boardUndoKey = (slug: string) => `personal-board:${slug}`;
@@ -173,7 +189,39 @@ export function ProjectSidebarBoards({
   const { projects } = useProjects();
   const [mode, setMode] = useState<RowMode>({ kind: 'rest' });
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const appsEnabled = useSurfaceVisibilityFlags().has('apps-library');
+  const surfaceFlags = useSurfaceVisibilityFlags();
+  const appsEnabled = surfaceFlags.has('apps-library');
+  /**
+   * #5463: with Plugin apps on, a row's menu is an app's menu (`apps-02`
+   * change 3): Open, Open beside chat, Add to a project as a view…, Move up,
+   * Move down, About and Remove…. Off, it is the Board menu it always was.
+   */
+  const appMenus = surfaceFlags.has('pane-apps');
+  const orderCapability = usePersonalAppOrderCapability(appMenus);
+  const canReorder = appMenus && orderCapability.data === true;
+  const toast = useToast(true);
+  const reorderApps = useReorderPersonalLayoutsMutation({
+    onError: (error) =>
+      toast?.showToast(
+        `Could not move the app: ${describeStationFailure(error).body}`,
+        undefined,
+        undefined,
+        undefined,
+        'error',
+      ),
+  });
+  const addAsView = useAddProjectLayoutFromPluginMutation();
+  // Which installed plugins bring a layout, read only once an app's menu is
+  // open: only those can be added to a project as a view.
+  const plugins = usePluginsQuery({
+    enabled: appMenus && mode.kind !== 'rest' && mode.kind !== 'rename',
+  });
+  const pluginWithLayout = (name: string | undefined) =>
+    !!name &&
+    (plugins.data ?? []).some(
+      (plugin) =>
+        plugin.name === name && 'layout' in plugin && !!plugin.layout?.slug,
+    );
   /**
    * Where a Board may be opened, on this device (#2158). Read ONCE for the
    * section rather than per row: the answer is the viewport's and the
@@ -189,7 +237,8 @@ export function ProjectSidebarBoards({
   const menuOpen =
     mode.kind === 'menu' ||
     mode.kind === 'confirm-delete' ||
-    mode.kind === 'pick-project';
+    mode.kind === 'pick-project' ||
+    mode.kind === 'pick-view';
 
   /**
    * The open row's `⋯` button, so the outside-pointer dismissal below can tell
@@ -234,6 +283,10 @@ export function ProjectSidebarBoards({
     [closeKind],
   );
   const closePicker = useCallback(() => closeKind('pick-project'), [closeKind]);
+  const closeViewPicker = useCallback(
+    () => closeKind('pick-view'),
+    [closeKind],
+  );
 
   /**
    * One `useMenuFocus` per menu kind rather than one for "a menu is open".
@@ -255,6 +308,10 @@ export function ProjectSidebarBoards({
   const pickerRef = useMenuFocus<HTMLDivElement>(
     mode.kind === 'pick-project',
     closePicker,
+  );
+  const viewPickerRef = useMenuFocus<HTMLDivElement>(
+    mode.kind === 'pick-view',
+    closeViewPicker,
   );
 
   /**
@@ -278,7 +335,7 @@ export function ProjectSidebarBoards({
       const target = event.target;
       if (!(target instanceof Node)) return;
       if (openTriggerRef.current?.contains(target)) return;
-      for (const ref of [menuRef, confirmRef, pickerRef]) {
+      for (const ref of [menuRef, confirmRef, pickerRef, viewPickerRef]) {
         if (ref.current?.contains(target)) return;
       }
       setMode({ kind: 'rest' });
@@ -286,7 +343,7 @@ export function ProjectSidebarBoards({
     document.addEventListener('pointerdown', onPointerDown, true);
     return () =>
       document.removeEventListener('pointerdown', onPointerDown, true);
-  }, [menuOpen, menuRef, confirmRef, pickerRef]);
+  }, [menuOpen, menuRef, confirmRef, pickerRef, viewPickerRef]);
 
   /**
    * Collapsing the rail closes any open menu (#2083).
@@ -307,7 +364,8 @@ export function ProjectSidebarBoards({
     setMode((current) =>
       current.kind === 'menu' ||
       current.kind === 'confirm-delete' ||
-      current.kind === 'pick-project'
+      current.kind === 'pick-project' ||
+      current.kind === 'pick-view'
         ? { kind: 'rest' }
         : current,
     );
@@ -368,6 +426,16 @@ export function ProjectSidebarBoards({
       if (window.location.pathname === HOME_PATH) navigate(path);
     };
   };
+  /** Moves one app a place up or down and stores the new order (#5463). */
+  const moveApp = (slug: string, by: -1 | 1) => {
+    const order = rows.map((row) => row.slug);
+    const from = order.indexOf(slug);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= order.length) return;
+    [order[from], order[to]] = [order[to]!, order[from]!];
+    reorderApps.mutate(order);
+  };
+
   const deleteWithUndo = (board: { slug: string; name: string }) => {
     offerUndoableAction({
       key: boardUndoKey(board.slug),
@@ -464,7 +532,7 @@ export function ProjectSidebarBoards({
           Apps you add get their own screen here.
         </p>
       )}
-      {visibleRows.map((board) => {
+      {visibleRows.map((board, rowIndex) => {
         const path = boardPath(board.slug);
         const isActive = activePath === path;
         const renaming = mode.kind === 'rename' && mode.slug === board.slug;
@@ -593,7 +661,130 @@ export function ProjectSidebarBoards({
                 </button>
               )}
             </div>
-            {open && mode.kind === 'menu' && (
+            {open && mode.kind === 'menu' && appMenus && (
+              <BoardRowMenu
+                containerRef={menuRef}
+                label={`${board.name} actions`}
+                onDismiss={closeMenu}
+              >
+                {/* #5463 (`apps-02` change 3): an app's menu. Turn off is
+                    not here: an app turned off returns from Library's "Off"
+                    list (`apps-11`), which does not exist yet. */}
+                <button
+                  type="button"
+                  className="menu-row"
+                  role="menuitem"
+                  onClick={() => {
+                    setMode({ kind: 'rest' });
+                    navigate(path);
+                    if (isMobile) onAfterNavigate?.();
+                  }}
+                >
+                  Open
+                </button>
+                {paneId !== null && pillRegions.regions.length > 0 && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() => {
+                      setMode({ kind: 'rest' });
+                      pillRegions.openInRegion(
+                        paneId,
+                        besideChatRegion(pillRegions.regions),
+                      );
+                    }}
+                  >
+                    Open beside chat
+                  </button>
+                )}
+                {pluginWithLayout(board.plugin) && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() =>
+                      setMode({ kind: 'pick-view', slug: board.slug })
+                    }
+                  >
+                    Add to a project as a view…
+                  </button>
+                )}
+                {!board.plugin && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() =>
+                      setMode({ kind: 'pick-project', slug: board.slug })
+                    }
+                  >
+                    Move to project…
+                  </button>
+                )}
+                {canReorder && rowIndex > 0 && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() => {
+                      setMode({ kind: 'rest' });
+                      moveApp(board.slug, -1);
+                    }}
+                  >
+                    Move up
+                  </button>
+                )}
+                {canReorder && rowIndex < visibleRows.length - 1 && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() => {
+                      setMode({ kind: 'rest' });
+                      moveApp(board.slug, 1);
+                    }}
+                  >
+                    Move down
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="menu-row"
+                  role="menuitem"
+                  onClick={() => setMode({ kind: 'rename', slug: board.slug })}
+                >
+                  Rename
+                </button>
+                {board.plugin && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() => {
+                      setMode({ kind: 'rest' });
+                      navigate(
+                        `/apps/library/${encodeURIComponent(board.plugin!)}`,
+                      );
+                      if (isMobile) onAfterNavigate?.();
+                    }}
+                  >
+                    About
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="menu-row"
+                  role="menuitem"
+                  onClick={() =>
+                    setMode({ kind: 'confirm-delete', slug: board.slug })
+                  }
+                >
+                  Remove…
+                </button>
+              </BoardRowMenu>
+            )}
+            {open && mode.kind === 'menu' && !appMenus && (
               <BoardRowMenu
                 containerRef={menuRef}
                 label={`${board.name} actions`}
@@ -673,10 +864,16 @@ export function ProjectSidebarBoards({
               // it would otherwise load eagerly.
               <BoardRowMenu
                 containerRef={confirmRef}
-                label={`Delete ${board.name}`}
+                label={
+                  appMenus ? `Remove ${board.name}` : `Delete ${board.name}`
+                }
                 onDismiss={closeConfirm}
               >
-                <p className="sidebar__board-confirm">Delete {board.name}?</p>
+                <p className="sidebar__board-confirm">
+                  {appMenus
+                    ? `Remove ${board.name} from your apps?`
+                    : `Delete ${board.name}?`}
+                </p>
                 <button
                   type="button"
                   className="menu-row"
@@ -686,7 +883,7 @@ export function ProjectSidebarBoards({
                     deleteWithUndo(board);
                   }}
                 >
-                  Delete
+                  {appMenus ? 'Remove' : 'Delete'}
                 </button>
                 <button
                   type="button"
@@ -696,6 +893,50 @@ export function ProjectSidebarBoards({
                 >
                   Cancel
                 </button>
+              </BoardRowMenu>
+            )}
+            {open && mode.kind === 'pick-view' && board.plugin && (
+              <BoardRowMenu
+                containerRef={viewPickerRef}
+                label={`Add ${board.name} to a project`}
+                onDismiss={closeViewPicker}
+              >
+                {projects.length === 0 ? (
+                  <p className="sidebar__board-confirm">
+                    Create a project to add this app to one.
+                  </p>
+                ) : (
+                  projects.map((project) => (
+                    <button
+                      key={project.slug}
+                      type="button"
+                      className="menu-row"
+                      role="menuitem"
+                      onClick={() => {
+                        setMode({ kind: 'rest' });
+                        addAsView.mutate(
+                          { projectSlug: project.slug, plugin: board.plugin! },
+                          {
+                            onSuccess: () =>
+                              toast?.showToast(
+                                `Added ${board.name} to ${project.name}`,
+                              ),
+                            onError: (error) =>
+                              toast?.showToast(
+                                `Could not add ${board.name} to ${project.name}: ${describeStationFailure(error as Error).body}`,
+                                undefined,
+                                undefined,
+                                undefined,
+                                'error',
+                              ),
+                          },
+                        );
+                      }}
+                    >
+                      {project.name}
+                    </button>
+                  ))
+                )}
               </BoardRowMenu>
             )}
             {open && mode.kind === 'pick-project' && (

@@ -327,6 +327,17 @@ export async function seedDailyDriverShell(
         /^\/api\/orchestration\/conversations\/([^/]+)\/inbox$/.exec(path);
       if (inbox && openConversation(decodeURIComponent(inbox[1]!)))
         return route.fulfill(json({ success: true, data: { entries: [] } }));
+      const worktree =
+        /^\/api\/orchestration\/sessions\/([^/]+)\/worktree-settlement$/.exec(
+          path,
+        );
+      if (worktree) {
+        const sessionId = decodeURIComponent(worktree[1]!);
+        if (openConversation(sessionId) || executionBySession.has(sessionId))
+          return route.fulfill(
+            json({ success: true, data: { settlement: null, worktree: null } }),
+          );
+      }
       const terminalConversation = url.searchParams.get('conversationId');
       if (
         path === '/api/terminal/runs' &&

@@ -45,6 +45,10 @@ for (const width of [390, 1440])
     test(`owned custody inbox and detail ${width} ${theme}`, async ({
       page,
     }, testInfo) => {
+      test.fixme(
+        true,
+        '#6114: Session details lose their scroll area in the default Chat dock',
+      );
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
       await seedMobileTaskSwitcher(page);

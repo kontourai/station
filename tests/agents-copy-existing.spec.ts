@@ -3,14 +3,11 @@ import {
   createButton,
   deleteAgent,
   readAgent,
-  readyAgentConnections,
   seedAgent,
   startingPoint,
+  testWithReadyEngine as test,
 } from './helpers/agents-journey';
-import {
-  type AuthenticatedE2ERequest,
-  test,
-} from './helpers/authenticated-request';
+import type { AuthenticatedE2ERequest } from './helpers/authenticated-request';
 
 /**
  * E4 — "Copy an existing agent" (`reports/agents-lane/DESIGN.md` §4):
@@ -33,20 +30,10 @@ const SOURCE_DESCRIPTION = 'Seeded source for the copy journey.';
 const CREDENTIAL_REF = 'e2e-credential-profile-must-not-copy';
 const COPY_SLUG = `${SOURCE_SLUG}-copy`;
 
-async function seedSource(request: AuthenticatedE2ERequest): Promise<void> {
-  // Bind the source to an engine the SERVER reports ready. The copy inherits
-  // the binding, and §4's Create gate refuses an engine that is not ready — so
-  // a source on an engine this host does not have would block the create for a
-  // reason that has nothing to do with the claim under test.
-  const ready = await readyAgentConnections(request);
-  const engine = ready.find((connection) =>
-    ['claude', 'codex', 'muse'].includes(connection.id),
-  );
-  expect(
-    engine,
-    'no installed CLI engine connection is ready on this host, so the copy journey has no ready engine to inherit',
-  ).toBeTruthy();
-
+async function seedSource(
+  request: AuthenticatedE2ERequest,
+  engineId: string,
+): Promise<void> {
   await deleteAgent(request, COPY_SLUG);
   await deleteAgent(request, SOURCE_SLUG);
   await seedAgent(request, {
@@ -55,7 +42,7 @@ async function seedSource(request: AuthenticatedE2ERequest): Promise<void> {
     prompt: SOURCE_PROMPT,
     description: SOURCE_DESCRIPTION,
     execution: {
-      agentConnectionId: (engine as { id: string }).id,
+      agentConnectionId: engineId,
       credentialProfileRef: CREDENTIAL_REF,
     },
   });
@@ -88,8 +75,8 @@ async function pickCopySource(page: Page): Promise<void> {
 }
 
 test.describe('New agent — Copy an existing agent', () => {
-  test.beforeEach(async ({ authenticatedRequest }) => {
-    await seedSource(authenticatedRequest);
+  test.beforeEach(async ({ authenticatedRequest, readyEngine }) => {
+    await seedSource(authenticatedRequest, readyEngine.id);
   });
 
   test.afterEach(async ({ authenticatedRequest }) => {
@@ -134,8 +121,8 @@ test.describe('New agent — Copy an existing agent at 390x844', () => {
     hasTouch: true,
   });
 
-  test.beforeEach(async ({ authenticatedRequest }) => {
-    await seedSource(authenticatedRequest);
+  test.beforeEach(async ({ authenticatedRequest, readyEngine }) => {
+    await seedSource(authenticatedRequest, readyEngine.id);
   });
 
   test.afterEach(async ({ authenticatedRequest }) => {

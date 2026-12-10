@@ -563,6 +563,9 @@ describe('createStationEndpointProbe', () => {
   let origin: string;
   const hosts: (string | undefined)[] = [];
   let body = JSON.stringify({ schemaVersion: 1, environmentId: 'env-this' });
+  // When set, the answer never finishes: one byte at this interval, always
+  // inside any idle timeout.
+  let dribbleEveryMs: number | undefined;
 
   beforeAll(async () => {
     server = createServer(
@@ -574,6 +577,12 @@ describe('createStationEndpointProbe', () => {
           return;
         }
         response.writeHead(200, { 'content-type': 'application/json' });
+        if (dribbleEveryMs !== undefined) {
+          response.write('{');
+          const drip = setInterval(() => response.write(' '), dribbleEveryMs);
+          response.on('close', () => clearInterval(drip));
+          return;
+        }
         response.end(body);
       },
     );
@@ -614,6 +623,25 @@ describe('createStationEndpointProbe', () => {
     await expect(probe(wrongName, 'env-this', ['127.0.0.1'])).resolves.toBe(
       'unreachable',
     );
+  });
+
+  test('an answer that never finishes is cut off at the overall deadline', async () => {
+    dribbleEveryMs = 50;
+    try {
+      const bounded = createStationEndpointProbe({ ca: cert, timeoutMs: 400 });
+      const started = performance.now();
+      let watchdog: ReturnType<typeof setTimeout> | undefined;
+      const answer = await Promise.race([
+        bounded(origin, 'env-this', ['127.0.0.1']),
+        new Promise<'still running'>((resolve) => {
+          watchdog = setTimeout(() => resolve('still running'), 2_500);
+        }),
+      ]).finally(() => clearTimeout(watchdog));
+      expect(answer).toBe('unreachable');
+      expect(performance.now() - started).toBeGreaterThanOrEqual(350);
+    } finally {
+      dribbleEveryMs = undefined;
+    }
   });
 
   test('a non-JSON answer is unreachable, not a match', async () => {
