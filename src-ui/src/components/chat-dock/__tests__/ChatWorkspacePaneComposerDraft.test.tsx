@@ -2917,20 +2917,20 @@ test('History opens the saved title and selects that chat from an empty dock', a
     ),
   );
   openConversationAction.mockImplementationOnce(async (...args) => {
-    const tab = {
-      ...chatSession('late-saved-tab'),
+    const tabId = 'late-saved-tab';
+    dockProbe.sessions.push({
+      ...chatSession(tabId),
       conversationId: conversation.id,
       title: 'New chat',
-    };
-    dockProbe.sessions.push(tab);
-    activeChatsStore.initChat(tab.id, {
+    });
+    activeChatsStore.initChat(tabId, {
       agentSlug: conversation.agentSlug,
       agentName: 'Assistant',
       title: 'New chat',
       conversationId: conversation.id,
     });
-    args[8]?.initialized(tab.id);
-    return tab.id;
+    args[8]?.initialized(tabId);
+    return tabId;
   });
   updateChat.mockImplementation((id, patch) =>
     activeChatsStore.updateChat(id, patch),
