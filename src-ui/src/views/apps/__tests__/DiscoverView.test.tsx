@@ -74,7 +74,6 @@ vi.mock('@kontourai/station-sdk', () => ({
   useAddProjectLayoutFromPluginMutation: () => ({ mutateAsync: vi.fn() }),
   usePluginLayoutAppsCapability: () => ({ data: true }),
   usePluginPaneAppsCapability: () => ({ data: true }),
-  useFeaturePreviewsQuery: () => ({ data: [] }),
   useRegistryItemsQuery: () => ({
     data: state.loading ? undefined : state.error ? undefined : state.rows,
     error: state.error,
