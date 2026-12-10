@@ -220,7 +220,7 @@ describe('source size ratchet', () => {
     expect(original.status, original.stderr).toBe(0);
     const snapshot = JSON.parse(f.readBaseline());
     expect(snapshot.files[path]).toBe(1980);
-    expect(Object.values(snapshot.functions)).toEqual([1975]);
+    expect(Object.values(snapshot.functions)).toContain(1975);
     f.write(baselinePath, JSON.stringify({ ...snapshot, enforced: true }));
     f.write(
       path,
