@@ -2927,6 +2927,7 @@ test('History opens the saved title and selects that chat from an empty dock', a
     activeChatsStore.updateChat(id, patch),
   );
   try {
+    deviceSettingsStore.set('chatDockProjectSlug', 'pulse');
     navigationStore.navigate('/', { dock: 'open' });
     renderDockedPane();
     await screen.findByRole('region', { name: 'New chat picker' });
@@ -2937,10 +2938,9 @@ test('History opens the saved title and selects that chat from an empty dock', a
       }),
     );
     fireEvent.click(
-      within(screen.getByRole('complementary', { name: 'Chats' })).getByRole(
-        'button',
-        { name: 'Browse all conversations' },
-      ),
+      within(
+        await screen.findByRole('complementary', { name: 'Chats' }),
+      ).getByRole('button', { name: 'Browse all conversations' }),
     );
     const saved = await screen.findByRole('button', {
       name: 'Open conversation Saved conversation',
