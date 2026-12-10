@@ -1,10 +1,9 @@
-import { mkdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import {
-  buildExamplePlugin,
   installPluginWithConsent,
   previewPluginForInstall,
 } from './helpers/install-plugin';
@@ -46,11 +45,17 @@ async function openPane(page: Page, ui: string, name: string) {
 
   await page.goto(`${ui}/projects/${slug}`);
   await page.getByText('Open workspace', { exact: true }).click();
-  await page.getByRole('button', { name: '+ Add pane', exact: true }).click();
   await page
-    .getByRole('dialog', { name: 'Add workspace pane' })
-    .getByRole('button', { name: `Open ${name}`, exact: true })
+    .getByRole('region', { name: 'Workspace views' })
+    .getByRole('button', { name: '+ Add pane', exact: true })
     .click();
+  const card = page
+    .getByRole('dialog', { name: 'Add workspace pane', exact: true })
+    .getByRole('listitem')
+    .filter({ has: page.getByText(name, { exact: true }) });
+  const open = card.getByRole('button', { name: /^Open\b/ });
+  await expect(open).toBeVisible({ timeout: 45_000 });
+  await open.click();
   await expect(page).toHaveURL(
     (url) =>
       url.pathname.startsWith(`/projects/${slug}/panes/`) &&
@@ -145,8 +150,9 @@ test('installs Enterprise with its dependency and opens Dashboard and Notes from
   );
   const embeddings = embeddingFixture();
   const page = await browser.newPage();
-  const enterpriseSource = resolve('examples', enterprise);
-  const providerSource = resolve('examples', sharedProviders);
+  const fixtureSources = join(root, 'example-sources');
+  const enterpriseSource = join(fixtureSources, enterprise);
+  const providerSource = join(fixtureSources, sharedProviders);
   let passed = false;
   try {
     const token = await startStation(live, true, {
@@ -172,7 +178,32 @@ test('installs Enterprise with its dependency and opens Dashboard and Notes from
       STATION_E2E_HOST_CREDENTIAL: readE2EOperatorCredential(live.home),
     };
 
-    buildExamplePlugin(enterpriseSource);
+    for (const name of [enterprise, sharedProviders]) {
+      const source = resolve('examples', name);
+      const excluded = new Set(
+        ['node_modules', 'dist', 'package.json'].map((entry) =>
+          join(source, entry),
+        ),
+      );
+      cpSync(source, join(fixtureSources, name), {
+        recursive: true,
+        filter: (path) => !excluded.has(path),
+      });
+    }
+    // The installer builds from source with Station's shared renderer
+    // libraries and the pinned workspace contracts, without a registry fetch.
+    const contracts = join(
+      enterpriseSource,
+      'node_modules',
+      '@kontourai',
+      'station-contracts',
+    );
+    mkdirSync(contracts, { recursive: true });
+    for (const entry of ['package.json', 'src']) {
+      cpSync(resolve('packages/contracts', entry), join(contracts, entry), {
+        recursive: true,
+      });
+    }
     expect(await installedPlugins(page)).not.toContain(enterprise);
     expect(await installedPlugins(page)).not.toContain(sharedProviders);
     const preview = await previewPluginForInstall(
