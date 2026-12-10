@@ -287,9 +287,7 @@ export function fitDocument(document: LastUsedDocument): LastUsedDocument {
 }
 
 /**
- * Whether a session start is a person's own interactive chat in a Project:
- * the only kind that records a last-used value and the only kind that
- * inherits one.
+ * Whether a session start is a person's own interactive chat.
  *
  * - `personChatStart` is set only by the `/chat` route, from the request
  *   ({@link isPersonChatRequest}), and carried by the foreground seam
@@ -300,7 +298,7 @@ export function fitDocument(document: LastUsedDocument): LastUsedDocument {
  * - Not a resume: a continuation's child session re-runs what its
  *   conversation already chose.
  */
-export function isPersonChatStart(
+export function isInteractivePersonStart(
   input: { metadata?: Record<string, unknown>; resumeCursor?: unknown },
   context: {
     userId?: string;
@@ -316,8 +314,19 @@ export function isPersonChatStart(
     context.ownerAttribution === undefined &&
     input.resumeCursor === undefined &&
     input.metadata?.delegation === undefined &&
-    nonEmpty(input.metadata?.projectSlug) &&
     nonEmpty(context.userId)
+  );
+}
+
+/** Only interactive starts in a Project can record or inherit last-used values. */
+export function isPersonChatStart(
+  input: Parameters<typeof isInteractivePersonStart>[0],
+  context: Parameters<typeof isInteractivePersonStart>[1],
+  internal: Parameters<typeof isInteractivePersonStart>[2],
+): boolean {
+  return (
+    nonEmpty(input.metadata?.projectSlug) &&
+    isInteractivePersonStart(input, context, internal)
   );
 }
 

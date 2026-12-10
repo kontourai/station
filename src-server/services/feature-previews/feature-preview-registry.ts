@@ -219,6 +219,11 @@ export class FeaturePreviewRegistry {
       description:
         'On the engine page, choose the program an engine starts and, for Claude Code and Codex, add write-only environment variables. Changing either needs permission to run commands.',
     });
+    this.rememberConsumer({
+      id: 'usage-views',
+      label: 'Usage views',
+      description: 'Chart recorded usage and save custom views on this device.',
+    });
     this.state = new GrantsFileStore<FeaturePreviewState>({
       filePath: featurePreviewStatePath(homeDir),
       storeLabel: 'feature-previews',

@@ -847,6 +847,9 @@ management and connection state.
 Live approval, connection, and working status sit above the composer, on the
 right of the Agent, Model, and Approval controls. Scroll to bottom appears
 immediately to the right of that status and moves with it as the draft grows.
+Select Needs approval to focus the decision controls in place when they are
+visible. When they are offscreen, Station brings them into view. Scroll to
+bottom appears if the transcript ends up away from its latest message.
 When the chat pane is narrow, the status and scroll control are centered
 together in a row above the settings. In a dock too short to show the transcript
 (the composer has priority), there is nothing to scroll back to, so Scroll to
@@ -1406,7 +1409,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    header holds session identity only (see placement.md, "What the dock header
    holds"). On a phone the meta row scrolls sideways and hides while typing on a
    short screen, so the dock's Actions sheet (⋯) repeats the meter as a
-   Conversation stats row naming the share used; it opens the same stats panel.
+   Usage row naming the share used. It opens the chat’s Usage tab.
    With the `autopilot-mode` Feature Preview on, the meta row also carries the
    **Autopilot** chip (`AutopilotPostureControl`), not a strip above the input
    (2026-12-08). It reads "Autopilot" when off and "Autopilot · 1h left" in the

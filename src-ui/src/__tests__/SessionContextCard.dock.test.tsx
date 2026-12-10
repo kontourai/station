@@ -142,6 +142,7 @@ vi.mock(
       const settlement = {
         state: 'settled',
         outcome: 'discarded',
+        evidence: {},
         settledAt: new Date().toISOString(),
       };
       fixture.worktree = { ...fixture.worktree, settlement };
@@ -1238,6 +1239,23 @@ describe('the chat’s own worktree', () => {
     expect(card()!.textContent).not.toContain('Worktree');
   });
 
+  test('Details explains why a leave-folder discard kept its branch', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.worktree = {
+      ...kept,
+      settlement: {
+        state: 'settled',
+        outcome: 'discarded',
+        evidence: { leftFolder: true, branchKept: 'moved' },
+      },
+    };
+    renderDock();
+    const result = await screen.findByText(
+      'Discarded. Its branch changed and was kept.',
+    );
+    expect(result.closest('li')?.textContent).toContain('Workspace');
+  });
+
   test('Discard says what is lost, then sends the head shown and the loss accepted', async () => {
     fixture.authority = AUTHORITY;
     fixture.worktree = kept;
@@ -1509,6 +1527,152 @@ describe('the chat’s own worktree', () => {
     ).toHaveProperty('disabled', true);
   });
 
+  test.each([
+    [present.head, 'Leave folder, discard branch'],
+    [null, 'Leave folder and finish'],
+  ] as const)(
+    'leaving a folder sends the branch head shown (%s)',
+    async (head, label) => {
+      fixture.authority = AUTHORITY;
+      fixture.worktree = kept;
+      fixture.worktreeInspection = {
+        state: 'folder-not-worktree',
+        head,
+        pathKind: 'folder',
+        commitsNotOnBase: head !== null,
+        baseBranch: 'main',
+        leftByDiscard: false,
+        turnRunning: false,
+        branchCheckedOutElsewhere: false,
+      };
+      const row = await worktreeRow();
+      fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+      const dialog = within(await screen.findByRole('alertdialog'));
+      const button = await dialog.findByRole('button', { name: label });
+      expect(
+        dialog.getByText('/work/demo-worktrees/thread-1').getAttribute('dir'),
+      ).toBe('ltr');
+      fireEvent.click(button);
+      await waitFor(() => expect(fixture.discards).toHaveLength(1));
+      const { request } = fixture.discards[0] as {
+        request: Record<string, unknown>;
+      };
+      expect(request.leaveFolder).toBe(true);
+      expect(request.expectedHead).toBe(head ?? undefined);
+      expect(request.acceptUncommittedLoss).toBeUndefined();
+    },
+  );
+
+  test('Clear record sends only the empty-state choice', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.worktree = kept;
+    fixture.worktreeInspection = {
+      state: 'missing',
+      folderMissing: true,
+      nothingLeftToDiscard: true,
+      canClearRecord: true,
+    };
+    const row = await worktreeRow();
+    fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    fireEvent.click(
+      await dialog.findByRole('button', { name: 'Clear record' }),
+    );
+    await waitFor(() => expect(fixture.discards).toHaveLength(1));
+    expect(fixture.discards[0]).toMatchObject({
+      request: { requestKey: expect.any(String), expectedAbsent: true },
+    });
+    expect(
+      (fixture.discards[0] as { request: object }).request,
+    ).not.toHaveProperty('expectedHead');
+  });
+
+  test.each([
+    'branch',
+    'branch-gone',
+    'file',
+    'other-branch',
+    'detached',
+    'bisect',
+    'rebase',
+    'running turn',
+  ] as const)(
+    'describes leaving the folder for %s before confirmation',
+    async (outcome) => {
+      fixture.authority = AUTHORITY;
+      fixture.worktree = kept;
+      const blocked =
+        outcome === 'bisect'
+          ? 'A bisect uses this branch. Finish or reset it, then discard again.'
+          : outcome === 'rebase'
+            ? 'A rebase uses this branch. Finish or abort it, then discard again.'
+            : outcome === 'running turn'
+              ? 'A turn is running here.'
+              : undefined;
+      fixture.worktreeInspection = {
+        state: 'folder-not-worktree',
+        head: outcome === 'branch-gone' ? null : present.head,
+        commitsNotOnBase: false,
+        baseBranch: 'main',
+        pathKind: outcome === 'file' ? 'file-or-link' : 'folder',
+        pathListed: outcome === 'other-branch' || outcome === 'detached',
+        ...(outcome === 'other-branch' || outcome === 'detached'
+          ? { checkout: outcome }
+          : {}),
+        leftByDiscard: false,
+        turnRunning: outcome === 'running turn',
+        branchCheckedOutElsewhere: false,
+        blockedDetail: blocked,
+      };
+      const row = await worktreeRow();
+      fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+      const dialog = await screen.findByRole('alertdialog', {
+        name:
+          outcome === 'branch-gone'
+            ? 'Finish this discard?'
+            : 'Discard this chat’s branch?',
+        description:
+          blocked ??
+          (outcome === 'file'
+            ? /Station.*leaves the file or link/
+            : /Station.*leaves the folder/),
+      });
+      expect(document.activeElement).toBe(
+        within(dialog).getByRole('button', { name: 'Cancel' }),
+      );
+      if (outcome === 'branch-gone') {
+        expect(
+          within(dialog).getByText(/The branch is already gone/),
+        ).toBeTruthy();
+        expect(dialog.textContent).not.toContain('discard only the branch');
+      }
+      if (outcome === 'other-branch' || outcome === 'detached') {
+        expect(
+          within(dialog).getByText(
+            outcome === 'other-branch'
+              ? 'This chat’s folder is on another branch.'
+              : 'This chat’s folder has no branch checked out.',
+          ),
+        ).toBeTruthy();
+        expect(dialog.textContent).toContain('Git’s worktree record');
+      } else {
+        expect(dialog.textContent).not.toContain('Git’s worktree record');
+      }
+      if (blocked) {
+        expect(dialog.textContent).not.toContain('Station removes');
+        expect(dialog.textContent).not.toContain('Something else is at');
+      }
+      expect(
+        within(dialog).getByRole('button', {
+          name:
+            outcome === 'branch-gone'
+              ? 'Leave folder and finish'
+              : 'Leave folder, discard branch',
+        }),
+      ).toHaveProperty('disabled', Boolean(blocked));
+    },
+  );
+
   test('a worktree that is already gone, with no discard started, cannot be discarded', async () => {
     fixture.authority = AUTHORITY;
     fixture.worktree = kept;
@@ -1610,6 +1774,42 @@ describe('the chat’s own worktree', () => {
     expect(dialog.textContent).not.toContain('Internal settlement wording');
   });
 
+  test('announces a changed worktree blocker once after a discard refusal', async () => {
+    const detail =
+      'Its branch is checked out in another folder. Switch that folder to another branch first.';
+    fixture.authority = AUTHORITY;
+    fixture.worktree = kept;
+    fixture.worktreeInspection = present;
+    fixture.discardRefusal = new ChatHttpError(
+      new StationHttpError(409, detail, {
+        code: 'branch-checked-out-elsewhere',
+        details: { kind: WORKTREE_DISCARD_REFUSAL_DETAIL },
+      }),
+      true,
+    );
+    const row = await worktreeRow();
+    fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    const discard = await dialog.findByRole('button', {
+      name: 'Discard worktree and changes',
+    });
+    fixture.worktreeInspection = {
+      ...present,
+      branchCheckedOutElsewhere: true,
+      blockedDetail: detail,
+    };
+
+    fireEvent.click(discard);
+
+    expect((await dialog.findByRole('alert')).textContent).toBe(detail);
+    await waitFor(() => {
+      expect(
+        dialog.getByRole('button', { name: 'Discard worktree' }),
+      ).toHaveProperty('disabled', true);
+      expect(dialog.getAllByText(detail)).toHaveLength(1);
+    });
+  });
+
   test.each([false, true])(
     'the header menu omits the discarded folder path (phone: %s)',
     async (phone) => {
@@ -1635,7 +1835,7 @@ describe('the chat’s own worktree', () => {
 
       fixture.worktree = {
         ...kept,
-        settlement: { state: 'settled', outcome: 'discarded' },
+        settlement: { state: 'settled', outcome: 'discarded', evidence: {} },
       };
       await act(async () => {
         await client.invalidateQueries({ queryKey: ['session-worktree'] });

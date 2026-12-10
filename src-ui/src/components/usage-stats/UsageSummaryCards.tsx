@@ -46,16 +46,14 @@ export function UsageSummaryCards({
   daysActive,
   engineUsageCoverage,
   totalConversations,
-  totalCost,
+  cost,
   totalMessages,
-  costMeasured = true,
 }: {
   daysActive?: number;
   engineUsageCoverage?: EngineUsageCoverage;
   totalConversations: number;
-  totalCost: number;
+  cost: string;
   totalMessages: number;
-  costMeasured?: boolean;
 }) {
   const costCoverage = describeCostCoverage(engineUsageCoverage);
   return (
@@ -74,7 +72,7 @@ export function UsageSummaryCards({
       <StatCard
         icon={<MoneyGlyph />}
         label="Recorded cost"
-        value={costMeasured ? `$${totalCost.toFixed(2)}` : 'Not reported'}
+        value={cost}
         detail={costCoverage}
       />
       <StatCard

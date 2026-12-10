@@ -211,16 +211,13 @@ export function createOperatingStateRoutes(
       );
       return c.json({ success: true, data });
     } catch (error: unknown) {
-      if (error instanceof TaskDispatchIntentRefusal)
+      if (error instanceof TaskDispatchIntentRefusal) {
+        const { code, ...details } = error.worktreeRefusal;
         return c.json(
-          {
-            success: false,
-            error: errorMessage(error),
-            code: error.worktreeRefusal.code,
-            details: { worktreePath: error.worktreeRefusal.worktreePath },
-          },
+          { success: false, error: errorMessage(error), code, details },
           409,
         );
+      }
       return c.json({ success: false, error: errorMessage(error) }, 500);
     }
   });

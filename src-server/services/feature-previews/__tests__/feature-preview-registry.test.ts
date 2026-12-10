@@ -115,6 +115,7 @@ describe('FeaturePreviewRegistry', () => {
         label: 'Engine program and environment',
         enabled: false,
       }),
+      expect.objectContaining({ id: 'usage-views', enabled: false }),
     ]);
     const probe = bindProbe(registry);
     expect(registry.list()).toEqual([
@@ -154,6 +155,7 @@ describe('FeaturePreviewRegistry', () => {
         label: 'Engine program and environment',
         enabled: false,
       }),
+      expect.objectContaining({ id: 'usage-views', enabled: false }),
       expect.objectContaining({ id: 'probe', enabled: false }),
     ]);
     expect(selectProbe(probe)).toBe('skipped');
@@ -244,6 +246,7 @@ describe('FeaturePreviewRegistry', () => {
         label: 'Engine program and environment',
         enabled: false,
       }),
+      expect.objectContaining({ id: 'usage-views', enabled: false }),
     ]);
     await expect(registry.setEnabled('orphaned', false)).rejects.toBeInstanceOf(
       FeaturePreviewNotOfferedError,

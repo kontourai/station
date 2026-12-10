@@ -6996,9 +6996,14 @@ returns `{settlement, worktree}`; with `inspect: true` it also returns
 `blockedDetail` for display. When a folder is already missing, use the
 inspection's `head` if present and show that its uncommitted state is unknown.
 `discardSessionWorktree(apiBase, sessionId, {requestKey, expectedHead,
-acceptUncommittedLoss})` removes the folder and the branch; only a signed-in
-person may, a retry reuses its `requestKey`, and a host with submodule data
-refuses with `worktree-has-submodules`. Use `discardRefusalMessage(error)`
+acceptUncommittedLoss})` removes the folder and the branch. Only a signed-in
+person may discard. Reuse the same `requestKey` and input for a retry.
+A host with submodule data refuses with `worktree-has-submodules`.
+With `folder-not-worktree`, send `leaveFolder: true` and the branch head
+shown, if one exists. Station keeps the path and discards only the branch.
+With `canClearRecord: true`, send `expectedAbsent: true` without an
+`expectedHead` or `leaveFolder` to settle a fully absent worktree.
+Use `discardRefusalMessage(error)`
 to show the sentence only when a verified Station reply marked it for display.
 Any Session of the chat names
 the worktree. Pass the captured `requestScope` in the request options. See
@@ -7294,7 +7299,8 @@ selected quota and live login queries, explicit login/account-create mutations,
 and engine activity queries. Every caller supplies a captured `ApiRequestScope`;
 keys partition API base, authority, engine connection and profile.
 `engineAccountsQueryOptions` returns the accounts read's options (it takes the same
-`{ own }`), so a caller can run several reads together, and a read the server
+`{ own }`). `engineAccountUsageQueryOptions` returns the selected quota read's
+options. Both let a caller run several reads together. A read the server
 refused or failed rejects with `EngineAccountRequestError`, which keeps the HTTP
 `status` so a caller can tell a refusal (401, 403) from a failure. Login retries
 are disabled and live status polls only while a login is pending. The login

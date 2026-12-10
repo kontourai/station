@@ -23,7 +23,7 @@ export function WorkspaceProjectRoute({
   >;
 }) {
   if (route.type === 'chats')
-    return <ChatsRoute chatId={route.chatId ?? null} />;
+    return <ChatsRoute chatId={route.chatId ?? null} usage={route.usage} />;
 
   const { projectSlug, layoutSlug } = route;
   return (

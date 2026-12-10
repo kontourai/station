@@ -9,11 +9,15 @@ import {
   conversationStatsMeasurementView,
   describeUnreportedMeasurements,
   enginesReportingTokensSeparately,
-  formatMeasuredCostUsd,
   formatMeasuredTokens,
   UNREPORTED_MEASUREMENT_TEXT,
 } from '@kontourai/station-shared/usage-measurement';
 import type { ChatEngineMcpServer } from '../../contexts/active-chats-state';
+import {
+  conversationCostSource,
+  formatMeasuredCostUsd,
+  useShowEstimatedCosts,
+} from '../../lib/cost-formatting';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import {
@@ -197,6 +201,7 @@ export function ConversationStatsModal({
   mcpReconnectNotice,
 }: ConversationStatsModalProps) {
   const target = useOptionalConversationConnection();
+  const showEstimates = useShowEstimatedCosts();
   if (!isVisible) return null;
 
   const unreportedNote = stats
@@ -256,9 +261,10 @@ export function ConversationStatsModal({
           stats.inputTokens,
         ].some((value) => value !== undefined))
     : false;
-  const costReported = stats
-    ? !engineEventsView || stats.estimatedCost !== undefined
-    : false;
+  const costSource = conversationCostSource(stats?.measurement);
+  const costVisible = costSource === 'reported' || showEstimates;
+  const showCost =
+    costVisible && (!engineEventsView || stats?.estimatedCost !== undefined);
 
   return (
     <ResponsiveDialogSurface
@@ -516,13 +522,23 @@ export function ConversationStatsModal({
               <div style={{ marginBottom: '4px' }}>Turns: {stats.turns}</div>
               <div>Tool Calls: {stats.toolCalls}</div>
             </SectionCard>
-            {costReported && (
+            {showCost && (
               <SectionCard title="Cost" subtitle="Total and per-turn cost">
                 <div style={{ marginBottom: '4px' }}>
-                  Total: {formatMeasuredCostUsd(stats.estimatedCost)}
+                  Total:{' '}
+                  {formatMeasuredCostUsd(
+                    stats.estimatedCost,
+                    costSource,
+                    showEstimates,
+                  )}
                 </div>
                 <div>
-                  Per Turn: {formatMeasuredCostUsd(perTurnCostUsd(stats))}
+                  Per Turn:{' '}
+                  {formatMeasuredCostUsd(
+                    perTurnCostUsd(stats),
+                    costSource,
+                    showEstimates,
+                  )}
                 </div>
               </SectionCard>
             )}
@@ -639,10 +655,16 @@ export function ConversationStatsModal({
                           </div>
                           <div>Turns: {modelStat.turns}</div>
                           <div>Tool Calls: {modelStat.toolCalls}</div>
-                          <div style={{ marginTop: '4px' }}>
-                            Cost:{' '}
-                            {formatMeasuredCostUsd(modelStat.estimatedCost)}
-                          </div>
+                          {costVisible && (
+                            <div style={{ marginTop: '4px' }}>
+                              Cost:{' '}
+                              {formatMeasuredCostUsd(
+                                modelStat.estimatedCost,
+                                costSource,
+                                showEstimates,
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>

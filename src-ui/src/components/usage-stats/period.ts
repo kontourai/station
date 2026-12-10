@@ -4,6 +4,7 @@ import type {
   UsageStats,
 } from '@kontourai/station-contracts/usage-stats';
 import type { EngineUsageCoverage } from './UsageSummaryCards';
+import { legacyCostEstimate } from './utils';
 
 /**
  * Period scoping for the usage panel (archive#3093), built on the ONE range
@@ -67,6 +68,8 @@ export interface TrendDay {
   messages: number;
   cost: number;
   costRecorded?: boolean;
+  reportedCostUsd?: number;
+  estimatedCostUsd?: number;
 }
 
 /**
@@ -103,6 +106,15 @@ export function buildTrendDays(
             recorded: true,
             messages: row.messages ?? 0,
             cost: row.cost ?? 0,
+            ...(row.reportedCostUsd !== undefined
+              ? { reportedCostUsd: row.reportedCostUsd }
+              : {}),
+            ...((row.estimatedCostUsd ?? legacyCostEstimate(row)) !== undefined
+              ? {
+                  estimatedCostUsd:
+                    row.estimatedCostUsd ?? legacyCostEstimate(row),
+                }
+              : {}),
             costRecorded:
               row.reportedCostUsd !== undefined ||
               row.estimatedCostUsd !== undefined ||
