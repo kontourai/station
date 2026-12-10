@@ -644,8 +644,7 @@ show what **Start** will use:
   ran keeps its folder.
 - **⋯** holds **Use a visual skill** while the **Visual skills** Feature
   Preview is on, and **Copy link to this draft** while
-  [**Prompt links**](settings.md#feature-previews) is on; with both off there
-  is no **⋯**.
+  [**Prompt links**](settings.md#feature-previews) is on.
 
 With [**Start on several models**](settings.md#feature-previews) enabled, open
 **Agent & model** in the chat dock and choose **Add model** next to **Model**.
@@ -656,6 +655,18 @@ Station starts them in order. Each accepted chat must confirm its own
 worktree before Station starts another. Each chat bills separately. If you
 pick permissions, Add model only offers engines that can use them. Reloading
 the page drops any starts Station has yet to send and shows no notice.
+For models that offer thinking effort, choose the effort before adding the
+model. You can choose the same model again with a different effort. The
+chat list and header show the model for each compared chat while its tab is open.
+
+Enable [**Send and start another**](settings.md#feature-previews) to keep
+the start composer open after a send. On a phone, find the action under
+**⋯**. Press **Command+Shift+Enter** on macOS or **Ctrl+Shift+Enter** elsewhere.
+The next draft keeps the Project, Agent, models, and effort choices. Files,
+context, and a Full access pick start fresh. Auto resets if any selected engine
+has a more restrictive default. Starting stops dictation. The draft and
+receiving chat stay read-only while Station answers. If you leave during a
+start, Station tells you where to find the message.
 
 The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;

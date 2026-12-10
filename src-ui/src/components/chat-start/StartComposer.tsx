@@ -35,6 +35,7 @@ import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { Skeleton } from '../state';
 import { VoiceOrb } from '../voice/VoiceOrb';
 import { StartApprovalSummary } from './StartApprovalSummary';
+import { PENDING_START_DRAFT_REASON } from './startChatSelection';
 import './StartComposer.css';
 
 export function RemovableStartChip({
@@ -129,9 +130,21 @@ export interface StartComposerVoice {
 // HEIF some pickers do not class as image/*, and the document types.
 const START_FILE_ACCEPT = 'image/*,.heic,.heif,.pdf,.txt,.csv,.md,.json';
 
-function StartAttachButton({ onAdd }: { onAdd: (files: File[]) => void }) {
+function StartAttachButton({
+  onAdd,
+  disabled,
+  disabledReason,
+}: {
+  onAdd: (files: File[]) => void;
+  disabled?: boolean;
+  disabledReason?: string;
+}) {
   const { fileInputRef, attachButtonRef, handleFileSelect, openFilePicker } =
-    useFileAttachment({ onFilesSelected: onAdd });
+    useFileAttachment({
+      onFilesSelected: (files) => {
+        if (!disabled) onAdd(files);
+      },
+    });
   return (
     <>
       <input
@@ -140,6 +153,7 @@ function StartAttachButton({ onAdd }: { onAdd: (files: File[]) => void }) {
         multiple
         accept={START_FILE_ACCEPT}
         onChange={handleFileSelect}
+        disabled={disabled}
         hidden
       />
       <button
@@ -148,6 +162,8 @@ function StartAttachButton({ onAdd }: { onAdd: (files: File[]) => void }) {
         className="start-composer__tool"
         aria-label="Attach files"
         title="Attach files"
+        disabled={disabled}
+        aria-describedby={disabled ? disabledReason : undefined}
         onClick={openFilePicker}
       >
         <svg
@@ -312,6 +328,7 @@ export function StartComposer({
   onOpenAgents,
   onOpenModel,
   modelRow,
+  closeRunSetupForModel,
   modelChips,
   project,
   onOpenProject,
@@ -324,7 +341,9 @@ export function StartComposer({
   onToggleContextItem,
   canStart,
   pending,
+  promptReadOnly,
   onStart,
+  startAction,
   signInFirst = false,
   startLabel = 'Start',
   startBlockedReason,
@@ -361,7 +380,11 @@ export function StartComposer({
   agent: StartAgentChip;
   onOpenAgents: (trigger: HTMLElement) => void;
   onOpenModel?: (trigger: HTMLElement) => void;
-  modelRow?: (control: ReactNode) => ReactNode;
+  modelRow?: (
+    control: ReactNode,
+    pickerAnchor: (trigger: HTMLElement) => HTMLElement,
+  ) => ReactNode;
+  closeRunSetupForModel?: boolean;
   modelChips?: ReactNode;
   project: StartProjectChip;
   onOpenProject: (trigger: HTMLElement) => void;
@@ -376,7 +399,9 @@ export function StartComposer({
   onToggleContextItem?: (id: string) => void;
   canStart: boolean;
   pending: boolean;
+  promptReadOnly?: boolean;
   onStart: () => void;
+  startAction?: ReactNode;
   /**
    * The chosen engine is installed but not signed in: Start becomes "Sign in
    * and start", and `onStart` opens the sign-in that finishes the start.
@@ -411,6 +436,15 @@ export function StartComposer({
   const { chatReturnBehavior } = useDeviceSettings();
   const returnSends = composerReturnSends(chatReturnBehavior, coarsePointer);
   const rootRef = useRef<HTMLFormElement>(null);
+  const closeRunSetup = useRef<(() => void) | null>(null);
+  const pickerAnchor = (trigger: HTMLElement) => {
+    if (!closeRunSetupForModel) return trigger;
+    const setup = rootRef.current?.querySelector<HTMLElement>(
+      '.composer-run-control',
+    );
+    closeRunSetup.current?.();
+    return setup ?? trigger;
+  };
   const [fileError, setFileError] = useState<string | null>(null);
   const drop = useChatPaneFileDrop({
     rootRef,
@@ -475,6 +509,7 @@ export function StartComposer({
   const draft = layout === 'draft';
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
+  const pendingReasonId = useId();
   const projectControl = (
     <>
       {project.status === 'ready' && (
@@ -484,7 +519,8 @@ export function StartComposer({
           aria-haspopup={projectFixed ? undefined : 'dialog'}
           aria-label={`Project: ${project.label}`}
           title={project.folder}
-          disabled={projectFixed}
+          disabled={projectFixed || promptReadOnly}
+          aria-describedby={promptReadOnly ? pendingReasonId : undefined}
           onClick={(event) => onOpenProject(event.currentTarget)}
         >
           {!project.isGlobal && (
@@ -515,7 +551,7 @@ export function StartComposer({
       aria-label={`Model: ${agent.modelLabel && agent.modelLabel !== MODEL_NOT_REPORTED ? `${agent.modelLabel}${agent.effortLabel ? ` · ${agent.effortLabel}` : ''}` : 'Model'}${agent.modelNote ? `. ${agent.modelNote}` : ''}`}
       title={agent.modelNote}
       disabled={!agent.agent}
-      onClick={(event) => onOpenModel(event.currentTarget)}
+      onClick={(event) => onOpenModel(pickerAnchor(event.currentTarget))}
       caption="Model"
       valueClassName="chat-input__model-name"
       value={
@@ -572,6 +608,7 @@ export function StartComposer({
               <Button
                 variant="link"
                 className="start-composer__without-project"
+                disabled={promptReadOnly}
                 onClick={onClearProject}
               >
                 or start without a project
@@ -591,12 +628,16 @@ export function StartComposer({
           <fieldset
             className="start-composer__context"
             aria-label="Context for this chat"
+            disabled={promptReadOnly}
+            aria-describedby={promptReadOnly ? pendingReasonId : undefined}
           >
             {contextItems.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 className="start-composer__context-chip"
+                disabled={promptReadOnly}
+                aria-describedby={promptReadOnly ? pendingReasonId : undefined}
                 aria-pressed={item.selected}
                 aria-label={`${item.label}: ${item.detail}`}
                 title={item.detail}
@@ -612,6 +653,11 @@ export function StartComposer({
             ))}
           </fieldset>
         )}
+        {promptReadOnly !== undefined && (
+          <span id={pendingReasonId} className="sr-only" role="status">
+            {promptReadOnly ? PENDING_START_DRAFT_REASON : null}
+          </span>
+        )}
         <textarea
           ref={fieldRef}
           data-native-image-paste={
@@ -624,7 +670,11 @@ export function StartComposer({
           placeholder={placeholder}
           rows={compact ? 1 : 3}
           value={prompt}
-          onChange={(event) => onPromptChange(event.target.value)}
+          readOnly={promptReadOnly}
+          aria-describedby={promptReadOnly ? pendingReasonId : undefined}
+          onChange={(event) => {
+            if (!promptReadOnly) onPromptChange(event.target.value);
+          }}
           onKeyDown={(event) => {
             if (!isComposerSubmitKey(event, returnSends)) return;
             event.preventDefault();
@@ -635,6 +685,7 @@ export function StartComposer({
             const pasted = filesFromDataTransfer(event.clipboardData);
             if (pasted.length === 0) return;
             event.preventDefault();
+            if (promptReadOnly) return;
             setFileError(null);
             files.onAdd(pasted);
           }}
@@ -657,6 +708,7 @@ export function StartComposer({
                   type="button"
                   className="start-composer__chip-remove"
                   aria-label={`Remove ${file.name}`}
+                  disabled={promptReadOnly}
                   onClick={() => files.onRemove(index)}
                 >
                   <CloseGlyph />
@@ -687,7 +739,13 @@ export function StartComposer({
         <div className="start-composer__bar">
           <div className="start-composer__actions">
             <span className="start-composer__tools">
-              {files && <StartAttachButton onAdd={files.onAdd} />}
+              {files && (
+                <StartAttachButton
+                  onAdd={files.onAdd}
+                  disabled={promptReadOnly}
+                  disabledReason={pendingReasonId}
+                />
+              )}
               {voice && (
                 <VoiceOrb
                   state={voice.state}
@@ -697,13 +755,15 @@ export function StartComposer({
                   onStop={voice.onStop}
                 />
               )}
-              {overflowActions && overflowActions.length > 0 && (
-                <ActionOverflowMenu
-                  label="More start options"
-                  actions={overflowActions}
-                  triggerClassName="action-overflow__trigger start-composer__more"
-                />
-              )}
+              {!promptReadOnly &&
+                overflowActions &&
+                overflowActions.length > 0 && (
+                  <ActionOverflowMenu
+                    label="More start options"
+                    actions={overflowActions}
+                    triggerClassName="action-overflow__trigger start-composer__more"
+                  />
+                )}
               {firstRun && projectControl}
             </span>
             {!startBlockedReason && (
@@ -711,8 +771,13 @@ export function StartComposer({
                 className="composer-choices start-composer__chips"
                 data-several-models={Boolean(modelChips) || undefined}
                 aria-label="Chat setup"
+                disabled={promptReadOnly}
+                aria-describedby={promptReadOnly ? pendingReasonId : undefined}
               >
                 <ComposerRunControl
+                  closeHandle={
+                    closeRunSetupForModel ? closeRunSetup : undefined
+                  }
                   loadingLabel={
                     agent.status === 'loading'
                       ? 'Checking which Agent will start'
@@ -777,7 +842,7 @@ export function StartComposer({
                     />
                   )}
                   {modelControl && modelRow
-                    ? modelRow(modelControl)
+                    ? modelRow(modelControl, pickerAnchor)
                     : modelControl}
                   {agent.status === 'ready' &&
                     (!agent.environmentId ||
@@ -814,6 +879,7 @@ export function StartComposer({
                 {startBlockedReason}
               </span>
             )}
+            {startAction}
             <Button
               type="submit"
               variant="primary"

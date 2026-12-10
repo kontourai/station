@@ -9,6 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { isComposingKeyEvent } from '../lib/isComposingKeyEvent';
 import {
   DEVICE_SETTINGS_EVENT,
   normalizeShortcutKey,
@@ -397,7 +398,11 @@ export function shouldIgnoreShortcut(
   const targetElement = target instanceof Element ? target : null;
   const ownerDocument = targetElement?.ownerDocument ?? document;
   const desktopQuit = shortcut.id === KERNEL_RESERVED_SHORTCUTS.desktopQuit.id;
-  if (desktopQuit && event.isComposing) return true;
+  if (
+    (desktopQuit || normalizeShortcutKey(event.key) === 'enter') &&
+    isComposingKeyEvent({ keyCode: event.keyCode, nativeEvent: event })
+  )
+    return true;
   if (editingChordOwnsKey(shortcut, targetElement, ownerDocument)) return true;
   if (
     !desktopQuit &&

@@ -46,6 +46,7 @@ interface ChatWorkspaceHeaderProps {
   chrome: DockShellChrome;
   title: string;
   meta?: string;
+  showMeta?: boolean;
   parentChat?: SideChatParentLink;
   isMobile: boolean;
   fullscreen: boolean;
@@ -320,7 +321,9 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
             onClick={(event) => props.onSwitchChat(event.currentTarget)}
           >
             <span>{props.title}</span>
-            {isMobile && props.meta && <small>{props.meta}</small>}
+            {(isMobile || props.showMeta) && props.meta && (
+              <small>{props.meta}</small>
+            )}
             {!isMobile && <ArrowDownGlyph />}
           </button>
         )}

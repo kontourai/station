@@ -9,6 +9,7 @@ import { DocumentGlyph } from '../icons/Glyph';
 
 interface ComposerAttachmentStripProps {
   attachments: FileAttachment[];
+  disabledDescriptionId?: string;
   stages?: ComposerAttachmentStageSnapshot[];
   refusals?: RefusedAttachment[];
   onDismissRefusal?: (id: string) => void;
@@ -98,6 +99,7 @@ function resizedLabel(
  */
 export function ComposerAttachmentStrip({
   attachments,
+  disabledDescriptionId,
   stages = [],
   refusals = [],
   onDismissRefusal,
@@ -254,6 +256,8 @@ export function ComposerAttachmentStrip({
                       void onReplaceFile?.(attachment.id, files);
                     event.currentTarget.value = '';
                   }}
+                  disabled={Boolean(disabledDescriptionId)}
+                  aria-describedby={disabledDescriptionId}
                   aria-label={`Choose ${attachment.name} again`}
                 />
               </label>
@@ -261,6 +265,8 @@ export function ComposerAttachmentStrip({
               <button
                 type="button"
                 className="composer-attachments__action"
+                disabled={Boolean(disabledDescriptionId)}
+                aria-describedby={disabledDescriptionId}
                 onClick={() => void onRetry?.(attachment.id)}
                 aria-label={`${stage.expired ? 'Upload again' : 'Retry'} ${attachment.name}`}
               >
@@ -271,6 +277,8 @@ export function ComposerAttachmentStrip({
               <button
                 type="button"
                 className="composer-attachments__action"
+                disabled={Boolean(disabledDescriptionId)}
+                aria-describedby={disabledDescriptionId}
                 onClick={() => void onCancel?.(attachment.id)}
                 aria-label={`Stop uploading ${attachment.name}`}
               >
@@ -280,6 +288,8 @@ export function ComposerAttachmentStrip({
             <button
               type="button"
               className="composer-attachments__remove"
+              disabled={Boolean(disabledDescriptionId)}
+              aria-describedby={disabledDescriptionId}
               onClick={() =>
                 file ? onRemove(file.id) : onDismissRefusal?.(attachment.id)
               }
