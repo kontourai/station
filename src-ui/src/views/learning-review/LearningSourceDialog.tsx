@@ -1,8 +1,6 @@
 import { useLearningSourceObservationQuery } from '@kontourai/station-sdk';
 import type { LearningSourceReference } from '@kontourai/station-sdk/client';
-import type { ReactNode } from 'react';
 import { Button } from '../../components/Button';
-import { Dialog } from '../../components/Dialog';
 import {
   ErrorState,
   ReadFailure,
@@ -11,7 +9,7 @@ import {
 } from '../../components/state';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useLocale } from '../../i18n/LocaleContext';
-import './LearningSourceDialog.css';
+import { LearningSourceView } from './LearningSourceView';
 
 type Authority = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 const gaps: Record<string, string> = {
@@ -161,27 +159,5 @@ export function LearningSourceDialog({
         <p role="status">{gaps[query.data.state]}</p>
       ) : null}
     </LearningSourceView>
-  );
-}
-
-export function LearningSourceView({
-  onClose,
-  footer,
-  children,
-}: {
-  onClose: () => void;
-  footer?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <Dialog
-      title="Learning source"
-      closeLabel="Close learning source"
-      onClose={onClose}
-      size="lg"
-      footer={footer}
-    >
-      <div className="learning-source-body">{children}</div>
-    </Dialog>
   );
 }

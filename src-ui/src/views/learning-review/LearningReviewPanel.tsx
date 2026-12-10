@@ -43,7 +43,7 @@ import { errorText } from '../../utils/errorText';
 import './LearningReviewPanel.css';
 import { StatusChip } from '../../components/StatusChip';
 
-import { LearningSourceView } from './LearningSourceDialog';
+import { LearningSourceView } from './LearningSourceView';
 
 type Available = Extract<LearningReviewDetail, { state: 'available' }>;
 const refKey = (ref: LearningReviewRevisionRef) =>
