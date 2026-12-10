@@ -164,7 +164,7 @@
     "src-ui/src/components/mcp-ui/MCPToolUIFrame.css": {
       "letter-spacing": 1,
       "uppercase": 1,
-      "literal-spacing": 5
+      "literal-spacing": 4
     },
     "src-ui/src/components/modals/NewProjectModal.css": {
       "letter-spacing": 1
@@ -218,7 +218,7 @@
       "letter-spacing": 12,
       "uppercase": 7,
       "font-size-small-em": 17,
-      "literal-spacing": 240
+      "literal-spacing": 239
     },
     "src-ui/src/pages/ProfilePage.css": {
       "letter-spacing": 4,
@@ -244,7 +244,7 @@
     "src-ui/src/views/ProjectPage.css": {
       "uppercase": 3,
       "letter-spacing": 3,
-      "literal-spacing": 74
+      "literal-spacing": 73
     },
     "src-ui/src/views/ProjectSettingsView.css": {
       "uppercase": 2,
@@ -326,7 +326,7 @@
     "src-ui/src/views/skills-view.css": {
       "uppercase": 1,
       "letter-spacing": 1,
-      "literal-spacing": 13
+      "literal-spacing": 12
     },
     "src-ui/src/workspace-panes/DeviceWorkspacePane.css": {
       "letter-spacing": 2,
@@ -452,12 +452,6 @@
     "src-ui/src/components/badges/AchievementsBadge.css": {
       "literal-spacing": 12
     },
-    "src-ui/src/components/badges/AttributionChip.css": {
-      "literal-spacing": 2
-    },
-    "src-ui/src/components/badges/EngineChip.css": {
-      "literal-spacing": 2
-    },
     "src-ui/src/components/chat-dock/ChatDockHeader.css": {
       "literal-spacing": 2
     },
@@ -469,9 +463,6 @@
     },
     "src-ui/src/components/chat-start/StartComposer.css": {
       "literal-spacing": 2
-    },
-    "src-ui/src/components/chat/ChatEmptyState.tsx": {
-      "literal-spacing": 1
     },
     "src-ui/src/components/chat/CodeBlockFrame.css": {
       "literal-spacing": 3

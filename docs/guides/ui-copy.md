@@ -137,3 +137,10 @@ findings, and don't move copy into a constant or a different attribute to hide
 it: other attributes and multi-word constants are read too. Regenerate a baseline (`node scripts/<gate>.mjs
 --update`) only to record shrinkage, or for an exception a reviewer accepted
 with a reason in the pull request, such as a loading spinner that must loop.
+
+The CSS ratchet also caps nonzero literal padding and gaps, uppercase
+transforms, letter spacing and `em` text sizes below 11px at the default
+Compact body size. Use `StatusChip`, `Tag` or `Count` for new chip treatments.
+For a failed read or task error, use `ReadFailure` or `ErrorState` with one
+recovery action. The component-style ratchet counts literal `role="alert"`
+outside the shared state components.
