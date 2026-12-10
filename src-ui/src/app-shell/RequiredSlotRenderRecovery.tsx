@@ -49,6 +49,15 @@ function createRecoveryControls() {
   };
 }
 
+let activeControls: ReturnType<typeof createRecoveryControls> | undefined;
+
+// Keep capture priority across kernel remounts in the same document.
+globalThis.window?.addEventListener(
+  'click',
+  (event) => activeControls?.onClick(event),
+  true,
+);
+
 const KernelRecovery = createContext<{
   controls: ReturnType<typeof createRecoveryControls>;
   enterSafeMode: () => void;
@@ -67,11 +76,11 @@ export function RequiredSlotRecoveryKernel({
 }) {
   const [controls] = useState(createRecoveryControls);
   useLayoutEffect(() => {
-    // Listen before plugin admission. A descendant cannot hide Retry by
-    // stopping propagation or spoof it by calling a renderer handler.
     acceptingBuiltinBoundaries = false;
-    window.addEventListener('click', controls.onClick, true);
-    return () => window.removeEventListener('click', controls.onClick, true);
+    activeControls = controls;
+    return () => {
+      activeControls = undefined;
+    };
   }, [controls]);
   return (
     <KernelRecovery.Provider value={{ controls, enterSafeMode }}>
@@ -175,12 +184,8 @@ class BuiltinRenderBoundary extends Component<
 }
 
 export function registerBuiltinRecovery(paneName: 'Home' | 'Chat'): object {
-  if (!acceptingBuiltinBoundaries)
-    throw new Error(
-      'Required surfaces register recovery before plugin admission.',
-    );
   const registration = {};
-  builtinBoundaries.set(registration, paneName);
+  if (acceptingBuiltinBoundaries) builtinBoundaries.set(registration, paneName);
   return registration;
 }
 

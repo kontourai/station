@@ -1113,8 +1113,11 @@ Safe mode is a kernel boot state. Station enters it when:
 - the operator requests it: a CLI flag, a Settings action, or a reserved URL
   that plugins cannot claim;
 - a required default cannot load or be selected after fallback;
-- the initial render of a required default fails and two explicit retries
-  fail before it renders successfully.
+- a render failure sequence in a required default continues through two
+  failed explicit retries.
+
+A healthy commit resets the sequence, including a loading state that commits
+before an asynchronous failure.
 
 It mounts:
 

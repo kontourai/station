@@ -20,6 +20,7 @@ import {
 const pluginName = 'shell-safe-mode-test';
 const homeModule = /\/assets\/HomeView-[^/]+\.js(?:\?|$)/;
 const homeRenderer = /\/assets\/HomeWorkspacePane-[^/]+\.js(?:\?|$)/;
+const chatRenderer = /\/assets\/ChatDock-[^/]+\.js(?:\?|$)/;
 const browserBundle =
   /\/(?:api\/plugins\/[^/]+|plugin-draft\/generations\/[^/]+\/[^/]+)\/bundle\.(?:js|css)(?:\?|$)/;
 
@@ -45,7 +46,9 @@ function writeBrokenBundle(name: string) {
   );
   writeFileSync(
     join(directory, 'dist', 'bundle.js'),
-    'throw new Error("Broken plugin fixture");',
+    `window.__stationSafeModePluginLoaded = true;
+    document.documentElement.dataset.safeModePluginLoaded = 'true';
+    throw new Error('Broken plugin fixture');`,
   );
   writeFileSync(join(directory, 'dist', 'bundle.css'), ':root {}');
   return () => rmSync(directory, { recursive: true, force: true });
@@ -276,7 +279,19 @@ test('only two failed trusted retries without a healthy render open a clean Safe
   const remove = writeBrokenBundle(name);
   const unavailable = page.getByRole('region', { name: 'Home unavailable' });
   const retry = unavailable.getByRole('button', { name: 'Retry' });
+  const closeHome = unavailable.getByRole('button', { name: 'Close Home' });
   const builtin = page.locator('.home-view__start');
+  const pluginMarker = page.locator('html[data-safe-mode-plugin-loaded]');
+  const pluginGlobal = () =>
+    page.evaluate(() => Reflect.has(window, '__stationSafeModePluginLoaded'));
+  const failHomeAfterCommit = () =>
+    page.evaluate(() => {
+      sessionStorage.setItem('break-required-home', '1');
+      const update = Reflect.get(window, '__stationTestHomeUpdate');
+      if (typeof update !== 'function')
+        throw new Error('Home render fixture did not mount');
+      update('engaged');
+    });
   try {
     await page.addInitScript(() => {
       if (sessionStorage.getItem('break-required-home') === null)
@@ -316,10 +331,10 @@ test('only two failed trusted retries without a healthy render open a clean Safe
     );
     await page.goto('/');
     await admittedPlugin;
+    await expect(pluginMarker).toHaveCount(1);
+    expect(await pluginGlobal()).toBe(true);
     await expect(unavailable).toBeVisible();
-    await expect(
-      unavailable.getByRole('button', { name: 'Close Home' }),
-    ).toBeVisible();
+    await expect(closeHome).toBeVisible();
 
     const observedRenders = () =>
       page.evaluate(() =>
@@ -363,13 +378,7 @@ test('only two failed trusted retries without a healthy render open a clean Safe
     await retry.press('Enter');
     await expect(builtin).toBeVisible();
 
-    await page.evaluate(() => {
-      sessionStorage.setItem('break-required-home', '1');
-      const update = Reflect.get(window, '__stationTestHomeUpdate');
-      if (typeof update !== 'function')
-        throw new Error('Home render fixture did not mount');
-      update('engaged');
-    });
+    await failHomeAfterCommit();
     await expect(unavailable).toBeVisible();
     await failedRetry();
     await page.evaluate(() => {
@@ -382,13 +391,11 @@ test('only two failed trusted retries without a healthy render open a clean Safe
       );
       window.dispatchEvent = () => false;
     });
-    await unavailable
-      .getByRole('button', { name: 'Close Home' })
-      .evaluate((button: HTMLButtonElement) => {
-        const forgedClose = new PointerEvent('click', { bubbles: true });
-        button.dispatchEvent(forgedClose);
-        button.onclick?.(forgedClose);
-      });
+    await closeHome.evaluate((button: HTMLButtonElement) => {
+      const forgedClose = new PointerEvent('click', { bubbles: true });
+      button.dispatchEvent(forgedClose);
+      button.onclick?.(forgedClose);
+    });
 
     const recoveryRequests: string[] = [];
     let recoveryDocument = false;
@@ -413,10 +420,18 @@ test('only two failed trusted retries without a healthy render open a clean Safe
     await expect(broken.getByText(/Browser code disabled/)).toBeVisible();
     expect(recoveryDocument).toBe(true);
     expect(recoveryRequests).toEqual([]);
+    await expect(pluginMarker).toHaveCount(0);
+    expect(await pluginGlobal()).toBe(false);
 
-    await page.unroute(homeRenderer);
+    await page.evaluate(() =>
+      sessionStorage.setItem('break-required-home', '0'),
+    );
     await page.getByRole('button', { name: 'Leave Safe mode' }).click();
     await expect(builtin).toBeVisible();
+    await failHomeAfterCommit();
+    await closeHome.click();
+    await expect(page).toHaveURL((url) => url.pathname === '/settings');
+    await expect(unavailable).toHaveCount(0);
   } finally {
     const clear = await authenticatedRequest.put('/api/plugins/safe-mode', {
       data: { name, enabled: true },
@@ -424,4 +439,60 @@ test('only two failed trusted retries without a healthy render open a clean Safe
     remove();
     expect(clear.ok()).toBe(true);
   }
+});
+
+test('trusted Close and Minimize recover the built-in Chat dock', async ({
+  page,
+}) => {
+  await page.route(chatRenderer, async (route) => {
+    const response = await route.fetch();
+    const original = await response.text();
+    // Inject a render failure only while the linked conversation is selected.
+    const renderStart =
+      /function \w+\(\w+\)\{const\{placement:\w+,projectSlug:\w+,layoutSlug:\w+,onRequestAuth:\w+\}=\w+;/g;
+    expect(original.match(renderStart)).toHaveLength(1);
+    const body = original.replace(
+      renderStart,
+      (start) => `${start}
+        if (new URLSearchParams(location.search).get('chat') === 'failed-chat')
+          throw new Error('Required Chat renderer failed');`,
+    );
+    await route.fulfill({ response, body });
+  });
+
+  const link = '/?dock=open&chat=failed-chat';
+  const unavailable = page.getByRole('region', { name: 'Chat unavailable' });
+  const openFailure = async () => {
+    await page.goto(link);
+    await expect(unavailable).toBeVisible();
+    // Both controls must work when ordinary click handlers are blocked.
+    await page.evaluate(() =>
+      window.addEventListener(
+        'click',
+        (event) => event.stopImmediatePropagation(),
+        true,
+      ),
+    );
+  };
+
+  await openFailure();
+  await unavailable.getByRole('button', { name: 'Close this chat' }).click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === '/' &&
+      !url.searchParams.has('chat') &&
+      url.searchParams.get('dock') === 'open',
+  );
+  await expect(page.getByRole('region', { name: 'Chat dock' })).toBeVisible();
+  await expect(unavailable).toHaveCount(0);
+
+  await openFailure();
+  await unavailable.getByRole('button', { name: 'Minimize' }).click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === '/' &&
+      url.searchParams.get('chat') === 'failed-chat' &&
+      !url.searchParams.has('dock'),
+  );
+  await expect(unavailable).toBeHidden();
 });
