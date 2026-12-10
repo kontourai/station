@@ -23,7 +23,7 @@
 }
 .personal-board__toolbar button,
 .personal-board__section-actions button,
-.personal-board__retry-projects {
+.personal-board .personal-board__retry-projects.button {
   min-height: 44px;
 }
 .personal-board__toolbar span {

@@ -113,13 +113,11 @@ async function seedOneOfEach(request: AuthenticatedE2ERequest): Promise<void> {
 }
 
 function attentionRegion(page: Page) {
-  return page.locator('section', { has: page.locator('#attention-heading') });
+  return page.getByRole('region', { name: /^Needs attention \([0-9]+\)$/ });
 }
 
 function activityRegion(page: Page) {
-  return page.locator('section', {
-    has: page.locator('#notification-history-heading'),
-  });
+  return page.getByRole('region', { name: 'Activity', exact: true });
 }
 
 function bulkDismiss(page: Page) {

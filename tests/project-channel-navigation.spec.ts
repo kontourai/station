@@ -350,7 +350,15 @@ test.describe('Project channels on a phone (#4795)', () => {
     const seeded = await seedProject(request, slug, names);
     try {
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto(`/projects/${slug}`);
+      const [projectRead] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.request().method() === 'GET' &&
+            new URL(response.url()).pathname === `/api/projects/${slug}`,
+        ),
+        page.goto(`/projects/${slug}`),
+      ]);
+      expect(projectRead.ok()).toBe(true);
       const list = page.getByRole('list', { name: 'Channels' });
       await expect(list.getByRole('button', { name: 'general' })).toBeVisible();
       await expectNoHorizontalScroll(page);
