@@ -61,7 +61,7 @@ const json = (body: unknown) => ({
 const retryHistoryId = 'retry-with-history';
 
 // These conversations have an event window and open receipt but no scheduled
-// work, terminal commands, or indexed turn directory in this fixture.
+// work, terminal commands, worktrees, or indexed turn directory.
 const mobileFixtureConversations = new Set([
   'conv-review',
   'conv-running',
@@ -107,6 +107,18 @@ async function mockMobileReadContracts(page: Page) {
   });
 
   for (const id of mobileFixtureConversations) {
+    await page.route(
+      `**/api/orchestration/sessions/${id}/worktree-settlement`,
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill(
+              json({
+                success: true,
+                data: { settlement: null, worktree: null },
+              }),
+            )
+          : rejectUnexpectedFixtureRequest(route),
+    );
     await page.route(`**/api/orchestration/agent-schedule/${id}`, (route) => {
       if (route.request().method() !== 'GET')
         return rejectUnexpectedFixtureRequest(route);
