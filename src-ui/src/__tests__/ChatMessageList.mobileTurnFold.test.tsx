@@ -203,11 +203,15 @@ function TranscriptHarness({ session }: { session: ChatSession }) {
   );
 }
 
-function renderTranscript(session = chatSession()) {
+function renderTranscript(session = chatSession(), chatWorkspace = false) {
   return render(
-    <ActiveChatsProvider>
-      <TranscriptHarness session={session} />
-    </ActiveChatsProvider>,
+    <ChatWorkspacePreviewContext.Provider
+      value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: chatWorkspace }}
+    >
+      <ActiveChatsProvider>
+        <TranscriptHarness session={session} />
+      </ActiveChatsProvider>
+    </ChatWorkspacePreviewContext.Provider>,
   );
 }
 
@@ -264,7 +268,7 @@ describe('transcript: one work row per settled turn', () => {
 
   test('opening the work row shows the folded narration between the calls it was written between', async () => {
     windowEvents.current = workedTurn({ settled: true });
-    renderTranscript();
+    renderTranscript(chatSession(), true);
 
     await waitFor(() => expect(screen.getByText(/OUTCOME:/)).toBeTruthy());
     fireEvent.click(
@@ -358,7 +362,7 @@ describe('transcript: one work row per settled turn', () => {
       ...entry,
       event: { ...entry.event, provider: 'opencode' },
     }));
-    renderTranscript();
+    renderTranscript(chatSession(), true);
 
     const child = await screen.findByText('Review the change');
     const row = answerRow();
@@ -395,11 +399,17 @@ describe('transcript: one work row per settled turn', () => {
   });
 
   test.each([
-    ['estimate', undefined, '$0.24 est.'],
-    ['reported cost', { amount: 0.12, unit: 'USD', scope: 'turn' }, '$0.12'],
+    ['estimate', undefined, undefined, '$0.24 est.'],
+    [
+      'reported cost',
+      { amount: 0.12, unit: 'USD', scope: 'turn' },
+      undefined,
+      '$0.12',
+    ],
+    ['cumulative cost from complete history', undefined, 0.12, '$0.12'],
   ])(
     'shows the reply signature only on settlement, with its %s',
-    async (_source, reportedCost, expectedCost) => {
+    async (_source, reportedCost, reportedCostUsd, expectedCost) => {
       const turnId = 'signature';
       const provider = 'claude';
       const model = 'claude-opus-4-5';
@@ -425,7 +435,7 @@ describe('transcript: one work row per settled turn', () => {
           completionTokens: 500,
           totalTokens: 1_500,
           reportedCost,
-          reportedCostUsd: 7,
+          reportedCostUsd,
           pricingSnapshot: {
             id: 'captured-price',
             provider,
@@ -491,6 +501,35 @@ describe('transcript: one work row per settled turn', () => {
       ).toBeTruthy();
     },
   );
+
+  test('shows the desktop settle time when the engine supplied no model or usage', async () => {
+    mobile.current = false;
+    const turnId = 'unmeasured-reply';
+    const settledAt = '2026-10-06T09:01:53.000Z';
+    windowEvents.current = [
+      runtimeEvent({
+        method: 'content.text-delta',
+        turnId,
+        itemId: 'reply-text',
+        delta: 'Ready for review.',
+      }),
+      runtimeEvent({ method: 'turn.completed', turnId, createdAt: settledAt }),
+    ];
+    render(
+      <ChatWorkspacePreviewContext.Provider
+        value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}
+      >
+        <ActiveChatsProvider>
+          <TranscriptHarness session={chatSession()} />
+        </ActiveChatsProvider>
+      </ChatWorkspacePreviewContext.Provider>,
+    );
+    await screen.findByText('Ready for review.');
+    const signature = screen.getByRole('group', { name: 'Reply signature' });
+    const time = within(signature).getByRole('time');
+    expect(time.getAttribute('datetime')).toBe(settledAt);
+    expect(signature.textContent).toBe(time.textContent);
+  });
 
   test('a call still waiting on a grant stays visible and answers its request through the sheet outside the fold', async () => {
     const answers: Array<{ url: string; method: string; body: unknown }> = [];

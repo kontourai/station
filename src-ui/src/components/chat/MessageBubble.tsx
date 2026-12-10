@@ -1527,6 +1527,7 @@ function MessageBubbleComponent({
                     : undefined
               }
               envelope={envelope}
+              showTime={!isMobile}
             />
           )}
         </MessageActionBar>

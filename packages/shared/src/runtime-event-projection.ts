@@ -291,6 +291,8 @@ export interface ProjectRuntimeEventsOptions {
    * repeat the text the window already shows.
    */
   partialTurnStartEventIds?: ReadonlySet<string>;
+  /** The caller has reached the oldest turn in a contiguous transcript. */
+  includesFirstTurn?: boolean;
 }
 
 /**
@@ -449,7 +451,9 @@ function createRuntimeMessageProjection(
   // parallel record) keeps the canonical event stream the only store —
   // the envelope is a projection, exactly like the messages themselves.
   const envelopesByTurn = new Map<string, TurnProvenanceEnvelope>(
-    assembleTurnProvenanceEnvelopes(events).map((envelope) => [
+    assembleTurnProvenanceEnvelopes(events, {
+      includesFirstTurn: options.includesFirstTurn,
+    }).map((envelope) => [
       turnKey(envelope.sessionId, envelope.turnId)!,
       envelope,
     ]),

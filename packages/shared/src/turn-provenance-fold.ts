@@ -1,6 +1,7 @@
 import { isHtmlReplyPublication } from '@kontourai/station-contracts/html-reply';
 import { parseProjectSessionContextComposed } from '@kontourai/station-contracts/project-session-context';
 import {
+  NATIVE_RESUME_IDENTITY_METADATA_KEY,
   PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY,
   STATION_INSTRUCTIONS_TURN_METADATA_KEY,
 } from '@kontourai/station-contracts/provider';
@@ -32,7 +33,11 @@ import {
   type TurnProvenanceContextInjection,
 } from '@kontourai/station-contracts/turn-provenance-context';
 import { addEstimatedCost } from './thread-usage-tree.js';
-import { providerCostScope } from './usage-fold.js';
+import {
+  CumulativeCostSegments,
+  providerCostScope,
+  sessionStartedResumedNativeSession,
+} from './usage-fold.js';
 import { priceUsageObservation } from './usage-pricing-snapshot.js';
 import { providerUsageScope } from './usage-semantics.js';
 
@@ -148,6 +153,8 @@ interface TurnAccumulator {
   >;
   started?: Extract<CanonicalRuntimeEvent, { method: 'turn.started' }>;
   toolEvents: CanonicalRuntimeEvent[];
+  cumulativeCostUsd?: number;
+  partialCostBaseline?: boolean;
   usageEvents: Extract<
     CanonicalRuntimeEvent,
     { method: 'token-usage.updated' }
@@ -357,7 +364,10 @@ function replyMetrics(
             currency: 'USD',
           },
         ]
-      : undefined;
+      : !accumulator.partialCostBaseline &&
+          accumulator.cumulativeCostUsd !== undefined
+        ? [{ amount: accumulator.cumulativeCostUsd, currency: 'USD' }]
+        : undefined;
   const estimatedCost = reportedCost ? undefined : estimatedTurnCosts(events);
   return durationMs === undefined && !reportedCost && !estimatedCost
     ? undefined
@@ -518,9 +528,17 @@ function trustReportSlot(
  */
 export function assembleTurnProvenanceEnvelopes(
   events: readonly CanonicalRuntimeEvent[],
+  { includesFirstTurn = false }: { includesFirstTurn?: boolean } = {},
 ): TurnProvenanceEnvelope[] {
   const byTurn = new Map<string, TurnAccumulator>();
   const terminalOrder: string[] = [];
+  const costProcesses = new Map<
+    string,
+    {
+      segments: CumulativeCostSegments;
+      observedStart: boolean;
+    }
+  >();
 
   // Keyed by session AND turn, not turn alone: callers pass one session's
   // events today, but a turn id is only unique WITHIN a session, so a shared
@@ -547,8 +565,49 @@ export function assembleTurnProvenanceEnvelopes(
 
   for (const event of events) {
     const turnId = boundedIdentifier(event.turnId, 256);
-    if (!turnId) continue;
-    const key = accumulatorKey(event.threadId, turnId);
+    const key = turnId ? accumulatorKey(event.threadId, turnId) : undefined;
+    if (providerCostScope(event.provider) === 'engine-process-cumulative') {
+      const processKey = accumulatorKey(event.threadId, event.provider);
+      const processStarted = event.method === 'session.started';
+      const resumed =
+        processStarted && sessionStartedResumedNativeSession(event);
+      const matchedNativeResume =
+        event.method === 'session.configured' &&
+        event.metadata?.[NATIVE_RESUME_IDENTITY_METADATA_KEY] === 'matched';
+      const figure =
+        event.method === 'token-usage.updated'
+          ? event.reportedCostUsd
+          : undefined;
+      if (processStarted || matchedNativeResume || measuredAmount(figure)) {
+        let process = costProcesses.get(processKey);
+        if (!process) {
+          process = {
+            segments: new CumulativeCostSegments(),
+            observedStart: includesFirstTurn,
+          };
+          costProcesses.set(processKey, process);
+        }
+        if (processStarted) process.segments.sessionStarted(resumed);
+        if (processStarted || matchedNativeResume)
+          process.observedStart = !resumed && !matchedNativeResume;
+        if (measuredAmount(figure)) {
+          const previous = process.segments.total();
+          process.segments.observe(figure);
+          const total = process.segments.total();
+          if (key && total !== undefined) {
+            const turn = accumulatorFor(key);
+            if (previous === undefined && !process.observedStart) {
+              // A history window may begin with a lifetime total.
+              turn.partialCostBaseline = true;
+            } else {
+              turn.cumulativeCostUsd =
+                (turn.cumulativeCostUsd ?? 0) + (total - (previous ?? 0));
+            }
+          }
+        }
+      }
+    }
+    if (!key) continue;
     switch (event.method) {
       case 'turn.started':
         accumulatorFor(key).started = event;
