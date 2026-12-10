@@ -156,6 +156,25 @@ async function seedRoutes(page: Page) {
   ]);
 }
 
+async function seedUnavailableAgents(page: Page, count = 1) {
+  const [station] = AGENTS;
+  await page.route('**/api/agents', (route) =>
+    route.fulfill(
+      json({
+        success: true,
+        data: Array.from({ length: count }, (_, index) => ({
+          ...station,
+          ...(index > 0
+            ? { slug: `agent-${index}`, name: `Agent ${index}` }
+            : {}),
+          available: false,
+          unavailableReason: 'The selected engine is not connected.',
+        })),
+      }),
+    ),
+  );
+}
+
 async function openNewChat(page: Page) {
   await page.goto('/?dock=open');
   await page
@@ -240,7 +259,16 @@ test.describe('New Chat mobile project picker (390x844)', () => {
   test('scrolls its own contained list, filters, and picks a project', async ({
     page,
   }) => {
+    await seedUnavailableAgents(page, 12);
     const modal = await openNewChat(page);
+    const body = modal.locator('.chat-start__body');
+    await expect(body).toBeVisible();
+    await body.hover();
+    await page.mouse.wheel(0, 100);
+    await expect
+      .poll(() => body.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0);
+
     await projectChip(modal).click();
 
     const sheet = page.getByRole('dialog', { name: 'Choose project' });
@@ -250,7 +278,11 @@ test.describe('New Chat mobile project picker (390x844)', () => {
     const composer = modal.locator('form');
     await expect(composer).toBeVisible();
     const composerBefore = await composer.boundingBox();
+    const bodyScrollBefore = await body.evaluate(
+      (element) => element.scrollTop,
+    );
     expect(composerBefore).not.toBeNull();
+    expect(bodyScrollBefore).toBeGreaterThan(0);
     const before = await list.evaluate((el) => ({
       clientHeight: el.clientHeight,
       scrollHeight: el.scrollHeight,
@@ -263,6 +295,9 @@ test.describe('New Chat mobile project picker (390x844)', () => {
       .poll(() => list.evaluate((el) => el.scrollTop))
       .toBeGreaterThan(0);
     expect(await composer.boundingBox()).toEqual(composerBefore);
+    expect(await body.evaluate((element) => element.scrollTop)).toBe(
+      bodyScrollBefore,
+    );
 
     // The last project is reachable now that it has scrolled into view.
     // (Text-content match, not accessible-name match: the item's accessible
@@ -333,18 +368,7 @@ test.describe('New chat draft at keyboard height (390x560)', () => {
   test('keeps the visible engine setup body scrollable above the composer', async ({
     page,
   }) => {
-    await page.route('**/api/agents', (route) =>
-      route.fulfill(
-        json({
-          success: true,
-          data: AGENTS.map((agent) => ({
-            ...agent,
-            available: false,
-            unavailableReason: 'The selected engine is not connected.',
-          })),
-        }),
-      ),
-    );
+    await seedUnavailableAgents(page);
     const draft = await openNewChat(page);
     const body = draft.locator('.chat-start__body');
     await expect(

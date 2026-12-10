@@ -2882,6 +2882,85 @@ test('opening conversation history replaces the dock’s own draft', async () =>
   expect(createChatSession).not.toHaveBeenCalled();
 });
 
+test('History opens the saved title and selects that chat from an empty dock', async () => {
+  const conversation: ConversationListItem = {
+    id: 'saved-conversation',
+    source: 'runtime',
+    agentSlug: agentId('assistant'),
+    title: 'Saved conversation',
+    createdAt: '2026-12-06T12:00:00.000Z',
+    updatedAt: '2026-12-06T12:01:00.000Z',
+    messageCount: 1,
+  };
+  const resolution: ConversationOpenResolution = {
+    status: 'resolved',
+    conversation,
+    currentSessionId: conversation.id,
+    transcript: { available: true, owner: 'runtime', messageCount: 1 },
+    canContinue: true,
+    answerability: { answerable: true },
+    recoveryActions: [],
+  };
+  const fetchBefore = globalThis.fetch;
+  const reply = Promise.withResolvers<Response>();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith('/api/conversations/saved-conversation/open')
+        ? reply.promise
+        : fetchBefore(input, init),
+    ),
+  );
+  openConversationAction.mockImplementationOnce(async () => {
+    activeChatsStore.initChat('late-saved-tab', {
+      agentSlug: conversation.agentSlug,
+      agentName: 'Assistant',
+      title: 'New chat',
+      conversationId: conversation.id,
+    });
+    return 'late-saved-tab';
+  });
+  updateChat.mockImplementation((id, patch) =>
+    activeChatsStore.updateChat(id, patch),
+  );
+  try {
+    navigationStore.navigate('/', { dock: 'open' });
+    renderDockedPane();
+    await screen.findByRole('region', { name: 'New chat picker' });
+    act(() =>
+      paneQueryClient!.setQueryData(conversationQueries.inventory().queryKey, {
+        pages: [{ items: [conversation], hasMore: false }],
+        pageParams: [undefined],
+      }),
+    );
+    fireEvent.click(
+      within(screen.getByRole('complementary', { name: 'Chats' })).getByRole(
+        'button',
+        { name: 'Browse all conversations' },
+      ),
+    );
+    const saved = await screen.findByRole('button', {
+      name: 'Open conversation Saved conversation',
+    });
+    fireEvent.click(saved);
+    expect(saved.isConnected).toBe(true);
+    expect(
+      screen.queryByRole('region', { name: 'New chat picker' }),
+    ).toBeNull();
+
+    reply.resolve(Response.json({ success: true, data: resolution }));
+    await waitFor(() => {
+      expect(activeChatsStore.getSnapshot()['late-saved-tab']?.title).toBe(
+        'Saved conversation',
+      );
+      expect(navigationStore.getSnapshot().activeChat).toBe(conversation.id);
+      expect(saved.isConnected).toBe(false);
+    });
+  } finally {
+    vi.stubGlobal('fetch', fetchBefore);
+  }
+});
+
 // Customize's "Ask Station to set something up" opens a draft carrying its
 // request and asks to fill only an empty one (`fillOnlyIfEmpty`). The pane that
 // takes it decides from its own draft, text and attachments both: an empty
