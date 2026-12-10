@@ -2,6 +2,7 @@ import { DEFAULT_GUARDRAILS } from '@kontourai/station-contracts/agent';
 import { isStationAgentIdentity } from '@kontourai/station-contracts/agent-identity';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { useModelConnectionsQuery } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import { InfoTip } from '../../components/InfoTip';
 import { navigationStore } from '../../contexts/navigation-store';
 import {
@@ -105,7 +106,7 @@ export function AgentEditorModelSection({
             <label className="editor-label" htmlFor="ae-model-connection">
               Provider
             </label>
-            <select
+            <Select
               id="ae-model-connection"
               aria-describedby="ae-model-connection-hint"
               className="editor-select"
@@ -135,7 +136,7 @@ export function AgentEditorModelSection({
                   {connection.name} — {connectionStatusLabel(connection.status)}
                 </option>
               ))}
-            </select>
+            </Select>
             <span className="editor-hint" id="ae-model-connection-hint">
               The provider Station&apos;s engine uses for this agent.
             </span>

@@ -3,6 +3,7 @@ import {
   type MoveToolServerArgument,
 } from '@kontourai/station-contracts/tool-server-arguments';
 import type { IntegrationViewModel } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import type { ReactNode } from 'react';
 import { LockGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
@@ -350,7 +351,7 @@ export function IntegrationEditorPanel({
                 <label className="editor-label" htmlFor="int-transport">
                   Type
                 </label>
-                <select
+                <Select
                   id="int-transport"
                   className="editor-select"
                   aria-label="Connection type"
@@ -378,7 +379,7 @@ export function IntegrationEditorPanel({
                       {label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               {(!editForm.transport || editForm.transport === 'stdio') && (
