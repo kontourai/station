@@ -102,7 +102,7 @@ test('renders active autopilot grants in Settings and chat posture control with 
   });
 });
 
-test('the inline Autopilot section offers bounded chat-tree grants and respects a managed block', async () => {
+test('the reply Autopilot menu offers bounded chat-tree grants and respects a managed block', async () => {
   vi.mocked(getJson).mockResolvedValueOnce(
     Response.json({
       success: true,
@@ -118,7 +118,6 @@ test('the inline Autopilot section offers bounded chat-tree grants and respects 
   const { unmount } = render(
     <QueryClientProvider client={queryClient}>
       <AutopilotPostureControl
-        inline
         apiBase="http://station.test"
         sessionId="session-1"
         conversationId="conv-1"
@@ -126,7 +125,7 @@ test('the inline Autopilot section offers bounded chat-tree grants and respects 
     </QueryClientProvider>,
   );
 
-  await screen.findByText('Autopilot');
+  fireEvent.click(await screen.findByRole('button', { name: 'Autopilot off' }));
   expect(authenticatedFetch).not.toHaveBeenCalled();
   expect(
     screen.getByText(/Full access for a while, then back to your mode/),
@@ -171,7 +170,6 @@ test('the inline Autopilot section offers bounded chat-tree grants and respects 
   render(
     <QueryClientProvider client={new QueryClient()}>
       <AutopilotPostureControl
-        inline
         apiBase="http://station.test"
         sessionId="session-2"
         conversationId="conv-2"
@@ -181,7 +179,5 @@ test('the inline Autopilot section offers bounded chat-tree grants and respects 
   await waitFor(() => {
     expect(getJson).toHaveBeenCalledTimes(1);
   });
-  expect(
-    screen.queryByRole('menuitem', { name: /^Turn on autopilot/ }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Autopilot/ })).toBeNull();
 });
