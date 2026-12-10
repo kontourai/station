@@ -511,6 +511,16 @@ level. The same browser sees the same menu at any width. Holding the phone's
 chip shows the full name without opening the menu. Forgetting a Station and
 a Station's details live on the Station page, not in the menu.
 
+Each Station keeps its own place. Switching remembers where you were on the
+Station you leave (the page, the open chat, the last Project and the dock's
+Project) and returns you to where you left the Station you switch to, or to
+Home the first time. The chats open in the dock belong to the Station they
+were opened on: switching puts them away, not closed, with any text you had
+not sent, and they come back when you switch back. Each tab keeps its own. A
+notification that switches Station opens its own conversation instead of the
+remembered place. Pages you visited before a switch stay in the browser's
+history, so Back can return to one of them on the Station you switched to.
+
 For the current Station, one or two missed health checks show yellow
 **Reconnecting…**. A third consecutive timeout or unreachable check turns the
 chip red (**Can't connect**). Pairing and identity problems show their remedy

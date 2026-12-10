@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-10T11:29:24Z | nightly-desktop | 0.2.0-nightly.20261210 | `acb7da6` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/48520031278) |
+| 2026-12-10T11:29:24Z | nightly-android | 0.2.0-nightly.20261210 | `acb7da6` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/48520031278) |
+| 2026-12-10T10:06:53Z | nightly-npm | 0.13.0-nightly.20261210.48520031278 | `acb7da6` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/48520031278) |
 | 2026-12-09T23:12:39Z | nightly-desktop | 0.2.0-nightly.20261209.1 | `827cd2f` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/48412490727) |
 | 2026-12-09T23:12:39Z | nightly-android | 0.2.0-nightly.20261209.1 | `827cd2f` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/48412490727) |
 | 2026-12-09T21:55:19Z | nightly-npm | 0.13.0-nightly.20261209.48412490727 | `827cd2f` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/48412490727) |
@@ -637,6 +640,138 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-10T11:29:24Z · nightly-desktop · 0.2.0-nightly.20261210
+
+- Ship SHA: `acb7da653639dc1cf81ecbc2fe616022f8e31ee4`
+- Artifact built at: `2026-12-10T10:05:01.705Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 48520031278)
+
+### Changelog
+
+Commits since `827cd2f` ([full sha](https://github.com/kontourai/station/commit/827cd2f253261803493687ef29986d06b8362ccb)):
+
+**Features**
+
+- [#6058](https://github.com/kontourai/station/pull/6058) feat(connections): let Nearby find a loopback-only host through its app address
+- [#6096](https://github.com/kontourai/station/pull/6096) feat(apps): installed apps in the sidebar with an app row menu (#5463)
+- [#6124](https://github.com/kontourai/station/pull/6124) feat(usage): add Agent grouping to Usage rollups
+- [#6100](https://github.com/kontourai/station/pull/6100) feat(automation): a rule can start on a new issue or a new pull request, behind a preview (#5869)
+- [#6102](https://github.com/kontourai/station/pull/6102) feat(worktrees): Measure kept worktree sizes in the background and bound folder checks (#6049)
+- [#6075](https://github.com/kontourai/station/pull/6075) feat(pairing): require a matching number on access requests
+- [#6051](https://github.com/kontourai/station/pull/6051) feat(ui): preview Station Fleet execution hosts on the Station page
+- [#6093](https://github.com/kontourai/station/pull/6093) feat(apps): show an app's detail and an honest install review (#5462)
+
+**Fixes**
+
+- [#6103](https://github.com/kontourai/station/pull/6103) fix(ui): repair browser accessibility, focus and Layout lifecycle
+- [#6122](https://github.com/kontourai/station/pull/6122) fix(ui): show elapsed time on running chat rows
+- [#6111](https://github.com/kontourai/station/pull/6111) fix(worktrees): preserve stale Task records and explain cleanup refusals (#6049)
+- [#6074](https://github.com/kontourai/station/pull/6074) fix(pairing): only suggest addresses this Station admits and check a typed address before making a code
+- [#6082](https://github.com/kontourai/station/pull/6082) fix(chat): align the Chat workspace preview with the owner rulings
+- [#6120](https://github.com/kontourai/station/pull/6120) fix(chat): show Claude background task notices as transcript events
+- [#6108](https://github.com/kontourai/station/pull/6108) fix(security): sign-in links only to callers who can answer, and quota reads need access:manage
+- [#6101](https://github.com/kontourai/station/pull/6101) fix(worktrees): discard works after the folder was deleted by hand, and a discarded worktree is shown as discarded (#6049)
+- [#6109](https://github.com/kontourai/station/pull/6109) fix(chat): keep live updates reconnecting after a conversation's lease retires
+- [#6059](https://github.com/kontourai/station/pull/6059) fix(cli): find the desktop Station and pick a free Tailscale Serve port
+- [#6098](https://github.com/kontourai/station/pull/6098) fix(ui): a press on the bell before the notification popover finished opening now closes it
+- [#6088](https://github.com/kontourai/station/pull/6088) fix(security): account members cannot reach project coding routes
+
+**Other**
+
+- [#6107](https://github.com/kontourai/station/pull/6107) test(e2e): restore conversation and browser fixture coverage on macOS
+- [#6110](https://github.com/kontourai/station/pull/6110) test(e2e): follow Project, Settings, and Customize journeys
+- [#6119](https://github.com/kontourai/station/pull/6119) build: ratchet source file and function size
+- [#6106](https://github.com/kontourai/station/pull/6106) chore(deps): update veritas to 1.12.4
+
+## 2026-12-10T11:29:24Z · nightly-android · 0.2.0-nightly.20261210
+
+- Ship SHA: `acb7da653639dc1cf81ecbc2fe616022f8e31ee4`
+- Artifact built at: `2026-12-10T10:03:29.984Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 48520031278)
+
+### Changelog
+
+Commits since `827cd2f` ([full sha](https://github.com/kontourai/station/commit/827cd2f253261803493687ef29986d06b8362ccb)):
+
+**Features**
+
+- [#6058](https://github.com/kontourai/station/pull/6058) feat(connections): let Nearby find a loopback-only host through its app address
+- [#6096](https://github.com/kontourai/station/pull/6096) feat(apps): installed apps in the sidebar with an app row menu (#5463)
+- [#6124](https://github.com/kontourai/station/pull/6124) feat(usage): add Agent grouping to Usage rollups
+- [#6100](https://github.com/kontourai/station/pull/6100) feat(automation): a rule can start on a new issue or a new pull request, behind a preview (#5869)
+- [#6102](https://github.com/kontourai/station/pull/6102) feat(worktrees): Measure kept worktree sizes in the background and bound folder checks (#6049)
+- [#6075](https://github.com/kontourai/station/pull/6075) feat(pairing): require a matching number on access requests
+- [#6051](https://github.com/kontourai/station/pull/6051) feat(ui): preview Station Fleet execution hosts on the Station page
+- [#6093](https://github.com/kontourai/station/pull/6093) feat(apps): show an app's detail and an honest install review (#5462)
+
+**Fixes**
+
+- [#6103](https://github.com/kontourai/station/pull/6103) fix(ui): repair browser accessibility, focus and Layout lifecycle
+- [#6122](https://github.com/kontourai/station/pull/6122) fix(ui): show elapsed time on running chat rows
+- [#6111](https://github.com/kontourai/station/pull/6111) fix(worktrees): preserve stale Task records and explain cleanup refusals (#6049)
+- [#6074](https://github.com/kontourai/station/pull/6074) fix(pairing): only suggest addresses this Station admits and check a typed address before making a code
+- [#6082](https://github.com/kontourai/station/pull/6082) fix(chat): align the Chat workspace preview with the owner rulings
+- [#6120](https://github.com/kontourai/station/pull/6120) fix(chat): show Claude background task notices as transcript events
+- [#6108](https://github.com/kontourai/station/pull/6108) fix(security): sign-in links only to callers who can answer, and quota reads need access:manage
+- [#6101](https://github.com/kontourai/station/pull/6101) fix(worktrees): discard works after the folder was deleted by hand, and a discarded worktree is shown as discarded (#6049)
+- [#6109](https://github.com/kontourai/station/pull/6109) fix(chat): keep live updates reconnecting after a conversation's lease retires
+- [#6059](https://github.com/kontourai/station/pull/6059) fix(cli): find the desktop Station and pick a free Tailscale Serve port
+- [#6098](https://github.com/kontourai/station/pull/6098) fix(ui): a press on the bell before the notification popover finished opening now closes it
+- [#6088](https://github.com/kontourai/station/pull/6088) fix(security): account members cannot reach project coding routes
+
+**Other**
+
+- [#6107](https://github.com/kontourai/station/pull/6107) test(e2e): restore conversation and browser fixture coverage on macOS
+- [#6110](https://github.com/kontourai/station/pull/6110) test(e2e): follow Project, Settings, and Customize journeys
+- [#6119](https://github.com/kontourai/station/pull/6119) build: ratchet source file and function size
+- [#6106](https://github.com/kontourai/station/pull/6106) chore(deps): update veritas to 1.12.4
+
+## 2026-12-10T10:06:53Z · nightly-npm · 0.13.0-nightly.20261210.48520031278
+
+- Ship SHA: `acb7da653639dc1cf81ecbc2fe616022f8e31ee4`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261210.48520031278 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `827cd2f` ([full sha](https://github.com/kontourai/station/commit/827cd2f253261803493687ef29986d06b8362ccb)):
+
+**Features**
+
+- [#6058](https://github.com/kontourai/station/pull/6058) feat(connections): let Nearby find a loopback-only host through its app address
+- [#6096](https://github.com/kontourai/station/pull/6096) feat(apps): installed apps in the sidebar with an app row menu (#5463)
+- [#6124](https://github.com/kontourai/station/pull/6124) feat(usage): add Agent grouping to Usage rollups
+- [#6100](https://github.com/kontourai/station/pull/6100) feat(automation): a rule can start on a new issue or a new pull request, behind a preview (#5869)
+- [#6102](https://github.com/kontourai/station/pull/6102) feat(worktrees): Measure kept worktree sizes in the background and bound folder checks (#6049)
+- [#6075](https://github.com/kontourai/station/pull/6075) feat(pairing): require a matching number on access requests
+- [#6051](https://github.com/kontourai/station/pull/6051) feat(ui): preview Station Fleet execution hosts on the Station page
+- [#6093](https://github.com/kontourai/station/pull/6093) feat(apps): show an app's detail and an honest install review (#5462)
+
+**Fixes**
+
+- [#6103](https://github.com/kontourai/station/pull/6103) fix(ui): repair browser accessibility, focus and Layout lifecycle
+- [#6122](https://github.com/kontourai/station/pull/6122) fix(ui): show elapsed time on running chat rows
+- [#6111](https://github.com/kontourai/station/pull/6111) fix(worktrees): preserve stale Task records and explain cleanup refusals (#6049)
+- [#6074](https://github.com/kontourai/station/pull/6074) fix(pairing): only suggest addresses this Station admits and check a typed address before making a code
+- [#6082](https://github.com/kontourai/station/pull/6082) fix(chat): align the Chat workspace preview with the owner rulings
+- [#6120](https://github.com/kontourai/station/pull/6120) fix(chat): show Claude background task notices as transcript events
+- [#6108](https://github.com/kontourai/station/pull/6108) fix(security): sign-in links only to callers who can answer, and quota reads need access:manage
+- [#6101](https://github.com/kontourai/station/pull/6101) fix(worktrees): discard works after the folder was deleted by hand, and a discarded worktree is shown as discarded (#6049)
+- [#6109](https://github.com/kontourai/station/pull/6109) fix(chat): keep live updates reconnecting after a conversation's lease retires
+- [#6059](https://github.com/kontourai/station/pull/6059) fix(cli): find the desktop Station and pick a free Tailscale Serve port
+- [#6098](https://github.com/kontourai/station/pull/6098) fix(ui): a press on the bell before the notification popover finished opening now closes it
+- [#6088](https://github.com/kontourai/station/pull/6088) fix(security): account members cannot reach project coding routes
+
+**Other**
+
+- [#6107](https://github.com/kontourai/station/pull/6107) test(e2e): restore conversation and browser fixture coverage on macOS
+- [#6110](https://github.com/kontourai/station/pull/6110) test(e2e): follow Project, Settings, and Customize journeys
+- [#6119](https://github.com/kontourai/station/pull/6119) build: ratchet source file and function size
+- [#6106](https://github.com/kontourai/station/pull/6106) chore(deps): update veritas to 1.12.4
 
 ## 2026-12-09T23:12:39Z · nightly-desktop · 0.2.0-nightly.20261209.1
 
