@@ -298,6 +298,7 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     const work = [item({ id: 'choice', executionProviders: ['codex'] })];
     const props = {
       activeChatSessionId: null,
+      openChatSessionIds: [],
       onFocusChat: vi.fn(),
       onOpenConversation: vi.fn(),
       onOpenSession: vi.fn(),
@@ -453,11 +454,19 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
           );
           expect(await row.getByText(branch, { exact: true }).count()).toBe(1);
           expect(await pg.getByText('main', { exact: true }).count()).toBe(0);
-          expect(await pg.getByText('Mac mini', { exact: true }).count()).toBe(
-            1,
-          );
+          const remoteDifferences = pg
+            .getByTestId('inbox-row')
+            .filter({ hasText: remote.title })
+            .locator('.chat-row__differences');
           expect(
-            await pg.getByText('Codex signed out', { exact: true }).count(),
+            await remoteDifferences
+              .getByText('Mac mini', { exact: true })
+              .count(),
+          ).toBe(1);
+          expect(
+            await remoteDifferences
+              .getByText('Codex signed out', { exact: true })
+              .count(),
           ).toBe(1);
           expect(
             await pg.getByRole('img', { name: '2 subagents' }).isVisible(),
