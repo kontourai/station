@@ -189,20 +189,21 @@ test.describe('UI CRUD Smoke', () => {
     }
     const advanced = page.getByRole('tab', { name: 'Advanced' });
     const instructions = page.getByRole('tab', { name: 'Instructions' });
+    const instructionsField = page.getByRole('textbox', {
+      name: 'Instructions',
+      exact: true,
+    });
     await advanced.click();
     await page.getByLabel('Description').fill(updatedDescription);
     await saveAgent();
     await instructions.click();
-    await page.getByLabel('Instructions', { exact: true }).fill(updatedPrompt);
+    await instructionsField.fill(updatedPrompt);
     await saveAgent();
 
     await page.reload();
-    await expect(page.getByLabel('Instructions', { exact: true })).toHaveValue(
-      updatedPrompt,
-      {
-        timeout: 15_000,
-      },
-    );
+    await expect(instructionsField).toHaveValue(updatedPrompt, {
+      timeout: 15_000,
+    });
     await advanced.click();
     await expect(page.getByLabel('Description')).toHaveValue(
       updatedDescription,
