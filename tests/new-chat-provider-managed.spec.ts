@@ -1134,12 +1134,15 @@ test('OpenCode chooses its model where the chat starts, and says it is fixed aft
     request.method() === 'PATCH' &&
     new URL(request.url()).pathname === '/api/me/preferences' &&
     Object.hasOwn(request.postDataJSON(), 'modelPickerPreferences');
-  const preferenceGate = Promise.withResolvers<void>();
+  let releaseModelPreference!: () => void;
+  const preferenceGate = new Promise<void>((resolve) => {
+    releaseModelPreference = resolve;
+  });
   let savingModelPreference = false;
   await page.route('**/api/me/preferences', async (route) => {
     if (isModelPreferenceWrite(route.request())) {
       savingModelPreference = true;
-      await preferenceGate.promise;
+      await preferenceGate;
     }
     await route.fallback();
   });
@@ -1180,7 +1183,7 @@ test('OpenCode chooses its model where the chat starts, and says it is fixed aft
       target: { model: { override: 'opencode/gpt-5.5' } },
     });
   } finally {
-    preferenceGate.resolve();
+    releaseModelPreference();
   }
   const savedPreferences = await savedModelPreference;
   expect(savedPreferences.ok()).toBe(true);
