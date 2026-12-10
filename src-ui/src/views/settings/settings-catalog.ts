@@ -1017,7 +1017,7 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'lan-discovery',
-    title: 'Discover this Station nearby',
+    title: 'Let nearby devices find this Station',
     section: 'pairing',
     searchKeywords: ['LAN', 'nearby', 'discovery', 'Bonjour'],
     configKeys: ['lanDiscoveryEnabled'],
