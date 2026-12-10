@@ -27,8 +27,9 @@ import {
   useRevokePluginPermissionMutation,
   waitForAgentHealth,
 } from '@kontourai/station-sdk';
+import { readProjectSettingsCapabilities } from '@kontourai/station-sdk/client';
 import { usePluginLocalSourcesQuery } from '@kontourai/station-sdk/plugin-local-sources-query';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -178,6 +179,11 @@ export function usePluginManagementViewModel() {
   const selected = plugins.find(
     (plugin) => pluginSelectionId(plugin) === selectedPlugin,
   );
+  const projectSettings = useQuery({
+    queryKey: ['project-settings-capabilities', apiBase],
+    queryFn: () => readProjectSettingsCapabilities(apiBase),
+    enabled: !!apiBase && selected !== undefined && !isRejectedPlugin(selected),
+  });
   const selectedReady =
     selected &&
     !isRejectedPlugin(selected) &&
@@ -1074,6 +1080,8 @@ export function usePluginManagementViewModel() {
   return {
     activeProposal,
     cancelProposedUpdate,
+    canAddView: projectSettings.data?.views === true,
+    openProjectView: setLayout,
     confirmProposedUpdate,
     updateConfirm,
     cancelRemove: () => {

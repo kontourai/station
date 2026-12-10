@@ -1,6 +1,4 @@
 import { pluginLifecycleTargetName } from '@kontourai/station-sdk';
-import { readProjectSettingsCapabilities } from '@kontourai/station-sdk/client';
-import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { AppViewPickerSurface } from '../components/app-views/AppViewPickerSurface';
 import type { InstalledApp } from '../components/app-views/app-view-model';
@@ -9,8 +7,6 @@ import { PlugGlyph } from '../components/icons/Glyph';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
 import { ErrorState, SkeletonBlock } from '../components/state';
-import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
-import { useNavigationActions } from '../contexts/NavigationContext';
 import { useIsMobile } from '../hooks/useIsMobile';
 import './PluginManagementView.css';
 import './page-layout.css';
@@ -32,6 +28,7 @@ export function PluginManagementView() {
   const {
     activeProposal,
     cancelProposedUpdate,
+    canAddView,
     cancelRemove,
     closeInstallModal,
     closePreview,
@@ -62,6 +59,7 @@ export function PluginManagementView() {
     layoutAssignment,
     loadingProviderDetails,
     message,
+    openProjectView,
     setMessage,
     plugins,
     previewData,
@@ -109,14 +107,6 @@ export function PluginManagementView() {
   const [appForProject, setAppForProject] = useState<InstalledApp>();
   const pickerAnchor = useRef<HTMLButtonElement>(null);
   const mobile = useIsMobile();
-  const { setLayout } = useNavigationActions();
-  const authority = useHostRequestAuthorityScope();
-  const capability = useQuery({
-    queryKey: ['project-settings-capabilities', authority?.apiBase],
-    queryFn: () => readProjectSettingsCapabilities(authority!.apiBase),
-    enabled: !!authority?.isCurrent() && !!selected,
-  });
-  const canAddView = capability.data?.views === true;
   const closePicker = () => setAppForProject(undefined);
   const checkStatus = updateCheck.isError
     ? 'unavailable'
@@ -330,7 +320,7 @@ export function PluginManagementView() {
             onClose: closePicker,
             onAdded: (projectSlug, viewSlug) => {
               closePicker();
-              setLayout(projectSlug, viewSlug);
+              openProjectView(projectSlug, viewSlug);
             },
           }}
           pending={
