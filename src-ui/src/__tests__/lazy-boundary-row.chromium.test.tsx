@@ -96,7 +96,14 @@ describe.skipIf(!chromiumAvailable)('a failed sidebar chunk row', () => {
           const r = el.getBoundingClientRect();
           return { top: r.top, left: r.left, right: r.right, bottom: r.bottom };
         };
+        const retryText = document.createRange();
+        retryText.selectNodeContents(retry);
+        const overflowStyle = getComputedStyle(more);
         return {
+          retryTextLeft: retryText.getBoundingClientRect().left,
+          overflowHasBorder:
+            parseFloat(overflowStyle.borderInlineStartWidth) > 0 &&
+            overflowStyle.borderInlineStartColor !== 'rgba(0, 0, 0, 0)',
           labelLines: Math.round(
             label.getBoundingClientRect().height / lineHeight,
           ),
@@ -124,9 +131,11 @@ describe.skipIf(!chromiumAvailable)('a failed sidebar chunk row', () => {
     );
     // Under the label, starting at its left edge.
     expect(m.retry.top).toBeGreaterThanOrEqual(m.label.bottom - 1);
-    expect(Math.round(m.retry.left), JSON.stringify(m)).toBe(
-      Math.round(m.label.left),
-    );
+    expect(
+      Math.abs(m.retryTextLeft - m.label.left),
+      JSON.stringify(m),
+    ).toBeLessThan(0.5);
+    expect(m.overflowHasBorder).toBe(false);
     // Both controls are visible and inside the row.
     for (const control of [m.retry, m.more]) {
       expect(control.right).toBeLessThanOrEqual(m.rowBox.right + 0.5);
@@ -143,9 +152,11 @@ describe.skipIf(!chromiumAvailable)('a failed sidebar chunk row', () => {
     expect(m.retry.top, JSON.stringify(m)).toBeGreaterThanOrEqual(
       m.label.bottom - 1,
     );
-    expect(Math.round(m.retry.left), JSON.stringify(m)).toBe(
-      Math.round(m.label.left),
-    );
+    expect(
+      Math.abs(m.retryTextLeft - m.label.left),
+      JSON.stringify(m),
+    ).toBeLessThan(0.5);
+    expect(m.overflowHasBorder).toBe(false);
     // The overflow is under the label too, on Retry's line, after it.
     expect(m.more.top, JSON.stringify(m)).toBeGreaterThanOrEqual(
       m.label.bottom - 1,

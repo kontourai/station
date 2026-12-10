@@ -853,7 +853,7 @@ test('passkey confirmation keyboard and geometry preserve current intent across 
           await keyboardReach(page, controls.confirm);
           await page.keyboard.press('Enter');
           await controls.dialog
-            .getByText('Try again in a moment.', { exact: true })
+            .getByText('Request failed.', { exact: true })
             .waitFor();
           expect(
             await controls.dialog

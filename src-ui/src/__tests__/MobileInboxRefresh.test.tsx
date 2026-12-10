@@ -103,12 +103,13 @@ describe('the phone inbox asks again only when that can help', () => {
     );
   });
 
-  it('a refresh that failed is said once, in the list: the toolbar status stays empty', () => {
-    render(true, { phase: 'failed' });
-    const status = document.querySelector('.list-refresh__status');
-    expect(status).not.toBeNull();
-    expect(status?.textContent).toBe('');
-    expect(document.querySelector('.list-refresh__pill')).toBeNull();
+  it('a held refresh shows progress only on the list’s Refresh button', () => {
+    render(true, { phase: 'refreshing' });
+    expect(screen.getByRole('button', { name: 'Refresh' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(screen.queryByText('Refreshing chats…')).toBeNull();
   });
 
   it('offline with rows held says Offline with the time they are from', () => {
