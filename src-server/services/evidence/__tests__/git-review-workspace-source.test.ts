@@ -435,9 +435,9 @@ exec "$STATION_TEST_REVIEW_GIT" "$@"
         },
         (error: unknown) => error,
       );
-      expect(await readFile(join(review.root, 'module.ts'), 'utf8')).toContain(
-        'value = 2',
-      );
+      await expect(
+        readFile(join(review.root, 'module.ts'), 'utf8'),
+      ).resolves.toContain('value = 2');
       expect(failure).toMatchObject({
         name: 'ReviewWorkspaceCapacityError',
         message: expect.stringContaining(review.root),

@@ -3214,6 +3214,7 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
           undefined,
           { leaveFolder: true },
         );
+        expect(branchExists(repo, a.metadata.branch)).toBe(true);
         expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(a.head);
         expect(response.status).toBe(409);
         expect(await response.json()).toMatchObject({
