@@ -81,6 +81,7 @@ export function ChatRowCorners({
               quietSince={quietSince}
               className="chat-row__elapsed"
               descriptionId={durationId}
+              highlightQuiet
             />
           ) : status.since !== undefined ? (
             <InboxRowDuration
