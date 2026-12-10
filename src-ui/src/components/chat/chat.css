@@ -177,6 +177,7 @@
   margin-top: var(--k-space-1);
 }
 .message.user .load-full-content {
+  background: transparent;
   color: inherit;
   border-color: currentColor;
 }
