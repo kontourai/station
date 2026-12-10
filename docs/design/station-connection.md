@@ -535,8 +535,17 @@ pure migration. No binding means host only when no legacy peer marker exists.
 A malformed remote marker becomes a retained unavailable binding, never host.
 
 **Owner clarification, 2026-11-04:** the old `peerChat` envelope has no source
-profile or principal receipt. `activeChats` uses global sessionStorage, and a
-native origin is shared across connections. Neither the current profile nor
+profile or principal receipt. `activeChats` is one sessionStorage list per
+tab, and a native origin is shared across connections. Since #6116 the list
+holds only the active saved connection's chats, and the URL only that
+connection's place: when the active connection changes, verified or not,
+[`enterStationScope`](../../src-ui/src/hooks/useStationScope.ts) puts both away
+under the connection id being left until it is active again. A person's
+switch does this as the selection commits (`onActiveConnectionSelected`);
+another change (another tab's switch, a removal) once the connection has
+settled, so desktop's brief fallback while its own Station starts or stops is
+not a switch. The owner is a connection, not a principal, and a chat saved
+before #6116 has none recorded. Neither the current profile nor
 the page origin proves which source authored a legacy chat. Such chats remain
 visible with their retained transcript, pending text and draft; they are never
 automatically imported, sent or deleted.
