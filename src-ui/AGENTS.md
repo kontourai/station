@@ -68,7 +68,7 @@ Applies to `src-ui`, `packages/basis-pane` and `packages/board-pane`.
 | Disclosure | `DisclosureToggle` for a folded list section | No published primitive; a native `button` with `aria-expanded` |
 | Key/value, table | No primitive; semantic `dl`/`table` with `--k-*` tokens | Same |
 
-`npm run ui-css-slop:ratchet` caps literal padding and gaps, uppercase, letter spacing and small `em` sizes. `npm run lint:component-style` advises on literals and rejects alerts with buttons. Use `ErrorState`.
+`npm run ui-css-slop:ratchet` caps literal padding and gaps, uppercase transforms, letter spacing, small `em` sizes and new CSS chip roots. `npm run lint:component-style` reports new literal font sizes, padding and gaps. It rejects growth in literal `role="alert"` outside the state owners. Use `ReadFailure` or `ErrorState` for failures.
 
 Layout, touch targets and dialogs: [responsive UI](../docs/guides/responsive-ui.md). Data ownership, tones and styling: [frontend patterns](../docs/patterns/frontend.md).
 

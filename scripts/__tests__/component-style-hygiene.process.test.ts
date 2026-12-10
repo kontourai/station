@@ -49,7 +49,7 @@ test('the CLI accepts canonical untracked source and refuses new recipe debt and
 
   writeFileSync(
     source,
-    '<><button className="item__action">Save</button><dialog open /><aside role={"alertdialog"} /></>',
+    '<><button className="item__action">Save</button><dialog open /><aside role={"alertdialog"} /><p role="alert">Read failed.</p></>',
   );
   writeFileSync(css, '.action { padding: var(--space-4); }');
   const refused = run();
@@ -60,9 +60,13 @@ test('the CLI accepts canonical untracked source and refuses new recipe debt and
     'bespoke-dialog:dialog',
     'bespoke-dialog:aside',
     'legacy-token:--space-4',
+    'literal-alert:p',
   ]) {
     expect(refused.stderr).toContain(finding);
   }
+  expect(refused.stdout).toContain(
+    'Literal alerts outside state owners: 1 (baseline 0)',
+  );
   writeFileSync(baseline, JSON.stringify({ version: 1, files: null }));
   const malformed = run();
   expect(malformed.error).toBeUndefined();

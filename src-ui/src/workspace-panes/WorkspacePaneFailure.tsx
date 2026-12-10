@@ -3,7 +3,6 @@ import {
   redactStackLocations,
 } from '@kontourai/station-shared/redaction';
 import { useState } from 'react';
-import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
 import { ErrorState } from '../components/state';
 import { copyToClipboard } from '../lib/clipboard';
@@ -111,6 +110,8 @@ export function WorkspacePaneFailure({
 }) {
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle');
   const text = detailText(paneName, detail);
+  const back = context?.back;
+  const subject = context?.subject;
   return (
     <section
       className={`workspace-pane-failure${className ? ` ${className}` : ''}`}
@@ -130,42 +131,24 @@ export function WorkspacePaneFailure({
           variant="prominent"
           title={`${paneName} couldn’t open`}
           description={
-            <>
-              {context?.subject ? (
-                <span className="workspace-pane-failure__subject">
-                  <span className="workspace-pane-failure__subject-label">
-                    {context.subject.label}
-                  </span>
-                  <span
-                    className="workspace-pane-failure__subject-name"
-                    title={context.subject.name}
-                  >
-                    {cappedSubject(context.subject.name)}
-                  </span>
+            subject && (
+              <span className="workspace-pane-failure__subject">
+                <span className="workspace-pane-failure__subject-label">
+                  {subject.label}
                 </span>
-              ) : null}
-              {context?.back
-                ? `Try again, or ${context.back.label.toLowerCase()} and open something else.`
-                : null}
-            </>
+                <span
+                  className="workspace-pane-failure__subject-name"
+                  title={subject.name}
+                >
+                  {cappedSubject(subject.name)}
+                </span>
+              </span>
+            )
           }
           action={
-            <ActionRow
-              overflowLabel={`More ${paneName} actions`}
-              primaryFirst
-              primary={
-                <Button variant="primary" onClick={onRetry}>
-                  Retry
-                </Button>
-              }
-              secondary={
-                context?.back ? (
-                  <Button onClick={context.back.onBack}>
-                    {context.back.label}
-                  </Button>
-                ) : undefined
-              }
-            />
+            <Button variant="primary" onClick={back?.onBack ?? onRetry}>
+              {back?.label ?? 'Retry'}
+            </Button>
           }
         />
         {/* Inside the card, under its actions: the raw error belongs to

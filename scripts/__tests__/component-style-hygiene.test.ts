@@ -101,21 +101,25 @@ describe('component and style policy', () => {
     }
   });
   it('flags a role="alert" surface that carries its own action, and nothing that ErrorState already owns', () => {
+    const inspectActionAlerts = (file: string, source: string) =>
+      inspectComponentStyle(file, source).filter(
+        ({ kind }) => kind === 'alert-with-action',
+      );
     expect(
-      inspectComponentStyle(
+      inspectActionAlerts(
         'pane.tsx',
         '<p role="alert">Subtasks unavailable. <Button onClick={retry}>Retry</Button></p>',
       ),
     ).toEqual([{ kind: 'alert-with-action', key: 'p' }]);
     expect(
-      inspectComponentStyle(
+      inspectActionAlerts(
         'pane.tsx',
         '<div role={"alert"}><span>Failed.<button type="button">Retry</button></span></div>',
       ),
     ).toEqual([{ kind: 'alert-with-action', key: 'div' }]);
     // ActionControl is the package-side Button the UI brief names.
     expect(
-      inspectComponentStyle(
+      inspectActionAlerts(
         'pane.tsx',
         '<p role="alert">Failed <ActionControl onClick={r}>Retry</ActionControl></p>',
       ),
@@ -124,13 +128,13 @@ describe('component and style policy', () => {
     // one finding (the innermost), while an independent inner alert with its
     // own action still counts beside an outer alert that has one.
     expect(
-      inspectComponentStyle(
+      inspectActionAlerts(
         'pane.tsx',
         '<section role="alert"><p role="alert">Failed <Button>Retry</Button></p></section>',
       ),
     ).toEqual([{ kind: 'alert-with-action', key: 'p' }]);
     expect(
-      inspectComponentStyle(
+      inspectActionAlerts(
         'pane.tsx',
         '<section role="alert"><Button>Dismiss</Button><p role="alert">x<Button>Retry</Button></p></section>',
       ),
@@ -145,8 +149,21 @@ describe('component and style policy', () => {
       '<ErrorState variant="compact" title="Failed" action={<Button>Retry</Button>} />',
       'const example = \'<p role="alert"><button /></p>\';',
     ]) {
-      expect(inspectComponentStyle('pane.tsx', source)).toEqual([]);
+      expect(inspectActionAlerts('pane.tsx', source)).toEqual([]);
     }
+  });
+  it('counts nested literals and exempts the SDK owner', () => {
+    const source = '<section role="alert"><p role={"alert"} /></section>';
+    expect(inspectComponentStyle('src-ui/src/ErrorState.tsx', source)).toEqual([
+      { kind: 'literal-alert', key: 'section' },
+      { kind: 'literal-alert', key: 'p' },
+    ]);
+    expect(
+      inspectComponentStyle(
+        'packages/sdk/src/components/ErrorState.tsx',
+        source,
+      ),
+    ).toEqual([]);
   });
   it('flags the kit state badge in the shell and the retired Button variants, and nothing StatusChip or a current variant', () => {
     expect(
@@ -478,7 +495,10 @@ const row = <Action variant={open ? "ghost" : "danger"} size="sm" />;`,
     const alert = (label: string) =>
       `export const View = () => <p role="alert">${label} unavailable. <Button onClick={retry}>Retry</Button></p>;\n`;
     const inherited = {
-      'src-ui/src/Inherited.tsx': { 'alert-with-action:p': 2 },
+      'src-ui/src/Inherited.tsx': {
+        'alert-with-action:p': 2,
+        'literal-alert:p': 2,
+      },
     };
 
     it('rejects a new alert-with-action in a pane package and names it', () => {
@@ -516,7 +536,10 @@ const row = <Action variant={open ? "ghost" : "danger"} size="sm" />;`,
         },
         {
           ...inherited,
-          'packages/basis-pane/src/Fixed.tsx': { 'alert-with-action:p': 1 },
+          'packages/basis-pane/src/Fixed.tsx': {
+            'alert-with-action:p': 1,
+            'literal-alert:p': 1,
+          },
         },
       );
       expect(shrunk.status, shrunk.stderr).toBe(0);

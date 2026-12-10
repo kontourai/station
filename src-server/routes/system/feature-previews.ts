@@ -42,6 +42,12 @@ export function createFeaturePreviewRoutes(
   logger: Logger,
 ) {
   const app = new Hono();
+  previews.bind({
+    id: 'hidden-warnings',
+    label: 'Hide warnings until they change',
+    description:
+      'Hide allowance warnings on this device until their condition changes. Show them again from Notifications settings.',
+  });
   const desktopNearby = previews.bind({
     id: 'desktop-nearby',
     label: 'Desktop Nearby discovery',
