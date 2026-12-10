@@ -1083,6 +1083,7 @@ export class WorktreeProvisioningService {
               timeoutMs,
             );
           },
+          { unref: true },
         ),
     };
     this.ownRepository = (folder, projectRoot, openOptions) =>
@@ -1092,7 +1093,7 @@ export class WorktreeProvisioningService {
         () => {
           throw new GitCommandTimeoutError('Opening the repository', timeoutMs);
         },
-        (late) => void late.dispose(),
+        { unref: true, onLate: (late) => void late.dispose() },
       );
   }
 
