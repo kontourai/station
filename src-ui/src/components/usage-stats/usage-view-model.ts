@@ -1,3 +1,4 @@
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { UsageRollupRow } from '@kontourai/station-contracts/usage-rollup';
 import type { UsageRollupQuery } from '@kontourai/station-sdk/usage-rollup-query';
 import { formatCostBuckets } from '../../lib/cost-formatting';
@@ -46,6 +47,11 @@ export const usagePresets = [
   'project',
   'agent',
 ] as const;
+const dayLabel = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
 export const defaultUsageView: UsageViewDefinition = {
   days: 14,
   groupBy: 'day',
@@ -90,6 +96,9 @@ export function usageGroupLabel(
   if (group === 'agent') return row.agentName ?? row.agentId ?? 'Unattributed';
   const key = row.key.slice(group.length + 1);
   if (key === 'unattributed' || key === 'null') return 'Unattributed';
+  if (group === 'day' && Number.isFinite(Date.parse(key)))
+    return dayLabel.format(new Date(key));
+  if (group === 'provider') return engineDisplayLabel(key) ?? key;
   return group === 'connection' && key.startsWith('"') ? JSON.parse(key) : key;
 }
 

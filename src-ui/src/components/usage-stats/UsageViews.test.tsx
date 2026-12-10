@@ -138,9 +138,9 @@ beforeEach(() => {
 test('each preset loads its grouping and displays its recorded identity', () => {
   renderViews();
   for (const [name, groupBy, label] of [
-    ['By day', 'day', '2026-12-09'],
+    ['By day', 'day', 'Dec 9'],
     ['By model', 'model', 'gpt-6'],
-    ['By provider', 'provider', 'codex'],
+    ['By provider', 'provider', 'Codex'],
     ['By project', 'project', 'station'],
     ['By agent', 'agent', 'Build reviewer'],
   ] as const) {
@@ -214,11 +214,9 @@ test('saves a configured view and reopens it as a tab after remount', async () =
 
 test('bar tooltip leads with the measured value on pointer and keyboard and the table shows the same value', () => {
   renderViews();
-  const bar = screen.getByRole('button', { name: '2026-12-09' });
+  const bar = screen.getByRole('button', { name: 'Dec 9' });
   fireEvent.mouseEnter(bar);
-  expect(screen.getByRole('tooltip').textContent).toMatch(
-    /^20 tokens · 2026-12-09/,
-  );
+  expect(screen.getByRole('tooltip').textContent).toMatch(/^20 tokens · Dec 9/);
   fireEvent.mouseLeave(bar);
   expect(screen.queryByRole('tooltip')).toBeNull();
   act(() => bar.focus());
