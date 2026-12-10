@@ -1,0 +1,15 @@
+{
+  "revision": "b75381bdeaafc8c9189442736ac39d7de3958902",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the HomeView fixture's retained production status selector. The module map's UI store and Home ownership boundaries still match the real selector used in the test.","inputs":["docs/architecture/module-map.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the private transcript-prefetch freshness constant and target type after the move. Neither the dwell, cache reuse and authority semantics nor the durable outbound queue contract changes.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/hooks/orchestration/useSessionEventWindow.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the Home fixture repair against required Home and Chat slot admission. The test retains the actual store hook; renderer admission and plugin authority are unchanged.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the Home fixture against the built-in Home renderer path. The partial store mock preserves the real status selector and changes no plugin role, contribution or consent behavior.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the unchanged prefetch freshness threshold and target structure. The conversation read and Inbox status feedback are unaffected by keeping these implementation details private.","inputs":["docs/user/concepts.md","src-ui/src/hooks/orchestration/useSessionEventWindow.ts"]}
+  ]
+}
