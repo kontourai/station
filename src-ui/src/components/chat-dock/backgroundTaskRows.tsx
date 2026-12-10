@@ -332,13 +332,7 @@ export function TaskRow({
               <>
                 <dt>Status</dt>
                 <dd>
-                  {entry.state === 'running'
-                    ? 'Running'
-                    : outcomeLabel(
-                        entry.kind,
-                        entry.state,
-                        entry.cutOff === true,
-                      )}
+                  {outcomeLabel(entry.kind, entry.state, entry.cutOff === true)}
                 </dd>
               </>
             )}

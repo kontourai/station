@@ -103,6 +103,7 @@
    block itself is what leaked the wordmark into the 48px rail (#1795). */
 .sidebar__brand-name > .tag {
   color: var(--k-brand);
+  text-transform: capitalize;
 }
 
 .sidebar--collapsed .sidebar__brand-name {

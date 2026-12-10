@@ -200,7 +200,7 @@ test('reported values print — including a reported zero', () => {
     'Model not reported · Explore',
   );
   // The elapsed time is the status column's, measured from the reported start.
-  expect(statusColumn(container)?.textContent).toBe('Running1m 0s');
+  expect(statusColumn(container)?.textContent).toBe('Working1m 0s');
   expect(statusColumn(container)?.querySelector('small')?.textContent).toBe(
     '1m 0s',
   );
@@ -391,7 +391,7 @@ test('a collapsed delegate polls one bounded turn, shows its own tool, and clear
   const model = row({
     producer: 'station-delegate',
     childId: 'delegate-live',
-    progress: 'Working',
+    progress: 'Checking the source',
   });
   const view = render(
     <QueryClientProvider client={client}>
@@ -491,7 +491,7 @@ test('a collapsed delegate polls one bounded turn, shows its own tool, and clear
     screen.queryByText('Write', { selector: '.child-work-activity__name' }),
   ).toBeNull();
   expect(screen.queryByText('OlderTool')).toBeNull();
-  expect(screen.getByText('Working')).toBeTruthy();
+  expect(screen.getByText('Checking the source')).toBeTruthy();
   expect(useOrchestrationSessionQuery).not.toHaveBeenCalled();
   expect(fetcher).toHaveBeenCalledTimes(5);
   for (const [url] of fetcher.mock.calls) {
