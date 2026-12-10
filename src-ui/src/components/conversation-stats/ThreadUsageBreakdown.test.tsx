@@ -103,8 +103,8 @@ describe('conversation usage breakdown in the stats dialog', () => {
       "It isn't established whether these engines (Claude Code, Codex) count cached input the same way.",
     );
     expect(section.textContent).not.toContain('mixes two measures');
-    expect(section.textContent).toContain('$0.25 reported');
-    expect(section.textContent).toContain('€2.00 estimated');
+    expect(section.textContent).toContain('$0.2500');
+    expect(section.textContent).toContain('2.0000 EUR est.');
     expect(within(section).getByText('Partial')).toBeTruthy();
     // One cause: the Claude subagent's tokens. Its cost is in the parent's,
     // and the delegate is counted whole, so the cost is complete.
@@ -133,7 +133,7 @@ describe('conversation usage breakdown in the stats dialog', () => {
     ]);
     expect(rows[0].textContent).toContain('This conversation (own turns)');
     expect(rows[0].textContent).toContain(
-      '1,200 input + output tokens · $0.25 reported',
+      '1,200 input + output tokens · $0.2500',
     );
     expect(rows[1].textContent).toContain('Subagent: Search the repo');
     expect(rows[1].textContent).toContain(

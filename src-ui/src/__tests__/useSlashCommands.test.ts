@@ -76,6 +76,7 @@ describe('useSlashCommands — ACP command source (#149 orchestration cutover)',
     useProviderCommandsQueryMock.mockReturnValue({
       data: [
         { name: 'plan', description: 'Show the plan', passthrough: false },
+        { name: 'stats', description: 'Show engine stats', passthrough: false },
       ],
     });
 
@@ -86,6 +87,12 @@ describe('useSlashCommands — ACP command source (#149 orchestration cutover)',
       expect.objectContaining({ enabled: true }),
     );
     expect(result.current.commands).toEqual([
+      {
+        cmd: '/usage',
+        description: 'Open this chat’s Usage tab',
+        source: 'builtin',
+        availability: { available: true },
+      },
       {
         cmd: '/plan',
         description: 'Show the plan',

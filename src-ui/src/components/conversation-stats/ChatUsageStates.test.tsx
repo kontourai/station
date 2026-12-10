@@ -1,0 +1,427 @@
+/** @vitest-environment jsdom */
+
+import type { ConversationStatsResponse } from '@kontourai/station-contracts/runtime';
+import {
+  SESSION_INVENTORY_V1,
+  type SessionInventoryGroupPage,
+} from '@kontourai/station-contracts/session-inventory';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  conversationCapabilitiesFromAuthority,
+  type StationConnection,
+} from '../../connections/station-connection';
+import { installNotificationOpener } from '../../lib/notificationStationOpen';
+import { ChatDetailsUsage, SharedChatUsage } from './ContextPercentage';
+
+const scope = {
+  apiBase: 'https://usage-station.example.test',
+  authorityKey: 'chat-usage-operator',
+  isCurrent: () => true,
+};
+const fixture = vi.hoisted(() => ({
+  stats: null as ConversationStatsResponse | null,
+  models: [] as { id: string; name: string; type: string; config: object }[],
+  savedHost: false,
+  compactionPreview: false,
+}));
+vi.mock('@kontourai/station-sdk', async (load) => ({
+  ...(await load<typeof import('@kontourai/station-sdk')>()),
+  useModelConnectionsQuery: () => ({ data: fixture.models }),
+  useConversationUsageTreeQuery: () => ({}),
+}));
+vi.mock('@kontourai/station-connect', async (load) => ({
+  ...(await load<typeof import('@kontourai/station-connect')>()),
+  useConnections: () => ({
+    activeConnection: {
+      id: 'local',
+      environmentId: 'local',
+      name: 'Station',
+      url: scope.apiBase,
+    },
+    connections: fixture.savedHost
+      ? [
+          {
+            id: 'build',
+            environmentId: 'build',
+            name: 'Build Box',
+            url: 'https://build.example.test',
+          },
+        ]
+      : [],
+  }),
+}));
+vi.mock('../../contexts/StatsContext', () => ({
+  useStats: () => ({ stats: fixture.stats, loading: false, refetch: vi.fn() }),
+}));
+vi.mock('../../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => scope,
+}));
+vi.mock('../../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () =>
+    new Set(fixture.compactionPreview ? ['context-compaction'] : []),
+}));
+
+beforeEach(() => {
+  fixture.stats = null;
+  fixture.models = [];
+  fixture.savedHost = false;
+  fixture.compactionPreview = false;
+});
+afterEach(() => setClientCredentialResolver(undefined));
+
+function mount(
+  source: Partial<NonNullable<Parameters<typeof SharedChatUsage>[0]['source']>>,
+  readTarget: StationConnection | null = null,
+) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <SharedChatUsage
+        source={{
+          apiBase: scope.apiBase,
+          agentSlug: 'agent',
+          conversationId: 'chat',
+          scope,
+          ...source,
+        }}
+        readTarget={readTarget}
+      >
+        <ChatDetailsUsage />
+      </SharedChatUsage>
+    </QueryClientProvider>,
+  );
+}
+
+function serve(transport: (url: URL, method?: string) => Response) {
+  const read = vi.fn(async (url: RequestInfo | URL, options?: RequestInit) =>
+    transport(new URL(String(url)), options?.method),
+  );
+  setClientCredentialResolver(() => ({
+    origin: scope.apiBase,
+    requestAuthority: scope,
+    transport: read,
+  }));
+  return read;
+}
+
+test.each([false, true])(
+  'subscription selects the chat profile and honors account access (restricted = %s)',
+  async (restricted) => {
+    fixture.stats = {
+      modelId: 'sonnet',
+      turns: 6,
+      toolCalls: 22,
+      estimatedCost: 0.96,
+      inputTokens: 100,
+      outputTokens: 50,
+      totalTokens: 150,
+      measurement: { source: 'engine-events', provider: 'claude' },
+    };
+    const read = serve((url) => {
+      expect(url.origin).toBe(scope.apiBase);
+      if (url.pathname === '/api/connections/agent/claude-work/accounts') {
+        if (restricted) return new Response(null, { status: 403 });
+        return Response.json({
+          success: true,
+          data: {
+            engine: 'claude',
+            activeProfileRef: 'personal',
+            accounts: [
+              {
+                ref: 'personal',
+                label: 'Personal account',
+                authState: 'authenticated',
+                login: 'browser-code',
+              },
+              {
+                ref: 'work',
+                label: 'Team Max',
+                authState: 'authenticated',
+                login: 'browser-code',
+              },
+            ],
+          },
+        });
+      }
+      if (
+        url.pathname === '/api/connections/agent/claude-work/account-usage' &&
+        url.searchParams.get('profileRef') === 'work'
+      ) {
+        return Response.json({
+          success: true,
+          data: {
+            status: 'ok',
+            fetchedAt: new Date().toISOString(),
+            exhausted: false,
+            windows: [
+              {
+                id: 'short',
+                label: '5-hour limit',
+                usedPercent: 24,
+                resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
+              },
+              { id: 'week', label: '7-day limit', usedPercent: 63 },
+            ],
+          },
+        });
+      }
+      throw new Error(`Unexpected allowance request ${url.href}`);
+    });
+    mount({
+      account: {
+        kind: 'subscription',
+        id: 'claude-work',
+        name: 'Claude subscription',
+        profileRef: 'work',
+      },
+      engineName: 'Claude Code',
+      liveUsage: { contextTokens: 118_000, contextWindowTokens: 200_000 },
+    });
+    expect(
+      screen.getByText('59% full · 118,000 of 200,000 tokens'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Claude Code compacts it on its own.'),
+    ).toBeTruthy();
+    expect(screen.getByText(/\$0\.9600 est\./)).toBeTruthy();
+    const account = within(
+      screen.getByRole('region', { name: 'Account limits' }),
+    );
+    if (restricted) {
+      expect(
+        await account.findByText('Visible to the Station admin'),
+      ).toBeTruthy();
+      expect(account.queryByRole('meter')).toBeNull();
+      expect(read).toHaveBeenCalledTimes(1);
+    } else {
+      expect(
+        await account.findByRole('meter', { name: '5-hour limit: 76% left' }),
+      ).toBeTruthy();
+      expect(
+        account.getByRole('meter', { name: '7-day limit: 37% left' }),
+      ).toBeTruthy();
+      expect(
+        account.getByText('Shared by every chat on this account.'),
+      ).toBeTruthy();
+      expect(account.getByText('Claude subscription · Team Max')).toBeTruthy();
+      expect(account.getByText(/Resets /)).toBeTruthy();
+      expect(screen.getByText('More').closest('details')?.open).toBe(false);
+      expect(screen.getByText('Tokens per turn')).toBeTruthy();
+    }
+  },
+);
+
+test.each([false, true])(
+  'pay-per-use groups context and gates compaction (preview = %s)',
+  async (enabled) => {
+    fixture.compactionPreview = enabled;
+    fixture.models = [
+      {
+        id: 'bedrock-work',
+        name: 'Amazon Bedrock · Work',
+        type: 'bedrock',
+        config: {},
+      },
+    ];
+    fixture.stats = {
+      modelId: 'sonnet',
+      turns: 2,
+      toolCalls: 3,
+      inputTokens: 80,
+      outputTokens: 20,
+      totalTokens: 100,
+      contextWindowPercentage: 23,
+      systemPromptTokens: 35,
+      mcpServerTokens: 25,
+      userMessageTokens: 55,
+      assistantMessageTokens: 30,
+      contextFilesTokens: 5,
+      modelStats: {
+        sonnet: {
+          turns: 2,
+          toolCalls: 3,
+          inputTokens: 80,
+          outputTokens: 20,
+          totalTokens: 100,
+        },
+      },
+      estimatedCost: 0.96,
+      measurement: { source: 'station-memory' },
+    };
+    const read = serve((url, method) => {
+      expect(url.pathname).toBe(
+        '/api/orchestration/conversations/chat/compaction',
+      );
+      if (method === 'POST')
+        return Response.json(
+          { success: false, error: 'Provider diagnostic 1234' },
+          { status: 500 },
+        );
+      return Response.json({
+        success: true,
+        data: {
+          threshold: 80,
+          autoEnabled: true,
+          state: 'ready',
+          currentSessionId: 'child',
+        },
+      });
+    });
+    mount({
+      account: { kind: 'model', id: 'bedrock-work' },
+      modelLabel: { id: 'sonnet', name: 'Claude Sonnet' },
+    });
+    expect(screen.getByText('23% full')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('meter', { name: 'Instructions and tools' })
+        .getAttribute('value'),
+    ).toBe('60');
+    expect(screen.getByText('Amazon Bedrock · Work')).toBeTruthy();
+    expect(screen.getByText('Pay per use. No allowance to show.')).toBeTruthy();
+    expect(screen.getByText('$0.9600 est.')).toBeTruthy();
+    expect(
+      screen.getByText('Reused from cache').nextElementSibling?.textContent,
+    ).toBe('Not reported');
+    expect(screen.getByText('All on Claude Sonnet')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'This chat' })).toBeNull();
+    if (enabled) {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Compact now…' }),
+      );
+      expect(screen.getByText('Auto-compact at 80% · Settings')).toBeTruthy();
+      const dialog = within(
+        screen.getByRole('dialog', { name: 'Compact context now?' }),
+      );
+      fireEvent.click(dialog.getByRole('button', { name: 'Compact context' }));
+      expect(await dialog.findByText('Try again in a moment.')).toBeTruthy();
+      expect(dialog.queryByText('Provider diagnostic 1234')).toBeNull();
+    } else {
+      expect(screen.queryByText('Compact now…')).toBeNull();
+      expect(read).not.toHaveBeenCalled();
+    }
+  },
+);
+
+test('sparse usage keeps measured counts and derives lower-bound tool outcomes from inventory rows', async () => {
+  fixture.stats = {
+    modelId: 'default',
+    turns: 6,
+    toolCalls: 22,
+    measurement: { source: 'engine-events', provider: 'acp' },
+  };
+  const inventory: SessionInventoryGroupPage = {
+    version: SESSION_INVENTORY_V1,
+    scope: { kind: 'whole-session', sessionId: 'child' },
+    group: {
+      id: 'execution',
+      owner: { owner: 'station.inventory', id: 'v1' },
+      state: 'available',
+      count: { kind: 'at-least', value: 5 },
+      continuation: 'next-cursor',
+      gaps: [],
+      items: (['succeeded', 'failed', 'cancelled', 'unresolved'] as const).map(
+        (terminalStatus, index) => ({
+          kind: 'thread-tool-result',
+          key: `tool:event-${index}`,
+          owner: { owner: 'thread.canonical-events', id: 'v1' },
+          relations: ['observed-during'],
+          sessionId: 'child',
+          eventId: `event-${index}`,
+          turnId: 'turn-1',
+          toolCallId: `tool-${index}`,
+          name: 'Report',
+          terminalStatus,
+        }),
+      ),
+    },
+  };
+  serve((url) => {
+    expect(url.pathname).toBe(
+      '/api/orchestration/sessions/child/inventory/groups/execution',
+    );
+    expect(url.searchParams.get('scope')).toBe('whole-session');
+    return Response.json({ success: true, data: inventory });
+  });
+  mount({ engineName: 'Goose', threadId: 'child' });
+  expect(screen.getByText('Turns').nextElementSibling?.textContent).toBe('6');
+  expect(screen.getByText('Tool calls').nextElementSibling?.textContent).toBe(
+    '22',
+  );
+  expect(screen.getByText('Not reported by Goose')).toBeTruthy();
+  expect(screen.getByText('Context size')).toBeTruthy();
+  expect(screen.queryByRole('meter')).toBeNull();
+  expect(await screen.findByText('Tool calls · at least 4')).toBeTruthy();
+  const strip = within(
+    screen.getByRole('region', { name: 'Tool call outcomes' }),
+  );
+  for (const label of ['Succeeded', 'Failed', 'Cancelled', 'No result'])
+    expect(strip.getByText(label).nextElementSibling?.textContent).toBe('≥1');
+});
+
+test.each([false, true])(
+  'relay usage links only to a saved host (saved = %s)',
+  (saved) => {
+    fixture.savedHost = saved;
+    const receive = vi.fn();
+    const dispose = installNotificationOpener(receive);
+    const relay: StationConnection = {
+      routeKind: 'relay',
+      environmentId: 'build',
+      stationName: 'Build Box',
+      stationKey: 'build',
+      targetApiBase: scope.apiBase,
+      requestScope: scope,
+      authorityNamespace: 'viewer',
+      runtimeKey: 'build-runtime',
+      binding: {
+        version: 1,
+        environmentId: 'build',
+        stationName: 'Build Box',
+        affinity: {
+          kind: 'peer',
+          sourceEnvironmentId: 'local',
+          sourceConnectionId: 'local',
+          principalNamespace: 'viewer',
+        },
+      },
+      capabilities: conversationCapabilitiesFromAuthority(
+        {
+          schemaVersion: 'station.authority-observation/v1',
+          environmentId: 'build',
+          principal: { kind: 'human', id: 'human:local:operator' },
+          grant: { kind: 'operator' },
+        },
+        { remote: true, mutationAllowed: false },
+      ),
+      isCurrent: () => true,
+    };
+    try {
+      mount({}, relay);
+      expect(screen.getByText('No usage for this chat')).toBeTruthy();
+      expect(
+        screen.getByText('It runs on Build Box. Usage stays there.'),
+      ).toBeTruthy();
+      if (saved) {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Open on Build Box' }),
+        );
+        expect(receive).toHaveBeenCalledWith({
+          stationId: 'build',
+          pathname: '/usage/chat',
+          params: {},
+        });
+      } else
+        expect(
+          screen.queryByRole('button', { name: 'Open on Build Box' }),
+        ).toBeNull();
+    } finally {
+      dispose();
+    }
+  },
+);

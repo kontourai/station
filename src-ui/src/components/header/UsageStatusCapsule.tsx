@@ -4,12 +4,8 @@ import {
   useModelConnectionsQuery,
 } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import {
-  engineAccountsQueryOptions,
-  engineAccountUsageQueryOptions,
-} from '@kontourai/station-sdk/engine-accounts';
-import { useQueries } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { useAccountAllowances } from '../../hooks/useAccountAllowances';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { resetWords } from '../../views/providers/provider-rows';
@@ -40,55 +36,18 @@ function useAllowances(scope: ApiRequestScope) {
       engines.data?.some(({ id, enabled }) => id === provider.id && enabled) ===
       true,
   }));
-  const accountReads = useQueries({
-    queries: providers.map(({ id, engine, engineOn }) =>
-      engineAccountsQueryOptions(id, scope, engineOn && engine !== 'muse'),
-    ),
-  });
-  const activeAccounts = accountReads.map(({ isSuccess, data }) =>
-    isSuccess
-      ? data.accounts.find(({ ref }) => ref === data.activeProfileRef)
-      : undefined,
+  const allowances = useAccountAllowances(
+    providers.map(({ id, engine, engineOn }) => ({
+      id,
+      enabled: engineOn && engine !== 'muse',
+    })),
+    scope,
   );
-  const usageReads = useQueries({
-    queries: providers.map(({ id, engine, engineOn }, index) =>
-      engineAccountUsageQueryOptions(
-        id,
-        activeAccounts[index]?.ref ?? null,
-        scope,
-        engineOn &&
-          engine !== 'muse' &&
-          activeAccounts[index]?.authState === 'authenticated',
-      ),
-    ),
-  });
-  const subscriptionsWithUsage = providers.map((provider, index) => {
-    const accounts = accountReads[index];
-    const usage = usageReads[index];
-    const account = activeAccounts[index];
-    const canRead =
-      provider.engineOn &&
-      provider.engine !== 'muse' &&
-      account?.authState === 'authenticated';
-    const report = canRead && usage.isSuccess ? usage.data : undefined;
-    return {
-      ...provider,
-      accountLabel: account?.label,
-      loading:
-        provider.engineOn &&
-        (accounts.isLoading || (canRead && usage.isLoading)),
-      unavailable:
-        provider.engineOn && (accounts.isError || (canRead && usage.isError)),
-      windows: report?.status === 'ok' ? report.windows : [],
-      reason: !provider.engineOn
-        ? 'Engine is off'
-        : report?.status === 'unknown'
-          ? report.reason
-          : undefined,
-      retry: () =>
-        void (accounts.isError ? accounts.refetch() : usage.refetch()),
-    };
-  });
+  const subscriptionsWithUsage = providers.map((provider, index) => ({
+    ...provider,
+    ...allowances[index],
+    reason: provider.engineOn ? allowances[index].reason : 'Engine is off',
+  }));
   return {
     subscriptions: subscriptionsWithUsage,
     models: models.isSuccess ? models.data : [],

@@ -28,10 +28,10 @@ function ConversationStatsItem({
       aria-haspopup="dialog"
       // Named explicitly, like Clear project scope: an inline hint's text
       // joins the label's with no separator in the computed name.
-      aria-label={share ? `Conversation stats — ${share}` : undefined}
+      aria-label={share ? `Usage — ${share}` : undefined}
       onClick={onSelect}
     >
-      Conversation stats
+      Usage
       {share && (
         <span className="composer-actions-menu__item-hint" aria-hidden="true">
           {share}
