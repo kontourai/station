@@ -148,6 +148,7 @@ describe('feature preview routes', () => {
       success: true,
       data: expect.arrayContaining([
         expect.objectContaining({ id: 'real-consumer', enabled: false }),
+        expect.objectContaining({ id: 'hidden-warnings', enabled: false }),
       ]),
     });
     expect(catalog).not.toMatchObject({

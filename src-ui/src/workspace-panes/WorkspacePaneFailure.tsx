@@ -3,7 +3,6 @@ import {
   redactStackLocations,
 } from '@kontourai/station-shared/redaction';
 import { useState } from 'react';
-import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
 import { ErrorState } from '../components/state';
 import { copyToClipboard } from '../lib/clipboard';
@@ -37,6 +36,8 @@ export interface WorkspacePaneFailureContext {
    * after running it, so the pane remounts on the new state.
    */
   back?: { label: string; onBack: () => void };
+  /** Keep Retry as the main recovery when Back leaves the current surface. */
+  preferRetry?: boolean;
   /**
    * The pane's own chrome goes with its renderer, so an owner whose chrome
    * could minimize it offers that here instead (e.g. collapse the chat dock).
@@ -111,6 +112,9 @@ export function WorkspacePaneFailure({
 }) {
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle');
   const text = detailText(paneName, detail);
+  const back = context?.back;
+  const primaryBack = context?.preferRetry ? undefined : back;
+  const subject = context?.subject;
   return (
     <section
       className={`workspace-pane-failure${className ? ` ${className}` : ''}`}
@@ -130,44 +134,29 @@ export function WorkspacePaneFailure({
           variant="prominent"
           title={`${paneName} couldn’t open`}
           description={
-            <>
-              {context?.subject ? (
-                <span className="workspace-pane-failure__subject">
-                  <span className="workspace-pane-failure__subject-label">
-                    {context.subject.label}
-                  </span>
-                  <span
-                    className="workspace-pane-failure__subject-name"
-                    title={context.subject.name}
-                  >
-                    {cappedSubject(context.subject.name)}
-                  </span>
+            subject && (
+              <span className="workspace-pane-failure__subject">
+                <span className="workspace-pane-failure__subject-label">
+                  {subject.label}
                 </span>
-              ) : null}
-              {context?.back
-                ? `Try again, or ${context.back.label.toLowerCase()} and open something else.`
-                : null}
-            </>
+                <span
+                  className="workspace-pane-failure__subject-name"
+                  title={subject.name}
+                >
+                  {cappedSubject(subject.name)}
+                </span>
+              </span>
+            )
           }
           action={
-            <ActionRow
-              overflowLabel={`More ${paneName} actions`}
-              primaryFirst
-              primary={
-                <Button variant="primary" onClick={onRetry}>
-                  Retry
-                </Button>
-              }
-              secondary={
-                context?.back ? (
-                  <Button onClick={context.back.onBack}>
-                    {context.back.label}
-                  </Button>
-                ) : undefined
-              }
-            />
+            <Button variant="primary" onClick={primaryBack?.onBack ?? onRetry}>
+              {primaryBack?.label ?? 'Retry'}
+            </Button>
           }
         />
+        {context?.preferRetry && back && (
+          <Button onClick={back.onBack}>{back.label}</Button>
+        )}
         {/* Inside the card, under its actions: the raw error belongs to
             this failure, not to the page around it. */}
         <details className="workspace-pane-failure__details">

@@ -1,4 +1,4 @@
-import './pull-request-chips.css';
+import { StatusChip } from '../StatusChip';
 
 export type PullRequestChipTone = 'success' | 'failure' | 'pending' | 'neutral';
 
@@ -68,15 +68,13 @@ export function humanise(value: string): string {
   return [first.charAt(0).toUpperCase() + first.slice(1), ...rest].join(' ');
 }
 
-/**
- * One toned chip: an opaque `--bg-tertiary` fill so the ratio is set by the
- * token pair alone, and a toned word (never colour alone) on it. Shared by
- * the pull request list rows and the review head.
- */
+const STATUS_CHIP_TONE = {
+  success: 'positive',
+  failure: 'negative',
+  pending: 'caution',
+  neutral: 'neutral',
+} as const;
+
 export function PullRequestChip({ label, tone }: PullRequestChipValue) {
-  return (
-    <span className="pull-request-chip" data-tone={tone}>
-      {label}
-    </span>
-  );
+  return <StatusChip tone={STATUS_CHIP_TONE[tone]}>{label}</StatusChip>;
 }

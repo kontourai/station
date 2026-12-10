@@ -86,15 +86,13 @@
   margin-top: 16px;
 }
 
-.mcp-tool-ui-frame__pill {
+.mcp-tool-ui-frame__meta .mcp-tool-ui-frame__fact {
+  display: inline-block;
   max-width: 100%;
+  height: auto;
+  line-height: var(--k-leading-normal);
+  white-space: normal;
   overflow-wrap: anywhere;
-  border: 1px solid var(--border-primary);
-  border-radius: 999px;
-  background: var(--bg-secondary);
-  padding: 4px 10px;
-  color: var(--text-tertiary);
-  font-size: var(--st-meta);
 }
 
 .mcp-tool-ui-frame__fallback {

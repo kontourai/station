@@ -1,0 +1,7 @@
+{
+  "revision": "153e0f6dfa932a5311d51b71911330db890d1cd9",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Re-read the scoped routing and shared primitives table after condensing the CSS and state ratchet instructions. The app and pane entry points still use their documented owners. The named gates cover the CSS detail, chip-root and literal alert rules, and the typography and token guidance still routes to the canonical guides.","inputs":["src-ui/AGENTS.md"]}
+  ]
+}

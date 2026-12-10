@@ -13,8 +13,9 @@
  * remove them.
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { type ReactNode, useRef, useState } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 /**
@@ -91,6 +92,29 @@ function renderMenu(
   return handlers;
 }
 
+function AccountControl({
+  props,
+}: {
+  props: Parameters<typeof ProfileMenu>[0];
+}) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button type="button" ref={anchor} onClick={() => setOpen(true)}>
+        Account
+      </button>
+      {open && (
+        <ProfileMenu
+          {...props}
+          anchor={anchor.current}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
 describe('ProfileMenu', () => {
   beforeEach(() => {
     harness.isMobile = false;
@@ -117,7 +141,7 @@ describe('ProfileMenu', () => {
     expect(screen.getByRole('menuitem', { name: 'Profile' }).textContent).toBe(
       'STProfile',
     );
-    expect(menu.parentElement).toBe(document.body);
+    expect(within(menu).getAllByRole('menuitem')).toEqual(rows);
 
     for (const [name, spy] of [
       ['Profile', handlers.onOpenProfile],
@@ -131,16 +155,28 @@ describe('ProfileMenu', () => {
     expect(handlers.onClose).toHaveBeenCalledTimes(3);
   });
 
-  test('closes on Escape', () => {
-    const handlers = renderMenu();
-
-    // From a focused row, which is where focus lands on open — the case the
-    // defect hid in, since a keypress with focus inside the menu never produces
-    // the focusout `useMenuFocus` dismisses on.
-    screen.getByRole('menuitem', { name: 'Profile' }).focus();
-    fireEvent.keyDown(document, { key: 'Escape' });
-
-    expect(handlers.onClose).toHaveBeenCalledTimes(1);
+  test('navigates profile actions and returns focus on Escape or click-away', async () => {
+    const user = userEvent.setup();
+    const { props } = menuProps();
+    render(<AccountControl props={props} />);
+    const trigger = screen.getByRole('button', { name: 'Account' });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const profile = screen.getByRole('menuitem', { name: 'Profile' });
+    profile.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(
+      screen.getByRole('menuitem', { name: 'Ask Station for help' }),
+    );
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    await user.keyboard('{Enter}');
+    await user.click(
+      screen.getByRole('button', { name: 'Close profile menu' }),
+    );
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 
   test('the Settings row shows the chord in its tooltip, not in its name', () => {

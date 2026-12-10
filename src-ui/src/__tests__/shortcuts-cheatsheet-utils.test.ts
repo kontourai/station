@@ -15,6 +15,7 @@ describe('categoryLabel', () => {
     expect(categoryLabel('app.newLayout')).toBe('General');
     expect(categoryLabel('nav.projects')).toBe('Navigation');
     expect(categoryLabel('dock.toggle')).toBe('Chat & dock');
+    expect(categoryLabel('chat.startAnother')).toBe('Chat & dock');
     expect(categoryLabel('theme.toggle')).toBe('Appearance');
     // The prefix the SDK shortcut binding gives every plugin shortcut.
     expect(categoryLabel('plugin.acme-tools.openPicker')).toBe('Plugins');
