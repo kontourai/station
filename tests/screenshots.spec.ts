@@ -7091,7 +7091,7 @@ function projectCoordinationScreens(): Screen[] {
     (['dark', 'light'] as const).flatMap((theme) =>
       [
         PROJECT_SETTINGS_DESKTOP_PAGE,
-        section === 'brief' || section === 'models'
+        section === 'brief' || section === 'models' || section === 'workspace'
           ? PROJECT_SETTINGS_PHONE_PAGE
           : MOBILE,
       ].map((viewport): Screen => {
@@ -7165,6 +7165,85 @@ function projectCoordinationScreens(): Screen[] {
             );
             expect(response.ok()).toBe(true);
             created = true;
+            if (
+              section === 'workspace' ||
+              section === 'settings-list' ||
+              section === 'add-view'
+            ) {
+              const project = (await response.json()).data;
+              cleanups.push(
+                await withRoute(page, `**/api/projects/${slug}`, (route) => {
+                  if (route.request().method() !== 'GET')
+                    return rejectUnexpectedFixtureRequest(route);
+                  return route.fulfill({
+                    json: {
+                      success: true,
+                      data: { ...project, workingDirectory: '/work/export' },
+                    },
+                  });
+                }),
+              );
+            }
+            if (section === 'add-view') {
+              cleanups.push(
+                await withRoute(page, '**/api/plugins', (route) => {
+                  if (route.request().method() !== 'GET')
+                    return rejectUnexpectedFixtureRequest(route);
+                  return route.fulfill({
+                    json: {
+                      success: true,
+                      plugins: [
+                        {
+                          name: 'knowledge-docs',
+                          displayName: 'Knowledge Docs',
+                          version: '1.0.0',
+                        },
+                        {
+                          name: 'daily-brief',
+                          displayName: 'Daily brief',
+                          version: '1.0.0',
+                        },
+                      ],
+                    },
+                  });
+                }),
+                await withRoute(
+                  page,
+                  '**/api/projects/layouts/available',
+                  (route) => {
+                    if (route.request().method() !== 'GET')
+                      return rejectUnexpectedFixtureRequest(route);
+                    return route.fulfill({
+                      json: {
+                        success: true,
+                        data: [
+                          {
+                            id: 'plugin:knowledge-docs:docs',
+                            source: 'plugin',
+                            name: 'Knowledge Docs',
+                            slug: 'docs',
+                            type: 'custom',
+                            plugin: 'knowledge-docs',
+                            visible: true,
+                            installable: true,
+                            enabled: true,
+                            policy: {},
+                            sourceIdentity: {
+                              id: 'gallery-docs',
+                              kind: 'local',
+                            },
+                            lifecycle: {
+                              itemId: 'gallery-docs',
+                              state: 'installed',
+                            },
+                          },
+                        ],
+                      },
+                    });
+                  },
+                ),
+              );
+            }
             if (section === 'memory') {
               for (const note of [
                 {
@@ -7301,9 +7380,31 @@ function projectCoordinationScreens(): Screen[] {
                   exact: true,
                 })
                 .click();
+              const picker = page.getByRole('dialog', {
+                name: 'Views in Export redesign',
+              });
               await expect(
-                page.getByRole('dialog', { name: 'Views in Export redesign' }),
+                picker.getByRole('link', {
+                  name: 'Find apps with a project view',
+                }),
               ).toBeVisible();
+              await expect(picker.getByText('Not for projects')).toBeVisible();
+              await expect(
+                picker.getByRole('button', { name: 'Add', exact: true }),
+              ).toBeEnabled();
+              await picker.evaluate((element) =>
+                Promise.all(
+                  element
+                    .getAnimations({ subtree: true })
+                    .filter(
+                      (animation) =>
+                        animation.effect?.getTiming().iterations !== Infinity,
+                    )
+                    .map((animation) =>
+                      animation.finished.catch(() => undefined),
+                    ),
+                ),
+              );
             } else {
               await expect(
                 body.getByRole('table', { name: 'By Task' }),
